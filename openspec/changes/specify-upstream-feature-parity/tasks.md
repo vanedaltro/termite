@@ -8,15 +8,18 @@
 
 - [ ] 2.1 Implement component lifecycle, queries, actions, reactive updates, timers and worker cancellation.
 - [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior.
-- [ ] 2.3 Implement style resolution, themes, decorations and deterministic motion. Verify a responsive themed dashboard.
+- [ ] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md).
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog
 
 - [ ] 3.1 Extend the delivered navigation with pointer enter and leave events, component and descendant focus notifications, separate screen modes, and reusable help panels.
-- [ ] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
-- [ ] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
-- [ ] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
+- [x] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
+- [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
+- [x] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
+
+The [Milestone 4 verification](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)
+records staged gallery and terminal results for the widget families.
 
 ## 4. Deliver transports and tooling
 

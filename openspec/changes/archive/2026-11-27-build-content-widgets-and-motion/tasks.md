@@ -16,5 +16,7 @@
 ## 4. Verify and deliver
 
 - [x] Build the live gallery and share its operations through the additive ABI and all six APIs. ABI 1.3 advertises the content document capability.
-- [ ] Run staged gallery replays and live PTY checks on Linux and macOS. Rerun the earlier milestone regressions.
-- [ ] Validate OpenSpec, verify the delivered revision on remote main, and archive the completed change.
+- [x] Run staged gallery replays and live PTY checks on Linux and macOS. Rerun the earlier milestone regressions.
+- [x] Validate OpenSpec, verify the delivered revision on remote main, and archive the completed change.
+
+The 191-step gallery replay matched independent event, widget state, and styled-cell expectations through Rust, C, C++, Python, Go, and Lua. Ubuntu 24.04 and macOS 15 also passed live gallery paste, submission, visualization navigation, OSC 8 output, and terminal mode restoration, as well as the counter, dashboard, and workspace regressions. The tested [implementation revision](https://github.com/vanedaltro/termite/commit/309edfacb0428d895b123dd6c31177e7a5732050) was verified on remote main. [Consumer CI](https://github.com/vanedaltro/termite/actions/runs/46080975623)

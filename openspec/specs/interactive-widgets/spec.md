@@ -1,4 +1,9 @@
-## ADDED Requirements
+# interactive-widgets Specification
+
+## Purpose
+Define the shared interaction, state, and rendering contracts for gallery controls.
+
+## Requirements
 
 ### Requirement: Toggle and choice controls
 Buttons, checkboxes, switches, radio buttons and groups, single-select menus, option lists and multi-select lists SHALL expose enabled, focused and selected states plus typed change and activation actions.

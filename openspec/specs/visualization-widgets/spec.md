@@ -1,4 +1,9 @@
-## ADDED Requirements
+# visualization-widgets Specification
+
+## Purpose
+Define terminal indicators, charts, drawing primitives, calendars, and decorative cell art.
+
+## Requirements
 
 ### Requirement: Progress and indicators
 Termite SHALL provide progress bars, gauges, inline gauges and determinate and indeterminate busy indicators with labels and terminal-safe style defaults.

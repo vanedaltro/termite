@@ -1,5 +1,7 @@
 # Gallery conformance
 
+The [shared replay fixture](../../../../tests/fixtures/gallery-content.ndjson) asserts semantic outcomes, widget state, and styled cells. The [staged test](../../../../tests/verify_gallery.py) compares replies across the six APIs and drives the [native gallery](../../../../crates/termite/examples/gallery.rs) in a pseudoterminal.
+
 Start the shared replay with a fixed viewport, indexed color, and the headless clock at zero. Use stable keys for panes, items, columns, selections, and animated targets. The replay should check semantic outputs, widget state, and styled terminal cells independently. It should also compare complete replies across Rust, C, C++, Python, Go, and Lua.
 
 | Gallery area | Replay steps | Expected evidence |

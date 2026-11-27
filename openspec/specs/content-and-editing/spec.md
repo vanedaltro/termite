@@ -1,4 +1,9 @@
-## ADDED Requirements
+# content-and-editing Specification
+
+## Purpose
+Define terminal content rendering, log and value inspection, text fields, and document editing.
+
+## Requirements
 
 ### Requirement: Styled text and wrapping
 Termite SHALL represent styled spans, lines and multiline text with patchable styles, alignment, wrap, truncation and ellipsis, scroll offsets, grapheme-aware width and explicit markup escaping.
