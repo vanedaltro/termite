@@ -210,3 +210,155 @@ impl MarkdownBuilder {
         }
     }
 }
+
+/// A mounted Markdown viewport with heading jumps, scrolling, and link focus.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarkdownView {
+    document: MarkdownDocument,
+    rows: u16,
+    selected_link: Option<TextTarget>,
+}
+
+impl MarkdownView {
+    pub fn new(document: MarkdownDocument, rows: u16) -> Self {
+        Self {
+            document,
+            rows: rows.max(1),
+            selected_link: None,
+        }
+    }
+
+    pub fn headings(&self) -> &[Heading] {
+        self.document.headings()
+    }
+
+    pub fn scroll(&self) -> u16 {
+        self.document.text.scroll_y
+    }
+
+    pub fn rows(&self) -> u16 {
+        self.rows
+    }
+
+    pub(crate) fn retain(&mut self, previous: &Self) {
+        if self.document.text.spans == previous.document.text.spans {
+            self.document.text.scroll_y = previous.scroll();
+            self.selected_link = previous.selected_link.clone();
+        }
+    }
+
+    pub(crate) fn jump(&mut self, heading: usize, columns: u16) -> bool {
+        if self.document.reveal_heading(heading, columns) {
+            self.selected_link = None;
+            return true;
+        }
+        false
+    }
+
+    pub(crate) fn has_links(&self) -> bool {
+        self.document
+            .text
+            .spans
+            .iter()
+            .any(|span| span.target.is_some())
+    }
+
+    pub(crate) fn display(&self, focused: bool) -> RichText {
+        let mut text = self.document.text.clone();
+        text.rows = Some(self.rows);
+        if focused && let Some(selected) = &self.selected_link {
+            for span in &mut text.spans {
+                if span.target.as_ref() == Some(selected) {
+                    span.style.background = Some(Color::Indexed(4));
+                }
+            }
+        }
+        text
+    }
+
+    pub(crate) fn key(
+        &mut self,
+        key: &crate::KeySymbol,
+        bounds: crate::Rect,
+    ) -> Option<crate::WidgetOutcome> {
+        use crate::{KeySymbol, WidgetOutcome};
+        let step = i32::from(bounds.height.min(self.rows)).max(1);
+        let scroll = match key {
+            KeySymbol::Up => -1,
+            KeySymbol::Down => 1,
+            KeySymbol::PageUp => -step,
+            KeySymbol::PageDown => step,
+            KeySymbol::Home => i32::MIN,
+            KeySymbol::End => i32::MAX,
+            KeySymbol::Left | KeySymbol::Right => {
+                return self.select_link(bounds, *key == KeySymbol::Left);
+            }
+            KeySymbol::Enter => {
+                let links = self.visible_links(bounds);
+                let target = links
+                    .iter()
+                    .find(|target| Some(*target) == self.selected_link.as_ref())
+                    .or_else(|| links.first())?
+                    .clone();
+                return Some(WidgetOutcome::TextActivated { target });
+            }
+            _ => return None,
+        };
+        Some(self.step(scroll, bounds))
+    }
+
+    pub(crate) fn step(&mut self, delta: i32, bounds: crate::Rect) -> crate::WidgetOutcome {
+        let text = &mut self.document.text;
+        let old = std::mem::take(&mut text.scroll_y);
+        let max = text
+            .desired_rows(bounds.width)
+            .saturating_sub(bounds.height.min(self.rows));
+        text.scroll_y = i32::from(old)
+            .saturating_add(delta)
+            .clamp(0, i32::from(max)) as u16;
+        self.selected_link = None;
+        crate::WidgetOutcome::Scrolled {
+            x: 0,
+            y: text.scroll_y,
+        }
+    }
+
+    fn visible_links(&self, bounds: crate::Rect) -> Vec<TextTarget> {
+        let mut links = Vec::new();
+        for target in self
+            .document
+            .text
+            .layout(bounds.width, bounds.height.min(self.rows))
+            .into_iter()
+            .filter_map(|glyph| glyph.target)
+        {
+            if !links.contains(target) {
+                links.push(target.clone());
+            }
+        }
+        links
+    }
+
+    fn select_link(
+        &mut self,
+        bounds: crate::Rect,
+        backwards: bool,
+    ) -> Option<crate::WidgetOutcome> {
+        let links = self.visible_links(bounds);
+        let index = self
+            .selected_link
+            .as_ref()
+            .and_then(|selected| links.iter().position(|link| link == selected));
+        let next = match index {
+            Some(index) if backwards => index
+                .checked_sub(1)
+                .or_else(|| links.len().checked_sub(1))?,
+            Some(index) => (index + 1) % links.len(),
+            None if backwards => links.len().checked_sub(1)?,
+            None => 0,
+        };
+        let target = links.get(next)?.clone();
+        self.selected_link = Some(target.clone());
+        Some(crate::WidgetOutcome::TextFocused { target })
+    }
+}

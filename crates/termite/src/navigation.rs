@@ -234,7 +234,7 @@ impl Session {
         self.invalidate(Invalidation::Layout);
     }
 
-    pub(crate) fn draw_modal_stack(&self) -> Result<Frame, Error> {
+    pub(crate) fn draw_modal_stack(&self, details: render::Details<'_>) -> Result<Frame, Error> {
         let mut backdrop = None;
         let views = self
             .navigation
@@ -257,11 +257,18 @@ impl Session {
         for (kind, root, focus, overlays) in views {
             let mut frame = match kind {
                 ScreenKind::Screen => {
-                    render::draw(self.size, self.theme, &self.styles, root, focus)?
+                    render::draw(self.size, self.theme, &self.styles, root, focus, details)?
                 }
                 ScreenKind::Modal { bounds } => {
-                    let mut frame =
-                        render::draw_at(self.size, self.theme, &self.styles, root, focus, bounds)?;
+                    let mut frame = render::draw_at(
+                        self.size,
+                        self.theme,
+                        &self.styles,
+                        root,
+                        focus,
+                        bounds,
+                        details,
+                    )?;
                     if let Some(previous) = backdrop.take() {
                         frame.cover(previous, bounds);
                     }

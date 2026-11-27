@@ -56,8 +56,14 @@ The [shared fixture](../tests/fixtures/dashboard.ndjson) contains a complete das
 
 ## Content, choice controls, and motion
 
+ABI 1.3 adds `TERMITE_CAP_CONTENT_DOCUMENT` (bit 2) to
+`termite_capabilities`. C++ exposes `Session::capabilities()`, Python
+`Session.capabilities`, Go `termite.Capabilities()`, and Lua
+`termite.capabilities()`. The same document request and reply functions
+carry these operations.
+
 Use `poll_interaction` to dispatch input to mounted controls. `poll_widget`
-returns the next widget event as `{"key": 3, "outcome": {...}}`, or `null`.
+returns the next widget event as `{"key": 3, "generation": 7, "outcome": {...}}`, or `null`.
 The outcome kind is `edit`, `scrolled`, `cursor`, `chosen`, or
 `activated`. Cursor and activation outcomes contain `item`. A choice
 outcome includes the selected keys in view order.
@@ -144,10 +150,48 @@ and columns after the pinned bands.
 - `drawing` takes `columns`, `rows`, and ordered `commands`, each with a
   `geometry` object, optional single-width `marker`, and optional `style`
   overrides. Geometry has a `shape` of `point`, `points`, `line`, `rectangle`,
-  `fill`, `clear`, `circle`, `text`, `pattern`, or `braille`. Positions are
+  `fill`, `clear`, `circle`, `text`, `pattern`, `map`, or `braille`. Positions are
   objects with signed `x` and `y` values. A line takes `from` and `to`, a
   circle takes `center` and `radius`, and the rectangular operations take
   `at`, `width`, and `height`. A point, text, and pattern take `at`. Text
   takes `text` and patterns take `lines`. Scattered points use `points`
   and Braille uses `dots`, with two horizontal and four vertical
-  subcells per terminal cell.
+  subcells per terminal cell. A map projects `points` in world coordinates
+  between `min` and `max`, with world y increasing upward.
+
+A `panes` node takes `mode` (`tabs`, `switcher`, or `collapsible`) and
+`items` with `label` and `node`. Set `active` to a child node's key. A
+collapsible has one child and accepts `null` for the closed state. Left and
+Right select tabs. Enter or Space toggles the focused disclosure. Use
+`set_pane` with the container's `key` and `pane` to change its selection
+and `active_pane` with `key` to inspect it. Changes queue `pane_changed`.
+Inactive content retains its state and leaves the focus traversal.
+
+Structural nodes include `header`, `footer`, `separator`,
+`placeholder` with `text`, `digits` with an integer `value`, and
+`welcome` with `title` and `subtitle`. `set_title` changes the title
+shown in headers. Footers display the current winning keyboard bindings.
+
+An `animated` node takes a numerical `transition` ID, a `child`, and a
+`property` of `position`, `x`, `y`, `width`, `height`, `foreground`,
+or `background`. `position` takes a position sample. The other geometry
+properties take number samples. Both colors take RGB samples. Position
+and size changes affect the child within the allocated clip. Draws sample
+the session clock and use the same geometry for pointer targeting.
+
+A `markdown_viewer` takes `source` and `rows`. Up, Down, Page Up, Page Down,
+Home, and End scroll. Left and Right select a visible link, and Enter
+activates it. `widget_state` returns headings and the scroll position.
+`jump_markdown` with `key` and zero-based `heading` brings a heading into
+view using the current viewport width.
+
+Editors optionally highlight Rust or JSON tokens with the `syntax` option.
+Copy and cut from unmasked fields populate the session clipboard. The host
+can read it with `clipboard` or set it with `set_clipboard` and a
+`value` of text or `null`. Ctrl+V pastes session clipboard text. Terminal
+paste reports deliver pasted text directly.
+
+Use `set_hyperlinks` with `enabled: true` to emit OSC 8 on a known capable
+terminal. `hyperlinks` reports the setting. Semantic link events remain
+available with the setting on or off. Targets with control characters remain
+semantic-only.

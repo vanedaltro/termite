@@ -141,6 +141,11 @@ static int runtime_document(lua_State *lua) {
     return 1;
 }
 
+static int capabilities(lua_State *lua) {
+    lua_pushinteger(lua, (lua_Integer)termite_capabilities());
+    return 1;
+}
+
 int luaopen_termite(lua_State *lua) {
     if (termite_abi_version() >> 16 != 1) return luaL_error(lua, "Termite ABI major version must be 1");
     const luaL_Reg methods[] = {
@@ -156,7 +161,9 @@ int luaopen_termite(lua_State *lua) {
     luaL_newlib(lua, methods);
     lua_setfield(lua, -2, "__index");
     lua_pop(lua, 1);
-    const luaL_Reg module[] = {{"open", open_session}, {NULL, NULL}};
+    const luaL_Reg module[] = {{"open", open_session}, {"capabilities", capabilities}, {NULL, NULL}};
     luaL_newlib(lua, module);
+    lua_pushinteger(lua, TERMITE_CAP_CONTENT_DOCUMENT);
+    lua_setfield(lua, -2, "CAP_CONTENT_DOCUMENT");
     return 1;
 }

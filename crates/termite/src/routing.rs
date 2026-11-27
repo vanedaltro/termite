@@ -133,7 +133,9 @@ impl Session {
         } else {
             let handled = match target {
                 Some(key) => {
-                    self.route_widget(key, &input)? || self.route_text_target(key, &input)?
+                    self.route_widget(key, &input)?
+                        || self.route_pane(key, &input)?
+                        || self.route_text_target(key, &input)?
                 }
                 None => false,
             };
@@ -191,6 +193,9 @@ impl Session {
     }
 
     pub(crate) fn focusable(&self, key: Key) -> bool {
+        if !self.root.as_ref().is_some_and(|root| root.visible(key)) {
+            return false;
+        }
         if let Some(widget) = self.widget(key) {
             return widget.focusable();
         }
@@ -199,7 +204,7 @@ impl Session {
                 .root
                 .as_ref()
                 .and_then(|root| root.find(key))
-                .is_some_and(crate::Node::has_text_targets)
+                .is_some_and(|node| node.has_text_targets() || node.has_pane_header())
             || self.component(key).is_some_and(|node| {
                 node.kind != crate::ComponentKind::Button && self.routing.accepts_text(node.id)
             })

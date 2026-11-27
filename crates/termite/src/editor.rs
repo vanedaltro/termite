@@ -6,7 +6,8 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::{
-    InteractionInput, KeyPhase, KeySymbol, Modifiers, RichText, TextOverflow, TextSpan, TextStyle,
+    EditorSyntax, InteractionInput, KeyPhase, KeySymbol, Modifiers, RichText, TextOverflow,
+    TextSpan, TextStyle,
 };
 
 const HISTORY_LIMIT: usize = 64;
@@ -33,6 +34,8 @@ pub enum EditEvent {
     Selection,
     Changed,
     Copied(String),
+    Cut(String),
+    ClipboardUnavailable,
     Submitted(String),
     ReadOnly,
     LimitExceeded,
@@ -83,6 +86,7 @@ pub struct Editor {
     pub mask: Option<char>,
     pub indent: String,
     pub line_numbers: bool,
+    pub syntax: Option<EditorSyntax>,
 }
 
 impl Editor {
@@ -104,6 +108,7 @@ impl Editor {
             mask: None,
             indent: "    ".into(),
             line_numbers: false,
+            syntax: None,
         }
     }
 
@@ -274,8 +279,19 @@ impl Editor {
                 self.state.cursor = self.state.text.len();
                 EditEvent::Selection
             }
+            KeySymbol::Character('c' | 'C' | 'x' | 'X') if self.mask.is_some() => {
+                EditEvent::ClipboardUnavailable
+            }
             KeySymbol::Character('c' | 'C') => {
                 EditEvent::Copied(self.state.text[self.selection()].into())
+            }
+            KeySymbol::Character('x' | 'X') => {
+                let range = self.selection();
+                let removed = self.state.text[range.clone()].to_owned();
+                match self.replace(range, "") {
+                    EditEvent::Changed => EditEvent::Cut(removed),
+                    event => event,
+                }
             }
             KeySymbol::Character('z' | 'Z') if shift => self.redo(),
             KeySymbol::Character('z' | 'Z') => self.undo(),
@@ -369,6 +385,11 @@ impl Editor {
         focused: bool,
     ) -> RichText {
         let selection = self.selection();
+        let highlights = self
+            .syntax
+            .filter(|_| self.mask.is_none())
+            .map_or_else(Vec::new, |syntax| syntax.highlights(self.value()));
+        let mut highlights = highlights.iter().peekable();
         let mut spans = Vec::new();
         if self.state.text.is_empty() {
             spans.push(TextSpan::plain(self.placeholder.clone()));
@@ -389,6 +410,17 @@ impl Editor {
                     _ => grapheme.into(),
                 };
                 let mut span = TextSpan::plain(value);
+                while highlights
+                    .peek()
+                    .is_some_and(|(range, _)| range.end <= offset)
+                {
+                    highlights.next();
+                }
+                if let Some((range, style)) = highlights.peek()
+                    && range.contains(&offset)
+                {
+                    span.style = *style;
+                }
                 if selection.contains(&offset) || (focused && offset == self.cursor()) {
                     span.style = selection_style;
                 }

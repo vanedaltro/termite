@@ -1,18 +1,22 @@
 use std::{
-    io::{self, IsTerminal, Stdout},
+    collections::BTreeMap,
+    io::{self, IsTerminal, Stdout, Write},
     sync::atomic::{AtomicBool, Ordering},
     time::Duration,
 };
 
 use crossterm::{
-    cursor::{Hide, Show},
+    cursor::{Hide, MoveTo, Show},
     event::{
         self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
         EnableFocusChange, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers,
         KeyboardEnhancementFlags, MouseButton, MouseEventKind, PopKeyboardEnhancementFlags,
         PushKeyboardEnhancementFlags,
     },
-    execute,
+    execute, queue,
+    style::{
+        Attribute, Color as TerminalColor, SetAttribute, SetBackgroundColor, SetForegroundColor,
+    },
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use ratatui::{Terminal, backend::CrosstermBackend, style::Color};
@@ -27,6 +31,7 @@ static TERMINAL_OWNED: AtomicBool = AtomicBool::new(false);
 pub(crate) struct LiveTerminal {
     renderer: Terminal<CrosstermBackend<Stdout>>,
     modes: TerminalModes,
+    linked_cells: Vec<(u16, u16)>,
 }
 
 struct TerminalModes {
@@ -70,7 +75,11 @@ impl LiveTerminal {
         let (columns, rows) = terminal::size()?;
         Size::new(columns, rows).cell_count()?;
         let renderer = Terminal::new(CrosstermBackend::new(io::stdout()))?;
-        Ok(Self { renderer, modes })
+        Ok(Self {
+            renderer,
+            modes,
+            linked_cells: Vec::new(),
+        })
     }
 
     pub(crate) fn size(&self) -> io::Result<Size> {
@@ -97,9 +106,11 @@ impl LiveTerminal {
         Ok(Some(normalize(event::read()?)))
     }
 
-    pub(crate) fn draw(&mut self, frame: &Frame) -> Result<(), Error> {
+    pub(crate) fn draw(&mut self, frame: &Frame, hyperlinks: bool) -> Result<(), Error> {
+        let mut terminal_size = Size::new(0, 0);
         self.renderer.draw(|output| {
             let area = output.area();
+            terminal_size = Size::new(area.width, area.height);
             let buffer = output.buffer_mut();
             for row in 0..area.height.min(frame.size().rows) {
                 for column in 0..area.width.min(frame.size().columns) {
@@ -117,11 +128,85 @@ impl LiveTerminal {
                 }
             }
         })?;
+        if hyperlinks || !self.linked_cells.is_empty() {
+            self.draw_hyperlinks(frame, terminal_size, hyperlinks)?;
+        }
+        Ok(())
+    }
+
+    fn draw_hyperlinks(&mut self, frame: &Frame, size: Size, enabled: bool) -> io::Result<()> {
+        let mut cells: BTreeMap<_, _> = self
+            .linked_cells
+            .iter()
+            .map(|&(column, row)| ((row, column), None))
+            .collect();
+        if enabled {
+            for (column, row, url) in frame.hyperlink_cells() {
+                cells.insert((row, column), Some(url));
+            }
+        }
+        const END_LINK: &[u8] = b"\x1b]8;;\x1b\\";
+        let mut output = Vec::new();
+        let mut linked_cells = Vec::new();
+        let mut run: Option<(u16, u16, crate::Style, Option<&str>)> = None;
+        for ((row, column), target) in cells {
+            let Some(cell) = frame.cell(column, row).filter(|cell| cell.width > 0) else {
+                continue;
+            };
+            if row >= size.rows || cell.width > size.columns.saturating_sub(column) {
+                continue;
+            }
+            if run != Some((row, column, cell.style, target)) {
+                if run.is_some_and(|(_, _, _, active)| active.is_some()) {
+                    output.extend_from_slice(END_LINK);
+                }
+                queue!(
+                    output,
+                    MoveTo(column, row),
+                    SetAttribute(Attribute::Reset),
+                    SetForegroundColor(terminal_color(cell.style.foreground)),
+                    SetBackgroundColor(terminal_color(cell.style.background))
+                )?;
+                if cell.style.bold {
+                    queue!(output, SetAttribute(Attribute::Bold))?;
+                }
+                if let Some(url) = target {
+                    write!(output, "\x1b]8;;{url}\x1b\\")?;
+                }
+            }
+            if target.is_some() {
+                linked_cells.push((column, row));
+            }
+            output.extend_from_slice(cell.symbol.as_bytes());
+            run = Some((row, column + cell.width, cell.style, target));
+        }
+        if !output.is_empty() {
+            if run.is_some_and(|(_, _, _, active)| active.is_some()) {
+                output.extend_from_slice(END_LINK);
+            }
+            queue!(output, SetAttribute(Attribute::Reset))?;
+            let mut terminal = io::stdout().lock();
+            if let Err(error) = terminal.write_all(&output).and_then(|()| terminal.flush()) {
+                let _ = terminal.write_all(END_LINK).and_then(|()| terminal.flush());
+                return Err(error);
+            }
+        }
+        self.linked_cells = linked_cells;
         Ok(())
     }
 
     pub(crate) fn restore(&mut self) -> io::Result<()> {
-        self.modes.restore()
+        let hyperlinks = if self.linked_cells.is_empty() {
+            Ok(())
+        } else {
+            self.linked_cells.clear();
+            let mut terminal = io::stdout().lock();
+            terminal
+                .write_all(b"\x1b]8;;\x1b\\")
+                .and_then(|()| terminal.flush())
+        };
+        let restored = self.modes.restore();
+        hyperlinks.and(restored)
     }
 }
 
@@ -311,6 +396,16 @@ fn show_cursor() -> io::Result<()> {
 }
 fn leave_screen() -> io::Result<()> {
     execute!(io::stdout(), LeaveAlternateScreen)
+}
+
+fn terminal_color(color: crate::Color) -> TerminalColor {
+    match color {
+        crate::Color::Default => TerminalColor::Reset,
+        crate::Color::White => TerminalColor::White,
+        crate::Color::Cyan => TerminalColor::Cyan,
+        crate::Color::Indexed(value) => TerminalColor::AnsiValue(value),
+        crate::Color::Rgb(r, g, b) => TerminalColor::Rgb { r, g, b },
+    }
 }
 
 fn color(color: crate::Color) -> Color {

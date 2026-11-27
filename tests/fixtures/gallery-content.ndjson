@@ -11,7 +11,7 @@
 {"request":{"op":"apply_editor_suggestion","key":3,"index":0},"expect":"changed"}
 {"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
 {"request":{"op":"widget_state","key":3},"expect":{"kind":"editor","value":"123","cursor":3,"selection":[3,3],"scroll":[0,0]}}
-{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"***"]]}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"***"]],"cell_styles":[[3,1,{"width":1,"background":260,"bold":true}]]}
 {"request":{"op":"focus","key":4},"expect":null}
 {"request":{"op":"inject_interaction","input":{"kind":"key","key":"down","phase":"press"}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":4,"outcome":{"kind":"updated"}}}
@@ -62,10 +62,112 @@
 {"request":{"op":"inject_interaction","input":{"kind":"key","key":"page_down","phase":"press"}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":21,"outcome":{"kind":"updated"}}}
 {"request":{"op":"poll_widget"},"expect":{"key":21,"outcome":{"kind":"date_selected","date":{"year":2024,"month":2,"day":29},"activated":false}}}
-{"request":{"op":"draw"},"expect":{"focus":21},"cells":[[0,0,"February 2024"],[12,6,"29"]]}
+{"request":{"op":"draw"},"expect":{"focus":21},"cells":[[0,0,"February 2024"],[12,6,"29"]],"cell_styles":[[13,6,{"foreground":2,"background":260,"bold":true}]]}
 {"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"progress","key":22,"label":"Build","phase":2,"columns":4},{"kind":"sparkline","key":23,"samples":[0,6,8,12],"columns":3,"bounds":[0,12]},{"kind":"drawing","key":24,"columns":5,"rows":2,"commands":[{"geometry":{"shape":"line","from":{"x":-2,"y":0},"to":{"x":12,"y":0}},"marker":"-"},{"geometry":{"shape":"fill","at":{"x":2,"y":0},"width":4,"height":2},"marker":"+"},{"geometry":{"shape":"clear","at":{"x":3,"y":0},"width":1,"height":1}},{"geometry":{"shape":"text","at":{"x":0,"y":1},"text":"ok"}}]}]}},"expect":{}}
 {"request":{"op":"draw"},"expect":{"focus":null},"cells":[[0,0,"Build ░░█░"],[0,1,"▄▅█"],[0,2,"--+ +"],[0,3,"ok+++"]]}
 {"request":{"op":"submit","root":{"kind":"progress","key":22,"label":"Build","position":2,"total":4,"columns":4}},"expect":{}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Build ██░░ 50%"]]}
 {"request":{"op":"submit","root":{"kind":"chart","key":25,"chart":{"x":{"min":0,"max":10},"y":{"min":0,"max":10},"rows":4,"series":[{"name":"trend","kind":"line","marker":"o","points":[{"x":-10,"y":5},{"x":20,"y":5}]}]}}},"expect":{}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,1,"│ooooooooooooooooooooooo"],[0,3,"└─"]]}
+{"request":{"op":"set_title","title":"Termite Gallery"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"header","key":2},{"kind":"panes","key":3,"mode":"tabs","items":[{"label":"Fields","node":{"kind":"panes","key":4,"mode":"collapsible","active":5,"items":[{"label":"Form","node":{"kind":"editor","key":5,"mode":"field","value":"a"}}]}},{"label":"Other","node":{"kind":"placeholder","key":6,"text":"Empty"}}]},{"kind":"footer","key":7}]}},"expect":{}}
+{"request":{"op":"focus","key":5},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"b"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5}}
+{"request":{"op":"poll_widget"},"expect":{"key":5,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"set_pane","key":4,"pane":null},"expect":{"changed":true}}
+{"request":{"op":"poll_widget"},"expect":{"key":4,"outcome":{"kind":"pane_changed","pane":null}}}
+{"request":{"op":"bind_key","scope":"screen","binding":{"shortcut":{"key":{"character":"q"}},"action":99,"label":"Quit"}},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,0,"Termite Gallery"],[2,2,"Form"],[0,3,"q Quit"]]}
+{"request":{"op":"set_pane","key":4,"pane":5},"expect":{"changed":true}}
+{"request":{"op":"poll_widget"},"expect":{"key":4,"outcome":{"kind":"pane_changed","pane":5}}}
+{"request":{"op":"widget_state","key":5},"expect":{"value":"ab"}}
+{"request":{"op":"submit","root":{"kind":"animated","key":41,"transition":90,"property":"position","child":{"kind":"label","key":42,"text":"Fly"}}},"expect":{}}
+{"request":{"op":"reduced_motion","enabled":false},"expect":null}
+{"request":{"op":"start_transition","id":90,"from":{"position":{"x":0,"y":0}},"to":{"position":{"x":8,"y":2}},"timing":{"millis":100},"delay_ms":10},"expect":null}
+{"request":{"op":"advance_clock","millis":5},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Fly"],[4,1,"   "]]}
+{"request":{"op":"advance_clock","millis":55},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"   "],[4,1,"Fly"]]}
+{"request":{"op":"start_transition","id":90,"from":{"position":{"x":0,"y":0}},"to":{"position":{"x":12,"y":1}},"timing":{"speed":8}},"expect":null}
+{"request":{"op":"poll_motion"},"expect":{"kind":"cancelled","id":90,"value":{"position":{"x":4,"y":1}}}}
+{"request":{"op":"advance_clock","millis":250},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[6,1,"Fly"]]}
+{"request":{"op":"cancel_transition","id":90},"expect":{"cancelled":true}}
+{"request":{"op":"poll_motion"},"expect":{"kind":"cancelled","id":90,"value":{"position":{"x":6,"y":1}}}}
+{"request":{"op":"reduced_motion","enabled":true},"expect":null}
+{"request":{"op":"start_transition","id":90,"from":{"position":{"x":0,"y":0}},"to":{"position":{"x":12,"y":2}},"timing":{"millis":1000}},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[12,2,"Fly"]]}
+{"request":{"op":"poll_motion"},"expect":{"kind":"completed","id":90,"value":{"position":{"x":12,"y":2}}}}
+{"request":{"op":"submit","root":{"kind":"markdown_viewer","key":54,"rows":2,"source":"# Intro\n\nContent\n\n## Links\n\n[one](first) [two](second)"}},"expect":{}}
+{"request":{"op":"widget_state","key":54},"expect":{"headings":[{"level":1,"title":"Intro"},{"level":2,"title":"Links"}]}}
+{"request":{"op":"jump_markdown","key":54,"heading":1},"expect":{"scroll":2}}
+{"request":{"op":"poll_widget"},"expect":{"key":54,"outcome":{"kind":"markdown_heading","heading":1,"scroll":2}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":54}}
+{"request":{"op":"poll_widget"},"expect":{"key":54,"outcome":{"kind":"text_focused","target":{"link":"second"}}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":54}}
+{"request":{"op":"poll_widget"},"expect":{"key":54,"outcome":{"kind":"text_activated","target":{"link":"second"}}}}
+{"request":{"op":"hyperlinks"},"expect":{"enabled":false}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":5,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":5,"rows":5}}}
+{"request":{"op":"submit","root":{"key":1,"kind":"column","children":[{"key":2,"kind":"rich_text","spans":[{"text":"ab é","style":{"bold":true}},{"text":"星","style":{"foreground":2}}]},{"key":3,"kind":"label","text":"Below"}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,2,"Below"]],"cell_styles":[[3,0,{"symbol":"é","width":1,"bold":true}],[0,1,{"symbol":"星","width":2,"foreground":2}],[1,1,{"symbol":"","width":0}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":8}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":8}}}
+{"request":{"op":"submit","root":{"key":1,"kind":"markup","source":"\\[bold]literal"}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"[bold]literal"]]}
+{"request":{"op":"submit","root":{"key":61,"kind":"editor","mode":"document","rows":3,"value":"let x = 1;\n  next","options":{"line_numbers":true,"syntax":"rust"}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{"focus":61},"cells":[[0,0,"1 │ let x = 1;"],[0,1,"2 │   next"]],"cell_styles":[[4,0,{"symbol":"l","foreground":261}],[12,0,{"symbol":"1","foreground":259}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"!"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":61}}
+{"request":{"op":"poll_widget"},"expect":{"key":61,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":{"character":"z"},"modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":61}}
+{"request":{"op":"poll_widget"},"expect":{"key":61,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"widget_state","key":61},"expect":{"value":"let x = 1;\n  next"}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":{"character":"y"},"modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":61}}
+{"request":{"op":"poll_widget"},"expect":{"key":61,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":{"character":"a"},"modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":61}}
+{"request":{"op":"poll_widget"},"expect":{"key":61,"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":{"character":"c"},"modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":61}}
+{"request":{"op":"poll_widget"},"expect":{"key":61,"outcome":{"kind":"edit","event":{"copied":"let x = 1;\n  next!"}}}}
+{"request":{"op":"clipboard"},"expect":"let x = 1;\n  next!"}
+{"request":{"op":"submit","root":{"key":61,"kind":"editor","mode":"document","rows":3,"value":"let x = 1;\n  next","options":{"line_numbers":true,"syntax":"rust","read_only":true}}},"expect":{}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":{"character":"v"},"modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":61}}
+{"request":{"op":"poll_widget"},"expect":{"key":61,"outcome":{"kind":"edit","event":"read_only"}}}
+{"request":{"op":"widget_state","key":61},"expect":{"value":"let x = 1;\n  next!"}}
+{"request":{"op":"submit","root":{"key":70,"kind":"column","children":[{"key":71,"kind":"choice","control":"checkbox","items":[{"key":1,"label":"Check"}],"selected":[1]},{"key":72,"kind":"choice","control":"switch","items":[{"key":4,"label":"Switch"}]},{"key":73,"kind":"choice","control":"radio","items":[{"key":1,"label":"Left"},{"key":2,"label":"Disabled","disabled":true},{"key":3,"label":"Right"}],"rows":3},{"key":74,"kind":"choice","control":"select","items":[{"key":1,"label":"Left"},{"key":2,"label":"Disabled","disabled":true},{"key":3,"label":"Right"}],"rows":3}]}},"expect":{}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":"enter"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":71}}
+{"request":{"op":"poll_widget"},"expect":{"key":71,"outcome":{"kind":"chosen","item":1,"selected":[]}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":"tab"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":71}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":"enter"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":72}}
+{"request":{"op":"poll_widget"},"expect":{"key":72,"outcome":{"kind":"chosen","item":4,"selected":[4]}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":"tab"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":72}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":"down"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":73}}
+{"request":{"op":"poll_widget"},"expect":{"key":73,"outcome":{"kind":"chosen","item":3,"selected":[3]}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":"tab"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":73}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":"enter"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":74}}
+{"request":{"op":"poll_widget"},"expect":{"key":74,"outcome":{"kind":"cursor","item":1}}}
+{"request":{"op":"widget_state","key":74},"expect":{"expanded":true}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":"down"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":74}}
+{"request":{"op":"poll_widget"},"expect":{"key":74,"outcome":{"kind":"cursor","item":3}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":"enter"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":74}}
+{"request":{"op":"poll_widget"},"expect":{"key":74,"outcome":{"kind":"chosen","item":3,"selected":[3]}}}
+{"request":{"op":"widget_state","key":74},"expect":{"expanded":false,"selected":[3]}}
+{"request":{"op":"submit","root":{"key":80,"kind":"drawing","columns":5,"rows":3,"commands":[{"geometry":{"shape":"map","min":{"x":-10,"y":-10},"max":{"x":10,"y":10},"points":[{"x":-10,"y":-10},{"x":10,"y":10},{"x":20,"y":0}]},"marker":"o"},{"geometry":{"shape":"braille","dots":[{"x":4,"y":4},{"x":5,"y":7}]}}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[4,0,"o"],[0,2,"o"],[2,1,"⢁"]]}

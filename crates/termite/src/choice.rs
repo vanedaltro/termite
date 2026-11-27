@@ -64,6 +64,21 @@ impl Choice {
         }
     }
 
+    /// Set the initial selected keys before mounting this control.
+    /// The view rejects selections that do not fit the control.
+    pub fn initially_selected(mut self, keys: impl IntoIterator<Item = Key>) -> Self {
+        self.selected = keys.into_iter().collect();
+        if let Some(first) = self
+            .items
+            .iter()
+            .find(|item| self.selected.contains(&item.key))
+        {
+            self.cursor = Some(first.key);
+            self.reveal_cursor();
+        }
+        self
+    }
+
     pub fn kind(&self) -> ChoiceKind {
         self.kind
     }
@@ -94,6 +109,9 @@ impl Choice {
     pub(crate) fn valid(&self) -> bool {
         let mut keys = HashSet::new();
         self.items.iter().all(|item| keys.insert(item.key))
+            && self.selected.iter().all(|&key| self.contains_enabled(key))
+            && (self.kind == ChoiceKind::MultiSelect || self.selected.len() <= 1)
+            && (self.kind != ChoiceKind::Radio || !self.enabled() || !self.selected.is_empty())
             && (!matches!(self.kind, ChoiceKind::Checkbox | ChoiceKind::Switch)
                 || self.items.len() == 1)
     }

@@ -150,7 +150,7 @@ fn dashboard_commands_expose_validation_suggestions_and_state() {
     );
     assert_eq!(
         run(&mut session, json!({"op":"poll_widget"})),
-        json!({"key":1,"outcome":{"kind":"edit","event":"changed"}})
+        json!({"key":1,"generation":1,"outcome":{"kind":"edit","event":"changed"}})
     );
     press(&mut session, KeySymbol::Enter);
     assert_eq!(

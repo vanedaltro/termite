@@ -5,8 +5,8 @@ use std::{
 };
 
 use crate::{
-    ComponentKind, Dock, DrawText, Drawing, Grid, Layer, RichText, Size, Style, Widget,
-    component::ComponentDescription,
+    Chrome, ComponentKind, Dock, DrawText, Drawing, Grid, Layer, MotionProperty, Pane, PaneMode,
+    RichText, Size, Style, TransitionId, Widget, component::ComponentDescription, panes::Panes,
 };
 
 pub type Key = u64;
@@ -28,6 +28,13 @@ pub(crate) enum Kind {
     Label(String),
     RichText(RichText),
     Widget(Widget),
+    Panes(Panes),
+    Chrome(Chrome),
+    Animated {
+        id: TransitionId,
+        property: MotionProperty,
+        child: Box<Node>,
+    },
     Grid(Grid),
     Dock {
         docks: Vec<Dock>,
@@ -105,6 +112,25 @@ impl Node {
 
     pub fn rich_text(key: Key, text: RichText) -> Self {
         Self::new(key, Kind::RichText(text))
+    }
+
+    pub fn animated(key: Key, id: TransitionId, property: MotionProperty, child: Node) -> Self {
+        Self::new(
+            key,
+            Kind::Animated {
+                id,
+                property,
+                child: Box::new(child),
+            },
+        )
+    }
+
+    pub fn chrome(key: Key, chrome: Chrome) -> Self {
+        Self::new(key, Kind::Chrome(chrome))
+    }
+
+    pub fn panes(key: Key, mode: PaneMode, items: Vec<Pane>, active: Option<Key>) -> Self {
+        Self::new(key, Kind::Panes(Panes::new(mode, items, active)))
     }
 
     pub fn widget(key: Key, widget: Widget) -> Self {
@@ -267,6 +293,19 @@ impl Node {
                 Kind::Drawing(drawing) if !drawing.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
+                Kind::Animated { child, .. } => pending.push((child, Some(node.key), depth + 1)),
+                Kind::Panes(panes) => {
+                    if !panes.valid() {
+                        return Err(ViewError::InvalidWidget(node.key));
+                    }
+                    pending.extend(
+                        panes
+                            .items
+                            .iter()
+                            .rev()
+                            .map(|pane| (&pane.node, Some(node.key), depth + 1)),
+                    );
+                }
                 Kind::Widget(widget) if !widget.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
@@ -297,12 +336,34 @@ impl Node {
                 overlays.iter().for_each(|layer| visit(&layer.node));
             }
             Kind::Scroll { content, .. } => visit(content),
+            Kind::Animated { child, .. } => visit(child),
+            Kind::Panes(panes) => panes.items.iter().for_each(|pane| visit(&pane.node)),
             _ => {}
         }
     }
 
+    pub(crate) fn visible(&self, key: Key) -> bool {
+        if self.key == key {
+            return true;
+        }
+        if let Kind::Panes(panes) = &self.kind {
+            return panes.child().is_some_and(|node| node.visible(key));
+        }
+        let mut visible = false;
+        self.visit_children(|child| visible |= !visible && child.visible(key));
+        visible
+    }
+
+    pub(crate) fn has_pane_header(&self) -> bool {
+        matches!(&self.kind, Kind::Panes(panes) if panes.has_header())
+    }
+
     pub(crate) fn has_text_targets(&self) -> bool {
-        matches!(&self.kind, Kind::RichText(text) if text.spans.iter().any(|span| span.target.is_some()))
+        match &self.kind {
+            Kind::RichText(text) => text.spans.iter().any(|span| span.target.is_some()),
+            Kind::Widget(Widget::Markdown(view)) => view.has_links(),
+            _ => false,
+        }
     }
 
     pub(crate) fn find(&self, key: Key) -> Option<&Node> {
@@ -319,24 +380,24 @@ impl Node {
     }
 
     pub(crate) fn retain_widgets(&mut self, previous: &Node) {
-        fn index<'a>(root: &'a Node, widgets: &mut HashMap<Key, &'a Widget>) {
-            if let Kind::Widget(widget) = &root.kind {
-                widgets.insert(root.key, widget);
+        fn index<'a>(root: &'a Node, nodes: &mut HashMap<Key, &'a Kind>) {
+            if matches!(root.kind, Kind::Widget(_) | Kind::Panes(_)) {
+                nodes.insert(root.key, &root.kind);
             }
-            root.visit_children(|child| index(child, widgets));
+            root.visit_children(|child| index(child, nodes));
         }
-        fn restore(root: &mut Node, widgets: &HashMap<Key, &Widget>) {
-            if let Kind::Widget(new) = &mut root.kind
-                && let Some(old) = widgets.get(&root.key)
-            {
-                new.retain(old);
+        fn restore(root: &mut Node, nodes: &HashMap<Key, &Kind>) {
+            match (&mut root.kind, nodes.get(&root.key).copied()) {
+                (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
+                (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
+                _ => {}
             }
-            root.visit_children_mut(|child| restore(child, widgets));
+            root.visit_children_mut(|child| restore(child, nodes));
         }
-        let mut widgets = HashMap::new();
-        index(previous, &mut widgets);
-        if !widgets.is_empty() {
-            restore(self, &widgets);
+        let mut nodes = HashMap::new();
+        index(previous, &mut nodes);
+        if !nodes.is_empty() {
+            restore(self, &nodes);
         }
     }
 
@@ -356,6 +417,11 @@ impl Node {
                 overlays.iter_mut().for_each(|layer| visit(&mut layer.node));
             }
             Kind::Scroll { content, .. } => visit(content),
+            Kind::Animated { child, .. } => visit(child),
+            Kind::Panes(panes) => panes
+                .items
+                .iter_mut()
+                .for_each(|pane| visit(&mut pane.node)),
             _ => {}
         }
     }
@@ -382,6 +448,11 @@ impl Node {
                     .find_map(|layer| layer.node.find_mut(key))
             }),
             Kind::Scroll { content, .. } => content.find_mut(key),
+            Kind::Animated { child, .. } => child.find_mut(key),
+            Kind::Panes(panes) => panes
+                .items
+                .iter_mut()
+                .find_map(|pane| pane.node.find_mut(key)),
             _ => None,
         }
     }
@@ -398,7 +469,18 @@ impl Node {
             Kind::Widget(Widget::Table(_)) => ComponentKind::Table,
             Kind::Widget(Widget::Calendar(_)) => ComponentKind::Calendar,
             Kind::Widget(Widget::Chart(_)) => ComponentKind::Chart,
+            Kind::Widget(Widget::Markdown(_)) => ComponentKind::Markdown,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
+            Kind::Panes(_) => ComponentKind::Panes,
+            Kind::Animated { .. } => ComponentKind::Animated,
+            Kind::Chrome(chrome) => match chrome {
+                Chrome::Header => ComponentKind::Header,
+                Chrome::Footer => ComponentKind::Footer,
+                Chrome::Separator => ComponentKind::Separator,
+                Chrome::Placeholder(_) => ComponentKind::Placeholder,
+                Chrome::Digits(_) => ComponentKind::Digits,
+                Chrome::Welcome { .. } => ComponentKind::Welcome,
+            },
             Kind::Button { .. } => ComponentKind::Button,
             Kind::Grid(_) => ComponentKind::Grid,
             Kind::Dock { .. } => ComponentKind::Dock,
@@ -433,7 +515,14 @@ impl Node {
                 .fold(0, u16::saturating_add),
             Kind::RichText(text) => text.desired_rows(width),
             Kind::Widget(widget) => widget.rows(),
+            Kind::Panes(panes) => {
+                let header = u16::from(panes.has_header());
+                header.saturating_add(panes.child().map_or(0, |child| child.desired_rows(width)))
+            }
+
             Kind::Drawing(drawing) => drawing.rows,
+            Kind::Animated { child, .. } => child.desired_rows(width),
+            Kind::Chrome(chrome) => chrome.rows(),
             _ => 1,
         }
     }

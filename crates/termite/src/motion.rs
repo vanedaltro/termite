@@ -67,6 +67,56 @@ pub enum MotionEvent {
     },
 }
 
+/// A rendered property driven by a transition sample.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MotionProperty {
+    Position,
+    X,
+    Y,
+    Width,
+    Height,
+    Foreground,
+    Background,
+}
+
+impl MotionProperty {
+    pub(crate) fn bounds(self, mut bounds: crate::Rect, value: Option<MotionValue>) -> crate::Rect {
+        match (self, value) {
+            (Self::Position, Some(MotionValue::Position { x, y })) => {
+                bounds.x = bounds.x.saturating_add(x);
+                bounds.y = bounds.y.saturating_add(y);
+            }
+            (Self::X, Some(MotionValue::Number(x))) => bounds.x = bounds.x.saturating_add(x),
+            (Self::Y, Some(MotionValue::Number(y))) => bounds.y = bounds.y.saturating_add(y),
+            (Self::Width, Some(MotionValue::Number(width))) => {
+                bounds.width = width.clamp(0, i32::from(u16::MAX)) as u16;
+            }
+            (Self::Height, Some(MotionValue::Number(height))) => {
+                bounds.height = height.clamp(0, i32::from(u16::MAX)) as u16;
+            }
+            _ => {}
+        }
+        bounds
+    }
+
+    pub(crate) fn style(
+        self,
+        mut style: crate::TextStyle,
+        value: Option<MotionValue>,
+    ) -> crate::TextStyle {
+        if let Some(MotionValue::Rgb { red, green, blue }) = value {
+            let color = Some(crate::Color::Rgb(red, green, blue));
+            match self {
+                Self::Foreground => style.foreground = color,
+                Self::Background => style.background = color,
+                _ => {}
+            }
+        }
+        style
+    }
+}
+
 struct Transition {
     from: MotionValue,
     to: MotionValue,
@@ -156,7 +206,8 @@ pub(crate) struct Timeline {
 }
 
 impl Timeline {
-    fn settle(&mut self, now: Duration) {
+    fn settle(&mut self, now: Duration) -> bool {
+        let before = self.active.len();
         self.active.retain(|&id, transition| {
             if self.reduced_motion || transition.finished(now) {
                 let value = transition.to;
@@ -167,6 +218,11 @@ impl Timeline {
                 true
             }
         });
+        self.active.len() != before
+    }
+
+    pub(crate) fn active(&self) -> bool {
+        !self.active.is_empty()
     }
 
     fn start(&mut self, id: TransitionId, motion: Motion, now: Duration) -> Result<(), Error> {
@@ -213,7 +269,7 @@ impl Timeline {
         }
     }
 
-    fn value(&self, id: TransitionId, now: Duration) -> Option<MotionValue> {
+    pub(crate) fn value(&self, id: TransitionId, now: Duration) -> Option<MotionValue> {
         self.active
             .get(&id)
             .map(|transition| transition.sample(now))
@@ -225,33 +281,45 @@ impl Session {
     /// Start or interrupt a transition on the same clock used by timers.
     pub fn start_transition(&mut self, id: TransitionId, motion: Motion) -> Result<(), Error> {
         self.ensure_open()?;
-        self.timeline.start(id, motion, self.scheduler.now())
+        self.timeline.start(id, motion, self.scheduler.now())?;
+        self.invalidate(crate::Invalidation::Layout);
+        Ok(())
     }
 
     pub fn transition_value(&mut self, id: TransitionId) -> Result<Option<MotionValue>, Error> {
         self.ensure_open()?;
         let now = self.scheduler.now();
-        self.timeline.settle(now);
+        if self.timeline.settle(now) {
+            self.invalidate(crate::Invalidation::Layout);
+        }
         Ok(self.timeline.value(id, now))
     }
 
     pub fn cancel_transition(&mut self, id: TransitionId) -> Result<bool, Error> {
         self.ensure_open()?;
         let now = self.scheduler.now();
-        self.timeline.settle(now);
-        Ok(self.timeline.cancel(id, now))
+        let settled = self.timeline.settle(now);
+        let cancelled = self.timeline.cancel(id, now);
+        if settled || cancelled {
+            self.invalidate(crate::Invalidation::Layout);
+        }
+        Ok(cancelled)
     }
 
     pub fn set_reduced_motion(&mut self, reduced: bool) -> Result<(), Error> {
         self.ensure_open()?;
         self.timeline.reduced_motion = reduced;
-        self.timeline.settle(self.scheduler.now());
+        if self.timeline.settle(self.scheduler.now()) {
+            self.invalidate(crate::Invalidation::Layout);
+        }
         Ok(())
     }
 
     pub fn poll_motion(&mut self) -> Result<Option<MotionEvent>, Error> {
         self.ensure_open()?;
-        self.timeline.settle(self.scheduler.now());
+        if self.timeline.settle(self.scheduler.now()) {
+            self.invalidate(crate::Invalidation::Layout);
+        }
         Ok(self.timeline.events.pop_front())
     }
 }

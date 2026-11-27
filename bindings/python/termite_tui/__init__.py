@@ -9,6 +9,9 @@ import sys
 from typing import Sequence
 
 
+CAP_CONTENT_DOCUMENT = 1 << 2
+
+
 class Kind(IntEnum):
     ROW = 1
     COLUMN = 2
@@ -183,9 +186,14 @@ class Session:
         _check(self._lib.termite_snapshot(self._handle, data, length, ct.byref(length)))
         return bytes(data)
 
+    @property
+    def capabilities(self) -> int:
+        query = getattr(self._lib, "termite_capabilities", None)
+        return query() if query is not None else 0
+
     def runtime(self, request: str) -> str:
         """Execute one dashboard document and return its JSON reply."""
-        if not hasattr(self._lib, "termite_capabilities") or not self._lib.termite_capabilities() & 1:
+        if not self.capabilities & 1:
             raise RuntimeError("Termite library lacks dashboard document support")
         data = request.encode("utf-8")
         _check(self._lib.termite_runtime(self._handle, data, len(data)))

@@ -23,16 +23,51 @@ impl From<Point> for (i32, i32) {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "shape", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DrawingShape {
-    Point { at: Point },
-    Points { points: Vec<Point> },
-    Line { from: Point, to: Point },
-    Rectangle { at: Point, width: u16, height: u16 },
-    Fill { at: Point, width: u16, height: u16 },
-    Clear { at: Point, width: u16, height: u16 },
-    Circle { center: Point, radius: u16 },
-    Text { at: Point, text: String },
-    Pattern { at: Point, lines: Vec<String> },
-    Braille { dots: Vec<Point> },
+    Point {
+        at: Point,
+    },
+    Points {
+        points: Vec<Point>,
+    },
+    Line {
+        from: Point,
+        to: Point,
+    },
+    Rectangle {
+        at: Point,
+        width: u16,
+        height: u16,
+    },
+    Fill {
+        at: Point,
+        width: u16,
+        height: u16,
+    },
+    Clear {
+        at: Point,
+        width: u16,
+        height: u16,
+    },
+    Circle {
+        center: Point,
+        radius: u16,
+    },
+    Text {
+        at: Point,
+        text: String,
+    },
+    Pattern {
+        at: Point,
+        lines: Vec<String>,
+    },
+    Map {
+        points: Vec<Point>,
+        min: Point,
+        max: Point,
+    },
+    Braille {
+        dots: Vec<Point>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -165,6 +200,20 @@ fn rasterize(
         }
         DrawingShape::Circle { center, radius } => {
             circle(*center, *radius, |x, y| raster.point(x, y, marker, style));
+        }
+        DrawingShape::Map { points, min, max } if min.x < max.x && min.y < max.y => {
+            let project = |value: i32, low: i32, high: i32, cells: u16| {
+                let numerator =
+                    (i64::from(value) - i64::from(low)) * i64::from(cells.saturating_sub(1));
+                (numerator / (i64::from(high) - i64::from(low))) as i32
+            };
+            for point in points {
+                if (min.x..=max.x).contains(&point.x) && (min.y..=max.y).contains(&point.y) {
+                    let x = project(point.x, min.x, max.x, columns);
+                    let y = i32::from(rows) - 1 - project(point.y, min.y, max.y, rows);
+                    raster.point(x, y, marker, style);
+                }
+            }
         }
         DrawingShape::Braille { dots } => {
             let mut cells = BTreeMap::<(i32, i32), u32>::new();

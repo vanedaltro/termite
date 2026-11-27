@@ -103,6 +103,7 @@ impl Session {
             BindingScope::Component(key) => Owner::Component(self.task_owner(key)?),
         };
         self.shortcuts.set(owner, binding);
+        self.invalidate(crate::Invalidation::Paint);
         Ok(())
     }
 

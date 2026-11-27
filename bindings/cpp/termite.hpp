@@ -70,8 +70,10 @@ public:
         return bytes;
     }
 
+    static uint64_t capabilities() { return termite_capabilities(); }
+
     std::string runtime(std::string_view request) {
-        if ((termite_capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
+        if ((capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
             throw Error(TERMITE_INVALID_ARGUMENT);
         check(termite_runtime(handle_,
                               reinterpret_cast<const uint8_t *>(request.data()), request.size()));

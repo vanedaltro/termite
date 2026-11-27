@@ -2,7 +2,9 @@
 
 use serde::Serialize;
 
-use crate::{Calendar, CalendarDate, Chart, Table, TablePosition, calendar::CALENDAR_ROWS};
+use crate::{
+    Calendar, CalendarDate, Chart, MarkdownView, Table, TablePosition, calendar::CALENDAR_ROWS,
+};
 
 use crate::{
     Choice, EditEvent, Editor, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol,
@@ -51,6 +53,7 @@ pub enum Widget {
     Table(Box<Table>),
     Calendar(Calendar),
     Chart(Box<Chart>),
+    Markdown(Box<MarkdownView>),
     Log { view: Box<LogView>, rows: u16 },
 }
 
@@ -65,6 +68,10 @@ impl Widget {
 
     pub fn table(table: Table) -> Self {
         Self::Table(Box::new(table))
+    }
+
+    pub fn markdown(view: MarkdownView) -> Self {
+        Self::Markdown(Box::new(view))
     }
 
     pub fn chart(chart: Chart) -> Self {
@@ -86,6 +93,7 @@ impl Widget {
             Self::Table(table) => table.height(),
             Self::Calendar(_) => CALENDAR_ROWS,
             Self::Chart(chart) => chart.rows,
+            Self::Markdown(view) => view.rows(),
             Self::Log { rows, .. } => *rows,
         }
     }
@@ -99,6 +107,7 @@ impl Widget {
             Self::Table(table) => table.valid(),
             Self::Calendar(_) => true,
             Self::Chart(chart) => chart.valid(),
+            Self::Markdown(_) => true,
         }
     }
 
@@ -111,6 +120,7 @@ impl Widget {
             Self::Table(table) => table.focusable(),
             Self::Calendar(_) => true,
             Self::Chart(_) => false,
+            Self::Markdown(_) => true,
         }
     }
 
@@ -129,6 +139,7 @@ impl Widget {
             (Self::Tree(new), Self::Tree(old)) => new.retain(old),
             (Self::Table(new), Self::Table(old)) => new.retain(old),
             (Self::Calendar(new), Self::Calendar(old)) => new.retain(old),
+            (Self::Markdown(new), Self::Markdown(old)) => new.retain(old),
             (Self::Log { view: new, .. }, Self::Log { view: old, .. }) => new.retain(old),
             _ => {}
         }
@@ -152,6 +163,7 @@ impl Widget {
             Self::Table(table) => table.display(focused, bounds),
             Self::Calendar(calendar) => calendar.display(focused),
             Self::Chart(chart) => chart.display(bounds.width, bounds.height),
+            Self::Markdown(view) => view.display(focused),
             Self::Log { view, rows } => view.display(*rows),
         }
     }
@@ -216,6 +228,18 @@ impl Widget {
                 };
                 Some(WidgetOutcome::DateSelected { date, activated })
             }
+            Self::Markdown(view) => match input {
+                InteractionInput::Key { key, modifiers, .. }
+                    if *modifiers == crate::Modifiers::default() =>
+                {
+                    view.key(key, bounds)
+                }
+                InteractionInput::Pointer {
+                    pointer: PointerKind::Wheel { y, .. },
+                    ..
+                } => Some(view.step(i32::from(*y), bounds)),
+                _ => None,
+            },
             Self::Chart(_) => None,
             Self::Table(table) => match input {
                 InteractionInput::Key { key, modifiers, .. }
@@ -309,8 +333,18 @@ pub enum WidgetOutcome {
     Activated {
         item: Key,
     },
+    TextFocused {
+        target: TextTarget,
+    },
+    MarkdownHeading {
+        heading: usize,
+        scroll: u16,
+    },
     TextActivated {
         target: TextTarget,
+    },
+    PaneChanged {
+        pane: Option<Key>,
     },
     DateSelected {
         date: CalendarDate,
@@ -334,6 +368,7 @@ pub enum WidgetOutcome {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct WidgetEvent {
     pub key: Key,
+    pub generation: u64,
     pub outcome: WidgetOutcome,
 }
 
@@ -343,6 +378,16 @@ impl Session {
         match &self.root.as_ref()?.find(key)?.kind {
             Kind::Widget(widget) => Some(widget),
             _ => None,
+        }
+    }
+
+    pub(crate) fn queue_widget(&mut self, key: Key, outcome: WidgetOutcome) {
+        if let Some(owner) = self.component(key) {
+            self.widget_events.push_back(WidgetEvent {
+                key,
+                generation: owner.id.generation,
+                outcome,
+            });
         }
     }
 
@@ -356,6 +401,37 @@ impl Session {
             Some(Widget::Editor(widget)) => Ok(&widget.editor),
             _ => Err(Error::InvalidView(ViewError::UnsupportedProperty(key))),
         }
+    }
+
+    pub fn set_clipboard(&mut self, value: Option<String>) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.clipboard = value;
+        Ok(())
+    }
+
+    pub fn clipboard(&self) -> Result<Option<&str>, Error> {
+        self.ensure_open()?;
+        Ok(self.clipboard.as_deref())
+    }
+
+    pub fn jump_markdown(&mut self, key: Key, heading: usize) -> Result<u16, Error> {
+        self.ensure_open()?;
+        let columns = self
+            .refresh_frame()?
+            .geometry()
+            .iter()
+            .find(|item| item.key == key)
+            .map_or(0, |item| item.bounds.width);
+        let Some(Widget::Markdown(view)) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        if !view.jump(heading, columns) {
+            return Err(Error::InvalidView(ViewError::InvalidTextTarget));
+        }
+        let scroll = view.scroll();
+        self.queue_widget(key, WidgetOutcome::MarkdownHeading { heading, scroll });
+        self.invalidate(Invalidation::Paint);
+        Ok(scroll)
     }
 
     /// Complete a pending directory request on the active screen.
@@ -405,12 +481,12 @@ impl Session {
         };
         let event = widget.editor.apply_suggestion(index);
         if event != EditEvent::Ignored {
-            self.widget_events.push_back(WidgetEvent {
+            self.queue_widget(
                 key,
-                outcome: WidgetOutcome::Edit {
+                WidgetOutcome::Edit {
                     event: event.clone(),
                 },
-            });
+            );
             self.invalidate(Invalidation::Paint);
         }
         Ok(event)
@@ -460,10 +536,7 @@ impl Session {
             return Ok(false);
         };
         self.set_focus(Some(key));
-        self.widget_events.push_back(WidgetEvent {
-            key,
-            outcome: WidgetOutcome::TextActivated { target },
-        });
+        self.queue_widget(key, WidgetOutcome::TextActivated { target });
         Ok(true)
     }
 
@@ -505,6 +578,12 @@ impl Session {
             .iter()
             .find(|item| item.key == key)
             .map_or(Rect::default(), |item| item.bounds);
+        let paste = self.clipboard.as_ref().filter(|_| {
+            self.widget(key).is_some_and(Widget::accepts_text)
+                && matches!(input, InteractionInput::Key { key: KeySymbol::Character('v' | 'V'), modifiers, .. }
+                    if (modifiers.control || modifiers.super_key) && !modifiers.alt)
+        }).map(|value| InteractionInput::Paste { text: value.clone() });
+        let input = paste.as_ref().unwrap_or(input);
         let ticket = self.next_directory_ticket;
         let widget = self.widget_mut(key).expect("widget was checked");
         let before = widget.rows();
@@ -516,11 +595,18 @@ impl Session {
         } else {
             Invalidation::Layout
         };
+        if let WidgetOutcome::Edit {
+            event: EditEvent::Copied(value) | EditEvent::Cut(value),
+        } = &outcome
+            && !value.is_empty()
+        {
+            self.clipboard = Some(value.clone());
+        }
         if matches!(outcome, WidgetOutcome::DirectoryRequested { .. }) {
             self.next_directory_ticket =
                 ticket.checked_add(1).expect("directory tickets exhausted");
         }
-        self.widget_events.push_back(WidgetEvent { key, outcome });
+        self.queue_widget(key, outcome);
         self.invalidate(invalidation);
         Ok(true)
     }

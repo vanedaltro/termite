@@ -143,3 +143,69 @@ fn dashboard_motion_uses_the_same_controlled_clock() {
     );
     assert_eq!(run(json!({"op":"poll_motion"})), Value::Null);
 }
+
+#[test]
+fn rendered_position_and_color_follow_the_clock_and_final_repaint() {
+    use termite::{Color, MotionProperty, Node};
+
+    let mut session = Session::headless(Size::new(12, 5), Theme::default()).unwrap();
+    session
+        .submit(Node::animated(
+            1,
+            40,
+            MotionProperty::Position,
+            Node::animated(2, 41, MotionProperty::Foreground, Node::label(3, "●")),
+        ))
+        .unwrap();
+    session
+        .start_transition(
+            40,
+            Motion {
+                from: MotionValue::Position { x: 0, y: 0 },
+                to: MotionValue::Position { x: 8, y: 2 },
+                timing: MotionTiming::Duration(Duration::from_millis(100)),
+                delay: Duration::from_millis(10),
+                easing: Easing::Linear,
+            },
+        )
+        .unwrap();
+    session
+        .start_transition(
+            41,
+            Motion {
+                from: MotionValue::Rgb {
+                    red: 0,
+                    green: 0,
+                    blue: 0,
+                },
+                to: MotionValue::Rgb {
+                    red: 100,
+                    green: 0,
+                    blue: 0,
+                },
+                timing: MotionTiming::Duration(Duration::from_millis(100)),
+                delay: Duration::from_millis(10),
+                easing: Easing::Linear,
+            },
+        )
+        .unwrap();
+
+    session.advance_clock(Duration::from_millis(60)).unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(frame.hit_test(4, 1), Some(3));
+    assert_eq!(frame.cell(4, 1).unwrap().symbol, "●");
+    assert_eq!(
+        frame.cell(4, 1).unwrap().style.foreground,
+        Color::Rgb(50, 0, 0)
+    );
+    assert_eq!(frame.cell(0, 0).unwrap().symbol, " ");
+
+    session.advance_clock(Duration::from_millis(50)).unwrap();
+    assert!(session.poll_motion().unwrap().is_some());
+    assert_eq!(session.draw().unwrap().cell(8, 2).unwrap().symbol, "●");
+    session.set_title("Repaint").unwrap();
+    assert_eq!(
+        session.draw().unwrap().cell(8, 2).unwrap().style.foreground,
+        Color::Rgb(100, 0, 0)
+    );
+}

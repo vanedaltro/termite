@@ -2,6 +2,7 @@
 mod calendar;
 mod chart;
 mod choice;
+mod chrome;
 mod component;
 pub mod document;
 mod drawing;
@@ -15,6 +16,7 @@ mod motion;
 mod navigation;
 mod overlay;
 mod palette;
+mod panes;
 mod raster;
 mod reactive;
 mod render;
@@ -23,6 +25,7 @@ mod routing;
 mod scheduler;
 mod shortcuts;
 mod stylesheet;
+mod syntax;
 mod table;
 mod terminal;
 mod tree;
@@ -40,6 +43,7 @@ use std::{
 pub use calendar::{Calendar, CalendarDate};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use choice::{Choice, ChoiceItem, ChoiceKind};
+pub use chrome::Chrome;
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use drawing::{Drawing, DrawingCommand, DrawingShape, Point};
@@ -50,16 +54,19 @@ pub use input::{
 };
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Rect, Track};
 pub use log_view::{LogView, display_value};
-pub use markdown::{Heading, MarkdownDocument};
+pub use markdown::{Heading, MarkdownDocument, MarkdownView};
 pub use markup::{MarkupError, escape_markup};
 use motion::Timeline;
-pub use motion::{Easing, Motion, MotionEvent, MotionTiming, MotionValue, TransitionId};
+pub use motion::{
+    Easing, Motion, MotionEvent, MotionProperty, MotionTiming, MotionValue, TransitionId,
+};
 use navigation::Navigation;
 pub use navigation::{NavigationEvent, ScreenKind};
 use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandQuery};
+pub use panes::{Pane, PaneMode};
 pub use reactive::{Changes, Invalidation, Property, Update};
 pub use render::{Cell, Color, Frame, Style, Theme};
 pub use rich_text::{
@@ -72,6 +79,7 @@ use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
+pub use syntax::EditorSyntax;
 pub use table::{Table, TableColumn, TableOptions, TablePosition, TableRow, TableSelection};
 use terminal::LiveTerminal;
 pub use tree::{Tree, TreeChildren, TreeEntry};
@@ -187,9 +195,13 @@ pub struct Session {
     dirty: Invalidation,
     components: Components,
     scheduler: Scheduler,
+    title: String,
     timeline: Timeline,
+    motion_frame_time: Option<Duration>,
     buttons: HashMap<Key, ActionId>,
     widget_events: VecDeque<WidgetEvent>,
+    clipboard: Option<String>,
+    hyperlinks: bool,
     next_directory_ticket: u64,
     focus: Option<Key>,
     input: VecDeque<QueuedInput>,
@@ -240,7 +252,9 @@ impl Session {
             theme,
             styles: Styles::default(),
             scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
+            title: "Termite".into(),
             timeline: Timeline::default(),
+            motion_frame_time: None,
             mode,
             root: None,
             frame: None,
@@ -248,6 +262,8 @@ impl Session {
             components: Components::default(),
             buttons: HashMap::new(),
             widget_events: VecDeque::new(),
+            clipboard: None,
+            hyperlinks: false,
             next_directory_ticket: 1,
             focus: None,
             input: VecDeque::new(),
@@ -497,10 +513,33 @@ impl Session {
         self.dirty = self.dirty.max(kind);
     }
 
+    pub fn set_title(&mut self, title: impl Into<String>) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.title = title.into();
+        self.invalidate(Invalidation::Paint);
+        Ok(())
+    }
+
+    pub fn title(&self) -> Result<&str, Error> {
+        self.ensure_open()?;
+        Ok(&self.title)
+    }
+
     fn refresh_frame(&mut self) -> Result<&Frame, Error> {
+        let now = self.scheduler.now();
+        if self.timeline.active() && self.motion_frame_time != Some(now) {
+            self.invalidate(Invalidation::Layout);
+        }
         if self.dirty != Invalidation::None || self.frame.is_none() {
+            let hints = chrome::format_hints(&self.key_hints()?);
+            let details = render::Details {
+                title: &self.title,
+                hints: &hints,
+                timeline: &self.timeline,
+                now,
+            };
             let frame = if self.navigation.is_modal() {
-                self.draw_modal_stack()?
+                self.draw_modal_stack(details)?
             } else {
                 let mut frame =
                     if let (Invalidation::Paint, Some(previous)) = (self.dirty, &self.frame) {
@@ -510,6 +549,7 @@ impl Session {
                             &self.styles,
                             self.root.as_ref(),
                             self.focused_key(),
+                            details,
                         )
                     } else {
                         render::draw(
@@ -518,15 +558,30 @@ impl Session {
                             &self.styles,
                             self.root.as_ref(),
                             self.focused_key(),
+                            details,
                         )?
                     };
                 self.overlays.paint(&mut frame, None, &self.styles);
                 frame
             };
             self.frame = Some(frame);
+            self.motion_frame_time = Some(now);
             self.dirty = Invalidation::None;
         }
         Ok(self.frame.as_ref().expect("frame refreshed"))
+    }
+
+    /// Opt into OSC 8 output when the application knows its terminal supports it.
+    /// Semantic links remain available through input and frame targets in either mode.
+    pub fn set_hyperlinks(&mut self, enabled: bool) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.hyperlinks = enabled;
+        Ok(())
+    }
+
+    pub fn hyperlinks(&self) -> Result<bool, Error> {
+        self.ensure_open()?;
+        Ok(self.hyperlinks)
     }
 
     pub fn draw(&mut self) -> Result<Frame, Error> {
@@ -534,7 +589,7 @@ impl Session {
         self.refresh_frame()?;
         let frame = self.frame.as_ref().expect("frame refreshed");
         if let Mode::Live(terminal) = &mut self.mode {
-            terminal.draw(frame)?;
+            terminal.draw(frame, self.hyperlinks)?;
         }
         Ok(frame.clone())
     }
@@ -542,6 +597,7 @@ impl Session {
     pub fn close(&mut self) -> Result<(), Error> {
         self.input.clear();
         self.widget_events.clear();
+        self.clipboard = None;
         self.routing = Routing::default();
         self.shortcuts = Shortcuts::default();
         self.navigation = Navigation::default();

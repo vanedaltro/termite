@@ -28,6 +28,19 @@ cargo run --locked -p termite-tui --example workspace
 
 Use Ctrl+K for the command palette, Ctrl+H for keyboard help, and Escape to dismiss or exit. The [workspace protocol](docs/workspace-protocol.md) covers input reporting, scoped shortcuts, screens, and commands.
 
+## Run the widget gallery
+
+```sh
+cargo run --locked -p termite-tui --example gallery
+```
+
+Use F1–F5 to switch between content, editors, controls, visuals, and motion.
+Tab moves to a control and Escape exits. The gallery includes fields,
+a syntax-highlighted editor, Markdown links, charts, a calendar, and
+clock-driven transitions. Pass `-- --hyperlinks` to emit OSC 8 links
+on terminals that support them. The [document protocol](docs/dashboard-protocol.md#content-choice-controls-and-motion)
+covers capability discovery and use from all five foreign bindings.
+
 ## Verify the language bindings
 
 ```sh
@@ -35,7 +48,7 @@ cargo test --locked --workspace --all-targets
 tests/verify-consumers.sh
 ```
 
-The conformance script needs Rust, C11 and C++20 compilers, Python 3.9+, Go with cgo, pkg-config, and the Lua 5.4 interpreter and development headers. It stages the shared library, C and C++ headers, Python package and Go sources in a temporary directory, builds or loads each consumer there, and runs the counter in headless and live modes. It runs the [dashboard](docs/dashboard-protocol.md) and [workspace](docs/workspace-protocol.md) replays through all six APIs and checks live terminal cleanup. Set `GO`, `LUA`, `LUA_PKG_CONFIG`, `CC`, `CXX`, or `PYTHON` to select tools. On macOS with Homebrew Lua 5.4, set `LUA` to the interpreter in that formula's `bin` directory, `LUA_PKG_CONFIG=lua`, and `PKG_CONFIG_PATH` to its `lib/pkgconfig` directory.
+The conformance script needs Rust, C11 and C++20 compilers, Python 3.9+, Go with cgo, pkg-config, and the Lua 5.4 interpreter and development headers. It stages the shared library, C and C++ headers, Python package and Go sources in a temporary directory, builds or loads each consumer there, and runs the counter in headless and live modes. It runs the [dashboard](docs/dashboard-protocol.md) and [workspace](docs/workspace-protocol.md) and [gallery](tests/fixtures/gallery-content.ndjson) replays through all six APIs and checks live terminal cleanup. Set `GO`, `LUA`, `LUA_PKG_CONFIG`, `CC`, `CXX`, or `PYTHON` to select tools. On macOS with Homebrew Lua 5.4, set `LUA` to the interpreter in that formula's `bin` directory, `LUA_PKG_CONFIG=lua`, and `PKG_CONFIG_PATH` to its `lib/pkgconfig` directory.
 
 The native API is in `crates/termite`. The foreign ABI and snapshot format are documented in [termite.h](crates/termite-ffi/include/termite.h). All bindings use the same ABI and require explicit or scoped session close. The C++, Python and Lua session APIs must run on their opening OS thread. The Go binding owns a dedicated thread.
 

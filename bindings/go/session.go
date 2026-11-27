@@ -36,6 +36,11 @@ const (
 	Targeted  = C.TERMITE_TARGETED
 )
 
+const CapabilityContentDocument = C.TERMITE_CAP_CONTENT_DOCUMENT
+
+// Capabilities reports the loaded library's supported document features.
+func Capabilities() uint64 { return uint64(C.termite_capabilities()) }
+
 type Style struct {
 	Foreground, Background uint32
 	Bold                   bool

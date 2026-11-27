@@ -1,0 +1,255 @@
+//! Keyed content containers with an optional navigable header.
+
+use serde::Deserialize;
+use unicode_width::UnicodeWidthStr;
+
+use crate::{
+    Color, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers, Node,
+    PointerButton, PointerKind, RichText, Session, TextOverflow, TextSpan, TextStyle, ViewError,
+    WidgetOutcome, view::Kind,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaneMode {
+    Tabs,
+    Switcher,
+    Collapsible,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pane {
+    pub label: String,
+    pub node: Node,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Panes {
+    pub mode: PaneMode,
+    pub items: Vec<Pane>,
+    pub active: Option<Key>,
+}
+
+impl Panes {
+    pub fn new(mode: PaneMode, items: Vec<Pane>, active: Option<Key>) -> Self {
+        let active = if mode != PaneMode::Collapsible {
+            active.or_else(|| items.first().map(|pane| pane.node.key))
+        } else {
+            active
+        };
+        Self {
+            mode,
+            items,
+            active,
+        }
+    }
+
+    pub fn valid(&self) -> bool {
+        !self.items.is_empty()
+            && (self.mode != PaneMode::Collapsible || self.items.len() == 1)
+            && self.can_select(self.active)
+    }
+
+    pub fn can_select(&self, key: Option<Key>) -> bool {
+        match key {
+            Some(key) => self.items.iter().any(|pane| pane.node.key == key),
+            None => self.mode == PaneMode::Collapsible,
+        }
+    }
+
+    pub fn child(&self) -> Option<&Node> {
+        let key = self.active?;
+        self.items
+            .iter()
+            .find(|pane| pane.node.key == key)
+            .map(|pane| &pane.node)
+    }
+
+    pub fn has_header(&self) -> bool {
+        self.mode != PaneMode::Switcher
+    }
+
+    pub fn retain(&mut self, previous: &Self) {
+        if self.mode == previous.mode && self.can_select(previous.active) {
+            self.active = previous.active;
+        }
+    }
+
+    pub fn key(&self, key: &KeySymbol) -> Option<Option<Key>> {
+        if self.mode == PaneMode::Collapsible {
+            return matches!(key, KeySymbol::Enter | KeySymbol::Character(' '))
+                .then(|| self.toggle());
+        }
+        if self.mode == PaneMode::Tabs {
+            let current = self
+                .items
+                .iter()
+                .position(|pane| Some(pane.node.key) == self.active)?;
+            let length = self.items.len();
+            let index = match key {
+                KeySymbol::Left => current.checked_sub(1).unwrap_or(length - 1),
+                KeySymbol::Right => (current + 1) % length,
+                KeySymbol::Home => 0,
+                KeySymbol::End => length - 1,
+                _ => return None,
+            };
+            return Some(Some(self.items[index].node.key));
+        }
+        None
+    }
+
+    pub fn click(&self, x: u16) -> Option<Option<Key>> {
+        if self.mode == PaneMode::Collapsible {
+            return Some(self.toggle());
+        }
+        let mut end = 0;
+        for pane in &self.items {
+            end += title(pane).width();
+            if usize::from(x) < end && self.mode == PaneMode::Tabs {
+                return Some(Some(pane.node.key));
+            }
+        }
+        None
+    }
+
+    fn toggle(&self) -> Option<Key> {
+        if self.active.is_some() {
+            None
+        } else {
+            self.items.first().map(|pane| pane.node.key)
+        }
+    }
+
+    pub fn header(&self, focused: bool) -> RichText {
+        let spans = match self.mode {
+            PaneMode::Tabs => self
+                .items
+                .iter()
+                .map(|pane| {
+                    let active = Some(pane.node.key) == self.active;
+                    TextSpan::plain(title(pane)).styled(TextStyle {
+                        foreground: active.then_some(Color::Cyan),
+                        background: (active && focused).then_some(Color::Indexed(4)),
+                        bold: active.then_some(true),
+                    })
+                })
+                .collect(),
+            PaneMode::Collapsible => self
+                .items
+                .first()
+                .map(|pane| {
+                    let symbol = if self.active.is_some() { "▾" } else { "▸" };
+                    vec![
+                        TextSpan::plain(format!("{symbol} {}", clean_label(pane))).styled(
+                            TextStyle {
+                                foreground: focused.then_some(Color::Cyan),
+                                bold: focused.then_some(true),
+                                ..TextStyle::default()
+                            },
+                        ),
+                    ]
+                })
+                .unwrap_or_default(),
+            PaneMode::Switcher => Vec::new(),
+        };
+        RichText {
+            spans,
+            overflow: TextOverflow::Clip,
+            rows: Some(1),
+            ..RichText::default()
+        }
+    }
+}
+
+fn clean_label(pane: &Pane) -> &str {
+    pane.label.split(['\r', '\n']).next().unwrap_or_default()
+}
+
+fn title(pane: &Pane) -> String {
+    format!(" {} ", clean_label(pane))
+}
+
+impl Session {
+    pub fn active_pane(&self, key: Key) -> Result<Option<Key>, Error> {
+        self.ensure_open()?;
+        Ok(self.panes_at(key)?.active)
+    }
+
+    pub fn set_active_pane(&mut self, key: Key, active: Option<Key>) -> Result<bool, Error> {
+        self.ensure_open()?;
+        let Some(node) = self.root.as_mut().and_then(|root| root.find_mut(key)) else {
+            return Err(Error::InvalidView(ViewError::UnknownComponent(key)));
+        };
+        let Kind::Panes(panes) = &mut node.kind else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        if !panes.can_select(active) {
+            return Err(Error::InvalidView(ViewError::InvalidWidget(key)));
+        }
+        if panes.active == active {
+            return Ok(false);
+        }
+        panes.active = active;
+        self.reconcile_focus();
+        self.invalidate(Invalidation::Layout);
+        self.queue_widget(key, WidgetOutcome::PaneChanged { pane: active });
+        Ok(true)
+    }
+
+    pub(crate) fn route_pane(&mut self, key: Key, input: &InteractionInput) -> Result<bool, Error> {
+        let Ok(panes) = self.panes_at(key) else {
+            return Ok(false);
+        };
+        if !panes.has_header() {
+            return Ok(false);
+        }
+        let selection = match input {
+            InteractionInput::Key {
+                key,
+                phase: KeyPhase::Press | KeyPhase::Repeat,
+                modifiers,
+            } if *modifiers == Modifiers::default() => panes.key(key),
+            InteractionInput::Pointer {
+                column,
+                row,
+                pointer: PointerKind::Down(PointerButton::Left),
+                ..
+            } => {
+                let entry = self
+                    .refresh_frame()?
+                    .geometry()
+                    .iter()
+                    .find(|entry| entry.key == key);
+                let Some(bounds) = entry
+                    .map(|entry| entry.bounds)
+                    .filter(|bounds| bounds.y == i32::from(*row))
+                else {
+                    return Ok(false);
+                };
+                let Some(x) = u16::try_from(i32::from(*column) - bounds.x).ok() else {
+                    return Ok(false);
+                };
+                self.set_focus(Some(key));
+                self.panes_at(key)?.click(x)
+            }
+            _ => None,
+        };
+        if let Some(active) = selection {
+            self.set_active_pane(key, active)?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn panes_at(&self, key: Key) -> Result<&Panes, Error> {
+        let node = self
+            .root
+            .as_ref()
+            .and_then(|root| root.find(key))
+            .ok_or(Error::InvalidView(ViewError::UnknownComponent(key)))?;
+        match &node.kind {
+            Kind::Panes(panes) => Ok(panes),
+            _ => Err(Error::InvalidView(ViewError::UnsupportedProperty(key))),
+        }
+    }
+}

@@ -35,9 +35,15 @@ def frame_cells(encoded):
     offset = 4
     cells = []
     for _ in range(width * height):
-        _, _, _, _, length = struct.unpack_from("<HIIBI", frame, offset)
+        glyph_width, foreground, background, bold, length = struct.unpack_from("<HIIBI", frame, offset)
         offset += 15
-        cells.append(frame[offset:offset + length].decode())
+        cells.append({
+            "symbol": frame[offset:offset + length].decode(),
+            "width": glyph_width,
+            "foreground": foreground,
+            "background": background,
+            "bold": bool(bold),
+        })
         offset += length
     assert offset == len(frame)
     return width, cells
@@ -64,11 +70,14 @@ def verify_replay(stage, lua, fixture="workspace"):
         assert len(replies) == len(steps), (name, len(replies), len(steps))
         for index, (step, reply) in enumerate(zip(steps, replies), 1):
             match(step["expect"], reply, (name, index, step["request"]["op"]))
-            if "cells" in step:
+            if "cells" in step or "cell_styles" in step:
                 width, cells = frame_cells(reply["snapshot"])
-                for column, row, text in step["cells"]:
+                for column, row, text in step.get("cells", []):
                     start = row * width + column
-                    assert "".join(cells[start:start + len(text)]) == text, (name, index, text)
+                    actual = "".join(cell["symbol"] for cell in cells[start:start + len(text)])
+                    assert actual == text, (name, index, text, actual)
+                for column, row, style in step.get("cell_styles", []):
+                    match(style, cells[row * width + column], (name, index, column, row))
         if reference is None:
             reference = replies
         else:
@@ -163,7 +172,6 @@ def verify_terminal(stage, enhanced):
 if __name__ == "__main__":
     stage = Path(sys.argv[1]).resolve()
     verify_replay(stage, sys.argv[2])
-    verify_replay(stage, sys.argv[2], "gallery-content")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

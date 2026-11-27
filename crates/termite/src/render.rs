@@ -1,11 +1,12 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Error, Geometry, Key, Node, Rect, Size, TextGlyph, TextTarget,
+    Error, Geometry, Key, Node, Rect, Size, TextGlyph, TextStyle, TextTarget,
     layout::{Tracks, take_dock},
+    motion::Timeline,
     stylesheet::Styles,
     view::Kind,
 };
@@ -137,6 +138,26 @@ impl Frame {
         self.text_targets
             .get(&self.index(column, row))
             .map(|(key, target)| (*key, target))
+    }
+
+    pub(crate) fn hyperlink_cells(&self) -> impl Iterator<Item = (u16, u16, &str)> {
+        let columns = usize::from(self.size.columns);
+        self.text_targets
+            .iter()
+            .filter_map(move |(&index, (_, target))| {
+                let TextTarget::Link(url) = target else {
+                    return None;
+                };
+                let cell = &self.cells[index];
+                if cell.width == 0 || url.is_empty() || url.chars().any(char::is_control) {
+                    return None;
+                }
+                Some((
+                    (index % columns) as u16,
+                    (index / columns) as u16,
+                    url.as_str(),
+                ))
+            })
     }
 
     pub(crate) fn first_text_target(&self, owner: Key) -> Option<&TextTarget> {
@@ -307,12 +328,21 @@ impl Frame {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Details<'a> {
+    pub title: &'a str,
+    pub hints: &'a str,
+    pub timeline: &'a Timeline,
+    pub now: Duration,
+}
+
 pub(crate) fn draw(
     size: Size,
     theme: Theme,
     styles: &Styles,
     root: Option<&Node>,
     focus: Option<Key>,
+    details: Details<'_>,
 ) -> Result<Frame, Error> {
     draw_at(
         size,
@@ -321,6 +351,7 @@ pub(crate) fn draw(
         root,
         focus,
         Rect::new(0, 0, size.columns, size.rows),
+        details,
     )
 }
 
@@ -331,6 +362,7 @@ pub(crate) fn draw_at(
     root: Option<&Node>,
     focus: Option<Key>,
     bounds: Rect,
+    details: Details<'_>,
 ) -> Result<Frame, Error> {
     let mut frame = Frame {
         size,
@@ -346,6 +378,8 @@ pub(crate) fn draw_at(
             path: Vec::new(),
             focus,
             frame: &mut frame,
+            details,
+            animated_style: TextStyle::default(),
         }
         .paint(root, bounds, area);
     }
@@ -358,6 +392,7 @@ pub(crate) fn repaint(
     styles: &Styles,
     root: Option<&Node>,
     focus: Option<Key>,
+    details: Details<'_>,
 ) -> Frame {
     let mut frame = Frame {
         size: previous.size,
@@ -373,6 +408,8 @@ pub(crate) fn repaint(
             path: Vec::new(),
             focus,
             frame: &mut frame,
+            details,
+            animated_style: TextStyle::default(),
         }
         .repaint_node(root, &positions);
     }
@@ -385,6 +422,8 @@ struct Painter<'frame, 'view> {
     frame: &'frame mut Frame,
     styles: &'view Styles,
     path: Vec<&'view Node>,
+    details: Details<'view>,
+    animated_style: TextStyle,
 }
 
 impl<'view> Painter<'_, 'view> {
@@ -409,7 +448,13 @@ impl<'view> Painter<'_, 'view> {
         };
         self.path.push(node);
         self.paint_leaf(node, position.bounds, position.clip);
+        let previous = self.animated_style;
+        if let Kind::Animated { id, property, .. } = &node.kind {
+            self.animated_style =
+                property.style(previous, self.details.timeline.value(*id, self.details.now));
+        }
         node.visit_children(|child| self.repaint_node(child, positions));
+        self.animated_style = previous;
         self.path.pop();
     }
 
@@ -501,12 +546,59 @@ impl<'view> Painter<'_, 'view> {
                     clip,
                 );
             }
+            Kind::Animated {
+                id,
+                property,
+                child,
+            } => {
+                let value = self.details.timeline.value(*id, self.details.now);
+                let previous = self.animated_style;
+                self.animated_style = property.style(previous, value);
+                self.paint(child, property.bounds(bounds, value), clip);
+                self.animated_style = previous;
+            }
+            Kind::Panes(panes) => {
+                self.paint_leaf(node, bounds, clip);
+                if let Some(child) = panes.child() {
+                    let header = u16::from(panes.has_header());
+                    self.paint(
+                        child,
+                        Rect {
+                            y: bounds.y + i32::from(header),
+                            height: bounds.height.saturating_sub(header),
+                            ..bounds
+                        },
+                        clip,
+                    );
+                }
+            }
             _ => self.paint_leaf(node, bounds, clip),
+        }
+    }
+
+    fn color_for(&self, style: Style) -> Style {
+        self.styles.quantize(self.animated_style.apply(style))
+    }
+
+    fn paint_rich(&mut self, key: Key, bounds: Rect, clip: Rect, text: &crate::RichText) {
+        let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
+        for glyph in text.layout(bounds.width, bounds.height) {
+            let style = self.color_for(glyph.style.apply(base));
+            self.frame
+                .write_styled_glyph(key, bounds, clip, glyph, style);
         }
     }
 
     fn paint_leaf(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         match &node.kind {
+            Kind::Chrome(chrome) => {
+                let text = chrome.display(bounds.width, self.details.title, self.details.hints);
+                self.paint_rich(node.key, bounds, clip, &text);
+            }
+            Kind::Panes(panes) if panes.has_header() => {
+                let text = panes.header(self.focus == Some(node.key));
+                self.paint_rich(node.key, bounds, clip, &text);
+            }
             Kind::Drawing(drawing) => {
                 let area = Rect::new(
                     bounds.x,
@@ -516,13 +608,14 @@ impl<'view> Painter<'_, 'view> {
                 );
                 let clip = clip.intersection(area);
                 let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
+                let animated = self.animated_style;
                 drawing.render(area.width, area.height, |x, y, text, style| {
                     self.frame.write_text(
                         bounds.x.saturating_add(x),
                         bounds.y.saturating_add(y),
                         clip,
                         text,
-                        self.styles.quantize(style.apply(base)),
+                        self.styles.quantize(animated.apply(style.apply(base))),
                     );
                 });
             }
@@ -533,7 +626,7 @@ impl<'view> Painter<'_, 'view> {
                         bounds.y + i32::from(command.y),
                         clip,
                         &command.text,
-                        self.styles.quantize(command.style),
+                        self.color_for(command.style),
                     );
                 }
             }
@@ -543,25 +636,13 @@ impl<'view> Painter<'_, 'view> {
                     bounds.y,
                     clip,
                     text,
-                    self.styles.resolve(&self.path, self.focus, self.theme.text),
+                    self.color_for(self.styles.resolve(&self.path, self.focus, self.theme.text)),
                 );
             }
-            Kind::RichText(text) => {
-                let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
-                for glyph in text.layout(bounds.width, bounds.height) {
-                    let style = self.styles.quantize(glyph.style.apply(base));
-                    self.frame
-                        .write_styled_glyph(node.key, bounds, clip, glyph, style);
-                }
-            }
+            Kind::RichText(text) => self.paint_rich(node.key, bounds, clip, text),
             Kind::Widget(widget) => {
-                let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
                 let text = widget.display(self.focus == Some(node.key), bounds);
-                for glyph in text.layout(bounds.width, bounds.height) {
-                    let style = self.styles.quantize(glyph.style.apply(base));
-                    self.frame
-                        .write_styled_glyph(node.key, bounds, clip, glyph, style);
-                }
+                self.paint_rich(node.key, bounds, clip, &text);
             }
             Kind::Button { text, enabled, .. } => {
                 let style = if !enabled {
@@ -576,7 +657,7 @@ impl<'view> Painter<'_, 'view> {
                     bounds.y,
                     clip,
                     text,
-                    self.styles.resolve(&self.path, self.focus, style),
+                    self.color_for(self.styles.resolve(&self.path, self.focus, style)),
                 );
             }
             _ => {}

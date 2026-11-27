@@ -6,8 +6,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
-    Calendar, CalendarDate, Chart, Drawing, DrawingCommand, DrawingShape, Progress, ProgressKind,
-    Table, TableColumn, TableOptions, TableRow, Tree, TreeEntry, sparkline,
+    Calendar, CalendarDate, Chart, Chrome, Drawing, DrawingCommand, DrawingShape, Pane, PaneMode,
+    Progress, ProgressKind, Table, TableColumn, TableOptions, TableRow, Tree, TreeEntry, sparkline,
 };
 
 use crate::{
@@ -17,9 +17,9 @@ use crate::{
     ScreenKind, Session, Size, Style, Theme, Track, Update, WorkResult,
 };
 use crate::{
-    Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, LogView, MarkdownDocument, Motion,
-    MotionTiming, MotionValue, RichText, TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget,
-    Validation, ViewError, Widget,
+    Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogView,
+    MarkdownDocument, MarkdownView, Motion, MotionProperty, MotionTiming, MotionValue, RichText,
+    TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget, Validation, ViewError, Widget,
 };
 
 /// A malformed dashboard document or a failed runtime operation.
@@ -203,6 +203,28 @@ enum Request {
         enabled: bool,
     },
     PollMotion,
+    Hyperlinks,
+    SetHyperlinks {
+        enabled: bool,
+    },
+    Clipboard,
+    SetClipboard {
+        value: Option<String>,
+    },
+    JumpMarkdown {
+        key: Key,
+        heading: usize,
+    },
+    SetTitle {
+        title: String,
+    },
+    SetPane {
+        key: Key,
+        pane: Option<Key>,
+    },
+    ActivePane {
+        key: Key,
+    },
     FinishDirectory {
         key: Key,
         ticket: u64,
@@ -381,11 +403,39 @@ enum SceneLayout {
         source: String,
         rows: Option<u16>,
     },
+    MarkdownViewer {
+        source: String,
+        #[serde(default = "one")]
+        rows: u16,
+    },
     Markdown {
         source: String,
         rows: Option<u16>,
         heading: Option<usize>,
         viewport_columns: Option<u16>,
+    },
+    Animated {
+        transition: u64,
+        property: MotionProperty,
+        child: Box<SceneNode>,
+    },
+    Header,
+    Footer,
+    Separator,
+    Placeholder {
+        text: String,
+    },
+    Digits {
+        value: i64,
+    },
+    Welcome {
+        title: String,
+        subtitle: String,
+    },
+    Panes {
+        mode: PaneMode,
+        active: Option<Key>,
+        items: Vec<ScenePane>,
     },
     Progress {
         label: String,
@@ -457,6 +507,7 @@ enum SceneLayout {
         items: Vec<ChoiceItem>,
         #[serde(default = "one")]
         rows: u16,
+        selected: Option<Vec<Key>>,
     },
     Button {
         text: String,
@@ -503,6 +554,7 @@ struct SceneEditorOptions {
     placeholder: String,
     mask: Option<char>,
     line_numbers: bool,
+    syntax: Option<EditorSyntax>,
     indent: Option<String>,
     suggestions: Vec<String>,
 }
@@ -515,6 +567,7 @@ impl SceneEditorOptions {
         editor.placeholder = self.placeholder;
         editor.mask = self.mask;
         editor.line_numbers = self.line_numbers;
+        editor.syntax = self.syntax;
         if let Some(indent) = self.indent {
             editor.indent = indent;
         }
@@ -548,6 +601,13 @@ struct SceneGridItem {
     column_span: u16,
     #[serde(default = "one")]
     row_span: u16,
+    node: SceneNode,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScenePane {
+    label: String,
     node: SceneNode,
 }
 
@@ -681,6 +741,10 @@ impl SceneLayout {
                 text.rows = rows;
                 Node::rich_text(key, text)
             }
+            Self::MarkdownViewer { source, rows } => Node::widget(
+                key,
+                Widget::markdown(MarkdownView::new(MarkdownDocument::parse(&source), rows)),
+            ),
             Self::Markdown {
                 source,
                 rows,
@@ -696,6 +760,35 @@ impl SceneLayout {
                 let mut text = document.into_text();
                 text.rows = rows;
                 Node::rich_text(key, text)
+            }
+            Self::Animated {
+                transition,
+                property,
+                child,
+            } => Node::animated(key, transition, property, child.build()?),
+            Self::Header => Node::chrome(key, Chrome::Header),
+            Self::Footer => Node::chrome(key, Chrome::Footer),
+            Self::Separator => Node::chrome(key, Chrome::Separator),
+            Self::Placeholder { text } => Node::chrome(key, Chrome::Placeholder(text)),
+            Self::Digits { value } => Node::chrome(key, Chrome::Digits(value)),
+            Self::Welcome { title, subtitle } => {
+                Node::chrome(key, Chrome::Welcome { title, subtitle })
+            }
+            Self::Panes {
+                mode,
+                active,
+                items,
+            } => {
+                let items = items
+                    .into_iter()
+                    .map(|pane| {
+                        Ok(Pane {
+                            label: pane.label,
+                            node: pane.node.build()?,
+                        })
+                    })
+                    .collect::<Result<_, DocumentError>>()?;
+                Node::panes(key, mode, items, active)
             }
             Self::Progress {
                 label,
@@ -777,7 +870,16 @@ impl SceneLayout {
                 control,
                 items,
                 rows,
-            } => Node::widget(key, Widget::Choice(Choice::new(control, items, rows))),
+                selected,
+            } => {
+                let choice = Choice::new(control, items, rows);
+                let choice = if let Some(keys) = selected {
+                    choice.initially_selected(keys)
+                } else {
+                    choice
+                };
+                Node::widget(key, Widget::Choice(choice))
+            }
             Self::Button {
                 text,
                 action,
@@ -1121,6 +1223,25 @@ impl Request {
                 Value::Null
             }
             Self::PollMotion => json!(session.poll_motion()?),
+            Self::Hyperlinks => json!({"enabled":session.hyperlinks()?}),
+            Self::SetHyperlinks { enabled } => {
+                session.set_hyperlinks(enabled)?;
+                Value::Null
+            }
+            Self::Clipboard => json!(session.clipboard()?),
+            Self::SetClipboard { value } => {
+                session.set_clipboard(value)?;
+                Value::Null
+            }
+            Self::JumpMarkdown { key, heading } => {
+                json!({"scroll":session.jump_markdown(key, heading)?})
+            }
+            Self::SetTitle { title } => {
+                session.set_title(title)?;
+                Value::Null
+            }
+            Self::SetPane { key, pane } => json!({"changed":session.set_active_pane(key, pane)?}),
+            Self::ActivePane { key } => json!({"pane":session.active_pane(key)?}),
             Self::FinishDirectory {
                 key,
                 ticket,
@@ -1159,6 +1280,9 @@ impl Request {
                     "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
                     "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
                 }),
+                Some(Widget::Markdown(view)) => json!({
+                    "kind":"markdown_viewer", "scroll":view.scroll(), "headings":headings(view.headings()),
+                }),
                 Some(Widget::Calendar(calendar)) => {
                     json!({"kind":"calendar", "date":calendar.date()})
                 }
@@ -1184,12 +1308,7 @@ impl Request {
             ),
             Self::MarkdownHeadings { source } => {
                 let document = MarkdownDocument::parse(&source);
-                let headings: Vec<_> = document
-                    .headings()
-                    .iter()
-                    .map(|heading| json!({"level": heading.level, "title": heading.title}))
-                    .collect();
-                json!(headings)
+                json!(headings(document.headings()))
             }
             Self::Draw => {
                 let frame = session.draw()?;
@@ -1224,6 +1343,13 @@ impl From<SceneInput> for Input {
             SceneInput::Pointer { column, row } => Self::Pointer { column, row },
         }
     }
+}
+
+fn headings(headings: &[crate::Heading]) -> Vec<Value> {
+    headings
+        .iter()
+        .map(|heading| json!({"level": heading.level, "title": heading.title}))
+        .collect()
 }
 
 fn color(code: u32) -> Result<Color, DocumentError> {
