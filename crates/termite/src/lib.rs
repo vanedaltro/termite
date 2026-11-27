@@ -1,7 +1,10 @@
 //! A caller-driven terminal UI with a native Rust component API.
+mod calendar;
+mod chart;
 mod choice;
 mod component;
 pub mod document;
+mod drawing;
 mod editor;
 mod input;
 mod layout;
@@ -12,6 +15,7 @@ mod motion;
 mod navigation;
 mod overlay;
 mod palette;
+mod raster;
 mod reactive;
 mod render;
 mod rich_text;
@@ -23,6 +27,7 @@ mod table;
 mod terminal;
 mod tree;
 mod view;
+mod visual;
 mod widget;
 
 use std::{
@@ -32,9 +37,12 @@ use std::{
     time::Duration,
 };
 
+pub use calendar::{Calendar, CalendarDate};
+pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use choice::{Choice, ChoiceItem, ChoiceKind};
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
+pub use drawing::{Drawing, DrawingCommand, DrawingShape, Point};
 pub use editor::{EditEvent, EditMode, Editor, Validation};
 pub use input::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerButton, PointerKind,
@@ -68,6 +76,7 @@ pub use table::{Table, TableColumn, TableOptions, TablePosition, TableRow, Table
 use terminal::LiveTerminal;
 pub use tree::{Tree, TreeChildren, TreeEntry};
 pub use view::{ActionId, Key, Node, ViewError};
+pub use visual::{Progress, ProgressKind, sparkline};
 pub use widget::{EditorWidget, Widget, WidgetEvent, WidgetOutcome};
 
 #[derive(Debug)]

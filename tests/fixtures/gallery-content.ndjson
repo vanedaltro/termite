@@ -56,3 +56,16 @@
 {"request":{"op":"submit","root":{"kind":"table","key":15,"columns":[{"key":1,"header":"Code","width":5},{"key":2,"header":"Label","width":5}],"rows":[{"key":20,"cells":{"1":"20","2":"twenty"}},{"key":10,"cells":{"1":"10","2":"ten"}}],"options":{"selection":"row","pinned_rows":1,"height":3}}},"expect":{"lifecycle":[]}}
 {"request":{"op":"widget_state","key":15},"expect":{"kind":"table","selection":{"row":20,"column":null}}}
 {"request":{"op":"draw"},"expect":{"focus":15},"cells":[[0,0,"Code  Label"],[0,1,"20    twent"],[0,2,"10    ten"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":8}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":8}}}
+{"request":{"op":"submit","root":{"kind":"calendar","key":21,"date":{"year":2024,"month":1,"day":31},"featured":[{"year":2024,"month":2,"day":29}]}},"expect":{}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"page_down","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":21,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":21,"outcome":{"kind":"date_selected","date":{"year":2024,"month":2,"day":29},"activated":false}}}
+{"request":{"op":"draw"},"expect":{"focus":21},"cells":[[0,0,"February 2024"],[12,6,"29"]]}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"progress","key":22,"label":"Build","phase":2,"columns":4},{"kind":"sparkline","key":23,"samples":[0,6,8,12],"columns":3,"bounds":[0,12]},{"kind":"drawing","key":24,"columns":5,"rows":2,"commands":[{"geometry":{"shape":"line","from":{"x":-2,"y":0},"to":{"x":12,"y":0}},"marker":"-"},{"geometry":{"shape":"fill","at":{"x":2,"y":0},"width":4,"height":2},"marker":"+"},{"geometry":{"shape":"clear","at":{"x":3,"y":0},"width":1,"height":1}},{"geometry":{"shape":"text","at":{"x":0,"y":1},"text":"ok"}}]}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{"focus":null},"cells":[[0,0,"Build ░░█░"],[0,1,"▄▅█"],[0,2,"--+ +"],[0,3,"ok+++"]]}
+{"request":{"op":"submit","root":{"kind":"progress","key":22,"label":"Build","position":2,"total":4,"columns":4}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Build ██░░ 50%"]]}
+{"request":{"op":"submit","root":{"kind":"chart","key":25,"chart":{"x":{"min":0,"max":10},"y":{"min":0,"max":10},"rows":4,"series":[{"name":"trend","kind":"line","marker":"o","points":[{"x":-10,"y":5},{"x":20,"y":5}]}]}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,1,"│ooooooooooooooooooooooo"],[0,3,"└─"]]}

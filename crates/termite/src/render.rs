@@ -507,6 +507,25 @@ impl<'view> Painter<'_, 'view> {
 
     fn paint_leaf(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         match &node.kind {
+            Kind::Drawing(drawing) => {
+                let area = Rect::new(
+                    bounds.x,
+                    bounds.y,
+                    bounds.width.min(drawing.columns),
+                    bounds.height.min(drawing.rows),
+                );
+                let clip = clip.intersection(area);
+                let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
+                drawing.render(area.width, area.height, |x, y, text, style| {
+                    self.frame.write_text(
+                        bounds.x.saturating_add(x),
+                        bounds.y.saturating_add(y),
+                        clip,
+                        text,
+                        self.styles.quantize(style.apply(base)),
+                    );
+                });
+            }
             Kind::Canvas(commands) => {
                 for command in commands {
                     self.frame.write_text(

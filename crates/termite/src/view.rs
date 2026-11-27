@@ -5,7 +5,7 @@ use std::{
 };
 
 use crate::{
-    ComponentKind, Dock, DrawText, Grid, Layer, RichText, Size, Style, Widget,
+    ComponentKind, Dock, DrawText, Drawing, Grid, Layer, RichText, Size, Style, Widget,
     component::ComponentDescription,
 };
 
@@ -44,6 +44,7 @@ pub(crate) enum Kind {
         y: u16,
     },
     Canvas(Vec<DrawText>),
+    Drawing(Drawing),
     Button {
         text: String,
         action: ActionId,
@@ -157,6 +158,10 @@ impl Node {
         )
     }
 
+    pub fn drawing(key: Key, drawing: Drawing) -> Self {
+        Self::new(key, Kind::Drawing(drawing))
+    }
+
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
         Self::new(key, Kind::Canvas(commands))
     }
@@ -259,6 +264,9 @@ impl Node {
                     pending.push((base, Some(node.key), depth + 1));
                 }
                 Kind::Scroll { content, .. } => pending.push((content, Some(node.key), depth + 1)),
+                Kind::Drawing(drawing) if !drawing.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
                 Kind::Widget(widget) if !widget.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
@@ -388,6 +396,8 @@ impl Node {
             Kind::Widget(Widget::Choice(_)) => ComponentKind::Choice,
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,
             Kind::Widget(Widget::Table(_)) => ComponentKind::Table,
+            Kind::Widget(Widget::Calendar(_)) => ComponentKind::Calendar,
+            Kind::Widget(Widget::Chart(_)) => ComponentKind::Chart,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Button { .. } => ComponentKind::Button,
             Kind::Grid(_) => ComponentKind::Grid,
@@ -395,6 +405,7 @@ impl Node {
             Kind::Layers { .. } => ComponentKind::Layers,
             Kind::Scroll { .. } => ComponentKind::Scroll,
             Kind::Canvas(_) => ComponentKind::Canvas,
+            Kind::Drawing(_) => ComponentKind::Drawing,
         }
     }
 
@@ -422,6 +433,7 @@ impl Node {
                 .fold(0, u16::saturating_add),
             Kind::RichText(text) => text.desired_rows(width),
             Kind::Widget(widget) => widget.rows(),
+            Kind::Drawing(drawing) => drawing.rows,
             _ => 1,
         }
     }

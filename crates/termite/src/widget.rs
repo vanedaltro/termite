@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::{Table, TablePosition};
+use crate::{Calendar, CalendarDate, Chart, Table, TablePosition, calendar::CALENDAR_ROWS};
 
 use crate::{
     Choice, EditEvent, Editor, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol,
@@ -49,6 +49,8 @@ pub enum Widget {
     Choice(Choice),
     Tree(Box<Tree>),
     Table(Box<Table>),
+    Calendar(Calendar),
+    Chart(Box<Chart>),
     Log { view: Box<LogView>, rows: u16 },
 }
 
@@ -65,6 +67,10 @@ impl Widget {
         Self::Table(Box::new(table))
     }
 
+    pub fn chart(chart: Chart) -> Self {
+        Self::Chart(Box::new(chart))
+    }
+
     pub fn log(view: LogView, rows: u16) -> Self {
         Self::Log {
             view: Box::new(view),
@@ -78,6 +84,8 @@ impl Widget {
             Self::Choice(widget) => widget.rows(),
             Self::Tree(tree) => tree.rows,
             Self::Table(table) => table.height(),
+            Self::Calendar(_) => CALENDAR_ROWS,
+            Self::Chart(chart) => chart.rows,
             Self::Log { rows, .. } => *rows,
         }
     }
@@ -89,6 +97,8 @@ impl Widget {
             Self::Choice(widget) => widget.valid(),
             Self::Tree(tree) => tree.rows > 0 && tree.valid(),
             Self::Table(table) => table.valid(),
+            Self::Calendar(_) => true,
+            Self::Chart(chart) => chart.valid(),
         }
     }
 
@@ -99,6 +109,8 @@ impl Widget {
             Self::Choice(widget) => widget.enabled(),
             Self::Tree(tree) => tree.cursor().is_some(),
             Self::Table(table) => table.focusable(),
+            Self::Calendar(_) => true,
+            Self::Chart(_) => false,
         }
     }
 
@@ -116,6 +128,7 @@ impl Widget {
             (Self::Choice(new), Self::Choice(old)) => new.retain(old),
             (Self::Tree(new), Self::Tree(old)) => new.retain(old),
             (Self::Table(new), Self::Table(old)) => new.retain(old),
+            (Self::Calendar(new), Self::Calendar(old)) => new.retain(old),
             (Self::Log { view: new, .. }, Self::Log { view: old, .. }) => new.retain(old),
             _ => {}
         }
@@ -137,6 +150,8 @@ impl Widget {
             Self::Choice(widget) => widget.display(focused),
             Self::Tree(tree) => tree.display(focused),
             Self::Table(table) => table.display(focused, bounds),
+            Self::Calendar(calendar) => calendar.display(focused),
+            Self::Chart(chart) => chart.display(bounds.width, bounds.height),
             Self::Log { view, rows } => view.display(*rows),
         }
     }
@@ -180,6 +195,28 @@ impl Widget {
                     }
                 }
             }
+            Self::Calendar(calendar) => {
+                let (date, activated) = match input {
+                    InteractionInput::Key { key, modifiers, .. }
+                        if *modifiers == crate::Modifiers::default() =>
+                    {
+                        calendar.key(key)?
+                    }
+                    InteractionInput::Pointer {
+                        column,
+                        row,
+                        pointer: PointerKind::Down(PointerButton::Left),
+                        ..
+                    } => {
+                        let x = u16::try_from(i32::from(*column) - bounds.x).ok()?;
+                        let y = u16::try_from(i32::from(*row) - bounds.y).ok()?;
+                        (calendar.click(x, y)?, false)
+                    }
+                    _ => return None,
+                };
+                Some(WidgetOutcome::DateSelected { date, activated })
+            }
+            Self::Chart(_) => None,
             Self::Table(table) => match input {
                 InteractionInput::Key { key, modifiers, .. }
                     if *modifiers == crate::Modifiers::default() =>
@@ -274,6 +311,10 @@ pub enum WidgetOutcome {
     },
     TextActivated {
         target: TextTarget,
+    },
+    DateSelected {
+        date: CalendarDate,
+        activated: bool,
     },
     TableSelected {
         position: TablePosition,

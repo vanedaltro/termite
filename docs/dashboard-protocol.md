@@ -124,3 +124,30 @@ Table `options` include `height`, `pinned_rows`, `pinned_columns`, `header`,
 selection, Enter activates it, and both operations emit `table_selected`
 with the selected position and an activation flag. Scroll offsets count rows
 and columns after the pinned bands.
+
+- `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
+  and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
+  use an indeterminate display driven by the integer phase.
+- `sparkline` takes integer `samples`, `columns`, and optional `bounds` as
+  an inclusive minimum-maximum pair. Samples outside the bounds are clamped.
+- `chart` takes a `chart` object with integer `x` and `y` ranges as objects
+  with `min` and `max`, `rows`, optional `x_label`, `y_label`, and `legend`,
+  and `series`. Each series contains `name`, `kind` (`bar`, `line`, or
+  `scatter`), `points` with `x` and `y` coordinates, and optional `marker`
+  using a single-width cell glyph. Labels require five visible rows and
+  legends require six. Closely spaced bars share a group offset for each
+  bar series. Out-of-range segments clip to the plot.
+- `calendar` takes `date` and optional `featured` dates as `year`, `month`,
+  and `day`. Arrow keys move by day or week, Page Up and Page Down change
+  month, and Enter activates the selected date. Date changes queue
+  `date_selected`, and `widget_state` reports the selected date.
+- `drawing` takes `columns`, `rows`, and ordered `commands`, each with a
+  `geometry` object, optional single-width `marker`, and optional `style`
+  overrides. Geometry has a `shape` of `point`, `points`, `line`, `rectangle`,
+  `fill`, `clear`, `circle`, `text`, `pattern`, or `braille`. Positions are
+  objects with signed `x` and `y` values. A line takes `from` and `to`, a
+  circle takes `center` and `radius`, and the rectangular operations take
+  `at`, `width`, and `height`. A point, text, and pattern take `at`. Text
+  takes `text` and patterns take `lines`. Scattered points use `points`
+  and Braille uses `dots`, with two horizontal and four vertical
+  subcells per terminal cell.

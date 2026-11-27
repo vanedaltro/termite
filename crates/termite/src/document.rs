@@ -5,7 +5,10 @@ use std::{fmt::Write, time::Duration};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{Table, TableColumn, TableOptions, TableRow, Tree, TreeEntry};
+use crate::{
+    Calendar, CalendarDate, Chart, Drawing, DrawingCommand, DrawingShape, Progress, ProgressKind,
+    Table, TableColumn, TableOptions, TableRow, Tree, TreeEntry, sparkline,
+};
 
 use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Dock, DrawText, Edge, Error, Event, Geometry,
@@ -384,6 +387,36 @@ enum SceneLayout {
         heading: Option<usize>,
         viewport_columns: Option<u16>,
     },
+    Progress {
+        label: String,
+        #[serde(default)]
+        position: u64,
+        total: Option<u64>,
+        #[serde(default)]
+        phase: u64,
+        #[serde(default = "default_progress_columns")]
+        columns: u16,
+        #[serde(default)]
+        indicator: ProgressKind,
+    },
+    Sparkline {
+        samples: Vec<i64>,
+        columns: u16,
+        bounds: Option<(i64, i64)>,
+    },
+    Chart {
+        chart: Chart,
+    },
+    Calendar {
+        date: CalendarDate,
+        #[serde(default)]
+        featured: Vec<CalendarDate>,
+    },
+    Drawing {
+        columns: u16,
+        rows: u16,
+        commands: Vec<SceneDrawingCommand>,
+    },
     Table {
         columns: Vec<TableColumn>,
         rows: Vec<TableRow>,
@@ -518,6 +551,30 @@ struct SceneGridItem {
     node: SceneNode,
 }
 
+const fn default_progress_columns() -> u16 {
+    10
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneDrawingCommand {
+    geometry: DrawingShape,
+    marker: Option<char>,
+    #[serde(default)]
+    style: SceneTextStyle,
+}
+
+impl SceneDrawingCommand {
+    fn build(self) -> Result<DrawingCommand, DocumentError> {
+        let mut command = DrawingCommand::new(self.geometry);
+        if let Some(marker) = self.marker {
+            command.marker = marker;
+        }
+        command.style = self.style.build()?;
+        Ok(command)
+    }
+}
+
 const fn one() -> u16 {
     1
 }
@@ -640,6 +697,51 @@ impl SceneLayout {
                 text.rows = rows;
                 Node::rich_text(key, text)
             }
+            Self::Progress {
+                label,
+                position,
+                total,
+                phase,
+                columns,
+                indicator,
+            } => Node::rich_text(
+                key,
+                Progress {
+                    label,
+                    position,
+                    total,
+                    phase,
+                    columns,
+                    kind: indicator,
+                }
+                .display(),
+            ),
+            Self::Sparkline {
+                samples,
+                columns,
+                bounds,
+            } => Node::rich_text(key, sparkline(&samples, columns, bounds)),
+            Self::Chart { chart } => Node::widget(key, Widget::chart(chart)),
+            Self::Calendar { date, featured } => {
+                let calendar = Calendar::new(date, featured)
+                    .ok_or(Error::InvalidView(ViewError::InvalidWidget(key)))?;
+                Node::widget(key, Widget::Calendar(calendar))
+            }
+            Self::Drawing {
+                columns,
+                rows,
+                commands,
+            } => Node::drawing(
+                key,
+                Drawing {
+                    columns,
+                    rows,
+                    commands: commands
+                        .into_iter()
+                        .map(SceneDrawingCommand::build)
+                        .collect::<Result<_, _>>()?,
+                },
+            ),
             Self::Table {
                 columns,
                 rows,
@@ -1057,6 +1159,10 @@ impl Request {
                     "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
                     "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
                 }),
+                Some(Widget::Calendar(calendar)) => {
+                    json!({"kind":"calendar", "date":calendar.date()})
+                }
+                Some(Widget::Chart(_)) => json!({"kind":"chart"}),
                 Some(Widget::Table(table)) => json!({
                     "kind": "table", "selection": table.selection(), "scroll": table.offsets(),
                 }),
