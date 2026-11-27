@@ -2,10 +2,12 @@
 
 use serde::Serialize;
 
+use crate::{Table, TablePosition};
+
 use crate::{
     Choice, EditEvent, Editor, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol,
     LogView, PointerButton, PointerKind, Rect, RichText, Session, TextSpan, TextStyle, TextTarget,
-    ViewError, view::Kind,
+    Tree, TreeEntry, ViewError, view::Kind,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,12 +47,22 @@ fn reveal_axis(caret: u16, offset: u16, extent: u16) -> u16 {
 pub enum Widget {
     Editor(Box<EditorWidget>),
     Choice(Choice),
+    Tree(Box<Tree>),
+    Table(Box<Table>),
     Log { view: Box<LogView>, rows: u16 },
 }
 
 impl Widget {
     pub fn editor(editor: Editor, rows: u16) -> Self {
         Self::Editor(Box::new(EditorWidget::new(editor, rows)))
+    }
+
+    pub fn tree(tree: Tree) -> Self {
+        Self::Tree(Box::new(tree))
+    }
+
+    pub fn table(table: Table) -> Self {
+        Self::Table(Box::new(table))
     }
 
     pub fn log(view: LogView, rows: u16) -> Self {
@@ -64,6 +76,8 @@ impl Widget {
         match self {
             Self::Editor(widget) => widget.rows,
             Self::Choice(widget) => widget.rows(),
+            Self::Tree(tree) => tree.rows,
+            Self::Table(table) => table.height(),
             Self::Log { rows, .. } => *rows,
         }
     }
@@ -73,6 +87,8 @@ impl Widget {
             Self::Editor(_) => true,
             Self::Log { .. } => true,
             Self::Choice(widget) => widget.valid(),
+            Self::Tree(tree) => tree.rows > 0 && tree.valid(),
+            Self::Table(table) => table.valid(),
         }
     }
 
@@ -81,6 +97,8 @@ impl Widget {
             Self::Editor(_) => true,
             Self::Log { .. } => false,
             Self::Choice(widget) => widget.enabled(),
+            Self::Tree(tree) => tree.cursor().is_some(),
+            Self::Table(table) => table.focusable(),
         }
     }
 
@@ -96,12 +114,14 @@ impl Widget {
                 new.scroll_y = old.scroll_y;
             }
             (Self::Choice(new), Self::Choice(old)) => new.retain(old),
+            (Self::Tree(new), Self::Tree(old)) => new.retain(old),
+            (Self::Table(new), Self::Table(old)) => new.retain(old),
             (Self::Log { view: new, .. }, Self::Log { view: old, .. }) => new.retain(old),
             _ => {}
         }
     }
 
-    pub(crate) fn display(&self, focused: bool) -> RichText {
+    pub(crate) fn display(&self, focused: bool, bounds: Rect) -> RichText {
         match self {
             Self::Editor(widget) => widget.editor.display_for_widget(
                 TextStyle {
@@ -115,11 +135,18 @@ impl Widget {
                 focused,
             ),
             Self::Choice(widget) => widget.display(focused),
+            Self::Tree(tree) => tree.display(focused),
+            Self::Table(table) => table.display(focused, bounds),
             Self::Log { view, rows } => view.display(*rows),
         }
     }
 
-    fn input(&mut self, input: &InteractionInput, bounds: Rect) -> Option<WidgetOutcome> {
+    fn input(
+        &mut self,
+        input: &InteractionInput,
+        bounds: Rect,
+        ticket: u64,
+    ) -> Option<WidgetOutcome> {
         match self {
             Self::Editor(widget) => {
                 if let InteractionInput::Pointer {
@@ -153,6 +180,45 @@ impl Widget {
                     }
                 }
             }
+            Self::Table(table) => match input {
+                InteractionInput::Key { key, modifiers, .. }
+                    if *modifiers == crate::Modifiers::default() =>
+                {
+                    table.key(key, bounds)
+                }
+                InteractionInput::Pointer {
+                    pointer: PointerKind::Wheel { x, y },
+                    ..
+                } => Some(table.wheel(*x, *y, bounds.height)),
+                InteractionInput::Pointer {
+                    column,
+                    row,
+                    pointer: PointerKind::Down(PointerButton::Left),
+                    ..
+                } => {
+                    let x = u16::try_from(i32::from(*column) - bounds.x).ok()?;
+                    let y = u16::try_from(i32::from(*row) - bounds.y).ok()?;
+                    table.click(x, y, bounds)
+                }
+                _ => None,
+            },
+            Self::Tree(tree) => match input {
+                InteractionInput::Key { key, modifiers, .. }
+                    if *modifiers == crate::Modifiers::default() =>
+                {
+                    tree.key(key, ticket)
+                }
+                InteractionInput::Pointer {
+                    pointer: PointerKind::Wheel { y, .. },
+                    ..
+                } => Some(tree.wheel(*y)),
+                InteractionInput::Pointer {
+                    row,
+                    pointer: PointerKind::Down(PointerButton::Left),
+                    ..
+                } => tree.click(u16::try_from(i32::from(*row) - bounds.y).ok()?),
+                _ => None,
+            },
             Self::Log { view, rows } => {
                 let InteractionInput::Pointer {
                     pointer: PointerKind::Wheel { x, y },
@@ -189,12 +255,39 @@ impl Widget {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WidgetOutcome {
-    Edit { event: EditEvent },
-    Scrolled { x: u16, y: u16 },
-    Cursor { item: Option<Key> },
-    Chosen { item: Key, selected: Vec<Key> },
-    Activated { item: Key },
-    TextActivated { target: TextTarget },
+    Edit {
+        event: EditEvent,
+    },
+    Scrolled {
+        x: u16,
+        y: u16,
+    },
+    Cursor {
+        item: Option<Key>,
+    },
+    Chosen {
+        item: Key,
+        selected: Vec<Key>,
+    },
+    Activated {
+        item: Key,
+    },
+    TextActivated {
+        target: TextTarget,
+    },
+    TableSelected {
+        position: TablePosition,
+        activated: bool,
+    },
+    TreeExpanded {
+        item: Key,
+        expanded: bool,
+    },
+    DirectoryRequested {
+        item: Key,
+        path: String,
+        ticket: u64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -222,6 +315,26 @@ impl Session {
             Some(Widget::Editor(widget)) => Ok(&widget.editor),
             _ => Err(Error::InvalidView(ViewError::UnsupportedProperty(key))),
         }
+    }
+
+    /// Complete a pending directory request on the active screen.
+    pub fn finish_directory(
+        &mut self,
+        key: Key,
+        ticket: u64,
+        result: Result<Vec<TreeEntry>, String>,
+    ) -> Result<bool, Error> {
+        self.ensure_open()?;
+        let Some(Widget::Tree(tree)) = self.widget_mut(key) else {
+            return Ok(false);
+        };
+        let accepted = tree
+            .finish(ticket, result)
+            .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))?;
+        if accepted {
+            self.invalidate(Invalidation::Paint);
+        }
+        Ok(accepted)
     }
 
     pub fn append_log(&mut self, key: Key, spans: Vec<TextSpan>) -> Result<(), Error> {
@@ -351,9 +464,10 @@ impl Session {
             .iter()
             .find(|item| item.key == key)
             .map_or(Rect::default(), |item| item.bounds);
+        let ticket = self.next_directory_ticket;
         let widget = self.widget_mut(key).expect("widget was checked");
         let before = widget.rows();
-        let Some(outcome) = widget.input(input, bounds) else {
+        let Some(outcome) = widget.input(input, bounds, ticket) else {
             return Ok(false);
         };
         let invalidation = if widget.rows() == before {
@@ -361,6 +475,10 @@ impl Session {
         } else {
             Invalidation::Layout
         };
+        if matches!(outcome, WidgetOutcome::DirectoryRequested { .. }) {
+            self.next_directory_ticket =
+                ticket.checked_add(1).expect("directory tickets exhausted");
+        }
         self.widget_events.push_back(WidgetEvent { key, outcome });
         self.invalidate(invalidation);
         Ok(true)

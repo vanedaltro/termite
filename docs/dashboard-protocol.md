@@ -106,3 +106,21 @@ A `log` takes a retention `limit`, optional `follow_tail`, and optional
 resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
+
+A `tree` takes `entries` and optional `rows`. Every entry has `key`, `label`,
+and optional `children`, either `"leaf"`, `{"branch":[...]}`, or
+`{"directory":"path"}`. Left and Right collapse, expand, and move between a
+parent and child. Enter toggles a branch or activates a leaf. Expanding an
+unloaded directory reports `directory_requested` with its item, path, and
+ticket. The application supplies the result using `finish_directory` with the
+tree's `key`, the `ticket`, and `result` of `{"entries":[...]}` or
+`{"error":"message"}`. The result is accepted once on the active tree.
+To retry an error, collapse and expand the directory again.
+
+A `table` takes `columns` with `key`, `header`, `width`, and optional
+`footer`, plus `rows` with `key` and a `cells` object keyed by column ID.
+Table `options` include `height`, `pinned_rows`, `pinned_columns`, `header`,
+`footer`, and `selection` (`cell`, `row`, or `column`). Arrow keys move
+selection, Enter activates it, and both operations emit `table_selected`
+with the selected position and an activation flag. Scroll offsets count rows
+and columns after the pinned bands.

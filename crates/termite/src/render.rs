@@ -537,7 +537,7 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Widget(widget) => {
                 let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
-                let text = widget.display(self.focus == Some(node.key));
+                let text = widget.display(self.focus == Some(node.key), bounds);
                 for glyph in text.layout(bounds.width, bounds.height) {
                     let style = self.styles.quantize(glyph.style.apply(base));
                     self.frame

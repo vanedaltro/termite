@@ -249,6 +249,8 @@ impl Choice {
                 self.expanded = false;
             }
             ChoiceKind::Options | ChoiceKind::List => {
+                self.selected.clear();
+                self.selected.insert(key);
                 return Some(WidgetOutcome::Activated { item: key });
             }
         }

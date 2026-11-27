@@ -1,0 +1,139 @@
+use std::{collections::BTreeMap, time::Duration};
+
+use termite::{
+    InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, PointerKind, Session, Size,
+    Table, TableColumn, TableOptions, TablePosition, TableRow, TableSelection, Theme, Widget,
+    WidgetOutcome,
+};
+
+fn view(order: &[u64], selection: TableSelection) -> Node {
+    let columns = ["ID", "Name", "Status"]
+        .into_iter()
+        .enumerate()
+        .map(|(index, title)| TableColumn {
+            key: index as u64,
+            header: title.into(),
+            width: 6,
+            footer: Some(format!("f{index}")),
+        })
+        .collect();
+    let rows = order
+        .iter()
+        .map(|&key| TableRow {
+            key,
+            cells: BTreeMap::from([
+                (0, key.to_string()),
+                (1, format!("n{key}")),
+                (2, format!("s{key}")),
+            ]),
+        })
+        .collect();
+    let table = Table::new(
+        columns,
+        rows,
+        TableOptions {
+            height: 4,
+            pinned_rows: 1,
+            pinned_columns: 1,
+            footer: true,
+            selection,
+            ..TableOptions::default()
+        },
+    );
+    Node::widget(1, Widget::table(table))
+}
+
+fn key(session: &mut Session, key: KeySymbol) -> WidgetOutcome {
+    session
+        .inject_interaction(InteractionInput::Key {
+            key,
+            phase: KeyPhase::Press,
+            modifiers: Modifiers::default(),
+        })
+        .unwrap();
+    session.poll_interaction(Duration::ZERO).unwrap();
+    session.poll_widget().unwrap().unwrap().outcome
+}
+
+fn row(frame: &termite::Frame, y: u16) -> String {
+    (0..frame.size().columns)
+        .map(|x| frame.cell(x, y).unwrap().symbol.as_str())
+        .collect()
+}
+
+#[test]
+fn table_retains_keys_and_keeps_pinned_bands_visible_when_scrolled() {
+    let mut session = Session::headless_with_input(
+        Size::new(15, 4),
+        Theme::default(),
+        InputModes {
+            mouse: true,
+            ..InputModes::default()
+        },
+    )
+    .unwrap();
+    session
+        .submit(view(&[10, 11, 12, 13], TableSelection::Cell))
+        .unwrap();
+    key(&mut session, KeySymbol::Down);
+    key(&mut session, KeySymbol::Down);
+    key(&mut session, KeySymbol::End);
+    assert_eq!(
+        key(&mut session, KeySymbol::Enter),
+        WidgetOutcome::TableSelected {
+            position: TablePosition {
+                row: Some(12),
+                column: Some(2)
+            },
+            activated: true,
+        }
+    );
+    let frame = session.draw().unwrap();
+    assert!(row(&frame, 0).starts_with("ID     Status"));
+    assert!(row(&frame, 1).starts_with("10     s10"));
+    assert!(row(&frame, 2).starts_with("12     s12"));
+    assert!(row(&frame, 3).starts_with("f0     f2"));
+
+    session
+        .submit(view(&[10, 13, 11, 12], TableSelection::Row))
+        .unwrap();
+    assert_eq!(
+        key(&mut session, KeySymbol::Enter),
+        WidgetOutcome::TableSelected {
+            position: TablePosition {
+                row: Some(12),
+                column: None
+            },
+            activated: true,
+        }
+    );
+    session
+        .inject_interaction(InteractionInput::Pointer {
+            column: 2,
+            row: 2,
+            pointer: PointerKind::Wheel { x: 0, y: 1 },
+            modifiers: Modifiers::default(),
+        })
+        .unwrap();
+    session.poll_interaction(Duration::ZERO).unwrap();
+    assert_eq!(
+        session.poll_widget().unwrap().unwrap().outcome,
+        WidgetOutcome::Scrolled { x: 1, y: 2 }
+    );
+    let frame = session.draw().unwrap();
+    assert!(row(&frame, 2).starts_with("12     s12"));
+
+    session
+        .submit(view(&[10, 13, 11, 12], TableSelection::Column))
+        .unwrap();
+    assert_eq!(
+        key(&mut session, KeySymbol::Enter),
+        WidgetOutcome::TableSelected {
+            position: TablePosition {
+                row: None,
+                column: Some(2)
+            },
+            activated: true,
+        }
+    );
+}

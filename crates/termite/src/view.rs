@@ -1,4 +1,8 @@
-use std::{collections::HashSet, error::Error, fmt};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fmt,
+};
 
 use crate::{
     ComponentKind, Dock, DrawText, Grid, Layer, RichText, Size, Style, Widget,
@@ -307,20 +311,44 @@ impl Node {
     }
 
     pub(crate) fn retain_widgets(&mut self, previous: &Node) {
-        fn index<'a>(root: &'a Node, widgets: &mut Vec<(Key, &'a Widget)>) {
+        fn index<'a>(root: &'a Node, widgets: &mut HashMap<Key, &'a Widget>) {
             if let Kind::Widget(widget) = &root.kind {
-                widgets.push((root.key, widget));
+                widgets.insert(root.key, widget);
             }
             root.visit_children(|child| index(child, widgets));
         }
-        let mut widgets = Vec::new();
-        index(previous, &mut widgets);
-        for (key, old) in widgets {
-            if let Some(node) = self.find_mut(key)
-                && let Kind::Widget(new) = &mut node.kind
+        fn restore(root: &mut Node, widgets: &HashMap<Key, &Widget>) {
+            if let Kind::Widget(new) = &mut root.kind
+                && let Some(old) = widgets.get(&root.key)
             {
                 new.retain(old);
             }
+            root.visit_children_mut(|child| restore(child, widgets));
+        }
+        let mut widgets = HashMap::new();
+        index(previous, &mut widgets);
+        if !widgets.is_empty() {
+            restore(self, &widgets);
+        }
+    }
+
+    fn visit_children_mut(&mut self, mut visit: impl FnMut(&mut Node)) {
+        match &mut self.kind {
+            Kind::Row(children) | Kind::Column(children) => children.iter_mut().for_each(visit),
+            Kind::Grid(grid) => grid
+                .children
+                .iter_mut()
+                .for_each(|item| visit(&mut item.node)),
+            Kind::Dock { docks, content } => {
+                docks.iter_mut().for_each(|dock| visit(&mut dock.node));
+                visit(content);
+            }
+            Kind::Layers { base, overlays } => {
+                visit(base);
+                overlays.iter_mut().for_each(|layer| visit(&mut layer.node));
+            }
+            Kind::Scroll { content, .. } => visit(content),
+            _ => {}
         }
     }
 
@@ -358,6 +386,8 @@ impl Node {
             Kind::RichText(_) => ComponentKind::RichText,
             Kind::Widget(Widget::Editor(_)) => ComponentKind::Editor,
             Kind::Widget(Widget::Choice(_)) => ComponentKind::Choice,
+            Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,
+            Kind::Widget(Widget::Table(_)) => ComponentKind::Table,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Button { .. } => ComponentKind::Button,
             Kind::Grid(_) => ComponentKind::Grid,

@@ -5,6 +5,8 @@ use std::{fmt::Write, time::Duration};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::{Table, TableColumn, TableOptions, TableRow, Tree, TreeEntry};
+
 use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Dock, DrawText, Edge, Error, Event, Geometry,
     Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key, KeyBinding, Layer,
@@ -198,6 +200,11 @@ enum Request {
         enabled: bool,
     },
     PollMotion,
+    FinishDirectory {
+        key: Key,
+        ticket: u64,
+        result: SceneDirectoryResult,
+    },
     AppendLog {
         key: Key,
         spans: Vec<SceneTextSpan>,
@@ -216,6 +223,13 @@ enum Request {
         index: usize,
     },
     Draw,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneDirectoryResult {
+    Entries(Vec<TreeEntry>),
+    Error(String),
 }
 
 #[derive(Deserialize)]
@@ -369,6 +383,17 @@ enum SceneLayout {
         rows: Option<u16>,
         heading: Option<usize>,
         viewport_columns: Option<u16>,
+    },
+    Table {
+        columns: Vec<TableColumn>,
+        rows: Vec<TableRow>,
+        #[serde(default)]
+        options: TableOptions,
+    },
+    Tree {
+        entries: Vec<TreeEntry>,
+        #[serde(default = "one")]
+        rows: u16,
     },
     Log {
         limit: usize,
@@ -614,6 +639,14 @@ impl SceneLayout {
                 let mut text = document.into_text();
                 text.rows = rows;
                 Node::rich_text(key, text)
+            }
+            Self::Table {
+                columns,
+                rows,
+                options,
+            } => Node::widget(key, Widget::table(Table::new(columns, rows, options))),
+            Self::Tree { entries, rows } => {
+                Node::widget(key, Widget::tree(Tree::new(entries, rows)))
             }
             Self::Log {
                 limit,
@@ -986,6 +1019,17 @@ impl Request {
                 Value::Null
             }
             Self::PollMotion => json!(session.poll_motion()?),
+            Self::FinishDirectory {
+                key,
+                ticket,
+                result,
+            } => {
+                let result = match result {
+                    SceneDirectoryResult::Entries(entries) => Ok(entries),
+                    SceneDirectoryResult::Error(message) => Err(message),
+                };
+                json!({"accepted":session.finish_directory(key, ticket, result)?})
+            }
             Self::AppendLog { key, spans } => {
                 let spans = spans
                     .into_iter()
@@ -1012,6 +1056,12 @@ impl Request {
                 Some(Widget::Choice(choice)) => json!({
                     "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
                     "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
+                }),
+                Some(Widget::Table(table)) => json!({
+                    "kind": "table", "selection": table.selection(), "scroll": table.offsets(),
+                }),
+                Some(Widget::Tree(tree)) => json!({
+                    "kind": "tree", "cursor": tree.cursor(), "expanded": tree.expanded().collect::<Vec<_>>(),
                 }),
                 Some(Widget::Log { view, rows }) => json!({
                     "kind": "log", "entries": view.len(), "following": view.following(),

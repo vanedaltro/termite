@@ -19,7 +19,9 @@ mod routing;
 mod scheduler;
 mod shortcuts;
 mod stylesheet;
+mod table;
 mod terminal;
+mod tree;
 mod view;
 mod widget;
 
@@ -62,7 +64,9 @@ use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
+pub use table::{Table, TableColumn, TableOptions, TablePosition, TableRow, TableSelection};
 use terminal::LiveTerminal;
+pub use tree::{Tree, TreeChildren, TreeEntry};
 pub use view::{ActionId, Key, Node, ViewError};
 pub use widget::{EditorWidget, Widget, WidgetEvent, WidgetOutcome};
 
@@ -177,6 +181,7 @@ pub struct Session {
     timeline: Timeline,
     buttons: HashMap<Key, ActionId>,
     widget_events: VecDeque<WidgetEvent>,
+    next_directory_ticket: u64,
     focus: Option<Key>,
     input: VecDeque<QueuedInput>,
     routing: Routing,
@@ -234,6 +239,7 @@ impl Session {
             components: Components::default(),
             buttons: HashMap::new(),
             widget_events: VecDeque::new(),
+            next_directory_ticket: 1,
             focus: None,
             input: VecDeque::new(),
             routing: Routing::default(),

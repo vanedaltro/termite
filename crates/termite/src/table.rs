@@ -1,0 +1,368 @@
+//! Keyed terminal tables with a scrolling body and optional pinned bands.
+
+use std::collections::{BTreeMap, HashSet};
+
+use serde::{Deserialize, Serialize};
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
+use crate::{
+    Color, Key, KeySymbol, Rect, RichText, TextOverflow, TextSpan, TextStyle, WidgetOutcome,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TableColumn {
+    pub key: Key,
+    pub header: String,
+    pub width: u16,
+    pub footer: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TableRow {
+    pub key: Key,
+    #[serde(deserialize_with = "deserialize_cells")]
+    pub cells: BTreeMap<Key, String>,
+}
+
+fn deserialize_cells<'de, D>(deserializer: D) -> Result<BTreeMap<Key, String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error;
+    let strings = BTreeMap::<String, String>::deserialize(deserializer)?;
+    let mut cells = BTreeMap::new();
+    for (key, value) in strings {
+        let column: Key = key.parse().map_err(D::Error::custom)?;
+        if cells.insert(column, value).is_some() {
+            return Err(D::Error::custom("duplicate table column key"));
+        }
+    }
+    Ok(cells)
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TableSelection {
+    #[default]
+    Cell,
+    Row,
+    Column,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct TablePosition {
+    pub row: Option<Key>,
+    pub column: Option<Key>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TableOptions {
+    pub height: u16,
+    pub pinned_rows: usize,
+    pub pinned_columns: usize,
+    pub header: bool,
+    pub footer: bool,
+    pub selection: TableSelection,
+}
+
+impl Default for TableOptions {
+    fn default() -> Self {
+        Self {
+            height: 6,
+            pinned_rows: 0,
+            pinned_columns: 0,
+            header: true,
+            footer: false,
+            selection: TableSelection::Cell,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Table {
+    columns: Vec<TableColumn>,
+    rows: Vec<TableRow>,
+    options: TableOptions,
+    cursor: TablePosition,
+    left: usize,
+    top: usize,
+}
+
+impl Table {
+    pub fn new(columns: Vec<TableColumn>, rows: Vec<TableRow>, options: TableOptions) -> Self {
+        let cursor = TablePosition {
+            row: rows.first().map(|item| item.key),
+            column: columns.first().map(|item| item.key),
+        };
+        Self {
+            columns,
+            rows,
+            options,
+            cursor,
+            left: 0,
+            top: 0,
+        }
+    }
+
+    pub fn selection(&self) -> TablePosition {
+        match self.options.selection {
+            TableSelection::Cell => self.cursor,
+            TableSelection::Row => TablePosition {
+                column: None,
+                ..self.cursor
+            },
+            TableSelection::Column => TablePosition {
+                row: None,
+                ..self.cursor
+            },
+        }
+    }
+
+    pub fn offsets(&self) -> (usize, usize) {
+        (self.left, self.top)
+    }
+
+    pub(crate) fn height(&self) -> u16 {
+        self.options.height
+    }
+
+    pub(crate) fn valid(&self) -> bool {
+        let mut columns = HashSet::new();
+        let mut rows = HashSet::new();
+        self.options.height > 0
+            && self
+                .columns
+                .iter()
+                .all(|column| column.width > 0 && columns.insert(column.key))
+            && self.rows.iter().all(|row| {
+                rows.insert(row.key) && row.cells.keys().all(|key| columns.contains(key))
+            })
+    }
+
+    pub(crate) fn focusable(&self) -> bool {
+        self.cursor.column.is_some()
+            && (self.cursor.row.is_some() || self.options.selection == TableSelection::Column)
+    }
+
+    pub(crate) fn retain(&mut self, old: &Self) {
+        if self.rows.iter().any(|row| Some(row.key) == old.cursor.row) {
+            self.cursor.row = old.cursor.row;
+        }
+        if self
+            .columns
+            .iter()
+            .any(|column| Some(column.key) == old.cursor.column)
+        {
+            self.cursor.column = old.cursor.column;
+        }
+        self.left = old
+            .left
+            .min(self.columns.len().saturating_sub(self.pinned_columns() + 1));
+        self.top = old
+            .top
+            .min(self.rows.len().saturating_sub(self.pinned_rows() + 1));
+    }
+
+    fn pinned_rows(&self) -> usize {
+        self.options.pinned_rows.min(self.rows.len())
+    }
+
+    fn pinned_columns(&self) -> usize {
+        self.options.pinned_columns.min(self.columns.len())
+    }
+
+    fn body_rows(&self, height: u16) -> usize {
+        usize::from(height)
+            .saturating_sub(usize::from(self.options.header) + usize::from(self.options.footer))
+    }
+
+    fn row_indices(&self, height: u16) -> impl Iterator<Item = usize> {
+        let pinned = self.pinned_rows();
+        (0..pinned)
+            .chain(pinned.saturating_add(self.top)..self.rows.len())
+            .take(self.body_rows(height))
+    }
+
+    fn column_indices(&self) -> impl Iterator<Item = usize> + '_ {
+        let pinned = self.pinned_columns();
+        (0..pinned).chain(pinned.saturating_add(self.left)..self.columns.len())
+    }
+
+    fn position(&self) -> (Option<usize>, Option<usize>) {
+        (
+            self.rows
+                .iter()
+                .position(|row| Some(row.key) == self.cursor.row),
+            self.columns
+                .iter()
+                .position(|column| Some(column.key) == self.cursor.column),
+        )
+    }
+
+    pub(crate) fn key(&mut self, key: &KeySymbol, bounds: Rect) -> Option<WidgetOutcome> {
+        let (mut row, mut column) = self.position();
+        match key {
+            KeySymbol::Up => row = row.map(|r| r.saturating_sub(1)),
+            KeySymbol::Down => row = row.map(|r| (r + 1).min(self.rows.len() - 1)),
+            KeySymbol::Left => column = column.map(|c| c.saturating_sub(1)),
+            KeySymbol::Right => column = column.map(|c| (c + 1).min(self.columns.len() - 1)),
+            KeySymbol::Home => column = self.columns.first().map(|_| 0),
+            KeySymbol::End => column = self.columns.len().checked_sub(1),
+            KeySymbol::Enter => return Some(self.outcome(true)),
+            _ => return None,
+        }
+        self.select(row, column, bounds);
+        Some(self.outcome(false))
+    }
+
+    pub(crate) fn click(&mut self, x: u16, y: u16, bounds: Rect) -> Option<WidgetOutcome> {
+        let header_rows = u16::from(self.options.header);
+        let row = y
+            .checked_sub(header_rows)
+            .and_then(|index| self.row_indices(bounds.height).nth(usize::from(index)));
+        if row.is_none()
+            && !(self.options.selection == TableSelection::Column && y == 0 && self.options.header)
+        {
+            return None;
+        }
+        let mut offset = 0usize;
+        let column = self.column_indices().find(|&column| {
+            offset += size(&self.columns[column]);
+            usize::from(x) < offset
+        })?;
+        self.select(row.or_else(|| self.position().0), Some(column), bounds);
+        Some(self.outcome(false))
+    }
+
+    pub(crate) fn wheel(&mut self, x: i8, y: i8, height: u16) -> WidgetOutcome {
+        let max_left = self.columns.len().saturating_sub(self.pinned_columns() + 1);
+        let max_top = self
+            .rows
+            .len()
+            .saturating_sub(self.body_rows(height).max(self.pinned_rows()));
+        self.left = self
+            .left
+            .saturating_add_signed(isize::from(x))
+            .min(max_left);
+        self.top = self.top.saturating_add_signed(isize::from(y)).min(max_top);
+        WidgetOutcome::Scrolled {
+            x: u16::try_from(self.left).unwrap_or(u16::MAX),
+            y: u16::try_from(self.top).unwrap_or(u16::MAX),
+        }
+    }
+
+    fn outcome(&self, activated: bool) -> WidgetOutcome {
+        WidgetOutcome::TableSelected {
+            position: self.selection(),
+            activated,
+        }
+    }
+
+    fn select(&mut self, row: Option<usize>, column: Option<usize>, bounds: Rect) {
+        self.cursor = TablePosition {
+            row: row.map(|index| self.rows[index].key),
+            column: column.map(|index| self.columns[index].key),
+        };
+        let pins = self.pinned_rows();
+        let visible = self.body_rows(bounds.height).saturating_sub(pins).max(1);
+        if let Some(index) = row.and_then(|row| row.checked_sub(pins)) {
+            self.top = self.top.min(index).max((index + 1).saturating_sub(visible));
+        }
+        let pins = self.pinned_columns();
+        if let Some(index) = column.and_then(|column| column.checked_sub(pins)) {
+            let fixed = self.columns[..pins].iter().map(size).sum::<usize>();
+            let extent = usize::from(bounds.width).saturating_sub(fixed);
+            self.left = self.left.min(index);
+            let mut width: usize = self.columns[pins + self.left..=pins + index]
+                .iter()
+                .map(size)
+                .sum();
+            while width > extent && self.left < index {
+                width -= size(&self.columns[pins + self.left]);
+                self.left += 1;
+            }
+        }
+    }
+
+    pub(crate) fn display(&self, focused: bool, bounds: Rect) -> RichText {
+        let mut spans = Vec::new();
+        let mut line = |row: Option<&TableRow>, footer: bool| {
+            if !spans.is_empty() {
+                spans.push(TextSpan::plain("\n"));
+            }
+            let mut width = 0usize;
+            for index in self.column_indices() {
+                let column = &self.columns[index];
+                let text = match row {
+                    Some(row) => row.cells.get(&column.key).map_or("", String::as_str),
+                    None if footer => column.footer.as_deref().unwrap_or_default(),
+                    None => &column.header,
+                };
+                let selected = focused && self.highlighted(row, column.key);
+                let style = TextStyle {
+                    foreground: selected.then_some(Color::Cyan),
+                    bold: (selected || row.is_none()).then_some(true),
+                    ..TextStyle::default()
+                };
+                spans.push(TextSpan::plain(pad(text, column.width)).styled(style));
+                width += size(column);
+                if width >= usize::from(bounds.width) {
+                    break;
+                }
+            }
+        };
+        if self.options.header {
+            line(None, false);
+        }
+        for index in self.row_indices(bounds.height) {
+            line(Some(&self.rows[index]), false);
+        }
+        if self.options.footer {
+            line(None, true);
+        }
+        RichText {
+            spans,
+            overflow: TextOverflow::Clip,
+            rows: Some(self.height()),
+            ..RichText::default()
+        }
+    }
+
+    fn highlighted(&self, row: Option<&TableRow>, column: Key) -> bool {
+        let position = self.selection();
+        let row_matches = row.is_some_and(|row| Some(row.key) == position.row);
+        let column_matches = Some(column) == position.column;
+        match self.options.selection {
+            TableSelection::Cell => row_matches && column_matches,
+            TableSelection::Row => row_matches,
+            TableSelection::Column => column_matches,
+        }
+    }
+}
+
+fn size(column: &TableColumn) -> usize {
+    usize::from(column.width) + 1
+}
+
+fn pad(text: &str, width: u16) -> String {
+    let available = usize::from(width);
+    let mut used = 0;
+    let mut value = String::new();
+    for glyph in text
+        .graphemes(true)
+        .take_while(|glyph| !glyph.contains(['\r', '\n']))
+    {
+        let width = glyph.width();
+        if used + width > available {
+            break;
+        }
+        used += width;
+        value.push_str(glyph);
+    }
+    value.push_str(&" ".repeat(available - used + 1));
+    value
+}
