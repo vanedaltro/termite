@@ -1,11 +1,19 @@
 """Replay the same dashboard through staged Rust, C, C++, Python, Go and Lua consumers."""
 
 import ctypes as ct
+import fcntl
 import json
+import os
 from pathlib import Path
+import pty
+import signal
 import struct
 import subprocess
 import sys
+import termios
+import time
+
+from verify_foundation import wait_for
 
 
 def frame_bytes(columns, rows, spans):
@@ -110,6 +118,34 @@ def verify_wire_errors():
     assert api.termite_runtime(handle, command, len(command)) == 2
 
 
+def verify_live_dashboard(stage):
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 9, 42, 0, 0))
+        process = subprocess.Popen([stage / "rust-live-dashboard"], cwd=stage, stdin=slave,
+                                   stdout=slave, stderr=slave)
+        transcript = bytearray()
+        deadline = time.monotonic() + 10
+        wait_for(master, transcript, b"Activity ready", deadline)
+        wait_for(master, transcript, b"\x1b[3;9H42", deadline)
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 7, 36, 0, 0))
+        os.kill(process.pid, signal.SIGWINCH)
+        wait_for(master, transcript, b"\x1b[7;1HEsc to close", deadline)
+        os.write(master, b"\x1b")
+        wait_for(master, transcript, b"\x1b[?1049l", deadline)
+        assert process.wait(timeout=5) == 0
+        assert termios.tcgetattr(slave) == before
+        print("Native dashboard: worker update, resize, and live restoration verified")
+    finally:
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait()
+        os.close(master)
+        os.close(slave)
+
+
 def main():
     stage = Path(sys.argv[1]).resolve()
     lua = sys.argv[2]
@@ -135,6 +171,7 @@ def main():
             assert replies == reference, (name, "responses differ from native Rust")
         print(f"{name}: dashboard actions, state, geometry and styled cells match")
     verify_wire_errors()
+    verify_live_dashboard(stage)
     print("Dashboard ABI: version, capability, lengths, UTF-8 and failed replies verified")
 
 

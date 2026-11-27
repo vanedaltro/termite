@@ -22,10 +22,11 @@ case "$(uname -s)" in
 esac
 
 cd "$root"
-CARGO_TARGET_DIR="$root/target" cargo build --locked -p termite-tui --example counter --example dashboard_replay
+CARGO_TARGET_DIR="$root/target" cargo build --locked -p termite-tui --example counter --example dashboard --example dashboard_replay
 CARGO_TARGET_DIR="$root/target" cargo build --locked -p termite-tui-ffi
 cp target/debug/examples/counter "$stage/rust-counter"
 cp target/debug/examples/dashboard_replay "$stage/rust-dashboard"
+cp target/debug/examples/dashboard "$stage/rust-live-dashboard"
 probe="$(CARGO_TARGET_DIR="$root/target" cargo test --locked -p termite-tui --lib \
     --no-run --message-format=json | "$python_cmd" -c '
 import json, sys
@@ -61,7 +62,7 @@ cp -R bindings/go "$stage/go-src"
     "$go_cmd" build -o "$stage/go-counter" ./examples/counter
     "$go_cmd" build -o "$stage/go-dashboard" ./examples/dashboard
 )
-env -u TERMITE_LIBRARY PYTHONPATH="$stage" LUA_CPATH="$stage/?.so" TERM=xterm-256color \
+env -u TERMITE_LIBRARY -u NO_COLOR PYTHONPATH="$stage" LUA_CPATH="$stage/?.so" TERM=xterm-256color \
     "$python_cmd" "$root/tests/verify_foundation.py" "$stage" "$lua_cmd"
-env -u TERMITE_LIBRARY PYTHONPATH="$stage" LUA_CPATH="$stage/?.so" TERM=xterm-256color \
+env -u TERMITE_LIBRARY -u NO_COLOR PYTHONPATH="$stage" LUA_CPATH="$stage/?.so" TERM=xterm-256color \
     "$python_cmd" "$root/tests/verify_dashboard.py" "$stage" "$lua_cmd"

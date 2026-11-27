@@ -85,8 +85,10 @@ def verify_live(command, directory, quit_key):
         assert b"\x1b[?1049h" in transcript
         during = termios.tcgetattr(slave)
         assert not during[3] & (termios.ICANON | termios.ECHO)
+        input_started = time.monotonic()
         os.write(master, b"\t\r")
         wait_for(master, transcript, b"\x1b[1;8H1", deadline)
+        latency_ms = (time.monotonic() - input_started) * 1000
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 6, 16, 0, 0))
         os.kill(process.pid, signal.SIGWINCH)
         wait_for(master, transcript, b"\x1b[2;9H[+]", deadline)
@@ -95,6 +97,7 @@ def verify_live(command, directory, quit_key):
         assert process.wait(timeout=5) == 0
         assert b"\x1b[?25h" in transcript
         assert termios.tcgetattr(slave) == before
+        return latency_ms
     finally:
         if process is not None and process.poll() is None:
             process.kill()
@@ -176,9 +179,9 @@ def main():
     verify_abi()
     verify_startup_rollback(stage)
     for name, command in commands.items():
-        for key in (b"\x1b", b"\x03"):
-            verify_live(command, stage, key)
-        print(f"{name}: live terminal modes restored after Escape and Ctrl+C")
+        samples = [verify_live(command, stage, key) for key in (b"\x1b", b"\x03")]
+        print(f"{name}: live terminal modes restored after Escape and Ctrl+C"
+              f" (input-to-frame smoke samples {samples[0]:.2f} ms, {samples[1]:.2f} ms)")
 
 
 if __name__ == "__main__":
