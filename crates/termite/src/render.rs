@@ -130,6 +130,56 @@ impl Frame {
             .map(|entry| entry.key)
     }
 
+    /// Compose a modal's cells over a background while retaining only active hit regions.
+    pub(crate) fn cover(&mut self, backdrop: Frame, bounds: Rect) {
+        let clip = bounds.intersection(Rect::new(0, 0, self.size.columns, self.size.rows));
+        let mut composed = backdrop;
+        for row in clip.y..clip.bottom() {
+            let start = composed.index(clip.x as u16, row as u16);
+            let end = start + usize::from(clip.width);
+            if start == end {
+                continue;
+            }
+            let underlying = Arc::make_mut(&mut composed.cells);
+            // Clear any glyph straddling the boundary before copying the modal's row.
+            let mut left = start;
+            while underlying[left].width == 0 {
+                left -= 1;
+            }
+            let mut last = end - 1;
+            while underlying[last].width == 0 {
+                last -= 1;
+            }
+            let right = last + usize::from(underlying[last].width);
+            underlying[left..start].fill(Cell::default());
+            underlying[end..right].fill(Cell::default());
+            underlying[start..end].clone_from_slice(&self.cells[start..end]);
+        }
+        self.cells = composed.cells;
+    }
+
+    pub(crate) fn paint_overlay(
+        &mut self,
+        bounds: Rect,
+        parent_clip: Option<Rect>,
+        text: &str,
+        style: Style,
+    ) {
+        let viewport = Rect::new(0, 0, self.size.columns, self.size.rows);
+        let clip = bounds
+            .intersection(parent_clip.unwrap_or(viewport))
+            .intersection(viewport);
+        for (offset, line) in text.lines().take(usize::from(bounds.height)).enumerate() {
+            self.write_text(
+                bounds.x,
+                bounds.y.saturating_add(offset as i32),
+                clip,
+                line,
+                style,
+            );
+        }
+    }
+
     fn write_text(&mut self, x: i32, y: i32, clip: Rect, text: &str, style: Style) {
         if y < clip.y || y >= clip.bottom() || clip.empty() {
             return;
@@ -215,6 +265,24 @@ pub(crate) fn draw(
     root: Option<&Node>,
     focus: Option<Key>,
 ) -> Result<Frame, Error> {
+    draw_at(
+        size,
+        theme,
+        styles,
+        root,
+        focus,
+        Rect::new(0, 0, size.columns, size.rows),
+    )
+}
+
+pub(crate) fn draw_at(
+    size: Size,
+    theme: Theme,
+    styles: &Styles,
+    root: Option<&Node>,
+    focus: Option<Key>,
+    bounds: Rect,
+) -> Result<Frame, Error> {
     let mut frame = Frame {
         size,
         cells: Arc::new(vec![Cell::default(); size.cell_count()?]),
@@ -229,7 +297,7 @@ pub(crate) fn draw(
             focus,
             frame: &mut frame,
         }
-        .paint(root, area, area);
+        .paint(root, bounds, area);
     }
     Ok(frame)
 }

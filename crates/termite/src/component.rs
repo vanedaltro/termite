@@ -65,6 +65,21 @@ pub(crate) struct Components {
 }
 
 impl Components {
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub(crate) fn starting_at(generation: u64) -> Self {
+        Self {
+            generation,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn raise_generation(&mut self, minimum: u64) {
+        self.generation = self.generation.max(minimum);
+    }
+
     pub(crate) fn reconcile(
         &mut self,
         descriptions: Vec<ComponentDescription>,

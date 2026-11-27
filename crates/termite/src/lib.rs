@@ -1,23 +1,47 @@
 //! A caller-driven terminal UI with a native Rust component API.
 mod component;
 pub mod document;
+mod input;
 mod layout;
+mod navigation;
+mod overlay;
+mod palette;
 mod reactive;
 mod render;
+mod routing;
 mod scheduler;
+mod shortcuts;
 mod stylesheet;
 mod terminal;
 mod view;
 
-use std::{collections::VecDeque, error::Error as StdError, fmt, io, time::Duration};
+use std::{
+    collections::{HashMap, VecDeque},
+    error::Error as StdError,
+    fmt, io,
+    time::Duration,
+};
 
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
+pub use input::{
+    InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerButton, PointerKind,
+    RoutedInput,
+};
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Rect, Track};
+use navigation::Navigation;
+pub use navigation::{NavigationEvent, ScreenKind};
+use overlay::Overlays;
+pub use overlay::{Overlay, OverlayKind};
+use palette::Palette;
+pub use palette::{CommandEntry, CommandMatch, CommandQuery};
 pub use reactive::{Changes, Invalidation, Property, Update};
 pub use render::{Cell, Color, Frame, Style, Theme};
+use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{Cancellation, RuntimeEvent, TaskId, WorkResult};
+use shortcuts::Shortcuts;
+pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 use terminal::LiveTerminal;
@@ -29,6 +53,9 @@ pub enum Error {
     InvalidStyle(StyleError),
     InvalidSize,
     InvalidTask,
+    InvalidFocus(Key),
+    InvalidScreen,
+    InvalidCommand,
     WorkerLimit,
     Closed,
     NotHeadless,
@@ -43,6 +70,9 @@ impl fmt::Display for Error {
             Self::InvalidView(error) => error.fmt(f),
             Self::InvalidStyle(error) => error.fmt(f),
             Self::InvalidSize => f.write_str("viewport exceeds the supported cell limit"),
+            Self::InvalidCommand => f.write_str("invalid command provider, match, or search"),
+            Self::InvalidScreen => f.write_str("invalid screen name, result, or stack operation"),
+            Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),
             Self::InvalidTask => f.write_str("invalid timer, worker, or component owner"),
             Self::WorkerLimit => f.write_str("session has reached its worker limit"),
             Self::Closed => f.write_str("session is closed"),
@@ -123,9 +153,15 @@ pub struct Session {
     dirty: Invalidation,
     components: Components,
     scheduler: Scheduler,
-    buttons: Vec<(Key, ActionId)>,
-    focus: Option<usize>,
-    input: VecDeque<Input>,
+    buttons: HashMap<Key, ActionId>,
+    focus: Option<Key>,
+    input: VecDeque<QueuedInput>,
+    routing: Routing,
+    shortcuts: Shortcuts,
+    navigation: Navigation,
+    overlays: Overlays,
+    palette: Palette,
+    headless_modes: InputModes,
     mode: Mode,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
@@ -139,12 +175,23 @@ enum Mode {
 
 impl Session {
     pub fn headless(size: Size, theme: Theme) -> Result<Self, Error> {
+        Self::headless_with_input(size, theme, InputModes::ALL)
+    }
+
+    pub fn headless_with_input(size: Size, theme: Theme, modes: InputModes) -> Result<Self, Error> {
         size.cell_count()?;
-        Ok(Self::new(size, theme, Mode::Headless))
+        let mut session = Self::new(size, theme, Mode::Headless);
+        session.headless_modes = modes;
+        Ok(session)
     }
 
     pub fn live(theme: Theme) -> Result<Self, Error> {
-        let terminal = LiveTerminal::open()?;
+        Self::live_with_input(theme, InputModes::default())
+    }
+
+    /// Open a live terminal, requesting only the selected optional reports.
+    pub fn live_with_input(theme: Theme, modes: InputModes) -> Result<Self, Error> {
+        let terminal = LiveTerminal::open(modes)?;
         let size = terminal.size()?;
         size.cell_count()?;
         Ok(Self::new(size, theme, Mode::Live(terminal)))
@@ -161,9 +208,15 @@ impl Session {
             frame: None,
             dirty: Invalidation::Layout,
             components: Components::default(),
-            buttons: Vec::new(),
+            buttons: HashMap::new(),
             focus: None,
             input: VecDeque::new(),
+            routing: Routing::default(),
+            shortcuts: Shortcuts::default(),
+            navigation: Navigation::default(),
+            overlays: Overlays::default(),
+            palette: Palette::default(),
+            headless_modes: InputModes::default(),
             owner_thread: std::marker::PhantomData,
         }
     }
@@ -186,13 +239,16 @@ impl Session {
         for change in &changes {
             if let Lifecycle::Unmounted(component) = change {
                 self.scheduler.unmount(component.id);
+                self.routing.unmount(component.id);
+                self.shortcuts.unmount(component.id);
+                self.overlays.unmount(component.id);
+                if self.focus == Some(component.id.key) {
+                    self.focus = None;
+                }
             }
         }
-        let previous = self.focused_key();
-        self.focus = previous
-            .and_then(|key| buttons.iter().position(|&(id, _)| id == key))
-            .or_else(|| (!buttons.is_empty()).then_some(0));
-        self.buttons = buttons;
+        self.buttons = buttons.into_iter().collect();
+        self.reconcile_focus();
         self.root = Some(root);
         self.invalidate(Invalidation::Layout);
         Ok(changes)
@@ -335,7 +391,7 @@ impl Session {
     }
 
     pub fn focused_key(&self) -> Option<Key> {
-        self.focus.map(|index| self.buttons[index].0)
+        self.focus
     }
 
     pub fn inject(&mut self, input: Input) -> Result<(), Error> {
@@ -343,51 +399,54 @@ impl Session {
         if !matches!(&self.mode, Mode::Headless) {
             return Err(Error::NotHeadless);
         }
-        self.input.push_back(input);
+        self.input.push_back(QueuedInput::Legacy(input));
         Ok(())
     }
 
     pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
-        let input = match &mut self.mode {
-            Mode::Closed => return Err(Error::Closed),
-            Mode::Live(terminal) => terminal.poll(timeout)?,
+        match self.next_input(timeout)? {
+            None => Ok(Event::Idle),
+            Some(QueuedInput::Legacy(input)) => self.dispatch_legacy(input),
+            Some(QueuedInput::Interaction(input)) => self.dispatch_legacy(input.legacy()),
+        }
+    }
+
+    fn next_input(&mut self, timeout: Duration) -> Result<Option<QueuedInput>, Error> {
+        match &mut self.mode {
+            Mode::Closed => Err(Error::Closed),
+            Mode::Live(terminal) => Ok(terminal.poll(timeout)?.map(QueuedInput::Interaction)),
             Mode::Headless => {
                 let input = self.input.pop_front();
                 if input.is_none() && !timeout.is_zero() {
                     std::thread::sleep(timeout);
                 }
-                input
+                Ok(input)
             }
-        };
+        }
+    }
+
+    fn dispatch_legacy(&mut self, input: Input) -> Result<Event, Error> {
         match input {
-            None => Ok(Event::Idle),
-            Some(Input::Tab) => {
-                self.invalidate(Invalidation::Paint);
-                self.focus = self.focus.map(|index| (index + 1) % self.buttons.len());
+            Input::Tab | Input::BackTab => {
+                self.step_focus(input == Input::BackTab);
                 Ok(Event::Updated)
             }
-            Some(Input::BackTab) => {
-                self.invalidate(Invalidation::Paint);
-                self.focus = self
-                    .focus
-                    .map(|index| index.checked_sub(1).unwrap_or(self.buttons.len() - 1));
-                Ok(Event::Updated)
-            }
-            Some(Input::Enter) => Ok(self
+            Input::Enter => Ok(self
                 .focus
-                .map_or(Event::Updated, |index| Event::Action(self.buttons[index].1))),
-            Some(Input::Escape | Input::Interrupt) => Ok(Event::Quit),
-            Some(Input::Resize(size)) => {
+                .and_then(|key| self.buttons.get(&key))
+                .map_or(Event::Updated, |&action| Event::Action(action))),
+            Input::Escape | Input::Interrupt => Ok(Event::Quit),
+            Input::Resize(size) => {
                 size.cell_count()?;
                 self.size = size;
                 self.invalidate(Invalidation::Layout);
                 Ok(Event::Resized(size))
             }
-            Some(Input::Pointer { column, row }) => self
+            Input::Pointer { column, row } => self
                 .refresh_frame()?
                 .hit_test(column, row)
                 .map_or(Ok(Event::Updated), |key| Ok(Event::Targeted(key))),
-            Some(Input::Other) => Ok(Event::Updated),
+            Input::Other => Ok(Event::Updated),
         }
     }
 
@@ -396,24 +455,34 @@ impl Session {
     }
 
     fn refresh_frame(&mut self) -> Result<&Frame, Error> {
-        self.frame = match (self.dirty, self.frame.take()) {
-            (Invalidation::None, Some(frame)) => Some(frame),
-            (Invalidation::Paint, Some(frame)) => Some(render::repaint(
-                &frame,
-                self.theme,
-                &self.styles,
-                self.root.as_ref(),
-                self.focused_key(),
-            )),
-            _ => Some(render::draw(
-                self.size,
-                self.theme,
-                &self.styles,
-                self.root.as_ref(),
-                self.focused_key(),
-            )?),
-        };
-        self.dirty = Invalidation::None;
+        if self.dirty != Invalidation::None || self.frame.is_none() {
+            let frame = if self.navigation.is_modal() {
+                self.draw_modal_stack()?
+            } else {
+                let mut frame =
+                    if let (Invalidation::Paint, Some(previous)) = (self.dirty, &self.frame) {
+                        render::repaint(
+                            previous,
+                            self.theme,
+                            &self.styles,
+                            self.root.as_ref(),
+                            self.focused_key(),
+                        )
+                    } else {
+                        render::draw(
+                            self.size,
+                            self.theme,
+                            &self.styles,
+                            self.root.as_ref(),
+                            self.focused_key(),
+                        )?
+                    };
+                self.overlays.paint(&mut frame, None, &self.styles);
+                frame
+            };
+            self.frame = Some(frame);
+            self.dirty = Invalidation::None;
+        }
         Ok(self.frame.as_ref().expect("frame refreshed"))
     }
 
@@ -429,6 +498,11 @@ impl Session {
 
     pub fn close(&mut self) -> Result<(), Error> {
         self.input.clear();
+        self.routing = Routing::default();
+        self.shortcuts = Shortcuts::default();
+        self.navigation = Navigation::default();
+        self.overlays = Overlays::default();
+        self.palette = Palette::default();
         self.root = None;
         self.frame = None;
         self.components.clear();

@@ -1,0 +1,260 @@
+use std::time::Duration;
+
+use termite::{
+    CommandEntry, Event, Input, InteractionInput, KeyPhase, KeySymbol, Modifiers, NavigationEvent,
+    Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind, Session, Size, Style, Theme,
+};
+
+fn setup() -> Session {
+    let mut session = Session::headless(Size::new(32, 10), Theme::default()).unwrap();
+    session.name_screen("workspace").unwrap();
+    session
+        .submit(Node::row(
+            1,
+            vec![Node::button(2, "Editor", 1), Node::button(3, "Commands", 2)],
+        ))
+        .unwrap();
+    session.focus(2).unwrap();
+    session
+}
+
+fn modal() -> Node {
+    Node::column(
+        1,
+        vec![
+            Node::button(4, "Confirm", 3),
+            Node::button(5, "Disabled", 4).disabled(),
+            Node::button(6, "Cancel", 5),
+        ],
+    )
+}
+
+fn nav(session: &mut Session) -> Vec<NavigationEvent> {
+    std::iter::from_fn(|| session.poll_navigation().unwrap()).collect()
+}
+
+#[test]
+fn modal_is_drawn_over_workspace_and_contains_focus_and_targets() {
+    let mut session = setup();
+    for (id, kind, x, text) in [
+        (1, OverlayKind::Tooltip, 0, "tooltip"),
+        (2, OverlayKind::Popover, 9, "popover"),
+        (3, OverlayKind::Notification, 22, "notice"),
+    ] {
+        session
+            .show_overlay(Overlay {
+                id,
+                kind,
+                bounds: Rect::new(x, 5, 8, 1),
+                text: text.into(),
+                style: Style::default(),
+                owner: Some(2),
+            })
+            .unwrap();
+    }
+    let workspace_generation = session.component(1).unwrap().id.generation;
+    session.capture_pointer(Some(2)).unwrap();
+    session
+        .push_screen(
+            "confirm",
+            ScreenKind::Modal {
+                bounds: Rect::new(4, 1, 20, 3),
+            },
+            modal(),
+        )
+        .unwrap();
+
+    assert_eq!(session.screen_stack().unwrap(), ["workspace", "confirm"]);
+    assert_ne!(
+        session.component(1).unwrap().id.generation,
+        workspace_generation
+    );
+    assert_eq!(
+        nav(&mut session),
+        [
+            NavigationEvent::Suspended {
+                screen: "workspace".into()
+            },
+            NavigationEvent::Resumed {
+                screen: "confirm".into()
+            },
+        ]
+    );
+    let frame = session.draw().unwrap();
+    assert_eq!(frame.cell(0, 0).unwrap().symbol, "E");
+    assert_eq!(frame.cell(0, 5).unwrap().symbol, "t");
+    assert_eq!(frame.cell(4, 1).unwrap().symbol, "C");
+    assert_eq!(frame.hit_test(1, 0), None);
+
+    assert_eq!(session.focused_key(), Some(4));
+    session.inject(Input::Tab).unwrap();
+    session.poll_interaction(Duration::ZERO).unwrap();
+    assert_eq!(session.focused_key(), Some(6));
+    let pointer = |column, row| InteractionInput::Pointer {
+        column,
+        row,
+        pointer: PointerKind::Move,
+        modifiers: Modifiers::default(),
+    };
+    session.inject_interaction(pointer(1, 0)).unwrap();
+    assert_eq!(
+        session
+            .poll_interaction(Duration::ZERO)
+            .unwrap()
+            .unwrap()
+            .target,
+        None
+    );
+    session.pop_screen(Some("confirmed".into())).unwrap();
+    assert_eq!(session.focused_key(), Some(2));
+    assert_eq!(
+        session.component(1).unwrap().id.generation,
+        workspace_generation
+    );
+    assert_eq!(
+        nav(&mut session),
+        [
+            NavigationEvent::Suspended {
+                screen: "confirm".into()
+            },
+            NavigationEvent::ModalResult {
+                screen: "confirm".into(),
+                result: Some("confirmed".into())
+            },
+            NavigationEvent::Resumed {
+                screen: "workspace".into()
+            },
+        ]
+    );
+    assert_eq!(session.overlays().unwrap().count(), 3);
+    session.inject_interaction(pointer(20, 0)).unwrap();
+    assert_eq!(
+        session
+            .poll_interaction(Duration::ZERO)
+            .unwrap()
+            .unwrap()
+            .target,
+        Some(3)
+    );
+}
+
+#[test]
+fn named_screen_return_uses_fallback_when_saved_focus_is_removed() {
+    let mut session = setup();
+    session
+        .push_screen(
+            "secondary",
+            ScreenKind::Screen,
+            Node::button(1, "Secondary", 10),
+        )
+        .unwrap();
+    session
+        .replace_screen(
+            "workspace",
+            Node::row(1, vec![Node::button(3, "Commands", 2)]),
+        )
+        .unwrap();
+    session.pop_screen(None).unwrap();
+    assert_eq!(session.focused_key(), Some(3));
+    assert_eq!(session.active_screen().unwrap(), "workspace");
+
+    session
+        .push_screen(
+            "confirm",
+            ScreenKind::Modal {
+                bounds: Rect::new(4, 1, 20, 3),
+            },
+            modal(),
+        )
+        .unwrap();
+    nav(&mut session);
+    session
+        .inject_interaction(InteractionInput::Key {
+            key: KeySymbol::Escape,
+            phase: KeyPhase::Press,
+            modifiers: Modifiers::default(),
+        })
+        .unwrap();
+    assert_eq!(
+        session
+            .poll_interaction(Duration::ZERO)
+            .unwrap()
+            .unwrap()
+            .outcome,
+        Event::Updated
+    );
+    assert!(nav(&mut session).contains(&NavigationEvent::ModalResult {
+        screen: "confirm".into(),
+        result: None
+    }));
+    assert_eq!(session.focused_key(), Some(3));
+}
+
+fn entry(id: &str, label: &str, description: &str, available: bool, action: u64) -> CommandEntry {
+    CommandEntry {
+        id: id.into(),
+        label: label.into(),
+        description: description.into(),
+        available,
+        action,
+    }
+}
+
+#[test]
+fn providers_filter_in_registration_order_and_only_current_available_matches_act() {
+    let mut session = setup();
+    session
+        .set_command_providers(vec!["workspace".into(), "tools".into()])
+        .unwrap();
+    let stale = session.begin_command_query("open").unwrap();
+    let active = session.begin_command_query("OPEN report").unwrap();
+    assert!(
+        !session
+            .publish_commands(stale.ticket, "workspace", vec![])
+            .unwrap()
+    );
+    assert!(
+        session
+            .publish_commands(
+                active.ticket,
+                "tools",
+                vec![entry("report", "Report", "Open generated report", true, 41),]
+            )
+            .unwrap()
+    );
+    assert!(
+        session
+            .publish_commands(
+                active.ticket,
+                "workspace",
+                vec![
+                    entry("disabled", "Open report", "Permission required", false, 40),
+                    entry("miss", "Close report", "", true, 42),
+                ]
+            )
+            .unwrap()
+    );
+    let rows = session.command_matches().unwrap();
+    assert_eq!(
+        rows.iter()
+            .map(|row| row.entry.id.as_str())
+            .collect::<Vec<_>>(),
+        ["disabled", "report"]
+    );
+    assert_eq!(
+        session.invoke_command("workspace", "disabled").unwrap(),
+        None
+    );
+    assert_eq!(
+        session.invoke_command("tools", "report").unwrap(),
+        Some(Event::Action(41))
+    );
+    assert_eq!(session.invoke_command("tools", "report").unwrap(), None);
+    let cancelled = session.begin_command_query("open").unwrap();
+    assert!(session.cancel_command_query().unwrap());
+    assert!(
+        !session
+            .publish_commands(cancelled.ticket, "workspace", vec![])
+            .unwrap()
+    );
+}

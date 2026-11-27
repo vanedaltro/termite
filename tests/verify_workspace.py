@@ -1,0 +1,168 @@
+"""Verify the same navigation workload through the six staged consumers."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import pty
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import time
+
+from verify_foundation import wait_for
+
+
+def match(expected, observed, context):
+    if isinstance(expected, dict):
+        assert isinstance(observed, dict), (context, expected, observed)
+        for key, value in expected.items():
+            assert key in observed, (context, key, observed)
+            match(value, observed[key], (*context, key))
+    elif isinstance(expected, list):
+        assert isinstance(observed, list) and len(expected) == len(observed), (context, expected, observed)
+        for index, (want, got) in enumerate(zip(expected, observed)):
+            match(want, got, (*context, index))
+    else:
+        assert expected == observed, (context, expected, observed)
+
+
+def frame_cells(encoded):
+    frame = bytes.fromhex(encoded)
+    width, height = struct.unpack_from("<HH", frame)
+    offset = 4
+    cells = []
+    for _ in range(width * height):
+        _, _, _, _, length = struct.unpack_from("<HIIBI", frame, offset)
+        offset += 15
+        cells.append(frame[offset:offset + length].decode())
+        offset += length
+    assert offset == len(frame)
+    return width, cells
+
+
+def verify_replay(stage, lua):
+    source = Path(__file__).parent / "fixtures" / "workspace.ndjson"
+    steps = [json.loads(line) for line in source.read_text().splitlines()]
+    workload = "".join(json.dumps(step["request"], ensure_ascii=False) + "\n" for step in steps)
+    consumers = {
+        "Rust": [stage / "rust-dashboard"],
+        "C": [stage / "c-dashboard"],
+        "C++": [stage / "cpp-dashboard"],
+        "Python": [sys.executable, stage / "dashboard.py"],
+        "Go": [stage / "go-dashboard"],
+        "Lua": [lua, stage / "dashboard.lua"],
+    }
+    reference = None
+    for name, command in consumers.items():
+        result = subprocess.run(command, input=workload, cwd=stage, timeout=15,
+                                capture_output=True, text=True)
+        assert result.returncode == 0, (name, result.stderr)
+        replies = [json.loads(line) for line in result.stdout.splitlines()]
+        assert len(replies) == len(steps), (name, len(replies), len(steps))
+        for index, (step, reply) in enumerate(zip(steps, replies), 1):
+            match(step["expect"], reply, (name, index, step["request"]["op"]))
+            if "cells" in step:
+                width, cells = frame_cells(reply["snapshot"])
+                for column, row, text in step["cells"]:
+                    start = row * width + column
+                    assert "".join(cells[start:start + len(text)]) == text, (name, index, text)
+        if reference is None:
+            reference = replies
+        else:
+            assert replies == reference, (name, "replies differ from native Rust")
+        print(f"{name}: all {len(steps)} workspace interaction replies match")
+
+    from termite_tui import _load
+
+    api = _load()
+    assert api.termite_abi_version() >> 16 == 1
+    assert api.termite_abi_version() & 0xFFFF >= 2
+    assert api.termite_capabilities() & 0b11 == 0b11
+
+
+def verify_terminal(stage, enhanced):
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 48, 0, 0))
+        process = subprocess.Popen([stage / "rust-workspace", "--trace-input"], cwd=stage,
+                                   stdin=slave, stdout=slave, stderr=subprocess.PIPE,
+                                   start_new_session=True)
+        terminal = bytearray()
+        trace = bytearray()
+        deadline = time.monotonic() + 12
+
+        def draw_contains(marker):
+            wait_for(master, terminal, marker, deadline)
+
+        def report_contains(marker):
+            wait_for(process.stderr.fileno(), trace, marker, deadline)
+
+        draw_contains(b"\x1b[?u")
+        if enhanced:
+            os.write(master, b"\x1b[?7u")
+        os.write(master, b"\x1b[?1;2c")
+        report_contains(b"key_phases: true" if enhanced else b"key_phases: false")
+        draw_contains(b"Termite Workspace")
+        for mode in (1000, 1004, 1006, 2004):
+            assert f"\x1b[?{mode}h".encode() in terminal
+
+        if enhanced:
+            os.write(master, b"\x1b[120;1:1u\x1b[120;1:2u\x1b[120;1:3u")
+            report_contains(b"Character('x'), phase: Press")
+            report_contains(b"Character('x'), phase: Repeat")
+            report_contains(b"Character('x'), phase: Release")
+            os.write(master, b"\x1b[103;5:1u")
+            report_contains(b"outcome: Action(13)")
+            os.write(master, b"\x1b[<32;2;1M\x1b[<67;2;1M\x1b[<64;2;1M")
+            report_contains(b"pointer: Drag(Left)")
+            report_contains(b"Wheel { x: 1, y: 0 }")
+            report_contains(b"Wheel { x: 0, y: -1 }")
+            os.write(master, "\x1b[200~alpha\nβ\x1b[201~".encode())
+            report_contains('Paste { text: "alpha\\nβ" }, target: Some(2)'.encode())
+            assert trace.count(b"target: Some(3), outcome: Targeted(3)") == 3, trace.decode()
+
+            os.write(master, b"\x1b[O\x1b[I")
+            report_contains(b"TerminalFocus { focused: false }")
+            report_contains(b"TerminalFocus { focused: true }")
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 10, 40, 0, 0))
+            os.kill(process.pid, signal.SIGWINCH)
+            report_contains(b"Resize { columns: 40, rows: 10 }")
+
+            os.write(master, b"\x1b[107;5:1u")
+            report_contains(b'Resumed { screen: "commands" }')
+            draw_contains(b"Open secondary")
+            os.write(master, b"notif\t\r")
+            report_contains(b'ModalResult { screen: "commands", result: Some("Show notification") }')
+            draw_contains(b"Selected")
+        else:
+            os.write(master, b"\t")
+            report_contains(b"key: Tab, phase: Press")
+
+        os.write(master, b"\x1b")
+        draw_contains(b"\x1b[?1049l")
+        assert process.wait(timeout=5) == 0
+        for mode in (1000, 1004, 1006, 2004):
+            assert f"\x1b[?{mode}l".encode() in terminal
+        assert (b"\x1b[<1u" in terminal or b"\x1b[<u" in terminal) == enhanced
+        assert termios.tcgetattr(slave) == before
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+        os.close(master)
+        os.close(slave)
+
+
+if __name__ == "__main__":
+    stage = Path(sys.argv[1]).resolve()
+    verify_replay(stage, sys.argv[2])
+    verify_terminal(stage, enhanced=True)
+    verify_terminal(stage, enhanced=False)
+    print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

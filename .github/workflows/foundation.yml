@@ -37,7 +37,7 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: cargo test --workspace --all-targets --locked
-      - name: Verify staged counter, dashboard, and terminal lifecycle
+      - name: Verify staged replays and terminal lifecycle
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: tests/verify-consumers.sh

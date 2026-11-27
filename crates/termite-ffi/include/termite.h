@@ -69,6 +69,7 @@ typedef struct {
 } TermiteEvent;
 
 #define TERMITE_CAP_DASHBOARD_DOCUMENT UINT64_C(1)
+#define TERMITE_CAP_INTERACTION_DOCUMENT UINT64_C(2)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);

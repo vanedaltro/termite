@@ -1,0 +1,282 @@
+use std::collections::{HashMap, VecDeque};
+
+use serde::Serialize;
+
+use crate::{
+    ActionId, Error, Frame, Invalidation, Key, Node, Rect, Session, component::Components,
+    overlay::Overlays, render, routing::Routing,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum NavigationEvent {
+    Suspended {
+        screen: String,
+    },
+    Resumed {
+        screen: String,
+    },
+    ModalResult {
+        screen: String,
+        result: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScreenKind {
+    Screen,
+    Modal { bounds: Rect },
+}
+
+pub(crate) struct Navigation {
+    active: String,
+    kind: ScreenKind,
+    stack: Vec<SuspendedScreen>,
+    ready: VecDeque<NavigationEvent>,
+}
+
+struct SuspendedScreen {
+    name: String,
+    kind: ScreenKind,
+    view: ScreenView,
+}
+
+struct ScreenView {
+    root: Option<Node>,
+    components: Components,
+    buttons: HashMap<Key, ActionId>,
+    focus: Option<Key>,
+    routing: Routing,
+    overlays: Overlays,
+}
+
+impl Default for Navigation {
+    fn default() -> Self {
+        Self {
+            active: "root".into(),
+            kind: ScreenKind::Screen,
+            stack: Vec::new(),
+            ready: VecDeque::new(),
+        }
+    }
+}
+
+impl Navigation {
+    pub(crate) fn permits_pointer(&self, column: u16, row: u16) -> bool {
+        match self.kind {
+            ScreenKind::Screen => true,
+            ScreenKind::Modal { bounds } => bounds.contains(column.into(), row.into()),
+        }
+    }
+
+    pub(crate) fn is_modal(&self) -> bool {
+        matches!(self.kind, ScreenKind::Modal { .. })
+    }
+}
+
+impl Session {
+    pub fn name_screen(&mut self, name: impl Into<String>) -> Result<(), Error> {
+        self.ensure_open()?;
+        let name = name.into();
+        if name.trim().is_empty()
+            || self
+                .navigation
+                .stack
+                .iter()
+                .any(|screen| screen.name == name)
+        {
+            return Err(Error::InvalidScreen);
+        }
+        self.navigation.active = name;
+        Ok(())
+    }
+
+    pub fn active_screen(&self) -> Result<&str, Error> {
+        self.ensure_open()?;
+        Ok(&self.navigation.active)
+    }
+
+    pub fn screen_stack(&self) -> Result<Vec<&str>, Error> {
+        self.ensure_open()?;
+        Ok(self
+            .navigation
+            .stack
+            .iter()
+            .map(|screen| screen.name.as_str())
+            .chain(std::iter::once(self.navigation.active.as_str()))
+            .collect())
+    }
+
+    pub fn push_screen(
+        &mut self,
+        name: impl Into<String>,
+        kind: ScreenKind,
+        view: Node,
+    ) -> Result<(), Error> {
+        self.ensure_open()?;
+        let name = name.into();
+        if name.trim().is_empty()
+            || self.screen_stack()?.contains(&name.as_str())
+            || matches!(kind, ScreenKind::Modal { bounds } if bounds.empty())
+        {
+            return Err(Error::InvalidScreen);
+        }
+
+        let mut previous = self.take_screen_view();
+        if let Err(error) = self.submit(view) {
+            self.restore_screen_view(previous);
+            return Err(error);
+        }
+        previous.routing.release_pointer();
+        self.palette.cancel();
+        let suspended = std::mem::replace(&mut self.navigation.active, name);
+        self.navigation.stack.push(SuspendedScreen {
+            name: suspended.clone(),
+            kind: std::mem::replace(&mut self.navigation.kind, kind),
+            view: previous,
+        });
+        self.navigation
+            .ready
+            .push_back(NavigationEvent::Suspended { screen: suspended });
+        self.navigation.ready.push_back(NavigationEvent::Resumed {
+            screen: self.navigation.active.clone(),
+        });
+        Ok(())
+    }
+
+    /// Replace a named screen's view, including when it is suspended.
+    pub fn replace_screen(&mut self, name: &str, view: Node) -> Result<(), Error> {
+        self.ensure_open()?;
+        if self.navigation.active == name {
+            return self.submit(view);
+        }
+        let Some(index) = self
+            .navigation
+            .stack
+            .iter()
+            .position(|screen| screen.name == name)
+        else {
+            return Err(Error::InvalidScreen);
+        };
+        let mut previous = self.navigation.stack.remove(index);
+        let active = self.take_screen_view();
+        self.restore_screen_view(previous.view);
+        let result = self.submit(view);
+        previous.view = self.take_screen_view();
+        self.restore_screen_view(active);
+        self.navigation.stack.insert(index, previous);
+        result
+    }
+
+    /// Close the active screen. Only a modal accepts a result.
+    pub fn pop_screen(&mut self, result: Option<String>) -> Result<(), Error> {
+        self.ensure_open()?;
+        let modal = self.navigation.is_modal();
+        if result.is_some() && !modal {
+            return Err(Error::InvalidScreen);
+        }
+        let previous = self.navigation.stack.pop().ok_or(Error::InvalidScreen)?;
+        self.palette.cancel();
+        for component in self.components.list() {
+            self.scheduler.unmount(component.id);
+            self.shortcuts.unmount(component.id);
+        }
+
+        let closed = std::mem::replace(&mut self.navigation.active, previous.name);
+        self.navigation.kind = previous.kind;
+        self.restore_screen_view(previous.view);
+        self.navigation.ready.push_back(NavigationEvent::Suspended {
+            screen: closed.clone(),
+        });
+        if modal {
+            self.navigation
+                .ready
+                .push_back(NavigationEvent::ModalResult {
+                    screen: closed,
+                    result,
+                });
+        }
+        self.navigation.ready.push_back(NavigationEvent::Resumed {
+            screen: self.navigation.active.clone(),
+        });
+        Ok(())
+    }
+
+    pub fn poll_navigation(&mut self) -> Result<Option<NavigationEvent>, Error> {
+        self.ensure_open()?;
+        Ok(self.navigation.ready.pop_front())
+    }
+
+    fn take_screen_view(&mut self) -> ScreenView {
+        let same_generation = Components::starting_at(self.components.generation());
+        self.invalidate(Invalidation::Layout);
+        ScreenView {
+            root: self.root.take(),
+            components: std::mem::replace(&mut self.components, same_generation),
+            buttons: std::mem::take(&mut self.buttons),
+            focus: self.focus.take(),
+            routing: std::mem::take(&mut self.routing),
+            overlays: std::mem::take(&mut self.overlays),
+        }
+    }
+
+    fn restore_screen_view(&mut self, mut view: ScreenView) {
+        view.components
+            .raise_generation(self.components.generation());
+        self.root = view.root;
+        self.components = view.components;
+        self.buttons = view.buttons;
+        self.focus = view.focus;
+        self.routing = view.routing;
+        self.overlays = view.overlays;
+        self.reconcile_focus();
+        self.invalidate(Invalidation::Layout);
+    }
+
+    pub(crate) fn draw_modal_stack(&self) -> Result<Frame, Error> {
+        let mut backdrop = None;
+        let views = self
+            .navigation
+            .stack
+            .iter()
+            .map(|screen| {
+                (
+                    screen.kind,
+                    screen.view.root.as_ref(),
+                    screen.view.focus,
+                    &screen.view.overlays,
+                )
+            })
+            .chain(std::iter::once((
+                self.navigation.kind,
+                self.root.as_ref(),
+                self.focused_key(),
+                &self.overlays,
+            )));
+        for (kind, root, focus, overlays) in views {
+            let mut frame = match kind {
+                ScreenKind::Screen => {
+                    render::draw(self.size, self.theme, &self.styles, root, focus)?
+                }
+                ScreenKind::Modal { bounds } => {
+                    let mut frame =
+                        render::draw_at(self.size, self.theme, &self.styles, root, focus, bounds)?;
+                    if let Some(previous) = backdrop.take() {
+                        frame.cover(previous, bounds);
+                    }
+                    frame
+                }
+            };
+            match kind {
+                ScreenKind::Screen => overlays.paint(&mut frame, None, &self.styles),
+                ScreenKind::Modal { bounds } => {
+                    overlays.paint(&mut frame, Some(bounds), &self.styles)
+                }
+            }
+            // The most recent full screen replaces earlier views.
+            backdrop = Some(frame);
+        }
+        Ok(backdrop.expect("there is always an active screen"))
+    }
+}

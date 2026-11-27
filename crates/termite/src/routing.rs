@@ -1,0 +1,233 @@
+use std::{collections::HashSet, time::Duration};
+
+use crate::{
+    ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, Mode,
+    RoutedInput, Session,
+};
+
+#[derive(Default)]
+pub(crate) struct Routing {
+    capture: Option<ComponentId>,
+    text_recipients: HashSet<ComponentId>,
+}
+
+impl Routing {
+    pub(crate) fn release_pointer(&mut self) {
+        self.capture = None;
+    }
+
+    pub(crate) fn unmount(&mut self, id: ComponentId) {
+        self.text_recipients.remove(&id);
+        if self.capture == Some(id) {
+            self.capture = None;
+        }
+    }
+
+    pub(crate) fn accepts_text(&self, id: ComponentId) -> bool {
+        self.text_recipients.contains(&id)
+    }
+}
+
+impl Session {
+    /// Enable focus and paste delivery for a mounted text control.
+    pub fn set_text_recipient(&mut self, key: Key, enabled: bool) -> Result<(), Error> {
+        let component = self.task_owner(key)?;
+        if enabled {
+            self.routing.text_recipients.insert(component);
+        } else {
+            self.routing.text_recipients.remove(&component);
+        }
+        self.reconcile_focus();
+        Ok(())
+    }
+
+    /// Focus an enabled button or registered text control on the current view.
+    pub fn focus(&mut self, key: Key) -> Result<(), Error> {
+        self.ensure_open()?;
+        if !self.focusable(key) {
+            return Err(Error::InvalidFocus(key));
+        }
+        self.set_focus(Some(key));
+        Ok(())
+    }
+
+    /// Changes pointer capture to the specified mounted component, or releases it.
+    pub fn capture_pointer(&mut self, owner: Option<Key>) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.routing.capture = owner.map(|key| self.task_owner(key)).transpose()?;
+        Ok(())
+    }
+
+    /// The optional reports enabled for this session. Key phases have a press-only fallback.
+    pub fn input_modes(&self) -> Result<InputModes, Error> {
+        match &self.mode {
+            Mode::Headless => Ok(self.headless_modes),
+            Mode::Live(terminal) => Ok(terminal.input_modes()),
+            Mode::Closed => Err(Error::Closed),
+        }
+    }
+
+    /// Set the requested optional reports for either a live or headless session.
+    pub fn configure_input_modes(&mut self, modes: InputModes) -> Result<InputModes, Error> {
+        let effective = match &mut self.mode {
+            Mode::Closed => return Err(Error::Closed),
+            Mode::Live(terminal) => terminal.configure_input_modes(modes)?,
+            Mode::Headless => {
+                self.headless_modes = modes;
+                modes
+            }
+        };
+        if !effective.mouse {
+            self.routing.release_pointer();
+        }
+        Ok(effective)
+    }
+
+    /// Configure optional reports for a deterministic headless transport.
+    pub fn set_headless_input_modes(&mut self, modes: InputModes) -> Result<(), Error> {
+        self.ensure_open()?;
+        if !matches!(&self.mode, Mode::Headless) {
+            return Err(Error::NotHeadless);
+        }
+        self.headless_modes = modes;
+        if !modes.mouse {
+            self.routing.capture = None;
+        }
+        Ok(())
+    }
+
+    /// Enqueue a normalized input through the same dispatcher as a live terminal.
+    /// Returns false when the optional report is disabled for this headless transport.
+    pub fn inject_interaction(&mut self, input: InteractionInput) -> Result<bool, Error> {
+        self.ensure_open()?;
+        if !matches!(&self.mode, Mode::Headless) {
+            return Err(Error::NotHeadless);
+        }
+        if !self.headless_modes.accepts(&input) {
+            return Ok(false);
+        }
+        self.input.push_back(QueuedInput::Interaction(input));
+        Ok(true)
+    }
+
+    /// Poll the next input along with its routing and legacy semantic outcome.
+    pub fn poll_interaction(&mut self, timeout: Duration) -> Result<Option<RoutedInput>, Error> {
+        let Some(next) = self.next_input(timeout)? else {
+            return Ok(None);
+        };
+        if matches!(&self.mode, Mode::Headless)
+            && matches!(&next, QueuedInput::Interaction(input) if !self.headless_modes.accepts(input))
+        {
+            return Ok(None);
+        }
+        let (input, legacy) = match next {
+            QueuedInput::Legacy(input) => (input.into(), input),
+            QueuedInput::Interaction(input) => {
+                let legacy = input.legacy();
+                (input, legacy)
+            }
+        };
+        let target = self.target_for(&input)?;
+        let outcome = match input {
+            InteractionInput::Pointer { .. } => target.map_or(Event::Updated, Event::Targeted),
+            InteractionInput::TerminalFocus { focused: false } => {
+                self.routing.capture = None;
+                Event::Updated
+            }
+            InteractionInput::Key { .. }
+                if legacy == Input::Escape
+                    && self.navigation.is_modal()
+                    && self.shortcut_action(&input).is_none() =>
+            {
+                self.pop_screen(None)?;
+                Event::Updated
+            }
+            _ => {
+                if let Some(action) = self.shortcut_action(&input) {
+                    Event::Action(action)
+                } else {
+                    self.dispatch_legacy(legacy)?
+                }
+            }
+        };
+        Ok(Some(RoutedInput {
+            input,
+            target,
+            outcome,
+        }))
+    }
+
+    fn target_for(&mut self, input: &InteractionInput) -> Result<Option<Key>, Error> {
+        Ok(match input {
+            InteractionInput::Pointer { column, row, .. } => {
+                if let Some(owner) = self.routing.capture {
+                    Some(owner.key)
+                } else if *column < self.size.columns
+                    && *row < self.size.rows
+                    && self.navigation.permits_pointer(*column, *row)
+                {
+                    match self.overlays.pointer_target(*column, *row) {
+                        Some(key) => Some(key),
+                        None => self.refresh_frame()?.hit_test(*column, *row),
+                    }
+                } else {
+                    None
+                }
+            }
+            InteractionInput::Paste { .. } => self.focused_key().filter(|key| {
+                self.component(*key)
+                    .is_some_and(|node| self.routing.accepts_text(node.id))
+            }),
+            InteractionInput::Key { .. } | InteractionInput::TerminalFocus { .. } => {
+                self.focused_key()
+            }
+            _ => None,
+        })
+    }
+
+    pub(crate) fn focusable(&self, key: Key) -> bool {
+        self.buttons.contains_key(&key)
+            || self.component(key).is_some_and(|node| {
+                node.kind != crate::ComponentKind::Button && self.routing.accepts_text(node.id)
+            })
+    }
+
+    pub(crate) fn reconcile_focus(&mut self) {
+        let key = self.focus.filter(|&key| self.focusable(key)).or_else(|| {
+            self.components()
+                .iter()
+                .map(|node| node.id.key)
+                .find(|&key| self.focusable(key))
+        });
+        self.set_focus(key);
+    }
+
+    pub(crate) fn set_focus(&mut self, key: Option<Key>) {
+        if key != self.focus {
+            self.focus = key;
+            self.invalidate(Invalidation::Paint);
+        }
+    }
+
+    pub(crate) fn step_focus(&mut self, reverse: bool) {
+        let keys: Vec<_> = self
+            .components()
+            .iter()
+            .map(|node| node.id.key)
+            .filter(|&key| self.focusable(key))
+            .collect();
+        let current = keys.iter().position(|key| Some(*key) == self.focus);
+        let index = match current {
+            Some(index) if reverse => index.checked_sub(1).unwrap_or(keys.len() - 1),
+            Some(index) => (index + 1) % keys.len(),
+            None if reverse => keys.len().saturating_sub(1),
+            None => 0,
+        };
+        self.set_focus(keys.get(index).copied());
+    }
+}
+
+pub(crate) enum QueuedInput {
+    Legacy(Input),
+    Interaction(InteractionInput),
+}

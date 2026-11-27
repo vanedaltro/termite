@@ -6,9 +6,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
-    Color, ColorDepth, Dock, DrawText, Edge, Error, Event, Geometry, Grid, GridItem, Input,
-    Invalidation, Key, Layer, Lifecycle, MountedComponent, Node, Property, Rect, RuntimeEvent,
-    Session, Size, Style, Theme, Track, Update, WorkResult,
+    BindingScope, Color, ColorDepth, CommandEntry, Dock, DrawText, Edge, Error, Event, Geometry,
+    Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key, KeyBinding, Layer,
+    Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect, RuntimeEvent,
+    ScreenKind, Session, Size, Style, Theme, Track, Update, WorkResult,
 };
 
 /// A malformed dashboard document or a failed runtime operation.
@@ -39,7 +40,7 @@ impl std::error::Error for DocumentError {}
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
-enum Command {
+enum Request {
     Submit {
         root: SceneNode,
     },
@@ -89,6 +90,80 @@ enum Command {
     Poll {
         timeout_ms: u32,
     },
+    InputModes,
+    ConfigureInputModes {
+        modes: InputModes,
+    },
+    SetHeadlessInputModes {
+        modes: InputModes,
+    },
+    InjectInteraction {
+        input: InteractionInput,
+    },
+    PollInteraction {
+        timeout_ms: u32,
+    },
+    Focus {
+        key: Key,
+    },
+    TextRecipient {
+        key: Key,
+        enabled: bool,
+    },
+    CapturePointer {
+        owner: Option<Key>,
+    },
+    BindKey {
+        scope: BindingScope,
+        binding: KeyBinding,
+    },
+    KeyHints,
+    NameScreen {
+        name: String,
+    },
+    PushScreen {
+        name: String,
+        screen: ScreenKind,
+        root: SceneNode,
+    },
+    ReplaceScreen {
+        name: String,
+        root: SceneNode,
+    },
+    PopScreen {
+        result: Option<String>,
+    },
+    ScreenStack,
+    PollNavigation,
+    ShowOverlay {
+        id: u64,
+        overlay: OverlayKind,
+        bounds: Rect,
+        text: String,
+        style: SceneStyle,
+        owner: Option<Key>,
+    },
+    DismissOverlay {
+        id: u64,
+    },
+    Overlays,
+    SetCommandProviders {
+        providers: Vec<String>,
+    },
+    BeginCommandQuery {
+        text: String,
+    },
+    PublishCommands {
+        ticket: u64,
+        provider: String,
+        entries: Vec<CommandEntry>,
+    },
+    CommandMatches,
+    InvokeCommand {
+        provider: String,
+        id: String,
+    },
+    CancelCommandQuery,
     Draw,
 }
 
@@ -434,11 +509,11 @@ impl SceneUpdate {
 ///
 /// See the dashboard document protocol for request fields and response shapes.
 pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentError> {
-    let command: Command = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
+    let command: Request = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
     command.execute(session)
 }
 
-impl Command {
+impl Request {
     fn execute(self, session: &mut Session) -> Result<Value, DocumentError> {
         Ok(match self {
             Self::Submit { root } => {
@@ -529,6 +604,107 @@ impl Command {
             Self::Poll { timeout_ms } => {
                 event(session.poll(Duration::from_millis(u64::from(timeout_ms)))?)
             }
+            Self::InputModes => json!(session.input_modes()?),
+            Self::ConfigureInputModes { modes } => json!(session.configure_input_modes(modes)?),
+            Self::SetHeadlessInputModes { modes } => {
+                session.set_headless_input_modes(modes)?;
+                json!(null)
+            }
+            Self::InjectInteraction { input } => {
+                json!({ "accepted": session.inject_interaction(input)? })
+            }
+            Self::PollInteraction { timeout_ms } => session
+                .poll_interaction(Duration::from_millis(u64::from(timeout_ms)))?
+                .map_or(Value::Null, |routed| {
+                    json!({
+                        "input": routed.input,
+                        "target": routed.target,
+                        "outcome": event(routed.outcome),
+                    })
+                }),
+            Self::Focus { key } => {
+                session.focus(key)?;
+                json!(null)
+            }
+            Self::TextRecipient { key, enabled } => {
+                session.set_text_recipient(key, enabled)?;
+                json!(null)
+            }
+            Self::CapturePointer { owner } => {
+                session.capture_pointer(owner)?;
+                json!(null)
+            }
+            Self::BindKey { scope, binding } => {
+                session.bind_key(scope, binding)?;
+                json!(null)
+            }
+            Self::KeyHints => json!(session.key_hints()?),
+            Self::NameScreen { name } => {
+                session.name_screen(name)?;
+                json!(null)
+            }
+            Self::PushScreen { name, screen, root } => {
+                session.push_screen(name, screen, root.build()?)?;
+                json!(null)
+            }
+            Self::ReplaceScreen { name, root } => {
+                session.replace_screen(&name, root.build()?)?;
+                json!(null)
+            }
+            Self::PopScreen { result } => {
+                session.pop_screen(result)?;
+                json!(null)
+            }
+            Self::ScreenStack => json!(session.screen_stack()?),
+            Self::PollNavigation => json!(session.poll_navigation()?),
+            Self::ShowOverlay {
+                id,
+                overlay,
+                bounds,
+                text,
+                style,
+                owner,
+            } => {
+                session.show_overlay(Overlay {
+                    id,
+                    kind: overlay,
+                    bounds,
+                    text,
+                    owner,
+                    style: style.build()?,
+                })?;
+                json!(null)
+            }
+            Self::DismissOverlay { id } => json!({ "removed": session.dismiss_overlay(id)? }),
+            Self::Overlays => {
+                let rows: Vec<_> = session
+                    .overlays()?
+                    .map(|surface| {
+                        json!({
+                            "id": surface.id, "kind": surface.kind, "bounds": surface.bounds,
+                            "text": surface.text, "owner": surface.owner,
+                        })
+                    })
+                    .collect();
+                json!(rows)
+            }
+            Self::SetCommandProviders { providers } => {
+                session.set_command_providers(providers)?;
+                json!(null)
+            }
+            Self::BeginCommandQuery { text } => json!(session.begin_command_query(text)?),
+            Self::PublishCommands {
+                ticket,
+                provider,
+                entries,
+            } => {
+                json!({ "accepted": session.publish_commands(ticket, &provider, entries)? })
+            }
+            Self::CommandMatches => json!(session.command_matches()?),
+            Self::InvokeCommand { provider, id } => session
+                .invoke_command(&provider, &id)?
+                .map_or(Value::Null, event),
+            Self::CancelCommandQuery => json!({ "cancelled": session.cancel_command_query()? }),
             Self::Draw => {
                 let frame = session.draw()?;
                 let bytes = frame.snapshot_bytes();

@@ -1,0 +1,59 @@
+# Workspace input and navigation
+
+Run the native workspace example from a terminal:
+
+```sh
+cargo run --locked -p termite-tui --example workspace
+```
+
+Use **Ctrl+K** for the command palette, **Ctrl+H** for key hints, **Ctrl+D** for the secondary screen, and **Ctrl+G** to toggle pointer capture. Type or paste into the editor or command search. **Tab**, **Shift+Tab**, and **Enter** navigate and activate choices. **Escape** dismisses the palette, returns from the secondary screen, or exits the workspace.
+
+## Input and reports
+
+C ABI 1.2 adds `TERMITE_CAP_INTERACTION_DOCUMENT` to `termite_capabilities`. It uses the same request and reply functions as the [dashboard document API](dashboard-protocol.md) and is accessible through the existing C++, Python, Go, and Lua runtime methods. Native Rust can use `Session::poll_interaction` directly. Legacy input codes, operations, and replies retain their ABI 1.1 meanings.
+
+| Operation | Fields besides `op` | Reply |
+| --- | --- | --- |
+| `input_modes` | None | Active `mouse`, `paste`, `focus`, and `key_phases` flags |
+| `configure_input_modes` | `modes` with desired flags | Effective flags |
+| `inject_interaction` | `input` | `accepted`. Headless sessions only |
+| `poll_interaction` | `timeout_ms` | Original `input`, nullable `target`, and semantic `outcome`, or `null` |
+| `focus` | `key` | `null` |
+| `text_recipient` | `key`, `enabled` | `null` |
+| `capture_pointer` | Nullable `owner` | `null` |
+| `bind_key` | `scope`, `binding` | `null` |
+| `key_hints` | None | Winning bindings in declaration order |
+
+For example, send a press with `{"kind":"key","key":{"character":"k"},"phase":"press","modifiers":{"control":true}}`. Named keys use strings such as `"tab"`, `"page_down"`, and `"escape"`. Function keys use `{"function":2}`. Modifiers include `shift`, `control`, `alt`, `super_key`, `hyper`, and `meta`. Key phases are `press`, `repeat`, and `release`. Terminal BackTab normalizes to Tab with Shift.
+
+Pointer events carry `column`, `row`, `modifiers`, and a `pointer` value of `"move"`, `{"down":"left"}`, `{"up":"right"}`, `{"drag":"middle"}`, or `{"wheel":{"x":1,"y":0}}`. Coordinates are zero-based. Other inputs include `{"kind":"paste","text":"a\\nb"}`, `{"kind":"terminal_focus","focused":true}`, and `{"kind":"resize","columns":40,"rows":10}`.
+
+Live sessions request mouse, bracketed paste, and focus reporting only when configured. The corresponding flags record which modes Termite enabled. Individual reports depend on the emulator. Key-phase support is probed, with ordinary press-only keyboard handling as the fallback. Termite restores acquired modes on exit. Headless sessions can simulate a limited transport by disabling flags. A captured pointer takes precedence over hit testing, and terminal focus loss, unmount, or a screen transition releases capture.
+
+A shortcut binding has `shortcut` containing `key` and optional `modifiers`, plus `action`, `label`, optional `priority`, and optional `repeat`. Scopes are `"global"`, `"screen"`, and `{"component":2}`. Higher priority wins, and nearest scope breaks a tie. Only the winning binding can emit an action. Releases do not emit actions. Paste goes to the focused registered text recipient as one payload. Applications can use the same recipient for text editing.
+
+## Navigation and command discovery
+
+| Operation | Fields besides `op` | Reply |
+| --- | --- | --- |
+| `name_screen` | `name` | `null` |
+| `push_screen` | `name`, `screen`, `root` | `null` |
+| `replace_screen` | `name`, `root` | `null`. Can replace a suspended view |
+| `pop_screen` | Optional modal `result` | `null` |
+| `screen_stack` | None | Screen names from base to active |
+| `poll_navigation` | None | One `suspended`, `resumed`, or `modal_result` event, or `null` |
+| `show_overlay` | `id`, `overlay`, `bounds`, `text`, `style`, optional `owner` | `null` |
+| `dismiss_overlay` | Overlay `id` | `removed` |
+| `overlays` | None | Active overlays in paint order |
+| `set_command_providers` | Ordered `providers` | `null` |
+| `begin_command_query` | Search `text` | Query `ticket`, `text`, and requested `providers` |
+| `publish_commands` | `ticket`, `provider`, `entries` | `accepted`. False for a stale or cancelled ticket |
+| `command_matches` | None | Ordered matches with provider and entry |
+| `invoke_command` | `provider`, command `id` | One action event for an available match, or `null` |
+| `cancel_command_query` | None | `cancelled` |
+
+The `screen` value is `"screen"` or `{"modal":{"bounds":{"x":4,"y":1,"width":20,"height":4}}}`. A modal draws over the suspended frame while pointer targeting and focus traversal use the active view. Dismissing it restores the suspended view's last valid focus, with the first eligible control as fallback. Escape dismisses an unbound modal. Overlays use the same rectangle fields and a kind of `popover`, `tooltip`, or `notification`. Tooltips and notifications are input-transparent. A popover can route pointer input to its mounted owner.
+
+Each command entry has `id`, `label`, `description`, `available`, and `action`. Providers may finish asynchronously and publish results on the session owner. Search matches all the case-insensitive query terms across the label and description. Provider registration order and entry order determine display order. Successful invocation consumes the query. Screen transitions also clear the active query.
+
+The [shared replay](../tests/fixtures/workspace.ndjson) checks expected replies, styled snapshots, and routing through all six language APIs. The [consumer harness](../tests/verify-consumers.sh) also drives the live workspace on a pseudoterminal.

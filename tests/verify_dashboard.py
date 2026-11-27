@@ -96,7 +96,8 @@ def verify_wire_errors():
     from termite_tui import _load
 
     api = _load()
-    assert api.termite_abi_version() == 0x00010001
+    version = api.termite_abi_version()
+    assert version >> 16 == 1 and version & 0xffff >= 1
     assert api.termite_capabilities() & 1
     handle = ct.c_uint64()
     assert api.termite_open(1, 18, 6, ct.byref(handle)) == 0
