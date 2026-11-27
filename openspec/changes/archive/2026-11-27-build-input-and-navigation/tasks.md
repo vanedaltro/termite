@@ -12,6 +12,8 @@
 
 ## 3. Verify and deliver
 
-- [ ] Run the interaction fixture through all six APIs and verify live PTY behavior on Linux and macOS.
-- [ ] Run the existing counter and dashboard regression gates and strict OpenSpec validation.
-- [ ] Deliver and verify on the remote, then archive the OpenSpec change.
+- [x] Run the interaction fixture through all six APIs and verify live PTY behavior on Linux and macOS.
+- [x] Run the existing counter and dashboard regression gates and strict OpenSpec validation.
+- [x] Deliver and verify on the remote, then archive the OpenSpec change.
+
+The 95-step workspace replay matched independent expectations and complete replies across Rust, C, C++, Python, Go, and Lua. Linux x86-64 and macOS arm64 passed the live enhanced and fallback input checks, mode restoration, and the counter and dashboard regression suites. [Consumer CI](https://github.com/vanedaltro/termite/actions/runs/46060410540)

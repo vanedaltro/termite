@@ -13,7 +13,7 @@
 
 ## 3. Build the application and widget catalog
 
-- [ ] 3.1 Implement normalized input, shortcut priorities, screen navigation, overlay focus and command discovery.
+- [ ] 3.1 Extend the delivered navigation with pointer enter and leave events, component and descendant focus notifications, separate screen modes, and reusable help panels.
 - [ ] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
 - [ ] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
 - [ ] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.

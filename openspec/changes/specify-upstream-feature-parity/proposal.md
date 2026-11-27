@@ -17,7 +17,6 @@ Termite needs a reviewable contract for the graphical and application features p
 - **application-model** Component lifecycle, messages, reactive state, timers and workers.
 - **layout-and-scrolling** Geometry, layout composition, docking, layers and scrolling.
 - **styling-and-motion** Stylesheet selectors, themes, decoration and animations.
-- **input-and-navigation** Input normalization, key routing, screens and commands.
 - **content-and-editing** Styled content, Markdown, logs, input and editing.
 - **interactive-widgets** Interactive controls, collections and structural widgets.
 - **visualization-widgets** Progress, charts, canvas and calendar.
@@ -26,6 +25,8 @@ Termite needs a reviewable contract for the graphical and application features p
 - **portability-contract** Feature coverage, installation and equivalence across APIs.
 
 ### Modified Capabilities
+
+- **input-and-navigation** Extend the delivered workspace behavior with component enter and leave events, descendant focus notifications, screen modes, and reusable help panels.
 
 ## Impact
 

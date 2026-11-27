@@ -1,33 +1,65 @@
-## ADDED Requirements
+## MODIFIED Requirements
 
-### Requirement: Input normalization
-Sessions SHALL normalize key codes, characters, modifiers, repeat, focus, mouse position and buttons, pointer capture, wheel axes, bracketed paste and resize when reported by the transport. Unsupported inputs SHALL use declared capability fallbacks.
+### Requirement: Input normalization and targeting
 
-#### Scenario: Input normalization conformance
-- GIVEN a captured pointer moves outside its widget while a paste event arrives
-- WHEN both inputs are dispatched
-- THEN movement reaches the capture owner and paste reaches the text focus as one payload
+Termite SHALL normalize reported key codes, text, modifiers and key phases, pointer and wheel events, terminal focus, paste and resize. Termite SHALL expose transport capability fallbacks and deliver pointer events to the valid capture owner before hit testing. The runtime SHALL emit component enter and leave events when an uncaptured pointer moves between hit regions.
 
-### Requirement: Key bindings and focus
-Termite SHALL support traversal, explicit focus, scoped and priority bindings, disabled state and discoverable key hints.
+#### Scenario: Captured drag and paste
 
-#### Scenario: Key bindings and focus conformance
-- GIVEN a focused editor and its enclosing screen bind the same shortcut at different priorities
-- WHEN the shortcut is pressed
-- THEN the higher-priority active binding emits exactly one action and the hint reflects it
+- GIVEN a mounted control has pointer capture and a separate control has text focus
+- WHEN the pointer moves outside the capture owner's bounds and bracketed paste arrives
+- THEN the movement SHALL reach the capture owner and the focused control SHALL receive one paste event
 
-### Requirement: Screens and overlays
-Termite SHALL support named screen stacks, modal dialogs with results, popovers, tooltips, notifications, focus containment and restoration, and suspend/resume on stack transitions.
+#### Scenario: Pointer crosses component boundaries
 
-#### Scenario: Screens and overlays conformance
-- GIVEN a focused control opens a modal while a tooltip was visible
-- WHEN focus traverses the modal and the user dismisses it
-- THEN traversal stays inside the modal, the modal result is emitted, and focus returns to a valid prior target
+- GIVEN a pointer is over one visible component and is not captured
+- WHEN the pointer moves into another visible component
+- THEN the previous component SHALL receive leave before the new component receives enter
 
-### Requirement: Command discovery
-The runtime SHALL expose searchable command providers with labels, descriptions, availability, cancellation and semantic invocation, including help and key panels.
+### Requirement: Scoped shortcuts and focus
 
-#### Scenario: Command discovery conformance
-- GIVEN a command provider supplies enabled and disabled matches
-- WHEN the user filters and activates an enabled match
-- THEN the selected action is emitted once and disabled matches cannot be invoked
+Termite SHALL support explicit focus, traversal past disabled controls, scoped shortcut priorities, and hints that reflect the active winning bindings. The runtime SHALL report component focus and blur and notify ancestors when descendant focus changes.
+
+#### Scenario: Competing shortcuts
+
+- GIVEN a focused control and its enclosing screen register different priorities for the same shortcut
+- WHEN the user requests key hints and presses the shortcut
+- THEN the displayed hint SHALL match the higher-priority binding and its action SHALL be emitted once
+
+#### Scenario: Focus moves between controls
+
+- GIVEN two sibling controls share an ancestor and one is focused
+- WHEN focus moves to the other control
+- THEN the previous control SHALL receive blur, the new control SHALL receive focus, and the common ancestor SHALL observe the descendant change
+
+### Requirement: Screen stacks and overlays
+
+Termite SHALL support named screens, suspend and resume events, modal dialogs with results, popovers, tooltips, and notifications. A modal SHALL contain focus and restore a valid prior focus upon dismissal. The application SHALL be able to choose named screen modes with independent stacks and remembered focus.
+
+#### Scenario: Dismiss a modal
+
+- GIVEN a focused control opens a modal over a screen with a visible tooltip
+- WHEN the user traverses the modal and dismisses it with a result
+- THEN traversal SHALL stay inside the modal, the result SHALL be reported, and focus SHALL return to the prior valid target or a deterministic fallback
+
+#### Scenario: Return to a named mode
+
+- GIVEN two modes have distinct stacks and focus targets
+- WHEN the application switches from one mode to the other and back
+- THEN the restored mode SHALL present its previous stack and valid focus target
+
+### Requirement: Command discovery and invocation
+
+Termite SHALL expose searchable command providers with labels, descriptions, availability, cancellation, and semantic invocation. The workspace SHALL expose a command palette, help, and active key hints. Applications SHALL be able to show reusable help and key panels populated from the active bindings.
+
+#### Scenario: Filter and invoke
+
+- GIVEN a provider supplies available and unavailable matches and an earlier query is superseded
+- WHEN the provider returns both results and the user invokes an available match
+- THEN stale results SHALL be discarded, unavailable entries SHALL remain noninvokable, and the selected action SHALL be emitted once
+
+#### Scenario: Update reusable key panel
+
+- GIVEN a key panel is visible while the active scope changes
+- WHEN the panel refreshes its bindings
+- THEN the panel SHALL show the same active shortcuts and labels as command discovery

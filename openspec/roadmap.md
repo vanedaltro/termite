@@ -1,11 +1,13 @@
 # Termite development roadmap
 
-The foundation and dashboard milestones are complete. **Input and navigation** is next. The [feature-parity change](changes/specify-upstream-feature-parity/proposal.md) defines the broader target, and its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) maps Textual and Ratatui features to their requirements.
+The foundation, dashboard, and input and navigation milestones are complete. **Content, widgets, and motion** is next. The [feature-parity change](changes/specify-upstream-feature-parity/proposal.md) defines the broader target, and its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) maps Textual and Ratatui features to their requirements.
 
 ## Delivered milestones
 
 - **Foundation:** All six language APIs run the counter and pass the same styled-frame replay, staged consumer checks, and terminal lifecycle checks. [Foundation tasks](changes/archive/2026-11-27-establish-termite-foundation/tasks.md)
 - **Runtime, layout, and styles:** The dashboard combines keyed and reactive updates, timers, workers, grid and dock layout, scrolling, themes, and clipped drawing. The native live dashboard and all six staged replays passed on x86-64 Linux and arm64 macOS. [Dashboard requirements](specs/dashboard-composition/spec.md) · [Dashboard tasks](changes/archive/2026-11-27-build-runtime-layout-and-styles/tasks.md)
+
+- **Input and navigation.** The workspace demonstrates normalized input, capture, scoped shortcuts, screen stacks, modal focus, and command discovery. Linux and macOS passed the same six-language replay and live terminal checks. [Requirements](specs/input-and-navigation/spec.md) · [Milestone tasks](changes/archive/2026-11-27-build-input-and-navigation/tasks.md)
 
 ## Development milestones
 
@@ -13,7 +15,7 @@ The foundation and dashboard milestones are complete. **Input and navigation** i
 | --- | --- | --- | --- |
 | Foundation | Foundation review | Interactive counter with matching actions and styled cells across all six languages, plus terminal lifecycle and consumer-install checks | [Foundation tasks](changes/archive/2026-11-27-establish-termite-foundation/tasks.md) |
 | Runtime, layout, and styles | Foundation | Resizable dashboard with keyed updates, timers, workers, grid, docks, layers, scroll regions, themes, and custom drawing. Snapshots verify resize, clipping, and style precedence | [Milestone 2 implementation](changes/archive/2026-11-27-build-runtime-layout-and-styles/proposal.md) · [Runtime and compositor](changes/specify-upstream-feature-parity/tasks.md#2-extend-the-runtime-and-compositor) |
-| Input and navigation | Runtime, layout, and styles | Workspace with keyboard and mouse routing, overlays, modal results, and a command palette. Interaction fixtures verify shortcut priority, hit testing, and focus restoration | [Input and navigation spec](changes/specify-upstream-feature-parity/specs/input-and-navigation/spec.md) |
+| Input and navigation | Runtime, layout, and styles | Workspace with keyboard and mouse routing, overlays, modal results, and a command palette. Interaction fixtures verify shortcut priority, hit testing, and focus restoration | [Input and navigation spec](specs/input-and-navigation/spec.md) |
 | Content, widgets, and motion | Layout, styles, and navigation | Gallery with rich text, Markdown, logs, forms, trees, tables, editors, charts, canvas, calendar, and animation. Catalog checks cover widget behavior and a controlled clock verifies motion | [Application and widget tasks](changes/specify-upstream-feature-parity/tasks.md#3-build-the-application-and-widget-catalog) · [Styling and motion spec](changes/specify-upstream-feature-parity/specs/styling-and-motion/spec.md) |
 | Transports and authoring tools | Shared frame and input contracts | Inline and fixed viewports, supported terminal backends, browser transport, native Rust alloc-only rendering, inspection, and live stylesheet reload. Verify each with its documented platform or runtime profile | [Transport and tooling tasks](changes/specify-upstream-feature-parity/tasks.md#4-deliver-transports-and-tooling) |
 | Feature-parity release | Applicable milestones above | Published support matrix linking each inventory entry to consumer test evidence and documenting terminal fallbacks and host-specific profiles | [Parity verification tasks](changes/specify-upstream-feature-parity/tasks.md#5-verify-the-parity-claim) |
