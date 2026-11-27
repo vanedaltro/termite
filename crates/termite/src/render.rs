@@ -4,7 +4,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Error, Geometry, Key, Node, Rect, Size,
+    Error, Geometry, Key, Node, Rect, Size, TextGlyph, TextTarget,
     layout::{Tracks, take_dock},
     stylesheet::Styles,
     view::Kind,
@@ -78,6 +78,7 @@ pub struct Frame {
     size: Size,
     cells: Arc<Vec<Cell>>,
     geometry: Arc<Vec<Geometry>>,
+    text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
 }
 
 impl Frame {
@@ -128,6 +129,39 @@ impl Frame {
             .rev()
             .find(|entry| entry.clip.contains(i32::from(column), i32::from(row)))
             .map(|entry| entry.key)
+    }
+
+    /// The visible semantic link or inline action at a terminal cell.
+    pub fn text_target(&self, column: u16, row: u16) -> Option<(Key, &TextTarget)> {
+        self.cell(column, row)?;
+        self.text_targets
+            .get(&self.index(column, row))
+            .map(|(key, target)| (*key, target))
+    }
+
+    fn write_styled_glyph(
+        &mut self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        glyph: TextGlyph<'_>,
+        style: Style,
+    ) {
+        let x = bounds.x + i32::from(glyph.column);
+        let y = bounds.y + i32::from(glyph.row);
+        if !clip.contains(x, y) || x + i32::from(glyph.width) > clip.right() {
+            return;
+        }
+        let start = self.index(x as u16, y as u16);
+        let left = self.index(clip.x as u16, y as u16);
+        let right = left + usize::from(clip.width);
+        if self.replace_cells(start, &glyph.text, glyph.width, style, left..right)
+            && let Some(target) = glyph.target
+        {
+            for cell in start..start + usize::from(glyph.width) {
+                Arc::make_mut(&mut self.text_targets).insert(cell, (key, target.clone()));
+            }
+        }
     }
 
     /// Compose a modal's cells over a background while retaining only active hit regions.
@@ -222,7 +256,7 @@ impl Frame {
         width: u16,
         style: Style,
         clip: std::ops::Range<usize>,
-    ) {
+    ) -> bool {
         let end = start + usize::from(width);
         let mut old_start = start;
         while self.cells[old_start].width == 0 {
@@ -237,7 +271,13 @@ impl Frame {
 
         // Preserve a glyph that cannot be replaced wholly inside the clip.
         if old_start < clip.start || old_end > clip.end {
-            return;
+            return false;
+        }
+        if !self.text_targets.is_empty() {
+            let targets = Arc::make_mut(&mut self.text_targets);
+            for cell in old_start..old_end {
+                targets.remove(&cell);
+            }
         }
         let cells = Arc::make_mut(&mut self.cells);
         for cell in &mut cells[old_start..old_end] {
@@ -255,6 +295,7 @@ impl Frame {
                 width: 0,
             };
         }
+        true
     }
 }
 
@@ -287,6 +328,7 @@ pub(crate) fn draw_at(
         size,
         cells: Arc::new(vec![Cell::default(); size.cell_count()?]),
         geometry: Arc::default(),
+        text_targets: Arc::default(),
     };
     if let Some(root) = root {
         let area = Rect::new(0, 0, size.columns, size.rows);
@@ -313,6 +355,7 @@ pub(crate) fn repaint(
         size: previous.size,
         cells: Arc::new(vec![Cell::default(); previous.cells.len()]),
         geometry: Arc::clone(&previous.geometry),
+        text_targets: Arc::default(),
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
@@ -380,7 +423,9 @@ impl<'view> Painter<'_, 'view> {
                     if y == bounds.bottom() {
                         break;
                     }
-                    let height = child.desired_rows().min((bounds.bottom() - y) as u16);
+                    let height = child
+                        .desired_rows(bounds.width)
+                        .min((bounds.bottom() - y) as u16);
                     self.paint(
                         child,
                         Rect {
@@ -473,6 +518,14 @@ impl<'view> Painter<'_, 'view> {
                     text,
                     self.styles.resolve(&self.path, self.focus, self.theme.text),
                 );
+            }
+            Kind::RichText(text) => {
+                let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
+                for glyph in text.layout(bounds.width, bounds.height) {
+                    let style = self.styles.quantize(glyph.style.apply(base));
+                    self.frame
+                        .write_styled_glyph(node.key, bounds, clip, glyph, style);
+                }
             }
             Kind::Button { text, enabled, .. } => {
                 let style = if !enabled {

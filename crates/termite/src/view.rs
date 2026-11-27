@@ -1,7 +1,8 @@
 use std::{collections::HashSet, error::Error, fmt};
 
 use crate::{
-    ComponentKind, Dock, DrawText, Grid, Layer, Size, Style, component::ComponentDescription,
+    ComponentKind, Dock, DrawText, Grid, Layer, RichText, Size, Style,
+    component::ComponentDescription,
 };
 
 pub type Key = u64;
@@ -21,6 +22,7 @@ pub(crate) enum Kind {
     Row(Vec<Node>),
     Column(Vec<Node>),
     Label(String),
+    RichText(RichText),
     Grid(Grid),
     Dock {
         docks: Vec<Dock>,
@@ -50,6 +52,7 @@ pub enum ViewError {
     TooDeep,
     TooManyMounts,
     InvalidGrid,
+    InvalidTextTarget,
     UnknownComponent(Key),
     UnsupportedProperty(Key),
 }
@@ -63,6 +66,7 @@ impl fmt::Display for ViewError {
             Self::UnsupportedProperty(key) => {
                 write!(f, "component {key} does not support this property")
             }
+            Self::InvalidTextTarget => f.write_str("invalid text navigation target or viewport"),
             Self::InvalidGrid => f.write_str("grid children must fit defined rows and columns"),
             Self::TooManyMounts => f.write_str("component generation identifiers exhausted"),
         }
@@ -87,6 +91,10 @@ impl Node {
 
     pub fn label(key: Key, text: impl Into<String>) -> Self {
         Self::new(key, Kind::Label(text.into()))
+    }
+
+    pub fn rich_text(key: Key, text: RichText) -> Self {
+        Self::new(key, Kind::RichText(text))
     }
 
     pub fn button(key: Key, text: impl Into<String>, action: ActionId) -> Self {
@@ -300,6 +308,7 @@ impl Node {
             Kind::Row(_) => ComponentKind::Row,
             Kind::Column(_) => ComponentKind::Column,
             Kind::Label(_) => ComponentKind::Label,
+            Kind::RichText(_) => ComponentKind::RichText,
             Kind::Button { .. } => ComponentKind::Button,
             Kind::Grid(_) => ComponentKind::Grid,
             Kind::Dock { .. } => ComponentKind::Dock,
@@ -309,13 +318,29 @@ impl Node {
         }
     }
 
-    pub(crate) fn desired_rows(&self) -> u16 {
+    pub(crate) fn desired_rows(&self, width: u16) -> u16 {
         match &self.kind {
-            Kind::Row(children) => children.iter().map(Self::desired_rows).max().unwrap_or(0),
+            Kind::Row(children) if !children.is_empty() => {
+                let columns = usize::from(width);
+                let count = children.len();
+                children
+                    .iter()
+                    .take(columns)
+                    .enumerate()
+                    .map(|(index, child)| {
+                        child.desired_rows(
+                            (columns / count + usize::from(index < columns % count)) as u16,
+                        )
+                    })
+                    .max()
+                    .unwrap_or(0)
+            }
+            Kind::Row(_) => 0,
             Kind::Column(children) => children
                 .iter()
-                .map(Self::desired_rows)
+                .map(|child| child.desired_rows(width))
                 .fold(0, u16::saturating_add),
+            Kind::RichText(text) => text.desired_rows(width),
             _ => 1,
         }
     }

@@ -1,13 +1,18 @@
 //! A caller-driven terminal UI with a native Rust component API.
 mod component;
 pub mod document;
+mod editor;
 mod input;
 mod layout;
+mod log_view;
+mod markdown;
+mod motion;
 mod navigation;
 mod overlay;
 mod palette;
 mod reactive;
 mod render;
+mod rich_text;
 mod routing;
 mod scheduler;
 mod shortcuts;
@@ -24,11 +29,16 @@ use std::{
 
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
+pub use editor::{EditEvent, EditMode, Editor, Validation};
 pub use input::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerButton, PointerKind,
     RoutedInput,
 };
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Rect, Track};
+pub use log_view::{LogView, display_value};
+pub use markdown::{Heading, MarkdownDocument};
+use motion::Timeline;
+pub use motion::{Easing, Motion, MotionEvent, MotionTiming, MotionValue, TransitionId};
 use navigation::Navigation;
 pub use navigation::{NavigationEvent, ScreenKind};
 use overlay::Overlays;
@@ -37,6 +47,9 @@ use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandQuery};
 pub use reactive::{Changes, Invalidation, Property, Update};
 pub use render::{Cell, Color, Frame, Style, Theme};
+pub use rich_text::{
+    RichText, TextAlign, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget,
+};
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{Cancellation, RuntimeEvent, TaskId, WorkResult};
@@ -53,6 +66,7 @@ pub enum Error {
     InvalidStyle(StyleError),
     InvalidSize,
     InvalidTask,
+    InvalidMotion,
     InvalidFocus(Key),
     InvalidScreen,
     InvalidCommand,
@@ -73,6 +87,7 @@ impl fmt::Display for Error {
             Self::InvalidCommand => f.write_str("invalid command provider, match, or search"),
             Self::InvalidScreen => f.write_str("invalid screen name, result, or stack operation"),
             Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),
+            Self::InvalidMotion => f.write_str("invalid transition value or timing"),
             Self::InvalidTask => f.write_str("invalid timer, worker, or component owner"),
             Self::WorkerLimit => f.write_str("session has reached its worker limit"),
             Self::Closed => f.write_str("session is closed"),
@@ -153,6 +168,7 @@ pub struct Session {
     dirty: Invalidation,
     components: Components,
     scheduler: Scheduler,
+    timeline: Timeline,
     buttons: HashMap<Key, ActionId>,
     focus: Option<Key>,
     input: VecDeque<QueuedInput>,
@@ -203,6 +219,7 @@ impl Session {
             theme,
             styles: Styles::default(),
             scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
+            timeline: Timeline::default(),
             mode,
             root: None,
             frame: None,
@@ -507,6 +524,7 @@ impl Session {
         self.frame = None;
         self.components.clear();
         self.scheduler.close();
+        self.timeline = Timeline::default();
         self.focus = None;
         self.buttons.clear();
         if let Mode::Live(mut terminal) = std::mem::replace(&mut self.mode, Mode::Closed) {

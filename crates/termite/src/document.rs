@@ -11,6 +11,7 @@ use crate::{
     Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect, RuntimeEvent,
     ScreenKind, Session, Size, Style, Theme, Track, Update, WorkResult,
 };
+use crate::{MarkdownDocument, RichText, TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget};
 
 /// A malformed dashboard document or a failed runtime operation.
 #[derive(Debug)]
@@ -164,6 +165,13 @@ enum Request {
         id: String,
     },
     CancelCommandQuery,
+    TextAt {
+        column: u16,
+        row: u16,
+    },
+    MarkdownHeadings {
+        source: String,
+    },
     Draw,
 }
 
@@ -221,6 +229,43 @@ impl SceneStyle {
     }
 }
 
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct SceneTextStyle {
+    foreground: Option<u32>,
+    background: Option<u32>,
+    bold: Option<bool>,
+}
+
+impl SceneTextStyle {
+    fn build(self) -> Result<TextStyle, DocumentError> {
+        Ok(TextStyle {
+            foreground: self.foreground.map(color).transpose()?,
+            background: self.background.map(color).transpose()?,
+            bold: self.bold,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneTextSpan {
+    text: String,
+    #[serde(default)]
+    style: SceneTextStyle,
+    target: Option<TextTarget>,
+}
+
+impl SceneTextSpan {
+    fn build(self) -> Result<TextSpan, DocumentError> {
+        Ok(TextSpan {
+            text: self.text,
+            style: self.style.build()?,
+            target: self.target,
+        })
+    }
+}
+
 #[derive(Deserialize)]
 struct SceneNode {
     key: Key,
@@ -243,6 +288,24 @@ enum SceneLayout {
     },
     Label {
         text: String,
+    },
+    RichText {
+        spans: Vec<SceneTextSpan>,
+        #[serde(default)]
+        align: TextAlign,
+        #[serde(default)]
+        overflow: TextOverflow,
+        #[serde(default)]
+        scroll_x: u16,
+        #[serde(default)]
+        scroll_y: u16,
+        rows: Option<u16>,
+    },
+    Markdown {
+        source: String,
+        rows: Option<u16>,
+        heading: Option<usize>,
+        viewport_columns: Option<u16>,
     },
     Button {
         text: String,
@@ -389,6 +452,43 @@ impl SceneLayout {
             Self::Row { children } => Node::row(key, build_nodes(children)?),
             Self::Column { children } => Node::column(key, build_nodes(children)?),
             Self::Label { text } => Node::label(key, text),
+            Self::RichText {
+                spans,
+                align,
+                overflow,
+                scroll_x,
+                scroll_y,
+                rows,
+            } => Node::rich_text(
+                key,
+                RichText {
+                    spans: spans
+                        .into_iter()
+                        .map(SceneTextSpan::build)
+                        .collect::<Result<_, _>>()?,
+                    align,
+                    overflow,
+                    scroll_x,
+                    scroll_y,
+                    rows,
+                },
+            ),
+            Self::Markdown {
+                source,
+                rows,
+                heading,
+                viewport_columns,
+            } => {
+                let mut document = MarkdownDocument::parse(&source);
+                if let Some(index) = heading
+                    && !document.reveal_heading(index, viewport_columns.unwrap_or_default())
+                {
+                    return Err(Error::InvalidView(crate::ViewError::InvalidTextTarget).into());
+                }
+                let mut text = document.into_text();
+                text.rows = rows;
+                Node::rich_text(key, text)
+            }
             Self::Button {
                 text,
                 action,
@@ -705,6 +805,19 @@ impl Request {
                 .invoke_command(&provider, &id)?
                 .map_or(Value::Null, event),
             Self::CancelCommandQuery => json!({ "cancelled": session.cancel_command_query()? }),
+            Self::TextAt { column, row } => session.draw()?.text_target(column, row).map_or(
+                Value::Null,
+                |(key, target)| json!({"key": key, "target": target}),
+            ),
+            Self::MarkdownHeadings { source } => {
+                let document = MarkdownDocument::parse(&source);
+                let headings: Vec<_> = document
+                    .headings()
+                    .iter()
+                    .map(|heading| json!({"level": heading.level, "title": heading.title}))
+                    .collect();
+                json!(headings)
+            }
             Self::Draw => {
                 let frame = session.draw()?;
                 let bytes = frame.snapshot_bytes();

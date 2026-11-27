@@ -102,6 +102,7 @@ fn map_error(error: Error) -> Status {
         Error::InvalidSize
         | Error::NotHeadless
         | Error::InvalidTask
+        | Error::InvalidMotion
         | Error::InvalidFocus(_)
         | Error::InvalidScreen
         | Error::InvalidCommand

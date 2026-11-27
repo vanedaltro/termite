@@ -1,0 +1,130 @@
+use termite::{
+    Color, EditEvent, EditMode, Editor, InteractionInput, KeyPhase, KeySymbol, Modifiers,
+    TextStyle, Validation,
+};
+
+fn press(key: KeySymbol, modifiers: Modifiers) -> InteractionInput {
+    InteractionInput::Key {
+        key,
+        phase: KeyPhase::Press,
+        modifiers,
+    }
+}
+
+#[test]
+fn undo_and_redo_restore_multiline_text_selection_and_unicode_boundaries() {
+    let mut editor = Editor::new(EditMode::Document, "e\u{301}界\n  next");
+    let control = Modifiers {
+        control: true,
+        ..Modifiers::default()
+    };
+    let shift = Modifiers {
+        shift: true,
+        ..Modifiers::default()
+    };
+    let plain = Modifiers::default();
+
+    editor.handle_input(&press(KeySymbol::Up, plain));
+    editor.handle_input(&press(KeySymbol::Left, shift));
+    assert_eq!(&editor.value()[editor.selection()], "界");
+    let selected = editor.selection();
+
+    let paste = InteractionInput::Paste {
+        text: "β\nγ".into(),
+    };
+    assert_eq!(editor.handle_input(&paste), EditEvent::Changed);
+    assert_eq!(editor.value(), "e\u{301}β\nγ\n  next");
+    let after = editor.cursor();
+    assert_eq!(
+        editor.handle_input(&press(KeySymbol::Character('z'), control)),
+        EditEvent::Changed
+    );
+    assert_eq!(editor.value(), "e\u{301}界\n  next");
+    assert_eq!(editor.selection(), selected);
+    assert_eq!(
+        editor.handle_input(&press(KeySymbol::Character('y'), control)),
+        EditEvent::Changed
+    );
+    assert_eq!(editor.value(), "e\u{301}β\nγ\n  next");
+    assert_eq!(editor.cursor(), after);
+
+    editor.read_only = true;
+    assert_eq!(editor.handle_input(&paste), EditEvent::ReadOnly);
+    assert_eq!(editor.value(), "e\u{301}β\nγ\n  next");
+}
+
+#[test]
+fn masked_field_reports_validation_and_only_exposes_mask_in_display() {
+    let mut field = Editor::new(EditMode::Field, "");
+    field.validation = Validation::Digits;
+    field.mask = Some('*');
+    field.placeholder = "PIN".into();
+    let style = TextStyle {
+        background: Some(Color::Cyan),
+        ..TextStyle::default()
+    };
+    let plain = Modifiers::default();
+
+    assert_eq!(field.display(style, 0, 0, 1).spans[0].text, "PIN");
+    assert_eq!(field.insert("1x2"), EditEvent::Changed);
+    let enter = press(KeySymbol::Enter, plain);
+    assert_eq!(
+        field.handle_input(&enter),
+        EditEvent::ValidationError("enter digits only")
+    );
+    field.handle_input(&press(
+        KeySymbol::Character('a'),
+        Modifiers {
+            control: true,
+            ..plain
+        },
+    ));
+    let display = field.display(style, 0, 0, 1);
+    assert_eq!(
+        display
+            .spans
+            .iter()
+            .map(|span| span.text.as_str())
+            .collect::<String>(),
+        "***"
+    );
+    assert!(display.spans.iter().all(|span| span.style == style));
+    assert_eq!(field.insert("123"), EditEvent::Changed);
+    assert_eq!(
+        field.handle_input(&enter),
+        EditEvent::Submitted("123".into())
+    );
+}
+
+#[test]
+fn newline_inherits_indent_and_line_numbers_follow_the_scroll_offset() {
+    let mut editor = Editor::new(EditMode::Document, "  first");
+    editor.line_numbers = true;
+    assert_eq!(
+        editor.handle_input(&press(KeySymbol::Enter, Modifiers::default())),
+        EditEvent::Changed
+    );
+    editor.insert("second");
+    assert_eq!(editor.value(), "  first\n  second");
+    let text = editor.display(TextStyle::default(), 0, 1, 1);
+    let line: String = text
+        .layout(30, 1)
+        .into_iter()
+        .map(|glyph| glyph.text)
+        .collect();
+    assert_eq!(line, "2 │   second");
+}
+
+#[test]
+fn suggestions_obey_prefix_order_and_undo_restores_input() {
+    let mut editor = Editor::new(EditMode::Field, "Ca");
+    editor.set_suggestions(vec!["California".into(), "Canada".into(), "Oregon".into()]);
+    assert_eq!(
+        editor.suggestions().collect::<Vec<_>>(),
+        ["California", "Canada"]
+    );
+    assert_eq!(editor.apply_suggestion(1), EditEvent::Changed);
+    assert_eq!(editor.value(), "Canada");
+    assert_eq!(editor.undo(), EditEvent::Changed);
+    assert_eq!(editor.value(), "Ca");
+}

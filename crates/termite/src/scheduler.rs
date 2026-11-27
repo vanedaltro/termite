@@ -105,7 +105,7 @@ impl Scheduler {
         Ok(id)
     }
 
-    fn now(&self) -> Duration {
+    pub(crate) fn now(&self) -> Duration {
         match self.clock {
             Clock::Realtime(started) => started.elapsed(),
             Clock::Manual(now) => now,
