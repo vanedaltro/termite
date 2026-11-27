@@ -1,0 +1,124 @@
+use std::collections::HashMap;
+
+use crate::{Key, ViewError};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ComponentKind {
+    Row,
+    Column,
+    Label,
+    Button,
+    Grid,
+    Dock,
+    Layers,
+    Scroll,
+    Canvas,
+}
+
+impl ComponentKind {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Row => "row",
+            Self::Column => "column",
+            Self::Label => "label",
+            Self::Button => "button",
+            Self::Grid => "grid",
+            Self::Dock => "dock",
+            Self::Layers => "layers",
+            Self::Scroll => "scroll",
+            Self::Canvas => "canvas",
+        }
+    }
+}
+
+/// Identifies one mounting of a keyed component within its session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ComponentId {
+    pub key: Key,
+    pub generation: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MountedComponent {
+    pub id: ComponentId,
+    pub parent: Option<Key>,
+    pub kind: ComponentKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lifecycle {
+    Unmounted(MountedComponent),
+    Mounted(MountedComponent),
+}
+
+pub(crate) struct ComponentDescription {
+    pub(crate) key: Key,
+    pub(crate) parent: Option<Key>,
+    pub(crate) kind: ComponentKind,
+}
+
+#[derive(Default)]
+pub(crate) struct Components {
+    mounted: Vec<MountedComponent>,
+    indices: HashMap<Key, usize>,
+    generation: u64,
+}
+
+impl Components {
+    pub(crate) fn reconcile(
+        &mut self,
+        descriptions: Vec<ComponentDescription>,
+    ) -> Result<Vec<Lifecycle>, ViewError> {
+        let mut generation = self.generation;
+        let mut mounted = Vec::with_capacity(descriptions.len());
+        let mut indices = HashMap::with_capacity(descriptions.len());
+        let mut new_mounts = Vec::new();
+
+        for description in descriptions {
+            let ComponentDescription { key, parent, kind } = description;
+            let previous = self.get(key).filter(|component| component.kind == kind);
+            let id = if let Some(component) = previous {
+                component.id
+            } else {
+                generation = generation.checked_add(1).ok_or(ViewError::TooManyMounts)?;
+                ComponentId { key, generation }
+            };
+            let component = MountedComponent { id, parent, kind };
+            if previous.is_none() {
+                new_mounts.push(Lifecycle::Mounted(component));
+            }
+            indices.insert(key, mounted.len());
+            mounted.push(component);
+        }
+
+        let mut changes = Vec::new();
+        for component in self.mounted.iter().rev() {
+            let retained = indices
+                .get(&component.id.key)
+                .is_some_and(|&index| mounted[index].id == component.id);
+            if !retained {
+                changes.push(Lifecycle::Unmounted(*component));
+            }
+        }
+        changes.extend(new_mounts);
+        *self = Self {
+            mounted,
+            indices,
+            generation,
+        };
+        Ok(changes)
+    }
+
+    pub(crate) fn get(&self, key: Key) -> Option<MountedComponent> {
+        self.indices.get(&key).map(|&index| self.mounted[index])
+    }
+
+    pub(crate) fn list(&self) -> &[MountedComponent] {
+        &self.mounted
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.mounted.clear();
+        self.indices.clear();
+    }
+}

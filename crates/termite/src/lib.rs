@@ -1,18 +1,32 @@
 //! A caller-driven terminal UI with a native Rust component API.
+mod component;
+mod layout;
 mod render;
+mod scheduler;
+mod stylesheet;
 mod terminal;
 mod view;
 
 use std::{collections::VecDeque, error::Error as StdError, fmt, io, time::Duration};
 
+use component::Components;
+pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
+pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Rect, Track};
 pub use render::{Cell, Color, Frame, Style, Theme};
+use scheduler::Scheduler;
+pub use scheduler::{Cancellation, RuntimeEvent, TaskId, WorkResult};
+use stylesheet::Styles;
+pub use stylesheet::{ColorDepth, StyleError};
 use terminal::LiveTerminal;
 pub use view::{ActionId, Key, Node, ViewError};
 
 #[derive(Debug)]
 pub enum Error {
     InvalidView(ViewError),
+    InvalidStyle(StyleError),
     InvalidSize,
+    InvalidTask,
+    WorkerLimit,
     Closed,
     NotHeadless,
     TerminalInUse,
@@ -24,7 +38,10 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidView(error) => error.fmt(f),
+            Self::InvalidStyle(error) => error.fmt(f),
             Self::InvalidSize => f.write_str("viewport exceeds the supported cell limit"),
+            Self::InvalidTask => f.write_str("invalid timer, worker, or component owner"),
+            Self::WorkerLimit => f.write_str("session has reached its worker limit"),
             Self::Closed => f.write_str("session is closed"),
             Self::NotHeadless => f.write_str("input injection requires a headless session"),
             Self::TerminalInUse => f.write_str("a live session already owns the terminal"),
@@ -38,6 +55,7 @@ impl StdError for Error {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
             Self::InvalidView(error) => Some(error),
+            Self::InvalidStyle(error) => Some(error),
             Self::Io(error) => Some(error),
             _ => None,
         }
@@ -94,7 +112,10 @@ pub enum Event {
 pub struct Session {
     size: Size,
     theme: Theme,
+    styles: Styles,
     root: Option<Node>,
+    components: Components,
+    scheduler: Scheduler,
     buttons: Vec<(Key, ActionId)>,
     focus: Option<usize>,
     input: VecDeque<Input>,
@@ -126,8 +147,11 @@ impl Session {
         Self {
             size,
             theme,
+            styles: Styles::default(),
+            scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
             mode,
             root: None,
+            components: Components::default(),
             buttons: Vec::new(),
             focus: None,
             input: VecDeque::new(),
@@ -136,14 +160,111 @@ impl Session {
     }
 
     pub fn submit(&mut self, root: Node) -> Result<(), Error> {
+        self.submit_with_lifecycle(root).map(|_| ())
+    }
+
+    /// Atomically replace the view and report unmounts followed by mounts.
+    pub fn submit_with_lifecycle(&mut self, root: Node) -> Result<Vec<Lifecycle>, Error> {
         self.ensure_open()?;
-        let buttons = root.validate().map_err(Error::InvalidView)?;
+        let view::ValidatedView {
+            buttons,
+            components,
+        } = root.validate().map_err(Error::InvalidView)?;
+        let changes = self
+            .components
+            .reconcile(components)
+            .map_err(Error::InvalidView)?;
+        for change in &changes {
+            if let Lifecycle::Unmounted(component) = change {
+                self.scheduler.unmount(component.id);
+            }
+        }
         let previous = self.focused_key();
         self.focus = previous
             .and_then(|key| buttons.iter().position(|&(id, _)| id == key))
             .or_else(|| (!buttons.is_empty()).then_some(0));
         self.buttons = buttons;
         self.root = Some(root);
+        Ok(changes)
+    }
+
+    /// Mounted components in view traversal order.
+    pub fn components(&self) -> &[MountedComponent] {
+        self.components.list()
+    }
+
+    pub fn component(&self, key: Key) -> Option<MountedComponent> {
+        self.components.get(key)
+    }
+
+    /// Advance the virtual time of a headless session.
+    pub fn advance_clock(&mut self, elapsed: Duration) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.scheduler.advance(elapsed)
+    }
+
+    /// Schedule a timer for the current generation of an owner node.
+    pub fn schedule_timer(
+        &mut self,
+        owner: Key,
+        delay: Duration,
+        repeat: Option<Duration>,
+        action: ActionId,
+    ) -> Result<TaskId, Error> {
+        let owner = self.task_owner(owner)?;
+        self.scheduler.timer(owner, delay, repeat, action)
+    }
+
+    /// Start background work. The closure can observe cooperative cancellation.
+    /// A nonempty group replaces earlier running work in the same owner and group.
+    pub fn spawn_worker(
+        &mut self,
+        owner: Key,
+        group: Option<u64>,
+        work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
+    ) -> Result<TaskId, Error> {
+        let owner = self.task_owner(owner)?;
+        self.scheduler.worker(owner, group, work)
+    }
+
+    pub fn cancel_task(&mut self, id: TaskId) -> Result<bool, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.cancel(id))
+    }
+
+    /// Read one ready timer or worker event without blocking terminal input.
+    pub fn poll_runtime(&mut self) -> Result<Option<RuntimeEvent>, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.poll())
+    }
+
+    fn task_owner(&self, key: Key) -> Result<ComponentId, Error> {
+        self.ensure_open()?;
+        self.component(key)
+            .map(|value| value.id)
+            .ok_or(Error::InvalidTask)
+    }
+
+    pub fn set_stylesheet(&mut self, css: &str) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.styles.replace(css).map_err(Error::InvalidStyle)
+    }
+
+    pub fn set_theme(&mut self, theme: Theme) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.theme = theme;
+        Ok(())
+    }
+
+    pub fn set_color_token(&mut self, name: impl Into<String>, color: Color) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.styles.tokens.insert(name.into(), color);
+        Ok(())
+    }
+
+    pub fn set_color_depth(&mut self, depth: ColorDepth) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.styles.depth = depth;
         Ok(())
     }
 
@@ -202,6 +323,7 @@ impl Session {
         let frame = render::draw(
             self.size,
             self.theme,
+            &self.styles,
             self.root.as_ref(),
             self.focused_key(),
         )?;
@@ -214,6 +336,8 @@ impl Session {
     pub fn close(&mut self) -> Result<(), Error> {
         self.input.clear();
         self.root = None;
+        self.components.clear();
+        self.scheduler.close();
         self.focus = None;
         self.buttons.clear();
         if let Mode::Live(mut terminal) = std::mem::replace(&mut self.mode, Mode::Closed) {

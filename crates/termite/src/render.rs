@@ -1,7 +1,12 @@
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{Error, Key, Node, Size, view::Kind};
+use crate::{
+    Error, Geometry, Key, Node, Rect, Size,
+    layout::{Tracks, take_dock},
+    stylesheet::Styles,
+    view::Kind,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Color {
@@ -70,6 +75,7 @@ impl Default for Cell {
 pub struct Frame {
     size: Size,
     cells: Vec<Cell>,
+    geometry: Vec<Geometry>,
 }
 
 impl Frame {
@@ -108,9 +114,25 @@ impl Frame {
         usize::from(row) * usize::from(self.size.columns) + usize::from(column)
     }
 
-    fn write_text(&mut self, area: Area, text: &str, style: Style) {
-        let mut column = area.x;
-        let end = area.x + area.width;
+    /// Visible layout entries in paint order.
+    pub fn geometry(&self) -> &[Geometry] {
+        &self.geometry
+    }
+
+    /// Find the topmost component whose visible area contains the cell.
+    pub fn hit_test(&self, column: u16, row: u16) -> Option<Key> {
+        self.geometry
+            .iter()
+            .rev()
+            .find(|entry| entry.clip.contains(i32::from(column), i32::from(row)))
+            .map(|entry| entry.key)
+    }
+
+    fn write_text(&mut self, x: i32, y: i32, clip: Rect, text: &str, style: Style) {
+        if y < clip.y || y >= clip.bottom() || clip.empty() {
+            return;
+        }
+        let mut column = x;
         for grapheme in text.graphemes(true) {
             if grapheme.contains(['\r', '\n']) {
                 break;
@@ -126,97 +148,237 @@ impl Frame {
             if width == 0 {
                 continue;
             }
-            if width > end - column {
+
+            let end = column + i32::from(width);
+            if end > clip.right() {
                 break;
             }
-            let start = self.index(column, area.y);
-            self.cells[start] = Cell {
-                symbol: symbol.into(),
-                style,
-                width,
-            };
-            for cell in &mut self.cells[start + 1..start + usize::from(width)] {
-                *cell = Cell {
-                    symbol: String::new(),
-                    style,
-                    width: 0,
-                };
+            if column >= clip.x {
+                let start = self.index(column as u16, y as u16);
+                let left = self.index(clip.x as u16, y as u16);
+                let right = left + usize::from(clip.width);
+                self.replace_cells(start, symbol, width, style, left..right);
             }
-            column += width;
+            column = end;
         }
     }
-}
 
-#[derive(Clone, Copy)]
-struct Area {
-    x: u16,
-    y: u16,
-    width: u16,
-    height: u16,
+    fn replace_cells(
+        &mut self,
+        start: usize,
+        symbol: &str,
+        width: u16,
+        style: Style,
+        clip: std::ops::Range<usize>,
+    ) {
+        let end = start + usize::from(width);
+        let mut old_start = start;
+        while self.cells[old_start].width == 0 {
+            old_start -= 1;
+        }
+        let last = end - 1;
+        let mut old_last = last;
+        while self.cells[old_last].width == 0 {
+            old_last -= 1;
+        }
+        let old_end = old_last + usize::from(self.cells[old_last].width);
+
+        // Preserve a glyph that cannot be replaced wholly inside the clip.
+        if old_start < clip.start || old_end > clip.end {
+            return;
+        }
+        for cell in &mut self.cells[old_start..old_end] {
+            *cell = Cell::default();
+        }
+        self.cells[start] = Cell {
+            symbol: symbol.into(),
+            style,
+            width,
+        };
+        for cell in &mut self.cells[start + 1..end] {
+            *cell = Cell {
+                symbol: String::new(),
+                style,
+                width: 0,
+            };
+        }
+    }
 }
 
 pub(crate) fn draw(
     size: Size,
     theme: Theme,
+    styles: &Styles,
     root: Option<&Node>,
     focus: Option<Key>,
 ) -> Result<Frame, Error> {
     let mut frame = Frame {
         size,
         cells: vec![Cell::default(); size.cell_count()?],
+        geometry: Vec::new(),
     };
     if let Some(root) = root {
-        let area = Area {
-            x: 0,
-            y: 0,
-            width: size.columns,
-            height: size.rows,
-        };
-        paint(root, area, theme, focus, &mut frame);
+        let area = Rect::new(0, 0, size.columns, size.rows);
+        Painter {
+            theme,
+            styles,
+            path: Vec::new(),
+            focus,
+            frame: &mut frame,
+        }
+        .paint(root, area, area);
     }
     Ok(frame)
 }
 
-fn paint(node: &Node, area: Area, theme: Theme, focus: Option<Key>, frame: &mut Frame) {
-    if area.width == 0 || area.height == 0 {
-        return;
+struct Painter<'frame, 'view> {
+    theme: Theme,
+    focus: Option<Key>,
+    frame: &'frame mut Frame,
+    styles: &'view Styles,
+    path: Vec<&'view Node>,
+}
+
+impl<'view> Painter<'_, 'view> {
+    fn paint(&mut self, node: &'view Node, bounds: Rect, parent_clip: Rect) {
+        let clip = bounds.intersection(parent_clip);
+        if clip.empty() {
+            return;
+        }
+        self.frame.geometry.push(Geometry {
+            key: node.key,
+            bounds,
+            clip,
+        });
+        self.path.push(node);
+        self.paint_kind(node, bounds, clip);
+        self.path.pop();
     }
-    match &node.kind {
-        Kind::Row(children) if !children.is_empty() => {
-            let child_count = children.len();
-            let width = usize::from(area.width);
-            let mut x = area.x;
-            for (index, child) in children.iter().take(width).enumerate() {
-                let width = width / child_count + usize::from(index < width % child_count);
-                let width = width as u16;
-                paint(child, Area { x, width, ..area }, theme, focus, frame);
-                x += width;
-            }
-        }
-        Kind::Column(children) => {
-            let mut y = area.y;
-            let end = area.y + area.height;
-            for child in children {
-                if y == end {
-                    break;
+
+    fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect) {
+        match &node.kind {
+            Kind::Row(children) if !children.is_empty() => {
+                let count = children.len();
+                let width = usize::from(bounds.width);
+                let mut x = bounds.x;
+                for (index, child) in children.iter().take(width).enumerate() {
+                    let width = (width / count + usize::from(index < width % count)) as u16;
+                    self.paint(child, Rect { x, width, ..bounds }, clip);
+                    x += i32::from(width);
                 }
-                let height = child.desired_rows().min(end - y);
-                paint(child, Area { y, height, ..area }, theme, focus, frame);
-                y += height;
             }
+            Kind::Column(children) => {
+                let mut y = bounds.y;
+                for child in children {
+                    if y == bounds.bottom() {
+                        break;
+                    }
+                    let height = child.desired_rows().min((bounds.bottom() - y) as u16);
+                    self.paint(
+                        child,
+                        Rect {
+                            y,
+                            height,
+                            ..bounds
+                        },
+                        clip,
+                    );
+                    y += i32::from(height);
+                }
+            }
+            Kind::Grid(grid) => {
+                let columns = Tracks::new(&grid.columns, bounds.width, grid.column_gap);
+                let rows = Tracks::new(&grid.rows, bounds.height, grid.row_gap);
+                for item in &grid.children {
+                    let (x, width) = columns.span(item.column, item.column_span);
+                    let (y, height) = rows.span(item.row, item.row_span);
+                    self.paint(
+                        &item.node,
+                        Rect::new(bounds.x + x, bounds.y + y, width, height),
+                        clip,
+                    );
+                }
+            }
+            Kind::Dock { docks, content } => {
+                let mut remaining = bounds;
+                for dock in docks {
+                    let dock_bounds = take_dock(&mut remaining, dock.edge, dock.length);
+                    self.paint(&dock.node, dock_bounds, clip);
+                }
+                self.paint(content, remaining, clip);
+            }
+            Kind::Layers { base, overlays } => {
+                self.paint(base, bounds, clip);
+                for overlay in overlays {
+                    self.paint(
+                        &overlay.node,
+                        Rect::new(
+                            bounds.x + i32::from(overlay.x),
+                            bounds.y + i32::from(overlay.y),
+                            overlay.size.columns,
+                            overlay.size.rows,
+                        ),
+                        clip,
+                    );
+                }
+            }
+            Kind::Scroll {
+                content,
+                size,
+                x,
+                y,
+            } => {
+                let x = (*x).min(size.columns.saturating_sub(bounds.width));
+                let y = (*y).min(size.rows.saturating_sub(bounds.height));
+                self.paint(
+                    content,
+                    Rect::new(
+                        bounds.x - i32::from(x),
+                        bounds.y - i32::from(y),
+                        size.columns.max(bounds.width),
+                        size.rows.max(bounds.height),
+                    ),
+                    clip,
+                );
+            }
+            Kind::Canvas(commands) => {
+                for command in commands {
+                    self.frame.write_text(
+                        bounds.x + i32::from(command.x),
+                        bounds.y + i32::from(command.y),
+                        clip,
+                        &command.text,
+                        self.styles.quantize(command.style),
+                    );
+                }
+            }
+            Kind::Label(text) => {
+                self.frame.write_text(
+                    bounds.x,
+                    bounds.y,
+                    clip,
+                    text,
+                    self.styles.resolve(&self.path, self.focus, self.theme.text),
+                );
+            }
+            Kind::Button { text, enabled, .. } => {
+                let style = if !enabled {
+                    self.theme.disabled_button
+                } else if Some(node.key) == self.focus {
+                    self.theme.focused_button
+                } else {
+                    self.theme.button
+                };
+                self.frame.write_text(
+                    bounds.x,
+                    bounds.y,
+                    clip,
+                    text,
+                    self.styles.resolve(&self.path, self.focus, style),
+                );
+            }
+            Kind::Row(_) => {}
         }
-        Kind::Label(text) => frame.write_text(area, text, node.style.unwrap_or(theme.text)),
-        Kind::Button { text, enabled, .. } => {
-            let style = if !enabled {
-                theme.disabled_button
-            } else if Some(node.key) == focus {
-                theme.focused_button
-            } else {
-                node.style.unwrap_or(theme.button)
-            };
-            frame.write_text(area, text, style);
-        }
-        Kind::Row(_) => {}
     }
 }
 

@@ -98,8 +98,10 @@ fn boundary(run: impl FnOnce() -> Fallible<()>) -> Status {
 
 fn map_error(error: Error) -> Status {
     match error {
-        Error::InvalidSize | Error::NotHeadless => INVALID_ARGUMENT,
-        Error::InvalidView(_) => INVALID_VIEW,
+        Error::InvalidSize | Error::NotHeadless | Error::InvalidTask | Error::WorkerLimit => {
+            INVALID_ARGUMENT
+        }
+        Error::InvalidView(_) | Error::InvalidStyle(_) => INVALID_VIEW,
         Error::Closed => CLOSED,
         _ => TERMINAL_ERROR,
     }

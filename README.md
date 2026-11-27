@@ -11,6 +11,15 @@ cargo run --locked -p termite-tui --example counter -- --headless
 
 Tab and Shift+Tab select buttons, Enter activates them, and Escape or Ctrl+C exits. Headless mode replays a fixed sequence and prints semantic events and encoded styled frames.
 
+## Run the native dashboard preview
+
+```sh
+cargo run --locked -p termite-tui --example dashboard
+cargo run --locked -p termite-tui --example dashboard -- --headless
+```
+
+The dashboard exercises dock and grid layout, scrolling regions, custom drawing, owner-scoped updates, and a CSS-style accent switch. The native preview is an implementation step for [Milestone 2](openspec/changes/build-runtime-layout-and-styles/proposal.md).
+
 ## Verify the foundation
 
 ```sh

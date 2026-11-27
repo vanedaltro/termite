@@ -12,8 +12,8 @@ The dashboard uses a docked header and footer, a grid of panels, a scrollable ac
 - Resolve theme defaults, stylesheet rules, and inline properties before measurement and paint. Apply importance, specificity, and source order consistently. Validate a replacement stylesheet before activating it. Use the same token resolution and color fallbacks in all language APIs.
 - Submit custom drawing as clipped, ordered batches of Termite-owned cell operations. Keep foreign callbacks outside the paint loop. Extend the C ABI with additive capability discovery and use the same dashboard test inputs through all wrappers.
 
-## Open decisions
+## Foundation for implementation
 
-- Confirm the stylesheet syntax and precedence of inline declarations relative to important rules.
-- Confirm limits and queue-draining policy for timers and workers so the runtime can remain responsive under load.
+- Use CSS-style blocks and declarations. Resolve important rules before normal declarations, then compare specificity and source order. Inline declarations take the highest specificity among declarations of the same importance.
+- Cap concurrently running native workers at 32 per session. Cancellation is cooperative and occupies a worker slot until the task returns. Expose one ready runtime event per poll. Repeating timers coalesce missed intervals and schedule the next tick from the time of dispatch.
 - Put timed visual transitions and the full decorative catalog in the later widget and motion milestone. Keep controlled time in this slice for reactive updates and timers.

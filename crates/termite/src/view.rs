@@ -1,6 +1,8 @@
 use std::{collections::HashSet, error::Error, fmt};
 
-use crate::Style;
+use crate::{
+    ComponentKind, Dock, DrawText, Grid, Layer, Size, Style, component::ComponentDescription,
+};
 
 pub type Key = u64;
 pub type ActionId = u64;
@@ -10,6 +12,8 @@ pub struct Node {
     pub(crate) key: Key,
     pub(crate) kind: Kind,
     pub(crate) style: Option<Style>,
+    pub(crate) selector_id: Option<String>,
+    pub(crate) classes: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +21,22 @@ pub(crate) enum Kind {
     Row(Vec<Node>),
     Column(Vec<Node>),
     Label(String),
+    Grid(Grid),
+    Dock {
+        docks: Vec<Dock>,
+        content: Box<Node>,
+    },
+    Layers {
+        base: Box<Node>,
+        overlays: Vec<Layer>,
+    },
+    Scroll {
+        content: Box<Node>,
+        size: Size,
+        x: u16,
+        y: u16,
+    },
+    Canvas(Vec<DrawText>),
     Button {
         text: String,
         action: ActionId,
@@ -28,6 +48,8 @@ pub(crate) enum Kind {
 pub enum ViewError {
     DuplicateKey(Key),
     TooDeep,
+    TooManyMounts,
+    InvalidGrid,
 }
 
 impl fmt::Display for ViewError {
@@ -35,11 +57,18 @@ impl fmt::Display for ViewError {
         match self {
             Self::DuplicateKey(key) => write!(f, "duplicate node key {key}"),
             Self::TooDeep => f.write_str("view exceeds the supported nesting depth"),
+            Self::InvalidGrid => f.write_str("grid children must fit defined rows and columns"),
+            Self::TooManyMounts => f.write_str("component generation identifiers exhausted"),
         }
     }
 }
 
 impl Error for ViewError {}
+
+pub(crate) struct ValidatedView {
+    pub(crate) buttons: Vec<(Key, ActionId)>,
+    pub(crate) components: Vec<ComponentDescription>,
+}
 
 impl Node {
     pub fn row(key: Key, children: Vec<Node>) -> Self {
@@ -65,6 +94,46 @@ impl Node {
         )
     }
 
+    pub fn grid(key: Key, grid: Grid) -> Self {
+        Self::new(key, Kind::Grid(grid))
+    }
+
+    pub fn dock(key: Key, docks: Vec<Dock>, content: Node) -> Self {
+        Self::new(
+            key,
+            Kind::Dock {
+                docks,
+                content: Box::new(content),
+            },
+        )
+    }
+
+    pub fn layers(key: Key, base: Node, overlays: Vec<Layer>) -> Self {
+        Self::new(
+            key,
+            Kind::Layers {
+                base: Box::new(base),
+                overlays,
+            },
+        )
+    }
+
+    pub fn scroll(key: Key, size: Size, x: u16, y: u16, content: Node) -> Self {
+        Self::new(
+            key,
+            Kind::Scroll {
+                content: Box::new(content),
+                size,
+                x,
+                y,
+            },
+        )
+    }
+
+    pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
+        Self::new(key, Kind::Canvas(commands))
+    }
+
     pub fn disabled(mut self) -> Self {
         if let Kind::Button { enabled, .. } = &mut self.kind {
             *enabled = false;
@@ -77,29 +146,92 @@ impl Node {
         self
     }
 
+    pub fn identified(mut self, id: impl Into<String>) -> Self {
+        self.selector_id = Some(id.into());
+        self
+    }
+
+    pub fn class(mut self, class: impl Into<String>) -> Self {
+        self.classes.push(class.into());
+        self
+    }
+
     fn new(key: Key, kind: Kind) -> Self {
         Self {
             key,
             kind,
             style: None,
+            selector_id: None,
+            classes: Vec::new(),
         }
     }
 
-    pub(crate) fn validate(&self) -> Result<Vec<(Key, ActionId)>, ViewError> {
+    pub(crate) fn validate(&self) -> Result<ValidatedView, ViewError> {
         let mut keys = HashSet::new();
         let mut buttons = Vec::new();
-        let mut pending = vec![(self, 0)];
-        while let Some((node, depth)) = pending.pop() {
+        let mut components = Vec::new();
+        let mut pending = vec![(self, None, 0)];
+        while let Some((node, parent, depth)) = pending.pop() {
             if depth >= 128 {
                 return Err(ViewError::TooDeep);
             }
             if !keys.insert(node.key) {
                 return Err(ViewError::DuplicateKey(node.key));
             }
+            components.push(ComponentDescription {
+                key: node.key,
+                parent,
+                kind: node.component_kind(),
+            });
             match &node.kind {
                 Kind::Row(children) | Kind::Column(children) => {
-                    pending.extend(children.iter().rev().map(|child| (child, depth + 1)));
+                    pending.extend(
+                        children
+                            .iter()
+                            .rev()
+                            .map(|child| (child, Some(node.key), depth + 1)),
+                    );
                 }
+                Kind::Grid(grid) => {
+                    if grid.columns.is_empty()
+                        || grid.rows.is_empty()
+                        || grid.children.iter().any(|item| {
+                            item.column_span == 0
+                                || item.row_span == 0
+                                || usize::from(item.column) + usize::from(item.column_span)
+                                    > grid.columns.len()
+                                || usize::from(item.row) + usize::from(item.row_span)
+                                    > grid.rows.len()
+                        })
+                    {
+                        return Err(ViewError::InvalidGrid);
+                    }
+                    pending.extend(
+                        grid.children
+                            .iter()
+                            .rev()
+                            .map(|item| (&item.node, Some(node.key), depth + 1)),
+                    );
+                }
+                Kind::Dock { docks, content } => {
+                    pending.push((content, Some(node.key), depth + 1));
+                    pending.extend(
+                        docks
+                            .iter()
+                            .rev()
+                            .map(|dock| (&dock.node, Some(node.key), depth + 1)),
+                    );
+                }
+                Kind::Layers { base, overlays } => {
+                    pending.extend(
+                        overlays
+                            .iter()
+                            .rev()
+                            .map(|layer| (&layer.node, Some(node.key), depth + 1)),
+                    );
+                    pending.push((base, Some(node.key), depth + 1));
+                }
+                Kind::Scroll { content, .. } => pending.push((content, Some(node.key), depth + 1)),
                 Kind::Button {
                     action,
                     enabled: true,
@@ -108,7 +240,24 @@ impl Node {
                 _ => {}
             }
         }
-        Ok(buttons)
+        Ok(ValidatedView {
+            buttons,
+            components,
+        })
+    }
+
+    pub(crate) fn component_kind(&self) -> ComponentKind {
+        match &self.kind {
+            Kind::Row(_) => ComponentKind::Row,
+            Kind::Column(_) => ComponentKind::Column,
+            Kind::Label(_) => ComponentKind::Label,
+            Kind::Button { .. } => ComponentKind::Button,
+            Kind::Grid(_) => ComponentKind::Grid,
+            Kind::Dock { .. } => ComponentKind::Dock,
+            Kind::Layers { .. } => ComponentKind::Layers,
+            Kind::Scroll { .. } => ComponentKind::Scroll,
+            Kind::Canvas(_) => ComponentKind::Canvas,
+        }
     }
 
     pub(crate) fn desired_rows(&self) -> u16 {
