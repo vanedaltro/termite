@@ -130,7 +130,7 @@ def verify_abi():
 
     api = _load()
     handle = ct.c_uint64()
-    assert api.termite_abi_version() == 0x00010000
+    assert api.termite_abi_version() >> 16 == 1
     assert api.termite_open(1, 16, 3, ct.byref(handle)) == 0
     try:
         valid = (_Node * 1)(_Node(key=1, parent=0xFFFFFFFF, kind=3,

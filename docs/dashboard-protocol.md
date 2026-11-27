@@ -1,0 +1,55 @@
+# Dashboard document protocol
+
+Termite ABI 1.1 adds the `TERMITE_CAP_DASHBOARD_DOCUMENT` capability. Native Rust code can use the typed [dashboard example](../crates/termite/examples/dashboard.rs) or the `termite::document::execute` adapter. C uses the functions in [termite.h](../crates/termite-ffi/include/termite.h). C++, Python, Go, and Lua expose the same operation on their session wrappers.
+
+## Send a request
+
+A dashboard request is one UTF-8 JSON object. Call `termite_runtime` on the session's owner thread with the request bytes and length. Use `termite_runtime_reply` to query the required output size, then copy the last reply into a caller-owned buffer. Reading a reply again does not repeat the operation. Each request replaces the earlier reply. A failed ABI request returns its status and clears the available reply. A stylesheet parse failure instead returns a `diagnostic` with a byte offset and preserves the current rules.
+
+Use integers for IDs and action values. Native components and tickets use unsigned 64-bit integers. Encode them without rounding when using intermediate JSON tooling. A request may contain up to 1 MiB of input, and the parser enforces a nesting limit.
+
+| Operation | Request fields besides `op` | Reply |
+| --- | --- | --- |
+| `submit` | `root` | `lifecycle` array. Each entry has `event` and `component` |
+| `query` | `selector` | `keys` in traversal order |
+| `update` | `changes` | Changed `keys` and `invalidation` of `none`, `paint`, or `layout` |
+| `stylesheet` | `css` | `null` or `diagnostic` with `offset` and `message` |
+| `theme` | `theme` with `text`, `button`, `focused_button`, and `disabled_button` styles | `null` |
+| `token` | `name` without leading dashes, `color` | `null` |
+| `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
+| `advance_clock` | `millis` | `null`. Headless sessions only |
+| `timer` | `owner` node key, `delay_ms`, optional `repeat_ms`, `action` | `ticket` |
+| `begin_worker` | `owner` node key, optional exclusive `group` | `ticket` |
+| `finish_worker` | `ticket`, and `outcome` of `{"kind":"completed","value":42}` or `{"kind":"failed","message":"reason"}` | `accepted`. False means that ticket can no longer publish |
+| `cancel_task` | `ticket` | `cancelled` |
+| `poll_runtime` | None | One timer or worker event, or `null` |
+| `input` | `input` object with `kind` and its fields | `null`. Headless sessions only |
+| `poll` | `timeout_ms` | One input event |
+| `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
+
+For host workers, start a ticket before scheduling background work and call `finish_worker` on the session owner after receiving the result. The runtime cancels outstanding tickets when their owner unmounts or an exclusive job replaces them. Timer events return `kind: "timer"`, `ticket`, `owner`, `generation`, and `action`. Worker events return `kind: "worker"`, the same identity fields, and an `outcome` of `completed`, `failed`, or `cancelled`. Native Rust additionally supports `Session::spawn_worker` with cooperative cancellation.
+
+The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` with `columns` and `rows`, and `pointer` with zero-based `column` and `row`. Poll replies use `idle`, `updated`, `resized` with dimensions, `action` with its ID, `targeted` with the topmost visible component key, or `quit`. Dashboard replay uses injected pointer events. Native terminal mouse reporting belongs to the next input and navigation milestone.
+
+`draw` returns the ABI 1 frame bytes as a lowercase hexadecimal string. Geometry entries contain `key`, `bounds`, and `clip`. Both rectangles are `[x, y, width, height]`. Only visible entries are listed, in paint order. Each mounted component has `key`, `generation`, `kind`, and its nullable `parent` key.
+
+## Describe the view
+
+Each node has a unique numeric `key`, a `kind`, and optional `id`, `classes`, and `style`.
+
+| Node kind | Fields |
+| --- | --- |
+| `row`, `column` | `children` |
+| `label` | `text` |
+| `button` | `text`, `action`, optional `disabled` |
+| `grid` | `columns`, `rows`, optional `column_gap` and `row_gap`, and `children` containing `column`, `row`, `node`, optional `column_span` and `row_span` |
+| `dock` | `content` node and `docks` containing `edge`, `length`, and `node` |
+| `layers` | `base` node and `overlays` containing `x`, `y`, `columns`, `rows`, and `node` |
+| `scroll` | `columns` and `rows` of the content extent, optional `x` and `y` offsets, and `content` node |
+| `canvas` | `commands` containing `x`, `y`, `text`, and `style` |
+
+A grid track is `{"cells": 4}` or `{"fraction": 1}`. Dock edges are `top`, `right`, `bottom`, and `left`. Update records have `key` and `property`. Use a `value` for text or style changes, and `x` and `y` for scroll changes. A null style removes the inline override. The batch is atomic, and a paint-only update reuses the arranged geometry.
+
+Styles contain `foreground`, `background`, and `bold`. Color codes match the C header. Stylesheet declarations support `color`, `background`, and `bold`, with type, universal, ID, class, focus and disabled selectors, and child and descendant combinators. Color values include `default`, `white`, `cyan`, `#RRGGBB`, and `var(--token)`. Missing tokens let the next valid declaration apply. `initial` restores the theme property. Indexed mode maps RGB to the xterm color cube.
+
+The [shared fixture](../tests/fixtures/dashboard.ndjson) contains a complete dashboard replay that uses this protocol. Run it with the [staged consumer check](../tests/verify-consumers.sh).

@@ -1,3 +1,5 @@
+use std::{collections::HashMap, sync::Arc};
+
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
@@ -74,8 +76,8 @@ impl Default for Cell {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     size: Size,
-    cells: Vec<Cell>,
-    geometry: Vec<Geometry>,
+    cells: Arc<Vec<Cell>>,
+    geometry: Arc<Vec<Geometry>>,
 }
 
 impl Frame {
@@ -88,7 +90,7 @@ impl Frame {
         let mut output = Vec::with_capacity(4 + self.cells.len() * 16);
         output.extend(self.size.columns.to_le_bytes());
         output.extend(self.size.rows.to_le_bytes());
-        for cell in &self.cells {
+        for cell in self.cells.iter() {
             output.extend(cell.width.to_le_bytes());
             output.extend(encode_color(cell.style.foreground).to_le_bytes());
             output.extend(encode_color(cell.style.background).to_le_bytes());
@@ -187,15 +189,16 @@ impl Frame {
         if old_start < clip.start || old_end > clip.end {
             return;
         }
-        for cell in &mut self.cells[old_start..old_end] {
+        let cells = Arc::make_mut(&mut self.cells);
+        for cell in &mut cells[old_start..old_end] {
             *cell = Cell::default();
         }
-        self.cells[start] = Cell {
+        cells[start] = Cell {
             symbol: symbol.into(),
             style,
             width,
         };
-        for cell in &mut self.cells[start + 1..end] {
+        for cell in &mut cells[start + 1..end] {
             *cell = Cell {
                 symbol: String::new(),
                 style,
@@ -214,8 +217,8 @@ pub(crate) fn draw(
 ) -> Result<Frame, Error> {
     let mut frame = Frame {
         size,
-        cells: vec![Cell::default(); size.cell_count()?],
-        geometry: Vec::new(),
+        cells: Arc::new(vec![Cell::default(); size.cell_count()?]),
+        geometry: Arc::default(),
     };
     if let Some(root) = root {
         let area = Rect::new(0, 0, size.columns, size.rows);
@@ -229,6 +232,32 @@ pub(crate) fn draw(
         .paint(root, area, area);
     }
     Ok(frame)
+}
+
+pub(crate) fn repaint(
+    previous: &Frame,
+    theme: Theme,
+    styles: &Styles,
+    root: Option<&Node>,
+    focus: Option<Key>,
+) -> Frame {
+    let mut frame = Frame {
+        size: previous.size,
+        cells: Arc::new(vec![Cell::default(); previous.cells.len()]),
+        geometry: Arc::clone(&previous.geometry),
+    };
+    if let Some(root) = root {
+        let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
+        Painter {
+            theme,
+            styles,
+            path: Vec::new(),
+            focus,
+            frame: &mut frame,
+        }
+        .repaint_node(root, &positions);
+    }
+    frame
 }
 
 struct Painter<'frame, 'view> {
@@ -245,13 +274,23 @@ impl<'view> Painter<'_, 'view> {
         if clip.empty() {
             return;
         }
-        self.frame.geometry.push(Geometry {
+        Arc::make_mut(&mut self.frame.geometry).push(Geometry {
             key: node.key,
             bounds,
             clip,
         });
         self.path.push(node);
         self.paint_kind(node, bounds, clip);
+        self.path.pop();
+    }
+
+    fn repaint_node(&mut self, node: &'view Node, positions: &HashMap<Key, Geometry>) {
+        let Some(position) = positions.get(&node.key) else {
+            return;
+        };
+        self.path.push(node);
+        self.paint_leaf(node, position.bounds, position.clip);
+        node.visit_children(|child| self.repaint_node(child, positions));
         self.path.pop();
     }
 
@@ -341,6 +380,12 @@ impl<'view> Painter<'_, 'view> {
                     clip,
                 );
             }
+            _ => self.paint_leaf(node, bounds, clip),
+        }
+    }
+
+    fn paint_leaf(&mut self, node: &Node, bounds: Rect, clip: Rect) {
+        match &node.kind {
             Kind::Canvas(commands) => {
                 for command in commands {
                     self.frame.write_text(
@@ -377,7 +422,7 @@ impl<'view> Painter<'_, 'view> {
                     self.styles.resolve(&self.path, self.focus, style),
                 );
             }
-            Kind::Row(_) => {}
+            _ => {}
         }
     }
 }

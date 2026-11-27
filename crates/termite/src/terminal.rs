@@ -163,7 +163,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "run by verify-foundation.sh on a pseudoterminal"]
+    #[ignore = "run by verify-consumers.sh on a pseudoterminal"]
     fn startup_rollback_pty() {
         assert!(!terminal::is_raw_mode_enabled().unwrap());
         let result = LiveTerminal::open_after_raw(|| {

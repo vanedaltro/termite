@@ -146,6 +146,10 @@ pub(crate) fn input(kind: u32, columns: u16, rows: u16) -> Fallible<Input> {
         4 => Ok(Input::Escape),
         5 => Ok(Input::Interrupt),
         6 => Ok(Input::Resize(Size::new(columns, rows))),
+        7 => Ok(Input::Pointer {
+            column: columns,
+            row: rows,
+        }),
         _ => Err(INVALID_ARGUMENT),
     }
 }
@@ -157,6 +161,7 @@ pub(crate) fn event(event: Event) -> TermiteEvent {
         Event::Resized(size) => (2, 0, size),
         Event::Action(action) => (3, action, Size::new(0, 0)),
         Event::Quit => (4, 0, Size::new(0, 0)),
+        Event::Targeted(key) => (5, key, Size::new(0, 0)),
     };
     TermiteEvent {
         action,

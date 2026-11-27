@@ -1,0 +1,627 @@
+//! Versioned dashboard documents used by the foreign bindings.
+
+use std::{fmt::Write, time::Duration};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::{
+    Color, ColorDepth, Dock, DrawText, Edge, Error, Event, Geometry, Grid, GridItem, Input,
+    Invalidation, Key, Layer, Lifecycle, MountedComponent, Node, Property, Rect, RuntimeEvent,
+    Session, Size, Style, Theme, Track, Update, WorkResult,
+};
+
+/// A malformed dashboard document or a failed runtime operation.
+#[derive(Debug)]
+pub enum DocumentError {
+    Syntax(serde_json::Error),
+    Runtime(Error),
+    InvalidColor(u32),
+}
+
+impl From<Error> for DocumentError {
+    fn from(value: Error) -> Self {
+        Self::Runtime(value)
+    }
+}
+
+impl std::fmt::Display for DocumentError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Syntax(error) => error.fmt(formatter),
+            Self::Runtime(error) => error.fmt(formatter),
+            Self::InvalidColor(color) => write!(formatter, "invalid dashboard color code {color}"),
+        }
+    }
+}
+
+impl std::error::Error for DocumentError {}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+enum Command {
+    Submit {
+        root: SceneNode,
+    },
+    Query {
+        selector: String,
+    },
+    Update {
+        changes: Vec<SceneUpdate>,
+    },
+    Stylesheet {
+        css: String,
+    },
+    Theme {
+        theme: SceneTheme,
+    },
+    Token {
+        name: String,
+        color: u32,
+    },
+    ColorDepth {
+        depth: SceneDepth,
+    },
+    AdvanceClock {
+        millis: u64,
+    },
+    Timer {
+        owner: Key,
+        delay_ms: u64,
+        repeat_ms: Option<u64>,
+        action: u64,
+    },
+    BeginWorker {
+        owner: Key,
+        group: Option<u64>,
+    },
+    FinishWorker {
+        ticket: u64,
+        outcome: WorkerOutcome,
+    },
+    CancelTask {
+        ticket: u64,
+    },
+    PollRuntime,
+    Input {
+        input: SceneInput,
+    },
+    Poll {
+        timeout_ms: u32,
+    },
+    Draw,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum WorkerOutcome {
+    Completed { value: u64 },
+    Failed { message: String },
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum SceneInput {
+    Tab,
+    BackTab,
+    Enter,
+    Escape,
+    Interrupt,
+    Resize { columns: u16, rows: u16 },
+    Pointer { column: u16, row: u16 },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneDepth {
+    TrueColor,
+    Indexed,
+    Monochrome,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneTheme {
+    text: SceneStyle,
+    button: SceneStyle,
+    focused_button: SceneStyle,
+    disabled_button: SceneStyle,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct SceneStyle {
+    foreground: u32,
+    background: u32,
+    bold: bool,
+}
+
+impl SceneStyle {
+    fn build(self) -> Result<Style, DocumentError> {
+        Ok(Style {
+            foreground: color(self.foreground)?,
+            background: color(self.background)?,
+            bold: self.bold,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct SceneNode {
+    key: Key,
+    id: Option<String>,
+    #[serde(default)]
+    classes: Vec<String>,
+    style: Option<SceneStyle>,
+    #[serde(flatten)]
+    layout: SceneLayout,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum SceneLayout {
+    Row {
+        children: Vec<SceneNode>,
+    },
+    Column {
+        children: Vec<SceneNode>,
+    },
+    Label {
+        text: String,
+    },
+    Button {
+        text: String,
+        action: u64,
+        #[serde(default)]
+        disabled: bool,
+    },
+    Grid {
+        columns: Vec<SceneTrack>,
+        rows: Vec<SceneTrack>,
+        #[serde(default)]
+        column_gap: u16,
+        #[serde(default)]
+        row_gap: u16,
+        children: Vec<SceneGridItem>,
+    },
+    Dock {
+        docks: Vec<SceneDock>,
+        content: Box<SceneNode>,
+    },
+    Layers {
+        base: Box<SceneNode>,
+        overlays: Vec<SceneLayer>,
+    },
+    Scroll {
+        columns: u16,
+        rows: u16,
+        #[serde(default)]
+        x: u16,
+        #[serde(default)]
+        y: u16,
+        content: Box<SceneNode>,
+    },
+    Canvas {
+        commands: Vec<SceneDraw>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneTrack {
+    Cells(u16),
+    Fraction(u16),
+}
+
+impl From<SceneTrack> for Track {
+    fn from(value: SceneTrack) -> Self {
+        match value {
+            SceneTrack::Cells(cells) => Self::Cells(cells),
+            SceneTrack::Fraction(weight) => Self::Fraction(weight),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneGridItem {
+    column: u16,
+    row: u16,
+    #[serde(default = "one")]
+    column_span: u16,
+    #[serde(default = "one")]
+    row_span: u16,
+    node: SceneNode,
+}
+
+const fn one() -> u16 {
+    1
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneEdge {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+impl From<SceneEdge> for Edge {
+    fn from(value: SceneEdge) -> Self {
+        match value {
+            SceneEdge::Top => Self::Top,
+            SceneEdge::Right => Self::Right,
+            SceneEdge::Bottom => Self::Bottom,
+            SceneEdge::Left => Self::Left,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneDock {
+    edge: SceneEdge,
+    length: u16,
+    node: SceneNode,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneLayer {
+    x: i16,
+    y: i16,
+    columns: u16,
+    rows: u16,
+    node: SceneNode,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneDraw {
+    x: i16,
+    y: i16,
+    text: String,
+    style: SceneStyle,
+}
+
+impl SceneNode {
+    fn build(self) -> Result<Node, DocumentError> {
+        let Self {
+            key,
+            id,
+            classes,
+            style,
+            layout,
+        } = self;
+        let mut node = layout.build(key)?;
+        if let Some(id) = id {
+            node = node.identified(id);
+        }
+        for class in classes {
+            node = node.class(class);
+        }
+        if let Some(style) = style {
+            node = node.styled(style.build()?);
+        }
+        Ok(node)
+    }
+}
+
+impl SceneLayout {
+    fn build(self, key: Key) -> Result<Node, DocumentError> {
+        Ok(match self {
+            Self::Row { children } => Node::row(key, build_nodes(children)?),
+            Self::Column { children } => Node::column(key, build_nodes(children)?),
+            Self::Label { text } => Node::label(key, text),
+            Self::Button {
+                text,
+                action,
+                disabled,
+            } => {
+                let button = Node::button(key, text, action);
+                if disabled { button.disabled() } else { button }
+            }
+            Self::Grid {
+                columns,
+                rows,
+                column_gap,
+                row_gap,
+                children,
+            } => {
+                let children = children
+                    .into_iter()
+                    .map(|child| {
+                        Ok(GridItem {
+                            column: child.column,
+                            row: child.row,
+                            column_span: child.column_span,
+                            row_span: child.row_span,
+                            node: child.node.build()?,
+                        })
+                    })
+                    .collect::<Result<_, DocumentError>>()?;
+                Node::grid(
+                    key,
+                    Grid {
+                        columns: columns.into_iter().map(Track::from).collect(),
+                        rows: rows.into_iter().map(Track::from).collect(),
+                        column_gap,
+                        row_gap,
+                        children,
+                    },
+                )
+            }
+            Self::Dock { docks, content } => {
+                let docks = docks
+                    .into_iter()
+                    .map(|dock| {
+                        Ok(Dock {
+                            edge: dock.edge.into(),
+                            length: dock.length,
+                            node: dock.node.build()?,
+                        })
+                    })
+                    .collect::<Result<_, DocumentError>>()?;
+                Node::dock(key, docks, content.build()?)
+            }
+            Self::Layers { base, overlays } => {
+                let overlays = overlays
+                    .into_iter()
+                    .map(|layer| {
+                        Ok(Layer {
+                            x: layer.x,
+                            y: layer.y,
+                            size: Size::new(layer.columns, layer.rows),
+                            node: layer.node.build()?,
+                        })
+                    })
+                    .collect::<Result<_, DocumentError>>()?;
+                Node::layers(key, base.build()?, overlays)
+            }
+            Self::Scroll {
+                columns,
+                rows,
+                x,
+                y,
+                content,
+            } => Node::scroll(key, Size::new(columns, rows), x, y, content.build()?),
+            Self::Canvas { commands } => {
+                let commands = commands
+                    .into_iter()
+                    .map(|draw| {
+                        Ok(DrawText {
+                            x: draw.x,
+                            y: draw.y,
+                            text: draw.text,
+                            style: draw.style.build()?,
+                        })
+                    })
+                    .collect::<Result<_, DocumentError>>()?;
+                Node::canvas(key, commands)
+            }
+        })
+    }
+}
+
+fn build_nodes(nodes: Vec<SceneNode>) -> Result<Vec<Node>, DocumentError> {
+    nodes.into_iter().map(SceneNode::build).collect()
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "property", rename_all = "snake_case", deny_unknown_fields)]
+enum SceneUpdate {
+    Text { key: Key, value: String },
+    Style { key: Key, value: Option<SceneStyle> },
+    Scroll { key: Key, x: u16, y: u16 },
+}
+
+impl SceneUpdate {
+    fn build(self) -> Result<Update, DocumentError> {
+        let (key, property) = match self {
+            Self::Text { key, value } => (key, Property::Text(value)),
+            Self::Style { key, value } => (
+                key,
+                Property::Style(value.map(SceneStyle::build).transpose()?),
+            ),
+            Self::Scroll { key, x, y } => (key, Property::Scroll { x, y }),
+        };
+        Ok(Update { key, property })
+    }
+}
+
+/// Execute one UTF-8 JSON dashboard command on the session owner.
+///
+/// See the dashboard document protocol for request fields and response shapes.
+pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentError> {
+    let command: Command = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
+    command.execute(session)
+}
+
+impl Command {
+    fn execute(self, session: &mut Session) -> Result<Value, DocumentError> {
+        Ok(match self {
+            Self::Submit { root } => {
+                let changes = session.submit_with_lifecycle(root.build()?)?;
+                let lifecycle: Vec<_> = changes
+                    .into_iter()
+                    .map(|change| {
+                        let (event, node) = match change {
+                            Lifecycle::Mounted(node) => ("mounted", node),
+                            Lifecycle::Unmounted(node) => ("unmounted", node),
+                        };
+                        json!({ "event": event, "component": component(node) })
+                    })
+                    .collect();
+                json!({ "lifecycle": lifecycle })
+            }
+            Self::Query { selector } => json!({ "keys": session.query(&selector)? }),
+            Self::Update { changes } => {
+                let updates = changes
+                    .into_iter()
+                    .map(SceneUpdate::build)
+                    .collect::<Result<Vec<_>, _>>()?;
+                let changes = session.update(&updates)?;
+                let invalidation = match changes.invalidation {
+                    Invalidation::None => "none",
+                    Invalidation::Paint => "paint",
+                    Invalidation::Layout => "layout",
+                };
+                json!({ "keys": changes.keys, "invalidation": invalidation })
+            }
+            Self::Stylesheet { css } => match session.set_stylesheet(&css) {
+                Ok(()) => json!(null),
+                Err(Error::InvalidStyle(error)) => {
+                    json!({ "diagnostic": { "offset": error.offset, "message": error.message } })
+                }
+                Err(error) => return Err(error.into()),
+            },
+            Self::Theme { theme } => {
+                session.set_theme(Theme {
+                    text: theme.text.build()?,
+                    button: theme.button.build()?,
+                    focused_button: theme.focused_button.build()?,
+                    disabled_button: theme.disabled_button.build()?,
+                })?;
+                json!(null)
+            }
+            Self::Token { name, color: code } => {
+                session.set_color_token(name, color(code)?)?;
+                json!(null)
+            }
+            Self::ColorDepth { depth } => {
+                session.set_color_depth(match depth {
+                    SceneDepth::TrueColor => ColorDepth::TrueColor,
+                    SceneDepth::Indexed => ColorDepth::Indexed,
+                    SceneDepth::Monochrome => ColorDepth::Monochrome,
+                })?;
+                json!(null)
+            }
+            Self::AdvanceClock { millis } => {
+                session.advance_clock(Duration::from_millis(millis))?;
+                json!(null)
+            }
+            Self::Timer {
+                owner,
+                delay_ms,
+                repeat_ms,
+                action,
+            } => json!({
+                "ticket": session.schedule_timer(owner, Duration::from_millis(delay_ms),
+                                                 repeat_ms.map(Duration::from_millis), action)?
+            }),
+            Self::BeginWorker { owner, group } => {
+                json!({ "ticket": session.begin_host_worker(owner, group)? })
+            }
+            Self::FinishWorker { ticket, outcome } => {
+                let result = match outcome {
+                    WorkerOutcome::Completed { value } => WorkResult::Completed(value),
+                    WorkerOutcome::Failed { message } => WorkResult::Failed(message),
+                };
+                json!({ "accepted": session.finish_host_worker(ticket, result)? })
+            }
+            Self::CancelTask { ticket } => json!({ "cancelled": session.cancel_task(ticket)? }),
+            Self::PollRuntime => session.poll_runtime()?.map_or(Value::Null, runtime_event),
+            Self::Input { input } => {
+                session.inject(input.into())?;
+                json!(null)
+            }
+            Self::Poll { timeout_ms } => {
+                event(session.poll(Duration::from_millis(u64::from(timeout_ms)))?)
+            }
+            Self::Draw => {
+                let frame = session.draw()?;
+                let bytes = frame.snapshot_bytes();
+                let mut snapshot = String::with_capacity(bytes.len() * 2);
+                for byte in bytes {
+                    write!(&mut snapshot, "{byte:02x}").expect("string formatting");
+                }
+                let positions: Vec<_> = frame.geometry().iter().map(geometry).collect();
+                let components: Vec<_> = session
+                    .components()
+                    .iter()
+                    .copied()
+                    .map(component)
+                    .collect();
+                json!({ "snapshot": snapshot, "geometry": positions, "components": components,
+                        "focus": session.focused_key() })
+            }
+        })
+    }
+}
+
+impl From<SceneInput> for Input {
+    fn from(value: SceneInput) -> Self {
+        match value {
+            SceneInput::Tab => Self::Tab,
+            SceneInput::BackTab => Self::BackTab,
+            SceneInput::Enter => Self::Enter,
+            SceneInput::Escape => Self::Escape,
+            SceneInput::Interrupt => Self::Interrupt,
+            SceneInput::Resize { columns, rows } => Self::Resize(Size::new(columns, rows)),
+            SceneInput::Pointer { column, row } => Self::Pointer { column, row },
+        }
+    }
+}
+
+fn color(code: u32) -> Result<Color, DocumentError> {
+    match code {
+        0 => Ok(Color::Default),
+        1 => Ok(Color::White),
+        2 => Ok(Color::Cyan),
+        0x100..=0x1ff => Ok(Color::Indexed(code as u8)),
+        0x01000000..=0x01ffffff => {
+            let [_, red, green, blue] = code.to_be_bytes();
+            Ok(Color::Rgb(red, green, blue))
+        }
+        _ => Err(DocumentError::InvalidColor(code)),
+    }
+}
+
+fn component(node: MountedComponent) -> Value {
+    json!({ "key": node.id.key, "generation": node.id.generation,
+            "kind": node.kind.as_str(), "parent": node.parent })
+}
+
+fn geometry(entry: &Geometry) -> Value {
+    fn rect(rect: Rect) -> [i64; 4] {
+        [
+            rect.x.into(),
+            rect.y.into(),
+            rect.width.into(),
+            rect.height.into(),
+        ]
+    }
+    json!({ "key": entry.key, "bounds": rect(entry.bounds), "clip": rect(entry.clip) })
+}
+
+fn event(value: Event) -> Value {
+    match value {
+        Event::Idle => json!({ "kind": "idle" }),
+        Event::Updated => json!({ "kind": "updated" }),
+        Event::Resized(size) => {
+            json!({ "kind": "resized", "columns": size.columns, "rows": size.rows })
+        }
+        Event::Action(action) => json!({ "kind": "action", "action": action }),
+        Event::Targeted(key) => json!({ "kind": "targeted", "key": key }),
+        Event::Quit => json!({ "kind": "quit" }),
+    }
+}
+
+fn runtime_event(event: RuntimeEvent) -> Value {
+    match event {
+        RuntimeEvent::Timer { id, owner, action } => json!({
+            "kind": "timer", "ticket": id, "owner": owner.key,
+            "generation": owner.generation, "action": action
+        }),
+        RuntimeEvent::Worker { id, owner, result } => {
+            let outcome = match result {
+                WorkResult::Completed(value) => json!({ "kind": "completed", "value": value }),
+                WorkResult::Failed(message) => json!({ "kind": "failed", "message": message }),
+                WorkResult::Cancelled => json!({ "kind": "cancelled" }),
+            };
+            json!({ "kind": "worker", "ticket": id, "owner": owner.key,
+                    "generation": owner.generation, "outcome": outcome })
+        }
+    }
+}

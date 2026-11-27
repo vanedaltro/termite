@@ -5,7 +5,7 @@ use std::{
     cell::RefCell,
     collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind},
-    ptr,
+    ptr, slice, str,
     sync::{
         LazyLock, Mutex, MutexGuard,
         atomic::{AtomicU64, Ordering},
@@ -42,6 +42,7 @@ thread_local! {
 struct Entry {
     session: Session,
     snapshot: Vec<u8>,
+    runtime_reply: Vec<u8>,
     close_only: bool,
 }
 
@@ -109,7 +110,56 @@ fn map_error(error: Error) -> Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    1 << 16
+    (1 << 16) | 1
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn termite_capabilities() -> u64 {
+    1
+}
+
+/// # Safety
+/// The input must be readable for `length` bytes and remain immutable for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_runtime(
+    handle: Handle,
+    input: *const u8,
+    length: usize,
+) -> Status {
+    boundary(|| {
+        with_entry(handle, |entry| {
+            entry.runtime_reply.clear();
+            if input.is_null() || length == 0 || length > 1_048_576 {
+                return Err(INVALID_ARGUMENT);
+            }
+            let request = str::from_utf8(unsafe { slice::from_raw_parts(input, length) })
+                .map_err(|_| INVALID_UTF8)?;
+            let reply = termite::document::execute(&mut entry.session, request).map_err(
+                |error| match error {
+                    termite::document::DocumentError::Runtime(error) => map_error(error),
+                    _ => INVALID_ARGUMENT,
+                },
+            )?;
+            entry.runtime_reply = reply.to_string().into_bytes();
+            Ok(())
+        })
+    })
+}
+
+/// # Safety
+/// Same output pointer and size-query contract as termite_snapshot.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_runtime_reply(
+    handle: Handle,
+    output: *mut u8,
+    capacity: usize,
+    required: *mut usize,
+) -> Status {
+    boundary(|| {
+        with_entry(handle, |entry| unsafe {
+            copy_output(&entry.runtime_reply, output, capacity, required)
+        })
+    })
 }
 
 /// # Safety
@@ -145,6 +195,7 @@ pub unsafe extern "C" fn termite_open(
                 Entry {
                     session,
                     snapshot: Vec::new(),
+                    runtime_reply: Vec::new(),
                     close_only: false,
                 },
             );
@@ -242,27 +293,34 @@ pub unsafe extern "C" fn termite_snapshot(
     required: *mut usize,
 ) -> Status {
     boundary(|| {
-        with_entry(handle, |entry| {
-            if required.is_null() {
-                return Err(INVALID_ARGUMENT);
-            }
-            unsafe { required.write(entry.snapshot.len()) };
-            if output.is_null() {
-                return if capacity == 0 {
-                    Ok(())
-                } else {
-                    Err(INVALID_ARGUMENT)
-                };
-            }
-            if capacity < entry.snapshot.len() {
-                return Err(BUFFER_TOO_SMALL);
-            }
-            unsafe {
-                ptr::copy_nonoverlapping(entry.snapshot.as_ptr(), output, entry.snapshot.len())
-            };
-            Ok(())
+        with_entry(handle, |entry| unsafe {
+            copy_output(&entry.snapshot, output, capacity, required)
         })
     })
+}
+
+unsafe fn copy_output(
+    bytes: &[u8],
+    output: *mut u8,
+    capacity: usize,
+    required: *mut usize,
+) -> Fallible<()> {
+    if required.is_null() {
+        return Err(INVALID_ARGUMENT);
+    }
+    unsafe { required.write(bytes.len()) };
+    if output.is_null() {
+        return if capacity == 0 {
+            Ok(())
+        } else {
+            Err(INVALID_ARGUMENT)
+        };
+    }
+    if capacity < bytes.len() {
+        return Err(BUFFER_TOO_SMALL);
+    }
+    unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), output, bytes.len()) };
+    Ok(())
 }
 
 #[cfg(test)]

@@ -23,6 +23,7 @@ class Input(IntEnum):
     ESCAPE = 4
     INTERRUPT = 5
     RESIZE = 6
+    POINTER = 7
 
 
 class EventKind(IntEnum):
@@ -31,6 +32,7 @@ class EventKind(IntEnum):
     RESIZED = 2
     ACTION = 3
     QUIT = 4
+    TARGETED = 5
 
 
 @dataclass(frozen=True)
@@ -103,6 +105,14 @@ def _load():
         fn.restype, fn.argtypes = result, args
     if lib.termite_abi_version() >> 16 != 1:
         raise RuntimeError("Termite ABI major version must be 1")
+    if lib.termite_abi_version() & 0xFFFF >= 1:
+        lib.termite_capabilities.argtypes = []
+        lib.termite_capabilities.restype = ct.c_uint64
+        lib.termite_runtime.argtypes = [ct.c_uint64, ct.c_char_p, ct.c_size_t]
+        lib.termite_runtime.restype = ct.c_int32
+        lib.termite_runtime_reply.argtypes = [
+            ct.c_uint64, ct.c_void_p, ct.c_size_t, ct.POINTER(ct.c_size_t)]
+        lib.termite_runtime_reply.restype = ct.c_int32
     return lib
 
 
@@ -172,3 +182,15 @@ class Session:
         data = (ct.c_uint8 * length.value)()
         _check(self._lib.termite_snapshot(self._handle, data, length, ct.byref(length)))
         return bytes(data)
+
+    def runtime(self, request: str) -> str:
+        """Execute one dashboard document and return its JSON reply."""
+        if not hasattr(self._lib, "termite_capabilities") or not self._lib.termite_capabilities() & 1:
+            raise RuntimeError("Termite library lacks dashboard document support")
+        data = request.encode("utf-8")
+        _check(self._lib.termite_runtime(self._handle, data, len(data)))
+        length = ct.c_size_t()
+        _check(self._lib.termite_runtime_reply(self._handle, None, 0, ct.byref(length)))
+        reply = (ct.c_uint8 * length.value)()
+        _check(self._lib.termite_runtime_reply(self._handle, reply, length, ct.byref(length)))
+        return bytes(reply).decode("utf-8")

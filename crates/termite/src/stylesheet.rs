@@ -261,6 +261,34 @@ impl Selector {
     }
 }
 
+pub(crate) fn query(
+    root: &Node,
+    expression: &str,
+    focus: Option<Key>,
+) -> Result<Vec<Key>, StyleError> {
+    let selector = parse_selector(expression.trim()).ok_or(StyleError {
+        offset: 0,
+        message: "invalid selector",
+    })?;
+    let mut keys = Vec::new();
+    fn visit<'node>(
+        node: &'node Node,
+        selector: &Selector,
+        focus: Option<Key>,
+        path: &mut Vec<&'node Node>,
+        keys: &mut Vec<Key>,
+    ) {
+        path.push(node);
+        if selector.matches(path, focus) {
+            keys.push(node.key);
+        }
+        node.visit_children(|child| visit(child, selector, focus, path, keys));
+        path.pop();
+    }
+    visit(root, &selector, focus, &mut Vec::new(), &mut keys);
+    Ok(keys)
+}
+
 fn parse_selector(text: &str) -> Option<Selector> {
     let mut cursor = text;
     let mut specificity = (0, 0, 0);

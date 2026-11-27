@@ -153,9 +153,7 @@ impl Scheduler {
         work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
         self.collect_workers();
-        if self.running.len() >= MAX_WORKERS {
-            return Err(Error::WorkerLimit);
-        }
+        self.check_worker_capacity()?;
 
         let id = self.allocate_id()?;
         let cancellation = Cancellation(Arc::new(AtomicBool::new(false)));
@@ -172,6 +170,54 @@ impl Scheduler {
                 let _ = submit.send(Completion { id, result });
             })?;
 
+        self.running.insert(id);
+        self.track_worker(id, owner, group, cancellation);
+        Ok(id)
+    }
+
+    pub(crate) fn begin_host_worker(
+        &mut self,
+        owner: ComponentId,
+        group: Option<u64>,
+    ) -> Result<TaskId, Error> {
+        self.collect_workers();
+        self.check_worker_capacity()?;
+        let id = self.allocate_id()?;
+        self.track_worker(
+            id,
+            owner,
+            group,
+            Cancellation(Arc::new(AtomicBool::new(false))),
+        );
+        Ok(id)
+    }
+
+    pub(crate) fn finish_host_worker(&mut self, id: TaskId, result: WorkResult) -> bool {
+        if self.running.contains(&id) {
+            return false;
+        }
+        self.publish(id, result)
+    }
+
+    fn check_worker_capacity(&self) -> Result<(), Error> {
+        let host = self
+            .workers
+            .keys()
+            .filter(|id| !self.running.contains(id))
+            .count();
+        if self.running.len() + host >= MAX_WORKERS {
+            return Err(Error::WorkerLimit);
+        }
+        Ok(())
+    }
+
+    fn track_worker(
+        &mut self,
+        id: TaskId,
+        owner: ComponentId,
+        group: Option<u64>,
+        cancellation: Cancellation,
+    ) {
         if group.is_some() {
             let previous = self.workers.iter().find_map(|(&id, worker)| {
                 (worker.owner == owner && worker.group == group).then_some(id)
@@ -180,7 +226,6 @@ impl Scheduler {
                 self.cancel(id);
             }
         }
-        self.running.insert(id);
         self.workers.insert(
             id,
             Worker {
@@ -189,7 +234,6 @@ impl Scheduler {
                 cancellation,
             },
         );
-        Ok(id)
     }
 
     pub(crate) fn cancel(&mut self, id: TaskId) -> bool {
@@ -229,16 +273,25 @@ impl Scheduler {
     }
 
     fn collect_workers(&mut self) {
-        for completion in self.output.try_iter().take(MAX_WORKERS) {
+        for _ in 0..MAX_WORKERS {
+            let Ok(completion) = self.output.try_recv() else {
+                break;
+            };
             self.running.remove(&completion.id);
-            if let Some(worker) = self.workers.remove(&completion.id) {
-                self.ready.push_back(RuntimeEvent::Worker {
-                    id: completion.id,
-                    owner: worker.owner,
-                    result: completion.result,
-                });
-            }
+            self.publish(completion.id, completion.result);
         }
+    }
+
+    fn publish(&mut self, id: TaskId, result: WorkResult) -> bool {
+        let Some(worker) = self.workers.remove(&id) else {
+            return false;
+        };
+        self.ready.push_back(RuntimeEvent::Worker {
+            id,
+            owner: worker.owner,
+            result,
+        });
+        true
     }
 
     pub(crate) fn poll(&mut self) -> Option<RuntimeEvent> {

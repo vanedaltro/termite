@@ -8,6 +8,20 @@ The dashboard SHALL preserve compatible keyed panel state and expose lifecycle e
 - WHEN the panel is replaced with a different component type and the button is retained
 - THEN the original panel SHALL unmount, the replacement SHALL mount, and the button SHALL retain focus
 
+### Requirement: Atomic reactive invalidation
+Termite SHALL apply a batch of keyed text, style, and scroll changes atomically and report affected keys and the required invalidation. Paint-only changes SHALL reuse existing geometry.
+
+#### Scenario: Update an activity label
+- GIVEN a mounted label in a measured dashboard
+- WHEN its text changes without altering its assigned dimensions
+- THEN the frame SHALL show the new text with the same geometry and component identity
+- AND the change report SHALL identify the label and paint invalidation
+
+#### Scenario: One update in a batch is invalid
+- GIVEN a valid text change and an unsupported scroll change on the same label
+- WHEN the changes are submitted together
+- THEN the runtime SHALL reject the batch and preserve the original frame and component state
+
 ### Requirement: Owner-scoped background updates
 The dashboard SHALL apply timer and worker updates on the session owner and expose completion, failure, and cancellation as semantic events.
 

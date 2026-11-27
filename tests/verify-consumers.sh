@@ -22,9 +22,10 @@ case "$(uname -s)" in
 esac
 
 cd "$root"
-CARGO_TARGET_DIR="$root/target" cargo build --locked -p termite-tui --example counter
+CARGO_TARGET_DIR="$root/target" cargo build --locked -p termite-tui --example counter --example dashboard_replay
 CARGO_TARGET_DIR="$root/target" cargo build --locked -p termite-tui-ffi
 cp target/debug/examples/counter "$stage/rust-counter"
+cp target/debug/examples/dashboard_replay "$stage/rust-dashboard"
 probe="$(CARGO_TARGET_DIR="$root/target" cargo test --locked -p termite-tui --lib \
     --no-run --message-format=json | "$python_cmd" -c '
 import json, sys
@@ -38,13 +39,17 @@ cp "target/debug/$library" "$stage"
 cp crates/termite-ffi/include/termite.h bindings/cpp/termite.hpp "$stage"
 cp -R bindings/python/termite_tui "$stage"
 cp "$stage/$library" "$stage/termite_tui"
-cp examples/python/counter.py examples/lua/counter.lua "$stage"
+cp examples/python/{counter,dashboard}.py examples/lua/{counter,dashboard}.lua "$stage"
 cp -R bindings/go "$stage/go-src"
 
 "$cc_cmd" -std=c11 -Wall -Wextra -Werror -I "$stage" examples/c/counter.c \
     -L "$stage" -ltermite_ffi "-Wl,-rpath,$stage" -o "$stage/c-counter"
 "$cxx_cmd" -std=c++20 -Wall -Wextra -Werror -I "$stage" examples/cpp/counter.cpp \
     -L "$stage" -ltermite_ffi "-Wl,-rpath,$stage" -o "$stage/cpp-counter"
+"$cc_cmd" -std=c11 -Wall -Wextra -Werror -I "$stage" examples/c/dashboard.c \
+    -L "$stage" -ltermite_ffi "-Wl,-rpath,$stage" -o "$stage/c-dashboard"
+"$cxx_cmd" -std=c++20 -Wall -Wextra -Werror -I "$stage" examples/cpp/dashboard.cpp \
+    -L "$stage" -ltermite_ffi "-Wl,-rpath,$stage" -o "$stage/cpp-dashboard"
 # pkg-config emits a sequence of compiler arguments.
 "$cc_cmd" -std=c11 -Wall -Wextra -Werror -shared -fPIC -I "$stage" \
     $(pkg-config --cflags "$lua_pkg") bindings/lua/termite.c \
@@ -52,8 +57,11 @@ cp -R bindings/go "$stage/go-src"
     "-Wl,-rpath,$stage" -o "$stage/termite.so"
 (
     cd "$stage/go-src"
-    CGO_ENABLED=1 CGO_CFLAGS="-I$stage" CGO_LDFLAGS="-L$stage -Wl,-rpath,$stage" \
-        "$go_cmd" build -o "$stage/go-counter" ./examples/counter
+    export CGO_ENABLED=1 CGO_CFLAGS="-I$stage" CGO_LDFLAGS="-L$stage -Wl,-rpath,$stage"
+    "$go_cmd" build -o "$stage/go-counter" ./examples/counter
+    "$go_cmd" build -o "$stage/go-dashboard" ./examples/dashboard
 )
 env -u TERMITE_LIBRARY PYTHONPATH="$stage" LUA_CPATH="$stage/?.so" TERM=xterm-256color \
     "$python_cmd" "$root/tests/verify_foundation.py" "$stage" "$lua_cmd"
+env -u TERMITE_LIBRARY PYTHONPATH="$stage" LUA_CPATH="$stage/?.so" TERM=xterm-256color \
+    "$python_cmd" "$root/tests/verify_dashboard.py" "$stage" "$lua_cmd"

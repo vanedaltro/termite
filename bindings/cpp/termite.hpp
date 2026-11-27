@@ -6,6 +6,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -67,6 +68,19 @@ public:
         std::vector<uint8_t> bytes(size);
         check(termite_snapshot(handle_, bytes.data(), bytes.size(), &size));
         return bytes;
+    }
+
+    std::string runtime(std::string_view request) {
+        if ((termite_capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
+            throw Error(TERMITE_INVALID_ARGUMENT);
+        check(termite_runtime(handle_,
+                              reinterpret_cast<const uint8_t *>(request.data()), request.size()));
+        size_t size = 0;
+        check(termite_runtime_reply(handle_, nullptr, 0, &size));
+        std::string result(size, '\0');
+        check(termite_runtime_reply(handle_, reinterpret_cast<uint8_t *>(result.data()),
+                                    result.size(), &size));
+        return result;
     }
 
 private:

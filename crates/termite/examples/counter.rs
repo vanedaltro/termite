@@ -40,6 +40,7 @@ fn print_event(event: Event) {
         Event::Resized(_) => (2, 0),
         Event::Action(action) => (3, action),
         Event::Quit => (4, 0),
+        Event::Targeted(key) => (5, key),
     };
     println!("event {kind} {action}");
 }

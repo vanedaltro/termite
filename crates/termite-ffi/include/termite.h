@@ -37,7 +37,8 @@ enum {
     TERMITE_ENTER = 3,
     TERMITE_ESCAPE = 4,
     TERMITE_INTERRUPT = 5,
-    TERMITE_RESIZE = 6
+    TERMITE_RESIZE = 6,
+    TERMITE_POINTER = 7
 };
 
 enum {
@@ -45,7 +46,8 @@ enum {
     TERMITE_UPDATED = 1,
     TERMITE_RESIZED = 2,
     TERMITE_ACTION = 3,
-    TERMITE_QUIT = 4
+    TERMITE_QUIT = 4,
+    TERMITE_TARGETED = 5
 };
 
 /* Color codes: 0 default, 1 white, 2 cyan, 0x100 | index, 0x01RRGGBB. */
@@ -66,8 +68,19 @@ typedef struct {
     uint16_t columns, rows;
 } TermiteEvent;
 
+#define TERMITE_CAP_DASHBOARD_DOCUMENT UINT64_C(1)
+
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);
+
+/* ABI 1.1. Discovery and batched dashboard document operations. A request
+ * accepts 1 to 1,048,576 immutable UTF-8 bytes. The reply uses snapshot's
+ * size-query contract and remains valid until the next runtime request or
+ * close. A failed request clears the reply. See docs/dashboard-protocol.md. */
+uint64_t termite_capabilities(void);
+TermiteStatus termite_runtime(TermiteHandle handle, const uint8_t *input, size_t length);
+TermiteStatus termite_runtime_reply(TermiteHandle handle, uint8_t *output,
+                                    size_t capacity, size_t *required);
 
 /* 0 = live terminal, 1 = headless. Dimensions are used only in headless mode.
  * The output points to one writable handle. Each session belongs to its opening

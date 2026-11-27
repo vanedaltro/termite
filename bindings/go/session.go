@@ -25,6 +25,7 @@ const (
 	BackTab   = C.TERMITE_BACK_TAB
 	Enter     = C.TERMITE_ENTER
 	Resize    = C.TERMITE_RESIZE
+	Pointer   = C.TERMITE_POINTER
 	Escape    = C.TERMITE_ESCAPE
 	Interrupt = C.TERMITE_INTERRUPT
 	Idle      = C.TERMITE_IDLE
@@ -32,6 +33,7 @@ const (
 	Resized   = C.TERMITE_RESIZED
 	Action    = C.TERMITE_ACTION
 	Quit      = C.TERMITE_QUIT
+	Targeted  = C.TERMITE_TARGETED
 )
 
 type Style struct {
@@ -206,4 +208,30 @@ func (session *Session) Snapshot() ([]byte, error) {
 		return check(C.termite_snapshot(handle, (*C.uint8_t)(&bytes[0]), size, &size))
 	})
 	return bytes, err
+}
+
+// Runtime executes a dashboard document and returns its JSON reply.
+func (session *Session) Runtime(request []byte) ([]byte, error) {
+	if len(request) == 0 {
+		return nil, Error(C.TERMITE_INVALID_ARGUMENT)
+	}
+	var reply []byte
+	err := session.call(func(handle C.TermiteHandle) error {
+		if C.termite_capabilities()&C.TERMITE_CAP_DASHBOARD_DOCUMENT == 0 {
+			return Error(C.TERMITE_INVALID_ARGUMENT)
+		}
+		if err := check(C.termite_runtime(handle, (*C.uint8_t)(&request[0]), C.size_t(len(request)))); err != nil {
+			return err
+		}
+		var size C.size_t
+		if err := check(C.termite_runtime_reply(handle, nil, 0, &size)); err != nil {
+			return err
+		}
+		if size == 0 {
+			return nil
+		}
+		reply = make([]byte, int(size))
+		return check(C.termite_runtime_reply(handle, (*C.uint8_t)(&reply[0]), size, &size))
+	})
+	return reply, err
 }

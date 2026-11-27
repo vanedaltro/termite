@@ -1,4 +1,4 @@
-name: Foundation conformance
+name: Consumer conformance
 
 on:
   push:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  foundation:
+  consumers:
     strategy:
       fail-fast: false
       matrix:
@@ -37,7 +37,7 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: cargo test --workspace --all-targets --locked
-      - name: Verify staged consumers and terminal lifecycle
+      - name: Verify staged counter, dashboard, and terminal lifecycle
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
-        run: tests/verify-foundation.sh
+        run: tests/verify-consumers.sh

@@ -50,6 +50,8 @@ pub enum ViewError {
     TooDeep,
     TooManyMounts,
     InvalidGrid,
+    UnknownComponent(Key),
+    UnsupportedProperty(Key),
 }
 
 impl fmt::Display for ViewError {
@@ -57,6 +59,10 @@ impl fmt::Display for ViewError {
         match self {
             Self::DuplicateKey(key) => write!(f, "duplicate node key {key}"),
             Self::TooDeep => f.write_str("view exceeds the supported nesting depth"),
+            Self::UnknownComponent(key) => write!(f, "component {key} is not mounted"),
+            Self::UnsupportedProperty(key) => {
+                write!(f, "component {key} does not support this property")
+            }
             Self::InvalidGrid => f.write_str("grid children must fit defined rows and columns"),
             Self::TooManyMounts => f.write_str("component generation identifiers exhausted"),
         }
@@ -244,6 +250,49 @@ impl Node {
             buttons,
             components,
         })
+    }
+
+    pub(crate) fn visit_children<'a>(&'a self, mut visit: impl FnMut(&'a Node)) {
+        match &self.kind {
+            Kind::Row(children) | Kind::Column(children) => children.iter().for_each(visit),
+            Kind::Grid(grid) => grid.children.iter().for_each(|item| visit(&item.node)),
+            Kind::Dock { docks, content } => {
+                docks.iter().for_each(|dock| visit(&dock.node));
+                visit(content);
+            }
+            Kind::Layers { base, overlays } => {
+                visit(base);
+                overlays.iter().for_each(|layer| visit(&layer.node));
+            }
+            Kind::Scroll { content, .. } => visit(content),
+            _ => {}
+        }
+    }
+
+    pub(crate) fn find_mut(&mut self, key: Key) -> Option<&mut Node> {
+        if self.key == key {
+            return Some(self);
+        }
+        match &mut self.kind {
+            Kind::Row(children) | Kind::Column(children) => {
+                children.iter_mut().find_map(|node| node.find_mut(key))
+            }
+            Kind::Grid(grid) => grid
+                .children
+                .iter_mut()
+                .find_map(|item| item.node.find_mut(key)),
+            Kind::Dock { docks, content } => docks
+                .iter_mut()
+                .find_map(|dock| dock.node.find_mut(key))
+                .or_else(|| content.find_mut(key)),
+            Kind::Layers { base, overlays } => base.find_mut(key).or_else(|| {
+                overlays
+                    .iter_mut()
+                    .find_map(|layer| layer.node.find_mut(key))
+            }),
+            Kind::Scroll { content, .. } => content.find_mut(key),
+            _ => None,
+        }
     }
 
     pub(crate) fn component_kind(&self) -> ComponentKind {

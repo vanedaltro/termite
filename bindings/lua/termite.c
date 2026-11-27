@@ -126,11 +126,27 @@ static int snapshot(lua_State *lua) {
     return 1;
 }
 
+static int runtime_document(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
+    size_t length;
+    const char *input = luaL_checklstring(lua, 2, &length);
+    if ((termite_capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
+        return luaL_error(lua, "Termite library lacks dashboard document support");
+    check(lua, termite_runtime(handle, (const uint8_t *)input, length));
+    check(lua, termite_runtime_reply(handle, NULL, 0, &length));
+    luaL_Buffer buffer;
+    char *reply = luaL_buffinitsize(lua, &buffer, length);
+    check(lua, termite_runtime_reply(handle, (uint8_t *)reply, length, &length));
+    luaL_pushresultsize(&buffer, length);
+    return 1;
+}
+
 int luaopen_termite(lua_State *lua) {
     if (termite_abi_version() >> 16 != 1) return luaL_error(lua, "Termite ABI major version must be 1");
     const luaL_Reg methods[] = {
         {"close", close_session}, {"submit", submit}, {"inject", inject},
-        {"poll", poll}, {"draw", draw}, {"snapshot", snapshot}, {NULL, NULL},
+        {"poll", poll}, {"draw", draw}, {"snapshot", snapshot},
+        {"runtime", runtime_document}, {NULL, NULL},
     };
     luaL_newmetatable(lua, SESSION);
     lua_pushcfunction(lua, collect_session);

@@ -1,6 +1,8 @@
 //! A caller-driven terminal UI with a native Rust component API.
 mod component;
+pub mod document;
 mod layout;
+mod reactive;
 mod render;
 mod scheduler;
 mod stylesheet;
@@ -12,6 +14,7 @@ use std::{collections::VecDeque, error::Error as StdError, fmt, io, time::Durati
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Rect, Track};
+pub use reactive::{Changes, Invalidation, Property, Update};
 pub use render::{Cell, Color, Frame, Style, Theme};
 use scheduler::Scheduler;
 pub use scheduler::{Cancellation, RuntimeEvent, TaskId, WorkResult};
@@ -96,6 +99,7 @@ pub enum Input {
     Escape,
     Interrupt,
     Resize(Size),
+    Pointer { column: u16, row: u16 },
     Other,
 }
 
@@ -105,6 +109,7 @@ pub enum Event {
     Updated,
     Resized(Size),
     Action(ActionId),
+    Targeted(Key),
     Quit,
 }
 
@@ -114,6 +119,8 @@ pub struct Session {
     theme: Theme,
     styles: Styles,
     root: Option<Node>,
+    frame: Option<Frame>,
+    dirty: Invalidation,
     components: Components,
     scheduler: Scheduler,
     buttons: Vec<(Key, ActionId)>,
@@ -151,6 +158,8 @@ impl Session {
             scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
             mode,
             root: None,
+            frame: None,
+            dirty: Invalidation::Layout,
             components: Components::default(),
             buttons: Vec::new(),
             focus: None,
@@ -185,6 +194,7 @@ impl Session {
             .or_else(|| (!buttons.is_empty()).then_some(0));
         self.buttons = buttons;
         self.root = Some(root);
+        self.invalidate(Invalidation::Layout);
         Ok(changes)
     }
 
@@ -195,6 +205,45 @@ impl Session {
 
     pub fn component(&self, key: Key) -> Option<MountedComponent> {
         self.components.get(key)
+    }
+
+    /// Select mounted components by stylesheet selector, in traversal order.
+    pub fn query(&self, selector: &str) -> Result<Vec<Key>, Error> {
+        self.ensure_open()?;
+        self.root.as_ref().map_or_else(
+            || Ok(Vec::new()),
+            |root| {
+                stylesheet::query(root, selector, self.focused_key()).map_err(Error::InvalidStyle)
+            },
+        )
+    }
+
+    /// Atomically apply changes and report the affected keys once in submission order.
+    pub fn update(&mut self, updates: &[Update]) -> Result<Changes, Error> {
+        self.ensure_open()?;
+        if updates.is_empty() {
+            return Ok(Changes::default());
+        }
+        let mut root = self
+            .root
+            .clone()
+            .ok_or(Error::InvalidView(ViewError::UnknownComponent(
+                updates[0].key,
+            )))?;
+        let mut changes = Changes::default();
+        let mut seen = std::collections::HashSet::new();
+        for update in updates {
+            let invalidation = root.apply_update(update).map_err(Error::InvalidView)?;
+            changes.invalidation = changes.invalidation.max(invalidation);
+            if invalidation != Invalidation::None && seen.insert(update.key) {
+                changes.keys.push(update.key);
+            }
+        }
+        if changes.invalidation != Invalidation::None {
+            self.root = Some(root);
+            self.invalidate(changes.invalidation);
+        }
+        Ok(changes)
     }
 
     /// Advance the virtual time of a headless session.
@@ -227,6 +276,18 @@ impl Session {
         self.scheduler.worker(owner, group, work)
     }
 
+    /// Register work performed by the host and return its generation-scoped ticket.
+    pub fn begin_host_worker(&mut self, owner: Key, group: Option<u64>) -> Result<TaskId, Error> {
+        let owner = self.task_owner(owner)?;
+        self.scheduler.begin_host_worker(owner, group)
+    }
+
+    /// Publish a host worker result on the owner thread. Stale tickets return false.
+    pub fn finish_host_worker(&mut self, id: TaskId, result: WorkResult) -> Result<bool, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.finish_host_worker(id, result))
+    }
+
     pub fn cancel_task(&mut self, id: TaskId) -> Result<bool, Error> {
         self.ensure_open()?;
         Ok(self.scheduler.cancel(id))
@@ -247,24 +308,29 @@ impl Session {
 
     pub fn set_stylesheet(&mut self, css: &str) -> Result<(), Error> {
         self.ensure_open()?;
-        self.styles.replace(css).map_err(Error::InvalidStyle)
+        self.styles.replace(css).map_err(Error::InvalidStyle)?;
+        self.invalidate(Invalidation::Paint);
+        Ok(())
     }
 
     pub fn set_theme(&mut self, theme: Theme) -> Result<(), Error> {
         self.ensure_open()?;
         self.theme = theme;
+        self.invalidate(Invalidation::Paint);
         Ok(())
     }
 
     pub fn set_color_token(&mut self, name: impl Into<String>, color: Color) -> Result<(), Error> {
         self.ensure_open()?;
         self.styles.tokens.insert(name.into(), color);
+        self.invalidate(Invalidation::Paint);
         Ok(())
     }
 
     pub fn set_color_depth(&mut self, depth: ColorDepth) -> Result<(), Error> {
         self.ensure_open()?;
         self.styles.depth = depth;
+        self.invalidate(Invalidation::Paint);
         Ok(())
     }
 
@@ -296,10 +362,12 @@ impl Session {
         match input {
             None => Ok(Event::Idle),
             Some(Input::Tab) => {
+                self.invalidate(Invalidation::Paint);
                 self.focus = self.focus.map(|index| (index + 1) % self.buttons.len());
                 Ok(Event::Updated)
             }
             Some(Input::BackTab) => {
+                self.invalidate(Invalidation::Paint);
                 self.focus = self
                     .focus
                     .map(|index| index.checked_sub(1).unwrap_or(self.buttons.len() - 1));
@@ -312,30 +380,57 @@ impl Session {
             Some(Input::Resize(size)) => {
                 size.cell_count()?;
                 self.size = size;
+                self.invalidate(Invalidation::Layout);
                 Ok(Event::Resized(size))
             }
+            Some(Input::Pointer { column, row }) => self
+                .refresh_frame()?
+                .hit_test(column, row)
+                .map_or(Ok(Event::Updated), |key| Ok(Event::Targeted(key))),
             Some(Input::Other) => Ok(Event::Updated),
         }
     }
 
+    fn invalidate(&mut self, kind: Invalidation) {
+        self.dirty = self.dirty.max(kind);
+    }
+
+    fn refresh_frame(&mut self) -> Result<&Frame, Error> {
+        self.frame = match (self.dirty, self.frame.take()) {
+            (Invalidation::None, Some(frame)) => Some(frame),
+            (Invalidation::Paint, Some(frame)) => Some(render::repaint(
+                &frame,
+                self.theme,
+                &self.styles,
+                self.root.as_ref(),
+                self.focused_key(),
+            )),
+            _ => Some(render::draw(
+                self.size,
+                self.theme,
+                &self.styles,
+                self.root.as_ref(),
+                self.focused_key(),
+            )?),
+        };
+        self.dirty = Invalidation::None;
+        Ok(self.frame.as_ref().expect("frame refreshed"))
+    }
+
     pub fn draw(&mut self) -> Result<Frame, Error> {
         self.ensure_open()?;
-        let frame = render::draw(
-            self.size,
-            self.theme,
-            &self.styles,
-            self.root.as_ref(),
-            self.focused_key(),
-        )?;
+        self.refresh_frame()?;
+        let frame = self.frame.as_ref().expect("frame refreshed");
         if let Mode::Live(terminal) = &mut self.mode {
-            terminal.draw(&frame)?;
+            terminal.draw(frame)?;
         }
-        Ok(frame)
+        Ok(frame.clone())
     }
 
     pub fn close(&mut self) -> Result<(), Error> {
         self.input.clear();
         self.root = None;
+        self.frame = None;
         self.components.clear();
         self.scheduler.close();
         self.focus = None;
