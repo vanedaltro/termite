@@ -1,0 +1,31 @@
+## 1. Review the coverage contract
+
+- [ ] 1.1 Review the pinned feature inventory, architecture and scenarios. Confirm the supported platform and runtime profiles.
+- [ ] 1.2 Accept and implement the foundation change before exposing dependent features.
+- [ ] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures.
+
+## 2. Extend the runtime and compositor
+
+- [ ] 2.1 Implement component lifecycle, queries, actions, reactive updates, timers and worker cancellation.
+- [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior.
+- [ ] 2.3 Implement style resolution, themes, decorations and deterministic motion. Verify a responsive themed dashboard.
+- [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
+
+## 3. Build the application and widget catalog
+
+- [ ] 3.1 Implement normalized input, shortcut priorities, screen navigation, overlay focus and command discovery.
+- [ ] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
+- [ ] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
+- [ ] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
+
+## 4. Deliver transports and tooling
+
+- [ ] 4.1 Implement full, fixed and inline terminal viewports, scrollback and backend capability negotiation. Test declared platform profiles in pseudoterminals.
+- [ ] 4.2 Specify and implement the browser transport and native Rust alloc-only rendering profiles. Verify clean builds and transport equivalence within each profile.
+- [ ] 4.3 Implement deterministic replay, snapshot export, inspection, live stylesheet reload and language-specific authoring helpers.
+
+## 5. Verify the parity claim
+
+- [ ] 5.1 Expose each shared feature through public Rust, C, C++, Python, Go and Lua entry points.
+- [ ] 5.2 Compare actions, state and styled cells for each applicable catalog entry using installed consumer artifacts. Record terminal and language profile results.
+- [ ] 5.3 Validate the OpenSpec artifacts, publish the support matrix and archive the change only after the applicable acceptance checks pass.

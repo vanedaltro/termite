@@ -1,0 +1,41 @@
+## ADDED Requirements
+
+### Requirement: Component lifecycle and queries
+Applications SHALL mount and unmount keyed nodes, observe lifecycle transitions, and query mounted nodes by type, ID, class, or selector in stable tree order.
+
+#### Scenario: Component lifecycle and queries conformance
+- GIVEN a parent containing two matching keyed children is mounted
+- WHEN an update removes one child
+- THEN the removed child emits one unmount event and the same query returns only the surviving child
+
+### Requirement: Message routing and actions
+The runtime SHALL route typed events to the active target, bubble propagating events through ancestors, and expose named actions with scoped dispatch, explicit propagation control, and typed payloads.
+
+#### Scenario: Message routing and actions conformance
+- GIVEN a child consumes a bubbling event and a parent also binds that event
+- WHEN the event is dispatched to the child
+- THEN the parent action is suppressed for that event
+
+### Requirement: Reactive updates
+The runtime SHALL support validation, derived values, change notifications, and explicit invalidation of rendering, layout, and composition after state changes. It SHALL coalesce updates before a frame without dropping distinct action events.
+
+#### Scenario: Reactive updates conformance
+- GIVEN a changed value affects only color and a derived label
+- WHEN the update is processed before the next frame
+- THEN the rendered label and color reflect the new value and unaffected geometry is preserved
+
+### Requirement: Workers and timers
+Applications SHALL schedule one-shot and repeating timers and background work, receive completion, cancellation, or failure, replace exclusive work within a group, and safely post messages to the owner thread. Unmount SHALL cancel owner-scoped work.
+
+#### Scenario: Workers and timers conformance
+- GIVEN two exclusive jobs share a mounted owner and group
+- WHEN the second job supersedes the first and the owner unmounts
+- THEN neither cancelled job can mutate the released UI and completion status is observable
+
+### Requirement: Application helpers
+Applications SHALL configure title and subtitle, start and stop a session, manage window focus and suspend/resume, and display background output without corrupting the active interface.
+
+#### Scenario: Application helpers conformance
+- GIVEN an application emits a log message while the alternate screen is active
+- WHEN the host resumes the next frame
+- THEN the message is routed to the configured output and the active screen remains intact

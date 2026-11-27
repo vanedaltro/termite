@@ -18,7 +18,7 @@ Termite is a Rust library for building rich terminal applications. Developers ca
 4. Expand content and widgets. Deliver a gallery and workspace covering rich text, Markdown, logs, forms, trees, tables, and editing.
 5. Add motion and the authoring workflow. Prove animation with a controlled clock and demonstrate stylesheet reload and inspection. Timing, invalidation, and layering requirements can inform earlier changes.
 
-The sequence is provisional. Each follow-on capability needs an OpenSpec change with its own requirements, scenarios, and implementation tasks.
+The [upstream parity change](changes/specify-upstream-feature-parity/proposal.md) defines the follow-on requirements and scenarios. Its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) is the coverage reference for Textual and Ratatui. Use focused implementation changes to deliver the requirements in stages.
 
 ## Acceptance across capabilities
 

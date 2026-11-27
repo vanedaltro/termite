@@ -1,0 +1,33 @@
+## ADDED Requirements
+
+### Requirement: Cell geometry and nested layouts
+Termite SHALL expose integer positions, sizes, rectangles, margins, intersections and offsets, and compose horizontal, vertical, grid, and streaming layouts with box sizing, alignment, fixed, fractional, percentage, ratio, intrinsic, min/max and weighted-fill sizing, gap and flex distribution.
+
+#### Scenario: Cell geometry and nested layouts conformance
+- GIVEN two nested containers receive a viewport with an odd number of free cells
+- WHEN the same view is laid out twice and then resized
+- THEN allocation is deterministic in documented sibling order and all clipped output stays in bounds
+
+### Requirement: Grid and docking
+Grid SHALL support explicit rows and columns, track sizing, gutters and cell spans. Docked and split panes SHALL reserve edges before laying out remaining flow content.
+
+#### Scenario: Grid and docking conformance
+- GIVEN a viewport has a docked footer and a grid with a spanning child
+- WHEN the viewport shrinks
+- THEN the footer retains its defined edge and grid spans honor the remaining area and clipping
+
+### Requirement: Positioning and layer composition
+The compositor SHALL support offsets, overlay and flow positioning, ordered layers, visibility, excluded layout nodes, shadows and clipped painting; hit testing SHALL use the same visible stacking order.
+
+#### Scenario: Positioning and layer composition conformance
+- GIVEN overlapping enabled widgets occupy two layers and the upper widget is visible
+- WHEN the user clicks the overlap and then hides the upper widget
+- THEN the first click targets the upper widget and a repeat targets the lower widget
+
+### Requirement: Scrollable regions
+Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scrollbar position and size, gutter reservation and visibility, programmatic reveal, and clamped offsets after resize or content changes.
+
+#### Scenario: Scrollable regions conformance
+- GIVEN a child is focused beyond the lower edge of a scrolling container
+- WHEN the runtime reveals the focused child and the container then grows
+- THEN the child is visible and the new scroll offset remains within the new bounds
