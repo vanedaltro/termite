@@ -25,7 +25,9 @@
 
 - [x] 5.1 Run the [shared counter fixture](counter-conformance.md) through all six language APIs and compare action streams and cell snapshots.
 - [x] 5.2 Exercise live terminal setup, input, rendering, and restoration in pseudoterminals on the agreed target platforms. Test application shutdown on interrupt.
-- [ ] 5.3 Build and run each example from clean consumer environments. Record measured frame timing, packaging instructions, and supported targets.
+- [x] 5.3 Build and run each example from clean consumer environments. Record measured frame timing, packaging instructions, and supported targets.
 - [x] 5.4 Run strict OpenSpec validation and the Rust, C ABI, and wrapper checks before archiving.
 
 The staged counter, C ABI, and pseudoterminal checks passed on arm64 macOS and x86-64 Linux in [CI](https://github.com/vanedaltro/termite/actions/runs/46039020185). The examples built or loaded from a temporary consumer directory on both hosts.
+
+Final staged verification used Rust 1.88 on x86-64 Linux and arm64 macOS. Counter input-to-frame smoke samples ranged from 0.16 to 0.63 ms on Linux and 0.31 to 1.08 ms on macOS. The reference C example's headless checkpoint workflow makes 41 ABI calls, including version, open, input, draw, snapshot queries and copies, and close. These samples characterize the fixture. [Consumer CI](https://github.com/vanedaltro/termite/actions/runs/46055443385)

@@ -1,23 +1,18 @@
 # Termite development roadmap
 
-Begin with the [foundation change](changes/establish-termite-foundation/proposal.md). It proves that Rust, C, C++, Python, Go, and Lua can build the same interactive application against one Rust runtime. The [feature-parity change](changes/specify-upstream-feature-parity/proposal.md) defines the broader target. Its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) maps Textual and Ratatui features to their requirements.
+The foundation and dashboard milestones are complete. **Input and navigation** is next. The [feature-parity change](changes/specify-upstream-feature-parity/proposal.md) defines the broader target, and its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) maps Textual and Ratatui features to their requirements.
 
-## First development milestone
+## Delivered milestones
 
-1. Review the [foundation proposal](changes/establish-termite-foundation/proposal.md), [design](changes/establish-termite-foundation/design.md), and [tasks](changes/establish-termite-foundation/tasks.md). Record the supported toolchains and target architectures, license, distribution names, and whether clean local installs satisfy the first milestone. The current draft proposes Linux and macOS.
-2. Create the Rust workspace and build the headless counter. Use it to prove tree submission, keyboard focus, semantic actions, style, resize, and a deterministic cell snapshot through the native API.
-3. Run the counter in a live terminal. Verify terminal setup, input, redraw, and restoration in a pseudoterminal, including startup failure and interrupted shutdown.
-4. Expose the counter through the versioned C ABI. Compile the C consumer against the staged header and library. Verify ownership, version negotiation, invalid inputs, and error propagation before adding wrappers.
-5. Deliver C++, Python, Go, and Lua counter examples. Run the same headless fixture across all six language APIs and build or install each example in a clean consumer environment on the agreed matrix.
-
-The first implementation target is the native headless counter. It gives terminal integration and the bindings a stable fixture. The foundation is complete when all six APIs pass that fixture and the agreed terminal and packaging checks pass.
+- **Foundation:** All six language APIs run the counter and pass the same styled-frame replay, staged consumer checks, and terminal lifecycle checks. [Foundation tasks](changes/archive/2026-11-27-establish-termite-foundation/tasks.md)
+- **Runtime, layout, and styles:** The dashboard combines keyed and reactive updates, timers, workers, grid and dock layout, scrolling, themes, and clipped drawing. The native live dashboard and all six staged replays passed on x86-64 Linux and arm64 macOS. [Dashboard requirements](specs/dashboard-composition/spec.md) · [Dashboard tasks](changes/archive/2026-11-27-build-runtime-layout-and-styles/tasks.md)
 
 ## Development milestones
 
 | Milestone | Depends on | Deliverable and completion evidence | OpenSpec work |
 | --- | --- | --- | --- |
-| Foundation | Foundation review | Interactive counter with matching actions and styled cells across all six languages, plus terminal lifecycle and consumer-install checks | [Foundation tasks](changes/establish-termite-foundation/tasks.md) |
-| Runtime, layout, and styles | Foundation | Resizable dashboard with keyed updates, timers, workers, grid, docks, layers, scroll regions, themes, and custom drawing. Snapshots verify resize, clipping, and style precedence | [Milestone 2 draft](changes/build-runtime-layout-and-styles/proposal.md) · [Runtime and compositor](changes/specify-upstream-feature-parity/tasks.md#2-extend-the-runtime-and-compositor) |
+| Foundation | Foundation review | Interactive counter with matching actions and styled cells across all six languages, plus terminal lifecycle and consumer-install checks | [Foundation tasks](changes/archive/2026-11-27-establish-termite-foundation/tasks.md) |
+| Runtime, layout, and styles | Foundation | Resizable dashboard with keyed updates, timers, workers, grid, docks, layers, scroll regions, themes, and custom drawing. Snapshots verify resize, clipping, and style precedence | [Milestone 2 implementation](changes/archive/2026-11-27-build-runtime-layout-and-styles/proposal.md) · [Runtime and compositor](changes/specify-upstream-feature-parity/tasks.md#2-extend-the-runtime-and-compositor) |
 | Input and navigation | Runtime, layout, and styles | Workspace with keyboard and mouse routing, overlays, modal results, and a command palette. Interaction fixtures verify shortcut priority, hit testing, and focus restoration | [Input and navigation spec](changes/specify-upstream-feature-parity/specs/input-and-navigation/spec.md) |
 | Content, widgets, and motion | Layout, styles, and navigation | Gallery with rich text, Markdown, logs, forms, trees, tables, editors, charts, canvas, calendar, and animation. Catalog checks cover widget behavior and a controlled clock verifies motion | [Application and widget tasks](changes/specify-upstream-feature-parity/tasks.md#3-build-the-application-and-widget-catalog) · [Styling and motion spec](changes/specify-upstream-feature-parity/specs/styling-and-motion/spec.md) |
 | Transports and authoring tools | Shared frame and input contracts | Inline and fixed viewports, supported terminal backends, browser transport, native Rust alloc-only rendering, inspection, and live stylesheet reload. Verify each with its documented platform or runtime profile | [Transport and tooling tasks](changes/specify-upstream-feature-parity/tasks.md#4-deliver-transports-and-tooling) |

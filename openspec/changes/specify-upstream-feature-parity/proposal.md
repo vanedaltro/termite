@@ -29,4 +29,4 @@ Termite needs a reviewable contract for the graphical and application features p
 
 ## Impact
 
-Extends the Termite design across the shared runtime, rendering, public APIs, conformance fixtures, transport adapters and optional Rust profiles. The [foundation change](../establish-termite-foundation/proposal.md) supplies the base runtime and binding contracts. This change defines target behavior for subsequent implementation and remains open for review.
+Extends the Termite design across the shared runtime, rendering, public APIs, conformance fixtures, transport adapters and optional Rust profiles. The [foundation change](../archive/2026-11-27-establish-termite-foundation/proposal.md) supplies the base runtime and binding contracts. This change defines target behavior for subsequent implementation and remains open for review.

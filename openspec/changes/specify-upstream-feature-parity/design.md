@@ -2,7 +2,7 @@
 
 ## Context
 
-The [foundation](../establish-termite-foundation/design.md) defines a retained Rust runtime, private rendering adapter and versioned C ABI. This proposal specifies observable behavior at pinned upstream revisions. The [inventory](feature-inventory.md) links each feature family to a requirement.
+The [foundation](../archive/2026-11-27-establish-termite-foundation/design.md) defines a retained Rust runtime, private rendering adapter and versioned C ABI. This proposal specifies observable behavior at pinned upstream revisions. The [inventory](feature-inventory.md) links each feature family to a requirement.
 
 ## Decisions
 

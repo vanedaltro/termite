@@ -1,3 +1,7 @@
+## Purpose
+
+Define how applications submit keyed terminal component trees and use layout, focus, and semantic actions.
+
 ## ADDED Requirements
 
 ### Requirement: Compose and update a component tree

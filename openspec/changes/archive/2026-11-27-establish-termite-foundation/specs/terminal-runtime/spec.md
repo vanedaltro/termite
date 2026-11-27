@@ -1,3 +1,7 @@
+## Purpose
+
+Define terminal session ownership, input polling, rendering, teardown, and deterministic headless operation.
+
 ## ADDED Requirements
 
 ### Requirement: Caller-driven session

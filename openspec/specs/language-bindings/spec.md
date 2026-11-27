@@ -1,4 +1,9 @@
-## ADDED Requirements
+# language-bindings Specification
+
+## Purpose
+Define the shared ABI and equivalent consumer behavior across Rust, C, C++, Python, Go, and Lua.
+
+## Requirements
 
 ### Requirement: Versioned C ABI
 Termite SHALL expose a versioned C header and shared library with explicit ownership, a status result for fallible calls, and an ABI version query. The ABI SHALL keep Rust implementation types private.

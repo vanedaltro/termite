@@ -20,4 +20,4 @@ The foundation counter proves the shared runtime and bindings. A resizable dashb
 
 ## Impact
 
-Depends on the completed [foundation](../establish-termite-foundation/proposal.md). The [parity inventory](../specify-upstream-feature-parity/feature-inventory.md) owns the broader capability contracts. This change supplies the milestone's implementation scope and integrated fixtures.
+Depends on the completed [foundation](../2026-11-27-establish-termite-foundation/proposal.md). The [parity inventory](../../specify-upstream-feature-parity/feature-inventory.md) owns the broader capability contracts. This change supplies the milestone's implementation scope and integrated fixtures.

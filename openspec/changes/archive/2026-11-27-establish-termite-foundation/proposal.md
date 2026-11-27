@@ -2,7 +2,7 @@
 
 ## Why
 
-Terminal applications in Rust, C, C++, Python, Go, and Lua should be able to share one implementation of layout, rendering, focus, and input. Termite needs a small interactive application that exercises those behaviors in every language before its public widget catalog grows. The [graphical feature roadmap](../../../docs/graphics-roadmap.md) defines the broader Textual-inspired product direction, including styling, animation, and rich widgets in every language.
+Terminal applications in Rust, C, C++, Python, Go, and Lua should be able to share one implementation of layout, rendering, focus, and input. Termite needs a small interactive application that exercises those behaviors in every language before its public widget catalog grows. The [graphical feature roadmap](../../../../docs/graphics-roadmap.md) defines the broader Textual-inspired product direction, including styling, animation, and rich widgets in every language.
 
 ## What Changes
 

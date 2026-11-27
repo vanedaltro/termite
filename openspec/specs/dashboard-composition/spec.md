@@ -1,4 +1,9 @@
-## ADDED Requirements
+# dashboard-composition Specification
+
+## Purpose
+Define integrated dashboard behavior and conformance across the runtime, layout, styling, and language APIs.
+
+## Requirements
 
 ### Requirement: Keyed dashboard updates
 The dashboard SHALL preserve compatible keyed panel state and expose lifecycle events across view submissions. Validation failure SHALL preserve the active view.

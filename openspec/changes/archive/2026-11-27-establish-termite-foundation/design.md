@@ -2,7 +2,7 @@
 
 ## Context
 
-Textual demonstrates the value of an application-level component model, named actions, and headless input automation. Ratatui provides frame composition and terminal-cell rendering. Raven demonstrates how one native library can support several language-specific interfaces. The [source review](../../../docs/research/termite-tui-architecture.md) records the implementation paths and tradeoffs.
+Textual demonstrates the value of an application-level component model, named actions, and headless input automation. Ratatui provides frame composition and terminal-cell rendering. Raven demonstrates how one native library can support several language-specific interfaces. The [source review](../../../../docs/research/termite-tui-architecture.md) records the implementation paths and tradeoffs.
 
 ## Decisions proposed for review
 
@@ -12,7 +12,7 @@ A native Rust crate owns typed components, session state, layout policy, focus, 
 
 A private renderer keeps Termite free to change rendering engines. Building a cell renderer now would make Unicode width, clipping, and buffer diffing part of the first milestone. Publishing Ratatui types directly would couple Termite’s public API to the current rendering engine.
 
-The initial tree has horizontal and vertical containers, labels, and buttons. The application keeps its business state, supplies node keys stable within each session, and submits a complete updated tree through a builder. Submission validates the entire tree before replacing it. The runtime retains focus by key and keeps other interaction state as needed. A small typed theme supplies color and text styles. The [graphical roadmap](../../../docs/graphics-roadmap.md) sequences stylesheets, reactive updates, advanced layout, animation, overlays, rich content, and widgets as follow-on proposals.
+The initial tree has horizontal and vertical containers, labels, and buttons. The application keeps its business state, supplies node keys stable within each session, and submits a complete updated tree through a builder. Submission validates the entire tree before replacing it. The runtime retains focus by key and keeps other interaction state as needed. A small typed theme supplies color and text styles. The [graphical roadmap](../../../../docs/graphics-roadmap.md) sequences stylesheets, reactive updates, advanced layout, animation, overlays, rich content, and widgets as follow-on proposals.
 
 ### Use a caller-driven event loop
 
