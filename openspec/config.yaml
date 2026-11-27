@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Read openspec/project.md for the product definition and docs/graphics-roadmap.md for the graphical capability sequence.
+  Read openspec/project.md for the product definition, openspec/roadmap.md for development milestones, and docs/graphics-roadmap.md for graphical examples.
   Termite targets Textual-inspired graphical breadth through native Rust, C, C++, Python, Go, and Lua.
   Implement shared UI semantics in Rust. Use a versioned C ABI for foreign-language bindings.
   For shared UI behavior, specify semantic events, headless parity across all six APIs, and relevant terminal fallbacks.

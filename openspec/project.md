@@ -12,6 +12,8 @@ Termite is a Rust library for building rich terminal applications. Developers ca
 
 ## Capability sequence
 
+The [development roadmap](roadmap.md) gives the build order, first implementation target, and completion checks for each milestone.
+
 1. Prove runtime, composition, and binding parity with a styled interactive counter. The [foundation change](changes/establish-termite-foundation/proposal.md) contains the initial requirements and scenarios.
 2. Build styling and layout primitives for a resizable dashboard. Specify the box model, clipping, scroll behavior, layers, theme resolution, and terminal capability fallbacks.
 3. Build the interactive application model. Specify mouse routing, key bindings, screens, modal focus, and command discovery.
