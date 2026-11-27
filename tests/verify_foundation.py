@@ -1,0 +1,185 @@
+"""Verify a staged foundation build without importing source-tree bindings."""
+
+import ctypes as ct
+import errno
+import fcntl
+import os
+from pathlib import Path
+import pty
+import re
+import select
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import threading
+import time
+
+
+def expected_frame(width, count, increment_focused):
+    cells = [(b" ", 0, False)] * (width * 3)
+    for offset, text, focused in (
+        (0, f"Count: {count}", False),
+        (width, "[-]", not increment_focused),
+        (width + width // 2, "[+]", increment_focused),
+    ):
+        for index, letter in enumerate(text):
+            cells[offset + index] = (letter.encode(), 2 if focused else 1, focused)
+    raw = bytearray(struct.pack("<HH", width, 3))
+    for symbol, foreground, bold in cells:
+        raw.extend(struct.pack("<HIIBI", 1, foreground, 0, bold, len(symbol)))
+        raw.extend(symbol)
+    return raw.hex()
+
+
+def verify_headless(commands, directory):
+    expected = [expected_frame(16, 0, False)]
+    for kind, action, width, count, focused in (
+        (1, 0, 16, 0, True),
+        (3, 2, 16, 1, True),
+        (2, 0, 12, 1, True),
+        (1, 0, 12, 1, False),
+        (3, 1, 12, 0, False),
+        (1, 0, 12, 0, True),
+    ):
+        expected.extend((f"event {kind} {action}", expected_frame(width, count, focused)))
+    expected.append("event 4 0")
+    for name, command in commands.items():
+        result = subprocess.run([*command, "--headless"], check=True, cwd=directory,
+                                capture_output=True, text=True, timeout=15)
+        actual = result.stdout.splitlines()
+        assert len(actual) == len(expected), (name, len(actual), len(expected))
+        for line, (observed, wanted) in enumerate(zip(actual, expected), 1):
+            assert observed == wanted, (name, line)
+        print(f"{name}: events and styled frames match")
+
+
+def wait_for(fd, transcript, marker, deadline):
+    while marker not in re.sub(rb"\x1b\[[0-9;]*m", b"", transcript):
+        wait = deadline - time.monotonic()
+        if wait <= 0 or not select.select([fd], [], [], wait)[0]:
+            raise AssertionError(f"missing terminal output {marker!r}: {transcript[-300:]!r}")
+        try:
+            chunk = os.read(fd, 65536)
+        except OSError as error:
+            if error.errno != errno.EIO:
+                raise
+            chunk = b""
+        if not chunk:
+            raise AssertionError(f"terminal closed before {marker!r}")
+        transcript.extend(chunk)
+
+
+def verify_live(command, directory, quit_key):
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 20, 0, 0))
+        process = subprocess.Popen(command, cwd=directory, stdin=slave,
+                                   stdout=slave, stderr=slave)
+        transcript = bytearray()
+        deadline = time.monotonic() + 10
+        wait_for(master, transcript, b"Count: 0", deadline)
+        assert b"\x1b[?1049h" in transcript
+        during = termios.tcgetattr(slave)
+        assert not during[3] & (termios.ICANON | termios.ECHO)
+        os.write(master, b"\t\r")
+        wait_for(master, transcript, b"\x1b[1;8H1", deadline)
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 6, 16, 0, 0))
+        os.kill(process.pid, signal.SIGWINCH)
+        wait_for(master, transcript, b"\x1b[2;9H[+]", deadline)
+        os.write(master, quit_key)
+        wait_for(master, transcript, b"\x1b[?1049l", deadline)
+        assert process.wait(timeout=5) == 0
+        assert b"\x1b[?25h" in transcript
+        assert termios.tcgetattr(slave) == before
+    finally:
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait()
+        os.close(master)
+        os.close(slave)
+
+
+def verify_startup_rollback(stage):
+    master, slave = pty.openpty()
+    try:
+        before = termios.tcgetattr(slave)
+        subprocess.run([stage / "startup-probe", "--ignored", "--exact",
+                        "terminal::tests::startup_rollback_pty"],
+                       cwd=stage, stdin=slave, stdout=slave, stderr=slave,
+                       check=True, timeout=10)
+        after = termios.tcgetattr(slave)
+        # Darwin can set PENDIN while switching back to canonical processing.
+        pending = getattr(termios, "PENDIN", 0)
+        before[3] &= ~pending
+        after[3] &= ~pending
+        assert after == before, (before, after)
+        transcript = bytearray()
+        wait_for(master, transcript, b"1 passed; 0 failed", time.monotonic() + 2)
+        print("Rust: injected startup failure restored terminal modes")
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def verify_abi():
+    from termite_tui import _Event, _Node, _load
+
+    api = _load()
+    handle = ct.c_uint64()
+    assert api.termite_abi_version() == 0x00010000
+    assert api.termite_open(1, 16, 3, ct.byref(handle)) == 0
+    try:
+        valid = (_Node * 1)(_Node(key=1, parent=0xFFFFFFFF, kind=3,
+                                  text=b"value", length=5))
+        assert api.termite_submit(handle, valid, 1) == 0
+        assert api.termite_draw(handle) == 0
+        length = ct.c_size_t()
+        assert api.termite_snapshot(handle, None, 0, ct.byref(length)) == 0
+        untouched = (ct.c_uint8 * 1)(0xFF)
+        assert api.termite_snapshot(handle, untouched, 1, ct.byref(length)) == 4
+        assert bytes(untouched) == b"\xff" and length.value > 1
+        invalid = (_Node * 1)(_Node(key=1, parent=0xFFFFFFFF, kind=3,
+                                    text=b"\xff", length=1))
+        assert api.termite_submit(handle, invalid, 1) == 9
+        assert api.termite_poll(handle, 0, None) == 1
+        assert api.termite_poll(handle, 0, ct.byref(_Event())) == 0
+
+        result = []
+        thread = threading.Thread(target=lambda: result.append(api.termite_draw(handle)))
+        thread.start()
+        thread.join()
+        assert result == [3]
+        assert api.termite_draw(handle) == 0
+    finally:
+        assert api.termite_close(handle) == 0
+    assert api.termite_close(handle) == 2
+    assert api.termite_draw(handle) == 2
+    print("C ABI: lengths, ownership, UTF-8, and released handles verified")
+
+
+def main():
+    stage = Path(sys.argv[1]).resolve()
+    lua = sys.argv[2]
+    commands = {
+        "Rust": [stage / "rust-counter"],
+        "C": [stage / "c-counter"],
+        "C++": [stage / "cpp-counter"],
+        "Python": [sys.executable, stage / "counter.py"],
+        "Go": [stage / "go-counter"],
+        "Lua": [lua, stage / "counter.lua"],
+    }
+    verify_headless(commands, stage)
+    verify_abi()
+    verify_startup_rollback(stage)
+    for name, command in commands.items():
+        for key in (b"\x1b", b"\x03"):
+            verify_live(command, stage, key)
+        print(f"{name}: live terminal modes restored after Escape and Ctrl+C")
+
+
+if __name__ == "__main__":
+    main()

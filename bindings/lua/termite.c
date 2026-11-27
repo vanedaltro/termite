@@ -1,0 +1,146 @@
+#include "termite.h"
+
+#include <lauxlib.h>
+#include <lua.h>
+
+#define SESSION "termite.session"
+
+static int check(lua_State *lua, TermiteStatus status) {
+    return status == TERMITE_OK ? 0 : luaL_error(lua, "Termite error %d", (int)status);
+}
+
+static lua_Integer unsigned_arg(lua_State *lua, int index, lua_Integer maximum) {
+    lua_Integer value = luaL_checkinteger(lua, index);
+    luaL_argcheck(lua, value >= 0 && value <= maximum, index, "integer outside supported range");
+    return value;
+}
+
+static TermiteHandle *session(lua_State *lua) {
+    return luaL_checkudata(lua, 1, SESSION);
+}
+
+static int open_session(lua_State *lua) {
+    luaL_checktype(lua, 1, LUA_TBOOLEAN);
+    uint32_t headless = (uint32_t)lua_toboolean(lua, 1);
+    uint16_t columns = (uint16_t)unsigned_arg(lua, 2, UINT16_MAX);
+    uint16_t rows = (uint16_t)unsigned_arg(lua, 3, UINT16_MAX);
+    TermiteHandle *handle = lua_newuserdatauv(lua, sizeof *handle, 0);
+    *handle = 0;
+    luaL_setmetatable(lua, SESSION);
+    check(lua, termite_open(headless, columns, rows, handle));
+    return 1;
+}
+
+static int close_session(lua_State *lua) {
+    TermiteHandle *handle = session(lua);
+    if (*handle == 0) return 0;
+    TermiteStatus status = termite_close(*handle);
+    if (status != TERMITE_WRONG_THREAD) *handle = 0;
+    return check(lua, status);
+}
+
+static int collect_session(lua_State *lua) {
+    TermiteHandle *handle = session(lua);
+    if (*handle != 0) termite_close(*handle);
+    *handle = 0;
+    return 0;
+}
+
+static lua_Integer field_int(lua_State *lua, int table, const char *field,
+                              lua_Integer fallback, lua_Integer maximum) {
+    lua_pushstring(lua, field);
+    int type = lua_rawget(lua, table);
+    lua_Integer value = type == LUA_TNIL ? fallback : unsigned_arg(lua, -1, maximum);
+    lua_pop(lua, 1);
+    return value;
+}
+
+static void read_node(lua_State *lua, TermiteNode *node) {
+    int table = lua_absindex(lua, -1);
+    luaL_checktype(lua, table, LUA_TTABLE);
+    node->key = (uint64_t)field_int(lua, table, "key", 0, LUA_MAXINTEGER);
+    node->action = (uint64_t)field_int(lua, table, "action", 0, LUA_MAXINTEGER);
+    node->kind = (uint32_t)field_int(lua, table, "kind", 0, UINT32_MAX);
+    node->parent = (uint32_t)field_int(lua, table, "parent", UINT32_MAX, UINT32_MAX);
+    node->flags = (uint32_t)field_int(lua, table, "flags", 0, UINT32_MAX);
+    node->style.foreground = (uint32_t)field_int(lua, table, "foreground", 0, UINT32_MAX);
+    node->style.background = (uint32_t)field_int(lua, table, "background", 0, UINT32_MAX);
+    node->style.bold = (uint32_t)field_int(lua, table, "bold", 0, 1);
+    lua_pushliteral(lua, "text");
+    int type = lua_rawget(lua, table);
+    if (type != LUA_TNIL) {
+        luaL_checktype(lua, -1, LUA_TSTRING);
+        size_t length;
+        node->text = (const uint8_t *)lua_tolstring(lua, -1, &length);
+        if (length > UINT32_MAX) luaL_error(lua, "text input is too large");
+        node->text_length = (uint32_t)length;
+    }
+    lua_pop(lua, 1);
+}
+
+static int submit(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
+    luaL_checktype(lua, 2, LUA_TTABLE);
+    size_t length = lua_rawlen(lua, 2);
+    luaL_argcheck(lua, length > 0 && length <= 65536, 2, "invalid node count");
+    TermiteNode *nodes = lua_newuserdatauv(lua, length * sizeof *nodes, 0);
+    for (size_t index = 0; index < length; ++index) {
+        lua_rawgeti(lua, 2, (lua_Integer)(index + 1));
+        nodes[index] = (TermiteNode){0};
+        read_node(lua, &nodes[index]);
+        lua_pop(lua, 1);
+    }
+    return check(lua, termite_submit(handle, nodes, (uint32_t)length));
+}
+
+static int inject(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
+    uint32_t kind = (uint32_t)unsigned_arg(lua, 2, UINT32_MAX);
+    uint16_t columns = (uint16_t)unsigned_arg(lua, 3, UINT16_MAX);
+    uint16_t rows = (uint16_t)unsigned_arg(lua, 4, UINT16_MAX);
+    return check(lua, termite_inject(handle, kind, columns, rows));
+}
+
+static int poll(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
+    uint32_t timeout = (uint32_t)unsigned_arg(lua, 2, UINT32_MAX);
+    TermiteEvent event;
+    check(lua, termite_poll(handle, timeout, &event));
+    lua_pushinteger(lua, event.kind);
+    lua_pushinteger(lua, (lua_Integer)event.action);
+    lua_pushinteger(lua, event.columns);
+    lua_pushinteger(lua, event.rows);
+    return 4;
+}
+
+static int draw(lua_State *lua) { return check(lua, termite_draw(*session(lua))); }
+
+static int snapshot(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
+    size_t length = 0;
+    check(lua, termite_snapshot(handle, NULL, 0, &length));
+    luaL_Buffer buffer;
+    char *data = luaL_buffinitsize(lua, &buffer, length);
+    check(lua, termite_snapshot(handle, (uint8_t *)data, length, &length));
+    luaL_pushresultsize(&buffer, length);
+    return 1;
+}
+
+int luaopen_termite(lua_State *lua) {
+    if (termite_abi_version() >> 16 != 1) return luaL_error(lua, "Termite ABI major version must be 1");
+    const luaL_Reg methods[] = {
+        {"close", close_session}, {"submit", submit}, {"inject", inject},
+        {"poll", poll}, {"draw", draw}, {"snapshot", snapshot}, {NULL, NULL},
+    };
+    luaL_newmetatable(lua, SESSION);
+    lua_pushcfunction(lua, collect_session);
+    lua_setfield(lua, -2, "__gc");
+    lua_pushcfunction(lua, close_session);
+    lua_setfield(lua, -2, "__close");
+    luaL_newlib(lua, methods);
+    lua_setfield(lua, -2, "__index");
+    lua_pop(lua, 1);
+    const luaL_Reg module[] = {{"open", open_session}, {NULL, NULL}};
+    luaL_newlib(lua, module);
+    return 1;
+}

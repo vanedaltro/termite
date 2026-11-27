@@ -1,0 +1,43 @@
+name: Foundation conformance
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.88
+        run: rustup install 1.88.0 --profile minimal
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Install Lua on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y lua5.4 liblua5.4-dev pkg-config
+      - name: Install Lua on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install lua@5.4 pkg-config
+          prefix="$(brew --prefix lua@5.4)"
+          echo "LUA=$prefix/bin/lua" >> "$GITHUB_ENV"
+          echo "LUA_PKG_CONFIG=lua" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$prefix/lib/pkgconfig" >> "$GITHUB_ENV"
+      - name: Test Rust and FFI
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: cargo test --workspace --all-targets --locked
+      - name: Verify staged consumers and terminal lifecycle
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: tests/verify-foundation.sh

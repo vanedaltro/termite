@@ -1,0 +1,104 @@
+#ifndef TERMITE_H
+#define TERMITE_H
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef uint64_t TermiteHandle;
+typedef int32_t TermiteStatus;
+
+enum {
+    TERMITE_OK = 0,
+    TERMITE_INVALID_ARGUMENT = 1,
+    TERMITE_INVALID_HANDLE = 2,
+    TERMITE_WRONG_THREAD = 3,
+    TERMITE_BUFFER_TOO_SMALL = 4,
+    TERMITE_INVALID_VIEW = 5,
+    TERMITE_TERMINAL_ERROR = 6,
+    TERMITE_PANIC = 7,
+    TERMITE_CLOSED = 8,
+    TERMITE_INVALID_UTF8 = 9
+};
+
+enum {
+    TERMITE_ROW = 1,
+    TERMITE_COLUMN = 2,
+    TERMITE_LABEL = 3,
+    TERMITE_BUTTON = 4,
+    TERMITE_DISABLED = 1,
+    TERMITE_STYLED = 2
+};
+
+enum {
+    TERMITE_TAB = 1,
+    TERMITE_BACK_TAB = 2,
+    TERMITE_ENTER = 3,
+    TERMITE_ESCAPE = 4,
+    TERMITE_INTERRUPT = 5,
+    TERMITE_RESIZE = 6
+};
+
+enum {
+    TERMITE_IDLE = 0,
+    TERMITE_UPDATED = 1,
+    TERMITE_RESIZED = 2,
+    TERMITE_ACTION = 3,
+    TERMITE_QUIT = 4
+};
+
+/* Color codes: 0 default, 1 white, 2 cyan, 0x100 | index, 0x01RRGGBB. */
+typedef struct {
+    uint32_t foreground, background, bold;
+} TermiteStyle;
+
+typedef struct {
+    uint64_t key, action;
+    const uint8_t *text;
+    uint32_t text_length, parent, kind, flags;
+    TermiteStyle style;
+} TermiteNode;
+
+typedef struct {
+    uint64_t action;
+    uint32_t kind;
+    uint16_t columns, rows;
+} TermiteEvent;
+
+/* High 16 bits are the ABI major version, low 16 bits are the minor version. */
+uint32_t termite_abi_version(void);
+
+/* 0 = live terminal, 1 = headless. Dimensions are used only in headless mode.
+ * The output points to one writable handle. Each session belongs to its opening
+ * OS thread. Close on that thread. Closing releases the handle even on I/O
+ * failure. Reusing a released handle returns TERMITE_INVALID_HANDLE. */
+TermiteStatus termite_open(uint32_t headless, uint16_t columns, uint16_t rows,
+                           TermiteHandle *output);
+TermiteStatus termite_close(TermiteHandle handle);
+
+/* Nodes have unique keys. The root is first and uses parent UINT32_MAX. Each
+ * later parent is an earlier container's index. Siblings are in array order.
+ * Inputs remain valid and unmodified until the call returns. Termite copies
+ * the node data and text. Nonempty text needs readable UTF-8 bytes. */
+TermiteStatus termite_submit(TermiteHandle handle, const TermiteNode *nodes,
+                             uint32_t count);
+TermiteStatus termite_inject(TermiteHandle handle, uint32_t kind, uint16_t columns,
+                             uint16_t rows);
+/* output points to one writable TermiteEvent. */
+TermiteStatus termite_poll(TermiteHandle handle, uint32_t timeout_ms, TermiteEvent *output);
+TermiteStatus termite_draw(TermiteHandle handle);
+
+/* Copy the last successful draw. Query with output = NULL and capacity = 0.
+ * required points to one writable size and cannot overlap output. No partial
+ * copy is made when capacity is too small. Empty before the first draw.
+ * Encoding: little-endian u16 columns, u16 rows, then row-major cells.
+ * Each cell: u16 width (0 for continuations), u32 fg, u32 bg, u8 bold,
+ * u32 UTF-8 length, then that many text bytes. */
+TermiteStatus termite_snapshot(TermiteHandle handle, uint8_t *output,
+                               size_t capacity, size_t *required);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

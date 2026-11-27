@@ -1,0 +1,209 @@
+// Package termite provides an owner-thread wrapper for the native Termite ABI.
+package termite
+
+/*
+#cgo LDFLAGS: -ltermite_ffi
+#include <stdlib.h>
+#include "termite.h"
+*/
+import "C"
+
+import (
+	"fmt"
+	"runtime"
+	"sync"
+	"unsafe"
+)
+
+const (
+	Row       = C.TERMITE_ROW
+	Column    = C.TERMITE_COLUMN
+	Label     = C.TERMITE_LABEL
+	Button    = C.TERMITE_BUTTON
+	Root      = ^uint32(0)
+	Tab       = C.TERMITE_TAB
+	BackTab   = C.TERMITE_BACK_TAB
+	Enter     = C.TERMITE_ENTER
+	Resize    = C.TERMITE_RESIZE
+	Escape    = C.TERMITE_ESCAPE
+	Interrupt = C.TERMITE_INTERRUPT
+	Idle      = C.TERMITE_IDLE
+	Updated   = C.TERMITE_UPDATED
+	Resized   = C.TERMITE_RESIZED
+	Action    = C.TERMITE_ACTION
+	Quit      = C.TERMITE_QUIT
+)
+
+type Style struct {
+	Foreground, Background uint32
+	Bold                   bool
+}
+
+type Node struct {
+	Key, Action  uint64
+	Kind, Parent uint32
+	Text         string
+	Disabled     bool
+	Style        *Style
+}
+
+type Event struct {
+	Kind          uint32
+	Action        uint64
+	Columns, Rows uint16
+}
+
+type Error int32
+
+func (status Error) Error() string { return fmt.Sprintf("Termite error %d", status) }
+
+func check(status C.TermiteStatus) error {
+	if status != C.TERMITE_OK {
+		return Error(status)
+	}
+	return nil
+}
+
+type request struct {
+	run  func(C.TermiteHandle) error
+	done chan error
+}
+
+type Session struct {
+	mutex sync.Mutex
+	work  chan request
+}
+
+// Open starts a dedicated OS thread. Call Close to release the session and thread.
+func Open(headless bool, columns, rows uint16) (*Session, error) {
+	opening := make(chan error, 1)
+	session := &Session{work: make(chan request)}
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		if C.termite_abi_version()>>16 != 1 {
+			opening <- Error(C.TERMITE_INVALID_ARGUMENT)
+			return
+		}
+		var mode C.uint32_t
+		if headless {
+			mode = 1
+		}
+		var handle C.TermiteHandle
+		err := check(C.termite_open(mode, C.uint16_t(columns), C.uint16_t(rows), &handle))
+		opening <- err
+		if err != nil {
+			return
+		}
+		for request := range session.work {
+			request.done <- request.run(handle)
+		}
+	}()
+	if err := <-opening; err != nil {
+		return nil, err
+	}
+	return session, nil
+}
+
+func (session *Session) call(run func(C.TermiteHandle) error) error {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+	if session.work == nil {
+		return Error(C.TERMITE_CLOSED)
+	}
+	return session.send(run)
+}
+
+func (session *Session) send(run func(C.TermiteHandle) error) error {
+	done := make(chan error)
+	session.work <- request{run: run, done: done}
+	return <-done
+}
+
+func (session *Session) Close() error {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+	if session.work == nil {
+		return nil
+	}
+	err := session.send(func(handle C.TermiteHandle) error {
+		return check(C.termite_close(handle))
+	})
+	close(session.work)
+	session.work = nil
+	return err
+}
+
+func (session *Session) Submit(nodes []Node) error {
+	if len(nodes) == 0 || len(nodes) > 65536 {
+		return Error(C.TERMITE_INVALID_ARGUMENT)
+	}
+	return session.call(func(handle C.TermiteHandle) error {
+		records := make([]C.TermiteNode, len(nodes))
+		defer func() {
+			for _, record := range records {
+				C.free(unsafe.Pointer(record.text))
+			}
+		}()
+		totalText := 0
+		for index, node := range nodes {
+			if len(node.Text) > 1048576-totalText {
+				return Error(C.TERMITE_INVALID_VIEW)
+			}
+			totalText += len(node.Text)
+			record := &records[index]
+			record.key, record.action = C.uint64_t(node.Key), C.uint64_t(node.Action)
+			record.kind, record.parent = C.uint32_t(node.Kind), C.uint32_t(node.Parent)
+			if node.Text != "" {
+				record.text = (*C.uint8_t)(C.CBytes([]byte(node.Text)))
+				record.text_length = C.uint32_t(len(node.Text))
+			}
+			if node.Disabled {
+				record.flags |= C.TERMITE_DISABLED
+			}
+			if node.Style != nil {
+				record.flags |= C.TERMITE_STYLED
+				record.style.foreground = C.uint32_t(node.Style.Foreground)
+				record.style.background = C.uint32_t(node.Style.Background)
+				if node.Style.Bold {
+					record.style.bold = 1
+				}
+			}
+		}
+		return check(C.termite_submit(handle, &records[0], C.uint32_t(len(records))))
+	})
+}
+
+func (session *Session) Inject(kind uint32, columns, rows uint16) error {
+	return session.call(func(handle C.TermiteHandle) error {
+		return check(C.termite_inject(handle, C.uint32_t(kind), C.uint16_t(columns), C.uint16_t(rows)))
+	})
+}
+
+func (session *Session) Poll(timeoutMs uint32) (Event, error) {
+	var event C.TermiteEvent
+	err := session.call(func(handle C.TermiteHandle) error {
+		return check(C.termite_poll(handle, C.uint32_t(timeoutMs), &event))
+	})
+	return Event{uint32(event.kind), uint64(event.action), uint16(event.columns), uint16(event.rows)}, err
+}
+
+func (session *Session) Draw() error {
+	return session.call(func(handle C.TermiteHandle) error { return check(C.termite_draw(handle)) })
+}
+
+func (session *Session) Snapshot() ([]byte, error) {
+	var bytes []byte
+	err := session.call(func(handle C.TermiteHandle) error {
+		var size C.size_t
+		if err := check(C.termite_snapshot(handle, nil, 0, &size)); err != nil {
+			return err
+		}
+		bytes = make([]byte, int(size))
+		if len(bytes) == 0 {
+			return nil
+		}
+		return check(C.termite_snapshot(handle, (*C.uint8_t)(&bytes[0]), size, &size))
+	})
+	return bytes, err
+}

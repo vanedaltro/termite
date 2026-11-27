@@ -1,0 +1,167 @@
+use std::{slice, str};
+use termite::{Color, Event, Input, Node, Size, Style};
+
+use super::{Fallible, INVALID_ARGUMENT, INVALID_UTF8, INVALID_VIEW};
+
+#[repr(C)]
+pub struct TermiteNode {
+    pub key: u64,
+    pub action: u64,
+    pub text: *const u8,
+    pub text_length: u32,
+    pub parent: u32,
+    pub kind: u32,
+    pub flags: u32,
+    pub style: TermiteStyle,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct TermiteStyle {
+    pub foreground: u32,
+    pub background: u32,
+    pub bold: u32,
+}
+
+#[repr(C)]
+pub struct TermiteEvent {
+    pub action: u64,
+    pub kind: u32,
+    pub columns: u16,
+    pub rows: u16,
+}
+
+const MAX_NODES: u32 = 65_536;
+const MAX_TEXT_BYTES: usize = 1_048_576;
+
+pub(crate) unsafe fn tree(pointer: *const TermiteNode, count: u32) -> Fallible<Node> {
+    if pointer.is_null() || count == 0 || count > MAX_NODES {
+        return Err(INVALID_ARGUMENT);
+    }
+    let nodes = unsafe { slice::from_raw_parts(pointer, count as usize) };
+    let mut depths = vec![0; nodes.len()];
+    let mut total_text = 0usize;
+    for (index, node) in nodes.iter().enumerate() {
+        if index == 0 {
+            if node.parent != u32::MAX {
+                return Err(INVALID_VIEW);
+            }
+        } else {
+            let parent = node.parent as usize;
+            if parent >= index || !matches!(nodes[parent].kind, 1 | 2) {
+                return Err(INVALID_VIEW);
+            }
+            depths[index] = depths[parent] + 1;
+            if depths[index] >= 128 {
+                return Err(INVALID_VIEW);
+            }
+        }
+        total_text = total_text
+            .checked_add(node.text_length as usize)
+            .ok_or(INVALID_VIEW)?;
+        if total_text > MAX_TEXT_BYTES {
+            return Err(INVALID_VIEW);
+        }
+    }
+
+    let mut children: Vec<Vec<Node>> = (0..count).map(|_| Vec::new()).collect();
+    for (index, node) in nodes.iter().enumerate().rev() {
+        let subtree = unsafe { build_node(node, &mut children[index]) }?;
+        if index == 0 {
+            return Ok(subtree);
+        }
+        children[node.parent as usize].push(subtree);
+    }
+    Err(INVALID_VIEW)
+}
+
+unsafe fn build_node(node: &TermiteNode, children: &mut Vec<Node>) -> Fallible<Node> {
+    if node.flags & !3 != 0 {
+        return Err(INVALID_VIEW);
+    }
+    let mut result = match node.kind {
+        1 | 2 => {
+            children.reverse();
+            let children = std::mem::take(children);
+            if node.kind == 1 {
+                Node::row(node.key, children)
+            } else {
+                Node::column(node.key, children)
+            }
+        }
+        3 | 4 => {
+            let text = if node.text_length == 0 {
+                ""
+            } else {
+                if node.text.is_null() {
+                    return Err(INVALID_ARGUMENT);
+                }
+                let bytes = unsafe { slice::from_raw_parts(node.text, node.text_length as usize) };
+                str::from_utf8(bytes).map_err(|_| INVALID_UTF8)?
+            };
+            if node.kind == 3 {
+                Node::label(node.key, text)
+            } else {
+                Node::button(node.key, text, node.action)
+            }
+        }
+        _ => return Err(INVALID_VIEW),
+    };
+    if node.flags & 1 != 0 {
+        result = result.disabled();
+    }
+    if node.flags & 2 != 0 {
+        if node.style.bold > 1 {
+            return Err(INVALID_ARGUMENT);
+        }
+        result = result.styled(Style {
+            foreground: decode_color(node.style.foreground)?,
+            background: decode_color(node.style.background)?,
+            bold: node.style.bold == 1,
+        });
+    }
+    Ok(result)
+}
+
+fn decode_color(value: u32) -> Fallible<Color> {
+    match value {
+        0 => Ok(Color::Default),
+        1 => Ok(Color::White),
+        2 => Ok(Color::Cyan),
+        0x100..=0x1ff => Ok(Color::Indexed(value as u8)),
+        0x01000000..=0x01ffffff => Ok(Color::Rgb(
+            (value >> 16) as u8,
+            (value >> 8) as u8,
+            value as u8,
+        )),
+        _ => Err(INVALID_ARGUMENT),
+    }
+}
+
+pub(crate) fn input(kind: u32, columns: u16, rows: u16) -> Fallible<Input> {
+    match kind {
+        1 => Ok(Input::Tab),
+        2 => Ok(Input::BackTab),
+        3 => Ok(Input::Enter),
+        4 => Ok(Input::Escape),
+        5 => Ok(Input::Interrupt),
+        6 => Ok(Input::Resize(Size::new(columns, rows))),
+        _ => Err(INVALID_ARGUMENT),
+    }
+}
+
+pub(crate) fn event(event: Event) -> TermiteEvent {
+    let (kind, action, size) = match event {
+        Event::Idle => (0, 0, Size::new(0, 0)),
+        Event::Updated => (1, 0, Size::new(0, 0)),
+        Event::Resized(size) => (2, 0, size),
+        Event::Action(action) => (3, action, Size::new(0, 0)),
+        Event::Quit => (4, 0, Size::new(0, 0)),
+    };
+    TermiteEvent {
+        action,
+        kind,
+        columns: size.columns,
+        rows: size.rows,
+    }
+}

@@ -1,0 +1,174 @@
+"""Python facade over Termite's versioned shared library."""
+
+import ctypes as ct
+from dataclasses import dataclass
+from enum import IntEnum
+from pathlib import Path
+import os
+import sys
+from typing import Sequence
+
+
+class Kind(IntEnum):
+    ROW = 1
+    COLUMN = 2
+    LABEL = 3
+    BUTTON = 4
+
+
+class Input(IntEnum):
+    TAB = 1
+    BACK_TAB = 2
+    ENTER = 3
+    ESCAPE = 4
+    INTERRUPT = 5
+    RESIZE = 6
+
+
+class EventKind(IntEnum):
+    IDLE = 0
+    UPDATED = 1
+    RESIZED = 2
+    ACTION = 3
+    QUIT = 4
+
+
+@dataclass(frozen=True)
+class Style:
+    foreground: int = 0
+    background: int = 0
+    bold: bool = False
+
+
+@dataclass(frozen=True)
+class Node:
+    key: int
+    kind: Kind
+    parent: int = 0xFFFFFFFF
+    text: str = ""
+    action: int = 0
+    disabled: bool = False
+    style: Style = None
+
+
+@dataclass(frozen=True)
+class Event:
+    kind: EventKind
+    action: int
+    columns: int
+    rows: int
+
+
+class TermiteError(RuntimeError):
+    def __init__(self, status: int):
+        super().__init__(f"Termite error {status}")
+        self.status = status
+
+
+class _Style(ct.Structure):
+    _fields_ = [("foreground", ct.c_uint32), ("background", ct.c_uint32),
+                ("bold", ct.c_uint32)]
+
+
+class _Node(ct.Structure):
+    _fields_ = [("key", ct.c_uint64), ("action", ct.c_uint64),
+                ("text", ct.c_char_p), ("length", ct.c_uint32),
+                ("parent", ct.c_uint32), ("kind", ct.c_uint32),
+                ("flags", ct.c_uint32), ("style", _Style)]
+
+
+class _Event(ct.Structure):
+    _fields_ = [("action", ct.c_uint64), ("kind", ct.c_uint32),
+                ("columns", ct.c_uint16), ("rows", ct.c_uint16)]
+
+
+def _load():
+    filename = "libtermite_ffi.dylib" if sys.platform == "darwin" else "libtermite_ffi.so"
+    path = os.environ.get("TERMITE_LIBRARY") or str(Path(__file__).with_name(filename))
+    lib = ct.CDLL(path)
+    signatures = {
+        "abi_version": (ct.c_uint32, []),
+        "open": (ct.c_int32, [ct.c_uint32, ct.c_uint16, ct.c_uint16,
+                             ct.POINTER(ct.c_uint64)]),
+        "close": (ct.c_int32, [ct.c_uint64]),
+        "submit": (ct.c_int32, [ct.c_uint64, ct.POINTER(_Node), ct.c_uint32]),
+        "inject": (ct.c_int32, [ct.c_uint64, ct.c_uint32, ct.c_uint16, ct.c_uint16]),
+        "poll": (ct.c_int32, [ct.c_uint64, ct.c_uint32, ct.POINTER(_Event)]),
+        "draw": (ct.c_int32, [ct.c_uint64]),
+        "snapshot": (ct.c_int32, [ct.c_uint64, ct.c_void_p, ct.c_size_t,
+                                 ct.POINTER(ct.c_size_t)]),
+    }
+    for name, (result, args) in signatures.items():
+        fn = getattr(lib, f"termite_{name}")
+        fn.restype, fn.argtypes = result, args
+    if lib.termite_abi_version() >> 16 != 1:
+        raise RuntimeError("Termite ABI major version must be 1")
+    return lib
+
+
+def _check(status):
+    if status:
+        raise TermiteError(status)
+
+
+def _unsigned(value, bits):
+    if not isinstance(value, int) or not 0 <= value < 2**bits:
+        raise ValueError(f"expected an unsigned {bits}-bit integer")
+    return value
+
+
+class Session:
+    """Owner-thread terminal session with explicit or context-managed close."""
+
+    def __init__(self, *, headless=False, columns=0, rows=0):
+        self._lib = _load()
+        handle = ct.c_uint64()
+        _check(self._lib.termite_open(headless, _unsigned(columns, 16),
+                                     _unsigned(rows, 16), ct.byref(handle)))
+        self._handle = handle.value
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def close(self):
+        if self._handle:
+            status = self._lib.termite_close(self._handle)
+            if status != 3:
+                self._handle = 0
+            _check(status)
+
+    def submit(self, nodes: Sequence[Node]):
+        wire = (_Node * len(nodes))()
+        for index, node in enumerate(nodes):
+            text = node.text.encode()
+            style = node.style or Style()
+            flags = int(node.disabled) | (2 if node.style is not None else 0)
+            wire[index] = _Node(
+                _unsigned(node.key, 64), _unsigned(node.action, 64),
+                text, _unsigned(len(text), 32), _unsigned(node.parent, 32),
+                node.kind, flags, _Style(_unsigned(style.foreground, 32),
+                                         _unsigned(style.background, 32), style.bold))
+        _check(self._lib.termite_submit(self._handle, wire, _unsigned(len(wire), 32)))
+
+    def inject(self, kind: Input, columns=0, rows=0):
+        _check(self._lib.termite_inject(self._handle, kind,
+                                       _unsigned(columns, 16), _unsigned(rows, 16)))
+
+    def poll(self, timeout_ms=0) -> Event:
+        native = _Event()
+        _check(self._lib.termite_poll(self._handle, _unsigned(timeout_ms, 32),
+                                      ct.byref(native)))
+        return Event(EventKind(native.kind), native.action, native.columns, native.rows)
+
+    def draw(self):
+        _check(self._lib.termite_draw(self._handle))
+
+    def snapshot(self) -> bytes:
+        length = ct.c_size_t()
+        _check(self._lib.termite_snapshot(self._handle, None, 0, ct.byref(length)))
+        data = (ct.c_uint8 * length.value)()
+        _check(self._lib.termite_snapshot(self._handle, data, length, ct.byref(length)))
+        return bytes(data)

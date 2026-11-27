@@ -39,7 +39,7 @@ Go serializes operations on the owner thread and marshals data within each cgo c
 
 ### Test behavior before expanding the API
 
-Drive identical headless input through all six examples. Compare action IDs and frame contents, including style and wide-character columns, using a shared fixture. Test live mode in a pseudoterminal with observable restoration after normal exit, startup failure where injectable, and a supported interrupt. Record input-to-frame time and ABI call counts on each measured platform before setting performance targets.
+Drive identical headless input through all six examples. Compare action IDs and frame contents, including style and wide-character columns, using the [shared counter fixture](counter-conformance.md). Test live mode in a pseudoterminal with observable restoration after normal exit, startup failure where injectable, and a supported interrupt. Record input-to-frame time and ABI call counts on each measured platform before setting performance targets.
 
 ## Risks and decisions to confirm
 

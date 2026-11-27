@@ -1,0 +1,13 @@
+[package]
+name = "termite-tui-ffi"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "termite_ffi"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+termite-tui = { path = "../termite" }

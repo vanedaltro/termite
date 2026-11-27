@@ -1,0 +1,15 @@
+[package]
+name = "termite-tui"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "termite"
+
+[dependencies]
+crossterm = "0.29"
+ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm"] }
+unicode-segmentation = "1.12"
+unicode-width = "0.2"
