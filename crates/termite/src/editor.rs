@@ -3,6 +3,7 @@
 use std::{collections::VecDeque, ops::Range};
 
 use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::{
     InteractionInput, KeyPhase, KeySymbol, Modifiers, RichText, TextOverflow, TextSpan, TextStyle,
@@ -11,7 +12,8 @@ use crate::{
 const HISTORY_LIMIT: usize = 64;
 const DOCUMENT_LIMIT: usize = 1 << 20;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EditMode {
     Field,
     Document,
@@ -24,7 +26,8 @@ struct Snapshot {
     cursor: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EditEvent {
     Ignored,
     Selection,
@@ -36,7 +39,8 @@ pub enum EditEvent {
     ValidationError(&'static str),
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Validation {
     #[default]
     None,
@@ -66,7 +70,7 @@ impl Validation {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Editor {
     mode: EditMode,
     state: Snapshot,
@@ -101,6 +105,16 @@ impl Editor {
             indent: "    ".into(),
             line_numbers: false,
         }
+    }
+
+    pub fn mode(&self) -> EditMode {
+        self.mode
+    }
+
+    pub(crate) fn retain_state(&mut self, previous: &Self) {
+        self.state = previous.state.clone();
+        self.undo = previous.undo.clone();
+        self.redo = previous.redo.clone();
     }
 
     pub fn value(&self) -> &str {
@@ -296,6 +310,45 @@ impl Editor {
         }
     }
 
+    pub(crate) fn caret_position(&self) -> (u16, u16) {
+        let prefix = &self.value()[..self.cursor()];
+        let line = prefix.bytes().filter(|&byte| byte == b'\n').count();
+        let tail = prefix.rsplit('\n').next().unwrap_or_default();
+        let mut column = match self.mask {
+            Some(mask) => tail.graphemes(true).count() * mask.width().unwrap_or(0),
+            None => tail.width(),
+        };
+        if self.line_numbers {
+            column += (line + 1).to_string().len() + 3;
+        }
+        (
+            u16::try_from(column).unwrap_or(u16::MAX),
+            u16::try_from(line).unwrap_or(u16::MAX),
+        )
+    }
+
+    pub(crate) fn scroll_limits(&self, columns: u16, rows: u16) -> (u16, u16) {
+        let mut lines = 0usize;
+        let mut width = 0usize;
+        for line in self.value().split('\n') {
+            lines += 1;
+            let line_width = match self.mask {
+                Some(mask) => line.graphemes(true).count() * mask.width().unwrap_or(0),
+                None => line.width(),
+            };
+            let gutter = if self.line_numbers {
+                lines.to_string().len() + 3
+            } else {
+                0
+            };
+            width = width.max(line_width + gutter + 1);
+        }
+        (
+            u16::try_from(width.saturating_sub(usize::from(columns))).unwrap_or(u16::MAX),
+            u16::try_from(lines.saturating_sub(usize::from(rows))).unwrap_or(u16::MAX),
+        )
+    }
+
     /// Convert the model to styled, scrollable text without exposing masked characters.
     pub fn display(
         &self,
@@ -303,6 +356,17 @@ impl Editor {
         scroll_x: u16,
         scroll_y: u16,
         rows: u16,
+    ) -> RichText {
+        self.display_for_widget(selection_style, scroll_x, scroll_y, rows, false)
+    }
+
+    pub(crate) fn display_for_widget(
+        &self,
+        selection_style: TextStyle,
+        scroll_x: u16,
+        scroll_y: u16,
+        rows: u16,
+        focused: bool,
     ) -> RichText {
         let selection = self.selection();
         let mut spans = Vec::new();
@@ -317,12 +381,15 @@ impl Editor {
                     spans.push(TextSpan::plain(format!("{line} │ ")));
                     line += 1;
                 }
+                if focused && offset == self.cursor() && grapheme == "\n" {
+                    spans.push(TextSpan::plain(" ").styled(selection_style));
+                }
                 let value = match self.mask {
                     Some(mask) if grapheme != "\n" => mask.to_string(),
                     _ => grapheme.into(),
                 };
                 let mut span = TextSpan::plain(value);
-                if selection.contains(&offset) {
+                if selection.contains(&offset) || (focused && offset == self.cursor()) {
                     span.style = selection_style;
                 }
                 spans.push(span);
@@ -330,6 +397,9 @@ impl Editor {
             if self.line_numbers && self.state.text.ends_with('\n') {
                 spans.push(TextSpan::plain(format!("{line} │ ")));
             }
+        }
+        if focused && self.cursor() == self.value().len() {
+            spans.push(TextSpan::plain(" ").styled(selection_style));
         }
         RichText {
             spans,

@@ -43,8 +43,8 @@ def frame_cells(encoded):
     return width, cells
 
 
-def verify_replay(stage, lua):
-    source = Path(__file__).parent / "fixtures" / "workspace.ndjson"
+def verify_replay(stage, lua, fixture="workspace"):
+    source = Path(__file__).parent / "fixtures" / f"{fixture}.ndjson"
     steps = [json.loads(line) for line in source.read_text().splitlines()]
     workload = "".join(json.dumps(step["request"], ensure_ascii=False) + "\n" for step in steps)
     consumers = {
@@ -73,7 +73,7 @@ def verify_replay(stage, lua):
             reference = replies
         else:
             assert replies == reference, (name, "replies differ from native Rust")
-        print(f"{name}: all {len(steps)} workspace interaction replies match")
+        print(f"{name}: all {len(steps)} {fixture} replies match")
 
     from termite_tui import _load
 
@@ -163,6 +163,7 @@ def verify_terminal(stage, enhanced):
 if __name__ == "__main__":
     stage = Path(sys.argv[1]).resolve()
     verify_replay(stage, sys.argv[2])
+    verify_replay(stage, sys.argv[2], "gallery-content")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

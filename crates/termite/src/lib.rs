@@ -1,4 +1,5 @@
 //! A caller-driven terminal UI with a native Rust component API.
+mod choice;
 mod component;
 pub mod document;
 mod editor;
@@ -6,6 +7,7 @@ mod input;
 mod layout;
 mod log_view;
 mod markdown;
+mod markup;
 mod motion;
 mod navigation;
 mod overlay;
@@ -19,6 +21,7 @@ mod shortcuts;
 mod stylesheet;
 mod terminal;
 mod view;
+mod widget;
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -27,6 +30,7 @@ use std::{
     time::Duration,
 };
 
+pub use choice::{Choice, ChoiceItem, ChoiceKind};
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use editor::{EditEvent, EditMode, Editor, Validation};
@@ -37,6 +41,7 @@ pub use input::{
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Rect, Track};
 pub use log_view::{LogView, display_value};
 pub use markdown::{Heading, MarkdownDocument};
+pub use markup::{MarkupError, escape_markup};
 use motion::Timeline;
 pub use motion::{Easing, Motion, MotionEvent, MotionTiming, MotionValue, TransitionId};
 use navigation::Navigation;
@@ -59,6 +64,7 @@ use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 use terminal::LiveTerminal;
 pub use view::{ActionId, Key, Node, ViewError};
+pub use widget::{EditorWidget, Widget, WidgetEvent, WidgetOutcome};
 
 #[derive(Debug)]
 pub enum Error {
@@ -170,6 +176,7 @@ pub struct Session {
     scheduler: Scheduler,
     timeline: Timeline,
     buttons: HashMap<Key, ActionId>,
+    widget_events: VecDeque<WidgetEvent>,
     focus: Option<Key>,
     input: VecDeque<QueuedInput>,
     routing: Routing,
@@ -226,6 +233,7 @@ impl Session {
             dirty: Invalidation::Layout,
             components: Components::default(),
             buttons: HashMap::new(),
+            widget_events: VecDeque::new(),
             focus: None,
             input: VecDeque::new(),
             routing: Routing::default(),
@@ -243,12 +251,15 @@ impl Session {
     }
 
     /// Atomically replace the view and report unmounts followed by mounts.
-    pub fn submit_with_lifecycle(&mut self, root: Node) -> Result<Vec<Lifecycle>, Error> {
+    pub fn submit_with_lifecycle(&mut self, mut root: Node) -> Result<Vec<Lifecycle>, Error> {
         self.ensure_open()?;
         let view::ValidatedView {
             buttons,
             components,
         } = root.validate().map_err(Error::InvalidView)?;
+        if let Some(previous) = &self.root {
+            root.retain_widgets(previous);
+        }
         let changes = self
             .components
             .reconcile(components)
@@ -265,8 +276,8 @@ impl Session {
             }
         }
         self.buttons = buttons.into_iter().collect();
-        self.reconcile_focus();
         self.root = Some(root);
+        self.reconcile_focus();
         self.invalidate(Invalidation::Layout);
         Ok(changes)
     }
@@ -515,6 +526,7 @@ impl Session {
 
     pub fn close(&mut self) -> Result<(), Error> {
         self.input.clear();
+        self.widget_events.clear();
         self.routing = Routing::default();
         self.shortcuts = Shortcuts::default();
         self.navigation = Navigation::default();

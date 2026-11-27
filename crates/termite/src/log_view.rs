@@ -6,13 +6,13 @@ use serde_json::Value;
 
 use crate::{Color, RichText, TextOverflow, TextSpan, TextStyle};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
     spans: Vec<TextSpan>,
     rows: usize,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogView {
     entries: VecDeque<Entry>,
     limit: usize,
@@ -34,6 +34,21 @@ impl LogView {
             follow_tail,
             pinned_to_tail: follow_tail,
         }
+    }
+
+    pub(crate) fn retain(&mut self, old: &Self) {
+        let skip = old.entries.len().saturating_sub(self.limit);
+        let removed_rows = old
+            .entries
+            .iter()
+            .take(skip)
+            .map(|entry| entry.rows)
+            .fold(0usize, usize::saturating_add);
+        self.entries = old.entries.iter().skip(skip).cloned().collect();
+        self.rows = old.rows.saturating_sub(removed_rows);
+        self.scroll_y = old.scroll_y.saturating_sub(removed_rows);
+        self.scroll_x = old.scroll_x;
+        self.pinned_to_tail = self.follow_tail && (old.pinned_to_tail || !old.follow_tail);
     }
 
     pub fn append(&mut self, spans: Vec<TextSpan>) {
@@ -74,6 +89,20 @@ impl LogView {
         self.pinned_to_tail = self.follow_tail && self.scroll_y == tail;
     }
 
+    pub fn offset(&self, viewport_rows: u16) -> (u16, usize) {
+        let tail = self.rows.saturating_sub(usize::from(viewport_rows));
+        let row = if self.pinned_to_tail {
+            tail
+        } else {
+            self.scroll_y.min(tail)
+        };
+        (self.scroll_x, row)
+    }
+
+    pub fn following(&self) -> bool {
+        self.pinned_to_tail
+    }
+
     pub fn display(&self, viewport_rows: u16) -> RichText {
         let mut spans = Vec::new();
         for (index, entry) in self.entries.iter().enumerate() {
@@ -82,16 +111,11 @@ impl LogView {
             }
             spans.extend(entry.spans.iter().cloned());
         }
-        let tail = self.rows.saturating_sub(usize::from(viewport_rows));
-        let row = if self.pinned_to_tail {
-            tail
-        } else {
-            self.scroll_y.min(tail)
-        };
+        let (column, row) = self.offset(viewport_rows);
         RichText {
             spans,
             overflow: TextOverflow::Clip,
-            scroll_x: self.scroll_x,
+            scroll_x: column,
             scroll_y: u16::try_from(row).unwrap_or(u16::MAX),
             rows: Some(viewport_rows),
             ..RichText::default()

@@ -118,3 +118,28 @@ fn invalid_replacement_leaves_the_current_transition_unchanged() {
         })
     );
 }
+
+#[test]
+fn dashboard_motion_uses_the_same_controlled_clock() {
+    use serde_json::{Value, json};
+    use termite::document;
+
+    let mut session = Session::headless(Size::new(20, 5), Theme::default()).unwrap();
+    let mut run = |request: Value| document::execute(&mut session, &request.to_string()).unwrap();
+    run(json!({
+        "op": "start_transition", "id": 5,
+        "from": {"number": 0}, "to": {"number": 24},
+        "timing": {"millis": 100}, "delay_ms": 10, "easing": "ease_in",
+    }));
+    run(json!({"op":"advance_clock","millis":60}));
+    assert_eq!(
+        run(json!({"op":"transition_value","id":5})),
+        json!({"number":6})
+    );
+    run(json!({"op":"reduced_motion","enabled":true}));
+    assert_eq!(
+        run(json!({"op":"poll_motion"})),
+        json!({"kind":"completed","id":5,"value":{"number":24}})
+    );
+    assert_eq!(run(json!({"op":"poll_motion"})), Value::Null);
+}

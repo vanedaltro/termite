@@ -11,13 +11,18 @@ use crate::{
     Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect, RuntimeEvent,
     ScreenKind, Session, Size, Style, Theme, Track, Update, WorkResult,
 };
-use crate::{MarkdownDocument, RichText, TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget};
+use crate::{
+    Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, LogView, MarkdownDocument, Motion,
+    MotionTiming, MotionValue, RichText, TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget,
+    Validation, ViewError, Widget,
+};
 
 /// A malformed dashboard document or a failed runtime operation.
 #[derive(Debug)]
 pub enum DocumentError {
     Syntax(serde_json::Error),
     Runtime(Error),
+    Markup(crate::MarkupError),
     InvalidColor(u32),
 }
 
@@ -32,6 +37,7 @@ impl std::fmt::Display for DocumentError {
         match self {
             Self::Syntax(error) => error.fmt(formatter),
             Self::Runtime(error) => error.fmt(formatter),
+            Self::Markup(error) => error.fmt(formatter),
             Self::InvalidColor(color) => write!(formatter, "invalid dashboard color code {color}"),
         }
     }
@@ -172,6 +178,43 @@ enum Request {
     MarkdownHeadings {
         source: String,
     },
+    StartTransition {
+        id: u64,
+        from: MotionValue,
+        to: MotionValue,
+        timing: SceneMotionTiming,
+        #[serde(default)]
+        delay_ms: u64,
+        #[serde(default)]
+        easing: Easing,
+    },
+    TransitionValue {
+        id: u64,
+    },
+    CancelTransition {
+        id: u64,
+    },
+    ReducedMotion {
+        enabled: bool,
+    },
+    PollMotion,
+    AppendLog {
+        key: Key,
+        spans: Vec<SceneTextSpan>,
+    },
+    ScrollLog {
+        key: Key,
+        x: u16,
+        y: usize,
+    },
+    PollWidget,
+    WidgetState {
+        key: Key,
+    },
+    ApplyEditorSuggestion {
+        key: Key,
+        index: usize,
+    },
     Draw,
 }
 
@@ -192,6 +235,22 @@ enum SceneInput {
     Interrupt,
     Resize { columns: u16, rows: u16 },
     Pointer { column: u16, row: u16 },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneMotionTiming {
+    Millis(u64),
+    Speed(f64),
+}
+
+impl From<SceneMotionTiming> for MotionTiming {
+    fn from(timing: SceneMotionTiming) -> Self {
+        match timing {
+            SceneMotionTiming::Millis(ms) => Self::Duration(Duration::from_millis(ms)),
+            SceneMotionTiming::Speed(units_per_second) => Self::Speed(units_per_second),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -301,11 +360,45 @@ enum SceneLayout {
         scroll_y: u16,
         rows: Option<u16>,
     },
+    Markup {
+        source: String,
+        rows: Option<u16>,
+    },
     Markdown {
         source: String,
         rows: Option<u16>,
         heading: Option<usize>,
         viewport_columns: Option<u16>,
+    },
+    Log {
+        limit: usize,
+        #[serde(default)]
+        follow_tail: bool,
+        #[serde(default = "one")]
+        rows: u16,
+    },
+    Value {
+        value: Value,
+        rows: Option<u16>,
+        #[serde(default)]
+        scroll_x: u16,
+        #[serde(default)]
+        scroll_y: u16,
+    },
+    Editor {
+        mode: EditMode,
+        #[serde(default)]
+        value: String,
+        #[serde(default = "one")]
+        rows: u16,
+        #[serde(default)]
+        options: SceneEditorOptions,
+    },
+    Choice {
+        control: ChoiceKind,
+        items: Vec<ChoiceItem>,
+        #[serde(default = "one")]
+        rows: u16,
     },
     Button {
         text: String,
@@ -342,6 +435,34 @@ enum SceneLayout {
     Canvas {
         commands: Vec<SceneDraw>,
     },
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct SceneEditorOptions {
+    read_only: bool,
+    validation: Validation,
+    placeholder: String,
+    mask: Option<char>,
+    line_numbers: bool,
+    indent: Option<String>,
+    suggestions: Vec<String>,
+}
+
+impl SceneEditorOptions {
+    fn build(self, mode: EditMode, value: String) -> Editor {
+        let mut editor = Editor::new(mode, value);
+        editor.read_only = self.read_only;
+        editor.validation = self.validation;
+        editor.placeholder = self.placeholder;
+        editor.mask = self.mask;
+        editor.line_numbers = self.line_numbers;
+        if let Some(indent) = self.indent {
+            editor.indent = indent;
+        }
+        editor.set_suggestions(self.suggestions);
+        editor
+    }
 }
 
 #[derive(Deserialize)]
@@ -473,6 +594,11 @@ impl SceneLayout {
                     rows,
                 },
             ),
+            Self::Markup { source, rows } => {
+                let mut text = RichText::from_markup(&source).map_err(DocumentError::Markup)?;
+                text.rows = rows;
+                Node::rich_text(key, text)
+            }
             Self::Markdown {
                 source,
                 rows,
@@ -489,6 +615,34 @@ impl SceneLayout {
                 text.rows = rows;
                 Node::rich_text(key, text)
             }
+            Self::Log {
+                limit,
+                follow_tail,
+                rows,
+            } => Node::widget(key, Widget::log(LogView::new(limit, follow_tail), rows)),
+            Self::Value {
+                value,
+                rows,
+                scroll_x,
+                scroll_y,
+            } => {
+                let mut text = crate::display_value(&value);
+                text.rows = rows;
+                text.scroll_x = scroll_x;
+                text.scroll_y = scroll_y;
+                Node::rich_text(key, text)
+            }
+            Self::Editor {
+                mode,
+                value,
+                rows,
+                options,
+            } => Node::widget(key, Widget::editor(options.build(mode, value), rows)),
+            Self::Choice {
+                control,
+                items,
+                rows,
+            } => Node::widget(key, Widget::Choice(Choice::new(control, items, rows))),
             Self::Button {
                 text,
                 action,
@@ -805,6 +959,69 @@ impl Request {
                 .invoke_command(&provider, &id)?
                 .map_or(Value::Null, event),
             Self::CancelCommandQuery => json!({ "cancelled": session.cancel_command_query()? }),
+            Self::StartTransition {
+                id,
+                from,
+                to,
+                timing,
+                delay_ms,
+                easing,
+            } => {
+                session.start_transition(
+                    id,
+                    Motion {
+                        from,
+                        to,
+                        timing: timing.into(),
+                        delay: Duration::from_millis(delay_ms),
+                        easing,
+                    },
+                )?;
+                Value::Null
+            }
+            Self::TransitionValue { id } => json!(session.transition_value(id)?),
+            Self::CancelTransition { id } => json!({"cancelled": session.cancel_transition(id)?}),
+            Self::ReducedMotion { enabled } => {
+                session.set_reduced_motion(enabled)?;
+                Value::Null
+            }
+            Self::PollMotion => json!(session.poll_motion()?),
+            Self::AppendLog { key, spans } => {
+                let spans = spans
+                    .into_iter()
+                    .map(SceneTextSpan::build)
+                    .collect::<Result<Vec<_>, _>>()?;
+                session.append_log(key, spans)?;
+                Value::Null
+            }
+            Self::ScrollLog { key, x, y } => {
+                session.scroll_log(key, x, y)?;
+                Value::Null
+            }
+            Self::PollWidget => json!(session.poll_widget()?),
+            Self::WidgetState { key } => match session.widget(key) {
+                Some(Widget::Editor(widget)) => {
+                    let editor = &widget.editor;
+                    json!({
+                        "kind": "editor", "value": editor.value(), "cursor": editor.cursor(),
+                        "selection": [editor.selection().start, editor.selection().end],
+                        "scroll": [widget.scroll_x, widget.scroll_y],
+                        "suggestions": editor.suggestions().collect::<Vec<_>>(),
+                    })
+                }
+                Some(Widget::Choice(choice)) => json!({
+                    "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
+                    "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
+                }),
+                Some(Widget::Log { view, rows }) => json!({
+                    "kind": "log", "entries": view.len(), "following": view.following(),
+                    "scroll": view.offset(*rows),
+                }),
+                None => return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into()),
+            },
+            Self::ApplyEditorSuggestion { key, index } => {
+                json!(session.apply_editor_suggestion(key, index)?)
+            }
             Self::TextAt { column, row } => session.draw()?.text_target(column, row).map_or(
                 Value::Null,
                 |(key, target)| json!({"key": key, "target": target}),

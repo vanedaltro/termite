@@ -1,0 +1,311 @@
+//! Keyed choice and list state shared by the terminal controls.
+
+use std::collections::{BTreeSet, HashSet};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    Color, InteractionInput, Key, KeyPhase, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle,
+    WidgetOutcome,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChoiceKind {
+    Checkbox,
+    Switch,
+    Radio,
+    Select,
+    Options,
+    MultiSelect,
+    List,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChoiceItem {
+    pub key: Key,
+    pub label: String,
+    #[serde(default)]
+    pub disabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    kind: ChoiceKind,
+    items: Vec<ChoiceItem>,
+    selected: BTreeSet<Key>,
+    cursor: Option<Key>,
+    scroll: usize,
+    expanded: bool,
+    rows: u16,
+}
+
+impl Choice {
+    pub fn new(kind: ChoiceKind, items: Vec<ChoiceItem>, rows: u16) -> Self {
+        let cursor = items
+            .iter()
+            .find(|item| !item.disabled)
+            .map(|item| item.key);
+        let mut selected = BTreeSet::new();
+        if kind == ChoiceKind::Radio
+            && let Some(key) = cursor
+        {
+            selected.insert(key);
+        }
+        Self {
+            kind,
+            items,
+            selected,
+            cursor,
+            scroll: 0,
+            expanded: false,
+            rows: rows.max(1),
+        }
+    }
+
+    pub fn kind(&self) -> ChoiceKind {
+        self.kind
+    }
+
+    pub fn selected(&self) -> impl Iterator<Item = Key> + '_ {
+        self.items
+            .iter()
+            .filter(|item| self.selected.contains(&item.key))
+            .map(|item| item.key)
+    }
+
+    pub fn cursor(&self) -> Option<Key> {
+        self.cursor
+    }
+
+    pub fn expanded(&self) -> bool {
+        self.expanded
+    }
+
+    pub(crate) fn rows(&self) -> u16 {
+        if self.kind == ChoiceKind::Select && !self.expanded {
+            1
+        } else {
+            self.rows
+        }
+    }
+
+    pub(crate) fn valid(&self) -> bool {
+        let mut keys = HashSet::new();
+        self.items.iter().all(|item| keys.insert(item.key))
+            && (!matches!(self.kind, ChoiceKind::Checkbox | ChoiceKind::Switch)
+                || self.items.len() == 1)
+    }
+
+    pub(crate) fn enabled(&self) -> bool {
+        self.items.iter().any(|item| !item.disabled)
+    }
+
+    fn contains_enabled(&self, key: Key) -> bool {
+        self.items
+            .iter()
+            .any(|item| item.key == key && !item.disabled)
+    }
+
+    pub(crate) fn retain(&mut self, old: &Self) {
+        if self.kind != old.kind {
+            return;
+        }
+        self.cursor = old
+            .cursor
+            .filter(|&key| self.contains_enabled(key))
+            .or(self.cursor);
+        self.selected = old
+            .selected
+            .iter()
+            .copied()
+            .filter(|&key| self.contains_enabled(key))
+            .collect();
+        if self.kind == ChoiceKind::Radio
+            && self.selected.is_empty()
+            && let Some(cursor) = self.cursor
+        {
+            self.selected.insert(cursor);
+        }
+        self.expanded = old.expanded;
+        self.scroll = old.scroll;
+        self.reveal_cursor();
+    }
+
+    pub(crate) fn input(
+        &mut self,
+        input: &InteractionInput,
+        hit_row: Option<u16>,
+    ) -> Option<WidgetOutcome> {
+        match input {
+            InteractionInput::Pointer {
+                pointer: crate::PointerKind::Down(crate::PointerButton::Left),
+                ..
+            } => {
+                if self.kind == ChoiceKind::Select && !self.expanded {
+                    return self.activate_cursor();
+                }
+                let item = self.items.get(self.scroll + usize::from(hit_row?))?;
+                if item.disabled {
+                    return None;
+                }
+                self.cursor = Some(item.key);
+                self.activate_cursor()
+            }
+            InteractionInput::Pointer {
+                pointer: crate::PointerKind::Wheel { y, .. },
+                ..
+            } if self.kind != ChoiceKind::Select || self.expanded => {
+                let limit = self.items.len().saturating_sub(usize::from(self.rows));
+                self.scroll = self
+                    .scroll
+                    .saturating_add_signed(isize::from(*y))
+                    .min(limit);
+                Some(WidgetOutcome::Scrolled {
+                    x: 0,
+                    y: u16::try_from(self.scroll).unwrap_or(u16::MAX),
+                })
+            }
+            InteractionInput::Key {
+                key,
+                phase: KeyPhase::Press | KeyPhase::Repeat,
+                modifiers,
+            } if *modifiers == crate::Modifiers::default() => match key {
+                KeySymbol::Up | KeySymbol::Down | KeySymbol::Left | KeySymbol::Right => {
+                    self.step(matches!(key, KeySymbol::Up | KeySymbol::Left))
+                }
+                KeySymbol::Enter | KeySymbol::Character(' ') => self.activate_cursor(),
+                KeySymbol::Escape if self.expanded => {
+                    self.expanded = false;
+                    Some(WidgetOutcome::Cursor { item: self.cursor })
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    fn step(&mut self, backward: bool) -> Option<WidgetOutcome> {
+        let enabled: Vec<_> = self
+            .items
+            .iter()
+            .filter(|item| !item.disabled)
+            .map(|item| item.key)
+            .collect();
+        if enabled.is_empty() {
+            return None;
+        }
+        let old = self
+            .cursor
+            .and_then(|key| enabled.iter().position(|&candidate| candidate == key))
+            .unwrap_or(0);
+        let next = if backward {
+            (old + enabled.len() - 1) % enabled.len()
+        } else {
+            (old + 1) % enabled.len()
+        };
+        self.cursor = Some(enabled[next]);
+        self.reveal_cursor();
+        if self.kind == ChoiceKind::Radio {
+            self.activate_cursor()
+        } else {
+            Some(WidgetOutcome::Cursor { item: self.cursor })
+        }
+    }
+
+    fn reveal_cursor(&mut self) {
+        let height = usize::from(self.rows);
+        let tail = self.items.len().saturating_sub(height);
+        self.scroll = self.scroll.min(tail);
+        if let Some(index) = self
+            .cursor
+            .and_then(|key| self.items.iter().position(|item| item.key == key))
+        {
+            if index < self.scroll {
+                self.scroll = index;
+            } else if index >= self.scroll + height {
+                self.scroll = index + 1 - height;
+            }
+        }
+    }
+
+    fn activate_cursor(&mut self) -> Option<WidgetOutcome> {
+        let key = self.cursor?;
+        match self.kind {
+            ChoiceKind::Checkbox | ChoiceKind::Switch | ChoiceKind::MultiSelect => {
+                if !self.selected.remove(&key) {
+                    self.selected.insert(key);
+                }
+            }
+            ChoiceKind::Select if !self.expanded => {
+                self.expanded = true;
+                self.reveal_cursor();
+                return Some(WidgetOutcome::Cursor { item: self.cursor });
+            }
+            ChoiceKind::Radio | ChoiceKind::Select => {
+                self.selected.clear();
+                self.selected.insert(key);
+                self.expanded = false;
+            }
+            ChoiceKind::Options | ChoiceKind::List => {
+                return Some(WidgetOutcome::Activated { item: key });
+            }
+        }
+        Some(WidgetOutcome::Chosen {
+            item: key,
+            selected: self.selected().collect(),
+        })
+    }
+
+    pub(crate) fn display(&self, focused: bool) -> RichText {
+        let mut spans = Vec::new();
+        if self.kind == ChoiceKind::Select && !self.expanded {
+            let current = self
+                .items
+                .iter()
+                .find(|item| self.selected.contains(&item.key))
+                .map_or("Choose", |item| item.label.as_str());
+            spans.push(TextSpan::plain(format!("▾ {current}")));
+        } else {
+            for (index, item) in self
+                .items
+                .iter()
+                .skip(self.scroll)
+                .take(usize::from(self.rows))
+                .enumerate()
+            {
+                if index > 0 {
+                    spans.push(TextSpan::plain("\n"));
+                }
+                let selected = self.selected.contains(&item.key);
+                let prefix = match (self.kind, selected) {
+                    (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, true) => "[x]",
+                    (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, false) => "[ ]",
+                    (ChoiceKind::Switch, true) => "on ",
+                    (ChoiceKind::Switch, false) => "off",
+                    (ChoiceKind::Radio, true) => "(*)",
+                    (ChoiceKind::Radio, false) => "( )",
+                    _ => "   ",
+                };
+                let cursor = focused && self.cursor == Some(item.key);
+                let style = TextStyle {
+                    foreground: if item.disabled {
+                        Some(Color::Indexed(8))
+                    } else {
+                        cursor.then_some(Color::Cyan)
+                    },
+                    bold: cursor.then_some(true),
+                    ..TextStyle::default()
+                };
+                spans.push(TextSpan::plain(format!("{prefix} {}", item.label)).styled(style));
+            }
+        }
+        RichText {
+            spans,
+            overflow: TextOverflow::Clip,
+            rows: Some(self.rows()),
+            ..RichText::default()
+        }
+    }
+}

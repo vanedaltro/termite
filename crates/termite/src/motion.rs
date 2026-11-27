@@ -9,7 +9,8 @@ use crate::{Error, Session};
 
 pub type TransitionId = u64;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum MotionValue {
     Number(i32),
     Position { x: i32, y: i32 },
@@ -23,7 +24,8 @@ pub enum MotionTiming {
     Speed(f64),
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Easing {
     #[default]
     Linear,
@@ -52,7 +54,8 @@ pub struct Motion {
     pub easing: Easing,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MotionEvent {
     Completed {
         id: TransitionId,

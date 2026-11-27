@@ -117,3 +117,38 @@ fn document_replies_include_markdown_headings_and_clipped_link_targets() {
             .is_null()
     );
 }
+
+#[test]
+fn escaped_markup_is_literal_and_trusted_links_activate_through_focus() {
+    use std::time::Duration;
+    use termite::{Event, Input, WidgetOutcome, escape_markup};
+
+    let escaped = escape_markup(r"[bold]name\[x]");
+    let text =
+        RichText::from_markup(&format!("[bold]{escaped}[/] [link=about:blank]Read[/]")).unwrap();
+
+    assert_eq!(text.spans[0].text, r"[bold]name\[x]");
+    assert_eq!(text.spans[0].style.bold, Some(true));
+    assert_eq!(text.spans[0].target, None);
+    assert!(RichText::from_markup("abc[bold]unclosed").is_err());
+
+    let mut session = Session::headless(Size::new(24, 2), Theme::default()).unwrap();
+    session.submit(Node::rich_text(7, text)).unwrap();
+    assert_eq!(session.focused_key(), Some(7));
+    session.inject(Input::Enter).unwrap();
+    assert_eq!(
+        session
+            .poll_interaction(Duration::ZERO)
+            .unwrap()
+            .unwrap()
+            .outcome,
+        Event::Updated
+    );
+    assert_eq!(
+        session.poll_widget().unwrap().unwrap().outcome,
+        WidgetOutcome::TextActivated {
+            target: TextTarget::Link("about:blank".into())
+        }
+    );
+    assert!(session.poll_widget().unwrap().is_none());
+}

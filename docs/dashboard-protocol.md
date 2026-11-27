@@ -53,3 +53,56 @@ A grid track is `{"cells": 4}` or `{"fraction": 1}`. Dock edges are `top`, `righ
 Styles contain `foreground`, `background`, and `bold`. Color codes match the C header. Stylesheet declarations support `color`, `background`, and `bold`, with type, universal, ID, class, focus and disabled selectors, and child and descendant combinators. Color values include `default`, `white`, `cyan`, `#RRGGBB`, and `var(--token)`. Missing tokens let the next valid declaration apply. `initial` restores the theme property. Indexed mode maps RGB to the xterm color cube.
 
 The [shared fixture](../tests/fixtures/dashboard.ndjson) contains a complete dashboard replay that uses this protocol. Run it with the [staged consumer check](../tests/verify-consumers.sh).
+
+## Content, choice controls, and motion
+
+Use `poll_interaction` to dispatch input to mounted controls. `poll_widget`
+returns the next widget event as `{"key": 3, "outcome": {...}}`, or `null`.
+The outcome kind is `edit`, `scrolled`, `cursor`, `chosen`, or
+`activated`. Cursor and activation outcomes contain `item`. A choice
+outcome includes the selected keys in view order.
+
+- An `editor` node takes `mode` (`field` or `document`), an optional
+  `value` and `rows`, and an optional `options` object with `read_only`,
+  `validation`, `placeholder`, `mask`, `line_numbers`, `indent`, and
+  `suggestions`. Validation accepts `none`, `required`, `digits`, or
+  `{"length":{"min":1,"max":5}}`. `widget_state` takes `key` and returns
+  the editor value, cursor and selection as UTF-8 byte offsets, scroll offsets
+  and matching suggestions. Masking applies to rendered cells.
+  `apply_editor_suggestion` takes the widget `key` and a zero-based `index`
+  into the current matching suggestions.
+- A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
+  `options`, `multi_select`, or `list`), `items` with a unique numeric
+  `key`, `label`, and optional `disabled`, and an optional `rows`.
+  `widget_state` returns the cursor key, selected keys, and expanded state.
+
+| Motion operation | Request fields besides `op` | Reply |
+| --- | --- | --- |
+| `start_transition` | `id`, `from`, `to`, `timing`, optional `delay_ms` and `easing` | `null` |
+| `transition_value` | `id` | Current value or `null` |
+| `cancel_transition` | `id` | `cancelled` |
+| `reduced_motion` | `enabled` | `null` |
+| `poll_motion` | None | Event with `kind` (`completed` or `cancelled`), `id`, and `value`, or `null` |
+
+Motion values are `{"number":10}`, `{"position":{"x":4,"y":2}}`, or
+`{"rgb":{"red":20,"green":150,"blue":255}}`. Both endpoints use the
+same value type. Timing is `{"millis":200}` or `{"speed":40}` units per
+second. Easing is `linear`, `ease_in`, `ease_out`, or `ease_in_out`.
+
+`markup` takes a trusted `source` and optional `rows`. Tags use
+`[bold]`, `[fg=#rrggbb]`, `[bg=#rrggbb]`, `[link=url]`, or
+`[action=id]` with a closing `[/]`. Escape `[` and backslash with
+a leading backslash to render them literally. `markdown` accepts `source`,
+optional `rows`, and an optional zero-based `heading` with
+`viewport_columns`. `markdown_headings` takes `source` and returns
+heading levels and titles. `text_at` reports a visible target at
+`column`, `row`. Clicking an inline target, or pressing Enter on a
+focused text node, queues a `text_activated` outcome with its `target`.
+Enter activates the first visible target in the focused node.
+
+A `log` takes a retention `limit`, optional `follow_tail`, and optional
+`rows`. `append_log` takes the log's `key` and `spans` for one entry.
+`scroll_log` takes the `key` and offsets `x`, `y`. Returning to the tail
+resumes following when configured. `widget_state` reports entry count,
+tail-following state, and scroll offsets. A `value` node takes structured
+JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.

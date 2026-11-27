@@ -1,7 +1,7 @@
 use std::{collections::HashSet, error::Error, fmt};
 
 use crate::{
-    ComponentKind, Dock, DrawText, Grid, Layer, RichText, Size, Style,
+    ComponentKind, Dock, DrawText, Grid, Layer, RichText, Size, Style, Widget,
     component::ComponentDescription,
 };
 
@@ -23,6 +23,7 @@ pub(crate) enum Kind {
     Column(Vec<Node>),
     Label(String),
     RichText(RichText),
+    Widget(Widget),
     Grid(Grid),
     Dock {
         docks: Vec<Dock>,
@@ -53,6 +54,7 @@ pub enum ViewError {
     TooManyMounts,
     InvalidGrid,
     InvalidTextTarget,
+    InvalidWidget(Key),
     UnknownComponent(Key),
     UnsupportedProperty(Key),
 }
@@ -65,6 +67,9 @@ impl fmt::Display for ViewError {
             Self::UnknownComponent(key) => write!(f, "component {key} is not mounted"),
             Self::UnsupportedProperty(key) => {
                 write!(f, "component {key} does not support this property")
+            }
+            Self::InvalidWidget(key) => {
+                write!(f, "invalid widget configuration at component {key}")
             }
             Self::InvalidTextTarget => f.write_str("invalid text navigation target or viewport"),
             Self::InvalidGrid => f.write_str("grid children must fit defined rows and columns"),
@@ -95,6 +100,10 @@ impl Node {
 
     pub fn rich_text(key: Key, text: RichText) -> Self {
         Self::new(key, Kind::RichText(text))
+    }
+
+    pub fn widget(key: Key, widget: Widget) -> Self {
+        Self::new(key, Kind::Widget(widget))
     }
 
     pub fn button(key: Key, text: impl Into<String>, action: ActionId) -> Self {
@@ -246,6 +255,9 @@ impl Node {
                     pending.push((base, Some(node.key), depth + 1));
                 }
                 Kind::Scroll { content, .. } => pending.push((content, Some(node.key), depth + 1)),
+                Kind::Widget(widget) if !widget.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
                 Kind::Button {
                     action,
                     enabled: true,
@@ -274,6 +286,41 @@ impl Node {
             }
             Kind::Scroll { content, .. } => visit(content),
             _ => {}
+        }
+    }
+
+    pub(crate) fn has_text_targets(&self) -> bool {
+        matches!(&self.kind, Kind::RichText(text) if text.spans.iter().any(|span| span.target.is_some()))
+    }
+
+    pub(crate) fn find(&self, key: Key) -> Option<&Node> {
+        if self.key == key {
+            return Some(self);
+        }
+        let mut found = None;
+        self.visit_children(|child| {
+            if found.is_none() {
+                found = child.find(key);
+            }
+        });
+        found
+    }
+
+    pub(crate) fn retain_widgets(&mut self, previous: &Node) {
+        fn index<'a>(root: &'a Node, widgets: &mut Vec<(Key, &'a Widget)>) {
+            if let Kind::Widget(widget) = &root.kind {
+                widgets.push((root.key, widget));
+            }
+            root.visit_children(|child| index(child, widgets));
+        }
+        let mut widgets = Vec::new();
+        index(previous, &mut widgets);
+        for (key, old) in widgets {
+            if let Some(node) = self.find_mut(key)
+                && let Kind::Widget(new) = &mut node.kind
+            {
+                new.retain(old);
+            }
         }
     }
 
@@ -309,6 +356,9 @@ impl Node {
             Kind::Column(_) => ComponentKind::Column,
             Kind::Label(_) => ComponentKind::Label,
             Kind::RichText(_) => ComponentKind::RichText,
+            Kind::Widget(Widget::Editor(_)) => ComponentKind::Editor,
+            Kind::Widget(Widget::Choice(_)) => ComponentKind::Choice,
+            Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Button { .. } => ComponentKind::Button,
             Kind::Grid(_) => ComponentKind::Grid,
             Kind::Dock { .. } => ComponentKind::Dock,
@@ -341,6 +391,7 @@ impl Node {
                 .map(|child| child.desired_rows(width))
                 .fold(0, u16::saturating_add),
             Kind::RichText(text) => text.desired_rows(width),
+            Kind::Widget(widget) => widget.rows(),
             _ => 1,
         }
     }

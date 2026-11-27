@@ -139,6 +139,14 @@ impl Frame {
             .map(|(key, target)| (*key, target))
     }
 
+    pub(crate) fn first_text_target(&self, owner: Key) -> Option<&TextTarget> {
+        self.text_targets
+            .iter()
+            .filter(|(_, (key, _))| *key == owner)
+            .min_by_key(|(index, _)| *index)
+            .map(|(_, (_, target))| target)
+    }
+
     fn write_styled_glyph(
         &mut self,
         key: Key,
@@ -521,6 +529,15 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::RichText(text) => {
                 let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
+                for glyph in text.layout(bounds.width, bounds.height) {
+                    let style = self.styles.quantize(glyph.style.apply(base));
+                    self.frame
+                        .write_styled_glyph(node.key, bounds, clip, glyph, style);
+                }
+            }
+            Kind::Widget(widget) => {
+                let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
+                let text = widget.display(self.focus == Some(node.key));
                 for glyph in text.layout(bounds.width, bounds.height) {
                     let style = self.styles.quantize(glyph.style.apply(base));
                     self.frame

@@ -4,17 +4,17 @@
 
 ## 2. Implement content and editing
 
-- [ ] Implement styled text, wrapping, markup, hyperlinks, and Markdown navigation. Styled-cell layout, structured spans, Markdown headings, and visible link targets now have native tests.
-- [ ] Implement logs and structured values, forms, validation, and multiline editing. The text buffer, field validation and suggestions, and bounded logs now have native tests. Widget mounting and syntax styling remain open.
+- [ ] Implement styled text, wrapping, markup, hyperlinks, and Markdown navigation. Native tests cover styled cells, trusted and escaped markup, Markdown headings, and semantic link activation. Full viewer navigation and gallery coverage remain open.
+- [ ] Implement logs and structured values, forms, validation, and multiline editing. Mounted fields, editors, logs, and structured values use the shared document protocol. Syntax styling and live gallery coverage remain open.
 
 ## 3. Implement widgets and motion
 
-- [ ] Implement choice controls, lists, trees, tables, tabs, and structural widgets.
+- [ ] Implement choice controls, lists, trees, tables, tabs, and structural widgets. Mounted choice controls and lists emit typed events and retain keyed state.
 - [ ] Implement indicators, charts, canvas primitives, calendar navigation, and decorative cell art.
-- [ ] Implement timed and speed-based transitions, easing, reduced motion, interruption, and cancellation. The session timeline uses the existing clock and has deterministic tests. Gallery rendering and wire operations remain open.
+- [ ] Implement timed and speed-based transitions, easing, reduced motion, interruption, and cancellation. The timeline uses the existing clock through the native and document APIs. Gallery rendering remains open.
 
 ## 4. Verify and deliver
 
-- [ ] Build the live gallery and share its operations through the additive ABI and all six APIs.
+- [ ] Build the live gallery and share its operations through the additive ABI and all six APIs. The staged content fixture covers links, fields, choices, logs, and motion.
 - [ ] Run staged gallery replays and live PTY checks on Linux and macOS. Rerun the earlier milestone regressions.
 - [ ] Validate OpenSpec, verify the delivered revision on remote main, and archive the completed change.

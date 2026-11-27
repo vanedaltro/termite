@@ -1,0 +1,368 @@
+//! Mounted widget models and typed, session-owned interaction outcomes.
+
+use serde::Serialize;
+
+use crate::{
+    Choice, EditEvent, Editor, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol,
+    LogView, PointerButton, PointerKind, Rect, RichText, Session, TextSpan, TextStyle, TextTarget,
+    ViewError, view::Kind,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditorWidget {
+    pub editor: Editor,
+    pub rows: u16,
+    pub scroll_x: u16,
+    pub scroll_y: u16,
+}
+
+impl EditorWidget {
+    pub fn new(editor: Editor, rows: u16) -> Self {
+        let rows = rows.max(1);
+        let scroll_y = editor.caret_position().1.saturating_sub(rows - 1);
+        Self {
+            editor,
+            rows,
+            scroll_x: 0,
+            scroll_y,
+        }
+    }
+
+    fn reveal_caret(&mut self, columns: u16, rows: u16) {
+        let (column, row) = self.editor.caret_position();
+        self.scroll_x = reveal_axis(column, self.scroll_x, columns);
+        self.scroll_y = reveal_axis(row, self.scroll_y, rows);
+    }
+}
+
+fn reveal_axis(caret: u16, offset: u16, extent: u16) -> u16 {
+    offset
+        .min(caret)
+        .max(caret.saturating_sub(extent.saturating_sub(1)))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Widget {
+    Editor(Box<EditorWidget>),
+    Choice(Choice),
+    Log { view: Box<LogView>, rows: u16 },
+}
+
+impl Widget {
+    pub fn editor(editor: Editor, rows: u16) -> Self {
+        Self::Editor(Box::new(EditorWidget::new(editor, rows)))
+    }
+
+    pub fn log(view: LogView, rows: u16) -> Self {
+        Self::Log {
+            view: Box::new(view),
+            rows: rows.max(1),
+        }
+    }
+
+    pub(crate) fn rows(&self) -> u16 {
+        match self {
+            Self::Editor(widget) => widget.rows,
+            Self::Choice(widget) => widget.rows(),
+            Self::Log { rows, .. } => *rows,
+        }
+    }
+
+    pub(crate) fn valid(&self) -> bool {
+        match self {
+            Self::Editor(_) => true,
+            Self::Log { .. } => true,
+            Self::Choice(widget) => widget.valid(),
+        }
+    }
+
+    pub(crate) fn focusable(&self) -> bool {
+        match self {
+            Self::Editor(_) => true,
+            Self::Log { .. } => false,
+            Self::Choice(widget) => widget.enabled(),
+        }
+    }
+
+    pub(crate) fn accepts_text(&self) -> bool {
+        matches!(self, Self::Editor(_))
+    }
+
+    pub(crate) fn retain(&mut self, old: &Self) {
+        match (self, old) {
+            (Self::Editor(new), Self::Editor(old)) if new.editor.mode() == old.editor.mode() => {
+                new.editor.retain_state(&old.editor);
+                new.scroll_x = old.scroll_x;
+                new.scroll_y = old.scroll_y;
+            }
+            (Self::Choice(new), Self::Choice(old)) => new.retain(old),
+            (Self::Log { view: new, .. }, Self::Log { view: old, .. }) => new.retain(old),
+            _ => {}
+        }
+    }
+
+    pub(crate) fn display(&self, focused: bool) -> RichText {
+        match self {
+            Self::Editor(widget) => widget.editor.display_for_widget(
+                TextStyle {
+                    background: Some(crate::Color::Indexed(4)),
+                    bold: Some(true),
+                    ..TextStyle::default()
+                },
+                widget.scroll_x,
+                widget.scroll_y,
+                widget.rows,
+                focused,
+            ),
+            Self::Choice(widget) => widget.display(focused),
+            Self::Log { view, rows } => view.display(*rows),
+        }
+    }
+
+    fn input(&mut self, input: &InteractionInput, bounds: Rect) -> Option<WidgetOutcome> {
+        match self {
+            Self::Editor(widget) => {
+                if let InteractionInput::Pointer {
+                    pointer: PointerKind::Wheel { x, y },
+                    ..
+                } = input
+                {
+                    let (max_x, max_y) = widget.editor.scroll_limits(bounds.width, bounds.height);
+                    widget.scroll_x = widget
+                        .scroll_x
+                        .saturating_add_signed(i16::from(*x))
+                        .min(max_x);
+                    widget.scroll_y = widget
+                        .scroll_y
+                        .saturating_add_signed(i16::from(*y))
+                        .min(max_y);
+                    return Some(WidgetOutcome::Scrolled {
+                        x: widget.scroll_x,
+                        y: widget.scroll_y,
+                    });
+                }
+                if matches!(input, InteractionInput::Key { key: KeySymbol::Tab, modifiers, .. } if modifiers.shift)
+                {
+                    return None;
+                }
+                match widget.editor.handle_input(input) {
+                    EditEvent::Ignored => None,
+                    event => {
+                        widget.reveal_caret(bounds.width, bounds.height);
+                        Some(WidgetOutcome::Edit { event })
+                    }
+                }
+            }
+            Self::Log { view, rows } => {
+                let InteractionInput::Pointer {
+                    pointer: PointerKind::Wheel { x, y },
+                    ..
+                } = input
+                else {
+                    return None;
+                };
+                let (column, row) = view.offset(*rows);
+                view.scroll_to(
+                    column.saturating_add_signed(i16::from(*x)),
+                    row.saturating_add_signed(isize::from(*y)),
+                    *rows,
+                );
+                let (x, y) = view.offset(*rows);
+                Some(WidgetOutcome::Scrolled {
+                    x,
+                    y: u16::try_from(y).unwrap_or(u16::MAX),
+                })
+            }
+            Self::Choice(widget) => {
+                let hit_row = match input {
+                    InteractionInput::Pointer { row, .. } => {
+                        u16::try_from(i32::from(*row) - bounds.y).ok()
+                    }
+                    _ => None,
+                };
+                widget.input(input, hit_row)
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum WidgetOutcome {
+    Edit { event: EditEvent },
+    Scrolled { x: u16, y: u16 },
+    Cursor { item: Option<Key> },
+    Chosen { item: Key, selected: Vec<Key> },
+    Activated { item: Key },
+    TextActivated { target: TextTarget },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WidgetEvent {
+    pub key: Key,
+    pub outcome: WidgetOutcome,
+}
+
+impl Session {
+    /// Read a widget on the active view.
+    pub fn widget(&self, key: Key) -> Option<&Widget> {
+        match &self.root.as_ref()?.find(key)?.kind {
+            Kind::Widget(widget) => Some(widget),
+            _ => None,
+        }
+    }
+
+    pub fn poll_widget(&mut self) -> Result<Option<WidgetEvent>, Error> {
+        self.ensure_open()?;
+        Ok(self.widget_events.pop_front())
+    }
+
+    pub fn widget_value(&self, key: Key) -> Result<&Editor, Error> {
+        match self.widget(key) {
+            Some(Widget::Editor(widget)) => Ok(&widget.editor),
+            _ => Err(Error::InvalidView(ViewError::UnsupportedProperty(key))),
+        }
+    }
+
+    pub fn append_log(&mut self, key: Key, spans: Vec<TextSpan>) -> Result<(), Error> {
+        self.ensure_open()?;
+        let Some(Widget::Log { view, .. }) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        view.append(spans);
+        self.invalidate(Invalidation::Paint);
+        Ok(())
+    }
+
+    pub fn scroll_log(&mut self, key: Key, x: u16, y: usize) -> Result<(), Error> {
+        self.ensure_open()?;
+        let Some(Widget::Log { view, rows }) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        view.scroll_to(x, y, *rows);
+        self.invalidate(Invalidation::Paint);
+        Ok(())
+    }
+
+    pub fn apply_editor_suggestion(&mut self, key: Key, index: usize) -> Result<EditEvent, Error> {
+        self.ensure_open()?;
+        let Some(Widget::Editor(widget)) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        let event = widget.editor.apply_suggestion(index);
+        if event != EditEvent::Ignored {
+            self.widget_events.push_back(WidgetEvent {
+                key,
+                outcome: WidgetOutcome::Edit {
+                    event: event.clone(),
+                },
+            });
+            self.invalidate(Invalidation::Paint);
+        }
+        Ok(event)
+    }
+
+    fn widget_mut(&mut self, key: Key) -> Option<&mut Widget> {
+        match &mut self.root.as_mut()?.find_mut(key)?.kind {
+            Kind::Widget(widget) => Some(widget),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn route_text_target(
+        &mut self,
+        key: Key,
+        input: &InteractionInput,
+    ) -> Result<bool, Error> {
+        if !self
+            .root
+            .as_ref()
+            .and_then(|root| root.find(key))
+            .is_some_and(crate::Node::has_text_targets)
+        {
+            return Ok(false);
+        }
+        let target = match input {
+            InteractionInput::Pointer {
+                column,
+                row,
+                pointer: PointerKind::Down(PointerButton::Left),
+                ..
+            } => self
+                .refresh_frame()?
+                .text_target(*column, *row)
+                .filter(|(owner, _)| *owner == key)
+                .map(|(_, target)| target.clone()),
+            InteractionInput::Key {
+                key: KeySymbol::Enter,
+                phase: KeyPhase::Press,
+                modifiers,
+            } if *modifiers == crate::Modifiers::default() => {
+                self.refresh_frame()?.first_text_target(key).cloned()
+            }
+            _ => None,
+        };
+        let Some(target) = target else {
+            return Ok(false);
+        };
+        self.set_focus(Some(key));
+        self.widget_events.push_back(WidgetEvent {
+            key,
+            outcome: WidgetOutcome::TextActivated { target },
+        });
+        Ok(true)
+    }
+
+    pub(crate) fn route_widget(
+        &mut self,
+        key: Key,
+        input: &InteractionInput,
+    ) -> Result<bool, Error> {
+        let Some(widget) = self.widget(key) else {
+            return Ok(false);
+        };
+        let focusable = widget.focusable();
+        if !focusable && !matches!(widget, Widget::Log { .. }) {
+            return Ok(false);
+        }
+        if matches!(
+            input,
+            InteractionInput::Key {
+                phase: KeyPhase::Release,
+                ..
+            }
+        ) {
+            return Ok(false);
+        }
+        if focusable
+            && matches!(
+                input,
+                InteractionInput::Pointer {
+                    pointer: PointerKind::Down(PointerButton::Left),
+                    ..
+                }
+            )
+        {
+            self.set_focus(Some(key));
+        }
+        let bounds = self
+            .refresh_frame()?
+            .geometry()
+            .iter()
+            .find(|item| item.key == key)
+            .map_or(Rect::default(), |item| item.bounds);
+        let widget = self.widget_mut(key).expect("widget was checked");
+        let before = widget.rows();
+        let Some(outcome) = widget.input(input, bounds) else {
+            return Ok(false);
+        };
+        let invalidation = if widget.rows() == before {
+            Invalidation::Paint
+        } else {
+            Invalidation::Layout
+        };
+        self.widget_events.push_back(WidgetEvent { key, outcome });
+        self.invalidate(invalidation);
+        Ok(true)
+    }
+}

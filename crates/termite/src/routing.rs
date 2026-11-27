@@ -128,26 +128,29 @@ impl Session {
             }
         };
         let target = self.target_for(&input)?;
-        let outcome = match input {
-            InteractionInput::Pointer { .. } => target.map_or(Event::Updated, Event::Targeted),
-            InteractionInput::TerminalFocus { focused: false } => {
-                self.routing.capture = None;
-                Event::Updated
-            }
-            InteractionInput::Key { .. }
-                if legacy == Input::Escape
-                    && self.navigation.is_modal()
-                    && self.shortcut_action(&input).is_none() =>
-            {
-                self.pop_screen(None)?;
-                Event::Updated
-            }
-            _ => {
-                if let Some(action) = self.shortcut_action(&input) {
-                    Event::Action(action)
-                } else {
-                    self.dispatch_legacy(legacy)?
+        let outcome = if let Some(action) = self.shortcut_action(&input) {
+            Event::Action(action)
+        } else {
+            let handled = match target {
+                Some(key) => {
+                    self.route_widget(key, &input)? || self.route_text_target(key, &input)?
                 }
+                None => false,
+            };
+            match input {
+                InteractionInput::Pointer { .. } => target.map_or(Event::Updated, Event::Targeted),
+                InteractionInput::TerminalFocus { focused: false } => {
+                    self.routing.capture = None;
+                    Event::Updated
+                }
+                _ if handled => Event::Updated,
+                InteractionInput::Key { .. }
+                    if legacy == Input::Escape && self.navigation.is_modal() =>
+                {
+                    self.pop_screen(None)?;
+                    Event::Updated
+                }
+                _ => self.dispatch_legacy(legacy)?,
             }
         };
         Ok(Some(RoutedInput {
@@ -175,8 +178,10 @@ impl Session {
                 }
             }
             InteractionInput::Paste { .. } => self.focused_key().filter(|key| {
-                self.component(*key)
-                    .is_some_and(|node| self.routing.accepts_text(node.id))
+                self.widget(*key).is_some_and(crate::Widget::accepts_text)
+                    || self
+                        .component(*key)
+                        .is_some_and(|node| self.routing.accepts_text(node.id))
             }),
             InteractionInput::Key { .. } | InteractionInput::TerminalFocus { .. } => {
                 self.focused_key()
@@ -186,7 +191,15 @@ impl Session {
     }
 
     pub(crate) fn focusable(&self, key: Key) -> bool {
+        if let Some(widget) = self.widget(key) {
+            return widget.focusable();
+        }
         self.buttons.contains_key(&key)
+            || self
+                .root
+                .as_ref()
+                .and_then(|root| root.find(key))
+                .is_some_and(crate::Node::has_text_targets)
             || self.component(key).is_some_and(|node| {
                 node.kind != crate::ComponentKind::Button && self.routing.accepts_text(node.id)
             })
