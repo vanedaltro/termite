@@ -405,6 +405,7 @@ impl Session {
                         focus,
                         hovered: None,
                         components,
+                        siblings: None,
                     },
                     scroll_pointer: Default::default(),
                     ..details

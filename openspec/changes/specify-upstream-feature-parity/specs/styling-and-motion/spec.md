@@ -21,6 +21,12 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - AND layout is recomputed if the state changes a scrollbar gutter
 - AND terminal blur or disabling mouse reports clears hover
 
+#### Scenario: Structural selectors follow displayed siblings
+- GIVEN a view contains siblings of different component types and a pane switcher
+- WHEN a caller reorders the siblings or selects another pane
+- THEN styles and queries recompute first, last, type position and parity from the displayed child order
+- AND an inactive pane does not occupy a displayed sibling position
+
 ### Requirement: Theme tokens and switching
 Termite SHALL support built-in light and dark themes, custom palettes and semantic tokens, style serialization and runtime switching. Styles SHALL resolve truecolor, indexed and named colors, terminal defaults and supported text modifiers, including optional underline color.
 

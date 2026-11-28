@@ -341,6 +341,14 @@ pub(crate) fn draw_at(
     };
     if let Some(root) = root {
         let area = Rect::new(0, 0, size.columns, size.rows);
+        let siblings = styles.sibling_positions(root);
+        let details = Details {
+            selectors: SelectorContext {
+                siblings: siblings.as_ref(),
+                ..details.selectors
+            },
+            ..details
+        };
         Painter {
             theme,
             styles,
@@ -371,6 +379,14 @@ pub(crate) fn repaint(
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
+        let siblings = styles.sibling_positions(root);
+        let details = Details {
+            selectors: SelectorContext {
+                siblings: siblings.as_ref(),
+                ..details.selectors
+            },
+            ..details
+        };
         Painter {
             theme,
             styles,

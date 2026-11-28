@@ -18,6 +18,7 @@
   - [x] Apply stylesheet visibility, gutter, thickness, and interaction colors to scrollbars. [Shared scrollbar stylesheet replay](../../../tests/fixtures/scrollbar-styles.ndjson)
   - [x] Expand nested selectors and selector lists with correct specificity, source order, and atomic reload diagnostics. [Shared stylesheet nesting replay](../../../tests/fixtures/stylesheet-nesting.ndjson)
   - [x] Resolve focus-within, blur, hover, enabled, and empty in styling and queries, including hover and focus changes that resize scrollbar gutters. [Shared selector state replay](../../../tests/fixtures/stylesheet-states.ndjson)
+  - [x] Resolve structural sibling selectors after keyed reordering and pane switches. [Shared sibling selector replay](../../../tests/fixtures/stylesheet-siblings.ndjson)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog

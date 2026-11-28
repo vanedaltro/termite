@@ -1,7 +1,13 @@
-use std::{borrow::Cow, collections::BTreeMap, error::Error, fmt};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, HashMap},
+    error::Error,
+    fmt,
+};
 
 use crate::{
-    Color, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style, component::Components,
+    Color, ComponentKind, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
+    component::Components,
 };
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +52,7 @@ pub(crate) struct Styles {
     pub(crate) depth: ColorDepth,
     scroll_layout: bool,
     hover_invalidation: Option<Invalidation>,
+    uses_sibling_positions: bool,
 }
 
 struct Rule {
@@ -79,7 +86,6 @@ struct Compound {
     states: Vec<State>,
 }
 
-#[derive(PartialEq, Eq)]
 enum State {
     Focus,
     Blur,
@@ -88,6 +94,81 @@ enum State {
     Disabled,
     Enabled,
     Empty,
+    Sibling(SiblingSelector),
+}
+
+enum SiblingSelector {
+    First,
+    Last,
+    FirstOfType,
+    LastOfType,
+    Odd,
+    Even,
+}
+
+#[derive(Clone, Copy)]
+struct SiblingPosition {
+    ordinal: usize,
+    last: bool,
+    first_of_type: bool,
+    last_of_type: bool,
+}
+
+pub(crate) struct SiblingPositions(HashMap<Key, SiblingPosition>);
+
+impl SiblingPositions {
+    fn new(root: &Node) -> Self {
+        let mut positions = Self(HashMap::from([(
+            root.key,
+            SiblingPosition {
+                ordinal: 1,
+                last: true,
+                first_of_type: true,
+                last_of_type: true,
+            },
+        )]));
+        positions.record_children(root, &mut HashMap::new());
+        positions
+    }
+
+    fn record_children(&mut self, parent: &Node, last_by_kind: &mut HashMap<ComponentKind, Key>) {
+        let mut last_child = None;
+        last_by_kind.clear();
+        let mut ordinal = 0;
+        parent.visit_displayed_children(|child| {
+            ordinal += 1;
+            last_child = Some(child.key);
+            let previous = last_by_kind.insert(child.component_kind(), child.key);
+            if let Some(position) = previous.and_then(|key| self.0.get_mut(&key)) {
+                position.last_of_type = false;
+            }
+            self.0.insert(
+                child.key,
+                SiblingPosition {
+                    ordinal,
+                    last: false,
+                    first_of_type: previous.is_none(),
+                    last_of_type: true,
+                },
+            );
+        });
+        if let Some(position) = last_child.and_then(|key| self.0.get_mut(&key)) {
+            position.last = true;
+        }
+        parent.visit_children(|child| self.record_children(child, last_by_kind));
+    }
+
+    fn matches(&self, key: Key, selector: &SiblingSelector) -> bool {
+        let position = self.0.get(&key);
+        match selector {
+            SiblingSelector::First => position.is_some_and(|position| position.ordinal == 1),
+            SiblingSelector::Last => position.is_some_and(|position| position.last),
+            SiblingSelector::FirstOfType => position.is_some_and(|position| position.first_of_type),
+            SiblingSelector::LastOfType => position.is_some_and(|position| position.last_of_type),
+            SiblingSelector::Odd => position.is_some_and(|position| position.ordinal % 2 == 1),
+            SiblingSelector::Even => position.is_none_or(|position| position.ordinal % 2 == 0),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -95,6 +176,7 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) focus: Option<Key>,
     pub(crate) hovered: Option<Key>,
     pub(crate) components: &'a Components,
+    pub(crate) siblings: Option<&'a SiblingPositions>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -166,7 +248,7 @@ impl Styles {
             .filter(|rule| {
                 rule.selectors
                     .iter()
-                    .any(|selector| selector.uses(State::Hover))
+                    .any(|selector| selector.has_state(|state| matches!(state, State::Hover)))
             })
             .flat_map(|rule| &rule.declarations)
             .map(|declaration| {
@@ -177,6 +259,10 @@ impl Styles {
                 }
             })
             .max();
+        self.uses_sibling_positions = rules
+            .iter()
+            .flat_map(|rule| &rule.selectors)
+            .any(Selector::uses_sibling_positions);
         self.scroll_layout = scroll_layout;
         self.rules = rules;
         Ok(invalidation)
@@ -192,6 +278,11 @@ impl Styles {
 
     pub(crate) fn hover_invalidation(&self) -> Option<Invalidation> {
         self.hover_invalidation
+    }
+
+    pub(crate) fn sibling_positions(&self, root: &Node) -> Option<SiblingPositions> {
+        self.uses_sibling_positions
+            .then(|| SiblingPositions::new(root))
     }
 
     fn winners(&self, path: &[&Node], context: SelectorContext<'_>) -> Winners<'_> {
@@ -496,17 +587,24 @@ impl Compound {
                 State::Disabled => node.disabled_for_style(),
                 State::Enabled => !node.disabled_for_style(),
                 State::Empty => !node.has_displayed_children(),
+                State::Sibling(selector) => context
+                    .siblings
+                    .is_some_and(|siblings| siblings.matches(node.key, selector)),
             })
     }
 }
 
 impl Selector {
-    fn uses(&self, state: State) -> bool {
-        self.first.states.contains(&state)
+    fn has_state(&self, predicate: impl Fn(&State) -> bool) -> bool {
+        self.first.states.iter().any(&predicate)
             || self
                 .rest
                 .iter()
-                .any(|(_, compound)| compound.states.contains(&state))
+                .any(|(_, compound)| compound.states.iter().any(&predicate))
+    }
+
+    fn uses_sibling_positions(&self) -> bool {
+        self.has_state(|state| matches!(state, State::Sibling(_)))
     }
 
     fn matches(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
@@ -545,6 +643,13 @@ pub(crate) fn query(
         offset: 0,
         message: "invalid selector",
     })?;
+    let siblings = selector
+        .uses_sibling_positions()
+        .then(|| SiblingPositions::new(root));
+    let context = SelectorContext {
+        siblings: siblings.as_ref(),
+        ..context
+    };
     let mut keys = Vec::new();
     fn visit<'node>(
         node: &'node Node,
@@ -623,6 +728,12 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
                     "disabled" => State::Disabled,
                     "enabled" => State::Enabled,
                     "empty" => State::Empty,
+                    "first-child" => State::Sibling(SiblingSelector::First),
+                    "last-child" => State::Sibling(SiblingSelector::Last),
+                    "first-of-type" => State::Sibling(SiblingSelector::FirstOfType),
+                    "last-of-type" => State::Sibling(SiblingSelector::LastOfType),
+                    "odd" => State::Sibling(SiblingSelector::Odd),
+                    "even" => State::Sibling(SiblingSelector::Even),
                     _ => return None,
                 });
                 specificity.1 += 1;

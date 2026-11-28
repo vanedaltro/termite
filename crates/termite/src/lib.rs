@@ -500,6 +500,7 @@ impl Session {
             focus: self.focus,
             hovered: self.routing.hovered_key(),
             components: &self.components,
+            siblings: None,
         }
     }
 

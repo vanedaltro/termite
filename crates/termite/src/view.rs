@@ -381,12 +381,19 @@ impl Node {
         }
     }
 
-    pub(crate) fn has_displayed_children(&self) -> bool {
+    pub(crate) fn visit_displayed_children<'a>(&'a self, mut visit: impl FnMut(&'a Node)) {
         if let Kind::Panes(panes) = &self.kind {
-            return panes.child().is_some();
+            if let Some(child) = panes.child() {
+                visit(child);
+            }
+        } else {
+            self.visit_children(visit);
         }
+    }
+
+    pub(crate) fn has_displayed_children(&self) -> bool {
         let mut has_children = false;
-        self.visit_children(|_| has_children = true);
+        self.visit_displayed_children(|_| has_children = true);
         has_children
     }
 
@@ -398,11 +405,8 @@ impl Node {
         if self.key == key {
             return true;
         }
-        if let Kind::Panes(panes) = &self.kind {
-            return panes.child().is_some_and(|node| node.visible(key));
-        }
         let mut visible = false;
-        self.visit_children(|child| visible |= !visible && child.visible(key));
+        self.visit_displayed_children(|child| visible |= !visible && child.visible(key));
         visible
     }
 
