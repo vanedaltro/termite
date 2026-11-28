@@ -73,7 +73,7 @@ pub(crate) struct Styles {
     pub(crate) uses_overflow: bool,
     pub(crate) uses_position: bool,
     pub(crate) uses_flow_edges: bool,
-    uses_grid_layout: bool,
+    uses_layout_override: bool,
     uses_alignment: bool,
     pub(crate) uses_box_dimensions: bool,
     uses_action_links: bool,
@@ -774,7 +774,7 @@ enum Value {
     Layers(Vec<String>),
     Absolute(bool),
     Edge(Edge),
-    GridLayout,
+    Layout(LayoutKind),
     GridTracks(Vec<GridTrack>),
     Shadow(i16, i16, Option<String>, Box<Value>),
     Opacity(u8),
@@ -887,6 +887,13 @@ pub(crate) struct GridStyle<'a> {
     pub(crate) row_gap: u16,
     pub(crate) column_tracks: &'a [GridTrack],
     pub(crate) row_tracks: &'a [GridTrack],
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LayoutKind {
+    Horizontal,
+    Vertical,
+    Grid,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -1064,7 +1071,7 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| matches!(declaration.property, Property::Dock | Property::Split));
-        self.uses_grid_layout = rules
+        self.uses_layout_override = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property == Property::Layout);
@@ -1379,13 +1386,13 @@ impl Styles {
         path: &[&Node],
         context: SelectorContext<'_>,
     ) -> Option<GridStyle<'_>> {
-        if !self.uses_grid_layout {
+        if !self.uses_layout_override {
             return None;
         }
         let values = self.winners(path, context);
         if !matches!(
             values[Property::Layout as usize],
-            Some((_, Value::GridLayout))
+            Some((_, Value::Layout(LayoutKind::Grid)))
         ) {
             return None;
         }
@@ -1401,6 +1408,20 @@ impl Styles {
             column_tracks: tracks(Property::GridColumns),
             row_tracks: tracks(Property::GridRows),
         })
+    }
+
+    pub(crate) fn layout(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Option<LayoutKind> {
+        if !self.uses_layout_override {
+            return None;
+        }
+        match self.winners(path, context)[Property::Layout as usize] {
+            Some((_, Value::Layout(layout))) => Some(*layout),
+            _ => None,
+        }
     }
 
     pub(crate) fn grid_span(&self, path: &[&Node], context: SelectorContext<'_>) -> [u16; 2] {
@@ -2696,8 +2717,12 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
             Property::Display => Value::Visible(keyword(value, "block", "none")?),
             Property::Position => Value::Absolute(keyword(value, "absolute", "relative")?),
-            Property::Layout if value == "grid" => Value::GridLayout,
-            Property::Layout => return None,
+            Property::Layout => Value::Layout(match value {
+                "horizontal" => LayoutKind::Horizontal,
+                "vertical" => LayoutKind::Vertical,
+                "grid" => LayoutKind::Grid,
+                _ => return None,
+            }),
             Property::GridColumns | Property::GridRows => {
                 let tracks = value
                     .split_ascii_whitespace()

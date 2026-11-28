@@ -19,6 +19,7 @@
   - [x] Place stylesheet grids with spans, implicit rows, repeating tracks, and measured sizes. Verify grids in nested flow and with fixed edges around a scrolling viewport. [Shared stylesheet grid replay](../../../tests/fixtures/stylesheet-grid.ndjson)
   - [x] Apply box sizing and min/max limits to grid and edge children, align stylesheet grids, and align static text with its hit targets. [Shared box sizing replay](../../../tests/fixtures/stylesheet-box-sizing.ndjson)
   - [x] Resolve bounded fractional sizing and group alignment in rows and columns, with viewport-relative sizing during scroll. [Shared flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson)
+  - [x] Change mounted flow between horizontal, vertical, and grid layout with retained state and clamped scroll offsets. [Shared layout switching replay](../../../tests/fixtures/stylesheet-layout-switch.ndjson)
   - [ ] Verify independent stylesheet grid and edge arrangement across named layers, remaining sizing constraints, and interactive content alignment.
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
   - [x] Support thumb dragging and separate hover and active track and thumb styles. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)

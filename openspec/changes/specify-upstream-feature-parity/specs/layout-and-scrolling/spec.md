@@ -30,6 +30,13 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - AND group alignment shifts paint and hit boxes together
 - AND a percentage size retains the scroll viewport as its reference while the content moves
 
+#### Scenario: Stylesheet reload changes a mounted container's layout
+- GIVEN a mounted row or column contains a focused editor with an existing value
+- WHEN the stylesheet selects horizontal, vertical, or grid layout
+- THEN child geometry follows the selected layout and focus and editor state are retained
+- AND scroll offsets clamp to the new extent
+- AND clearing the declaration restores the authored direction
+
 ### Requirement: Grid and docking
 Grid SHALL support explicit rows and columns, track sizing, gutters and cell spans. Docked and split panes SHALL reserve edges before laying out remaining flow content.
 

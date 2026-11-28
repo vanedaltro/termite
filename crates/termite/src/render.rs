@@ -19,8 +19,8 @@ use crate::{
     motion::Timeline,
     stylesheet::{
         AxisAlignment, BoxAxis, CaptionStyle, FlowEdge, GridStyle, GridTrack, Hatch, Keyline,
-        LineEdge, PaintColor, PaintStyle, ScrollbarPaint, SelectorContext, Shadow, Styles,
-        SurfaceStyle,
+        LayoutKind, LineEdge, PaintColor, PaintStyle, ScrollbarPaint, SelectorContext, Shadow,
+        Styles, SurfaceStyle,
     },
     view::Kind,
     widget::WrappedEditor,
@@ -1520,12 +1520,19 @@ impl<'view> Painter<'_, 'view> {
             || self.styles.uses_flow_edges
     }
 
-    fn uses_sized_flow(&self) -> bool {
-        self.styles.uses_box_dimensions
-            || self
-                .styles
-                .alignment(&self.path, self.details.selectors, false)
-                != [AxisAlignment::Start; 2]
+    fn styled_flow(&self, node: &'view Node) -> Option<(&'view [Node], bool)> {
+        let (children, authored_horizontal) = flow_children(node)?;
+        match self.styles.layout(&self.path, self.details.selectors) {
+            Some(LayoutKind::Horizontal) => Some((children, true)),
+            Some(LayoutKind::Vertical) => Some((children, false)),
+            Some(LayoutKind::Grid) => None,
+            None => (self.styles.uses_box_dimensions
+                || self
+                    .styles
+                    .alignment(&self.path, self.details.selectors, false)
+                    != [AxisAlignment::Start; 2])
+                .then_some((children, authored_horizontal)),
+        }
     }
 
     fn sized_flow(
@@ -1731,9 +1738,7 @@ impl<'view> Painter<'_, 'view> {
             let columns = self.grid_columns(&grid, bounds, Some(width));
             return self.grid_rows(&grid, bounds, &columns, None).extent();
         }
-        if self.uses_sized_flow()
-            && let Some((children, horizontal)) = flow_children(node)
-        {
+        if let Some((children, horizontal)) = self.styled_flow(node) {
             let bounds = Rect::new(0, 0, width, self.frame.size.rows);
             return self
                 .sized_flow(children, bounds, horizontal, [false, true], false)
@@ -1824,9 +1829,7 @@ impl<'view> Painter<'_, 'view> {
                 .grid_columns(&grid, Rect::new(0, 0, size.columns, size.rows), None)
                 .extent();
         }
-        if self.uses_sized_flow()
-            && let Some((children, horizontal)) = flow_children(node)
-        {
+        if let Some((children, horizontal)) = self.styled_flow(node) {
             let size = self.frame.size;
             let bounds = Rect::new(0, 0, size.columns, size.rows);
             return self
@@ -1963,9 +1966,7 @@ impl<'view> Painter<'_, 'view> {
             self.paint_scrollbars(node.key, layout, &colors, clip);
             return true;
         }
-        if self.uses_sized_flow()
-            && let Some((children, row)) = flow_children(node)
-        {
+        if let Some((children, row)) = self.styled_flow(node) {
             let (x, y) = node.flow_scroll;
             let mut size = Size::new(0, 0);
             let (layout, plan) = loop {
@@ -2053,9 +2054,7 @@ impl<'view> Painter<'_, 'view> {
             self.paint_stylesheet_grid(grid, (&columns, &rows), bounds, clip, absolute_bounds);
             return;
         }
-        if self.uses_sized_flow()
-            && let Some((children, horizontal)) = flow_children(node)
-        {
+        if let Some((children, horizontal)) = self.styled_flow(node) {
             let plan = self.sized_flow(children, bounds, horizontal, [false; 2], true);
             self.paint_sized_flow(plan, bounds, clip, absolute_bounds);
             return;
@@ -2298,13 +2297,17 @@ impl<'view> Painter<'_, 'view> {
         let Some((_, ancestors)) = self.path.split_last() else {
             return false;
         };
-        ancestors
-            .last()
-            .is_some_and(|parent| matches!(parent.kind, Kind::Column(_)))
-            && self
-                .styles
-                .grid(ancestors, self.details.selectors)
-                .is_none()
+        let Some((_, authored_horizontal)) =
+            ancestors.last().and_then(|parent| flow_children(parent))
+        else {
+            return false;
+        };
+        let intrinsic = match self.styles.layout(ancestors, self.details.selectors) {
+            Some(LayoutKind::Vertical) => true,
+            Some(LayoutKind::Horizontal | LayoutKind::Grid) => false,
+            None => !authored_horizontal,
+        };
+        intrinsic
             && self
                 .styles
                 .flow_edge(&self.path, self.details.selectors)
