@@ -1,8 +1,9 @@
 use std::time::Duration;
 
 use termite::{
-    CommandEntry, Event, Input, InteractionInput, KeyPhase, KeySymbol, Modifiers, NavigationEvent,
-    Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind, Session, Size, Style, Theme,
+    CommandEntry, Event, FocusEvent, Input, InteractionInput, KeyPhase, KeySymbol, Modifiers,
+    NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind, Session, Size,
+    Style, Theme,
 };
 
 fn setup() -> Session {
@@ -141,6 +142,10 @@ fn modal_is_drawn_over_workspace_and_contains_focus_and_targets() {
 #[test]
 fn named_screen_return_uses_fallback_when_saved_focus_is_removed() {
     let mut session = setup();
+    let editor = session.component(2).unwrap().id;
+    let ancestor = session.component(1).unwrap().id;
+    let commands = session.component(3).unwrap().id;
+    session.poll_focus_events().unwrap().unwrap();
     session
         .push_screen(
             "secondary",
@@ -148,13 +153,43 @@ fn named_screen_return_uses_fallback_when_saved_focus_is_removed() {
             Node::button(1, "Secondary", 10),
         )
         .unwrap();
+    let secondary = session.component(1).unwrap().id;
+    assert_eq!(
+        session.poll_focus_events().unwrap().unwrap(),
+        [
+            FocusEvent::Blur { component: editor },
+            FocusEvent::DescendantBlur {
+                component: ancestor,
+                descendant: editor
+            },
+            FocusEvent::Focus {
+                component: secondary
+            },
+        ]
+    );
     session
         .replace_screen(
             "workspace",
             Node::row(1, vec![Node::button(3, "Commands", 2)]),
         )
         .unwrap();
+    assert_eq!(session.poll_focus_events().unwrap(), None);
     session.pop_screen(None).unwrap();
+    assert_eq!(
+        session.poll_focus_events().unwrap().unwrap(),
+        [
+            FocusEvent::Blur {
+                component: secondary
+            },
+            FocusEvent::Focus {
+                component: commands
+            },
+            FocusEvent::DescendantFocus {
+                component: ancestor,
+                descendant: commands
+            },
+        ]
+    );
     assert_eq!(session.focused_key(), Some(3));
     assert_eq!(session.active_screen().unwrap(), "workspace");
 

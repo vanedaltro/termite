@@ -122,6 +122,7 @@ enum Request {
     Focus {
         key: Key,
     },
+    PollFocusEvents,
     TextRecipient {
         key: Key,
         enabled: bool,
@@ -1202,6 +1203,7 @@ impl Request {
                 session.focus(key)?;
                 json!(null)
             }
+            Self::PollFocusEvents => json!(session.poll_focus_events()?),
             Self::TextRecipient { key, enabled } => {
                 session.set_text_recipient(key, enabled)?;
                 json!(null)

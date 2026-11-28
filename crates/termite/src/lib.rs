@@ -72,6 +72,7 @@ pub use palette::{CommandEntry, CommandMatch, CommandQuery};
 pub use panes::{Pane, PaneMode};
 pub use reactive::{Changes, Invalidation, Property, Update};
 pub use render::{Frame, Theme};
+pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{Cancellation, RuntimeEvent, TaskId, WorkResult};
@@ -196,6 +197,7 @@ pub struct Session {
     hyperlinks: bool,
     next_directory_ticket: u64,
     focus: Option<Key>,
+    focus_notifications: routing::FocusNotifications,
     input: VecDeque<QueuedInput>,
     routing: Routing,
     shortcuts: Shortcuts,
@@ -267,6 +269,7 @@ impl Session {
             hyperlinks: false,
             next_directory_ticket: 1,
             focus: None,
+            focus_notifications: routing::FocusNotifications::default(),
             input: VecDeque::new(),
             routing: Routing::default(),
             shortcuts: Shortcuts::default(),
@@ -636,6 +639,7 @@ impl Session {
         self.scheduler.close();
         self.timeline = Timeline::default();
         self.focus = None;
+        self.focus_notifications = routing::FocusNotifications::default();
         self.buttons.clear();
         if let Mode::Live(mut terminal) = std::mem::replace(&mut self.mode, Mode::Closed) {
             terminal.restore()?;

@@ -160,11 +160,14 @@ impl Session {
             return Err(Error::InvalidScreen);
         };
         let mut previous = self.navigation.stack.remove(index);
+        // Updating a suspended view temporarily borrows the active tree machinery.
+        let active_notifications = std::mem::take(&mut self.focus_notifications);
         let active = self.take_screen_view();
         self.restore_screen_view(previous.view);
         let result = self.submit(view);
         previous.view = self.take_screen_view();
         self.restore_screen_view(active);
+        self.focus_notifications = active_notifications;
         self.navigation.stack.insert(index, previous);
         result
     }

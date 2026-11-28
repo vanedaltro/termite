@@ -20,7 +20,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Decorations and state styling | Cell styles, structural chrome and drawing fixtures | Implement remaining border, title, hatch, opacity, link, scrollbar and pointer behavior. Assert each named property and fallback |
 | Animation and transitions | Rust motion tests and staged gallery replay | Index duration, speed, delay, easing, completion and cancellation assertions |
 | Input normalization | Rust capture/paste tests and staged workspace replay | The Milestone 6 branch adds ordered pointer boundaries with mount generation and capture suppression. Verify the extended poll against final release artifacts and declared profiles |
-| Key bindings and focus | Rust input priority test and staged workspace shortcuts | Implement focus and blur notifications for components and ancestors and verify ordering |
+| Key bindings and focus | Rust input priority test and staged workspace shortcuts | The Milestone 6 branch adds component and ancestor focus notifications. The shared replay verifies ordering and mount identities in all six staged APIs. Verify against final release artifacts |
 | Screens and overlays | Rust modal and focus-restoration tests, staged workspace navigation | Implement independent named modes and verify stack and valid focus restoration |
 | Command discovery | Rust provider tests and staged workspace palette | Expose reusable help and key panels and check refresh from active winning bindings |
 | Styled text and wrapping | Rust rich-text tests and staged gallery replay | Index styled spans, wrapping, alignment, escaping and overflow cases |

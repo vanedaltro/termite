@@ -1,9 +1,92 @@
-use std::{collections::HashSet, time::Duration};
+use std::{
+    collections::{HashSet, VecDeque},
+    time::Duration,
+};
 
 use crate::{
     ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, Mode,
     PointerBoundary, PointerKind, RoutedInput, Session,
 };
+
+const FOCUS_HISTORY: usize = 64;
+
+/// One notification sent to a component when keyboard focus changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum FocusEvent {
+    Blur {
+        component: ComponentId,
+    },
+    Focus {
+        component: ComponentId,
+    },
+    DescendantBlur {
+        component: ComponentId,
+        descendant: ComponentId,
+    },
+    DescendantFocus {
+        component: ComponentId,
+        descendant: ComponentId,
+    },
+}
+
+#[derive(Default)]
+pub(crate) struct FocusNotifications {
+    path: Vec<ComponentId>,
+    ready: VecDeque<Vec<FocusEvent>>,
+}
+
+impl FocusNotifications {
+    fn synchronize(&mut self, next: Vec<ComponentId>) {
+        if self.path == next {
+            return;
+        }
+        let previous = std::mem::replace(&mut self.path, next);
+        let next = &self.path;
+        let target_changed = previous.first() != next.first();
+        let mut events = Vec::new();
+        if let Some((&descendant, ancestors)) = previous.split_first() {
+            if target_changed {
+                events.push(FocusEvent::Blur {
+                    component: descendant,
+                });
+            }
+            events.extend(
+                ancestors
+                    .iter()
+                    .copied()
+                    .filter(|ancestor| target_changed || !next[1..].contains(ancestor))
+                    .map(|component| FocusEvent::DescendantBlur {
+                        component,
+                        descendant,
+                    }),
+            );
+        }
+        if let Some((&descendant, ancestors)) = next.split_first() {
+            if target_changed {
+                events.push(FocusEvent::Focus {
+                    component: descendant,
+                });
+            }
+            events.extend(
+                ancestors
+                    .iter()
+                    .copied()
+                    .filter(|ancestor| target_changed || !previous[1..].contains(ancestor))
+                    .map(|component| FocusEvent::DescendantFocus {
+                        component,
+                        descendant,
+                    }),
+            );
+        }
+        if !events.is_empty() {
+            if self.ready.len() == FOCUS_HISTORY {
+                self.ready.pop_front();
+            }
+            self.ready.push_back(events);
+        }
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct Routing {
@@ -46,6 +129,13 @@ impl Routing {
 }
 
 impl Session {
+    /// Read the next ordered focus transition, including notifications to ancestors.
+    /// The session retains the most recent 64 transitions.
+    pub fn poll_focus_events(&mut self) -> Result<Option<Vec<FocusEvent>>, Error> {
+        self.ensure_open()?;
+        Ok(self.focus_notifications.ready.pop_front())
+    }
+
     /// Enable focus and paste delivery for a mounted text control.
     pub fn set_text_recipient(&mut self, key: Key, enabled: bool) -> Result<(), Error> {
         let component = self.task_owner(key)?;
@@ -279,6 +369,13 @@ impl Session {
             self.focus = key;
             self.invalidate(Invalidation::Paint);
         }
+        let mut path = Vec::new();
+        let mut component = key.and_then(|key| self.component(key));
+        while let Some(node) = component {
+            path.push(node.id);
+            component = node.parent.and_then(|parent| self.component(parent));
+        }
+        self.focus_notifications.synchronize(path);
     }
 
     pub(crate) fn step_focus(&mut self, reverse: bool) {
