@@ -74,13 +74,15 @@ The [transport ABI probe](../../../tests/verify_transport.py) covers capability 
 | Browser host protocol | The HTTP origin and incompatible-version teardown checks passed locally when run independently of Chromium |
 | Chromium client | The local launch exited before opening a page with a macOS Mach port registration failure. The verified Chromium client result remains the linked Ubuntu baseline CI run |
 
-## Consumer distribution gaps
+## Isolated consumer installation
 
-| API | Verified baseline entry point | Evidence still required |
+All six counter clients passed the exact action and styled-frame checks on macOS arm64 using a source archive of `71f14fd`. The shared library was built from the extracted archive with Cargo offline and locked. The archive, installation prefix and consumer working directory were separate. This verifies the paths below for the example. The release still needs to exercise the complete conformance suite using its declared distribution artifacts on both hosted targets.
+
+| API | Verified installation or dependency path | Release check |
 | --- | --- | --- |
-| Rust | Independent Cargo project with a local source dependency | Build against the declared release distribution. Both the runtime and rendering crates currently set `publish = false` |
-| C | C11 compiler using the staged public headers and shared library | Build against the declared installed header and library layout from an independent working directory |
-| C++ | C++20 compiler using the staged wrapper headers and shared library | Verify installed include paths and native library discovery with the C++ wrapper |
-| Python | Import from the staged binding directory with the native library beside the module | Verify clean installation and native library discovery using the declared distribution inputs |
-| Go | Build the staged module with cgo, explicit include and linker flags | Build a separate module using the declared version and native library setup |
-| Lua | Load the compiled staged module and Lua authoring helpers | Verify the declared installation layout, module search paths and native library discovery |
+| Rust | Independent Cargo project consumed the extracted runtime by path and resolved dependencies offline | Exercise the declared release source. The runtime and rendering crates currently set `publish = false` |
+| C | C11 compiler linked the installed library and used the public header from the separate prefix | Verify the final headers and linker instructions on both hosted targets |
+| C++ | C++20 compiler used the installed wrapper headers and linked the same shared library | Exercise the authoring wrapper from the final layout |
+| Python | Fresh virtual environment imported the manually copied package and native library from site-packages | Exercise the declared Python distribution and import path with the full fixtures |
+| Go | Separate Go module built offline via a local replacement, with cgo pointing at the installed headers and native library | Exercise the versioned release inputs and the documented cgo setup |
+| Lua | Lua 5.4 loaded the compiled module from the prefix via `LUA_CPATH` | Exercise the authored module layout, helper discovery and the full fixtures |
