@@ -117,3 +117,10 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND text opacity changes only its widget's content foreground
 - AND zero widget opacity reveals the backdrop while preserving layout
 - AND zero text opacity hides complete graphemes and their text targets while keeping their background
+
+#### Scenario: Action links repaint independently on hover
+- GIVEN a rich-text widget contains multiple inline actions and an external URL
+- WHEN the pointer moves from one action to another inside the widget
+- THEN each action uses normal or hover styles according to its visible glyph run
+- AND external URL styling and keyboard and pointer activation keep their existing target semantics
+- AND losing terminal focus clears the hover style

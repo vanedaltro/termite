@@ -620,6 +620,7 @@ impl Session {
                 hints: &hints,
                 contextual_help: contextual_help(self.root.as_ref(), &self.components, self.focus),
                 selectors: self.selector_context(),
+                hover_cell: self.routing.hover_cell,
                 scroll_pointer: self.routing.scroll_pointer,
                 timeline: &self.timeline,
                 now,

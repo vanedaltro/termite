@@ -1,0 +1,53 @@
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"rich_text","id":"actions","key":2,"spans":[{"text":"Go","style":{"foreground":33488896},"target":{"action":1}},{"text":" / "},{"text":"界","style":{"bold":true},"target":{"action":2}},{"text":"+","style":{"foreground":2},"target":{"action":2}},{"text":" "},{"text":"Again","target":{"action":1}},{"text":" "},{"text":"Web","style":{"foreground":289,"bold":true},"target":{"link":"https://example.com"}}]},{"kind":"label","id":"others","key":3,"text":"Elsewhere"}]}},"expect":{}}
+{"request":{"op":"token","name":"hover","color":16820872},"expect":null}
+{"request":{"op":"stylesheet","css":"#actions {\n   link-color: #112233; link-background: #223344; link-style: bold;\n   link-color-hover: $hover; link-background-hover: #556677; link-style-hover: none;\n}\n#actions:focus { link-color: #334455 !important; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"G","foreground":20137045,"background":19018564,"bold":true}],[2,0,{"symbol":" ","foreground":1,"background":0,"bold":false}],[5,0,{"symbol":"界","width":2,"foreground":20137045,"bold":true}],[15,0,{"symbol":"W","foreground":289,"background":0,"bold":true}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"G","foreground":16820872,"background":22374007,"bold":false}],[1,0,{"symbol":"o","foreground":16820872}],[5,0,{"symbol":"界","foreground":20137045}],[9,0,{"symbol":"A","foreground":20137045,"bold":true}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":6,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"G","foreground":20137045}],[5,0,{"symbol":"界","width":2,"foreground":16820872,"bold":false}],[6,0,{"symbol":"","width":0,"foreground":16820872,"background":22374007}],[7,0,{"symbol":"+","foreground":16820872}]]}
+{"request":{"op":"text_at","column":6,"row":0},"expect":{"key":2,"target":{"action":2}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":6,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"poll_widget"},"expect":{"key":2,"outcome":{"kind":"text_activated","target":{"action":2}}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"poll_widget"},"expect":{"key":2,"outcome":{"kind":"text_activated","target":{"action":1}}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":3,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[5,0,{"symbol":"界","foreground":20137045,"bold":true}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":15,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[15,0,{"symbol":"W","foreground":289,"bold":true}]]}
+{"request":{"op":"text_at","column":15,"row":0},"expect":{"key":2,"target":{"link":"https://example.com"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"capture_pointer","owner":2},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":6,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"G","foreground":16820872}],[5,0,{"symbol":"界","foreground":20137045}]]}
+{"request":{"op":"capture_pointer","owner":null},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":6,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"G","foreground":20137045}],[5,0,{"symbol":"界","foreground":16820872}]]}
+{"request":{"op":"token","name":"hover","color":25707724},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[6,0,{"symbol":"","foreground":25707724}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":7,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[5,0,{"symbol":"界","foreground":25707724}],[0,1,{"symbol":"+","foreground":25707724}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"terminal_focus","focused":false}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[5,0,{"symbol":"界","foreground":20137045}],[0,1,{"symbol":"+","foreground":20137045}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":6,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[5,0,{"symbol":"界","foreground":25707724}]]}
+{"request":{"op":"configure_input_modes","modes":{}},"expect":{"mouse":false}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[5,0,{"symbol":"界","foreground":20137045}]]}
+{"request":{"op":"stylesheet","css":"#actions {\n   link-color: #112233; link-background: #223344; link-style: bold;\n   link-color-hover: $hover; link-background-hover: #556677; link-style-hover: none;\n}\n#actions:focus { link-color: #334455 !important; }\n#actions:focus { link-color: initial !important; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"G","foreground":33488896,"background":19018564,"bold":true}]]}
+{"request":{"op":"stylesheet","css":"#actions { link-color-hover: potato; }"},"expect":{"diagnostic":{"offset":10,"message":"invalid style declaration"}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"G","foreground":33488896}]]}
+{"request":{"op":"color_depth","depth":"monochrome"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"G","foreground":0,"background":0,"bold":true}]]}

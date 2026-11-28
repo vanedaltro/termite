@@ -409,6 +409,7 @@ impl Session {
                         appearance: details.selectors.appearance,
                     },
                     scroll_pointer: Default::default(),
+                    hover_cell: None,
                     ..details
                 }
             } else {

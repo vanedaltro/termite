@@ -4,8 +4,8 @@ use std::{
 };
 
 use crate::{
-    ComponentId, Error, Event, Input, InputModes, InteractionInput, Key, Mode, PointerBoundary,
-    PointerKind, RoutedInput, Session,
+    ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, Mode,
+    PointerBoundary, PointerKind, RoutedInput, Session,
 };
 
 const FOCUS_HISTORY: usize = 64;
@@ -92,6 +92,7 @@ impl FocusNotifications {
 pub(crate) struct Routing {
     capture: Option<ComponentId>,
     hovered: Option<ComponentId>,
+    pub(crate) hover_cell: Option<(u16, u16)>,
     text_recipients: HashSet<ComponentId>,
     pub(crate) scroll_pointer: crate::scroll::ScrollPointer,
 }
@@ -104,6 +105,7 @@ impl Routing {
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.hovered = None;
+        self.hover_cell = None;
         self.scroll_pointer = Default::default();
     }
 
@@ -127,6 +129,7 @@ impl Routing {
         }
         if self.hovered == Some(id) {
             self.hovered = None;
+            self.hover_cell = None;
         }
     }
 
@@ -144,8 +147,12 @@ impl Session {
 
     fn reset_pointer(&mut self) {
         let was_hovering = self.routing.hovered_key().is_some();
+        let repaint_links = self.styles.uses_action_link_hover && self.routing.hover_cell.is_some();
         self.clear_scroll_pointer();
         self.routing.release_pointer();
+        if repaint_links {
+            self.invalidate(Invalidation::Paint);
+        }
         if was_hovering {
             self.invalidate_hover();
         }
@@ -282,16 +289,23 @@ impl Session {
             .capture
             .or(self.routing.scroll_pointer.capture())
             .is_none()
-            && matches!(
-                input,
-                InteractionInput::Pointer {
-                    pointer: PointerKind::Move,
-                    ..
-                }
-            ) {
+            && let InteractionInput::Pointer {
+                column,
+                row,
+                pointer: PointerKind::Move,
+                ..
+            } = input
+        {
             let hovered = target
                 .and_then(|key| self.component(key))
                 .map(|node| node.id);
+            let cell = hovered.map(|_| (column, row));
+            let previous = std::mem::replace(&mut self.routing.hover_cell, cell);
+            if (previous != cell || self.routing.hovered != hovered)
+                && self.styles.uses_action_link_hover
+            {
+                self.invalidate(Invalidation::Paint);
+            }
             self.routing.pointer_boundaries(hovered)
         } else {
             Vec::new()

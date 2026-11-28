@@ -702,6 +702,7 @@ pub(crate) struct Details<'a> {
     pub hints: &'a [String],
     pub contextual_help: Option<&'a str>,
     pub selectors: SelectorContext<'a>,
+    pub hover_cell: Option<(u16, u16)>,
     pub scroll_pointer: crate::scroll::ScrollPointer,
     pub timeline: &'a Timeline,
     pub now: Duration,
@@ -1257,13 +1258,61 @@ impl<'view> Painter<'_, 'view> {
 
     fn paint_rich(&mut self, key: Key, bounds: Rect, clip: Rect, text: &crate::RichText) {
         let base = self.glyph_style(self.theme.text);
-        for glyph in text.layout(bounds.width, bounds.height) {
+        let glyphs = text.layout(bounds.width, bounds.height);
+        let links = self
+            .styles
+            .action_link_styles(&self.path, self.details.selectors);
+        let hovered = self.hovered_action_span(key, bounds, clip, &glyphs);
+        for (index, glyph) in glyphs.into_iter().enumerate() {
+            let style = base.apply(glyph.style);
+            let style = if let (Some(links), Some(TextTarget::Action(_))) = (links, glyph.target) {
+                links.apply(style, hovered.contains(&index))
+            } else {
+                style
+            };
             let style = self
-                .color_for(base.apply(glyph.style))
+                .color_for(style)
                 .text_opacity(self.background.text_opacity);
             self.frame
                 .write_styled_glyph(key, bounds, clip, glyph, style);
         }
+    }
+
+    fn hovered_action_span(
+        &self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        glyphs: &[TextGlyph<'_>],
+    ) -> std::ops::Range<usize> {
+        let Some((column, row)) = self.details.hover_cell.filter(|_| {
+            self.styles.uses_action_link_hover && self.details.selectors.hovered == Some(key)
+        }) else {
+            return 0..0;
+        };
+        let (column, row) = (i32::from(column), i32::from(row));
+        let Some(picked) = glyphs.iter().position(|glyph| {
+            let x = bounds.x + i32::from(glyph.column);
+            let y = bounds.y + i32::from(glyph.row);
+            let end = x + i32::from(glyph.width);
+            matches!(glyph.target, Some(TextTarget::Action(_)))
+                && y == row
+                && (x..end).contains(&column)
+                && clip.contains(x, y)
+                && end <= clip.right()
+        }) else {
+            return 0..0;
+        };
+        let target = glyphs[picked].target;
+        let first = glyphs[..picked]
+            .iter()
+            .rposition(|glyph| glyph.target != target)
+            .map_or(0, |index| index + 1);
+        let last = glyphs[picked + 1..]
+            .iter()
+            .position(|glyph| glyph.target != target)
+            .map_or(glyphs.len(), |index| picked + 1 + index);
+        first..last
     }
 
     fn paint_leaf(&mut self, node: &Node, bounds: Rect, clip: Rect) {

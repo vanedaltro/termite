@@ -62,6 +62,8 @@ pub(crate) struct Styles {
     uses_sibling_positions: bool,
     uses_surfaces: bool,
     uses_borders: bool,
+    uses_action_links: bool,
+    pub(crate) uses_action_link_hover: bool,
 }
 
 struct Rule {
@@ -200,6 +202,12 @@ enum Property {
     Tint,
     Opacity,
     TextOpacity,
+    LinkColor,
+    LinkBackground,
+    LinkStyle,
+    LinkColorHover,
+    LinkBackgroundHover,
+    LinkStyleHover,
     Hatch,
     Keyline,
     OutlineTop,
@@ -249,6 +257,13 @@ impl Property {
 
     fn is_border(self) -> bool {
         Self::BORDER.contains(&self)
+    }
+
+    fn is_link_hover(self) -> bool {
+        matches!(
+            self,
+            Self::LinkColorHover | Self::LinkBackgroundHover | Self::LinkStyleHover
+        )
     }
 
     fn affects_layout(self) -> bool {
@@ -342,6 +357,50 @@ pub(crate) struct PaintStyle {
     background: PaintColor,
     bold: bool,
     hide_glyphs: bool,
+}
+
+#[derive(Default, Clone, Copy)]
+pub(crate) struct LinkStyles {
+    regular: LinkStyle,
+    hover: LinkStyle,
+}
+
+#[derive(Default, Clone, Copy)]
+struct LinkStyle {
+    foreground: Option<PaintColor>,
+    background: Option<PaintColor>,
+    bold: Option<bool>,
+}
+
+impl LinkStyles {
+    pub(crate) fn apply(self, mut style: PaintStyle, hovered: bool) -> PaintStyle {
+        let LinkStyle {
+            foreground,
+            background,
+            bold,
+        } = if hovered {
+            LinkStyle {
+                foreground: self.hover.foreground.or(self.regular.foreground),
+                background: self.hover.background.or(self.regular.background),
+                bold: self.hover.bold.or(self.regular.bold),
+            }
+        } else {
+            self.regular
+        };
+        if let Some(mut foreground) = foreground {
+            if foreground.automatic {
+                foreground.color = style.foreground.color;
+            }
+            style.foreground = foreground;
+        }
+        if let Some(background) = background {
+            style.background = background;
+        }
+        if let Some(bold) = bold {
+            style.bold = bold;
+        }
+        style
+    }
 }
 
 impl From<Style> for PaintStyle {
@@ -616,6 +675,20 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property.is_border());
+        self.uses_action_link_hover = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property.is_link_hover());
+        self.uses_action_links = self.uses_action_link_hover
+            || rules
+                .iter()
+                .flat_map(|rule| &rule.declarations)
+                .any(|declaration| {
+                    matches!(
+                        declaration.property,
+                        Property::LinkColor | Property::LinkBackground | Property::LinkStyle
+                    )
+                });
         self.uses_surfaces = self.uses_borders
             || rules
                 .iter()
@@ -651,6 +724,42 @@ impl Styles {
 
     pub(crate) fn hover_invalidation(&self) -> Option<Invalidation> {
         self.hover_invalidation
+    }
+
+    pub(crate) fn action_link_styles(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Option<LinkStyles> {
+        if !self.uses_action_links {
+            return None;
+        }
+        let winners = self.winners(path, context);
+        let color = |property: Property| {
+            winners[property as usize]
+                .filter(|(_, value)| !matches!(value, Value::Initial))
+                .map(|(_, value)| self.color(value, Color::Default.into()))
+        };
+        let style = |foreground, background, style: Property| LinkStyle {
+            foreground: color(foreground),
+            background: color(background),
+            bold: match winners[style as usize] {
+                Some((_, Value::Bold(bold))) => Some(*bold),
+                _ => None,
+            },
+        };
+        Some(LinkStyles {
+            regular: style(
+                Property::LinkColor,
+                Property::LinkBackground,
+                Property::LinkStyle,
+            ),
+            hover: style(
+                Property::LinkColorHover,
+                Property::LinkBackgroundHover,
+                Property::LinkStyleHover,
+            ),
+        })
     }
 
     pub(crate) fn sibling_positions(&self, root: &Node) -> Option<SiblingPositions> {
@@ -1480,6 +1589,12 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "tint" => Property::Tint,
         "opacity" => Property::Opacity,
         "text-opacity" => Property::TextOpacity,
+        "link-color" => Property::LinkColor,
+        "link-background" => Property::LinkBackground,
+        "link-style" => Property::LinkStyle,
+        "link-color-hover" => Property::LinkColorHover,
+        "link-background-hover" => Property::LinkBackgroundHover,
+        "link-style-hover" => Property::LinkStyleHover,
         "hatch" => Property::Hatch,
         "keyline" => Property::Keyline,
         "outline-top" => Property::OutlineTop,
@@ -1538,17 +1653,22 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                     _ => return None,
                 })
             }
-            Property::BorderTitleStyle | Property::BorderSubtitleStyle => {
-                Value::Bold(match value {
-                    "bold" => true,
-                    "none" | "not bold" => false,
-                    _ => return None,
-                })
-            }
+            Property::BorderTitleStyle
+            | Property::BorderSubtitleStyle
+            | Property::LinkStyle
+            | Property::LinkStyleHover => Value::Bold(match value {
+                "bold" => true,
+                "none" | "not bold" => false,
+                _ => return None,
+            }),
             Property::BorderTitleColor
             | Property::BorderTitleBackground
             | Property::BorderSubtitleColor
-            | Property::BorderSubtitleBackground => parse_color(value, true)?,
+            | Property::BorderSubtitleBackground
+            | Property::LinkColor
+            | Property::LinkBackground
+            | Property::LinkColorHover
+            | Property::LinkBackgroundHover => parse_color(value, true)?,
             Property::OutlineTop
             | Property::OutlineRight
             | Property::OutlineBottom
