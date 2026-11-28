@@ -46,7 +46,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Live stylesheet and diagnostics | Staged authoring replay and source diagnostics checks | Index rejected reload, retained style and successful update separately |
 | Authoring and integration helpers | Staged authoring replay across all six APIs | Index public construction helpers and document host-specific macro and tooling equivalents |
 | Feature and API coverage | Six-language staged counter, dashboard, workspace, gallery and authoring suites | Link every named widget and style property to applicable assertions and public APIs |
-| Compatibility and installed artifacts | [Source-archive conformance](#isolated-consumer-installation) and the transport ABI probe | Verify the final candidate on both hosted targets and rerun the legacy clients against its artifacts |
+| Compatibility and installed artifacts | [Source-archive conformance](#isolated-consumer-installation), [ABI 1.0 clients](#backward-compatibility), and the transport ABI probe | Verify the final candidate and the legacy client path on both hosted targets |
 | Upstream integrations and assets | Inventory notes and Milestone 5 profile documentation | Publish a case-level mapping for each host-specific interface or branded equivalent |
 
 The [consumer runner](../../../tests/verify-consumers.sh) can test a working tree or extract a committed source archive and build independent consumers. CI runs the archive mode. Release evidence must come from the final candidate and declared host profiles.
@@ -64,6 +64,14 @@ A local rerun of `tests/verify-consumers.sh` passed against the same tracked imp
 On macOS arm64, the C, C++, Python, Go and Lua counter sources, headers and wrappers from the [ABI 1.0 foundation commit](https://github.com/vanedaltro/termite/tree/8a1fe877226a322fd0f538199b5d2c310c087dcc) were staged in a temporary directory and built or loaded against the ABI 1.4 shared library. The [foundation verifier](../../../tests/verify_foundation.py) confirmed exact legacy events and styled frames. All five consumers also passed live PTY resize and terminal restoration after both Escape and Ctrl+C. This was a local source rebuild and load test. Platform and release-artifact coverage remain part of the release checks.
 
 The same five ABI 1.0 clients passed the headless replay and live PTY checks against the local ABI 1.16 border-caption build on macOS arm64.
+
+The installed runner now rebuilds those five clients from the pinned
+foundation sources each time CI verifies a candidate. On macOS 26.7
+arm64 with Rust 1.88, all five passed against the ABI 1.24 library built
+from `43648f9`. They matched the complete headless counter transcript and
+passed live resize and restoration after both Escape and Ctrl+C. The
+probe also verified the ABI major, caller-owned buffers, ownership checks
+and UTF-8 handling through the original Python wrapper.
 
 The [transport ABI probe](../../../tests/verify_transport.py) covers capability discovery, the explicit unsupported status for an unavailable backend and viewport combination, a cleared output handle, and successful use of the original headless constructor after rejection.
 

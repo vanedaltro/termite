@@ -9,6 +9,7 @@ stage="$work/consumers"
 prefix="$work/prefix"
 source="$root"
 build="$root/target"
+legacy_commit=8a1fe877226a322fd0f538199b5d2c310c087dcc
 if [[ ${1:-} == --installed && $# -le 2 ]]; then
     commit="$(git -C "$root" rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")"
     source="$work/source"
@@ -16,6 +17,10 @@ if [[ ${1:-} == --installed && $# -le 2 ]]; then
     mkdir -p "$source"
     git -C "$root" archive "$commit" | tar -xf - -C "$source"
     printf 'Testing installed consumers from source archive %s\n' "$commit"
+    legacy_source="$work/legacy-source"
+    mkdir -p "$legacy_source"
+    git -C "$root" archive "$legacy_commit" -- bindings crates/termite-ffi/include examples |
+        tar -xf - -C "$legacy_source"
 elif [[ $# != 0 ]]; then
     echo "Usage: $0 [--installed [commit]]" >&2
     exit 2
@@ -38,7 +43,7 @@ case "$host" in
     *) echo "Expected a macOS or Linux host" >&2; exit 1 ;;
 esac
 
-mkdir -p "$stage" "$prefix/include" "$prefix/lib" "$prefix/lib/lua/5.4" "$prefix/share/lua/5.4"
+mkdir -p "$stage" "$prefix/lib" "$prefix/share/lua/5.4"
 cd "$source"
 export CARGO_TARGET_DIR="$build"
 cargo build --locked -p termite-tui-ffi
@@ -91,44 +96,54 @@ if [[ "$host" == Darwin ]]; then
     install_name_tool -id "@rpath/$library" "$prefix/lib/$library"
     codesign --force --sign - "$prefix/lib/$library"
 fi
-cp crates/termite-ffi/include/termite.h bindings/c/termite_authoring.h bindings/cpp/termite*.hpp "$prefix/include"
-cp examples/python/{counter,dashboard}.py examples/lua/{counter,dashboard}.lua "$stage"
-cp bindings/lua/termite_authoring.lua "$prefix/share/lua/5.4"
-
 link_args=(-L "$prefix/lib" -ltermite_ffi "-Wl,-rpath,$prefix/lib")
-for example in counter dashboard; do
-    "$cc_cmd" -std=c11 -Wall -Wextra -Werror -I "$prefix/include" "examples/c/$example.c" \
-        "${link_args[@]}" -o "$stage/c-$example"
-    "$cxx_cmd" -std=c++20 -Wall -Wextra -Werror -I "$prefix/include" "examples/cpp/$example.cpp" \
-        "${link_args[@]}" -o "$stage/cpp-$example"
-done
-# pkg-config emits a sequence of compiler arguments.
-"$cc_cmd" -std=c11 -Wall -Wextra -Werror -shared -fPIC -I "$prefix/include" \
-    $(pkg-config --cflags "$lua_pkg") bindings/lua/termite.c \
-    $(pkg-config --libs "$lua_pkg") "${link_args[@]}" -o "$prefix/lib/lua/5.4/termite.so"
-
-"$python_cmd" -m venv --without-pip "$prefix/venv"
-python="$prefix/venv/bin/python"
-site="$("$python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
-cp -R bindings/python/termite_tui "$site/"
-cp "$prefix/lib/$library" "$site/termite_tui/"
-
 go_module=github.com/vanedaltro/termite/bindings/go
-go_project="$work/go-consumer"
-mkdir -p "$go_project"
-cp -R bindings/go/examples/{counter,dashboard} "$go_project/"
-(
-    cd "$go_project"
-    export GOWORK=off GOPROXY=off GOSUMDB=off
-    export CGO_ENABLED=1
-    export CGO_CFLAGS="-I \"$prefix/include\"" CGO_LDFLAGS="-L \"$prefix/lib\" \"-Wl,-rpath,$prefix/lib\""
-    "$go_cmd" mod init example.invalid/termite-consumer
-    "$go_cmd" mod edit -require "$go_module@v0.0.0" -replace "$go_module=$source/bindings/go"
-    "$go_cmd" build -o "$stage/go-counter" ./counter
-    "$go_cmd" build -o "$stage/go-dashboard" ./dashboard
-)
+
+build_foreign_clients() {
+    local client_source="$1" client_prefix="$2" client_stage="$3"
+    shift 3
+    local headers="$client_prefix/include" go_project="$client_prefix/go-consumer"
+    local example site
+    mkdir -p "$headers" "$go_project" "$client_stage" "$client_prefix/lib/lua/5.4"
+    cp "$client_source/crates/termite-ffi/include/termite.h" "$client_source"/bindings/cpp/termite*.hpp "$headers"
+    for example in "$@"; do
+        cp "$client_source/examples/python/$example.py" "$client_source/examples/lua/$example.lua" "$client_stage"
+        cp -R "$client_source/bindings/go/examples/$example" "$go_project/"
+        "$cc_cmd" -std=c11 -Wall -Wextra -Werror -I "$headers" "$client_source/examples/c/$example.c" \
+            "${link_args[@]}" -o "$client_stage/c-$example"
+        "$cxx_cmd" -std=c++20 -Wall -Wextra -Werror -I "$headers" "$client_source/examples/cpp/$example.cpp" \
+            "${link_args[@]}" -o "$client_stage/cpp-$example"
+    done
+    # pkg-config emits a sequence of compiler arguments.
+    "$cc_cmd" -std=c11 -Wall -Wextra -Werror -shared -fPIC -I "$headers" \
+        $(pkg-config --cflags "$lua_pkg") "$client_source/bindings/lua/termite.c" \
+        $(pkg-config --libs "$lua_pkg") "${link_args[@]}" -o "$client_prefix/lib/lua/5.4/termite.so"
+
+    "$python_cmd" -m venv --without-pip "$client_prefix/venv"
+    site="$("$client_prefix/venv/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+    cp -R "$client_source/bindings/python/termite_tui" "$site/"
+    cp "$prefix/lib/$library" "$site/termite_tui/"
+    (
+        cd "$go_project"
+        export GOWORK=off GOPROXY=off GOSUMDB=off CGO_ENABLED=1
+        export CGO_CFLAGS="-I \"$headers\"" CGO_LDFLAGS="-L \"$prefix/lib\" \"-Wl,-rpath,$prefix/lib\""
+        "$go_cmd" mod init example.invalid/termite-consumer
+        "$go_cmd" mod edit -require "$go_module@v0.0.0" -replace "$go_module=$client_source/bindings/go"
+        for example in "$@"; do
+            "$go_cmd" build -o "$client_stage/go-$example" "./$example"
+        done
+    )
+}
+
+mkdir -p "$prefix/include"
+cp bindings/c/termite_authoring.h "$prefix/include"
+cp bindings/lua/termite_authoring.lua "$prefix/share/lua/5.4"
+build_foreign_clients "$source" "$prefix" "$stage" counter dashboard
 
 if [[ "$source" != "$root" ]]; then
+    legacy_prefix="$work/legacy-prefix"
+    legacy_stage="$work/legacy-consumers"
+    build_foreign_clients "$legacy_source" "$legacy_prefix" "$legacy_stage" counter
     # The shared library must load from the install, even if Cargo's copy is absent.
     rm -rf "$build"
 fi
@@ -138,5 +153,10 @@ unset LD_LIBRARY_PATH DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH
 export PYTHONNOUSERSITE=1 LUA_PATH="$prefix/share/lua/5.4/?.lua" LUA_CPATH="$prefix/lib/lua/5.4/?.so"
 export TERM=xterm-256color
 for suite in foundation dashboard workspace gallery transport; do
-    "$python" "$source/tests/verify_$suite.py" "$stage" "$lua_cmd"
+    "$prefix/venv/bin/python" "$source/tests/verify_$suite.py" "$stage" "$lua_cmd"
 done
+if [[ "$source" != "$root" ]]; then
+    printf 'Testing ABI 1.0 clients from source archive %s\n' "$legacy_commit"
+    LUA_CPATH="$legacy_prefix/lib/lua/5.4/?.so" "$legacy_prefix/venv/bin/python" \
+        "$root/tests/verify_foundation.py" "$legacy_stage" "$lua_cmd" --legacy
+fi

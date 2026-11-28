@@ -110,7 +110,10 @@ consumer directories. Rust uses an independent Cargo project, C and C++
 link through the install prefix, Python loads from a clean virtual
 environment, Go builds an independent module with cgo, and Lua loads the
 native module and authoring helper from installed search paths. The runner
-removes the Cargo build directory before starting the replays.
+removes the Cargo build directory before starting the replays. It also
+rebuilds the ABI 1.0 foreign-language counters against their historical
+headers and bindings and runs them with the candidate library. Use a clone
+that includes the [ABI 1.0 foundation commit](https://github.com/vanedaltro/termite/tree/8a1fe877226a322fd0f538199b5d2c310c087dcc).
 
 Set `GO`, `LUA`, `LUA_PKG_CONFIG`, `CC`, `CXX`, or `PYTHON` to select tools.
 On macOS with Homebrew Lua 5.4, set `LUA` to the interpreter in that formula's

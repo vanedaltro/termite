@@ -129,12 +129,15 @@ def verify_terminal_probe(stage, name, report):
         os.close(slave)
 
 
-def verify_abi():
+def verify_abi(legacy=False):
     from termite_tui import _Event, _Node, _load
 
     api = _load()
     handle = ct.c_uint64()
-    assert api.termite_abi_version() >> 16 == 1
+    version = api.termite_abi_version()
+    assert version >> 16 == 1
+    if legacy:
+        assert version > 1 << 16, "ABI 1.0 clients must load a newer library"
     assert api.termite_open(1, 16, 3, ct.byref(handle)) == 0
     try:
         valid = (_Node * 1)(_Node(key=1, parent=0xFFFFFFFF, kind=3,
@@ -168,20 +171,23 @@ def verify_abi():
 def main():
     stage = Path(sys.argv[1]).resolve()
     lua = sys.argv[2]
+    legacy = sys.argv[3:] == ["--legacy"]
     commands = {
-        "Rust": [stage / "rust-counter"],
         "C": [stage / "c-counter"],
         "C++": [stage / "cpp-counter"],
         "Python": [sys.executable, stage / "counter.py"],
         "Go": [stage / "go-counter"],
         "Lua": [lua, stage / "counter.lua"],
     }
+    if not legacy:
+        commands = {"Rust": [stage / "rust-counter"], **commands}
     verify_headless(commands, stage)
-    verify_abi()
-    verify_terminal_probe(stage, "startup_rollback_pty",
-                          "Rust: injected startup failure restored terminal modes")
-    verify_terminal_probe(stage, "scoped_suspension_pty",
-                          "Rust: scoped suspension restored modes after a panic and retained terminal ownership")
+    verify_abi(legacy)
+    if not legacy:
+        verify_terminal_probe(stage, "startup_rollback_pty",
+                              "Rust: injected startup failure restored terminal modes")
+        verify_terminal_probe(stage, "scoped_suspension_pty",
+                              "Rust: scoped suspension restored modes after a panic and retained terminal ownership")
     for name, command in commands.items():
         samples = [verify_live(command, stage, key) for key in (b"\x1b", b"\x03")]
         print(f"{name}: live terminal modes restored after Escape and Ctrl+C"
