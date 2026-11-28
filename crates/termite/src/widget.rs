@@ -16,9 +16,9 @@ pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
 };
 
 use crate::{
-    Choice, EditEvent, Editor, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol,
-    LogView, PointerButton, PointerKind, Rect, RichText, Session, TextSpan, TextStyle, TextTarget,
-    Tree, TreeEntry, ViewError, editor::EditorLayout, view::Kind,
+    Choice, EditEvent, Editor, Error, Frame, InteractionInput, Invalidation, Key, KeyPhase,
+    KeySymbol, LogView, Node, PointerButton, PointerKind, Rect, RichText, Session, Size, TextSpan,
+    TextStyle, TextTarget, Tree, TreeEntry, ViewError, editor::EditorLayout, view::Kind,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -697,18 +697,46 @@ impl Session {
         spans: Vec<TextSpan>,
         width: Option<NonZeroU16>,
     ) -> Result<(), Error> {
+        let width = self.log_width(key, width)?;
+        self.log_mut(key)?.append_wrapped(spans, width);
+        self.invalidate_widget_width();
+        Ok(())
+    }
+
+    /// Append a rendered frame as one log entry.
+    pub fn append_log_frame(&mut self, key: Key, frame: &Frame) -> Result<(), Error> {
+        self.log_mut(key)?.append_frame(frame);
+        self.invalidate_widget_width();
+        Ok(())
+    }
+
+    /// Render a standalone view at the given size and append its styled snapshot.
+    /// If width is omitted, use the mounted log's current content width.
+    pub fn append_log_node(
+        &mut self,
+        key: Key,
+        node: Node,
+        width: Option<NonZeroU16>,
+        rows: NonZeroU16,
+    ) -> Result<(), Error> {
+        let width = self.log_width(key, width)?;
+        self.refresh_stylesheet();
+        let mut snapshot = Session::headless(Size::new(width.get(), rows.get()), self.theme)?;
+        snapshot.styles = self.styles.clone();
+        snapshot.submit(node)?;
+        self.append_log_frame(key, &snapshot.draw()?)
+    }
+
+    fn log_width(&mut self, key: Key, width: Option<NonZeroU16>) -> Result<NonZeroU16, Error> {
         self.log_mut(key)?;
-        let width = match width {
-            Some(width) => width,
+        match width {
+            Some(width) => Ok(width),
             None => self
                 .inspect_frame()?
                 .widget_geometry(key)
                 .and_then(|geometry| NonZeroU16::new(geometry.bounds.width))
-                .ok_or(Error::InvalidView(ViewError::InvalidWidget(key)))?,
-        };
-        self.log_mut(key)?.append_wrapped(spans, width);
-        self.invalidate_widget_width();
-        Ok(())
+                .ok_or(Error::InvalidView(ViewError::InvalidWidget(key))),
+        }
     }
 
     /// Append each string in the batch as its own retained entry.

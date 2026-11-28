@@ -161,3 +161,24 @@ fn an_invalid_highlight_rule_leaves_the_existing_rules_and_history_mounted() {
         assert_eq!(cell.style.foreground, Color::Cyan);
     }
 }
+
+#[test]
+fn log_snapshots_preserve_frames_and_invalid_nodes_leave_history_intact() {
+    let mut source = Session::headless(Size::new(8, 2), Theme::default()).unwrap();
+    source.submit(Node::label(1, "界 source")).unwrap();
+    let snapshot = source.draw().unwrap();
+
+    let mut session = Session::headless(Size::new(8, 2), Theme::default()).unwrap();
+    session
+        .submit(Node::widget(6, Widget::log(LogView::new(1, true), 2)))
+        .unwrap();
+    session.append_log_frame(6, &snapshot).unwrap();
+    assert_eq!(session.draw().unwrap().cells(), snapshot.cells());
+
+    let invalid = Node::column(1, vec![Node::label(1, "duplicate")]);
+    assert!(matches!(
+        session.append_log_node(6, invalid, None, NonZeroU16::new(2).unwrap()),
+        Err(Error::InvalidView(termite::ViewError::DuplicateKey(1)))
+    ));
+    assert_eq!(session.draw().unwrap().cells(), snapshot.cells());
+}

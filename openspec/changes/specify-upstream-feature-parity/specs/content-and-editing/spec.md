@@ -85,3 +85,10 @@ structured values, and clearing retained history.
 - THEN the first matching rule styles each matching position while retaining explicit markup and targets
 - AND replacing the rules affects future writes and preserves previously formatted entries
 - AND an invalid pattern rejects the proposed view without altering mounted rules or history
+
+#### Scenario: Append a rendered view to a log
+- GIVEN the application supplies a renderable Termite node and a capture height
+- WHEN it appends the node using the log width or an explicit width
+- THEN the node is rendered in an isolated view and the resulting cells and targets are retained as one entry
+- AND width, painted styles and spacing are preserved through later writes and eviction
+- AND invalid nodes leave the log history intact

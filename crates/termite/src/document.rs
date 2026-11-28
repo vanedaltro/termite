@@ -364,6 +364,12 @@ enum Request {
         spans: Vec<SceneTextSpan>,
         width: Option<NonZeroU16>,
     },
+    AppendLogNode {
+        key: Key,
+        node: SceneNode,
+        width: Option<NonZeroU16>,
+        rows: NonZeroU16,
+    },
     WriteLog {
         key: Key,
         text: String,
@@ -1952,6 +1958,10 @@ impl Request {
                     .map(SceneTextSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
                 session.append_wrapped_log(key, spans, width)?;
+                Value::Null
+            }
+            Self::AppendLogNode { key, node, width, rows } => {
+                session.append_log_node(key, node.build()?, width, rows)?;
                 Value::Null
             }
             Self::WriteLog { key, text, wrap, width } => {

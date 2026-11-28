@@ -354,6 +354,15 @@ resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
 
+ABI 1.41 advertises `TERMITE_CAP_LOG_RENDERABLE`. Send
+`append_log_node` with the log `key`, a dashboard `node`, positive
+`rows`, and an optional positive `width`. Omit `width` to use the log's
+current content width. Termite renders the node in an isolated headless
+view with the active theme and stylesheet, then retains its styled
+cells and inline targets as one entry. Targets belong to the log.
+Later stylesheet or viewport changes leave the captured layout and
+cell styles in history. Entry and line retention apply to snapshots.
+
 ABI 1.37 advertises `TERMITE_CAP_LOG_LINE_LIMIT`. Set `max_lines` to
 bound the history by rendered rows, including hard and wrapped lines.
 The log drops the oldest rows first. A partially retained entry still

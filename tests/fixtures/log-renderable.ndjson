@@ -1,0 +1,13 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":12,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":12,"rows":4}}}
+{"request":{"op":"stylesheet","css":"#log { padding: 0 2; } #caption { background: #123456; } #diagram { height: 2; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"log","key":6,"id":"log","rows":4,"max_lines":4,"follow_tail":true}},"expect":{}}
+{"request":{"op":"append_log_node","key":6,"rows":3,"node":{"kind":"column","key":6,"children":[{"kind":"rich_text","id":"caption","key":7,"rows":1,"spans":[{"text":"界 Caption","style":{"foreground":263,"bold":true},"target":{"link":"https://example.org"}}]},{"kind":"canvas","id":"diagram","key":8,"commands":[{"x":0,"y":0,"text":"🇺","style":{"foreground":261}},{"x":1,"y":0,"text":"🇸","style":{"foreground":262}},{"x":3,"y":1,"text":"done","style":{"foreground":259}}]}]}},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[5,0,"Capti"],[5,2,"done"]],"cell_styles":[[2,0,{"symbol":"界","width":2,"foreground":263,"background":17970262,"bold":true}],[3,0,{"width":0}],[2,1,{"symbol":"🇺","width":1,"foreground":261}],[3,1,{"symbol":"🇸","width":1,"foreground":262}]]}
+{"request":{"op":"text_at","column":3,"row":0},"expect":{"key":6,"target":{"link":"https://example.org"}}}
+{"request":{"op":"query","selector":"#caption"},"expect":{"keys":[]}}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":1,"following":true,"scroll":[0,0]}}
+{"request":{"op":"stylesheet","css":"#log { padding: 0 2; } #caption { background: #fedcba; }"},"expect":null}
+{"request":{"op":"append_log_node","key":6,"width":4,"rows":2,"node":{"kind":"rich_text","id":"caption","key":7,"spans":[{"text":"new view"}]}},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":2,"following":true,"scroll":[0,0]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[5,1,"done"],[2,2,"new "],[2,3,"view"]],"cell_styles":[[2,0,{"symbol":"🇺","foreground":261}],[2,2,{"symbol":"n","background":33479866}]]}

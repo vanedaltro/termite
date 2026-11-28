@@ -5,8 +5,8 @@ use std::{collections::VecDeque, num::NonZeroU16, ops::Range};
 use serde_json::Value;
 
 use crate::{
-    Color, EditorSyntax, LogHighlight, LogHighlightRule, MarkupError, RichText, TextOverflow,
-    TextSpan, TextStyle,
+    Color, EditorSyntax, Frame, LogHighlight, LogHighlightRule, MarkupError, RichText,
+    TextOverflow, TextSpan, TextStyle,
     syntax::{highlight_spans, rule_highlights},
 };
 
@@ -201,6 +201,51 @@ impl LogView {
     /// Append a structured value using the same formatting as a standalone value view.
     pub fn append_value(&mut self, value: &Value) {
         self.append(display_value(value).spans);
+    }
+
+    /// Retain the styled cells and inline targets of a rendered frame.
+    pub fn append_frame(&mut self, frame: &Frame) {
+        let size = frame.size();
+        if frame.cells().is_empty() {
+            return;
+        }
+        let mut spans: Vec<TextSpan> = Vec::new();
+        for row in 0..size.rows {
+            if row != 0 {
+                spans.push(TextSpan::plain("\n"));
+            }
+            let start = spans.len();
+            for column in 0..size.columns {
+                let cell = frame.cell(column, row).expect("within frame bounds");
+                if cell.width == 0 {
+                    continue;
+                }
+                let style = TextStyle {
+                    foreground: Some(cell.style.foreground),
+                    background: Some(cell.style.background),
+                    bold: Some(cell.style.bold),
+                };
+                let target = frame.text_target(column, row).map(|(_, target)| target);
+                if spans.len() == start
+                    || spans
+                        .last()
+                        .is_none_or(|span| span.style != style || span.target.as_ref() != target)
+                {
+                    spans.push(TextSpan {
+                        text: String::new(),
+                        style,
+                        target: target.cloned(),
+                    });
+                }
+                let span = spans.last_mut().expect("a span exists for this cell");
+                // Prevent adjacent rendered cells from joining into a new grapheme.
+                if column != 0 {
+                    span.text.push('\u{200b}');
+                }
+                span.text.push_str(&cell.symbol);
+            }
+        }
+        self.append(spans);
     }
 
     /// Remove all entries and restore the configured initial scroll behavior.

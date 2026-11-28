@@ -109,6 +109,7 @@ typedef struct {
 #define TERMITE_CAP_LOG_TEXT_FORMAT UINT64_C(137438953472)
 #define TERMITE_CAP_LOG_REPR_HIGHLIGHT UINT64_C(274877906944)
 #define TERMITE_CAP_LOG_HIGHLIGHT_RULES UINT64_C(549755813888)
+#define TERMITE_CAP_LOG_RENDERABLE UINT64_C(1099511627776)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);

@@ -51,7 +51,7 @@ impl fmt::Display for StyleError {
 
 impl Error for StyleError {}
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Styles {
     rules: Vec<Rule>,
     pub(crate) tokens: BTreeMap<String, Color>,
@@ -82,6 +82,7 @@ pub(crate) struct Styles {
     uses_text_flow: bool,
 }
 
+#[derive(Clone)]
 struct Rule {
     selectors: Vec<Selector>,
     declarations: Vec<Declaration>,
@@ -93,6 +94,7 @@ struct RuleScope {
     body_start: usize,
 }
 
+#[derive(Clone)]
 struct Selector {
     first: Compound,
     rest: Vec<(Relation, Compound)>,
@@ -105,7 +107,7 @@ enum Relation {
     Descendant,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Compound {
     kind: Option<String>,
     id: Option<String>,
@@ -113,6 +115,7 @@ struct Compound {
     states: Vec<State>,
 }
 
+#[derive(Clone)]
 enum State {
     Focus,
     Blur,
@@ -125,6 +128,7 @@ enum State {
     Sibling(SiblingSelector),
 }
 
+#[derive(Clone)]
 enum SiblingSelector {
     First,
     Last,
@@ -983,6 +987,7 @@ impl Value {
     }
 }
 
+#[derive(Clone)]
 struct Declaration {
     property: Property,
     value: Value,
