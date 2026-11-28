@@ -53,6 +53,13 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - AND widgets in the same layer retain their authored paint order
 - AND the layer order leaves their layout allocation intact
 
+#### Scenario: Absolute offsets use the container origin
+- GIVEN a padded container includes a widget with absolute positioning and a cell offset
+- WHEN its children are arranged
+- THEN that widget SHALL use the parent content origin for its offset and reserve no flow or dock space
+- AND paint and hit geometry SHALL remain clipped to the parent and ordered by the applicable layers
+- AND resetting position restores the child's normal flow placement
+
 ### Requirement: Scrollable regions
 Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scrollbar position and size, gutter reservation and visibility, programmatic reveal, and clamped offsets after resize or content changes.
 

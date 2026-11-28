@@ -68,6 +68,7 @@ pub(crate) struct Styles {
     pub(crate) uses_display: bool,
     uses_offsets: bool,
     uses_layer_rules: bool,
+    pub(crate) uses_position: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
@@ -250,6 +251,7 @@ enum Property {
     Display,
     Layer,
     Layers,
+    Position,
     PaddingTop,
     PaddingRight,
     PaddingBottom,
@@ -344,6 +346,7 @@ impl Property {
                     | Self::Display
                     | Self::Layer
                     | Self::Layers
+                    | Self::Position
                     | Self::TextWrap
                     | Self::TextOverflow
                     | Self::ScrollbarHorizontalSize
@@ -689,6 +692,7 @@ enum Value {
     WordWrap(bool),
     Layer(String),
     Layers(Vec<String>),
+    Absolute(bool),
     Opacity(u8),
     Cells(u16),
     Spacing(i16),
@@ -841,6 +845,10 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| matches!(declaration.property, Property::Layer | Property::Layers));
+        self.uses_position = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::Position);
         self.uses_action_link_hover = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -993,6 +1001,14 @@ impl Styles {
 
     pub(crate) fn filters_presentation(&self) -> bool {
         self.uses_display || self.uses_visibility
+    }
+
+    pub(crate) fn absolute(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
+        self.uses_position
+            && matches!(
+                self.winners(path, context)[Property::Position as usize],
+                Some((_, Value::Absolute(true)))
+            )
     }
 
     pub(crate) fn layer_order(
@@ -2064,6 +2080,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "display" => Property::Display,
         "layer" => Property::Layer,
         "layers" => Property::Layers,
+        "position" => Property::Position,
         "padding-top" => Property::PaddingTop,
         "padding-right" => Property::PaddingRight,
         "padding-bottom" => Property::PaddingBottom,
@@ -2129,6 +2146,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::OffsetX | Property::OffsetY => Value::Offset(OffsetAmount::parse(value)?),
             Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
             Property::Display => Value::Visible(keyword(value, "block", "none")?),
+            Property::Position => Value::Absolute(keyword(value, "absolute", "relative")?),
             Property::Layer => {
                 let (name, rest) = take_layer_name(value)?;
                 if !rest.trim().is_empty() {

@@ -1199,6 +1199,26 @@ impl<'view> Painter<'_, 'view> {
         displayed
     }
 
+    fn node_absolute(&mut self, node: &'view Node) -> bool {
+        if !self.styles.uses_position {
+            return false;
+        }
+        self.path.push(node);
+        let absolute = self.styles.absolute(&self.path, self.details.selectors);
+        self.path.pop();
+        absolute
+    }
+
+    fn absolute_flow_box(&mut self, node: &'view Node, parent: Rect) -> Rect {
+        let mut bounds = self.node_margin(node).content_bounds(parent);
+        bounds.height = self.desired_box_rows(node, bounds.width).min(bounds.height);
+        bounds
+    }
+
+    fn flow_uses_styles(&self) -> bool {
+        self.styles.uses_margins || self.styles.uses_display || self.styles.uses_position
+    }
+
     fn row_slots(
         &mut self,
         children: &'view [Node],
@@ -1206,7 +1226,7 @@ impl<'view> Painter<'_, 'view> {
     ) -> Vec<(&'view Node, i32, u16, EdgeInsets)> {
         let mut slots = Vec::new();
         for child in children {
-            if self.node_displayed(child) {
+            if self.node_displayed(child) && !self.node_absolute(child) {
                 slots.push((child, self.node_margin(child)));
             }
         }
@@ -1253,7 +1273,7 @@ impl<'view> Painter<'_, 'view> {
             .content_insets(&self.path, self.details.selectors);
         let width = insets.content_width(width);
         let styled_rows = match &node.kind {
-            Kind::Row(children) if self.styles.uses_margins || self.styles.uses_display => {
+            Kind::Row(children) if self.flow_uses_styles() => {
                 let slots = self.row_slots(children, width);
                 Some(
                     slots
@@ -1268,11 +1288,11 @@ impl<'view> Painter<'_, 'view> {
                         .unwrap_or(0),
                 )
             }
-            Kind::Column(children) if self.styles.uses_margins || self.styles.uses_display => {
+            Kind::Column(children) if self.flow_uses_styles() => {
                 let mut height = 0i32;
                 let mut previous = None;
                 for child in children {
-                    if !self.node_displayed(child) {
+                    if !self.node_displayed(child) || self.node_absolute(child) {
                         continue;
                     }
                     let margin = self.node_margin(child);
@@ -1304,19 +1324,30 @@ impl<'view> Painter<'_, 'view> {
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect) {
         let mut ordered = Vec::new();
         match &node.kind {
-            Kind::Row(children) if self.styles.uses_margins || self.styles.uses_display => {
-                for (child, x, width, margin) in self.row_slots(children, bounds.width) {
-                    let slot = Rect {
-                        x: bounds.x.saturating_add(x),
-                        width,
-                        ..bounds
-                    };
-                    let vertical = EdgeInsets {
-                        top: margin.top,
-                        bottom: margin.bottom,
-                        ..EdgeInsets::default()
-                    };
-                    self.paint_child(child, vertical.content_bounds(slot), clip, &mut ordered);
+            Kind::Row(children) if self.flow_uses_styles() => {
+                let mut slots = self
+                    .row_slots(children, bounds.width)
+                    .into_iter()
+                    .peekable();
+                for child in children {
+                    if let Some((_, x, width, margin)) =
+                        slots.next_if(|(candidate, _, _, _)| candidate.key == child.key)
+                    {
+                        let slot = Rect {
+                            x: bounds.x.saturating_add(x),
+                            width,
+                            ..bounds
+                        };
+                        let vertical = EdgeInsets {
+                            top: margin.top,
+                            bottom: margin.bottom,
+                            ..EdgeInsets::default()
+                        };
+                        self.paint_child(child, vertical.content_bounds(slot), clip, &mut ordered);
+                    } else if self.node_displayed(child) && self.node_absolute(child) {
+                        let slot = self.absolute_flow_box(child, bounds);
+                        self.paint_child(child, slot, clip, &mut ordered);
+                    }
                 }
             }
             Kind::Row(children) if !children.is_empty() => {
@@ -1336,11 +1367,19 @@ impl<'view> Painter<'_, 'view> {
                     if !self.node_displayed(child) {
                         continue;
                     }
+                    if self.node_absolute(child) {
+                        let slot = self.absolute_flow_box(child, bounds);
+                        self.paint_child(child, slot, clip, &mut ordered);
+                        continue;
+                    }
                     let margin = self.node_margin(child);
                     y = y.saturating_add(
                         previous.map_or(margin.top, |bottom: i32| bottom.max(margin.top)),
                     );
-                    if y >= bounds.bottom() && !self.styles.uses_margins {
+                    if y >= bounds.bottom()
+                        && !self.styles.uses_margins
+                        && !self.styles.uses_position
+                    {
                         break;
                     }
                     let width = margin.content_width(bounds.width);
@@ -1369,6 +1408,11 @@ impl<'view> Painter<'_, 'view> {
                 for item in &grid.children {
                     let (x, width) = columns.span(item.column, item.column_span);
                     let (y, height) = rows.span(item.row, item.row_span);
+                    let (x, y) = if self.node_absolute(&item.node) {
+                        (0, 0)
+                    } else {
+                        (x, y)
+                    };
                     let slot = Rect::new(bounds.x + x, bounds.y + y, width, height);
                     let slot = self.node_margin(&item.node).content_bounds(slot);
                     self.paint_child(&item.node, slot, clip, &mut ordered);
@@ -1380,20 +1424,40 @@ impl<'view> Painter<'_, 'view> {
                     if !self.node_displayed(&dock.node) {
                         continue;
                     }
-                    let dock_bounds = take_dock(&mut remaining, dock.edge, dock.length);
+                    let dock_bounds = if self.node_absolute(&dock.node) {
+                        let mut available = bounds;
+                        let slot = take_dock(&mut available, dock.edge, dock.length);
+                        Rect {
+                            x: bounds.x,
+                            y: bounds.y,
+                            ..slot
+                        }
+                    } else {
+                        take_dock(&mut remaining, dock.edge, dock.length)
+                    };
                     let slot = self.node_margin(&dock.node).content_bounds(dock_bounds);
                     self.paint_child(&dock.node, slot, clip, &mut ordered);
                 }
-                let slot = self.node_margin(content).content_bounds(remaining);
+                let body = if self.node_absolute(content) {
+                    bounds
+                } else {
+                    remaining
+                };
+                let slot = self.node_margin(content).content_bounds(body);
                 self.paint_child(content, slot, clip, &mut ordered);
             }
             Kind::Layers { base, overlays } => {
                 let slot = self.node_margin(base).content_bounds(bounds);
                 self.paint_child(base, slot, clip, &mut ordered);
                 for overlay in overlays {
+                    let (x, y) = if self.node_absolute(&overlay.node) {
+                        (0, 0)
+                    } else {
+                        (i32::from(overlay.x), i32::from(overlay.y))
+                    };
                     let slot = self.node_margin(&overlay.node).content_bounds(Rect::new(
-                        bounds.x + i32::from(overlay.x),
-                        bounds.y + i32::from(overlay.y),
+                        bounds.x + x,
+                        bounds.y + y,
                         overlay.size.columns,
                         overlay.size.rows,
                     ));
@@ -1440,7 +1504,7 @@ impl<'view> Painter<'_, 'view> {
             Kind::Panes(panes) => {
                 self.paint_leaf(node, bounds, clip);
                 if let Some(child) = panes.child() {
-                    let header = u16::from(panes.has_header());
+                    let header = u16::from(panes.has_header() && !self.node_absolute(child));
                     self.paint(
                         child,
                         Rect {

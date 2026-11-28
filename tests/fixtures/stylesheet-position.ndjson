@@ -1,0 +1,35 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":16,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":16,"rows":6}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"id":"panel","children":[{"kind":"label","key":2,"text":"One"},{"kind":"button","key":3,"id":"floating","text":"Float","action":8},{"kind":"label","key":4,"id":"tail","text":"Tail"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#panel { padding: 1; } #floating { position: absolute; offset: 2 0; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#floating"},"expect":{"geometry":[{"key":3,"bounds":[3,1,14,1],"clip":[3,1,12,1]}]}}
+{"request":{"op":"inspect","selector":"#tail"},"expect":{"geometry":[{"key":4,"bounds":[1,2,14,1]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[1,1,"OnFloat"],[1,2,"Tail"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":3,"row":1,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3}}
+{"request":{"op":"stylesheet","css":"#panel { padding: 1; } #floating { position: absolute; position: initial; offset: 2 0; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#floating"},"expect":{"geometry":[{"key":3,"bounds":[3,2,14,1]}]}}
+{"request":{"op":"inspect","selector":"#tail"},"expect":{"geometry":[{"key":4,"bounds":[1,3,14,1]}]}}
+{"request":{"op":"stylesheet","css":"#floating { position: fixed; }"},"expect":{"diagnostic":{"message":"invalid style declaration"}}}
+{"request":{"op":"inspect","selector":"#tail"},"expect":{"geometry":[{"key":4,"bounds":[1,3,14,1]}]}}
+{"request":{"op":"submit","root":{"kind":"row","key":10,"id":"row","children":[{"kind":"label","key":11,"id":"first","text":"First"},{"kind":"label","key":12,"id":"absolute","text":"Placed"},{"kind":"label","key":13,"id":"last","text":"Last"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#row { layers: default high; } #absolute { position: absolute; offset: 4 2; layer: high; }"},"expect":null}
+{"request":{"op":"inspect","selector":"label"},"expect":{"geometry":[{"key":11,"bounds":[0,0,8,6]},{"key":13,"bounds":[8,0,8,6]},{"key":12,"bounds":[4,2,16,1],"clip":[4,2,12,1]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"First"],[8,0,"Last"],[4,2,"Placed"]]}
+{"request":{"op":"submit","root":{"kind":"dock","key":20,"id":"dock","docks":[{"edge":"bottom","length":2,"node":{"kind":"label","key":21,"id":"footer","text":"Footer"}}],"content":{"kind":"label","key":22,"id":"body","text":"Body"}}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#dock { layers: default raised; } #footer { position: absolute; offset-y: 2; layer: raised; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#body"},"expect":{"geometry":[{"key":22,"bounds":[0,0,16,6]}]}}
+{"request":{"op":"inspect","selector":"#footer"},"expect":{"geometry":[{"key":21,"bounds":[0,2,16,2]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Body"],[0,2,"Footer"]]}
+{"request":{"op":"stylesheet","css":"#footer { position: relative; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#body"},"expect":{"geometry":[{"key":22,"bounds":[0,0,16,4]}]}}
+{"request":{"op":"inspect","selector":"#footer"},"expect":{"geometry":[{"key":21,"bounds":[0,4,16,2]}]}}
+{"request":{"op":"submit","root":{"kind":"grid","key":30,"columns":[{"cells":8},{"cells":8}],"rows":[{"cells":2},{"cells":2}],"children":[{"column":0,"row":0,"node":{"kind":"label","key":31,"id":"fixed","text":"Fixed"}},{"column":1,"row":1,"node":{"kind":"label","key":32,"id":"grid_abs","text":"Grid"}}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#grid_abs { position: absolute; offset: 3 1; }"},"expect":null}
+{"request":{"op":"inspect","selector":"label"},"expect":{"geometry":[{"key":31,"bounds":[0,0,8,2]},{"key":32,"bounds":[3,1,8,2]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Fixed"],[3,1,"Grid"]]}
+{"request":{"op":"submit","root":{"kind":"layers","key":40,"base":{"kind":"label","key":41,"text":"Base"},"overlays":[{"x":10,"y":3,"columns":5,"rows":2,"node":{"kind":"label","key":42,"id":"placed","text":"Top"}}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#placed { position: absolute; offset: 2 1; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#placed"},"expect":{"geometry":[{"key":42,"bounds":[2,1,5,2]}]}}
+{"request":{"op":"stylesheet","css":"#placed { position: relative; offset: 2 1; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#placed"},"expect":{"geometry":[{"key":42,"bounds":[12,4,5,2],"clip":[12,4,4,2]}]}}
