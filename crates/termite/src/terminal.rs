@@ -19,19 +19,29 @@ use crossterm::{
     },
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
 };
-use ratatui::{Terminal, backend::CrosstermBackend, style::Color};
+use ratatui::{
+    Terminal, backend::CrosstermBackend, buffer::Buffer, layout::Rect as BackendRect, style::Color,
+};
 
 use crate::{
-    Error, Frame, InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerButton,
-    PointerKind, Size,
+    Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers,
+    PointerButton, PointerKind, Rect, Size, Viewport, panel::Panel,
 };
 
 static TERMINAL_OWNED: AtomicBool = AtomicBool::new(false);
 
 pub(crate) struct LiveTerminal {
-    renderer: Terminal<CrosstermBackend<Stdout>>,
+    surface: Surface,
+    viewport: Viewport,
+    area: Rect,
     modes: TerminalModes,
     linked_cells: Vec<(u16, u16)>,
+    finished: bool,
+}
+
+enum Surface {
+    Fullscreen(Box<Terminal<CrosstermBackend<Stdout>>>),
+    Panel(Panel),
 }
 
 struct TerminalModes {
@@ -42,17 +52,21 @@ struct TerminalModes {
 }
 
 impl LiveTerminal {
-    pub(crate) fn open(requested: InputModes) -> Result<Self, Error> {
-        Self::open_after_raw(requested, || Ok(()))
+    pub(crate) fn open(requested: InputModes, viewport: Viewport) -> Result<Self, Error> {
+        Self::open_after_raw(requested, viewport, || Ok(()))
     }
 
     fn open_after_raw(
         requested: InputModes,
+        viewport: Viewport,
         after_raw: impl FnOnce() -> io::Result<()>,
     ) -> Result<Self, Error> {
         if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
             return Err(Error::NoTerminal);
         }
+        let (columns, rows) = terminal::size()?;
+        let screen = Size::new(columns, rows);
+        screen.cell_count()?;
         if TERMINAL_OWNED.swap(true, Ordering::AcqRel) {
             return Err(Error::TerminalInUse);
         }
@@ -67,24 +81,93 @@ impl LiveTerminal {
             terminal::enable_raw_mode()?;
         }
         after_raw()?;
-        modes.acquire_input(requested)?;
-        modes.alternate = true;
-        execute!(io::stdout(), EnterAlternateScreen)?;
+        let (surface, area) = if viewport == Viewport::Fullscreen {
+            modes.acquire_input(requested)?;
+            modes.alternate = true;
+            execute!(io::stdout(), EnterAlternateScreen)?;
+            let renderer = Terminal::new(CrosstermBackend::new(io::stdout()))?;
+            (
+                Surface::Fullscreen(Box::new(renderer)),
+                Rect::new(0, 0, columns, rows),
+            )
+        } else {
+            let panel = Panel::new(viewport, screen, io::stdout())?;
+            modes.acquire_input(requested)?;
+            let area = panel.area();
+            (Surface::Panel(panel), area)
+        };
         modes.hidden = true;
         execute!(io::stdout(), Hide)?;
-        let (columns, rows) = terminal::size()?;
-        Size::new(columns, rows).cell_count()?;
-        let renderer = Terminal::new(CrosstermBackend::new(io::stdout()))?;
         Ok(Self {
-            renderer,
+            surface,
+            viewport,
+            area,
             modes,
             linked_cells: Vec::new(),
+            finished: false,
         })
     }
 
     pub(crate) fn size(&self) -> io::Result<Size> {
-        let area = self.renderer.size()?;
-        Ok(Size::new(area.width, area.height))
+        match &self.surface {
+            Surface::Fullscreen(renderer) => renderer
+                .size()
+                .map(|area| Size::new(area.width, area.height)),
+            Surface::Panel(panel) => Ok(Size::new(panel.area().width, panel.area().height)),
+        }
+    }
+
+    pub(crate) const fn area(&self) -> Rect {
+        self.area
+    }
+
+    pub(crate) const fn viewport(&self) -> Viewport {
+        self.viewport
+    }
+
+    pub(crate) fn refresh_panel(&mut self) -> Result<Option<Size>, Error> {
+        if !matches!(self.surface, Surface::Panel(_)) {
+            return Ok(None);
+        }
+        let (columns, rows) = terminal::size()?;
+        self.resize_panel(Size::new(columns, rows)).map(Some)
+    }
+
+    fn resize_panel(&mut self, screen: Size) -> Result<Size, Error> {
+        screen.cell_count()?;
+        if let Surface::Panel(panel) = &mut self.surface {
+            panel.resize(screen)?;
+            if self.area != panel.area() {
+                self.linked_cells.clear();
+                self.area = panel.area();
+            }
+            Ok(Size::new(self.area.width, self.area.height))
+        } else {
+            self.area = Rect::new(0, 0, screen.columns, screen.rows);
+            Ok(screen)
+        }
+    }
+
+    pub(crate) fn clear(&mut self) -> io::Result<()> {
+        self.linked_cells.clear();
+        match &mut self.surface {
+            Surface::Fullscreen(renderer) => renderer.clear(),
+            Surface::Panel(panel) => panel.clear(),
+        }
+    }
+
+    pub(crate) fn insert_before(&mut self, text: &str) -> Result<(), Error> {
+        if !matches!(self.viewport, Viewport::Inline { .. }) {
+            return Err(Error::UnsupportedOperation("inline scrollback"));
+        }
+        self.refresh_panel()?;
+        let Surface::Panel(panel) = &mut self.surface else {
+            unreachable!("inline viewport uses a panel");
+        };
+        panel.insert_before(text)?;
+        self.area = panel.area();
+        self.linked_cells.clear();
+        Ok(())
     }
 
     pub(crate) fn configure_input_modes(
@@ -103,38 +186,69 @@ impl LiveTerminal {
         if !event::poll(timeout)? {
             return Ok(None);
         }
-        Ok(Some(normalize(event::read()?)))
+        let mut input = normalize(event::read()?);
+        match &mut input {
+            InteractionInput::Resize { columns, rows } => {
+                let size = self.resize_panel(Size::new(*columns, *rows))?;
+                *columns = size.columns;
+                *rows = size.rows;
+            }
+            InteractionInput::Pointer { column, row, .. }
+                if self.viewport != Viewport::Fullscreen =>
+            {
+                if !self.area.contains(i32::from(*column), i32::from(*row)) {
+                    return Ok(None);
+                }
+                *column -= self.area.x as u16;
+                *row -= self.area.y as u16;
+            }
+            _ => {}
+        }
+        Ok(Some(input))
     }
 
-    pub(crate) fn draw(&mut self, frame: &Frame, hyperlinks: bool) -> Result<(), Error> {
-        let mut terminal_size = Size::new(0, 0);
-        self.renderer.draw(|output| {
-            let area = output.area();
-            terminal_size = Size::new(area.width, area.height);
-            let buffer = output.buffer_mut();
-            for row in 0..area.height.min(frame.size().rows) {
-                for column in 0..area.width.min(frame.size().columns) {
-                    let source = frame.cell(column, row).expect("frame bounds");
-                    if source.width == 0 || source.width > area.width - column {
-                        continue;
+    pub(crate) fn draw(
+        &mut self,
+        frame: &Frame,
+        hyperlinks: bool,
+        cursor: Option<Cursor>,
+    ) -> Result<(), Error> {
+        let mut visible_cursor = None;
+        match &mut self.surface {
+            Surface::Fullscreen(renderer) => {
+                renderer.draw(|output| {
+                    let area = output.area();
+                    self.area = Rect::new(0, 0, area.width, area.height);
+                    paint_cells(frame, area, output.buffer_mut());
+                    visible_cursor =
+                        cursor.filter(|point| point.column < area.width && point.row < area.height);
+                    if let Some(point) = visible_cursor {
+                        output.set_cursor_position((point.column, point.row));
                     }
-                    let cell = &mut buffer[(column, row)];
-                    cell.set_symbol(&source.symbol);
-                    cell.set_fg(color(source.style.foreground));
-                    cell.set_bg(color(source.style.background));
-                    if source.style.bold {
-                        cell.modifier.insert(ratatui::style::Modifier::BOLD);
-                    }
-                }
+                })?;
             }
-        })?;
+            Surface::Panel(panel) => {
+                panel.draw(frame)?;
+                let area = panel.area();
+                visible_cursor =
+                    cursor.filter(|point| point.column < area.width && point.row < area.height);
+            }
+        }
         if hyperlinks || !self.linked_cells.is_empty() {
-            self.draw_hyperlinks(frame, terminal_size, hyperlinks)?;
+            self.draw_hyperlinks(frame, self.area, hyperlinks)?;
+        }
+        if let Surface::Panel(panel) = &mut self.surface {
+            if let Some(point) = visible_cursor {
+                panel.set_cursor(point)?;
+            }
+            self.modes.set_hidden(visible_cursor.is_none())?;
+        } else if hyperlinks && let Some(point) = visible_cursor {
+            execute!(io::stdout(), MoveTo(point.column, point.row))?;
         }
         Ok(())
     }
 
-    fn draw_hyperlinks(&mut self, frame: &Frame, size: Size, enabled: bool) -> io::Result<()> {
+    fn draw_hyperlinks(&mut self, frame: &Frame, area: Rect, enabled: bool) -> io::Result<()> {
         let mut cells: BTreeMap<_, _> = self
             .linked_cells
             .iter()
@@ -153,7 +267,7 @@ impl LiveTerminal {
             let Some(cell) = frame.cell(column, row).filter(|cell| cell.width > 0) else {
                 continue;
             };
-            if row >= size.rows || cell.width > size.columns.saturating_sub(column) {
+            if row >= area.height || cell.width > area.width.saturating_sub(column) {
                 continue;
             }
             if run != Some((row, column, cell.style, target)) {
@@ -162,7 +276,7 @@ impl LiveTerminal {
                 }
                 queue!(
                     output,
-                    MoveTo(column, row),
+                    MoveTo(area.x as u16 + column, area.y as u16 + row),
                     SetAttribute(Attribute::Reset),
                     SetForegroundColor(terminal_color(cell.style.foreground)),
                     SetBackgroundColor(terminal_color(cell.style.background))
@@ -205,12 +319,57 @@ impl LiveTerminal {
                 .write_all(b"\x1b]8;;\x1b\\")
                 .and_then(|()| terminal.flush())
         };
+        let positioned = if std::mem::replace(&mut self.finished, true) {
+            Ok(())
+        } else {
+            match &mut self.surface {
+                Surface::Panel(panel) => panel.finish(),
+                Surface::Fullscreen(_) => Ok(()),
+            }
+        };
         let restored = self.modes.restore();
-        hyperlinks.and(restored)
+        hyperlinks.and(positioned).and(restored)
+    }
+}
+
+impl Drop for LiveTerminal {
+    fn drop(&mut self) {
+        let _ = self.restore();
+    }
+}
+
+pub(crate) fn paint_cells(frame: &Frame, area: BackendRect, buffer: &mut Buffer) {
+    for row in 0..area.height.min(frame.size().rows) {
+        for column in 0..area.width.min(frame.size().columns) {
+            let source = frame.cell(column, row).expect("frame bounds");
+            if source.width == 0 || source.width > area.width - column {
+                continue;
+            }
+            let cell = &mut buffer[(area.x + column, area.y + row)];
+            cell.set_symbol(&source.symbol);
+            cell.set_fg(color(source.style.foreground));
+            cell.set_bg(color(source.style.background));
+            if source.style.bold {
+                cell.modifier.insert(ratatui::style::Modifier::BOLD);
+            }
+        }
     }
 }
 
 impl TerminalModes {
+    fn set_hidden(&mut self, hidden: bool) -> io::Result<()> {
+        if self.hidden != hidden {
+            if hidden {
+                self.hidden = true;
+                execute!(io::stdout(), Hide)?;
+            } else {
+                execute!(io::stdout(), Show)?;
+                self.hidden = false;
+            }
+        }
+        Ok(())
+    }
+
     fn acquire_input(&mut self, requested: InputModes) -> io::Result<()> {
         if !requested.key_phases && self.input.key_phases {
             disable_key_phases()?;
@@ -426,10 +585,11 @@ mod tests {
     #[ignore = "run by verify-consumers.sh on a pseudoterminal"]
     fn startup_rollback_pty() {
         assert!(!terminal::is_raw_mode_enabled().unwrap());
-        let result = LiveTerminal::open_after_raw(InputModes::default(), || {
-            assert!(terminal::is_raw_mode_enabled().unwrap());
-            Err(io::Error::other("injected startup failure"))
-        });
+        let result =
+            LiveTerminal::open_after_raw(InputModes::default(), Viewport::Fullscreen, || {
+                assert!(terminal::is_raw_mode_enabled().unwrap());
+                Err(io::Error::other("injected startup failure"))
+            });
         assert!(
             matches!(result, Err(Error::Io(error)) if error.to_string() == "injected startup failure")
         );

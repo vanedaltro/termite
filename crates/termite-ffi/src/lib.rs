@@ -30,6 +30,8 @@ const TERMINAL_ERROR: Status = 6;
 const PANIC: Status = 7;
 const CLOSED: Status = 8;
 const INVALID_UTF8: Status = 9;
+const UNSUPPORTED: Status = 10;
+const MAX_DOCUMENT_BYTES: usize = 1_048_576;
 
 static NEXT_HANDLE: AtomicU64 = AtomicU64::new(1);
 static OWNERS: LazyLock<Mutex<HashMap<Handle, ThreadId>>> =
@@ -109,18 +111,19 @@ fn map_error(error: Error) -> Status {
         | Error::WorkerLimit => INVALID_ARGUMENT,
         Error::InvalidView(_) | Error::InvalidStyle(_) => INVALID_VIEW,
         Error::Closed => CLOSED,
+        Error::UnsupportedOperation(_) => UNSUPPORTED,
         _ => TERMINAL_ERROR,
     }
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 3
+    (1 << 16) | 4
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_capabilities() -> u64 {
-    0b111
+    0b1111
 }
 
 /// # Safety
@@ -134,7 +137,7 @@ pub unsafe extern "C" fn termite_runtime(
     boundary(|| {
         with_entry(handle, |entry| {
             entry.runtime_reply.clear();
-            if input.is_null() || length == 0 || length > 1_048_576 {
+            if input.is_null() || length == 0 || length > MAX_DOCUMENT_BYTES {
                 return Err(INVALID_ARGUMENT);
             }
             let request = str::from_utf8(unsafe { slice::from_raw_parts(input, length) })
@@ -187,28 +190,59 @@ pub unsafe extern "C" fn termite_open(
             _ => return Err(INVALID_ARGUMENT),
         }
         .map_err(map_error)?;
-        // try_update is newer than the workspace minimum Rust version.
-        #[allow(deprecated)]
-        let handle = NEXT_HANDLE
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
-                value.checked_add(1)
-            })
-            .map_err(|_| INVALID_HANDLE)?;
-        SESSIONS.with(|sessions| {
-            sessions.borrow_mut().0.insert(
-                handle,
-                Entry {
-                    session,
-                    snapshot: Vec::new(),
-                    runtime_reply: Vec::new(),
-                    close_only: false,
-                },
-            );
-        });
-        owners().insert(handle, thread::current().id());
-        unsafe { output.write(handle) };
+        unsafe { output.write(register_session(session)?) };
         Ok(())
     })
+}
+
+/// # Safety
+/// Output must be writable. An options document must be readable and immutable for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_open_with_options(
+    input: *const u8,
+    length: usize,
+    output: *mut Handle,
+) -> Status {
+    boundary(|| {
+        if output.is_null() {
+            return Err(INVALID_ARGUMENT);
+        }
+        unsafe { output.write(0) };
+        if input.is_null() || length == 0 || length > MAX_DOCUMENT_BYTES {
+            return Err(INVALID_ARGUMENT);
+        }
+        let request = str::from_utf8(unsafe { slice::from_raw_parts(input, length) })
+            .map_err(|_| INVALID_UTF8)?;
+        let session = termite::document::open(request).map_err(|error| match error {
+            termite::document::DocumentError::Runtime(error) => map_error(error),
+            _ => INVALID_ARGUMENT,
+        })?;
+        unsafe { output.write(register_session(session)?) };
+        Ok(())
+    })
+}
+
+fn register_session(session: Session) -> Fallible<Handle> {
+    // try_update is newer than the workspace minimum Rust version.
+    #[allow(deprecated)]
+    let handle = NEXT_HANDLE
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+            value.checked_add(1)
+        })
+        .map_err(|_| INVALID_HANDLE)?;
+    SESSIONS.with(|sessions| {
+        sessions.borrow_mut().0.insert(
+            handle,
+            Entry {
+                session,
+                snapshot: Vec::new(),
+                runtime_reply: Vec::new(),
+                close_only: false,
+            },
+        );
+    });
+    owners().insert(handle, thread::current().id());
+    Ok(handle)
 }
 
 #[unsafe(no_mangle)]

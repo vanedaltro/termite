@@ -19,7 +19,8 @@ enum {
     TERMITE_TERMINAL_ERROR = 6,
     TERMITE_PANIC = 7,
     TERMITE_CLOSED = 8,
-    TERMITE_INVALID_UTF8 = 9
+    TERMITE_INVALID_UTF8 = 9,
+    TERMITE_UNSUPPORTED = 10
 };
 
 enum {
@@ -71,6 +72,7 @@ typedef struct {
 #define TERMITE_CAP_DASHBOARD_DOCUMENT UINT64_C(1)
 #define TERMITE_CAP_INTERACTION_DOCUMENT UINT64_C(2)
 #define TERMITE_CAP_CONTENT_DOCUMENT UINT64_C(4)
+#define TERMITE_CAP_TRANSPORT_OPTIONS UINT64_C(8)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);
@@ -90,6 +92,11 @@ TermiteStatus termite_runtime_reply(TermiteHandle handle, uint8_t *output,
  * failure. Reusing a released handle returns TERMITE_INVALID_HANDLE. */
 TermiteStatus termite_open(uint32_t headless, uint16_t columns, uint16_t rows,
                            TermiteHandle *output);
+/* ABI 1.4. Open using the versioned JSON document in docs/transport-protocol.md.
+ * The UTF-8 input is immutable for the duration of the call. On failure, output
+ * is zero. Thread ownership and close semantics match termite_open. */
+TermiteStatus termite_open_with_options(const uint8_t *input, size_t length,
+                                       TermiteHandle *output);
 TermiteStatus termite_close(TermiteHandle handle);
 
 /* Nodes have unique keys. The root is first and uses parent UINT32_MAX. Each

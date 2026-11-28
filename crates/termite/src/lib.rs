@@ -16,6 +16,7 @@ mod motion;
 mod navigation;
 mod overlay;
 mod palette;
+mod panel;
 mod panes;
 mod raster;
 mod reactive;
@@ -30,6 +31,7 @@ mod table;
 mod terminal;
 mod tree;
 mod view;
+mod viewport;
 mod visual;
 mod widget;
 
@@ -84,6 +86,7 @@ pub use table::{Table, TableColumn, TableOptions, TablePosition, TableRow, Table
 use terminal::LiveTerminal;
 pub use tree::{Tree, TreeChildren, TreeEntry};
 pub use view::{ActionId, Key, Node, ViewError};
+pub use viewport::{Backend, Cursor, SessionOptions, TransportCapabilities, Viewport};
 pub use visual::{Progress, ProgressKind, sparkline};
 pub use widget::{EditorWidget, Widget, WidgetEvent, WidgetOutcome};
 
@@ -92,6 +95,7 @@ pub enum Error {
     InvalidView(ViewError),
     InvalidStyle(StyleError),
     InvalidSize,
+    UnsupportedOperation(&'static str),
     InvalidTask,
     InvalidMotion,
     InvalidFocus(Key),
@@ -110,7 +114,10 @@ impl fmt::Display for Error {
         match self {
             Self::InvalidView(error) => error.fmt(f),
             Self::InvalidStyle(error) => error.fmt(f),
-            Self::InvalidSize => f.write_str("viewport exceeds the supported cell limit"),
+            Self::InvalidSize => f.write_str("invalid viewport dimensions"),
+            Self::UnsupportedOperation(operation) => {
+                write!(f, "unsupported operation: {operation}")
+            }
             Self::InvalidCommand => f.write_str("invalid command provider, match, or search"),
             Self::InvalidScreen => f.write_str("invalid screen name, result, or stack operation"),
             Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),
@@ -211,6 +218,8 @@ pub struct Session {
     overlays: Overlays,
     palette: Palette,
     headless_modes: InputModes,
+    requested_input: InputModes,
+    cursor: Option<Cursor>,
     mode: Mode,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
@@ -231,6 +240,7 @@ impl Session {
         size.cell_count()?;
         let mut session = Self::new(size, theme, Mode::Headless);
         session.headless_modes = modes;
+        session.requested_input = modes;
         Ok(session)
     }
 
@@ -240,10 +250,14 @@ impl Session {
 
     /// Open a live terminal, requesting only the selected optional reports.
     pub fn live_with_input(theme: Theme, modes: InputModes) -> Result<Self, Error> {
-        let terminal = LiveTerminal::open(modes)?;
-        let size = terminal.size()?;
-        size.cell_count()?;
-        Ok(Self::new(size, theme, Mode::Live(terminal)))
+        Self::open(
+            SessionOptions {
+                backend: Backend::Crossterm,
+                viewport: Viewport::Fullscreen,
+                input: modes,
+            },
+            theme,
+        )
     }
 
     fn new(size: Size, theme: Theme, mode: Mode) -> Self {
@@ -273,6 +287,8 @@ impl Session {
             overlays: Overlays::default(),
             palette: Palette::default(),
             headless_modes: InputModes::default(),
+            requested_input: InputModes::default(),
+            cursor: None,
             owner_thread: std::marker::PhantomData,
         }
     }
@@ -586,12 +602,27 @@ impl Session {
 
     pub fn draw(&mut self) -> Result<Frame, Error> {
         self.ensure_open()?;
-        self.refresh_frame()?;
-        let frame = self.frame.as_ref().expect("frame refreshed");
         if let Mode::Live(terminal) = &mut self.mode {
-            terminal.draw(frame, self.hyperlinks)?;
+            let size = match terminal.refresh_panel() {
+                Ok(size) => size,
+                Err(error) => {
+                    let _ = self.close();
+                    return Err(error);
+                }
+            };
+            if let Some(size) = size.filter(|size| *size != self.size) {
+                self.size = size;
+                self.invalidate(Invalidation::Layout);
+            }
         }
-        Ok(frame.clone())
+        let frame = self.refresh_frame()?.clone();
+        if let Mode::Live(terminal) = &mut self.mode
+            && let Err(error) = terminal.draw(&frame, self.hyperlinks, self.cursor)
+        {
+            let _ = self.close();
+            return Err(error);
+        }
+        Ok(frame)
     }
 
     pub fn close(&mut self) -> Result<(), Error> {

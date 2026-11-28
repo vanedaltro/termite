@@ -37,6 +37,7 @@ const (
 )
 
 const CapabilityContentDocument = C.TERMITE_CAP_CONTENT_DOCUMENT
+const CapabilityTransportOptions = C.TERMITE_CAP_TRANSPORT_OPTIONS
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }
@@ -83,6 +84,27 @@ type Session struct {
 
 // Open starts a dedicated OS thread. Call Close to release the session and thread.
 func Open(headless bool, columns, rows uint16) (*Session, error) {
+	var mode C.uint32_t
+	if headless {
+		mode = 1
+	}
+	return openOnOwner(func(handle *C.TermiteHandle) C.TermiteStatus {
+		return C.termite_open(mode, C.uint16_t(columns), C.uint16_t(rows), handle)
+	})
+}
+
+// OpenWithOptions opens a session using a versioned JSON options document.
+func OpenWithOptions(document []byte) (*Session, error) {
+	if Capabilities()&CapabilityTransportOptions == 0 {
+		return nil, Error(C.TERMITE_UNSUPPORTED)
+	}
+	return openOnOwner(func(handle *C.TermiteHandle) C.TermiteStatus {
+		data := (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(document)))
+		return C.termite_open_with_options(data, C.size_t(len(document)), handle)
+	})
+}
+
+func openOnOwner(open func(*C.TermiteHandle) C.TermiteStatus) (*Session, error) {
 	opening := make(chan error, 1)
 	session := &Session{work: make(chan request)}
 	go func() {
@@ -92,12 +114,8 @@ func Open(headless bool, columns, rows uint16) (*Session, error) {
 			opening <- Error(C.TERMITE_INVALID_ARGUMENT)
 			return
 		}
-		var mode C.uint32_t
-		if headless {
-			mode = 1
-		}
 		var handle C.TermiteHandle
-		err := check(C.termite_open(mode, C.uint16_t(columns), C.uint16_t(rows), &handle))
+		err := check(open(&handle))
 		opening <- err
 		if err != nil {
 			return

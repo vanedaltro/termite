@@ -49,7 +49,7 @@ def frame_cells(encoded):
     return width, cells
 
 
-def verify_replay(stage, lua, fixture="workspace"):
+def verify_replay(stage, lua, fixture="workspace", options=None):
     source = Path(__file__).parent / "fixtures" / f"{fixture}.ndjson"
     steps = [json.loads(line) for line in source.read_text().splitlines()]
     workload = "".join(json.dumps(step["request"], ensure_ascii=False) + "\n" for step in steps)
@@ -63,6 +63,8 @@ def verify_replay(stage, lua, fixture="workspace"):
     }
     reference = None
     for name, command in consumers.items():
+        if options is not None:
+            command = [*command, json.dumps(options)]
         result = subprocess.run(command, input=workload, cwd=stage, timeout=15,
                                 capture_output=True, text=True)
         assert result.returncode == 0, (name, result.stderr)

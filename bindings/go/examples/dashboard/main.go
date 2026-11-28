@@ -9,7 +9,13 @@ import (
 )
 
 func replay() (result error) {
-	session, err := termite.Open(true, 18, 6)
+	var session *termite.Session
+	var err error
+	if len(os.Args) > 1 {
+		session, err = termite.OpenWithOptions([]byte(os.Args[1]))
+	} else {
+		session, err = termite.Open(true, 18, 6)
+	}
 	if err != nil {
 		return err
 	}

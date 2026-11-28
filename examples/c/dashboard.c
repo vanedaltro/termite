@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/types.h>
 
 static TermiteStatus replay(TermiteHandle session, const char *line, size_t length) {
@@ -22,11 +23,13 @@ static TermiteStatus replay(TermiteHandle session, const char *line, size_t leng
     return status;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     if ((termite_capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
         return EXIT_FAILURE;
     TermiteHandle session;
-    TermiteStatus status = termite_open(1, 18, 6, &session);
+    TermiteStatus status = argc > 1
+        ? termite_open_with_options((const uint8_t *)argv[1], strlen(argv[1]), &session)
+        : termite_open(1, 18, 6, &session);
     if (status != TERMITE_OK) return EXIT_FAILURE;
 
     size_t capacity = 0;

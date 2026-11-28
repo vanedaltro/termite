@@ -233,7 +233,7 @@ impl RichText {
     }
 }
 
-fn display_symbol(grapheme: &str) -> &str {
+pub(crate) fn display_symbol(grapheme: &str) -> &str {
     if grapheme.chars().any(char::is_control) {
         "�"
     } else {

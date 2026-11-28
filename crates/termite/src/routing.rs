@@ -77,6 +77,7 @@ impl Session {
                 modes
             }
         };
+        self.requested_input = modes;
         if !effective.mouse {
             self.routing.release_pointer();
         }
@@ -90,6 +91,7 @@ impl Session {
             return Err(Error::NotHeadless);
         }
         self.headless_modes = modes;
+        self.requested_input = modes;
         if !modes.mouse {
             self.routing.capture = None;
         }

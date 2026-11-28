@@ -31,6 +31,18 @@ static int open_session(lua_State *lua) {
     return 1;
 }
 
+static int open_options(lua_State *lua) {
+    size_t length;
+    const char *input = luaL_checklstring(lua, 1, &length);
+    if ((termite_capabilities() & TERMITE_CAP_TRANSPORT_OPTIONS) == 0)
+        return luaL_error(lua, "Termite library lacks transport options");
+    TermiteHandle *handle = lua_newuserdatauv(lua, sizeof *handle, 0);
+    *handle = 0;
+    luaL_setmetatable(lua, SESSION);
+    check(lua, termite_open_with_options((const uint8_t *)input, length, handle));
+    return 1;
+}
+
 static int close_session(lua_State *lua) {
     TermiteHandle *handle = session(lua);
     if (*handle == 0) return 0;
@@ -161,9 +173,11 @@ int luaopen_termite(lua_State *lua) {
     luaL_newlib(lua, methods);
     lua_setfield(lua, -2, "__index");
     lua_pop(lua, 1);
-    const luaL_Reg module[] = {{"open", open_session}, {"capabilities", capabilities}, {NULL, NULL}};
+    const luaL_Reg module[] = {{"open", open_session}, {"open_options", open_options}, {"capabilities", capabilities}, {NULL, NULL}};
     luaL_newlib(lua, module);
     lua_pushinteger(lua, TERMITE_CAP_CONTENT_DOCUMENT);
     lua_setfield(lua, -2, "CAP_CONTENT_DOCUMENT");
+    lua_pushinteger(lua, TERMITE_CAP_TRANSPORT_OPTIONS);
+    lua_setfield(lua, -2, "CAP_TRANSPORT_OPTIONS");
     return 1;
 }

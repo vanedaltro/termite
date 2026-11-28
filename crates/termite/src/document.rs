@@ -11,10 +11,10 @@ use crate::{
 };
 
 use crate::{
-    BindingScope, Color, ColorDepth, CommandEntry, Dock, DrawText, Edge, Error, Event, Geometry,
-    Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key, KeyBinding, Layer,
-    Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect, RuntimeEvent,
-    ScreenKind, Session, Size, Style, Theme, Track, Update, WorkResult,
+    BindingScope, Color, ColorDepth, CommandEntry, Cursor, Dock, DrawText, Edge, Error, Event,
+    Geometry, Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key, KeyBinding,
+    Layer, Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect, RuntimeEvent,
+    ScreenKind, Session, SessionOptions, Size, Style, Theme, Track, Update, WorkResult,
 };
 use crate::{
     Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogView,
@@ -246,6 +246,15 @@ enum Request {
     ApplyEditorSuggestion {
         key: Key,
         index: usize,
+    },
+    TransportCapabilities,
+    Cursor,
+    SetCursor {
+        cursor: Option<Cursor>,
+    },
+    ClearViewport,
+    InsertBefore {
+        text: String,
     },
     Draw,
 }
@@ -996,6 +1005,22 @@ impl SceneUpdate {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OpenRequest {
+    version: u16,
+    options: SessionOptions,
+}
+
+/// Open a session from a versioned JSON options document.
+pub fn open(request: &str) -> Result<Session, DocumentError> {
+    let request: OpenRequest = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
+    if request.version != 1 {
+        return Err(Error::UnsupportedOperation("session options version").into());
+    }
+    Ok(Session::open(request.options, Theme::default())?)
+}
+
 /// Execute one UTF-8 JSON dashboard command on the session owner.
 ///
 /// See the dashboard document protocol for request fields and response shapes.
@@ -1309,6 +1334,20 @@ impl Request {
             Self::MarkdownHeadings { source } => {
                 let document = MarkdownDocument::parse(&source);
                 json!(headings(document.headings()))
+            }
+            Self::TransportCapabilities => json!(session.transport_capabilities()?),
+            Self::Cursor => json!(session.cursor()?),
+            Self::SetCursor { cursor } => {
+                session.set_cursor(cursor)?;
+                Value::Null
+            }
+            Self::ClearViewport => {
+                session.clear_viewport()?;
+                Value::Null
+            }
+            Self::InsertBefore { text } => {
+                session.insert_before(&text)?;
+                Value::Null
             }
             Self::Draw => {
                 let frame = session.draw()?;

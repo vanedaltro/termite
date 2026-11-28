@@ -22,13 +22,14 @@ case "$(uname -s)" in
 esac
 
 cd "$root"
-CARGO_TARGET_DIR="$root/target" cargo build --locked -p termite-tui --example counter --example dashboard --example dashboard_replay --example workspace --example gallery
+CARGO_TARGET_DIR="$root/target" cargo build --locked -p termite-tui --example counter --example dashboard --example dashboard_replay --example workspace --example gallery --example transport
 CARGO_TARGET_DIR="$root/target" cargo build --locked -p termite-tui-ffi
 cp target/debug/examples/counter "$stage/rust-counter"
 cp target/debug/examples/dashboard_replay "$stage/rust-dashboard"
 cp target/debug/examples/dashboard "$stage/rust-live-dashboard"
 cp target/debug/examples/workspace "$stage/rust-workspace"
 cp target/debug/examples/gallery "$stage/rust-gallery"
+cp target/debug/examples/transport "$stage/rust-transport"
 probe="$(CARGO_TARGET_DIR="$root/target" cargo test --locked -p termite-tui --lib \
     --no-run --message-format=json | "$python_cmd" -c '
 import json, sys
@@ -72,3 +73,5 @@ env -u TERMITE_LIBRARY -u NO_COLOR PYTHONPATH="$stage" LUA_CPATH="$stage/?.so" T
     "$python_cmd" "$root/tests/verify_workspace.py" "$stage" "$lua_cmd"
 env -u TERMITE_LIBRARY -u NO_COLOR PYTHONPATH="$stage" LUA_CPATH="$stage/?.so" TERM=xterm-256color \
     "$python_cmd" "$root/tests/verify_gallery.py" "$stage" "$lua_cmd"
+env -u TERMITE_LIBRARY -u NO_COLOR PYTHONPATH="$stage" LUA_CPATH="$stage/?.so" TERM=xterm-256color \
+    "$python_cmd" "$root/tests/verify_transport.py" "$stage" "$lua_cmd"

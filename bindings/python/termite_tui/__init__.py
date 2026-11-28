@@ -1,6 +1,7 @@
 """Python facade over Termite's versioned shared library."""
 
 import ctypes as ct
+import json
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import Sequence
 
 
 CAP_CONTENT_DOCUMENT = 1 << 2
+CAP_TRANSPORT_OPTIONS = 1 << 3
 
 
 class Kind(IntEnum):
@@ -116,6 +118,10 @@ def _load():
         lib.termite_runtime_reply.argtypes = [
             ct.c_uint64, ct.c_void_p, ct.c_size_t, ct.POINTER(ct.c_size_t)]
         lib.termite_runtime_reply.restype = ct.c_int32
+    if lib.termite_abi_version() & 0xFFFF >= 4:
+        lib.termite_open_with_options.argtypes = [
+            ct.c_char_p, ct.c_size_t, ct.POINTER(ct.c_uint64)]
+        lib.termite_open_with_options.restype = ct.c_int32
     return lib
 
 
@@ -133,11 +139,19 @@ def _unsigned(value, bits):
 class Session:
     """Owner-thread terminal session with explicit or context-managed close."""
 
-    def __init__(self, *, headless=False, columns=0, rows=0):
+    def __init__(self, *, headless=False, columns=0, rows=0, options=None):
         self._lib = _load()
         handle = ct.c_uint64()
-        _check(self._lib.termite_open(headless, _unsigned(columns, 16),
-                                     _unsigned(rows, 16), ct.byref(handle)))
+        if options is None:
+            _check(self._lib.termite_open(headless, _unsigned(columns, 16),
+                                         _unsigned(rows, 16), ct.byref(handle)))
+        else:
+            if headless or columns or rows:
+                raise ValueError("pass session options or the legacy arguments")
+            if not self.capabilities & CAP_TRANSPORT_OPTIONS:
+                raise RuntimeError("Termite library lacks transport options")
+            data = json.dumps({"version": 1, "options": options}).encode("utf-8")
+            _check(self._lib.termite_open_with_options(data, len(data), ct.byref(handle)))
         self._handle = handle.value
 
     def __enter__(self):

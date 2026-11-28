@@ -1,0 +1,118 @@
+"""Verify options through the staged bindings and exercise live viewports in a PTY."""
+
+import fcntl
+import os
+from pathlib import Path
+import pty
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import time
+
+from verify_foundation import wait_for
+from verify_workspace import verify_replay
+
+
+def verify_pty(stage, mode, fail_startup=False):
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 24, 0, 0))
+        process = subprocess.Popen(
+            [stage / "rust-transport", mode], cwd=stage, stdin=slave, stdout=slave,
+            stderr=subprocess.PIPE, start_new_session=True,
+        )
+        terminal = bytearray()
+        trace = bytearray()
+        deadline = time.monotonic() + 12
+
+        def rendered(marker):
+            wait_for(master, terminal, marker, deadline)
+
+        def reported(marker):
+            wait_for(process.stderr.fileno(), trace, marker, deadline)
+
+        if mode == "inline":
+            rendered(b"\x1b[6n")
+            if fail_startup:
+                assert process.wait(timeout=6) != 0
+                assert termios.tcgetattr(slave) == before
+                assert b"cursor position" in process.stderr.read()
+                return
+            os.write(master, b"\x1b[9;1R")
+
+        rendered(b"Termite view")
+        if mode == "fixed":
+            rendered(b"\x1b[4;5H")
+            reported(b'"area":{"x":4,"y":2,"width":12,"height":3}')
+            os.write(master, b"\x1b[<0;1;1M\x1b[<0;5;3M")
+            reported(b"column: 0, row: 0")
+            reported(b"outcome: Targeted(1)")
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 4, 10, 0, 0))
+            os.kill(process.pid, signal.SIGWINCH)
+            reported(b"Resized(Size { columns: 6, rows: 2 })")
+        else:
+            reported(b'"area":{"x":0,"y":8,"width":24,"height":3}')
+            os.write(master, b"ll")
+            rendered(b"inserted")
+            reported(b'"area":{"x":0,"y":9,"width":24,"height":3}')
+            rendered(b"\x1b[12;1H\r\n")
+            os.write(master, b"\x1b[<0;1;10M")
+            reported(b"column: 0, row: 0")
+            reported(b"outcome: Targeted(1)")
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 10, 20, 0, 0))
+            os.kill(process.pid, signal.SIGWINCH)
+            reported(b"Resized(Size { columns: 20, rows: 3 })")
+        os.write(master, b"\x1b")
+        rendered(b"\x1b[?1000l")
+        assert process.wait(timeout=5) == 0
+        assert b"\x1b[?1049" not in terminal
+        assert b"\x1b[2J" not in terminal
+        assert termios.tcgetattr(slave) == before
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+        os.close(master)
+        os.close(slave)
+
+
+def verify_abi():
+    import ctypes as ct
+    import json
+    from termite_tui import CAP_TRANSPORT_OPTIONS, _load
+
+    native = _load()
+    assert native.termite_abi_version() >> 16 == 1
+    assert native.termite_abi_version() & 0xFFFF >= 4
+    assert native.termite_capabilities() & CAP_TRANSPORT_OPTIONS
+    handle = ct.c_uint64(123)
+    document = json.dumps({
+        "version": 1,
+        "options": {"backend": "memory", "viewport": {"kind": "fullscreen"}},
+    }).encode()
+    assert native.termite_open_with_options(document, len(document), ct.byref(handle)) == 10
+    assert handle.value == 0
+    assert native.termite_open_with_options(b"\xff", 1, ct.byref(handle)) == 9
+
+
+if __name__ == "__main__":
+    staged = Path(sys.argv[1]).resolve()
+    verify_abi()
+    verify_replay(staged, sys.argv[2], "transport", options={
+        "version": 1,
+        "options": {
+            "backend": "memory",
+            "viewport": {"kind": "headless", "columns": 9, "rows": 4},
+            "input": {"mouse": True},
+        },
+    })
+    verify_pty(staged, "fixed")
+    verify_pty(staged, "inline")
+    verify_pty(staged, "inline", fail_startup=True)
+    print("Fixed and inline PTY geometry, input, scrollback, and restoration verified")

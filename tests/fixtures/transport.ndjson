@@ -1,0 +1,10 @@
+{"request":{"op":"transport_capabilities"},"expect":{"backend":"memory","viewport":{"kind":"headless","columns":9,"rows":4},"area":{"x":0,"y":0,"width":9,"height":4},"input":{"mouse":true,"paste":false,"focus":false,"key_phases":false},"requested_input":{"mouse":true},"scrollback":false,"cursor":true,"scrolling_regions":false}}
+{"request":{"op":"set_cursor","cursor":{"column":8,"row":3}},"expect":null}
+{"request":{"op":"cursor"},"expect":{"column":8,"row":3}}
+{"request":{"op":"submit","root":{"key":1,"kind":"label","text":"A界"}},"expect":{}}
+{"request":{"op":"clear_viewport"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[1,0,{"symbol":"界","width":2}],[2,0,{"width":0}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":5,"rows":2}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":5,"rows":2}}}
+{"request":{"op":"cursor"},"expect":null}
+{"request":{"op":"transport_capabilities"},"expect":{"area":{"width":5,"height":2}}}

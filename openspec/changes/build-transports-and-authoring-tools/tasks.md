@@ -1,13 +1,13 @@
 ## 1. Review
 
-- [ ] Review the proposal, design, capability matrix, and acceptance checkpoints with the maintainer.
+- [x] Review the proposal, design, capability matrix, and acceptance checkpoints with the maintainer.
 
 ## 2. Terminal and frame contracts
 
-- [ ] Add viewport, backend, capability, and options-constructor contracts while preserving existing API and ABI behavior.
-- [ ] Implement fullscreen, fixed, and inline rendering with viewport-local input, cursor control, clipping, redraw, and inline scrollback insertion.
+- [x] Add viewport, backend, capability, and options-constructor contracts while preserving existing API and ABI behavior.
+- [x] Implement fullscreen, fixed, and inline rendering with viewport-local input, cursor control, clipping, redraw, and inline scrollback insertion.
 - [ ] Implement safe buffer operations and custom drawing with equivalent hosted and foreign frame output.
-- [ ] Test terminal mode ownership, rollback, resize, and teardown. Verify compatible optional backends and document unsupported combinations.
+- [ ] Test terminal mode ownership, rollback, resize, and teardown. Verify compatible optional backends and document unsupported combinations. Local Crossterm PTYs cover clipping, resize, insertion, and rollback.
 
 ## 3. Browser and alloc-only profiles
 

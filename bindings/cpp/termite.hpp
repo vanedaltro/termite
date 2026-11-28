@@ -24,6 +24,9 @@ public:
         if (termite_abi_version() >> 16 != 1) throw Error(TERMITE_INVALID_ARGUMENT);
         check(termite_open(headless, columns, rows, &handle_));
     }
+    static Session with_options(std::string_view document) {
+        return Session(OptionsTag{}, document);
+    }
     ~Session() { if (handle_) termite_close(handle_); }
     Session(const Session &) = delete;
     Session &operator=(const Session &) = delete;
@@ -86,6 +89,15 @@ public:
     }
 
 private:
+    struct OptionsTag {};
+    Session(OptionsTag, std::string_view document) {
+        if (termite_abi_version() >> 16 != 1 ||
+            (capabilities() & TERMITE_CAP_TRANSPORT_OPTIONS) == 0)
+            throw Error(TERMITE_UNSUPPORTED);
+        check(termite_open_with_options(reinterpret_cast<const uint8_t *>(document.data()),
+                                        document.size(), &handle_));
+    }
+
     TermiteHandle handle_ = 0;
 
     static void check(TermiteStatus status) {
