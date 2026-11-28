@@ -2,8 +2,8 @@ use std::{collections::BTreeMap, time::Duration};
 
 use termite::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, PointerKind, Session, Size,
-    Table, TableColumn, TableOptions, TablePosition, TableRow, TableSelection, Theme, Widget,
-    WidgetOutcome,
+    Table, TableColumn, TableOptions, TablePosition, TableRow, TableSelection, TextSpan, Theme,
+    Widget, WidgetOutcome,
 };
 
 fn view(order: &[u64], selection: TableSelection) -> Node {
@@ -136,4 +136,37 @@ fn table_retains_keys_and_keeps_pinned_bands_visible_when_scrolled() {
             activated: true,
         }
     );
+}
+
+#[test]
+fn styled_cells_with_unknown_keys_leave_the_existing_table_unchanged() {
+    let mut session = Session::headless(Size::new(15, 4), Theme::default()).unwrap();
+    session
+        .submit(view(&[10, 11], TableSelection::Cell))
+        .unwrap();
+    let before = session.draw().unwrap().snapshot_bytes();
+    let column = TableColumn {
+        key: 1,
+        header: "ID".into(),
+        width: 4,
+        footer: None,
+    };
+    let row = TableRow::new(10, [(1, "known".into())]);
+    for position in [(11, 1), (10, 2)] {
+        let table = Table::new(
+            vec![column.clone()],
+            vec![row.clone()],
+            TableOptions::default(),
+        )
+        .with_styled_cells(BTreeMap::from([(
+            position,
+            vec![TextSpan::plain("invalid")],
+        )]));
+        assert!(
+            session
+                .submit(Node::widget(1, Widget::table(table)))
+                .is_err()
+        );
+        assert_eq!(session.draw().unwrap().snapshot_bytes(), before);
+    }
 }

@@ -539,6 +539,22 @@ impl SceneTextSpan {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneTableSpan {
+    text: String,
+    #[serde(default)]
+    style: SceneTextStyle,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneTableCell {
+    row: Key,
+    column: Key,
+    spans: Vec<SceneTableSpan>,
+}
+
+#[derive(Deserialize)]
 #[serde(untagged)]
 enum SceneBorderText {
     Plain(String),
@@ -679,6 +695,8 @@ enum SceneLayout {
         #[serde(default)]
         row_labels: crate::TableRowLabels,
         show_cursor: Option<bool>,
+        #[serde(default)]
+        styled_cells: Vec<SceneTableCell>,
     },
     Tree {
         entries: Vec<TreeEntry>,
@@ -1111,14 +1129,29 @@ impl SceneLayout {
                 options,
                 row_labels,
                 show_cursor,
-            } => Node::widget(
-                key,
-                Widget::table(
-                    Table::new(columns, rows, options)
-                        .with_row_labels(row_labels)
-                        .with_cursor_visible(show_cursor.unwrap_or(true)),
-                ),
-            ),
+                styled_cells,
+            } => {
+                let mut cells = BTreeMap::new();
+                for cell in styled_cells {
+                    let spans = cell
+                        .spans
+                        .into_iter()
+                        .map(|span| Ok(TextSpan::plain(span.text).styled(span.style.build()?)))
+                        .collect::<Result<Vec<_>, DocumentError>>()?;
+                    if cells.insert((cell.row, cell.column), spans).is_some() {
+                        return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
+                    }
+                }
+                Node::widget(
+                    key,
+                    Widget::table(
+                        Table::new(columns, rows, options)
+                            .with_row_labels(row_labels)
+                            .with_cursor_visible(show_cursor.unwrap_or(true))
+                            .with_styled_cells(cells),
+                    ),
+                )
+            }
             Self::Tree { entries, rows } => {
                 Node::widget(key, Widget::tree(Tree::new(entries, rows)))
             }

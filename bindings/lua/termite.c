@@ -221,5 +221,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_WORKER_PROGRESS");
     lua_pushinteger(lua, TERMITE_CAP_TABLE_LABELS);
     lua_setfield(lua, -2, "CAP_TABLE_LABELS");
+    lua_pushinteger(lua, TERMITE_CAP_STYLED_TABLE_CELLS);
+    lua_setfield(lua, -2, "CAP_STYLED_TABLE_CELLS");
     return 1;
 }

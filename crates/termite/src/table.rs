@@ -116,6 +116,7 @@ impl Default for TableOptions {
 pub struct Table {
     columns: Vec<TableColumn>,
     rows: Vec<TableRow>,
+    styled_cells: BTreeMap<(Key, Key), RichText>,
     options: TableOptions,
     row_labels: TableRowLabels,
     label_width: u16,
@@ -134,6 +135,7 @@ impl Table {
         Self {
             columns,
             rows,
+            styled_cells: BTreeMap::new(),
             options,
             row_labels: TableRowLabels::default(),
             label_width: 0,
@@ -142,6 +144,29 @@ impl Table {
             left: 0,
             top: 0,
         }
+    }
+
+    /// Set styled cell content keyed by `(row, column)`.
+    /// It takes precedence over the plain text at those positions.
+    pub fn with_styled_cells(mut self, cells: BTreeMap<(Key, Key), Vec<TextSpan>>) -> Self {
+        self.styled_cells = cells
+            .into_iter()
+            .map(|(position, mut spans)| {
+                // Selection and activation belong to the table cell.
+                for span in &mut spans {
+                    span.target = None;
+                }
+                (
+                    position,
+                    RichText {
+                        spans,
+                        overflow: TextOverflow::Clip,
+                        ..RichText::default()
+                    },
+                )
+            })
+            .collect();
+        self
     }
 
     /// Configure the row-label band independently of the data columns.
@@ -216,6 +241,10 @@ impl Table {
             })
             && self.row_labels.width != Some(0)
             && self.row_labels.labels.keys().all(|key| rows.contains(key))
+            && self
+                .styled_cells
+                .keys()
+                .all(|(row, column)| rows.contains(row) && columns.contains(column))
     }
 
     pub(crate) fn focusable(&self) -> bool {
@@ -477,18 +506,24 @@ impl Table {
             }
             for index in self.column_indices(left) {
                 let column = &self.columns[index];
-                let text = match row {
-                    Some(row) => row.cells.get(&column.key).map_or("", String::as_str),
-                    None if footer => column.footer.as_deref().unwrap_or_default(),
-                    None => &column.header,
-                };
                 let selected = focused && self.show_cursor && self.highlighted(row, column.key);
                 let style = TextStyle {
                     foreground: selected.then_some(Color::Cyan),
                     bold: (selected || row.is_none()).then_some(true),
                     ..TextStyle::default()
                 };
-                spans.push(TextSpan::plain(pad(text, column.width)).styled(style));
+                if let Some(text) =
+                    row.and_then(|row| self.styled_cells.get(&(row.key, column.key)))
+                {
+                    append_styled_cell(&mut spans, text, column.width, style);
+                } else {
+                    let text = match row {
+                        Some(row) => row.cells.get(&column.key).map_or("", String::as_str),
+                        None if footer => column.footer.as_deref().unwrap_or_default(),
+                        None => &column.header,
+                    };
+                    spans.push(TextSpan::plain(pad(text, column.width)).styled(style));
+                }
                 width += size(column);
                 if width >= usize::from(bounds.width) {
                     break;
@@ -522,6 +557,20 @@ impl Table {
             TableSelection::Column => column_matches,
         }
     }
+}
+
+fn append_styled_cell(spans: &mut Vec<TextSpan>, text: &RichText, width: u16, style: TextStyle) {
+    let mut used = 0;
+    for glyph in text.layout(width, 1) {
+        spans.push(TextSpan::plain(glyph.text).styled(TextStyle {
+            foreground: style.foreground.or(glyph.style.foreground),
+            background: glyph.style.background,
+            bold: style.bold.or(glyph.style.bold),
+        }));
+        used = glyph.column + glyph.width;
+    }
+    let padding = usize::from(width.saturating_sub(used)) + 1;
+    spans.push(TextSpan::plain(" ".repeat(padding)).styled(style));
 }
 
 fn size(column: &TableColumn) -> usize {

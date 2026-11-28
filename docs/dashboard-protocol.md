@@ -327,6 +327,14 @@ cells do not select or activate while the cursor is hidden. An update that
 shows the cursor again restores its retained row and column keys when
 they still exist.
 
+ABI 1.26 advertises `TERMITE_CAP_STYLED_TABLE_CELLS`. A table can include
+`styled_cells`, an array of entries with a `row` key, a `column` key, and
+`spans` containing `text` and optional `style`. A styled entry replaces the
+plain cell text at those keys. The first line is clipped to the column
+width at grapheme boundaries. Selection applies the table's highlight
+foreground and bold while preserving explicit span backgrounds. Use
+`Table::with_styled_cells` in native Rust.
+
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.
