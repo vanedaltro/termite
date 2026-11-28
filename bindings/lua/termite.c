@@ -235,5 +235,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_INPUT_TEMPLATES");
     lua_pushinteger(lua, TERMITE_CAP_VALIDATION_EVENTS);
     lua_setfield(lua, -2, "CAP_VALIDATION_EVENTS");
+    lua_pushinteger(lua, TERMITE_CAP_PATTERN_VALIDATORS);
+    lua_setfield(lua, -2, "CAP_PATTERN_VALIDATORS");
     return 1;
 }

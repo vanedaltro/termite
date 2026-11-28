@@ -236,19 +236,18 @@ impl Editor {
                 code: "template_incomplete",
                 message: "complete all required template slots",
             });
-        let configured = self
-            .validation
-            .rule()
-            .into_iter()
-            .chain(self.validators.iter().copied())
-            .filter_map(move |rule| {
-                if bypass {
-                    None
-                } else {
-                    rule.check(self.value()).err()
-                }
-            });
-        template.into_iter().chain(configured)
+        let legacy = (!bypass)
+            .then(|| self.validation.rule())
+            .flatten()
+            .and_then(|rule| rule.check(self.value()).err());
+        let configured = self.validators.iter().filter_map(move |rule| {
+            if bypass {
+                None
+            } else {
+                rule.check(self.value()).err()
+            }
+        });
+        template.into_iter().chain(legacy).chain(configured)
     }
 
     pub fn set_suggestions(&mut self, suggestions: Vec<String>) {

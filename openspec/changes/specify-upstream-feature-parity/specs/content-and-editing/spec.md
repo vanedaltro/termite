@@ -17,6 +17,12 @@ failure codes and messages independently of submission.
 - THEN each configured trigger reports validity and ordered failures with the field's mount generation
 - AND inspecting the value or moving its cursor does not publish a diagnostic event
 
+#### Scenario: Validate whole-field patterns and absolute URLs
+- GIVEN fields use a whole-field pattern and an absolute URL validator
+- WHEN they receive a partial match, malformed URL, or valid value
+- THEN inspection and validation events report the same result
+- AND a malformed pattern rejects the proposed view without replacing the mounted field
+
 ### Requirement: Template-based text fields
 Text fields SHALL support required and optional character slots,
 literal separators, case conversion, and validation of formatted input.

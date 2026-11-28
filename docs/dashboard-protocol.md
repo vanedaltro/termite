@@ -293,6 +293,14 @@ outcome includes the selected keys in view order.
   when its screen is suspended. Omitting `validate_on` keeps the
   existing edit event stream. Enter continues to validate before
   submission regardless of which events the field publishes.
+- ABI 1.33 advertises `TERMITE_CAP_PATTERN_VALIDATORS`. Use a
+  `{"kind":"regex","pattern":"[A-Z]{2}[0-9]{3}"}` rule to match the
+  entire field. Patterns use Rust regex syntax and are compiled when
+  the view is submitted. Invalid patterns reject the view. Use a
+  `{"kind":"url"}` rule for an absolute URL with a host. URL validation
+  checks syntax, including Unicode identifiers and IPv6 literals.
+  Both rules report through the same validation query and events.
+  Rust exposes `FieldPattern::new` for compiled patterns.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.

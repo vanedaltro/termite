@@ -1,6 +1,7 @@
 use termite::{
-    Color, EditEvent, EditMode, Editor, FieldValidator, InputTemplate, InteractionInput, KeyPhase,
-    KeySymbol, Modifiers, NumberBound, TextStyle, Validation,
+    Color, EditEvent, EditMode, Editor, FieldPattern, FieldValidator, InputTemplate,
+    InteractionInput, KeyPhase, KeySymbol, Modifiers, NumberBound, Session, Size, TextStyle, Theme,
+    Validation,
 };
 
 fn press(key: KeySymbol, modifiers: Modifiers) -> InteractionInput {
@@ -163,6 +164,20 @@ fn template_supports_literal_escapes_and_preserves_value_after_rejected_edits() 
     );
     assert_eq!(field.value(), value);
     assert_eq!(field.undo(), EditEvent::Ignored);
+}
+
+#[test]
+fn invalid_pattern_rejects_recomposition_and_keeps_the_previous_validators() {
+    assert!(FieldPattern::new("[").is_err());
+    assert!(FieldPattern::new("a)|(?:.*").is_err());
+    let mut session = Session::headless(Size::new(20, 2), Theme::default()).unwrap();
+    termite::document::execute(&mut session, r#"{"op":"submit","root":{"key":1,"kind":"editor","mode":"field","value":"x","options":{"validators":[{"kind":"regex","pattern":"y"}]}}}"#).unwrap();
+    let before = session.validate_field(1).unwrap();
+    assert_eq!(before[0].code, "regex");
+    let invalid = r#"{"op":"submit","root":{"key":1,"kind":"editor","mode":"field","options":{"validators":[{"kind":"regex","pattern":"["}]}}}"#;
+    assert!(termite::document::execute(&mut session, invalid).is_err());
+    assert_eq!(session.validate_field(1).unwrap(), before);
+    assert_eq!(session.widget_value(1).unwrap().value(), "x");
 }
 
 #[test]

@@ -32,8 +32,37 @@ impl NumberBound {
     }
 }
 
+/// A compiled regular expression that must match the whole field.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub struct FieldPattern(regex::Regex);
+
+impl FieldPattern {
+    pub fn new(pattern: &str) -> Result<Self, regex::Error> {
+        // Verify the supplied expression before adding the surrounding group.
+        regex::Regex::new(pattern)?;
+        regex::Regex::new(&format!("\\A(?:{pattern})\\z")).map(Self)
+    }
+}
+
+impl TryFrom<String> for FieldPattern {
+    type Error = regex::Error;
+
+    fn try_from(pattern: String) -> Result<Self, Self::Error> {
+        Self::new(&pattern)
+    }
+}
+
+impl PartialEq for FieldPattern {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.as_str() == other.0.as_str()
+    }
+}
+
+impl Eq for FieldPattern {}
+
 /// A field validator applied to the current text at submission and inspection.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FieldValidator {
     Required,
@@ -50,6 +79,10 @@ pub enum FieldValidator {
         min: Option<NumberBound>,
         max: Option<NumberBound>,
     },
+    Regex {
+        pattern: FieldPattern,
+    },
+    Url,
 }
 
 /// A diagnostic with a stable code and human-readable reason.
@@ -60,8 +93,8 @@ pub struct ValidationFailure {
 }
 
 impl FieldValidator {
-    pub(crate) fn valid(self) -> bool {
-        match self {
+    pub(crate) fn valid(&self) -> bool {
+        match *self {
             Self::Length { min, max } => ordered(min, max),
             Self::Integer { min, max } => ordered(min, max),
             Self::Number { min, max } => {
@@ -71,8 +104,8 @@ impl FieldValidator {
         }
     }
 
-    pub fn check(self, value: &str) -> Result<(), ValidationFailure> {
-        let (code, message) = match self {
+    pub fn check(&self, value: &str) -> Result<(), ValidationFailure> {
+        let (code, message) = match *self {
             Self::Required if value.trim().is_empty() => ("required", "a value is required"),
             Self::Digits
                 if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) =>
@@ -96,10 +129,21 @@ impl FieldValidator {
                 }
                 _ => ("number", "enter a finite number"),
             },
+            Self::Regex { ref pattern } if !pattern.0.is_match(value) => {
+                ("regex", "value does not match the required pattern")
+            }
+            Self::Url if !valid_url(value) => ("url", "enter an absolute URL with a host"),
             _ => return Ok(()),
         };
         Err(ValidationFailure { code, message })
     }
+}
+
+fn valid_url(value: &str) -> bool {
+    fluent_uri::Iri::parse(value).is_ok_and(|url| {
+        url.authority()
+            .is_some_and(|authority| !authority.host().is_empty())
+    })
 }
 
 fn ordered<T: PartialOrd>(min: Option<T>, max: Option<T>) -> bool {
