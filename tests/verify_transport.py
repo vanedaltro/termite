@@ -16,7 +16,7 @@ from verify_foundation import wait_for
 from verify_workspace import dashboard_consumers, verify_replay
 
 
-def verify_suspension(command, stage, viewport, dimensions):
+def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
     process = None
@@ -24,7 +24,7 @@ def verify_suspension(command, stage, viewport, dimensions):
     try:
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 10, 24, 0, 0))
         options = {"version": 1, "options": {
-            "backend": "crossterm", "viewport": viewport,
+            "backend": backend, "viewport": viewport,
             "input": {"mouse": True, "paste": True, "focus": True},
         }}
         process = subprocess.Popen(
@@ -79,6 +79,7 @@ def verify_suspension(command, stage, viewport, dimensions):
         assert (b"\x1b[?1049h" in output) == (kind == "fullscreen")
         request({"op": "resume_terminal"}, b'{"changed":false}')
         request({"op": "terminal_suspended"}, b'{"suspended":false}')
+        request({"op": "transport_capabilities"}, f'"backend":"{backend}"'.encode())
         width, height = dimensions
         request({"op": "inspect", "selector": "#body"}, f'"bounds":[0,0,{width},{height}]'.encode())
         request({"op": "suspend_terminal"}, b'{"changed":true}')
@@ -243,8 +244,12 @@ def verify_abi():
 
 
 if __name__ == "__main__" and sys.argv[1] == "--backends":
+    transport = Path(sys.argv[2]).resolve()
+    dashboard = Path(sys.argv[3]).resolve()
     for backend in ("termina", "termion", "termwiz"):
-        verify_optional_backend(Path(sys.argv[2]).resolve(), backend)
+        verify_optional_backend(transport, backend)
+        verify_suspension([dashboard], dashboard.parent, {"kind": "fullscreen"}, (26, 8), backend)
+        print(f"{backend}: fullscreen suspension and terminal restoration verified")
 elif __name__ == "__main__":
     staged = Path(sys.argv[1]).resolve()
     verify_abi()
