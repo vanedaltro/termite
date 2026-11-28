@@ -1,6 +1,6 @@
 use termite::{
-    Color, EditEvent, EditMode, Editor, InteractionInput, KeyPhase, KeySymbol, Modifiers,
-    TextStyle, Validation,
+    Color, EditEvent, EditMode, Editor, FieldValidator, InteractionInput, KeyPhase, KeySymbol,
+    Modifiers, NumberBound, TextStyle, Validation,
 };
 
 fn press(key: KeySymbol, modifiers: Modifiers) -> InteractionInput {
@@ -93,6 +93,51 @@ fn masked_field_reports_validation_and_only_exposes_mask_in_display() {
     assert_eq!(
         field.handle_input(&enter),
         EditEvent::Submitted("123".into())
+    );
+}
+
+#[test]
+fn invalid_validator_configuration_leaves_the_previous_rules_in_place() {
+    let mut field = Editor::new(EditMode::Field, "NaN");
+    let min = NumberBound::try_from(-0.5).unwrap();
+    let max = NumberBound::try_from(1.25).unwrap();
+    assert!(NumberBound::try_from(f64::INFINITY).is_err());
+    field
+        .set_validators(
+            vec![FieldValidator::Number {
+                min: Some(min),
+                max: Some(max),
+            }],
+            false,
+        )
+        .unwrap();
+    assert_eq!(field.validation_failures().next().unwrap().code, "number");
+    assert!(
+        field
+            .set_validators(
+                vec![FieldValidator::Number {
+                    min: Some(max),
+                    max: Some(min)
+                }],
+                true
+            )
+            .is_err()
+    );
+    assert_eq!(field.validation_failures().next().unwrap().code, "number");
+    assert!(
+        FieldValidator::Number {
+            min: Some(min),
+            max: Some(max)
+        }
+        .check("1.25e0")
+        .is_ok()
+    );
+
+    let mut document = Editor::new(EditMode::Document, "");
+    assert!(
+        document
+            .set_validators(vec![FieldValidator::Required], false)
+            .is_err()
     );
 }
 

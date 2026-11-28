@@ -702,6 +702,18 @@ impl Session {
         Ok(event)
     }
 
+    /// Inspect the current value of a mounted field without submitting it.
+    pub fn validate_field(&self, key: Key) -> Result<Vec<crate::ValidationFailure>, Error> {
+        self.ensure_open()?;
+        let Some(Widget::Editor(widget)) = self.widget(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        if widget.editor.mode() != crate::EditMode::Field {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        }
+        Ok(widget.editor.validation_failures().collect())
+    }
+
     fn widget_mut(&mut self, key: Key) -> Option<&mut Widget> {
         match &mut self.root.as_mut()?.find_mut(key)?.kind {
             Kind::Widget(widget) => Some(widget),

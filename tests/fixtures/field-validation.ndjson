@@ -1,0 +1,45 @@
+{"request":{"op":"submit","root":{"kind":"editor","mode":"field","key":3,"value":"x","options":{"validation":"digits","mask":"*","validators":[{"kind":"length","min":2,"max":3},{"kind":"integer","min":10,"max":35},{"kind":"number","min":20.5,"max":35.25}]}}},"expect":{}}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":false,"failures":[{"code":"digits","message":"enter digits only"},{"code":"length","message":"value length is outside the allowed range"},{"code":"integer","message":"enter a signed 64-bit integer"},{"code":"number","message":"enter a finite number"}]}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"validation_error":"enter digits only"}}}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,0,"* "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"a"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"99"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":false,"failures":[{"code":"integer_range","message":"integer is outside the allowed range"},{"code":"number_range","message":"number is outside the allowed range"}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"validation_error":"integer is outside the allowed range"}}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"a"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"33"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":true,"failures":[]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"submitted":"33"}}}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,0,"** "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"a"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"c"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"clipboard_unavailable"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"backspace","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"validation_error":"enter digits only"}}}}
+{"request":{"op":"submit","root":{"kind":"editor","mode":"field","key":3,"value":"x","options":{"validation":"digits","mask":"*","validators":[{"kind":"length","min":2,"max":3},{"kind":"integer","min":10,"max":35},{"kind":"number","min":20.5,"max":35.25}],"allow_empty":true}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":true,"failures":[]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"submitted":""}}}}

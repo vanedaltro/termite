@@ -57,18 +57,21 @@ pub enum Validation {
 
 impl Validation {
     pub fn check(self, value: &str) -> Result<(), &'static str> {
+        self.rule().map_or(Ok(()), |rule| {
+            rule.check(value).map_err(|failure| failure.message)
+        })
+    }
+
+    fn rule(self) -> Option<crate::FieldValidator> {
+        use crate::FieldValidator;
         match self {
-            Self::None => Ok(()),
-            Self::Required if value.trim().is_empty() => Err("a value is required"),
-            Self::Digits
-                if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) =>
-            {
-                Err("enter digits only")
-            }
-            Self::Length { min, max } if !(min..=max).contains(&value.graphemes(true).count()) => {
-                Err("value length is outside the allowed range")
-            }
-            _ => Ok(()),
+            Self::None => None,
+            Self::Required => Some(FieldValidator::Required),
+            Self::Digits => Some(FieldValidator::Digits),
+            Self::Length { min, max } => Some(FieldValidator::Length {
+                min: Some(min),
+                max: Some(max),
+            }),
         }
     }
 }
@@ -82,6 +85,8 @@ pub struct Editor {
     suggestions: Vec<String>,
     pub read_only: bool,
     pub validation: Validation,
+    validators: Vec<crate::FieldValidator>,
+    allow_empty: bool,
     pub placeholder: String,
     pub mask: Option<char>,
     pub indent: String,
@@ -107,6 +112,8 @@ impl Editor {
             suggestions: Vec::new(),
             read_only: false,
             validation: Validation::None,
+            validators: Vec::new(),
+            allow_empty: false,
             placeholder: String::new(),
             mask: None,
             indent: "    ".into(),
@@ -139,6 +146,39 @@ impl Editor {
     }
     pub fn selection(&self) -> Range<usize> {
         self.state.anchor.min(self.state.cursor)..self.state.anchor.max(self.state.cursor)
+    }
+
+    /// Configure ordered field validators and whether empty input bypasses them.
+    pub fn set_validators(
+        &mut self,
+        validators: Vec<crate::FieldValidator>,
+        allow_empty: bool,
+    ) -> Result<(), &'static str> {
+        if self.mode != EditMode::Field && (!validators.is_empty() || allow_empty) {
+            return Err("validators require field mode");
+        }
+        if !validators.iter().all(|rule| rule.valid()) {
+            return Err("validator bounds are inverted");
+        }
+        self.validators = validators;
+        self.allow_empty = allow_empty;
+        Ok(())
+    }
+
+    /// Return every validation failure in evaluation order.
+    pub fn validation_failures(&self) -> impl Iterator<Item = crate::ValidationFailure> + '_ {
+        let bypass = self.allow_empty && self.value().is_empty();
+        self.validation
+            .rule()
+            .into_iter()
+            .chain(self.validators.iter().copied())
+            .filter_map(move |rule| {
+                if bypass {
+                    None
+                } else {
+                    rule.check(self.value()).err()
+                }
+            })
     }
 
     pub fn set_suggestions(&mut self, suggestions: Vec<String>) {
@@ -258,9 +298,9 @@ impl Editor {
                 self.replace(range, "")
             }
             KeySymbol::Enter if self.mode == EditMode::Field => {
-                match self.validation.check(self.value()) {
-                    Ok(()) => EditEvent::Submitted(self.value().into()),
-                    Err(error) => EditEvent::ValidationError(error),
+                match self.validation_failures().next() {
+                    None => EditEvent::Submitted(self.value().into()),
+                    Some(error) => EditEvent::ValidationError(error.message),
                 }
             }
             KeySymbol::Enter => {

@@ -8,7 +8,7 @@ All six staged APIs passed the 204-step gallery locally on macOS 26.7 arm64, inc
 
 | Pinned names or behavior | Shared fixture evidence | Remaining checks |
 | --- | --- | --- |
-| Input and MaskedInput | Gallery 7–14 checks field editing, suggestion application, the retained value and masked output | Explicit invalid submission and validator diagnostics |
+| Input and MaskedInput | Gallery 7–14 checks field editing, suggestions and password masking. [Field validation](../../../tests/fixtures/field-validation.ndjson) checks multiple diagnostics, rejected and successful submissions, numeric ranges, masked cells and clipboard protection | Implement template-based MaskedInput behavior and audit additional validator types and triggers |
 | TextArea | Gallery 121–144 checks syntax colors, line numbers, edits, undo and redo, selection, copy and read-only behavior | Index applicable grammar profiles and add a fixture for caller-provided syntax if exposed |
 | Markdown, MarkdownViewer and Markdown TOC | Gallery 102–112 checks heading data, heading navigation, link focus and activation. Gallery 194–195 checks static Markdown and bold emphasis | Link the cases to the release install fixtures |
 | Log, RichLog and Pretty | Gallery 23–31 checks capacity, eviction and paused following. Rust's log-view tests cover structured-value formatting | Staged styled and structured log output |

@@ -12,6 +12,7 @@ mod decoration;
 pub mod document;
 mod drawing;
 mod editor;
+mod field_validation;
 mod input;
 mod layout;
 mod log_view;
@@ -57,6 +58,7 @@ use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use drawing::{Drawing, DrawingCommand, DrawingShape, Point};
 pub use editor::{EditEvent, EditMode, Editor, Validation};
+pub use field_validation::{FieldValidator, NumberBound, ValidationFailure};
 pub use input::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerBoundary, PointerButton,
     PointerKind, RoutedInput,

@@ -373,6 +373,9 @@ enum Request {
     WidgetState {
         key: Key,
     },
+    ValidateField {
+        key: Key,
+    },
     SortTable {
         key: Key,
         columns: Vec<crate::TableSort>,
@@ -820,6 +823,8 @@ enum SceneLayout {
 struct SceneEditorOptions {
     read_only: bool,
     validation: Validation,
+    validators: Vec<crate::FieldValidator>,
+    allow_empty: bool,
     placeholder: String,
     mask: Option<char>,
     line_numbers: bool,
@@ -830,10 +835,11 @@ struct SceneEditorOptions {
 }
 
 impl SceneEditorOptions {
-    fn build(self, mode: EditMode, value: String) -> Editor {
+    fn build(self, mode: EditMode, value: String) -> Result<Editor, &'static str> {
         let mut editor = Editor::new(mode, value);
         editor.read_only = self.read_only;
         editor.validation = self.validation;
+        editor.set_validators(self.validators, self.allow_empty)?;
         editor.placeholder = self.placeholder;
         editor.mask = self.mask;
         editor.line_numbers = self.line_numbers;
@@ -843,7 +849,7 @@ impl SceneEditorOptions {
             editor.indent = indent;
         }
         editor.set_suggestions(self.suggestions);
-        editor
+        Ok(editor)
     }
 }
 
@@ -1247,7 +1253,12 @@ impl SceneLayout {
                 value,
                 rows,
                 options,
-            } => Node::widget(key, Widget::editor(options.build(mode, value), rows)),
+            } => {
+                let editor = options
+                    .build(mode, value)
+                    .map_err(|_| Error::InvalidView(ViewError::InvalidWidget(key)))?;
+                Node::widget(key, Widget::editor(editor, rows))
+            }
             Self::Choice {
                 control,
                 items,
@@ -1917,6 +1928,10 @@ impl Request {
                 }
             }
             Self::SortTable { key, columns } => json!({"changed": session.sort_table(key, &columns)?}),
+            Self::ValidateField { key } => {
+                let failures = session.validate_field(key)?;
+                json!({"valid": failures.is_empty(), "failures": failures})
+            }
             Self::ApplyEditorSuggestion { key, index } => {
                 json!(session.apply_editor_suggestion(key, index)?)
             }

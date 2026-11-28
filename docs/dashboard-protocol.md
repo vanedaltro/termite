@@ -256,6 +256,17 @@ outcome includes the selected keys in view order.
   and matching suggestions. Masking applies to rendered cells.
   `apply_editor_suggestion` takes the widget `key` and a zero-based `index`
   into the current matching suggestions.
+- ABI 1.30 advertises `TERMITE_CAP_FIELD_VALIDATORS`. A field can specify
+  an ordered `validators` array. Rule kinds are `required`, `digits`,
+  `length`, `integer`, and `number`. Length counts graphemes.
+  Length, integer, and number rules accept optional inclusive `min`
+  and `max` bounds. Integer rules use signed 64-bit values, and number
+  rules accept finite double-precision values. Set `allow_empty: true`
+  to accept an empty value. The original `validation` rule runs first.
+  `validate_field` takes a field `key` and returns `valid` and an ordered
+  `failures` array with `code` and `message`. Enter submits on success
+  or emits the first failure's existing `validation_error` event.
+  Rust exposes `Editor::set_validators` and `Session::validate_field`.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.
