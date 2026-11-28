@@ -22,6 +22,13 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - THEN the size limits apply to the declared box and the widget paints within the resulting content area
 - AND inline action targets follow their rendered cells when alignment changes
 
+#### Scenario: Pointer input follows aligned widget content
+- GIVEN an editor or data widget aligns its content within a larger box
+- WHEN a pointer selects a displayed grapheme, item, or cell
+- THEN the widget resolves the selection using the same content origin used for painting
+- AND editor scrolling retains the configured number of visible rows
+- AND clearing the alignment restores the authored content origin
+
 #### Scenario: Flow sizing redistributes space within bounds
 - GIVEN a row or column combines fixed, percentage, intrinsic, and fractional dimensions with size limits
 - WHEN the viewport is arranged and resized

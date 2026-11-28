@@ -39,6 +39,7 @@ pub struct Frame {
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
+    widget_viewports: Arc<HashMap<Key, Rect>>,
     paint_backdrop: Option<PaintBackdrop>,
     paint_effects: PaintEffects,
 }
@@ -251,6 +252,15 @@ impl Frame {
                 clip: bounds.intersection(outer.clip),
                 ..outer
             })
+    }
+
+    pub(crate) fn widget_geometry(&self, key: Key) -> Option<Geometry> {
+        let mut geometry = self.content_geometry(key)?;
+        if let Some(&bounds) = self.widget_viewports.get(&key) {
+            geometry.bounds = bounds;
+            geometry.clip = geometry.clip.intersection(bounds);
+        }
+        Some(geometry)
     }
 
     pub(crate) fn pointer_hits_inset(&self, key: Key, column: u16, row: u16) -> bool {
@@ -879,6 +889,7 @@ pub(crate) fn draw_at(
         text_targets: Arc::default(),
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
+        widget_viewports: Arc::default(),
         paint_backdrop: backdrop.map(|backdrop| PaintBackdrop {
             cells: Arc::clone(&backdrop.cells),
             painted: vec![false; count],
@@ -932,6 +943,7 @@ pub(crate) fn repaint(
         text_targets: Arc::default(),
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
+        widget_viewports: Arc::default(),
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
     };
@@ -2794,31 +2806,74 @@ impl<'view> Painter<'_, 'view> {
         flow: Option<crate::TextFlow>,
         style: Style,
     ) {
+        let (glyphs, _) = self.aligned_glyphs(text, bounds, flow, bounds.height, 0);
+        self.paint_glyphs(key, bounds, clip, style, glyphs);
+    }
+
+    fn aligned_glyphs<'a>(
+        &self,
+        text: &'a crate::RichText,
+        bounds: Rect,
+        flow: Option<crate::TextFlow>,
+        viewport_rows: u16,
+        min_columns: u16,
+    ) -> (Vec<crate::TextGlyph<'a>>, (u16, u16)) {
         let mut glyphs = match flow {
-            Some(flow) => text.layout_with_flow(bounds.width, bounds.height, flow),
-            None => text.layout(bounds.width, bounds.height),
+            Some(flow) => text.layout_with_flow(bounds.width, viewport_rows, flow),
+            None => text.layout(bounds.width, viewport_rows),
         };
         let [horizontal, vertical] = self.content_alignment();
-        if [horizontal, vertical] != [AxisAlignment::Start; 2] {
+        if [horizontal, vertical] == [AxisAlignment::Start; 2] {
+            return (glyphs, (0, 0));
+        }
+        let column = if horizontal == AxisAlignment::Start {
+            0
+        } else {
             let width = glyphs
                 .iter()
                 .map(|glyph| glyph.column + glyph.width)
                 .max()
-                .unwrap_or(0);
-            let height = if vertical == AxisAlignment::Start {
-                0
-            } else {
-                text.total_rows(bounds.width, flow)
-                    .saturating_sub(text.scroll_y)
-            };
-            let column = horizontal.offset(bounds.width, width);
-            let row = vertical.offset(bounds.height, height);
-            for glyph in &mut glyphs {
-                glyph.column += column;
-                glyph.row += row;
-            }
+                .unwrap_or(0)
+                .max(min_columns);
+            horizontal.offset(bounds.width, width)
+        };
+        let row = if vertical == AxisAlignment::Start {
+            0
+        } else {
+            let height = text
+                .total_rows(bounds.width, flow)
+                .saturating_sub(text.scroll_y)
+                .min(viewport_rows);
+            vertical.offset(bounds.height, height)
+        };
+        for glyph in &mut glyphs {
+            glyph.column += column;
+            glyph.row += row;
         }
-        self.paint_glyphs(key, bounds, clip, style, glyphs);
+        (glyphs, (column, row))
+    }
+
+    fn paint_widget_text(
+        &mut self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        text: &crate::RichText,
+        (rows, min_columns): (u16, u16),
+    ) {
+        let (glyphs, offset) = self.aligned_glyphs(text, bounds, None, rows, min_columns);
+        if offset != (0, 0) || rows != bounds.height {
+            Arc::make_mut(&mut self.frame.widget_viewports).insert(
+                key,
+                Rect::new(
+                    bounds.x + i32::from(offset.0),
+                    bounds.y + i32::from(offset.1),
+                    bounds.width,
+                    rows,
+                ),
+            );
+        }
+        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
     }
 
     fn paint_glyphs(
@@ -2969,10 +3024,7 @@ impl<'view> Painter<'_, 'view> {
                     self.details.selectors.focus == Some(node.key),
                     viewport.scroll,
                 );
-                let glyphs = match flow {
-                    Some(flow) => text.layout_with_flow(bounds.width, viewport.height, flow),
-                    None => text.layout(bounds.width, viewport.height),
-                };
+                let (glyphs, _) = self.aligned_glyphs(&text, bounds, flow, viewport.height, 0);
                 self.paint_glyphs(node.key, bounds, clip, self.theme.text, glyphs);
             }
             Kind::Widget(crate::Widget::Editor(widget))
@@ -2995,17 +3047,33 @@ impl<'view> Painter<'_, 'view> {
                     self.details.selectors.focus == Some(node.key),
                     &layout,
                 );
-                self.paint_glyphs(
-                    node.key,
-                    bounds,
-                    clip,
-                    self.theme.text,
-                    text.layout(bounds.width, rows),
-                );
+                let columns = if self.content_alignment()[0] != AxisAlignment::Start {
+                    layout.aligned_width(&widget.editor, scroll, rows)
+                } else {
+                    0
+                };
+                self.paint_widget_text(node.key, bounds, clip, &text, (rows, columns));
             }
             Kind::Widget(widget) => {
                 let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);
-                self.paint_rich(node.key, bounds, clip, &text);
+                let alignment = self.content_alignment();
+                let metrics = match widget {
+                    crate::Widget::Editor(editor) if alignment != [AxisAlignment::Start; 2] => {
+                        let columns = if alignment[0] == AxisAlignment::Start {
+                            0
+                        } else if editor.scroll_x == 0 {
+                            editor.editor.aligned_width()
+                        } else {
+                            bounds.width
+                        };
+                        (bounds.height.min(editor.rows), columns)
+                    }
+                    crate::Widget::Log { rows, .. } if alignment != [AxisAlignment::Start; 2] => {
+                        (bounds.height.min(*rows), 0)
+                    }
+                    _ => (bounds.height, 0),
+                };
+                self.paint_widget_text(node.key, bounds, clip, &text, metrics);
             }
             Kind::Label(text) | Kind::Button { text, .. } => {
                 let base = self.widget_style(node);

@@ -377,6 +377,14 @@ impl Editor {
         )
     }
 
+    pub(crate) fn aligned_width(&self) -> u16 {
+        if self.value().is_empty() {
+            crate::render::text_columns(&self.placeholder).saturating_add(1)
+        } else {
+            self.scroll_limits(0, 0).0
+        }
+    }
+
     /// Convert the model to styled, scrollable text without exposing masked characters.
     pub fn display(
         &self,
@@ -584,6 +592,26 @@ impl EditorLayout {
 
     pub(crate) fn row_count(&self) -> u16 {
         u16::try_from(self.rows.len()).unwrap_or(u16::MAX)
+    }
+
+    pub(crate) fn aligned_width(&self, editor: &Editor, first: u16, rows: u16) -> u16 {
+        if editor.value().is_empty() {
+            return editor.aligned_width();
+        }
+        self.rows
+            .iter()
+            .skip(usize::from(first))
+            .take(usize::from(rows))
+            .map(|row| {
+                let width = editor.value()[row.start..row.end]
+                    .graphemes(true)
+                    .map(|glyph| editor.glyph_width(glyph).min(self.width))
+                    .sum::<usize>();
+                self.gutter.saturating_add(width).saturating_add(1)
+            })
+            .max()
+            .unwrap_or(0)
+            .min(usize::from(u16::MAX)) as u16
     }
 
     pub(crate) fn caret_row(&self, cursor: usize) -> u16 {

@@ -21,7 +21,8 @@
   - [x] Resolve bounded fractional sizing and group alignment in rows and columns, with viewport-relative sizing during scroll. [Shared flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson)
   - [x] Change mounted flow between horizontal, vertical, and grid layout with retained state and clamped scroll offsets. [Shared layout switching replay](../../../tests/fixtures/stylesheet-layout-switch.ndjson)
   - [x] Arrange stylesheet grids, linear flow, and edge reservations independently within named layers. [Shared layer layout replay](../../../tests/fixtures/stylesheet-layer-layout.ndjson)
-  - [ ] Verify remaining sizing constraints and interactive content alignment.
+  - [x] Align interactive text and data widgets with pointer routing and viewport limits. [Shared widget alignment replay](../../../tests/fixtures/stylesheet-widget-alignment.ndjson)
+  - [ ] Verify remaining sizing constraints and alignment of structural chrome.
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
   - [x] Support thumb dragging and separate hover and active track and thumb styles. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
 - [ ] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md).

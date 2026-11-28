@@ -79,6 +79,8 @@ For stylesheet grid and edge children, `width` and `height` also accept `auto` t
 
 Ordinary row and column children accept the same sizing declarations. Fractions such as `1fr` and `2fr` share remaining space along the flow direction after fixed and intrinsic sizes and collapsed margins. Min and max limits redistribute that space among other fractional children, and leftover cells follow authored order. Row children without an explicit width share the remainder equally. Column children without an explicit height use their measured height. Set `align` on the container to position the group. In a scrolling row or column, percentage sizes use the scroll viewport as their reference.
 
+`content-align` also positions the rendered content of editors, choice controls, trees, tables, calendars, Markdown viewers, and logs. Pointer selection follows the aligned rows and columns. Editors keep a cell for the caret so moving focus leaves the text in place. Aligned editors, Markdown viewers, and logs keep their configured visible row limits.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.

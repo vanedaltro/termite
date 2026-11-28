@@ -749,7 +749,20 @@ impl Session {
         {
             return Ok(false);
         }
-        let geometry = frame.content_geometry(key);
+        let geometry = frame.widget_geometry(key);
+        if let InteractionInput::Pointer {
+            column,
+            row,
+            pointer: PointerKind::Down(PointerButton::Left),
+            ..
+        } = input
+            && !editor_captured
+            && geometry.is_some_and(|geometry| {
+                !geometry.clip.contains(i32::from(*column), i32::from(*row))
+            })
+        {
+            return Ok(false);
+        }
         let bounds = geometry.map_or(Rect::default(), |item| item.bounds);
         let markdown = frame.markdown_viewports.get(&key).map(|viewport| {
             let links = if matches!(
