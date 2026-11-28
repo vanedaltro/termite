@@ -156,7 +156,7 @@ impl Session {
         }
     }
 
-    fn reset_pointer(&mut self) {
+    pub(crate) fn reset_pointer(&mut self) {
         let was_hovering = self.routing.hovered_key().is_some();
         let repaint_links = self.styles.uses_action_link_hover && self.routing.hover_cell.is_some();
         self.clear_scroll_pointer();
@@ -212,6 +212,7 @@ impl Session {
         match &self.mode {
             Mode::Headless => Ok(self.headless_modes),
             Mode::Live(terminal) => Ok(terminal.input_modes()),
+            Mode::Suspended(_) => Ok(InputModes::default()),
             Mode::Closed => Err(Error::Closed),
         }
     }
@@ -231,6 +232,7 @@ impl Session {
                 self.headless_modes = modes;
                 modes
             }
+            Mode::Suspended(_) => InputModes::default(),
         };
         self.requested_input = modes;
         if !effective.mouse {

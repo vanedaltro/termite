@@ -45,6 +45,7 @@ enum Surface {
     Panel(Panel),
 }
 
+#[derive(Default)]
 struct TerminalModes {
     raw: bool,
     alternate: bool,
@@ -70,46 +71,15 @@ impl LiveTerminal {
         if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
             return Err(Error::NoTerminal);
         }
-        let (columns, rows) = terminal::size()?;
-        let screen = Size::new(columns, rows);
-        crate::cell_count(screen)?;
         if TERMINAL_OWNED.swap(true, Ordering::AcqRel) {
             return Err(Error::TerminalInUse);
         }
-        let mut modes = TerminalModes {
-            raw: false,
-            alternate: false,
-            hidden: false,
-            input: InputModes::default(),
-        };
-        if !terminal::is_raw_mode_enabled()? {
-            modes.raw = true;
-            terminal::enable_raw_mode()?;
-        }
-        after_raw()?;
-        let (surface, area) = if viewport == Viewport::Fullscreen {
-            modes.acquire_input(requested)?;
-            modes.alternate = true;
-            execute!(io::stdout(), EnterAlternateScreen)?;
-            let renderer = Box::new(Fullscreen::open(backend, screen)?);
-            (
-                Surface::Fullscreen(renderer),
-                Rect::new(0, 0, columns, rows),
-            )
-        } else {
-            let panel = Panel::new(viewport, screen, io::stdout())?;
-            modes.acquire_input(requested)?;
-            let area = panel.area();
-            (Surface::Panel(panel), area)
-        };
-        modes.hidden = true;
-        execute!(io::stdout(), Hide)?;
-        Ok(Self {
-            surface: Some(surface),
+        let mut live = Self {
+            surface: None,
             backend,
             viewport,
-            area,
-            modes,
+            area: Rect::default(),
+            modes: TerminalModes::default(),
             linked_cells: Vec::new(),
             pointer_shape: None,
             scrolling_regions: scrolling_regions
@@ -117,7 +87,49 @@ impl LiveTerminal {
                 && backend == Backend::Crossterm
                 && viewport == Viewport::Fullscreen,
             needs_clear: false,
-        })
+        };
+        live.acquire(requested, after_raw)?;
+        Ok(live)
+    }
+
+    fn acquire(
+        &mut self,
+        requested: InputModes,
+        after_raw: impl FnOnce() -> io::Result<()>,
+    ) -> Result<(), Error> {
+        let (columns, rows) = terminal::size()?;
+        let screen = Size::new(columns, rows);
+        crate::cell_count(screen)?;
+        if !terminal::is_raw_mode_enabled()? {
+            self.modes.raw = true;
+            terminal::enable_raw_mode()?;
+        }
+        after_raw()?;
+        let (surface, area) = if self.viewport == Viewport::Fullscreen {
+            self.modes.acquire_input(requested)?;
+            self.modes.alternate = true;
+            execute!(io::stdout(), EnterAlternateScreen)?;
+            let renderer = Box::new(Fullscreen::open(self.backend, screen)?);
+            (
+                Surface::Fullscreen(renderer),
+                Rect::new(0, 0, columns, rows),
+            )
+        } else {
+            let panel = Panel::new(self.viewport, screen, io::stdout())?;
+            self.modes.acquire_input(requested)?;
+            let area = panel.area();
+            (Surface::Panel(panel), area)
+        };
+        self.surface = Some(surface);
+        self.area = area;
+        self.needs_clear = false;
+        self.modes.set_hidden(true)?;
+        Ok(())
+    }
+
+    pub(crate) fn resume(&mut self, requested: InputModes) -> Result<Size, Error> {
+        self.acquire(requested, || Ok(()))?;
+        Ok(self.size()?)
     }
 
     pub(crate) fn size(&self) -> io::Result<Size> {
@@ -629,6 +641,35 @@ mod tests {
         assert!(
             matches!(result, Err(Error::Io(error)) if error.to_string() == "injected startup failure")
         );
+        assert!(!terminal::is_raw_mode_enabled().unwrap());
+        assert!(!TERMINAL_OWNED.load(Ordering::Acquire));
+    }
+
+    #[test]
+    #[ignore = "run by verify-consumers.sh on a pseudoterminal"]
+    fn scoped_suspension_pty() {
+        let mut session = crate::Session::live(crate::Theme::default()).unwrap();
+        session
+            .submit(crate::Node::label(1, "Retained view"))
+            .unwrap();
+        let error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            session
+                .with_suspended_terminal(|| {
+                    assert!(!terminal::is_raw_mode_enabled().unwrap());
+                    assert!(matches!(
+                        crate::Session::live(crate::Theme::default()),
+                        Err(Error::TerminalInUse)
+                    ));
+                    panic!("host panic");
+                })
+                .unwrap();
+        }))
+        .expect_err("host panic must propagate");
+        assert_eq!(error.downcast_ref::<&str>(), Some(&"host panic"));
+        assert!(!session.terminal_suspended().unwrap());
+        assert!(terminal::is_raw_mode_enabled().unwrap());
+        assert!(session.suspend_terminal().unwrap());
+        session.close().unwrap();
         assert!(!terminal::is_raw_mode_enabled().unwrap());
         assert!(!TERMINAL_OWNED.load(Ordering::Acquire));
     }

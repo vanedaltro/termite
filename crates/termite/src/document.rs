@@ -300,6 +300,9 @@ enum Request {
     SetTerminalPointerShapes {
         enabled: bool,
     },
+    SuspendTerminal,
+    ResumeTerminal,
+    TerminalSuspended,
     Clipboard,
     SetClipboard {
         value: Option<String>,
@@ -1317,6 +1320,7 @@ pub fn replay(
             )
         })?;
         writeln!(output, "{reply}")?;
+        output.flush()?;
     }
     output.flush()
 }
@@ -1652,6 +1656,9 @@ impl Request {
                 Value::Null
             }
             Self::Clipboard => json!(session.clipboard()?),
+            Self::SuspendTerminal => json!({"changed": session.suspend_terminal()?}),
+            Self::ResumeTerminal => json!({"changed": session.resume_terminal()?}),
+            Self::TerminalSuspended => json!({"suspended": session.terminal_suspended()?}),
             Self::SetClipboard { value } => {
                 session.set_clipboard(value)?;
                 Value::Null

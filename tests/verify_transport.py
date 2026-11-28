@@ -1,6 +1,7 @@
 """Verify options through the staged bindings and exercise live viewports in a PTY."""
 
 import fcntl
+import json
 import os
 from pathlib import Path
 import pty
@@ -12,7 +13,86 @@ import termios
 import time
 
 from verify_foundation import wait_for
-from verify_workspace import verify_replay
+from verify_workspace import dashboard_consumers, verify_replay
+
+
+def verify_suspension(command, stage, viewport, dimensions):
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    kind = viewport["kind"]
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 10, 24, 0, 0))
+        options = {"version": 1, "options": {
+            "backend": "crossterm", "viewport": viewport,
+            "input": {"mouse": True, "paste": True, "focus": True},
+        }}
+        process = subprocess.Popen(
+            [*command, json.dumps(options)], cwd=stage, stdin=slave, stdout=slave,
+            stderr=subprocess.PIPE, start_new_session=True,
+        )
+        output = bytearray()
+        deadline = time.monotonic() + 12
+
+        def wait(marker):
+            wait_for(master, output, marker, deadline)
+
+        def send(payload):
+            output.clear()
+            os.write(master, json.dumps(payload).encode() + b"\n")
+
+        def request(payload, marker):
+            send(payload)
+            wait(marker)
+
+        if kind == "inline":
+            wait(b"\x1b[6n")
+            os.write(master, b"\x1b[3;1R")
+        wait(b"\x1b[?25l")
+        assert termios.tcgetattr(slave) != before
+
+        request({"op": "submit", "root": {"kind": "header", "key": 1, "id": "body"}},
+                b'"lifecycle"')
+        request({"op": "draw"}, b'"snapshot"')
+        assert b"Termite" in output
+
+        request({"op": "suspend_terminal"}, b'{"changed":true}')
+        assert termios.tcgetattr(slave) == before
+        assert all(mode in output for mode in (b"\x1b[?1000l", b"\x1b[?1004l", b"\x1b[?2004l"))
+        assert (b"\x1b[?1049l" in output) == (kind == "fullscreen")
+        request({"op": "suspend_terminal"}, b'{"changed":false}')
+        request({"op": "terminal_suspended"}, b'{"suspended":true}')
+        request({"op": "poll_interaction", "timeout_ms": 0}, b"null")
+        request({"op": "set_title", "title": "Resumed"}, b"null")
+        request({"op": "draw"}, b'"snapshot"')
+        assert b"Resumed" not in output
+
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 26, 0, 0))
+        send({"op": "resume_terminal"})
+        if kind == "inline":
+            wait(b"\x1b[6n")
+            os.write(master, b"\x1b[4;1R")
+        wait(b'{"changed":true}')
+        assert termios.tcgetattr(slave) != before
+        assert b"Resumed" in output
+        assert all(mode in output for mode in (b"\x1b[?1000h", b"\x1b[?1004h", b"\x1b[?2004h"))
+        assert (b"\x1b[?1049h" in output) == (kind == "fullscreen")
+        request({"op": "resume_terminal"}, b'{"changed":false}')
+        request({"op": "terminal_suspended"}, b'{"suspended":false}')
+        width, height = dimensions
+        request({"op": "inspect", "selector": "#body"}, f'"bounds":[0,0,{width},{height}]'.encode())
+        request({"op": "suspend_terminal"}, b'{"changed":true}')
+        os.write(master, b"\x04")
+        assert process.wait(timeout=4) == 0, process.stderr.read()
+        assert termios.tcgetattr(slave) == before
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+        os.close(master)
+        os.close(slave)
 
 
 def verify_pty(stage, mode, fail_startup=False):
@@ -177,6 +257,13 @@ elif __name__ == "__main__":
         },
     })
     verify_replay(staged, sys.argv[2], "authoring", arguments=("--compose",))
+    for name, command in dashboard_consumers(staged, sys.argv[2]).items():
+        verify_suspension(command, staged, {"kind": "fullscreen"}, (26, 8))
+        print(f"{name}: fullscreen suspension and terminal restoration verified")
+    verify_suspension([staged / "rust-dashboard"], staged,
+                      {"kind": "fixed", "x": 2, "y": 1, "columns": 12, "rows": 3}, (12, 3))
+    verify_suspension([staged / "rust-dashboard"], staged, {"kind": "inline", "rows": 3}, (26, 3))
+    print("Fixed and inline viewport suspension verified")
     verify_optional_backend(staged / "rust-transport", "crossterm")
     verify_optional_backend(staged / "rust-transport", "crossterm", pointer_shapes=True)
     verify_pty(staged, "fixed")

@@ -50,11 +50,8 @@ def frame_cells(encoded):
     return width, cells
 
 
-def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
-    source = Path(__file__).parent / "fixtures" / f"{fixture}.ndjson"
-    steps = [json.loads(line) for line in source.read_text().splitlines()]
-    workload = "".join(json.dumps(step["request"], ensure_ascii=False) + "\n" for step in steps)
-    consumers = {
+def dashboard_consumers(stage, lua):
+    return {
         "Rust": [stage / "rust-dashboard"],
         "C": [stage / "c-dashboard"],
         "C++": [stage / "cpp-dashboard"],
@@ -62,6 +59,13 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         "Go": [stage / "go-dashboard"],
         "Lua": [lua, stage / "dashboard.lua"],
     }
+
+
+def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
+    source = Path(__file__).parent / "fixtures" / f"{fixture}.ndjson"
+    steps = [json.loads(line) for line in source.read_text().splitlines()]
+    workload = "".join(json.dumps(step["request"], ensure_ascii=False) + "\n" for step in steps)
+    consumers = dashboard_consumers(stage, lua)
     reference = None
     for name, command in consumers.items():
         if options is not None:
@@ -97,13 +101,13 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_POINTER_BOUNDARIES, CAP_REACTIVE_STATE, CAP_SCREEN_MODES,
         CAP_SCROLLBARS, CAP_SCROLLBAR_INTERACTION, CAP_SCROLLBAR_STYLESHEET, CAP_SCROLL_REGIONS,
         CAP_THEME_PALETTES, CAP_BORDER_CAPTIONS, CAP_POINTER_SHAPES, CAP_FORCE_SCROLL,
-        CAP_SESSION_SUBTITLE, _load,
+        CAP_SESSION_SUBTITLE, CAP_TERMINAL_SUSPENSION, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 19
+    assert api.termite_abi_version() & 0xFFFF >= 20
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -120,6 +124,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_POINTER_SHAPES
     assert capabilities & CAP_FORCE_SCROLL
     assert capabilities & CAP_SESSION_SUBTITLE
+    assert capabilities & CAP_TERMINAL_SUSPENSION
 
 
 def verify_terminal(stage, enhanced):

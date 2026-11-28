@@ -261,6 +261,7 @@ pub struct Session {
 enum Mode {
     Headless,
     Live(LiveTerminal),
+    Suspended(LiveTerminal),
     Closed,
 }
 
@@ -553,6 +554,7 @@ impl Session {
     fn next_input(&mut self, timeout: Duration) -> Result<Option<QueuedInput>, Error> {
         match &mut self.mode {
             Mode::Closed => Err(Error::Closed),
+            Mode::Suspended(_) => Ok(None),
             Mode::Live(terminal) => {
                 let result = terminal.poll(timeout);
                 if matches!(result, Err(Error::Io(_))) {
@@ -823,7 +825,9 @@ impl Session {
         self.focus_notifications = routing::FocusNotifications::default();
         self.focus_reveal = false;
         self.buttons.clear();
-        if let Mode::Live(mut terminal) = std::mem::replace(&mut self.mode, Mode::Closed) {
+        if let Mode::Live(mut terminal) | Mode::Suspended(mut terminal) =
+            std::mem::replace(&mut self.mode, Mode::Closed)
+        {
             terminal.restore()?;
         }
         Ok(())

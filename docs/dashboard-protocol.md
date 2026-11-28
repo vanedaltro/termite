@@ -320,6 +320,20 @@ it in normal weight after an em dash. An empty value clears the subtitle
 and separator. Updates remeasure intrinsic header widths and scroll
 extents. Native Rust exposes `Session::set_subtitle` and `Session::subtitle`.
 
+ABI 1.20 advertises `TERMITE_CAP_TERMINAL_SUSPENSION`. On a live session,
+`suspend_terminal` releases terminal input and display modes so the host
+can run a command or interactive program. `resume_terminal` reapplies the
+requested modes and redraws the mounted view at the current terminal size.
+Both reply with `changed`. `terminal_suspended` reports the current state.
+Headless and browser sessions have no live terminal to suspend.
+
+The session retains exclusive ownership during suspension. Input polls
+return no terminal input. Document `draw` can return a snapshot without
+writing the terminal frame. A resumed inline viewport starts at the
+current cursor position. Rust applications can wrap a host callback with
+`Session::with_suspended_terminal`, which attempts restoration even if the
+callback panics.
+
 An `animated` node takes a numerical `transition` ID, a `child`, and a
 `property` of `position`, `x`, `y`, `width`, `height`, `foreground`,
 or `background`. `position` takes a position sample. The other geometry

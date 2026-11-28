@@ -46,6 +46,13 @@ Applications SHALL configure title and subtitle, start and stop a session, manag
 - THEN the header displays the current title and optional subtitle across screen changes
 - AND intrinsic sibling geometry and scroll limits reflect the combined text width
 
+#### Scenario: Suspend and resume a live terminal
+- GIVEN a live session has mounted content and terminal modes enabled
+- WHEN the host suspends it, uses the terminal, and then resumes
+- THEN the terminal's prior modes are available while suspended and the session retains exclusive ownership
+- AND resume reapplies requested modes and redraws the retained view at the current size
+- AND closing while suspended releases ownership
+
 #### Scenario: Application helpers conformance
 - GIVEN an application emits a log message while the alternate screen is active
 - WHEN the host resumes the next frame

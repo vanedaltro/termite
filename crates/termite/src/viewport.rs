@@ -153,13 +153,89 @@ impl Session {
 }
 
 impl Session {
+    /// Release terminal modes until resume, retaining ownership and mounted state.
+    /// Returns false if already suspended.
+    pub fn suspend_terminal(&mut self) -> Result<bool, Error> {
+        self.ensure_open()?;
+        let crate::Mode::Live(_) = &self.mode else {
+            return match &self.mode {
+                crate::Mode::Suspended(_) => Ok(false),
+                _ => Err(Error::UnsupportedOperation("terminal suspension")),
+            };
+        };
+        let crate::Mode::Live(mut terminal) =
+            std::mem::replace(&mut self.mode, crate::Mode::Closed)
+        else {
+            unreachable!();
+        };
+        if let Err(error) = terminal.restore() {
+            drop(terminal);
+            let _ = self.close();
+            return Err(error.into());
+        }
+        self.mode = crate::Mode::Suspended(terminal);
+        self.reset_pointer();
+        Ok(true)
+    }
+
+    /// Restore terminal modes and redraw the mounted view at the current size.
+    /// Returns false if already live.
+    pub fn resume_terminal(&mut self) -> Result<bool, Error> {
+        self.ensure_open()?;
+        let crate::Mode::Suspended(_) = &self.mode else {
+            return match &self.mode {
+                crate::Mode::Live(_) => Ok(false),
+                _ => Err(Error::UnsupportedOperation("terminal suspension")),
+            };
+        };
+        let crate::Mode::Suspended(mut terminal) =
+            std::mem::replace(&mut self.mode, crate::Mode::Closed)
+        else {
+            unreachable!();
+        };
+        match terminal.resume(self.requested_input) {
+            Ok(size) => self.size = size,
+            Err(error) => {
+                drop(terminal);
+                let _ = self.close();
+                return Err(error);
+            }
+        }
+        self.mode = crate::Mode::Live(terminal);
+        self.invalidate(crate::Invalidation::Layout);
+        self.draw()?;
+        Ok(true)
+    }
+
+    /// Run a host operation while terminal modes are released.
+    /// When the callback panics, attempt to resume before propagating the panic.
+    pub fn with_suspended_terminal<T>(&mut self, run: impl FnOnce() -> T) -> Result<T, Error> {
+        let changed = self.suspend_terminal()?;
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        let resumed = if changed {
+            self.resume_terminal().map(|_| ())
+        } else {
+            Ok(())
+        };
+        match outcome {
+            Ok(value) => resumed.map(|()| value),
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
+    pub fn terminal_suspended(&self) -> Result<bool, Error> {
+        self.ensure_open()?;
+        Ok(matches!(&self.mode, crate::Mode::Suspended(_)))
+    }
+
     pub fn transport_capabilities(&self) -> Result<TransportCapabilities, Error> {
+        let suspended = self.terminal_suspended()?;
         let (backend, viewport, area, scrolling_regions) = match &self.mode {
-            crate::Mode::Live(terminal) => (
+            crate::Mode::Live(terminal) | crate::Mode::Suspended(terminal) => (
                 terminal.backend(),
                 terminal.viewport(),
                 terminal.area(),
-                terminal.scrolling_regions(),
+                terminal.scrolling_regions() && !suspended,
             ),
             crate::Mode::Headless => (
                 Backend::Memory,
@@ -178,10 +254,10 @@ impl Session {
             area,
             input: self.input_modes()?,
             requested_input: self.requested_input,
-            cursor: true,
-            scrollback: matches!(viewport, Viewport::Inline { .. }),
+            cursor: !suspended,
+            scrollback: !suspended && matches!(viewport, Viewport::Inline { .. }),
             scrolling_regions,
-            hyperlinks: self.hyperlinks && backend != Backend::Memory,
+            hyperlinks: !suspended && self.hyperlinks && backend != Backend::Memory,
         })
     }
 

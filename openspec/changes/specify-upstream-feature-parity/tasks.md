@@ -9,6 +9,7 @@
 
 - [ ] 2.1 Implement component lifecycle, queries, actions, reactive updates, timers and worker cancellation.
   - [x] Expose a shared session subtitle and update measured headers across screen changes. [Shared subtitle replay](../../../tests/fixtures/session-subtitle.ndjson)
+  - [x] Suspend and resume live terminal modes with a retained view and verify transitions in a PTY. [Transport verification](../../../tests/verify_transport.py)
   - [x] Route structured application messages through active mounted components and expose scoped default actions with explicit propagation control. [Shared message replay](../../../tests/fixtures/messages.ndjson)
   - [x] Add atomic validated state transactions, computed values, and mounted watcher actions. [Shared reactive replay](../../../tests/fixtures/reactive-state.ndjson)
 - [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior.

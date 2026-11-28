@@ -106,12 +106,13 @@ def verify_live(command, directory, quit_key):
         os.close(slave)
 
 
-def verify_startup_rollback(stage):
+def verify_terminal_probe(stage, name, report):
     master, slave = pty.openpty()
     try:
         before = termios.tcgetattr(slave)
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 26, 0, 0))
         subprocess.run([stage / "startup-probe", "--ignored", "--exact",
-                        "terminal::tests::startup_rollback_pty"],
+                        f"terminal::tests::{name}"],
                        cwd=stage, stdin=slave, stdout=slave, stderr=slave,
                        check=True, timeout=10)
         after = termios.tcgetattr(slave)
@@ -122,7 +123,7 @@ def verify_startup_rollback(stage):
         assert after == before, (before, after)
         transcript = bytearray()
         wait_for(master, transcript, b"1 passed; 0 failed", time.monotonic() + 2)
-        print("Rust: injected startup failure restored terminal modes")
+        print(report)
     finally:
         os.close(master)
         os.close(slave)
@@ -177,7 +178,10 @@ def main():
     }
     verify_headless(commands, stage)
     verify_abi()
-    verify_startup_rollback(stage)
+    verify_terminal_probe(stage, "startup_rollback_pty",
+                          "Rust: injected startup failure restored terminal modes")
+    verify_terminal_probe(stage, "scoped_suspension_pty",
+                          "Rust: scoped suspension restored modes after a panic and retained terminal ownership")
     for name, command in commands.items():
         samples = [verify_live(command, stage, key) for key in (b"\x1b", b"\x03")]
         print(f"{name}: live terminal modes restored after Escape and Ctrl+C"

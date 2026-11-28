@@ -88,6 +88,7 @@ typedef struct {
 #define TERMITE_CAP_POINTER_SHAPES UINT64_C(65536)
 #define TERMITE_CAP_FORCE_SCROLL UINT64_C(131072)
 #define TERMITE_CAP_SESSION_SUBTITLE UINT64_C(262144)
+#define TERMITE_CAP_TERMINAL_SUSPENSION UINT64_C(524288)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);
