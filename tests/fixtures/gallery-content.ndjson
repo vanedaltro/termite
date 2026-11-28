@@ -189,3 +189,5 @@
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":85}}
 {"request":{"op":"poll_widget"},"expect":{"key":85,"outcome":{"kind":"activated","item":3}}}
 {"request":{"op":"widget_state","key":85},"expect":{"selected":[3]}}
+{"request":{"op":"submit","root":{"kind":"column","key":90,"children":[{"kind":"placeholder","key":91,"text":"Empty"},{"kind":"separator","key":92},{"kind":"digits","key":93,"value":12},{"kind":"welcome","key":94,"title":"Termite","subtitle":"Build a TUI"}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{"focus":null},"cells":[[0,0,"Empty"],[0,1,"────────────────────────"],[0,2," ╷  ╶─┐"],[0,3," │  ┌─┘"],[0,4," ╵  └─╴"],[0,5,"Termite"],[0,6,"Build a TUI"]],"cell_styles":[[0,0,{"foreground":264}],[1,2,{"bold":true}],[0,5,{"bold":true}],[0,6,{"bold":false}]]}

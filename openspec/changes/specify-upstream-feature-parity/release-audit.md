@@ -2,6 +2,8 @@
 
 Baseline: Termite `84e2653`, Textual 8.2.8 and Ratatui 0.30.2. The table follows the [pinned inventory](feature-inventory.md) in order. Evidence refers to suites and fixtures available at the baseline. The last column identifies the remaining implementation or verification needed before publishing the support matrix.
 
+The [widget and style evidence index](catalog-evidence.md) links named cases to specific fixture steps and calls out the assertions still needed.
+
 | Inventory requirement | Baseline evidence | Release work |
 | --- | --- | --- |
 | Component lifecycle and queries | Rust component-generation and lifecycle tests, staged dashboard lifecycle and queries | Explicitly cover type, ID, class and selector matching in stable tree order, including removal |
