@@ -31,3 +31,10 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - GIVEN a child is focused beyond the lower edge of a scrolling container
 - WHEN the runtime reveals the focused child and the container then grows
 - THEN the child is visible and the new scroll offset remains within the new bounds
+
+#### Scenario: Reserve a scrollbar gutter
+
+- GIVEN a scroll region uses automatic bars with configured thickness and a stable gutter
+- WHEN content overflows and later fits inside the reserved viewport
+- THEN the shown bars use proportional thumbs and the configured thickness
+- AND the empty gutter remains reserved without drawing a bar

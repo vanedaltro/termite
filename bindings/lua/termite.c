@@ -193,5 +193,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_REACTIVE_STATE");
     lua_pushinteger(lua, TERMITE_CAP_SCROLL_REGIONS);
     lua_setfield(lua, -2, "CAP_SCROLL_REGIONS");
+    lua_pushinteger(lua, TERMITE_CAP_SCROLLBARS);
+    lua_setfield(lua, -2, "CAP_SCROLLBARS");
     return 1;
 }

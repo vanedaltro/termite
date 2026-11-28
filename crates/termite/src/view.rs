@@ -51,6 +51,7 @@ pub(crate) enum Kind {
         size: Size,
         x: u16,
         y: u16,
+        scrollbars: crate::Scrollbars,
     },
     Canvas(Vec<DrawText>),
     Buffer(CellBuffer),
@@ -176,6 +177,17 @@ impl Node {
     }
 
     pub fn scroll(key: Key, size: Size, x: u16, y: u16, content: Node) -> Self {
+        Self::scroll_with_scrollbars(key, size, x, y, content, crate::Scrollbars::default())
+    }
+
+    pub fn scroll_with_scrollbars(
+        key: Key,
+        size: Size,
+        x: u16,
+        y: u16,
+        content: Node,
+        scrollbars: crate::Scrollbars,
+    ) -> Self {
         Self::new(
             key,
             Kind::Scroll {
@@ -183,6 +195,7 @@ impl Node {
                 size,
                 x,
                 y,
+                scrollbars,
             },
         )
     }

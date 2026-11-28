@@ -1,0 +1,14 @@
+{"request":{"op":"submit","root":{"kind":"scroll","key":1,"columns":18,"rows":10,"scrollbars":{"horizontal":{"visibility":"auto"},"vertical":{"visibility":"auto","thickness":2},"stable_gutter":false,"track":{"foreground":1},"thumb":{"foreground":2,"bold":true},"corner":{"background":260}},"content":{"kind":"label","key":2,"text":"Content"}}},"expect":{}}
+{"request":{"op":"scroll_state","key":1},"expect":{"x":0,"y":0,"max_x":2,"max_y":5,"columns":16,"rows":5}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Content"],[0,5,"██████████████░░ "],[16,0,"██"],[16,4,"░░"]],"cell_styles":[[16,0,{"foreground":2,"bold":true}],[16,4,{"foreground":1}],[16,5,{"background":260}]]}
+{"request":{"op":"update","changes":[{"key":2,"property":"text","value":"Changed"}]},"expect":{"keys":[2],"invalidation":"paint"}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Changed"],[16,4,"░░"]],"cell_styles":[[16,5,{"background":260}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":16,"row":4,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1,"outcome":{"kind":"targeted"}}}
+{"request":{"op":"scroll_state","key":1},"expect":{"x":0,"y":5,"max_x":2,"max_y":5,"columns":16,"rows":5}}
+{"request":{"op":"draw"},"expect":{},"cells":[[16,0,"░░"],[16,4,"██"]],"cell_styles":[[16,4,{"foreground":2,"bold":true}]]}
+{"request":{"op":"scroll_to","key":1,"x":2,"y":5},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,5,"░░██████████████ "]],"cell_styles":[[16,5,{"background":260}]]}
+{"request":{"op":"submit","root":{"kind":"scroll","key":1,"columns":2,"rows":2,"scrollbars":{"horizontal":{"visibility":"auto"},"vertical":{"visibility":"auto","thickness":2},"stable_gutter":true,"track":{"foreground":1},"thumb":{"foreground":2,"bold":true},"corner":{"background":260}},"content":{"kind":"label","key":2,"text":"Content"}}},"expect":{}}
+{"request":{"op":"scroll_state","key":1},"expect":{"x":0,"y":0,"max_x":0,"max_y":0,"columns":16,"rows":5}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Content"],[16,0,"  "],[0,5,"                  "]],"cell_styles":[[16,5,{"background":0}]]}

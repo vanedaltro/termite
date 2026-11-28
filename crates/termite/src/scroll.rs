@@ -1,10 +1,10 @@
 //! Retained scroll offsets and routing for mounted scroll regions.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers, PointerKind, Rect,
-    Session, Size, ViewError, view::Kind,
+    Color, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers,
+    PointerButton, PointerKind, Rect, Session, Size, Style, ViewError, view::Kind,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -17,8 +17,155 @@ pub struct ScrollState {
     pub rows: u16,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScrollbarVisibility {
+    #[default]
+    Hidden,
+    Auto,
+    Always,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScrollbarAxis {
+    pub visibility: ScrollbarVisibility,
+    pub thickness: u16,
+}
+
+impl Default for ScrollbarAxis {
+    fn default() -> Self {
+        Self {
+            visibility: ScrollbarVisibility::Hidden,
+            thickness: 1,
+        }
+    }
+}
+
+/// Presentation and gutter options for a scroll region.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Scrollbars {
+    pub horizontal: ScrollbarAxis,
+    pub vertical: ScrollbarAxis,
+    pub stable_gutter: bool,
+    pub track: Style,
+    pub thumb: Style,
+    pub corner: Style,
+}
+
+impl Default for Scrollbars {
+    fn default() -> Self {
+        Self {
+            horizontal: ScrollbarAxis::default(),
+            vertical: ScrollbarAxis::default(),
+            stable_gutter: false,
+            track: Style {
+                foreground: Color::Indexed(8),
+                ..Style::default()
+            },
+            thumb: Style {
+                foreground: Color::Cyan,
+                ..Style::default()
+            },
+            corner: Style::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ScrollbarLayout {
+    pub(crate) track: Rect,
+    pub(crate) thumb: Rect,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ScrollLayout {
+    pub(crate) viewport: Rect,
+    pub(crate) state: ScrollState,
+    pub(crate) horizontal: Option<ScrollbarLayout>,
+    pub(crate) vertical: Option<ScrollbarLayout>,
+    pub(crate) corner: Option<Rect>,
+}
+
+impl ScrollLayout {
+    pub(crate) fn new(bounds: Rect, size: Size, x: u16, y: u16, bars: Scrollbars) -> Self {
+        use ScrollbarVisibility::{Always, Auto, Hidden};
+
+        // Keep a content cell available even when a viewport is narrower than its scrollbar.
+        let columns = bars.vertical.thickness.min(bounds.width.saturating_sub(1));
+        let rows = bars
+            .horizontal
+            .thickness
+            .min(bounds.height.saturating_sub(1));
+        let mut horizontal = rows > 0 && bars.horizontal.visibility == Always;
+        let mut vertical = columns > 0 && bars.vertical.visibility == Always;
+        let (viewport, gutter_x, gutter_y) = loop {
+            let reserve_x = vertical || bars.stable_gutter && bars.vertical.visibility != Hidden;
+            let reserve_y =
+                horizontal || bars.stable_gutter && bars.horizontal.visibility != Hidden;
+            let gutter_x = if reserve_x { columns } else { 0 };
+            let gutter_y = if reserve_y { rows } else { 0 };
+            let viewport = Rect {
+                width: bounds.width - gutter_x,
+                height: bounds.height - gutter_y,
+                ..bounds
+            };
+            let next_horizontal = horizontal
+                || rows > 0 && bars.horizontal.visibility == Auto && size.columns > viewport.width;
+            let next_vertical = vertical
+                || columns > 0 && bars.vertical.visibility == Auto && size.rows > viewport.height;
+            if (horizontal, vertical) == (next_horizontal, next_vertical) {
+                break (viewport, gutter_x, gutter_y);
+            }
+            (horizontal, vertical) = (next_horizontal, next_vertical);
+        };
+        let state = ScrollState::new(viewport, size, x, y);
+        Self {
+            viewport,
+            state,
+            horizontal: horizontal.then(|| {
+                let track = Rect::new(viewport.x, viewport.bottom(), viewport.width, gutter_y);
+                let (start, length) = thumb(viewport.width, state.x, state.max_x);
+                ScrollbarLayout {
+                    track,
+                    thumb: Rect {
+                        x: track.x + i32::from(start),
+                        width: length,
+                        ..track
+                    },
+                }
+            }),
+            vertical: vertical.then(|| {
+                let track = Rect::new(viewport.right(), viewport.y, gutter_x, viewport.height);
+                let (start, length) = thumb(viewport.height, state.y, state.max_y);
+                ScrollbarLayout {
+                    track,
+                    thumb: Rect {
+                        y: track.y + i32::from(start),
+                        height: length,
+                        ..track
+                    },
+                }
+            }),
+            corner: (horizontal && vertical)
+                .then(|| Rect::new(viewport.right(), viewport.bottom(), gutter_x, gutter_y)),
+        }
+    }
+}
+
+fn thumb(length: u16, offset: u16, limit: u16) -> (u16, u16) {
+    if limit == 0 {
+        return (0, length);
+    }
+    let length = u64::from(length);
+    let limit = u64::from(limit);
+    let thumb_length = (length * length / (length + limit)).max(1);
+    let start = (u64::from(offset) * (length - thumb_length) + limit / 2) / limit;
+    (start as u16, thumb_length as u16)
+}
+
 impl ScrollState {
-    pub(crate) fn new(bounds: Rect, size: Size, x: u16, y: u16) -> Self {
+    fn new(bounds: Rect, size: Size, x: u16, y: u16) -> Self {
         let max_x = size.columns.saturating_sub(bounds.width);
         let max_y = size.rows.saturating_sub(bounds.height);
         Self {
@@ -114,6 +261,15 @@ impl Session {
         target: Key,
         input: &InteractionInput,
     ) -> Result<bool, Error> {
+        if let InteractionInput::Pointer {
+            column,
+            row,
+            pointer: PointerKind::Down(PointerButton::Left),
+            ..
+        } = input
+        {
+            return self.scrollbar_press(target, (*column).into(), (*row).into());
+        }
         let Some(input) = ScrollInput::from_event(input) else {
             return Ok(false);
         };
@@ -135,6 +291,42 @@ impl Session {
         Ok(true)
     }
 
+    fn scrollbar_press(&mut self, key: Key, column: i32, row: i32) -> Result<bool, Error> {
+        if !self
+            .component(key)
+            .is_some_and(|component| component.kind == crate::ComponentKind::Scroll)
+        {
+            return Ok(false);
+        }
+        let Some(layout) = self.refresh_frame()?.scroll_layout(key) else {
+            return Ok(false);
+        };
+        let state = layout.state;
+        let offset = if let Some(bar) = layout
+            .horizontal
+            .filter(|bar| bar.track.contains(column, row))
+        {
+            state.offset(
+                page_direction(column, bar.thumb.x, bar.thumb.right()) * i32::from(state.columns),
+                0,
+            )
+        } else if let Some(bar) = layout
+            .vertical
+            .filter(|bar| bar.track.contains(column, row))
+        {
+            state.offset(
+                0,
+                page_direction(row, bar.thumb.y, bar.thumb.bottom()) * i32::from(state.rows),
+            )
+        } else {
+            return Ok(false);
+        };
+        if self.store_scroll_offset(key, offset.0, offset.1) {
+            self.invalidate(Invalidation::Layout);
+        }
+        Ok(true)
+    }
+
     pub(crate) fn reveal_arranged_component(&mut self, key: Key) -> Result<bool, Error> {
         let mut changed = false;
         for owner in self.scroll_ancestors(key, false) {
@@ -142,15 +334,13 @@ impl Session {
             let Some(target) = frame.arranged_bounds(key) else {
                 break;
             };
-            let Some(viewport) = frame.arranged_bounds(owner) else {
+            let Some(layout) = frame.scroll_layout(owner) else {
                 continue;
             };
-            let Some(state) = frame.scroll_state(owner) else {
-                continue;
-            };
+            let viewport = layout.viewport;
             let dx = reveal_delta(viewport.x, viewport.right(), target.x, target.right());
             let dy = reveal_delta(viewport.y, viewport.bottom(), target.y, target.bottom());
-            let (x, y) = state.offset(dx, dy);
+            let (x, y) = layout.state.offset(dx, dy);
             if self.store_scroll_offset(owner, x, y) {
                 changed = true;
                 self.invalidate(Invalidation::Layout);
@@ -164,8 +354,8 @@ impl Session {
         let (Some(root), Some(frame)) = (&mut self.root, &self.frame) else {
             return;
         };
-        for &(key, state) in frame.scroll_regions() {
-            store_offset(root, key, state.x, state.y);
+        for &(key, layout) in frame.scroll_regions() {
+            store_offset(root, key, layout.state.x, layout.state.y);
         }
     }
 
@@ -207,5 +397,13 @@ fn reveal_delta(start: i32, end: i32, low: i32, high: i32) -> i32 {
         low - start
     } else {
         (high - end).max(0)
+    }
+}
+
+fn page_direction(position: i32, from: i32, to: i32) -> i32 {
+    if position < from {
+        -1
+    } else {
+        i32::from(position >= to)
     }
 }

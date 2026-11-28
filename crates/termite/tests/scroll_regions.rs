@@ -49,3 +49,41 @@ fn programmatic_reveal_adjusts_nested_regions_from_inner_to_outer() {
     assert_eq!(session.draw().unwrap().cell(0, 2).unwrap().symbol, "T");
     assert!(!session.reveal_component(12).unwrap());
 }
+
+#[test]
+fn automatic_scrollbars_share_gutters_without_consuming_the_last_content_cell() {
+    use termite::{ScrollbarAxis, ScrollbarVisibility, Scrollbars};
+
+    let auto = ScrollbarAxis {
+        visibility: ScrollbarVisibility::Auto,
+        thickness: 2,
+    };
+    let mut session = Session::headless(Size::new(8, 6), Theme::default()).unwrap();
+    session
+        .submit(Node::scroll_with_scrollbars(
+            1,
+            Size::new(8, 8),
+            0,
+            0,
+            Node::label(2, "Content"),
+            Scrollbars {
+                horizontal: auto,
+                vertical: auto,
+                ..Scrollbars::default()
+            },
+        ))
+        .unwrap();
+    let state = session.scroll_state(1).unwrap();
+    assert_eq!(
+        (state.columns, state.rows, state.max_x, state.max_y),
+        (6, 4, 2, 4)
+    );
+
+    session
+        .inject(termite::Input::Resize(Size::new(1, 1)))
+        .unwrap();
+    session.poll(std::time::Duration::ZERO).unwrap();
+    let state = session.scroll_state(1).unwrap();
+    assert_eq!((state.columns, state.rows), (1, 1));
+    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "C");
+}

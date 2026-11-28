@@ -44,7 +44,7 @@ pub struct Frame {
     cells: Arc<Vec<Cell>>,
     geometry: Arc<Vec<Geometry>>,
     clipped_bounds: Arc<HashMap<Key, Rect>>,
-    scroll_regions: Arc<Vec<(Key, crate::ScrollState)>>,
+    scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
 }
 
@@ -98,11 +98,15 @@ impl Frame {
         })
     }
 
-    pub(crate) fn scroll_regions(&self) -> &[(Key, crate::ScrollState)] {
+    pub(crate) fn scroll_regions(&self) -> &[(Key, crate::scroll::ScrollLayout)] {
         &self.scroll_regions
     }
 
     pub(crate) fn scroll_state(&self, key: Key) -> Option<crate::ScrollState> {
+        self.scroll_layout(key).map(|layout| layout.state)
+    }
+
+    pub(crate) fn scroll_layout(&self, key: Key) -> Option<crate::scroll::ScrollLayout> {
         self.scroll_regions
             .iter()
             .find_map(|(owner, state)| (*owner == key).then_some(*state))
@@ -426,6 +430,11 @@ impl<'view> Painter<'_, 'view> {
                 property.style(previous, self.details.timeline.value(*id, self.details.now));
         }
         node.visit_children(|child| self.repaint_node(child, positions));
+        if let Kind::Scroll { scrollbars, .. } = &node.kind
+            && let Some(layout) = self.frame.scroll_layout(node.key)
+        {
+            self.paint_scrollbars(layout, *scrollbars, position.clip);
+        }
         self.animated_style = previous;
         self.path.pop();
     }
@@ -504,19 +513,22 @@ impl<'view> Painter<'_, 'view> {
                 size,
                 x,
                 y,
+                scrollbars,
             } => {
-                let state = crate::ScrollState::new(bounds, *size, *x, *y);
-                Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, state));
+                let layout = crate::scroll::ScrollLayout::new(bounds, *size, *x, *y, *scrollbars);
+                Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
+                let viewport = layout.viewport;
                 self.paint(
                     content,
                     Rect::new(
-                        bounds.x - i32::from(state.x),
-                        bounds.y - i32::from(state.y),
-                        size.columns.max(bounds.width),
-                        size.rows.max(bounds.height),
+                        viewport.x - i32::from(layout.state.x),
+                        viewport.y - i32::from(layout.state.y),
+                        size.columns.max(viewport.width),
+                        size.rows.max(viewport.height),
                     ),
-                    clip,
+                    clip.intersection(viewport),
                 );
+                self.paint_scrollbars(layout, *scrollbars, clip);
             }
             Kind::Animated {
                 id,
@@ -550,6 +562,35 @@ impl<'view> Painter<'_, 'view> {
 
     fn color_for(&self, style: Style) -> Style {
         self.styles.quantize(self.animated_style.apply(style))
+    }
+
+    fn paint_scrollbars(
+        &mut self,
+        layout: crate::scroll::ScrollLayout,
+        bars: crate::Scrollbars,
+        clip: Rect,
+    ) {
+        if clip.empty() {
+            return;
+        }
+        for scrollbar in [layout.horizontal, layout.vertical].into_iter().flatten() {
+            self.paint_scroll_fill(scrollbar.track.intersection(clip), "░", bars.track);
+            self.paint_scroll_fill(scrollbar.thumb.intersection(clip), "█", bars.thumb);
+        }
+        if let Some(corner) = layout.corner {
+            self.paint_scroll_fill(corner.intersection(clip), " ", bars.corner);
+        }
+    }
+
+    fn paint_scroll_fill(&mut self, area: Rect, glyph: &str, style: Style) {
+        if area.empty() {
+            return;
+        }
+        let line = glyph.repeat(usize::from(area.width));
+        let style = self.color_for(style);
+        for y in area.y..area.bottom() {
+            self.frame.write_text(area.x, y, area, &line, style);
+        }
     }
 
     fn paint_rich(&mut self, key: Key, bounds: Rect, clip: Rect, text: &crate::RichText) {

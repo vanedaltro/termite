@@ -652,6 +652,8 @@ enum SceneLayout {
         x: u16,
         #[serde(default)]
         y: u16,
+        #[serde(default)]
+        scrollbars: SceneScrollbars,
         content: Box<SceneNode>,
     },
     Canvas {
@@ -694,6 +696,43 @@ impl SceneEditorOptions {
 enum SceneTrack {
     Cells(u16),
     Fraction(u16),
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneScrollbars {
+    horizontal: crate::ScrollbarAxis,
+    vertical: crate::ScrollbarAxis,
+    stable_gutter: bool,
+    track: Option<SceneStyle>,
+    thumb: Option<SceneStyle>,
+    corner: Option<SceneStyle>,
+}
+
+impl SceneScrollbars {
+    fn build(self) -> Result<crate::Scrollbars, DocumentError> {
+        let defaults = crate::Scrollbars::default();
+        Ok(crate::Scrollbars {
+            horizontal: self.horizontal,
+            vertical: self.vertical,
+            stable_gutter: self.stable_gutter,
+            track: self
+                .track
+                .map(SceneStyle::build)
+                .transpose()?
+                .unwrap_or(defaults.track),
+            thumb: self
+                .thumb
+                .map(SceneStyle::build)
+                .transpose()?
+                .unwrap_or(defaults.thumb),
+            corner: self
+                .corner
+                .map(SceneStyle::build)
+                .transpose()?
+                .unwrap_or(defaults.corner),
+        })
+    }
 }
 
 impl From<SceneTrack> for Track {
@@ -1069,8 +1108,16 @@ impl SceneLayout {
                 rows,
                 x,
                 y,
+                scrollbars,
                 content,
-            } => Node::scroll(key, Size::new(columns, rows), x, y, content.build()?),
+            } => Node::scroll_with_scrollbars(
+                key,
+                Size::new(columns, rows),
+                x,
+                y,
+                content.build()?,
+                scrollbars.build()?,
+            ),
             Self::Canvas { commands } => {
                 let commands = commands
                     .into_iter()

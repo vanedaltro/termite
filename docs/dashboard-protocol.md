@@ -81,6 +81,10 @@ ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its c
 
 Offsets clamp after an arranged viewport grows or content shrinks. The clamped position is retained on later resizes. Public frame geometry continues to report visible entries, including clipped edges.
 
+ABI 1.12 advertises `TERMITE_CAP_SCROLLBARS`. A `scroll` node can include a `scrollbars` object. It accepts `horizontal` and `vertical` settings with `visibility` of `hidden`, `auto`, or `always` and a `thickness` in cells. The default hides both scrollbars. `stable_gutter: true` reserves space for an enabled axis even when its automatic bar is hidden. Right and bottom gutters reduce the reported content viewport, and occupied cells are clipped to that viewport. A small viewport always retains at least one content cell per axis.
+
+The optional `track`, `thumb`, and `corner` values use the same style format as nodes. Thumbs show the visible fraction and move with the offset. Pressing a track outside its thumb scrolls by one viewport. Native Rust uses `Node::scroll_with_scrollbars` with `Scrollbars`.
+
 Styles contain `foreground`, `background`, and `bold`. Color codes match the C header. Stylesheet declarations support `color`, `background`, and `bold`, with type, universal, ID, class, focus and disabled selectors, and child and descendant combinators. Color values include `default`, `white`, `cyan`, `#RRGGBB`, and `var(--token)`. Missing tokens let the next valid declaration apply. `initial` restores the theme property. Indexed mode maps RGB to the xterm color cube.
 
 The [shared fixture](../tests/fixtures/dashboard.ndjson) contains a complete dashboard replay that uses this protocol. Run it with the [staged consumer check](../tests/verify-consumers.sh).

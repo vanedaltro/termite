@@ -82,7 +82,7 @@ pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{Cancellation, RuntimeEvent, TaskId, WorkResult};
-pub use scroll::ScrollState;
+pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
 use stylesheet::Styles;
