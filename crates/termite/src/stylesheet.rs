@@ -73,6 +73,7 @@ pub(crate) struct Styles {
     pub(crate) uses_overflow: bool,
     pub(crate) uses_position: bool,
     pub(crate) uses_flow_edges: bool,
+    uses_grid_layout: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
@@ -260,6 +261,15 @@ enum Property {
     Split,
     Width,
     Height,
+    Layout,
+    GridColumnCount,
+    GridRowCount,
+    GridColumnGap,
+    GridRowGap,
+    GridColumns,
+    GridRows,
+    ColumnSpan,
+    RowSpan,
     Shadow,
     PaddingTop,
     PaddingRight,
@@ -362,6 +372,15 @@ impl Property {
                     | Self::Split
                     | Self::Width
                     | Self::Height
+                    | Self::Layout
+                    | Self::GridColumnCount
+                    | Self::GridRowCount
+                    | Self::GridColumnGap
+                    | Self::GridRowGap
+                    | Self::GridColumns
+                    | Self::GridRows
+                    | Self::ColumnSpan
+                    | Self::RowSpan
                     | Self::TextWrap
                     | Self::TextOverflow
                     | Self::ScrollbarHorizontalSize
@@ -737,6 +756,8 @@ enum Value {
     Layers(Vec<String>),
     Absolute(bool),
     Edge(Edge),
+    GridLayout,
+    GridTracks(Vec<GridTrack>),
     Shadow(i16, i16, Option<String>, Box<Value>),
     Opacity(u8),
     Cells(u16),
@@ -751,7 +772,7 @@ enum Value {
 }
 
 #[derive(Clone, Copy)]
-struct OffsetAmount {
+pub(crate) struct OffsetAmount {
     value: f64,
     unit: OffsetUnit,
 }
@@ -785,7 +806,7 @@ impl OffsetAmount {
         value.is_finite().then_some(Self { value, unit })
     }
 
-    fn cells(self, axis: u16, bounds: crate::Rect, viewport: crate::Size) -> i32 {
+    fn scaled(self, axis: u16, bounds: crate::Rect, viewport: crate::Size) -> f64 {
         let scale = match self.unit {
             OffsetUnit::Cells => 1.0,
             OffsetUnit::Percent => f64::from(axis) / 100.0,
@@ -794,9 +815,56 @@ impl OffsetAmount {
             OffsetUnit::ViewportWidth => f64::from(viewport.columns) / 100.0,
             OffsetUnit::ViewportHeight => f64::from(viewport.rows) / 100.0,
         };
-        let limit = f64::from(u16::MAX);
-        (self.value * scale).round_ties_even().clamp(-limit, limit) as i32
+        self.value * scale
     }
+
+    fn cells(self, axis: u16, bounds: crate::Rect, viewport: crate::Size) -> i32 {
+        let limit = f64::from(u16::MAX);
+        self.scaled(axis, bounds, viewport)
+            .round_ties_even()
+            .clamp(-limit, limit) as i32
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum GridTrack {
+    Auto,
+    Fraction(f64),
+    Length(OffsetAmount),
+}
+
+impl GridTrack {
+    fn parse(text: &str) -> Option<Self> {
+        if text == "auto" {
+            return Some(Self::Auto);
+        }
+        let length = OffsetAmount::parse(text)?;
+        if !(0.0..=f64::from(u16::MAX)).contains(&length.value) {
+            return None;
+        }
+        if text.ends_with("fr") {
+            Some(Self::Fraction(length.value))
+        } else {
+            Some(Self::Length(length))
+        }
+    }
+
+    pub(crate) fn resolve(self, axis: u16, bounds: crate::Rect, viewport: crate::Size) -> f64 {
+        match self {
+            Self::Length(length) => length.scaled(axis, bounds, viewport),
+            _ => 0.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct GridStyle<'a> {
+    pub(crate) columns: u16,
+    pub(crate) rows: u16,
+    pub(crate) column_gap: u16,
+    pub(crate) row_gap: u16,
+    pub(crate) column_tracks: &'a [GridTrack],
+    pub(crate) row_tracks: &'a [GridTrack],
 }
 
 #[derive(Clone, Copy)]
@@ -832,6 +900,13 @@ struct Declaration {
 
 type Priority = (bool, (usize, usize, usize), usize, usize);
 type Winners<'a> = [Option<(Priority, &'a Value)>; Property::COUNT];
+
+fn rule_cells(values: &Winners<'_>, property: Property) -> u16 {
+    match values[property as usize] {
+        Some((_, Value::Cells(cells))) => *cells,
+        _ => 0,
+    }
+}
 
 const MAX_EXPANDED_BYTES: usize = 8 * 1024 * 1024;
 
@@ -905,6 +980,10 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| matches!(declaration.property, Property::Dock | Property::Split));
+        self.uses_grid_layout = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::Layout);
         self.uses_shadows = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1105,7 +1184,7 @@ impl Styles {
         }
     }
 
-    pub(crate) fn edge_dimensions(
+    pub(crate) fn box_dimensions(
         &self,
         path: &[&Node],
         context: SelectorContext<'_>,
@@ -1121,6 +1200,43 @@ impl Styles {
             Some((_, Value::Offset(length))) => Some(length.cells(axis, parent, viewport) as u16),
             _ => None,
         })
+    }
+
+    pub(crate) fn grid(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Option<GridStyle<'_>> {
+        if !self.uses_grid_layout {
+            return None;
+        }
+        let values = self.winners(path, context);
+        if !matches!(
+            values[Property::Layout as usize],
+            Some((_, Value::GridLayout))
+        ) {
+            return None;
+        }
+        let tracks = |property: Property| match values[property as usize] {
+            Some((_, Value::GridTracks(tracks))) => tracks.as_slice(),
+            _ => &[],
+        };
+        Some(GridStyle {
+            columns: rule_cells(&values, Property::GridColumnCount).max(1),
+            rows: rule_cells(&values, Property::GridRowCount),
+            column_gap: rule_cells(&values, Property::GridColumnGap),
+            row_gap: rule_cells(&values, Property::GridRowGap),
+            column_tracks: tracks(Property::GridColumns),
+            row_tracks: tracks(Property::GridRows),
+        })
+    }
+
+    pub(crate) fn grid_span(&self, path: &[&Node], context: SelectorContext<'_>) -> [u16; 2] {
+        let values = self.winners(path, context);
+        [
+            rule_cells(&values, Property::ColumnSpan).max(1),
+            rule_cells(&values, Property::RowSpan).max(1),
+        ]
     }
 
     pub(crate) fn layer_order(
@@ -2141,6 +2257,33 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         value,
         important,
     };
+    if matches!(property, "grid-size" | "grid-gutter") {
+        let sizes = if value == "initial" {
+            [Value::Initial, Value::Initial]
+        } else {
+            let mut fields = value.split_ascii_whitespace();
+            let first = fields.next()?.parse().ok()?;
+            let default = if property == "grid-size" { 0 } else { first };
+            let second = fields
+                .next()
+                .map_or(Some(default), |field| field.parse().ok())?;
+            if fields.next().is_some() {
+                return None;
+            }
+            [Value::Cells(first), Value::Cells(second)]
+        };
+        let axes = if property == "grid-size" {
+            [Property::GridColumnCount, Property::GridRowCount]
+        } else {
+            [Property::GridRowGap, Property::GridColumnGap]
+        };
+        return Some(
+            axes.into_iter()
+                .zip(sizes)
+                .map(|(axis, size)| declaration(axis, size))
+                .collect(),
+        );
+    }
     if property == "overflow" {
         let axes = if value == "initial" {
             [Value::Initial, Value::Initial]
@@ -2267,6 +2410,15 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "split" => Property::Split,
         "width" => Property::Width,
         "height" => Property::Height,
+        "layout" => Property::Layout,
+        "grid-size-columns" => Property::GridColumnCount,
+        "grid-size-rows" => Property::GridRowCount,
+        "grid-gutter-horizontal" => Property::GridColumnGap,
+        "grid-gutter-vertical" => Property::GridRowGap,
+        "grid-columns" => Property::GridColumns,
+        "grid-rows" => Property::GridRows,
+        "column-span" => Property::ColumnSpan,
+        "row-span" => Property::RowSpan,
         "shadow" => Property::Shadow,
         "padding-top" => Property::PaddingTop,
         "padding-right" => Property::PaddingRight,
@@ -2336,6 +2488,24 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
             Property::Display => Value::Visible(keyword(value, "block", "none")?),
             Property::Position => Value::Absolute(keyword(value, "absolute", "relative")?),
+            Property::Layout if value == "grid" => Value::GridLayout,
+            Property::Layout => return None,
+            Property::GridColumns | Property::GridRows => {
+                let tracks = value
+                    .split_ascii_whitespace()
+                    .map(GridTrack::parse)
+                    .collect::<Option<Vec<_>>>()?;
+                if tracks.is_empty() {
+                    return None;
+                }
+                Value::GridTracks(tracks)
+            }
+            Property::GridColumnCount
+            | Property::GridRowCount
+            | Property::GridColumnGap
+            | Property::GridRowGap
+            | Property::ColumnSpan
+            | Property::RowSpan => Value::Cells(value.parse().ok()?),
             Property::Dock | Property::Split => match value {
                 "top" => Value::Edge(Edge::Top),
                 "right" => Value::Edge(Edge::Right),

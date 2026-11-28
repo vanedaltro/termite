@@ -66,6 +66,11 @@ pub(crate) struct Tracks {
     entries: Vec<(u16, u16)>,
 }
 
+pub(crate) enum GridLength {
+    Fixed(f64),
+    Fraction { weight: f64, minimum: u16 },
+}
+
 impl Tracks {
     pub(crate) fn new(tracks: &[Track], length: u16, gap: u16) -> Self {
         let gaps = tracks.len().saturating_sub(1);
@@ -129,6 +134,117 @@ impl Tracks {
         let (left, _) = self.entries[start];
         let (right, width) = self.entries[start + count - 1];
         (i32::from(left), right.saturating_add(width) - left)
+    }
+
+    pub(crate) fn stylesheet(lengths: &[GridLength], available: Option<u16>, gap: u16) -> Self {
+        let gutters = f64::from(gap) * lengths.len().saturating_sub(1) as f64;
+        let mut fixed = 0.0;
+        let mut total_weight = 0.0;
+        let mut minimum_unit: f64 = 0.0;
+        for length in lengths {
+            match *length {
+                GridLength::Fixed(cells) => fixed += cells,
+                GridLength::Fraction { weight, minimum } if weight > 0.0 => {
+                    total_weight += weight;
+                    minimum_unit = minimum_unit.max(f64::from(minimum) / weight);
+                }
+                GridLength::Fraction { .. } => {}
+            }
+        }
+        let unit = match available {
+            Some(available) if total_weight > 0.0 => {
+                (f64::from(available) - gutters - fixed).max(0.0) / total_weight
+            }
+            Some(_) => 0.0,
+            None => minimum_unit,
+        };
+        let mut offset = 0.0;
+        let entries = lengths
+            .iter()
+            .map(|length| {
+                let cells = match *length {
+                    GridLength::Fixed(cells) => cells,
+                    GridLength::Fraction { weight, .. } if weight > 0.0 => weight * unit,
+                    GridLength::Fraction { .. } => 0.0,
+                };
+                let start = (offset + 1e-9_f64).floor() as u16;
+                offset += cells;
+                let end = (offset + 1e-9_f64).floor() as u16;
+                offset += f64::from(gap);
+                (start, end.saturating_sub(start))
+            })
+            .collect();
+        Self { entries }
+    }
+
+    pub(crate) fn extent(&self) -> u16 {
+        self.entries
+            .last()
+            .map_or(0, |&(offset, length)| offset.saturating_add(length))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct GridSlot {
+    pub(crate) column: u16,
+    pub(crate) row: u16,
+    pub(crate) columns: u16,
+    pub(crate) rows: u16,
+}
+
+pub(crate) struct GridCursor {
+    column: u16,
+    row: u16,
+    columns: u16,
+    rows: u16,
+    active_spans: Vec<GridSlot>,
+}
+
+impl GridCursor {
+    pub(crate) fn new(columns: u16, rows: u16) -> Self {
+        Self {
+            column: 0,
+            row: 0,
+            columns,
+            rows: if rows == 0 { u16::MAX } else { rows },
+            active_spans: Vec::new(),
+        }
+    }
+
+    pub(crate) fn place(&mut self, [columns, rows]: [u16; 2]) -> Option<GridSlot> {
+        while self.row < self.rows {
+            if self.column == self.columns {
+                self.column = 0;
+                self.row += 1;
+                self.active_spans
+                    .retain(|slot| slot.row + slot.rows > self.row);
+                continue;
+            }
+            let columns = columns.min(self.columns - self.column);
+            let end = self.column + columns;
+            if let Some(blocked) = self
+                .active_spans
+                .iter()
+                .filter(|slot| slot.column < end && slot.column + slot.columns > self.column)
+                .map(|slot| slot.column + slot.columns)
+                .max()
+            {
+                self.column = blocked;
+                continue;
+            }
+            let slot = GridSlot {
+                column: self.column,
+                row: self.row,
+                columns,
+                rows: rows.min(self.rows - self.row),
+            };
+            self.column = end;
+            if slot.rows > 1 {
+                self.active_spans.push(slot);
+            }
+            return Some(slot);
+        }
+        None
     }
 }
 

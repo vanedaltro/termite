@@ -16,7 +16,8 @@
   - [x] Measure collection controls, tab headers and document content for horizontal overflow, and reflow after tree or log updates. [Shared widget overflow replay](../../../tests/fixtures/stylesheet-widget-overflow.ndjson)
   - [x] Verify typed grid spans, weighted tracks, gaps, and dock reservations on resize through every consumer API. [Shared grid and docking replay](../../../tests/fixtures/grid-and-docking.ndjson)
   - [x] Place stylesheet splits and docks in rows and columns, keeping them fixed during automatic scrolling. [Shared edge placement replay](../../../tests/fixtures/stylesheet-flow-edges.ndjson)
-  - [ ] Resolve stylesheet grid placement, implicit rows and track dimensions. Verify shared-edge arrangement across named layers and within stylesheet grids.
+  - [x] Place stylesheet grids with spans, implicit rows, repeating tracks, and measured sizes. Verify grids in nested flow and with fixed edges around a scrolling viewport. [Shared stylesheet grid replay](../../../tests/fixtures/stylesheet-grid.ndjson)
+  - [ ] Verify independent stylesheet grid and edge arrangement across named layers and reconcile remaining child sizing constraints.
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
   - [x] Support thumb dragging and separate hover and active track and thumb styles. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
 - [ ] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md).

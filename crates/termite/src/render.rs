@@ -12,12 +12,12 @@ use crate::{
     TextTarget, Theme,
     decoration::{EdgeInsets, KeylineGrid, extent},
     editor::EditorLayout,
-    layout::{Tracks, take_dock},
+    layout::{GridCursor, GridLength, GridSlot, Tracks, take_dock},
     markdown::MarkdownViewport,
     motion::Timeline,
     stylesheet::{
-        CaptionStyle, FlowEdge, Hatch, Keyline, LineEdge, PaintColor, PaintStyle, ScrollbarPaint,
-        SelectorContext, Shadow, Styles, SurfaceStyle,
+        CaptionStyle, FlowEdge, GridStyle, GridTrack, Hatch, Keyline, LineEdge, PaintColor,
+        PaintStyle, ScrollbarPaint, SelectorContext, Shadow, Styles, SurfaceStyle,
     },
     view::Kind,
     widget::WrappedEditor,
@@ -966,6 +966,58 @@ struct Painter<'frame, 'view> {
 
 type LayeredChild<'a> = (usize, &'a Node, Rect);
 
+struct StylesheetGrid<'a> {
+    style: GridStyle<'a>,
+    children: &'a [Node],
+    slots: Vec<(&'a Node, GridSlot)>,
+    rows: u16,
+}
+
+impl StylesheetGrid<'_> {
+    fn column_track(&self, column: u16) -> GridTrack {
+        repeating_track(self.style.column_tracks, column, GridTrack::Fraction(1.0))
+    }
+
+    fn row_track(&self, row: u16, auto_height: bool) -> GridTrack {
+        let default = if auto_height {
+            GridTrack::Auto
+        } else {
+            GridTrack::Fraction(1.0)
+        };
+        repeating_track(self.style.row_tracks, row, default)
+    }
+}
+
+fn repeating_track(tracks: &[GridTrack], index: u16, default: GridTrack) -> GridTrack {
+    if tracks.is_empty() {
+        default
+    } else {
+        tracks[usize::from(index) % tracks.len()]
+    }
+}
+
+fn needs_grid_measurement(track: GridTrack, available: Option<u16>) -> bool {
+    matches!(track, GridTrack::Auto)
+        || available.is_none() && matches!(track, GridTrack::Fraction(weight) if weight > 0.0)
+}
+
+fn measured_grid_length(
+    track: GridTrack,
+    measured: u16,
+    axis: u16,
+    parent: Rect,
+    viewport: Size,
+) -> GridLength {
+    match track {
+        GridTrack::Auto => GridLength::Fixed(f64::from(measured)),
+        GridTrack::Fraction(weight) => GridLength::Fraction {
+            weight,
+            minimum: measured,
+        },
+        GridTrack::Length(_) => GridLength::Fixed(track.resolve(axis, parent, viewport)),
+    }
+}
+
 #[derive(Clone, Copy)]
 struct ContentPaint {
     inherited: bool,
@@ -1392,12 +1444,9 @@ impl<'view> Painter<'_, 'view> {
     fn edge_size(&mut self, node: &'view Node, edge: Edge, parent: Rect) -> (Size, EdgeInsets) {
         let margin = self.node_margin(node);
         self.path.push(node);
-        let [width, height] = self.styles.edge_dimensions(
-            &self.path,
-            self.details.selectors,
-            parent,
-            self.frame.size,
-        );
+        let [width, height] =
+            self.styles
+                .box_dimensions(&self.path, self.details.selectors, parent, self.frame.size);
         self.path.pop();
         let available = margin.content_width(parent.width);
         let width = width.unwrap_or_else(|| match edge {
@@ -1505,6 +1554,11 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn desired_flow_rows(&mut self, node: &'view Node, width: u16) -> u16 {
+        if let Some(grid) = self.stylesheet_grid(node) {
+            let bounds = Rect::new(0, 0, width, self.frame.size.rows);
+            let columns = self.grid_columns(&grid, bounds, Some(width));
+            return self.grid_rows(&grid, bounds, &columns, None).extent();
+        }
         let styled_rows = match &node.kind {
             Kind::Row(children) if self.flow_uses_styles() => {
                 let slots = self.row_slots(children, width);
@@ -1574,6 +1628,12 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn intrinsic_content_columns(&mut self, node: &'view Node) -> u16 {
+        if let Some(grid) = self.stylesheet_grid(node) {
+            let size = self.frame.size;
+            return self
+                .grid_columns(&grid, Rect::new(0, 0, size.columns, size.rows), None)
+                .extent();
+        }
         match &node.kind {
             Kind::Label(text) | Kind::Button { text, .. } => text_columns(text),
             Kind::RichText(text) => span_columns(&text.spans),
@@ -1652,6 +1712,57 @@ impl<'view> Painter<'_, 'view> {
         if !horizontal && !vertical {
             return false;
         }
+        if let Some(grid) = self.stylesheet_grid(node) {
+            let (x, y) = node.flow_scroll;
+            let mut size = Size::new(0, 0);
+            let (layout, columns, rows) = loop {
+                let layout = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
+                let viewport = layout.viewport;
+                let columns = self.grid_columns(&grid, viewport, Some(viewport.width));
+                let rows = if vertical {
+                    let natural = self.grid_rows(&grid, viewport, &columns, None);
+                    if grid.style.row_tracks.is_empty() || natural.extent() >= viewport.height {
+                        natural
+                    } else {
+                        self.grid_rows(&grid, viewport, &columns, Some(viewport.height))
+                    }
+                } else {
+                    self.grid_rows(&grid, viewport, &columns, Some(viewport.height))
+                };
+                size = Size::new(
+                    if horizontal {
+                        size.columns.max(columns.extent())
+                    } else {
+                        0
+                    },
+                    if vertical {
+                        size.rows.max(rows.extent())
+                    } else {
+                        0
+                    },
+                );
+                let fitted = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
+                if fitted.viewport == viewport {
+                    break (fitted, columns, rows);
+                }
+            };
+            let viewport = layout.viewport;
+            Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
+            if !viewport.empty() {
+                let mut origin = viewport;
+                origin.x -= i32::from(layout.state.x);
+                origin.y -= i32::from(layout.state.y);
+                self.paint_stylesheet_grid(
+                    grid,
+                    (&columns, &rows),
+                    origin,
+                    clip.intersection(viewport),
+                    fixed_origin.unwrap_or(origin),
+                );
+            }
+            self.paint_scrollbars(node.key, layout, &colors, clip);
+            return true;
+        }
         let columns = if horizontal {
             self.intrinsic_content_columns(node)
         } else {
@@ -1692,6 +1803,14 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect, absolute_bounds: Rect) {
+        if let Some(grid) = self.stylesheet_grid(node) {
+            let columns = self.grid_columns(&grid, bounds, Some(bounds.width));
+            let height = (!grid.style.row_tracks.is_empty() || !self.grid_has_intrinsic_height())
+                .then_some(bounds.height);
+            let rows = self.grid_rows(&grid, bounds, &columns, height);
+            self.paint_stylesheet_grid(grid, (&columns, &rows), bounds, clip, absolute_bounds);
+            return;
+        }
         let mut ordered = Vec::new();
         match &node.kind {
             Kind::Row(children) if self.flow_uses_styles() => {
@@ -1886,6 +2005,161 @@ impl<'view> Painter<'_, 'view> {
                 }
             }
             _ => self.paint_leaf(node, bounds, clip),
+        }
+        ordered.sort_by_key(|&(rank, _, _)| rank);
+        for (_, child, bounds) in ordered {
+            self.paint_box(child, bounds, clip);
+        }
+    }
+
+    fn grid_has_intrinsic_height(&self) -> bool {
+        let Some((_, ancestors)) = self.path.split_last() else {
+            return false;
+        };
+        ancestors
+            .last()
+            .is_some_and(|parent| matches!(parent.kind, Kind::Column(_)))
+            && self
+                .styles
+                .grid(ancestors, self.details.selectors)
+                .is_none()
+            && self
+                .styles
+                .flow_edge(&self.path, self.details.selectors)
+                .is_none()
+    }
+
+    fn stylesheet_grid(&mut self, node: &'view Node) -> Option<StylesheetGrid<'view>> {
+        let (Kind::Row(children) | Kind::Column(children)) = &node.kind else {
+            return None;
+        };
+        let style = self.styles.grid(&self.path, self.details.selectors)?;
+        let mut cursor = GridCursor::new(style.columns, style.rows);
+        let mut slots = Vec::new();
+        for child in children {
+            if !self.node_displayed(child)
+                || self.node_absolute(child)
+                || self.node_flow_edge(child).is_some()
+            {
+                continue;
+            }
+            self.path.push(child);
+            let span = self.styles.grid_span(&self.path, self.details.selectors);
+            self.path.pop();
+            let Some(slot) = cursor.place(span) else {
+                break;
+            };
+            slots.push((child, slot));
+        }
+        let rows = if style.rows == 0 {
+            slots.last().map_or(0, |(_, slot)| slot.row + 1)
+        } else {
+            style.rows
+        };
+        Some(StylesheetGrid {
+            style,
+            children,
+            slots,
+            rows,
+        })
+    }
+
+    fn grid_columns(
+        &mut self,
+        grid: &StylesheetGrid<'view>,
+        bounds: Rect,
+        available: Option<u16>,
+    ) -> Tracks {
+        let mut minima = vec![0; usize::from(grid.style.columns)];
+        for &(child, slot) in &grid.slots {
+            let track = grid.column_track(slot.column);
+            if slot.columns == 1 && needs_grid_measurement(track, available) {
+                let minimum = &mut minima[usize::from(slot.column)];
+                *minimum = (*minimum).max(self.intrinsic_columns(child));
+            }
+        }
+        let lengths: Vec<_> = (0..grid.style.columns)
+            .zip(minima)
+            .map(|(column, minimum)| {
+                measured_grid_length(
+                    grid.column_track(column),
+                    minimum,
+                    bounds.width,
+                    bounds,
+                    self.frame.size,
+                )
+            })
+            .collect();
+        Tracks::stylesheet(&lengths, available, grid.style.column_gap)
+    }
+
+    fn grid_rows(
+        &mut self,
+        grid: &StylesheetGrid<'view>,
+        bounds: Rect,
+        columns: &Tracks,
+        available: Option<u16>,
+    ) -> Tracks {
+        let auto_height = available.is_none();
+        let mut minima = vec![0; usize::from(grid.rows)];
+        for &(child, slot) in &grid.slots {
+            let track = grid.row_track(slot.row, auto_height);
+            if slot.rows.min(grid.rows - slot.row) == 1 && needs_grid_measurement(track, available)
+            {
+                let (_, width) = columns.span(slot.column, slot.columns);
+                let minimum = &mut minima[usize::from(slot.row)];
+                *minimum = (*minimum).max(self.desired_rows(child, width));
+            }
+        }
+        let lengths: Vec<_> = (0..grid.rows)
+            .zip(minima)
+            .map(|(row, minimum)| {
+                measured_grid_length(
+                    grid.row_track(row, auto_height),
+                    minimum,
+                    bounds.height,
+                    bounds,
+                    self.frame.size,
+                )
+            })
+            .collect();
+        Tracks::stylesheet(&lengths, available, grid.style.row_gap)
+    }
+
+    fn paint_stylesheet_grid(
+        &mut self,
+        grid: StylesheetGrid<'view>,
+        (columns, rows): (&Tracks, &Tracks),
+        bounds: Rect,
+        clip: Rect,
+        absolute_bounds: Rect,
+    ) {
+        let mut ordered = Vec::new();
+        let mut slots = grid.slots.into_iter().peekable();
+        for child in grid.children {
+            let slot = if let Some((_, slot)) = slots.next_if(|(placed, _)| placed.key == child.key)
+            {
+                let (x, width) = columns.span(slot.column, slot.columns);
+                let (y, height) = rows.span(slot.row, slot.rows.min(grid.rows - slot.row));
+                let cell = Rect::new(bounds.x + x, bounds.y + y, width, height);
+                let mut content = self.node_margin(child).content_bounds(cell);
+                self.path.push(child);
+                let [width, height] = self.styles.box_dimensions(
+                    &self.path,
+                    self.details.selectors,
+                    cell,
+                    self.frame.size,
+                );
+                self.path.pop();
+                content.width = width.map_or(content.width, |value| value.min(content.width));
+                content.height = height.map_or(content.height, |value| value.min(content.height));
+                content
+            } else if self.node_displayed(child) && self.node_absolute(child) {
+                self.absolute_flow_box(child, absolute_bounds)
+            } else {
+                continue;
+            };
+            self.paint_child(child, slot, clip, &mut ordered);
         }
         ordered.sort_by_key(|&(rank, _, _)| rank);
         for (_, child, bounds) in ordered {

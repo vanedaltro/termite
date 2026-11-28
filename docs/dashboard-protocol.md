@@ -69,6 +69,8 @@ Children of stylesheet rows and columns can use `split` or `dock` with `top`, `r
 
 For these edge children, `width` and `height` accept cells, percentages, and viewport-relative lengths. The edge thickness defaults to the child's measured extent. A split fills its strip across the other axis, and a dock can specify its size along both axes.
 
+Set `layout: grid` on a row or column to place its flow children in authored order. `grid-size` takes a column count and an optional row count. Omitting the row count lets placement determine it. `grid-columns` and `grid-rows` take repeating lists of cell lengths, fractional weights, percentages, viewport lengths, or `auto` tracks. `grid-gutter` takes a row gap and an optional column gap. With one value it sets both. Set `column-span` or `row-span` on children to occupy multiple tracks. Their margins and explicit dimensions apply within the grid cell. Edge children reserve space before grid placement, and overflow moves the grid while keeping those edges fixed. Use `layout: initial` to restore the container's authored flow.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.
