@@ -71,7 +71,7 @@ jobs:
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
           cargo build --locked -p termite-tui --features browser --examples
           NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_browser.cjs target/debug/examples/browser target/debug/examples/dashboard_replay
-      - name: Verify staged replays and terminal lifecycle
+      - name: Verify installed consumer replays and terminal lifecycle
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
-        run: tests/verify-consumers.sh
+        run: tests/verify-consumers.sh --installed

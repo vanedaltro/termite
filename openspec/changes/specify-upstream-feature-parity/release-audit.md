@@ -46,10 +46,10 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Live stylesheet and diagnostics | Staged authoring replay and source diagnostics checks | Index rejected reload, retained style and successful update separately |
 | Authoring and integration helpers | Staged authoring replay across all six APIs | Index public construction helpers and document host-specific macro and tooling equivalents |
 | Feature and API coverage | Six-language staged counter, dashboard, workspace, gallery and authoring suites | Link every named widget and style property to applicable assertions and public APIs |
-| Compatibility and installed artifacts | Staged consumer images and transport ABI probe | Verify independent clean installation paths and an older compatible consumer requesting an unsupported capability |
+| Compatibility and installed artifacts | [Source-archive conformance](#isolated-consumer-installation) and the transport ABI probe | Verify the final candidate on both hosted targets and rerun the legacy clients against its artifacts |
 | Upstream integrations and assets | Inventory notes and Milestone 5 profile documentation | Publish a case-level mapping for each host-specific interface or branded equivalent |
 
-The existing [staged runner](../../../tests/verify-consumers.sh) copies binding sources and compiled libraries into an isolated directory and runs shared replays. The Rust examples are built in the workspace before staging. Release evidence must include independent consumers that build or install using the documented distribution inputs.
+The [consumer runner](../../../tests/verify-consumers.sh) can test a working tree or extract a committed source archive and build independent consumers. CI runs the archive mode. Release evidence must come from the final candidate and declared host profiles.
 
 Profile evidence starts from the [Milestone 5 checkpoints](../archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md). Ubuntu 24.04 and macOS 15 are the proposed hosted release profiles. Chromium on Ubuntu and the Rust `thumbv7em-none-eabihf` target have dedicated checks. Platforms and transports outside those profiles need their own passing evidence before inclusion in the support matrix.
 
@@ -91,6 +91,17 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
 ## Isolated consumer installation
+
+The full consumer suite passed from the source archive of `25e013d` on
+macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. All six
+consumers passed 2,192 expected replies each across 57 shared fixtures,
+as well as the separate foundation counter, dashboard contract, ABI probes,
+and live terminal checks. Rust built as an independent Cargo project. C,
+C++, and Go linked against the install prefix, Python imported from an
+isolated virtual environment, and Lua loaded its module and authoring
+helper from the prefix. The runner removed Cargo's build directory before
+executing the clients. These results cover the source-archive installation
+path. Final hosted runs are pending.
 
 All six counter clients passed the exact action and styled-frame checks on macOS arm64 using a source archive of `71f14fd`. The shared library was built from the extracted archive with Cargo offline and locked. The archive, installation prefix and consumer working directory were separate. This verifies the paths below for the example. The release still needs to exercise the complete conformance suite using its declared distribution artifacts on both hosted targets.
 
