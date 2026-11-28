@@ -1,18 +1,22 @@
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+    time::Duration,
+};
 
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Cell, Color, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle, TextTarget,
-    Theme,
+    Cell, Color, Edge, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle,
+    TextTarget, Theme,
     decoration::{EdgeInsets, KeylineGrid, extent},
     editor::EditorLayout,
     layout::{Tracks, take_dock},
     markdown::MarkdownViewport,
     motion::Timeline,
     stylesheet::{
-        CaptionStyle, Hatch, Keyline, LineEdge, PaintColor, PaintStyle, ScrollbarPaint,
+        CaptionStyle, FlowEdge, Hatch, Keyline, LineEdge, PaintColor, PaintStyle, ScrollbarPaint,
         SelectorContext, Shadow, Styles, SurfaceStyle,
     },
     view::Kind,
@@ -27,6 +31,7 @@ pub struct Frame {
     bounds_by_key: Arc<HashMap<Key, Rect>>,
     content_bounds: Arc<HashMap<Key, Rect>>,
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
+    fixed_flow_children: Arc<HashSet<Key>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
@@ -271,6 +276,10 @@ impl Frame {
         self.scroll_regions
             .iter()
             .find_map(|(owner, state)| (*owner == key).then_some(*state))
+    }
+
+    pub(crate) fn is_fixed_flow_child(&self, key: Key) -> bool {
+        self.fixed_flow_children.contains(&key)
     }
 
     /// Find the topmost component whose visible area contains the cell.
@@ -857,6 +866,7 @@ pub(crate) fn draw_at(
         bounds_by_key: Arc::default(),
         content_bounds: Arc::default(),
         scroll_regions: Arc::default(),
+        fixed_flow_children: Arc::default(),
         text_targets: Arc::default(),
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
@@ -908,6 +918,7 @@ pub(crate) fn repaint(
         bounds_by_key: Arc::clone(&previous.bounds_by_key),
         content_bounds: Arc::clone(&previous.content_bounds),
         scroll_regions: Arc::clone(&previous.scroll_regions),
+        fixed_flow_children: Arc::clone(&previous.fixed_flow_children),
         text_targets: Arc::default(),
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
@@ -1030,10 +1041,27 @@ impl<'view> Painter<'_, 'view> {
         if self.visible && content != bounds {
             Arc::make_mut(&mut self.frame.content_bounds).insert(node.key, content);
         }
-        if !self.paint_flow_scroller(node, content, content.intersection(clip))
-            && (!content.empty() || matches!(node.kind, Kind::Scroll { .. }))
+        let content_clip = content.intersection(clip);
+        let mut flow = content;
+        let mut edges = Vec::new();
+        if self.styles.uses_flow_edges
+            && let Kind::Row(children) | Kind::Column(children) = &node.kind
         {
-            self.paint_kind(node, content, content.intersection(clip));
+            (flow, edges) = self.flow_edges(children, content);
+        }
+        let flow_clip = flow.intersection(content_clip);
+        let fixed_origin = (!edges.is_empty()).then_some(content);
+        if !self.paint_flow_scroller(node, flow, flow_clip, fixed_origin)
+            && (!flow.empty() || matches!(node.kind, Kind::Scroll { .. }))
+        {
+            self.paint_kind(node, flow, flow_clip, content);
+        }
+        if let Some(order) = self.layer_order.filter(|order| order.len() > 1) {
+            edges.sort_by_cached_key(|(child, _)| self.child_layer(child, order));
+        }
+        for (child, slot) in edges {
+            Arc::make_mut(&mut self.frame.fixed_flow_children).insert(child.key);
+            self.paint_box(child, slot, content_clip);
         }
         if let Some(surface) = surface {
             self.end_surface(node, surface, bounds, clip, content.intersection(clip));
@@ -1305,6 +1333,90 @@ impl<'view> Painter<'_, 'view> {
         absolute
     }
 
+    fn node_flow_edge(&mut self, node: &'view Node) -> Option<FlowEdge> {
+        if !self.styles.uses_flow_edges {
+            return None;
+        }
+        self.path.push(node);
+        let edge = self.styles.flow_edge(&self.path, self.details.selectors);
+        self.path.pop();
+        edge
+    }
+
+    fn flow_edges(
+        &mut self,
+        children: &'view [Node],
+        bounds: Rect,
+    ) -> (Rect, Vec<(&'view Node, Rect)>) {
+        let mut remaining = bounds;
+        let mut splits = Vec::new();
+        let mut docks = Vec::new();
+        for child in children {
+            if !self.node_displayed(child) {
+                continue;
+            }
+            match self.node_flow_edge(child) {
+                Some(FlowEdge::Split(edge)) => {
+                    let (size, margin) = self.edge_size(child, edge, bounds);
+                    let length = edge_length(edge, size);
+                    let slot = take_dock(&mut remaining, edge, length);
+                    splits.push((child, margin.content_bounds(slot)));
+                }
+                Some(FlowEdge::Dock(edge)) => docks.push((child, edge)),
+                None => {}
+            }
+        }
+        let mut reserved = EdgeInsets::default();
+        for (child, edge) in docks {
+            let (size, margin) = self.edge_size(child, edge, remaining);
+            let mut area = remaining;
+            let slot = take_dock(&mut area, edge, edge_length(edge, size));
+            let slot = Rect {
+                width: slot.width.min(size.columns),
+                height: slot.height.min(size.rows),
+                ..slot
+            };
+            let length = i32::from(edge_length(edge, Size::new(slot.width, slot.height)));
+            let side = match edge {
+                Edge::Top => &mut reserved.top,
+                Edge::Right => &mut reserved.right,
+                Edge::Bottom => &mut reserved.bottom,
+                Edge::Left => &mut reserved.left,
+            };
+            *side = (*side).max(length);
+            splits.push((child, margin.content_bounds(slot)));
+        }
+        (reserved.content_bounds(remaining), splits)
+    }
+
+    fn edge_size(&mut self, node: &'view Node, edge: Edge, parent: Rect) -> (Size, EdgeInsets) {
+        let margin = self.node_margin(node);
+        self.path.push(node);
+        let [width, height] = self.styles.edge_dimensions(
+            &self.path,
+            self.details.selectors,
+            parent,
+            self.frame.size,
+        );
+        self.path.pop();
+        let available = margin.content_width(parent.width);
+        let width = width.unwrap_or_else(|| match edge {
+            Edge::Top | Edge::Bottom => available,
+            Edge::Left | Edge::Right => self.intrinsic_box_columns(node),
+        });
+        let height = height.unwrap_or_else(|| match edge {
+            Edge::Top | Edge::Bottom => self.desired_box_rows(node, width),
+            Edge::Left | Edge::Right => extent(i32::from(parent.height) - margin.vertical()),
+        });
+        (
+            Size::new(
+                extent(i32::from(width) + margin.left + margin.right),
+                extent(i32::from(height) + margin.vertical()),
+            ),
+            margin,
+        )
+    }
+
     fn absolute_flow_box(&mut self, node: &'view Node, parent: Rect) -> Rect {
         let mut bounds = self.node_margin(node).content_bounds(parent);
         bounds.height = self.desired_box_rows(node, bounds.width).min(bounds.height);
@@ -1312,7 +1424,10 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn flow_uses_styles(&self) -> bool {
-        self.styles.uses_margins || self.styles.uses_display || self.styles.uses_position
+        self.styles.uses_margins
+            || self.styles.uses_display
+            || self.styles.uses_position
+            || self.styles.uses_flow_edges
     }
 
     fn row_slots(
@@ -1322,7 +1437,10 @@ impl<'view> Painter<'_, 'view> {
     ) -> Vec<(&'view Node, i32, u16, EdgeInsets)> {
         let mut slots = Vec::new();
         for child in children {
-            if self.node_displayed(child) && !self.node_absolute(child) {
+            if self.node_displayed(child)
+                && !self.node_absolute(child)
+                && self.node_flow_edge(child).is_none()
+            {
                 slots.push((child, self.node_margin(child)));
             }
         }
@@ -1373,6 +1491,20 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn desired_content_rows(&mut self, node: &'view Node, width: u16) -> u16 {
+        if self.styles.uses_flow_edges
+            && let Kind::Row(children) | Kind::Column(children) = &node.kind
+        {
+            // Measure the flow after reserving vertical edge strips and narrowing it for side strips.
+            let bounds = Rect::new(0, 0, width, self.frame.size.rows);
+            let (flow, _) = self.flow_edges(children, bounds);
+            return self
+                .desired_flow_rows(node, flow.width)
+                .saturating_add(bounds.height - flow.height);
+        }
+        self.desired_flow_rows(node, width)
+    }
+
+    fn desired_flow_rows(&mut self, node: &'view Node, width: u16) -> u16 {
         let styled_rows = match &node.kind {
             Kind::Row(children) if self.flow_uses_styles() => {
                 let slots = self.row_slots(children, width);
@@ -1393,7 +1525,10 @@ impl<'view> Painter<'_, 'view> {
                 let mut height = 0i32;
                 let mut previous = None;
                 for child in children {
-                    if !self.node_displayed(child) || self.node_absolute(child) {
+                    if !self.node_displayed(child)
+                        || self.node_absolute(child)
+                        || self.node_flow_edge(child).is_some()
+                    {
                         continue;
                     }
                     let margin = self.node_margin(child);
@@ -1449,7 +1584,10 @@ impl<'view> Painter<'_, 'view> {
                 let mut space = 0i32;
                 let mut previous = None;
                 for child in children {
-                    if self.node_displayed(child) && !self.node_absolute(child) {
+                    if self.node_displayed(child)
+                        && !self.node_absolute(child)
+                        && self.node_flow_edge(child).is_none()
+                    {
                         let margin = self.node_margin(child);
                         space = space.saturating_add(
                             previous.map_or(margin.left, |right: i32| right.max(margin.left)),
@@ -1467,7 +1605,11 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Column(children) => children
                 .iter()
-                .map(|child| self.intrinsic_columns(child))
+                .filter_map(|child| {
+                    self.node_flow_edge(child)
+                        .is_none()
+                        .then(|| self.intrinsic_columns(child))
+                })
                 .max()
                 .unwrap_or(0),
             Kind::Buffer(buffer) => buffer.size().columns,
@@ -1491,7 +1633,13 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
-    fn paint_flow_scroller(&mut self, node: &'view Node, bounds: Rect, clip: Rect) -> bool {
+    fn paint_flow_scroller(
+        &mut self,
+        node: &'view Node,
+        bounds: Rect,
+        clip: Rect,
+        fixed_origin: Option<Rect>,
+    ) -> bool {
         if !self.styles.uses_overflow || !matches!(node.kind, Kind::Column(_) | Kind::Row(_)) {
             return false;
         }
@@ -1517,7 +1665,7 @@ impl<'view> Painter<'_, 'view> {
             if !vertical || layout.viewport.empty() {
                 break layout;
             }
-            let rows = self.desired_content_rows(node, width);
+            let rows = self.desired_flow_rows(node, width);
             if rows <= size.rows {
                 break layout;
             }
@@ -1526,22 +1674,24 @@ impl<'view> Painter<'_, 'view> {
         Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
         let viewport = layout.viewport;
         if !viewport.empty() {
+            let virtual_bounds = Rect::new(
+                viewport.x - i32::from(layout.state.x),
+                viewport.y - i32::from(layout.state.y),
+                columns.max(viewport.width),
+                size.rows.max(viewport.height),
+            );
             self.paint_kind(
                 node,
-                Rect::new(
-                    viewport.x - i32::from(layout.state.x),
-                    viewport.y - i32::from(layout.state.y),
-                    columns.max(viewport.width),
-                    size.rows.max(viewport.height),
-                ),
+                virtual_bounds,
                 clip.intersection(viewport),
+                fixed_origin.unwrap_or(virtual_bounds),
             );
         }
         self.paint_scrollbars(node.key, layout, &colors, clip);
         true
     }
 
-    fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect) {
+    fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect, absolute_bounds: Rect) {
         let mut ordered = Vec::new();
         match &node.kind {
             Kind::Row(children) if self.flow_uses_styles() => {
@@ -1565,7 +1715,7 @@ impl<'view> Painter<'_, 'view> {
                         };
                         self.paint_child(child, vertical.content_bounds(slot), clip, &mut ordered);
                     } else if self.node_displayed(child) && self.node_absolute(child) {
-                        let slot = self.absolute_flow_box(child, bounds);
+                        let slot = self.absolute_flow_box(child, absolute_bounds);
                         self.paint_child(child, slot, clip, &mut ordered);
                     }
                 }
@@ -1584,11 +1734,11 @@ impl<'view> Painter<'_, 'view> {
                 let mut y = bounds.y;
                 let mut previous = None;
                 for child in children {
-                    if !self.node_displayed(child) {
+                    if !self.node_displayed(child) || self.node_flow_edge(child).is_some() {
                         continue;
                     }
                     if self.node_absolute(child) {
-                        let slot = self.absolute_flow_box(child, bounds);
+                        let slot = self.absolute_flow_box(child, absolute_bounds);
                         self.paint_child(child, slot, clip, &mut ordered);
                         continue;
                     }
@@ -2061,6 +2211,13 @@ impl<'view> Painter<'_, 'view> {
         }
         .display(bounds.width, self.details.title, self.details.hints);
         self.paint_rich(key, bounds, clip, &keys);
+    }
+}
+
+fn edge_length(edge: Edge, size: Size) -> u16 {
+    match edge {
+        Edge::Top | Edge::Bottom => size.rows,
+        Edge::Left | Edge::Right => size.columns,
     }
 }
 

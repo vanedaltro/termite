@@ -9,7 +9,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Color, ComponentKind, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
+    Color, ComponentKind, Edge, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
     TextAlign, TextFlow, TextOverflow, TextStyle, ThemeAppearance,
     component::Components,
     decoration::{EdgeInsets, KeylineWeight, LineKind},
@@ -72,6 +72,7 @@ pub(crate) struct Styles {
     pub(crate) uses_shadows: bool,
     pub(crate) uses_overflow: bool,
     pub(crate) uses_position: bool,
+    pub(crate) uses_flow_edges: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
@@ -255,6 +256,10 @@ enum Property {
     Layer,
     Layers,
     Position,
+    Dock,
+    Split,
+    Width,
+    Height,
     Shadow,
     PaddingTop,
     PaddingRight,
@@ -353,6 +358,10 @@ impl Property {
                     | Self::Layer
                     | Self::Layers
                     | Self::Position
+                    | Self::Dock
+                    | Self::Split
+                    | Self::Width
+                    | Self::Height
                     | Self::TextWrap
                     | Self::TextOverflow
                     | Self::ScrollbarHorizontalSize
@@ -727,6 +736,7 @@ enum Value {
     Layer(String),
     Layers(Vec<String>),
     Absolute(bool),
+    Edge(Edge),
     Shadow(i16, i16, Option<String>, Box<Value>),
     Opacity(u8),
     Cells(u16),
@@ -787,6 +797,12 @@ impl OffsetAmount {
         let limit = f64::from(u16::MAX);
         (self.value * scale).round_ties_even().clamp(-limit, limit) as i32
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum FlowEdge {
+    Dock(Edge),
+    Split(Edge),
 }
 
 #[derive(Default)]
@@ -885,6 +901,10 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property == Property::Position);
+        self.uses_flow_edges = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| matches!(declaration.property, Property::Dock | Property::Split));
         self.uses_shadows = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1059,6 +1079,48 @@ impl Styles {
                 self.winners(path, context)[Property::Position as usize],
                 Some((_, Value::Absolute(true)))
             )
+    }
+
+    pub(crate) fn flow_edge(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Option<FlowEdge> {
+        if !self.uses_flow_edges {
+            return None;
+        }
+        let values = self.winners(path, context);
+        if matches!(
+            values[Property::Position as usize],
+            Some((_, Value::Absolute(true)))
+        ) {
+            return None;
+        }
+        if let Some((_, Value::Edge(edge))) = values[Property::Split as usize] {
+            Some(FlowEdge::Split(*edge))
+        } else if let Some((_, Value::Edge(edge))) = values[Property::Dock as usize] {
+            Some(FlowEdge::Dock(*edge))
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn edge_dimensions(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        parent: crate::Rect,
+        viewport: crate::Size,
+    ) -> [Option<u16>; 2] {
+        let values = self.winners(path, context);
+        [
+            (Property::Width, parent.width),
+            (Property::Height, parent.height),
+        ]
+        .map(|(property, axis)| match values[property as usize] {
+            Some((_, Value::Offset(length))) => Some(length.cells(axis, parent, viewport) as u16),
+            _ => None,
+        })
     }
 
     pub(crate) fn layer_order(
@@ -2201,6 +2263,10 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "layer" => Property::Layer,
         "layers" => Property::Layers,
         "position" => Property::Position,
+        "dock" => Property::Dock,
+        "split" => Property::Split,
+        "width" => Property::Width,
+        "height" => Property::Height,
         "shadow" => Property::Shadow,
         "padding-top" => Property::PaddingTop,
         "padding-right" => Property::PaddingRight,
@@ -2270,6 +2336,25 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
             Property::Display => Value::Visible(keyword(value, "block", "none")?),
             Property::Position => Value::Absolute(keyword(value, "absolute", "relative")?),
+            Property::Dock | Property::Split => match value {
+                "top" => Value::Edge(Edge::Top),
+                "right" => Value::Edge(Edge::Right),
+                "bottom" => Value::Edge(Edge::Bottom),
+                "left" => Value::Edge(Edge::Left),
+                "none" => Value::Initial,
+                _ => return None,
+            },
+            Property::Width | Property::Height => {
+                if value == "auto" {
+                    Value::Initial
+                } else {
+                    let length = OffsetAmount::parse(value)?;
+                    if length.value < 0.0 || value.ends_with("fr") {
+                        return None;
+                    }
+                    Value::Offset(length)
+                }
+            }
             Property::Shadow => parse_shadow(value)?,
             Property::Layer => {
                 let (name, rest) = take_layer_name(value)?;

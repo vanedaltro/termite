@@ -645,6 +645,7 @@ impl Session {
                     (self.dirty, &self.frame)
                     && !self.styles.uses_visibility
                     && !self.styles.uses_shadows
+                    && !self.styles.uses_flow_edges
                 {
                     render::repaint(
                         previous,

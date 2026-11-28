@@ -650,6 +650,16 @@ impl Session {
             let Some(layout) = frame.scroll_layout(owner) else {
                 continue;
             };
+            if self.styles.uses_flow_edges
+                && self
+                    .components
+                    .ancestors_including(Some(key))
+                    .take_while(|component| component.id.key != owner)
+                    .last()
+                    .is_some_and(|child| frame.is_fixed_flow_child(child.id.key))
+            {
+                continue;
+            }
             let viewport = layout.viewport;
             let dx = reveal_delta(viewport.x, viewport.right(), target.x, target.right());
             let dy = reveal_delta(viewport.y, viewport.bottom(), target.y, target.bottom());

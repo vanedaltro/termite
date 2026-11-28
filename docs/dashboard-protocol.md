@@ -65,6 +65,10 @@ On a `scroll` node, `overflow` accepts one mode for both axes or two modes in ho
 
 A `row` or `column` also becomes a scroll region when a matching stylesheet declares overflow. Its allocated box stays the viewport, and vertical extent comes from child measurements. Horizontal extent uses the natural widths of text, fixed drawables, choice labels, expanded tree rows, table columns, calendars, Markdown, logs, and pane headers. Rows keep equal-width child allocation. Expanding a tree or changing log history recomputes the extent and clamps the offset. Editors and charts use their allocated widths. A flexing column can use a grid or an explicit scroll node when it needs a fixed viewport. Stylesheet-driven regions use the same `scroll_state`, `scroll_to`, focus reveal, and scrollbar interactions as explicit scroll nodes.
 
+Children of stylesheet rows and columns can use `split` or `dock` with `top`, `right`, `bottom`, or `left`. Splits take strips in child order. Docks use the remaining rectangle and reserve the largest dock on each edge. Ordinary content and automatic scrollbars use the inset viewport. Split and dock children stay fixed when it scrolls. `initial` and `none` clear the corresponding placement. Absolute positioning takes precedence over edge placement.
+
+For these edge children, `width` and `height` accept cells, percentages, and viewport-relative lengths. The edge thickness defaults to the child's measured extent. A split fills its strip across the other axis, and a dock can specify its size along both axes.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.
