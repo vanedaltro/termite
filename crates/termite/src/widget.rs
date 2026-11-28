@@ -6,10 +6,16 @@ use crate::{
     Calendar, CalendarDate, Chart, MarkdownView, Table, TablePosition, calendar::CALENDAR_ROWS,
 };
 
+pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
+    foreground: None,
+    background: Some(crate::Color::Indexed(4)),
+    bold: Some(true),
+};
+
 use crate::{
     Choice, EditEvent, Editor, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol,
     LogView, PointerButton, PointerKind, Rect, RichText, Session, TextSpan, TextStyle, TextTarget,
-    Tree, TreeEntry, ViewError, view::Kind,
+    Tree, TreeEntry, ViewError, editor::EditorLayout, view::Kind,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +43,117 @@ impl EditorWidget {
         self.scroll_x = reveal_axis(column, self.scroll_x, columns);
         self.scroll_y = reveal_axis(row, self.scroll_y, rows);
     }
+
+    pub(crate) fn wrapped_scroll(&self, layout: &EditorLayout, rows: u16) -> u16 {
+        if self.editor.follow_wrapped_caret {
+            reveal_axis(layout.caret_row(self.editor.cursor()), self.scroll_y, rows)
+        } else {
+            self.scroll_y.min(layout.row_count().saturating_sub(rows))
+        }
+    }
+
+    fn wrapped_input(
+        &mut self,
+        input: &InteractionInput,
+        bounds: Rect,
+        viewport: WrappedEditor,
+    ) -> Option<WidgetOutcome> {
+        if matches!(input, InteractionInput::Key { key: KeySymbol::Tab, modifiers, .. } if modifiers.shift)
+        {
+            return None;
+        }
+        let layout = EditorLayout::new(&self.editor, bounds.width);
+        let event = match input {
+            InteractionInput::Pointer {
+                pointer: PointerKind::Wheel { y, .. },
+                ..
+            } => {
+                self.editor.follow_wrapped_caret = false;
+                self.scroll_x = 0;
+                self.scroll_y = viewport
+                    .scroll
+                    .saturating_add_signed(i16::from(*y))
+                    .min(layout.row_count().saturating_sub(viewport.rows));
+                return Some(WidgetOutcome::Scrolled {
+                    x: 0,
+                    y: self.scroll_y,
+                });
+            }
+            InteractionInput::Pointer {
+                column,
+                row,
+                pointer:
+                    PointerKind::Down(PointerButton::Left) | PointerKind::Drag(PointerButton::Left),
+                modifiers,
+            } if bounds.contains(i32::from(*column), i32::from(*row)) => {
+                let visual_row = (i32::from(*row) - bounds.y) as usize;
+                if visual_row >= usize::from(viewport.rows) {
+                    return None;
+                }
+                let column = (i32::from(*column) - bounds.x) as usize;
+                let position = layout
+                    .hit(
+                        &self.editor,
+                        visual_row + usize::from(viewport.scroll),
+                        column,
+                    )
+                    .unwrap_or_else(|| self.editor.value().len());
+                self.editor.move_to(
+                    position,
+                    modifiers.shift
+                        || matches!(
+                            input,
+                            InteractionInput::Pointer {
+                                pointer: PointerKind::Drag(_),
+                                ..
+                            }
+                        ),
+                );
+                EditEvent::Selection
+            }
+            InteractionInput::Key {
+                key:
+                    key @ (KeySymbol::Up
+                    | KeySymbol::Down
+                    | KeySymbol::Home
+                    | KeySymbol::End
+                    | KeySymbol::PageUp
+                    | KeySymbol::PageDown),
+                phase: KeyPhase::Press | KeyPhase::Repeat,
+                modifiers,
+            } if !modifiers.control
+                && !modifiers.super_key
+                && !modifiers.alt
+                && !modifiers.meta
+                && !modifiers.hyper =>
+            {
+                layout.move_cursor(&mut self.editor, key, modifiers.shift, viewport.rows);
+                EditEvent::Selection
+            }
+            _ => self.editor.handle_input(input),
+        };
+        if event == EditEvent::Ignored {
+            return None;
+        }
+        if matches!(
+            event,
+            EditEvent::Selection | EditEvent::Changed | EditEvent::Cut(_)
+        ) {
+            self.editor.follow_wrapped_caret = true;
+            self.scroll_x = 0;
+            self.scroll_y = self.wrapped_scroll(
+                &EditorLayout::new(&self.editor, bounds.width),
+                viewport.rows,
+            );
+        }
+        Some(WidgetOutcome::Edit { event })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct WrappedEditor {
+    pub scroll: u16,
+    pub rows: u16,
 }
 
 fn reveal_axis(caret: u16, offset: u16, extent: u16) -> u16 {
@@ -148,11 +265,7 @@ impl Widget {
     pub(crate) fn display(&self, focused: bool, bounds: Rect) -> RichText {
         match self {
             Self::Editor(widget) => widget.editor.display_for_widget(
-                TextStyle {
-                    background: Some(crate::Color::Indexed(4)),
-                    bold: Some(true),
-                    ..TextStyle::default()
-                },
+                EDITOR_SELECTION,
                 widget.scroll_x,
                 widget.scroll_y,
                 widget.rows,
@@ -202,6 +315,7 @@ impl Widget {
                 match widget.editor.handle_input(input) {
                     EditEvent::Ignored => None,
                     event => {
+                        widget.editor.follow_wrapped_caret = true;
                         widget.reveal_caret(bounds.width, bounds.height);
                         Some(WidgetOutcome::Edit { event })
                     }
@@ -440,6 +554,21 @@ impl Session {
         }
     }
 
+    pub(crate) fn sync_wrapped_editors(&mut self) {
+        let viewports = self
+            .frame
+            .as_ref()
+            .map(|frame| frame.wrapped_editors.clone());
+        if let Some(viewports) = viewports {
+            for (&key, viewport) in viewports.iter() {
+                if let Some(Widget::Editor(editor)) = self.widget_mut(key) {
+                    editor.scroll_x = 0;
+                    editor.scroll_y = viewport.scroll;
+                }
+            }
+        }
+    }
+
     /// Complete a pending directory request on the active screen.
     pub fn finish_directory(
         &mut self,
@@ -590,6 +719,7 @@ impl Session {
             };
             (*viewport, links)
         });
+        let wrapped_editor = frame.wrapped_editors.get(&key).copied();
         if focusable
             && matches!(
                 input,
@@ -610,11 +740,14 @@ impl Session {
         let ticket = self.next_directory_ticket;
         let widget = self.widget_mut(key).expect("widget was checked");
         let before = widget.rows();
-        let outcome = match (&mut *widget, markdown) {
-            (Widget::Markdown(view), Some((viewport, links))) => {
+        let outcome = match (&mut *widget, markdown, wrapped_editor) {
+            (Widget::Markdown(view), Some((viewport, links)), _) => {
                 view.input(input, viewport, &links)
             }
-            (widget, _) => widget.input(input, bounds, ticket),
+            (Widget::Editor(editor), _, Some(viewport)) => {
+                editor.wrapped_input(input, bounds, viewport)
+            }
+            (widget, _, _) => widget.input(input, bounds, ticket),
         };
         let Some(outcome) = outcome else {
             return Ok(false);

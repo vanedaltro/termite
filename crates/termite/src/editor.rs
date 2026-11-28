@@ -86,7 +86,10 @@ pub struct Editor {
     pub mask: Option<char>,
     pub indent: String,
     pub line_numbers: bool,
+    pub soft_wrap: bool,
     pub syntax: Option<EditorSyntax>,
+    pub(crate) follow_wrapped_caret: bool,
+    preferred_column: Option<usize>,
 }
 
 impl Editor {
@@ -108,7 +111,10 @@ impl Editor {
             mask: None,
             indent: "    ".into(),
             line_numbers: false,
+            soft_wrap: false,
             syntax: None,
+            follow_wrapped_caret: true,
+            preferred_column: None,
         }
     }
 
@@ -120,6 +126,8 @@ impl Editor {
         self.state = previous.state.clone();
         self.undo = previous.undo.clone();
         self.redo = previous.redo.clone();
+        self.follow_wrapped_caret = previous.follow_wrapped_caret;
+        self.preferred_column = previous.preferred_column;
     }
 
     pub fn value(&self) -> &str {
@@ -192,6 +200,7 @@ impl Editor {
         }
         if let Some(previous) = self.undo.pop_back() {
             self.redo.push(std::mem::replace(&mut self.state, previous));
+            self.preferred_column = None;
             EditEvent::Changed
         } else {
             EditEvent::Ignored
@@ -205,6 +214,7 @@ impl Editor {
         if let Some(next) = self.redo.pop() {
             let previous = std::mem::replace(&mut self.state, next);
             self.push_undo(previous);
+            self.preferred_column = None;
             EditEvent::Changed
         } else {
             EditEvent::Ignored
@@ -275,6 +285,7 @@ impl Editor {
     fn shortcut(&mut self, key: &KeySymbol, shift: bool) -> EditEvent {
         match key {
             KeySymbol::Character('a' | 'A') => {
+                self.preferred_column = None;
                 self.state.anchor = 0;
                 self.state.cursor = self.state.text.len();
                 EditEvent::Selection
@@ -319,7 +330,8 @@ impl Editor {
         EditEvent::Selection
     }
 
-    fn move_to(&mut self, position: usize, extend: bool) {
+    pub(crate) fn move_to(&mut self, position: usize, extend: bool) {
+        self.preferred_column = None;
         self.state.cursor = position;
         if !extend {
             self.state.anchor = position;
@@ -384,6 +396,29 @@ impl Editor {
         rows: u16,
         focused: bool,
     ) -> RichText {
+        self.display_view(selection_style, scroll_x, scroll_y, rows, focused, None)
+    }
+
+    pub(crate) fn display_wrapped(
+        &self,
+        selection_style: TextStyle,
+        scroll: u16,
+        rows: u16,
+        focused: bool,
+        layout: &EditorLayout,
+    ) -> RichText {
+        self.display_view(selection_style, 0, scroll, rows, focused, Some(layout))
+    }
+
+    fn display_view(
+        &self,
+        selection_style: TextStyle,
+        scroll_x: u16,
+        scroll_y: u16,
+        rows: u16,
+        focused: bool,
+        layout: Option<&EditorLayout>,
+    ) -> RichText {
         let selection = self.selection();
         let highlights = self
             .syntax
@@ -395,8 +430,16 @@ impl Editor {
             spans.push(TextSpan::plain(self.placeholder.clone()));
         } else {
             let mut line = 1;
+            let mut visual_rows = layout
+                .into_iter()
+                .flat_map(|layout| &layout.rows)
+                .peekable();
             for (offset, grapheme) in self.state.text.grapheme_indices(true) {
-                if self.line_numbers
+                if let Some(layout) = layout {
+                    if let Some(row) = visual_rows.next_if(|row| row.start == offset) {
+                        push_editor_row(&mut spans, layout.gutter, row);
+                    }
+                } else if self.line_numbers
                     && (offset == 0 || self.state.text.as_bytes()[offset - 1] == b'\n')
                 {
                     spans.push(TextSpan::plain(format!("{line} │ ")));
@@ -405,10 +448,16 @@ impl Editor {
                 if focused && offset == self.cursor() && grapheme == "\n" {
                     spans.push(TextSpan::plain(" ").styled(selection_style));
                 }
-                let value = match self.mask {
+                let mut value = match self.mask {
                     Some(mask) if grapheme != "\n" => mask.to_string(),
                     _ => grapheme.into(),
                 };
+                if let Some(layout) = layout
+                    && grapheme != "\n"
+                    && termite_render::display_symbol(&value).width() > layout.width
+                {
+                    value = "�".into();
+                }
                 let mut span = TextSpan::plain(value);
                 while highlights
                     .peek()
@@ -426,7 +475,11 @@ impl Editor {
                 }
                 spans.push(span);
             }
-            if self.line_numbers && self.state.text.ends_with('\n') {
+            if let Some(layout) = layout {
+                if let Some(row) = visual_rows.next() {
+                    push_editor_row(&mut spans, layout.gutter, row);
+                }
+            } else if self.line_numbers && self.state.text.ends_with('\n') {
                 spans.push(TextSpan::plain(format!("{line} │ ")));
             }
         }
@@ -441,6 +494,200 @@ impl Editor {
             rows: Some(rows),
             ..RichText::default()
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct EditorLayout {
+    rows: Vec<EditorRow>,
+    gutter: usize,
+    width: usize,
+    end_caret_wrap: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EditorRow {
+    start: usize,
+    end: usize,
+    line_number: Option<usize>,
+    continuation: bool,
+}
+
+impl EditorLayout {
+    pub(crate) fn new(editor: &Editor, columns: u16) -> Self {
+        let text = editor.value();
+        let gutter = if editor.line_numbers && columns >= 5 {
+            ((text.bytes().filter(|&byte| byte == b'\n').count() + 1)
+                .to_string()
+                .len()
+                + 3)
+            .min(usize::from(columns - 1))
+        } else {
+            0
+        };
+        // Leave a cell for the caret at the end of the displayed row.
+        let width = usize::from(columns).saturating_sub(gutter + 1).max(1);
+        let mut layout = Self {
+            rows: Vec::new(),
+            gutter,
+            width,
+            end_caret_wrap: usize::from(columns) == gutter + width,
+        };
+        let mut base = 0;
+        for (number, line) in text.split('\n').enumerate() {
+            layout.wrap_line(editor, line, base, number + 1);
+            base += line.len() + 1;
+        }
+        layout
+    }
+
+    fn wrap_line(&mut self, editor: &Editor, line: &str, base: usize, number: usize) {
+        let width = self.width;
+        let mut start = 0;
+        let mut columns = 0;
+        let mut gap = None;
+        for (offset, grapheme) in line.grapheme_indices(true) {
+            let size = editor.glyph_width(grapheme).min(width);
+            if columns != 0 && columns + size > width {
+                let (end, carried) = gap.unwrap_or((offset, 0));
+                self.push_row(base, start, end, number);
+                start = end;
+                columns = carried;
+                gap = None;
+                if columns != 0 && columns + size > width {
+                    self.push_row(base, start, offset, number);
+                    start = offset;
+                    columns = 0;
+                }
+            }
+            columns += size;
+            if grapheme == " " && columns <= width {
+                gap = Some((offset + grapheme.len(), 0));
+            } else if let Some((_, carried)) = &mut gap {
+                *carried += size;
+            }
+        }
+        self.push_row(base, start, line.len(), number);
+        if self.end_caret_wrap && columns >= width && !line.is_empty() {
+            self.push_row(base, line.len(), line.len(), number);
+        }
+    }
+
+    fn push_row(&mut self, base: usize, start: usize, end: usize, number: usize) {
+        self.rows.push(EditorRow {
+            start: base + start,
+            end: base + end,
+            line_number: (start == 0).then_some(number),
+            continuation: start != 0,
+        });
+    }
+
+    pub(crate) fn row_count(&self) -> u16 {
+        u16::try_from(self.rows.len()).unwrap_or(u16::MAX)
+    }
+
+    pub(crate) fn caret_row(&self, cursor: usize) -> u16 {
+        u16::try_from(self.row_at(cursor)).unwrap_or(u16::MAX)
+    }
+
+    fn row_at(&self, cursor: usize) -> usize {
+        self.rows
+            .partition_point(|row| row.start <= cursor)
+            .saturating_sub(1)
+    }
+
+    pub(crate) fn hit(&self, editor: &Editor, row: usize, column: usize) -> Option<usize> {
+        let index = row;
+        let row = self.rows.get(index)?;
+        let column = column.saturating_sub(self.gutter);
+        let mut cells = 0;
+        for (offset, grapheme) in editor.value()[row.start..row.end].grapheme_indices(true) {
+            cells += editor.glyph_width(grapheme).min(self.width);
+            if cells > column {
+                return Some(row.start + offset);
+            }
+        }
+        Some(
+            if self
+                .rows
+                .get(index + 1)
+                .is_some_and(|next| next.start == row.end)
+                && row.start < row.end
+            {
+                previous_boundary(editor.value(), row.end)
+            } else {
+                row.end
+            },
+        )
+    }
+
+    pub(crate) fn move_cursor(
+        &self,
+        editor: &mut Editor,
+        key: &KeySymbol,
+        extend: bool,
+        page: u16,
+    ) {
+        let index = self.row_at(editor.cursor());
+        let row = self.rows[index];
+        let mut preferred = None;
+        let position = match key {
+            KeySymbol::Home => row.start,
+            KeySymbol::End => row.end,
+            KeySymbol::Up | KeySymbol::Down | KeySymbol::PageUp | KeySymbol::PageDown => {
+                let next = match key {
+                    KeySymbol::PageUp => index.saturating_sub(usize::from(page.max(1))),
+                    KeySymbol::PageDown => {
+                        (index + usize::from(page.max(1))).min(self.rows.len() - 1)
+                    }
+                    KeySymbol::Up => index.saturating_sub(1),
+                    _ => (index + 1).min(self.rows.len() - 1),
+                };
+                let column: usize = editor.preferred_column.unwrap_or_else(|| {
+                    editor.value()[row.start..editor.cursor()]
+                        .graphemes(true)
+                        .map(|glyph| editor.glyph_width(glyph).min(self.width))
+                        .sum()
+                });
+                preferred = Some(column);
+                (next != index)
+                    .then(|| self.hit(editor, next, column + self.gutter))
+                    .flatten()
+                    .unwrap_or(editor.cursor())
+            }
+            _ => editor.cursor(),
+        };
+        editor.move_to(position, extend);
+        editor.preferred_column = preferred;
+    }
+}
+
+impl Editor {
+    fn glyph_width(&self, grapheme: &str) -> usize {
+        self.mask.map_or_else(
+            || termite_render::display_symbol(grapheme).width(),
+            |mask| termite_render::display_symbol(&mask.to_string()).width(),
+        )
+    }
+}
+
+fn push_editor_row(spans: &mut Vec<TextSpan>, gutter: usize, row: &EditorRow) {
+    if row.continuation {
+        spans.push(TextSpan::plain("\n"));
+    }
+    if gutter > 0 {
+        let text = row.line_number.map_or_else(
+            || " ".repeat(gutter),
+            |number| {
+                let digits = gutter - 3;
+                let number = number.to_string();
+                format!(
+                    "{:>digits$} │ ",
+                    &number[number.len().saturating_sub(digits)..]
+                )
+            },
+        );
+        spans.push(TextSpan::plain(text));
     }
 }
 

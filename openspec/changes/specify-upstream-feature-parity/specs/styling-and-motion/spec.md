@@ -154,3 +154,10 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - THEN the heading remains at the top until the user scrolls
 - AND normal scrolling clamps to the reflowed extent
 - AND pointer and keyboard navigation use the same visible link cells
+
+#### Scenario: Soft-wrapped editors use visual row navigation
+- GIVEN a multiline editor enables soft wrapping through its option or the stylesheet
+- WHEN the viewport wraps its document or the user navigates, selects, or edits the document
+- THEN the caret and selection map to grapheme boundaries in the unchanged logical document
+- AND vertical movement and scrolling use the same visual rows used to paint the editor
+- AND a line number is painted once for each logical line

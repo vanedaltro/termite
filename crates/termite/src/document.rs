@@ -719,6 +719,7 @@ struct SceneEditorOptions {
     placeholder: String,
     mask: Option<char>,
     line_numbers: bool,
+    soft_wrap: bool,
     syntax: Option<EditorSyntax>,
     indent: Option<String>,
     suggestions: Vec<String>,
@@ -732,6 +733,7 @@ impl SceneEditorOptions {
         editor.placeholder = self.placeholder;
         editor.mask = self.mask;
         editor.line_numbers = self.line_numbers;
+        editor.soft_wrap = self.soft_wrap;
         editor.syntax = self.syntax;
         if let Some(indent) = self.indent {
             editor.indent = indent;
@@ -1672,7 +1674,7 @@ impl Request {
             }
             Self::PollWidget => json!(session.poll_widget()?),
             Self::WidgetState { key } => {
-                if matches!(session.widget(key), Some(Widget::Markdown(_))) {
+                if matches!(session.widget(key), Some(Widget::Markdown(_) | Widget::Editor(_))) {
                     session.inspect_frame()?;
                 }
                 match session.widget(key) {

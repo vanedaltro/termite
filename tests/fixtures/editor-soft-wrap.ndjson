@@ -1,0 +1,43 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":8,"rows":6}}}
+{"request":{"op":"submit","root":{"kind":"editor","id":"document","key":1,"mode":"document","rows":3,"value":"ab cd efg\n界界xx\nlast","options":{"soft_wrap":true}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"efg"],[4,1,"xx"],[0,2,"last"],[0,3,"        "]],"cell_styles":[[0,1,{"symbol":"界","width":2}],[1,1,{"symbol":"","width":0}],[4,2,{"symbol":" ","bold":true,"background":260}]]}
+{"request":{"op":"widget_state","key":1},"expect":{"scroll":[0,1],"cursor":23}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"up","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":16,"selection":[16,16]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"up","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":9,"selection":[9,9]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"down","phase":"press","modifiers":{"shift":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":16,"selection":[9,16]}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":0,"pointer":{"wheel":{"x":1,"y":-1}}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"scrolled","x":0,"y":0}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ab cd "],[0,1,"efg"]],"cell_styles":[[0,2,{"symbol":"界","background":260}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":2,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":10,"selection":[10,10]}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":3,"row":2,"pointer":{"drag":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":13,"selection":[10,13]}}
+{"request":{"op":"stylesheet","css":"#document { text-wrap: nowrap; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ab cd ef"],[4,1,"xx"],[0,2,"last"]]}
+{"request":{"op":"submit","root":{"kind":"editor","id":"other","key":2,"mode":"document","rows":3,"value":"ABCDEFG界\nend","options":{"line_numbers":true}}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#other { text-wrap: wrap; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"    DEF "],[0,2,"2 │ end "]],"cell_styles":[[4,1,{"symbol":"G","width":1}],[5,1,{"symbol":"界","width":2}],[6,1,{"symbol":"","width":0}]]}
+{"request":{"op":"widget_state","key":2},"expect":{"scroll":[0,1],"cursor":14}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"page_up","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"widget_state","key":2},"expect":{"scroll":[0,0],"cursor":2}}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"!"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"widget_state","key":2},"expect":{"value":"AB!CDEFG界\nend","cursor":3}}

@@ -7,6 +7,7 @@ use crate::{
     Cell, Color, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle, TextTarget,
     Theme,
     decoration::{EdgeInsets, KeylineGrid},
+    editor::EditorLayout,
     layout::{Tracks, take_dock},
     markdown::MarkdownViewport,
     motion::Timeline,
@@ -15,6 +16,7 @@ use crate::{
         SelectorContext, Styles, SurfaceStyle,
     },
     view::Kind,
+    widget::WrappedEditor,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +29,7 @@ pub struct Frame {
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
+    pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
     paint_backdrop: Option<PaintBackdrop>,
     paint_effects: PaintEffects,
 }
@@ -773,6 +776,7 @@ pub(crate) fn draw_at(
         scroll_regions: Arc::default(),
         text_targets: Arc::default(),
         markdown_viewports: Arc::default(),
+        wrapped_editors: Arc::default(),
         paint_backdrop: backdrop.map(|backdrop| PaintBackdrop {
             cells: Arc::clone(&backdrop.cells),
             painted: vec![false; count],
@@ -821,6 +825,7 @@ pub(crate) fn repaint(
         scroll_regions: Arc::clone(&previous.scroll_regions),
         text_targets: Arc::default(),
         markdown_viewports: Arc::default(),
+        wrapped_editors: Arc::default(),
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
     };
@@ -1469,6 +1474,34 @@ impl<'view> Painter<'_, 'view> {
                     None => text.layout(bounds.width, viewport.height),
                 };
                 self.paint_glyphs(node.key, bounds, clip, self.theme.text, glyphs);
+            }
+            Kind::Widget(crate::Widget::Editor(widget))
+                if widget.editor.mode() == crate::EditMode::Document
+                    && self.styles.editor_wrap(
+                        &self.path,
+                        self.details.selectors,
+                        widget.editor.soft_wrap,
+                    ) =>
+            {
+                let layout = EditorLayout::new(&widget.editor, bounds.width);
+                let rows = bounds.height.min(widget.rows);
+                let scroll = widget.wrapped_scroll(&layout, rows);
+                Arc::make_mut(&mut self.frame.wrapped_editors)
+                    .insert(node.key, WrappedEditor { scroll, rows });
+                let text = widget.editor.display_wrapped(
+                    crate::widget::EDITOR_SELECTION,
+                    scroll,
+                    rows,
+                    self.details.selectors.focus == Some(node.key),
+                    &layout,
+                );
+                self.paint_glyphs(
+                    node.key,
+                    bounds,
+                    clip,
+                    self.theme.text,
+                    text.layout(bounds.width, rows),
+                );
             }
             Kind::Widget(widget) => {
                 let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);

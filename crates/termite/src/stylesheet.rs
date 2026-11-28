@@ -828,6 +828,21 @@ impl Styles {
         })
     }
 
+    pub(crate) fn editor_wrap(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        default: bool,
+    ) -> bool {
+        if self.uses_text_flow
+            && let Some((_, Value::WordWrap(value))) =
+                self.winners(path, context)[Property::TextWrap as usize]
+        {
+            return *value;
+        }
+        default
+    }
+
     pub(crate) fn pointer_shape(
         &self,
         mut path: &[&Node],
