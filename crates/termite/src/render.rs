@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::Arc,
     time::Duration,
 };
@@ -35,6 +35,7 @@ pub struct Frame {
     content_bounds: Arc<HashMap<Key, Rect>>,
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
     fixed_flow_children: Arc<HashSet<Key>>,
+    layer_viewports: Arc<HashMap<Key, Rect>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
@@ -283,6 +284,10 @@ impl Frame {
 
     pub(crate) fn is_fixed_flow_child(&self, key: Key) -> bool {
         self.fixed_flow_children.contains(&key)
+    }
+
+    pub(crate) fn layer_viewport(&self, key: Key) -> Option<Rect> {
+        self.layer_viewports.get(&key).copied()
     }
 
     /// Find the topmost component whose visible area contains the cell.
@@ -870,6 +875,7 @@ pub(crate) fn draw_at(
         content_bounds: Arc::default(),
         scroll_regions: Arc::default(),
         fixed_flow_children: Arc::default(),
+        layer_viewports: Arc::default(),
         text_targets: Arc::default(),
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
@@ -922,6 +928,7 @@ pub(crate) fn repaint(
         content_bounds: Arc::clone(&previous.content_bounds),
         scroll_regions: Arc::clone(&previous.scroll_regions),
         fixed_flow_children: Arc::clone(&previous.fixed_flow_children),
+        layer_viewports: Arc::clone(&previous.layer_viewports),
         text_targets: Arc::default(),
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
@@ -970,7 +977,7 @@ struct Painter<'frame, 'view> {
 type LayeredChild<'a> = (usize, &'a Node, Rect);
 
 struct SizedFlow<'a> {
-    children: &'a [Node],
+    children: Vec<&'a Node>,
     slots: Vec<(&'a Node, Rect)>,
     extent: Size,
 }
@@ -997,9 +1004,40 @@ fn trailing_margin(margin: EdgeInsets, horizontal: bool) -> i32 {
 
 struct StylesheetGrid<'a> {
     style: GridStyle<'a>,
-    children: &'a [Node],
+    children: Vec<&'a Node>,
     slots: Vec<(&'a Node, GridSlot)>,
     rows: u16,
+}
+
+enum ArrangedFlow<'a> {
+    Linear(SizedFlow<'a>),
+    Grid {
+        grid: StylesheetGrid<'a>,
+        columns: Tracks,
+        rows: Tracks,
+    },
+}
+
+impl ArrangedFlow<'_> {
+    fn extent(&self) -> Size {
+        match self {
+            Self::Linear(flow) => flow.extent,
+            Self::Grid { columns, rows, .. } => Size::new(columns.extent(), rows.extent()),
+        }
+    }
+
+    fn children(&self) -> &[&Node] {
+        match self {
+            Self::Linear(flow) => &flow.children,
+            Self::Grid { grid, .. } => &grid.children,
+        }
+    }
+}
+
+struct ArrangedLayer<'a> {
+    viewport: Rect,
+    edges: Vec<(&'a Node, Rect)>,
+    flow: ArrangedFlow<'a>,
 }
 
 impl StylesheetGrid<'_> {
@@ -1123,6 +1161,20 @@ impl<'view> Painter<'_, 'view> {
             Arc::make_mut(&mut self.frame.content_bounds).insert(node.key, content);
         }
         let content_clip = content.intersection(clip);
+        if let Some(groups) = self.flow_layers(node) {
+            self.paint_flow_layers(node, &groups, content, content_clip);
+        } else {
+            self.paint_content(node, content, content_clip);
+        }
+        if let Some(surface) = surface {
+            self.end_surface(node, surface, bounds, clip, content_clip);
+        }
+        self.visible = parent_visible;
+        self.layer_order = previous_order;
+        self.path.pop();
+    }
+
+    fn paint_content(&mut self, node: &'view Node, content: Rect, content_clip: Rect) {
         let mut flow = content;
         let mut edges = Vec::new();
         if self.styles.uses_flow_edges
@@ -1144,12 +1196,6 @@ impl<'view> Painter<'_, 'view> {
             Arc::make_mut(&mut self.frame.fixed_flow_children).insert(child.key);
             self.paint_box(child, slot, content_clip);
         }
-        if let Some(surface) = surface {
-            self.end_surface(node, surface, bounds, clip, content.intersection(clip));
-        }
-        self.visible = parent_visible;
-        self.layer_order = previous_order;
-        self.path.pop();
     }
 
     fn repaint_node(&mut self, node: &'view Node, positions: &HashMap<Key, Geometry>) {
@@ -1426,7 +1472,7 @@ impl<'view> Painter<'_, 'view> {
 
     fn flow_edges(
         &mut self,
-        children: &'view [Node],
+        children: impl IntoIterator<Item = &'view Node>,
         bounds: Rect,
     ) -> (Rect, Vec<(&'view Node, Rect)>) {
         let mut remaining = bounds;
@@ -1468,6 +1514,179 @@ impl<'view> Painter<'_, 'view> {
             splits.push((child, margin.content_bounds(slot)));
         }
         (reserved.content_bounds(remaining), splits)
+    }
+
+    fn flow_layers(&mut self, node: &'view Node) -> Option<Vec<Vec<&'view Node>>> {
+        let (children, _) = flow_children(node)?;
+        let order = self
+            .layer_order
+            .or_else(|| self.styles.layer_order(&self.path, self.details.selectors))
+            .filter(|order| order.len() > 1)?;
+        let explicit = self
+            .styles
+            .layout(&self.path, self.details.selectors)
+            .is_some();
+        let mut groups = BTreeMap::<_, Vec<_>>::new();
+        let mut has_edges = false;
+        for child in children {
+            if self.node_displayed(child) {
+                has_edges |= self.node_flow_edge(child).is_some();
+                groups
+                    .entry(self.child_layer(child, order))
+                    .or_default()
+                    .push(child);
+            }
+        }
+        (groups.len() > 1 && (explicit || has_edges)).then(|| groups.into_values().collect())
+    }
+
+    fn arrange_flow_layers(
+        &mut self,
+        node: &'view Node,
+        groups: &[Vec<&'view Node>],
+        bounds: Rect,
+        natural: [bool; 2],
+        fill: bool,
+    ) -> (Vec<ArrangedLayer<'view>>, Size) {
+        let grid_style = self.styles.grid(&self.path, self.details.selectors);
+        let authored_horizontal = matches!(node.kind, Kind::Row(_));
+        let horizontal = self
+            .styled_flow(node)
+            .map_or(authored_horizontal, |(_, row)| row);
+        let mut extent = Size::new(0, 0);
+        let mut layers = Vec::new();
+        for members in groups {
+            let (viewport, edges) = self.flow_edges(members.iter().copied(), bounds);
+            let flow = if let Some(style) = grid_style {
+                let grid = self.grid_members(style, members.iter().copied());
+                let columns = self.grid_columns(
+                    &grid,
+                    viewport,
+                    (fill || !natural[0]).then_some(viewport.width),
+                );
+                let intrinsic_rows = natural[1]
+                    || (grid.style.row_tracks.is_empty() && self.grid_has_intrinsic_height());
+                let rows = self.grid_rows(
+                    &grid,
+                    viewport,
+                    &columns,
+                    (!intrinsic_rows).then_some(viewport.height),
+                );
+                let rows = if fill
+                    && intrinsic_rows
+                    && !grid.style.row_tracks.is_empty()
+                    && rows.extent() < viewport.height
+                {
+                    self.grid_rows(&grid, viewport, &columns, Some(viewport.height))
+                } else {
+                    rows
+                };
+                ArrangedFlow::Grid {
+                    grid,
+                    columns,
+                    rows,
+                }
+            } else {
+                ArrangedFlow::Linear(self.sized_flow(
+                    members.iter().copied(),
+                    viewport,
+                    horizontal,
+                    natural,
+                    fill,
+                ))
+            };
+            let size = flow.extent();
+            extent.columns = extent
+                .columns
+                .max(size.columns.saturating_add(bounds.width - viewport.width));
+            extent.rows = extent
+                .rows
+                .max(size.rows.saturating_add(bounds.height - viewport.height));
+            layers.push(ArrangedLayer {
+                viewport,
+                edges,
+                flow,
+            });
+        }
+        (layers, extent)
+    }
+
+    fn paint_flow_layers(
+        &mut self,
+        node: &'view Node,
+        groups: &[Vec<&'view Node>],
+        bounds: Rect,
+        clip: Rect,
+    ) {
+        let (settings, colors) = self.styles.resolve_scrollbars(
+            &self.path,
+            self.details.selectors,
+            crate::Scrollbars::default(),
+        );
+        let natural = settings.configured;
+        let mut scroll = None;
+        let layers = if natural == [false; 2] {
+            self.arrange_flow_layers(node, groups, bounds, natural, true)
+                .0
+        } else {
+            let (x, y) = node.flow_scroll;
+            let mut size = Size::new(0, 0);
+            loop {
+                let layout = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
+                let (layers, needed) =
+                    self.arrange_flow_layers(node, groups, layout.viewport, natural, true);
+                if natural[0] {
+                    size.columns = size.columns.max(needed.columns);
+                }
+                if natural[1] {
+                    size.rows = size.rows.max(needed.rows);
+                }
+                let fitted = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
+                if fitted.viewport == layout.viewport {
+                    Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, fitted));
+                    scroll = Some(fitted);
+                    break layers;
+                }
+            }
+        };
+        for layer in layers {
+            let mut origin = layer.viewport;
+            if let Some(layout) = scroll {
+                let viewports = Arc::make_mut(&mut self.frame.layer_viewports);
+                for child in layer.flow.children() {
+                    viewports.insert(child.key, layer.viewport);
+                }
+                origin.x -= i32::from(layout.state.x);
+                origin.y -= i32::from(layout.state.y);
+            }
+            let flow_clip = clip.intersection(layer.viewport);
+            if !flow_clip.empty() {
+                match layer.flow {
+                    ArrangedFlow::Linear(flow) => {
+                        self.paint_sized_flow(flow, origin, flow_clip, bounds)
+                    }
+                    ArrangedFlow::Grid {
+                        grid,
+                        columns,
+                        rows,
+                    } => self.paint_stylesheet_grid(
+                        grid,
+                        (&columns, &rows),
+                        origin,
+                        flow_clip,
+                        bounds,
+                    ),
+                }
+            }
+            let edge_clip = scroll.map_or(clip, |layout| clip.intersection(layout.viewport));
+            for (child, slot) in layer.edges {
+                Arc::make_mut(&mut self.frame.fixed_flow_children).insert(child.key);
+                self.paint_box(child, slot, edge_clip);
+            }
+        }
+        if let Some(layout) = scroll {
+            self.paint_scrollbars(node.key, layout, &colors, clip);
+        }
     }
 
     fn edge_size(&mut self, node: &'view Node, edge: Edge, parent: Rect) -> (Size, EdgeInsets) {
@@ -1537,7 +1756,7 @@ impl<'view> Painter<'_, 'view> {
 
     fn sized_flow(
         &mut self,
-        children: &'view [Node],
+        children: impl IntoIterator<Item = &'view Node>,
         bounds: Rect,
         horizontal: bool,
         natural: [bool; 2],
@@ -1548,7 +1767,8 @@ impl<'view> Painter<'_, 'view> {
         let mut margin_space = 0i32;
         let mut trailing = None;
         let main_natural = natural[usize::from(!horizontal)];
-        for child in children {
+        let children: Vec<_> = children.into_iter().collect();
+        for &child in &children {
             if !self.node_displayed(child)
                 || self.node_absolute(child)
                 || self.node_flow_edge(child).is_some()
@@ -1719,6 +1939,13 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn desired_content_rows(&mut self, node: &'view Node, width: u16) -> u16 {
+        if let Some(groups) = self.flow_layers(node) {
+            let bounds = Rect::new(0, 0, width, self.frame.size.rows);
+            return self
+                .arrange_flow_layers(node, &groups, bounds, [false, true], false)
+                .1
+                .rows;
+        }
         if self.styles.uses_flow_edges
             && let Kind::Row(children) | Kind::Column(children) = &node.kind
         {
@@ -1823,6 +2050,14 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn intrinsic_content_columns(&mut self, node: &'view Node) -> u16 {
+        if let Some(groups) = self.flow_layers(node) {
+            let viewport = self.frame.size;
+            let bounds = Rect::new(0, 0, viewport.columns, viewport.rows);
+            return self
+                .arrange_flow_layers(node, &groups, bounds, [true; 2], false)
+                .1
+                .columns;
+        }
         if let Some(grid) = self.stylesheet_grid(node) {
             let size = self.frame.size;
             return self
@@ -2319,9 +2554,18 @@ impl<'view> Painter<'_, 'view> {
             return None;
         };
         let style = self.styles.grid(&self.path, self.details.selectors)?;
+        Some(self.grid_members(style, children))
+    }
+
+    fn grid_members(
+        &mut self,
+        style: GridStyle<'view>,
+        children: impl IntoIterator<Item = &'view Node>,
+    ) -> StylesheetGrid<'view> {
+        let children: Vec<_> = children.into_iter().collect();
         let mut cursor = GridCursor::new(style.columns, style.rows);
         let mut slots = Vec::new();
-        for child in children {
+        for &child in &children {
             if !self.node_displayed(child)
                 || self.node_absolute(child)
                 || self.node_flow_edge(child).is_some()
@@ -2341,12 +2585,12 @@ impl<'view> Painter<'_, 'view> {
         } else {
             style.rows
         };
-        Some(StylesheetGrid {
+        StylesheetGrid {
             style,
             children,
             slots,
             rows,
-        })
+        }
     }
 
     fn grid_columns(

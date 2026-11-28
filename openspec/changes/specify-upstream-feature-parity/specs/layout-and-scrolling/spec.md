@@ -60,6 +60,13 @@ Grid SHALL support explicit rows and columns, track sizing, gutters and cell spa
 - THEN the split reserves its strip before the docks are positioned
 - AND the docks share the edge and ordinary flow reserves their largest extent
 
+#### Scenario: Named layers arrange and clip stylesheet flow independently
+- GIVEN a stylesheet container has children in two named layers, with a split or dock on one of them
+- WHEN the container lays out and scrolls its children
+- THEN occupancy and edge reservations apply within their own layer
+- AND each layer clips to its own remaining viewport while fixed edges stay in place
+- AND changing layer order changes painting and hit testing while preserving the positions within each layer
+
 ### Requirement: Positioning and layer composition
 The compositor SHALL support offsets, overlay and flow positioning, ordered layers, visibility, excluded layout nodes, shadows and clipped painting; hit testing SHALL use the same visible stacking order.
 
