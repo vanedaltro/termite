@@ -68,6 +68,7 @@ const CapabilityInputTemplates = C.TERMITE_CAP_INPUT_TEMPLATES
 const CapabilityValidationEvents = C.TERMITE_CAP_VALIDATION_EVENTS
 const CapabilityPatternValidators = C.TERMITE_CAP_PATTERN_VALIDATORS
 const CapabilityHostValidators = C.TERMITE_CAP_HOST_VALIDATORS
+const CapabilityLogOperations = C.TERMITE_CAP_LOG_OPERATIONS
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

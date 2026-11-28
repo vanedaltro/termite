@@ -356,6 +356,17 @@ enum Request {
         key: Key,
         spans: Vec<SceneTextSpan>,
     },
+    AppendLogLines {
+        key: Key,
+        lines: Vec<String>,
+    },
+    AppendLogValue {
+        key: Key,
+        value: Value,
+    },
+    ClearLog {
+        key: Key,
+    },
     RouteOutput {
         stream: crate::OutputStream,
         key: Option<Key>,
@@ -1884,6 +1895,18 @@ impl Request {
                     .map(SceneTextSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
                 session.append_log(key, spans)?;
+                Value::Null
+            }
+            Self::AppendLogLines { key, lines } => {
+                session.append_log_lines(key, lines)?;
+                Value::Null
+            }
+            Self::AppendLogValue { key, value } => {
+                session.append_log_value(key, &value)?;
+                Value::Null
+            }
+            Self::ClearLog { key } => {
+                session.clear_log(key)?;
                 Value::Null
             }
             Self::RouteOutput { stream, key } => {

@@ -663,15 +663,46 @@ impl Session {
     }
 
     pub fn append_log(&mut self, key: Key, spans: Vec<TextSpan>) -> Result<(), Error> {
-        self.ensure_open()?;
-        let Some(Widget::Log { view, .. }) = self.widget_mut(key) else {
-            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
-        };
-        view.append(spans);
+        self.log_mut(key)?.append(spans);
         self.invalidate_widget_width();
         Ok(())
     }
 
+    /// Append each string in the batch as its own retained entry.
+    pub fn append_log_lines(
+        &mut self,
+        key: Key,
+        lines: impl IntoIterator<Item = String>,
+    ) -> Result<(), Error> {
+        let log = self.log_mut(key)?;
+        for line in lines {
+            log.append_plain(line);
+        }
+        self.invalidate_widget_width();
+        Ok(())
+    }
+
+    /// Append a structured value to a mounted log.
+    pub fn append_log_value(&mut self, key: Key, value: &serde_json::Value) -> Result<(), Error> {
+        self.log_mut(key)?.append_value(value);
+        self.invalidate_widget_width();
+        Ok(())
+    }
+
+    /// Clear the history and reset the scroll origin of a mounted log.
+    pub fn clear_log(&mut self, key: Key) -> Result<(), Error> {
+        self.log_mut(key)?.clear();
+        self.invalidate_widget_width();
+        Ok(())
+    }
+
+    fn log_mut(&mut self, key: Key) -> Result<&mut LogView, Error> {
+        self.ensure_open()?;
+        let Some(Widget::Log { view, .. }) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        Ok(view)
+    }
     /// Sort a mounted table by column keys and reveal its retained selection.
     pub fn sort_table(&mut self, key: Key, columns: &[crate::TableSort]) -> Result<bool, Error> {
         self.ensure_open()?;

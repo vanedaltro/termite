@@ -354,6 +354,15 @@ resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
 
+ABI 1.35 advertises `TERMITE_CAP_LOG_OPERATIONS`. Send
+`append_log_lines` with the log `key` and a `lines` array to retain each
+string as a separate entry. Send `append_log_value` with `key` and a
+JSON `value` to retain a single pretty-printed entry, including its
+styled object keys. Both use the log's normal retention policy.
+`clear_log` removes retained entries, resets both offsets, and
+restores the configured follow-tail preference. Use the corresponding
+`Session` methods or native `LogView` methods in Rust.
+
 A `tree` takes `entries` and optional `rows`. Every entry has `key`, `label`,
 and optional `children`, either `"leaf"`, `{"branch":[...]}`, or
 `{"directory":"path"}`. Left and Right collapse, expand, and move between a

@@ -1,5 +1,5 @@
 use serde_json::json;
-use termite::{Color, LogView, display_value};
+use termite::{Color, LogView, TextSpan, TextStyle, display_value};
 
 fn rows(log: &LogView) -> [String; 2] {
     let mut output = [String::new(), String::new()];
@@ -40,4 +40,40 @@ fn structured_values_show_escaped_keys_and_do_not_color_string_values() {
             .iter()
             .any(|span| span.text.contains(": value") && span.style.foreground.is_none())
     );
+}
+
+#[test]
+fn a_log_window_preserves_styles_after_large_multiline_entries() {
+    let mut log = LogView::new(3, true);
+    log.append_plain("old\n".repeat(70_000));
+    log.append(vec![
+        TextSpan::plain("left\r"),
+        TextSpan::plain("\nright").styled(TextStyle {
+            foreground: Some(Color::Cyan),
+            ..TextStyle::default()
+        }),
+    ]);
+    assert_eq!(rows(&log), ["left", "right"]);
+    assert!(log.offset(2).1 > usize::from(u16::MAX));
+    let window = log.display(1);
+    let glyphs = window.layout(30, 1);
+    assert_eq!(
+        glyphs
+            .iter()
+            .map(|glyph| glyph.text.as_str())
+            .collect::<String>(),
+        "right"
+    );
+    assert!(
+        glyphs
+            .iter()
+            .all(|glyph| glyph.style.foreground == Some(Color::Cyan))
+    );
+
+    log.scroll_to(4, 0, 2);
+    assert!(!log.following());
+    log.clear();
+    assert!(log.is_empty());
+    assert!(log.following());
+    assert_eq!(log.offset(2), (0, 0));
 }

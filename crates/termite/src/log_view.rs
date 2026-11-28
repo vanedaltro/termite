@@ -1,6 +1,6 @@
 //! Bounded log history and structured value rendering.
 
-use std::collections::VecDeque;
+use std::{collections::VecDeque, ops::Range};
 
 use serde_json::Value;
 
@@ -87,6 +87,20 @@ impl LogView {
         self.append(vec![TextSpan::plain(text)]);
     }
 
+    /// Append a structured value using the same formatting as a standalone value view.
+    pub fn append_value(&mut self, value: &Value) {
+        self.append(display_value(value).spans);
+    }
+
+    /// Remove all entries and restore the configured initial scroll behavior.
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.rows = 0;
+        self.scroll_x = 0;
+        self.scroll_y = 0;
+        self.pinned_to_tail = self.follow_tail;
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -119,20 +133,60 @@ impl LogView {
 
     pub fn display(&self, viewport_rows: u16) -> RichText {
         let mut spans = Vec::new();
-        for (index, entry) in self.entries.iter().enumerate() {
-            if index != 0 {
+        let (column, mut skip) = self.offset(viewport_rows);
+        let mut available = usize::from(viewport_rows);
+        let mut first = true;
+        for entry in &self.entries {
+            if available == 0 {
+                break;
+            }
+            if skip >= entry.rows {
+                skip -= entry.rows;
+                continue;
+            }
+            if !first {
                 spans.push(TextSpan::plain("\n"));
             }
-            spans.extend(entry.spans.iter().cloned());
+            first = false;
+            let rows = available.min(entry.rows - skip);
+            append_visible_lines(&mut spans, &entry.spans, skip..skip + rows);
+            available -= rows;
+            skip = 0;
         }
-        let (column, row) = self.offset(viewport_rows);
         RichText {
             spans,
             overflow: TextOverflow::Clip,
             scroll_x: column,
-            scroll_y: u16::try_from(row).unwrap_or(u16::MAX),
             rows: Some(viewport_rows),
             ..RichText::default()
+        }
+    }
+}
+
+fn append_visible_lines(output: &mut Vec<TextSpan>, spans: &[TextSpan], window: Range<usize>) {
+    let mut row = 0;
+    for span in spans {
+        let mut start = 0;
+        let mut end = span.text.len();
+        for (line_end, _) in span.text.match_indices('\n') {
+            if row < window.start {
+                start = line_end + 1;
+            }
+            row += 1;
+            if row == window.end {
+                end = line_end + 1;
+                break;
+            }
+        }
+        if row >= window.start && start < end {
+            output.push(TextSpan {
+                text: span.text[start..end].into(),
+                style: span.style,
+                target: span.target.clone(),
+            });
+        }
+        if row >= window.end {
+            break;
         }
     }
 }

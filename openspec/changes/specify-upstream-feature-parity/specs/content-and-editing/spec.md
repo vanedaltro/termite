@@ -39,3 +39,14 @@ literal separators, case conversion, and validation of formatted input.
 - THEN separators and slot rules are applied consistently
 - AND invalid input leaves the value intact
 - AND submission requires every required slot to be filled
+
+### Requirement: Log operations and structured entries
+Logs SHALL support appending batches of plain entries, appending styled
+structured values, and clearing retained history.
+
+#### Scenario: Retain and clear a mixed log
+- GIVEN a log contains styled spans and a structured value
+- WHEN the application appends a batch or clears the log
+- THEN retention counts each batch string and each structured value as one entry
+- AND the visible log preserves span styles and object-key formatting
+- AND clearing resets both offsets and restores the configured follow behavior

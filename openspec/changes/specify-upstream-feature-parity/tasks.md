@@ -59,6 +59,7 @@
   - [x] Add independent named screen modes with saved stacks and focus, including modal restoration and inactive-mode cleanup. [Shared screen mode replay](../../../tests/fixtures/screen-modes.ndjson)
   - [x] Render reusable key and contextual help panels from the active shortcut scope. [Shared help panel replay](../../../tests/fixtures/help-panels.ndjson)
 - [x] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
+  - [x] Append structured and batched entries, clear history, and render log offsets beyond 65,535 lines. [Shared log replay](../../../tests/fixtures/log-operations.ndjson)
   - [x] Support ordered field validators, numeric bounds and structured validation failures. [Shared validation replay](../../../tests/fixtures/field-validation.ndjson)
   - [x] Accept raw and formatted edits in template-based fields with required and optional slots. [Shared input template replay](../../../tests/fixtures/input-template.ndjson)
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)
