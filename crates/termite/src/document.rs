@@ -773,7 +773,8 @@ enum SceneLayout {
         rows: u16,
     },
     Log {
-        limit: usize,
+        limit: Option<usize>,
+        max_lines: Option<usize>,
         #[serde(default)]
         follow_tail: bool,
         #[serde(default = "one")]
@@ -1263,9 +1264,14 @@ impl SceneLayout {
             }
             Self::Log {
                 limit,
+                max_lines,
                 follow_tail,
                 rows,
-            } => Node::widget(key, Widget::log(LogView::new(limit, follow_tail), rows)),
+            } => {
+                let view = LogView::new(limit.unwrap_or(usize::MAX), follow_tail)
+                    .with_max_lines(max_lines);
+                Node::widget(key, Widget::log(view, rows))
+            }
             Self::Value {
                 value,
                 rows,

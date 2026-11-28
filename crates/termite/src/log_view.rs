@@ -13,10 +13,36 @@ struct Entry {
     columns: u16,
 }
 
+impl Entry {
+    fn trim_front(&mut self, mut rows: usize) {
+        self.rows -= rows;
+        let (index, offset) = self
+            .spans
+            .iter()
+            .enumerate()
+            .find_map(|(index, span)| {
+                for (offset, _) in span.text.match_indices('\n') {
+                    rows -= 1;
+                    if rows == 0 {
+                        return Some((index, offset + 1));
+                    }
+                }
+                None
+            })
+            .expect("the entry contains the rows being trimmed");
+
+        self.spans.drain(..index);
+        let first = &mut self.spans[0].text;
+        *first = first.split_off(offset);
+        self.columns = crate::render::span_columns(&self.spans);
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogView {
     entries: VecDeque<Entry>,
     limit: usize,
+    max_lines: Option<usize>,
     rows: usize,
     scroll_y: usize,
     scroll_x: u16,
@@ -29,12 +55,22 @@ impl LogView {
         Self {
             entries: VecDeque::new(),
             limit,
+            max_lines: None,
             rows: 0,
             scroll_y: 0,
             scroll_x: 0,
             follow_tail,
             pinned_to_tail: follow_tail,
         }
+    }
+
+    /// Bound the history by rendered lines as well as by entries.
+    ///
+    /// A partially retained entry counts as one entry. Zero retains no history.
+    pub fn with_max_lines(mut self, max_lines: Option<usize>) -> Self {
+        self.max_lines = max_lines;
+        self.trim_history();
+        self
     }
 
     pub(crate) fn retain(&mut self, old: &Self) {
@@ -50,10 +86,11 @@ impl LogView {
         self.scroll_y = old.scroll_y.saturating_sub(removed_rows);
         self.scroll_x = old.scroll_x;
         self.pinned_to_tail = self.follow_tail && (old.pinned_to_tail || !old.follow_tail);
+        self.trim_history();
     }
 
     pub fn append(&mut self, spans: Vec<TextSpan>) {
-        if self.limit == 0 {
+        if self.limit == 0 || self.max_lines == Some(0) {
             return;
         }
         let rows = spans
@@ -73,6 +110,29 @@ impl LogView {
             rows,
             columns,
         });
+        self.trim_history();
+    }
+
+    fn trim_history(&mut self) {
+        let Some(limit) = self.max_lines else {
+            return;
+        };
+        let overflow = self.rows.saturating_sub(limit);
+        if overflow == 0 {
+            return;
+        }
+        let mut remaining = overflow;
+        while remaining != 0 {
+            let entry = self.entries.front_mut().expect("overflow requires history");
+            if remaining < entry.rows {
+                entry.trim_front(remaining);
+                break;
+            }
+            remaining -= entry.rows;
+            self.entries.pop_front();
+        }
+        self.rows = limit;
+        self.scroll_y = self.scroll_y.saturating_sub(overflow);
     }
 
     pub(crate) fn intrinsic_columns(&self) -> u16 {

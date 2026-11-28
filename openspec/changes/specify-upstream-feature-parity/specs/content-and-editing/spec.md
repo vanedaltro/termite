@@ -57,3 +57,10 @@ structured values, and clearing retained history.
 - THEN words wrap by terminal cell width while preserving styles, targets, and hard line breaks
 - AND scrolling and tail following address the visual rows
 - AND the wrapped entry keeps its line breaks when the viewport resizes
+
+#### Scenario: Limit log history by rendered lines
+- GIVEN a log is configured with a maximum number of rendered lines
+- WHEN the history exceeds the limit after writing or reconfiguration
+- THEN the oldest rows are evicted even if an entry is only partially evicted
+- AND a paused viewport keeps its retained rows in view whenever possible
+- AND a following viewport shows the newest retained rows

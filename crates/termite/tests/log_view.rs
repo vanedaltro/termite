@@ -91,3 +91,26 @@ fn wrapped_entries_keep_visual_rows_beyond_the_terminal_coordinate_range() {
     assert_eq!(log.offset(2), (0, 70_003));
     assert_eq!(rows(&log), ["l", ""]);
 }
+
+#[test]
+fn line_retention_handles_crlf_across_spans_and_keeps_empty_rows() {
+    let mut log = LogView::new(2, true).with_max_lines(Some(2));
+    log.append(vec![
+        TextSpan::plain("oversized\r"),
+        TextSpan::plain("\n界\n").styled(TextStyle {
+            foreground: Some(Color::Cyan),
+            ..TextStyle::default()
+        }),
+    ]);
+    assert_eq!(rows(&log), ["界", ""]);
+    assert_eq!(log.len(), 1);
+    assert_eq!(
+        log.display(2).layout(30, 2)[0].style.foreground,
+        Some(Color::Cyan)
+    );
+    log.append_plain("next");
+    assert_eq!(rows(&log), ["", "next"]);
+    assert_eq!(log.len(), 2);
+    log.append_plain("last");
+    assert_eq!(rows(&log), ["next", "last"]);
+}

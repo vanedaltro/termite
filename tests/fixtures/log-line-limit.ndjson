@@ -1,0 +1,28 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":10,"rows":3}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":10,"rows":3}}}
+{"request":{"op":"submit","root":{"kind":"log","key":6,"rows":3,"max_lines":6,"follow_tail":true}},"expect":{}}
+{"request":{"op":"append_wrapped_log","key":6,"width":3,"spans":[{"text":"abcdefghi","style":{"foreground":263},"target":{"action":42}}]},"expect":null}
+{"request":{"op":"append_log","key":6,"spans":[{"text":"jk\nlm\nno"}]},"expect":null}
+{"request":{"op":"scroll_log","key":6,"x":0,"y":1},"expect":null}
+{"request":{"op":"append_log_lines","key":6,"lines":["pq"]},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":3,"following":false,"scroll":[0,0]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"def"],[0,1,"ghi"],[0,2,"jk"]],"cell_styles":[[0,0,{"symbol":"d","foreground":263}]]}
+{"request":{"op":"text_at","column":0,"row":0},"expect":{"key":6,"target":{"action":42}}}
+{"request":{"op":"append_log","key":6,"spans":[{"text":"rs\nst"}]},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":3,"following":false,"scroll":[0,0]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"jk"],[0,1,"lm"],[0,2,"no"]]}
+{"request":{"op":"submit","root":{"kind":"log","key":6,"rows":3,"max_lines":4,"follow_tail":true}},"expect":{}}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":3,"following":false,"scroll":[0,0]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"no"],[0,1,"pq"],[0,2,"rs"]]}
+{"request":{"op":"scroll_log","key":6,"x":0,"y":99},"expect":null}
+{"request":{"op":"append_log","key":6,"spans":[{"text":"aaa\nbbb\nccc\nddd\neee"}]},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":1,"following":true,"scroll":[0,1]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ccc"],[0,1,"ddd"],[0,2,"eee"]]}
+{"request":{"op":"submit","root":{"kind":"log","key":6,"rows":3,"max_lines":0,"follow_tail":true}},"expect":{}}
+{"request":{"op":"append_log_lines","key":6,"lines":["discard"]},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":0,"following":true,"scroll":[0,0]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"   "],[0,1,"   "],[0,2,"   "]]}
+{"request":{"op":"submit","root":{"kind":"log","key":6,"rows":3,"limit":1,"max_lines":2,"follow_tail":true}},"expect":{}}
+{"request":{"op":"append_log_lines","key":6,"lines":["left\nright","end"]},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":1,"following":true,"scroll":[0,0]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"end"],[0,1,"   "],[0,2,"   "]]}

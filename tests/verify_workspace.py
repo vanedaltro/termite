@@ -106,13 +106,13 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_STYLED_TABLE_CELLS, CAP_TABLE_ROW_HEIGHTS, CAP_TABLE_ROW_STYLES,
         CAP_TABLE_SORT_AND_WIDTHS, CAP_FIELD_VALIDATORS, CAP_INPUT_TEMPLATES,
         CAP_VALIDATION_EVENTS, CAP_PATTERN_VALIDATORS, CAP_HOST_VALIDATORS,
-        CAP_LOG_OPERATIONS, CAP_LOG_WRAP, _load,
+        CAP_LOG_OPERATIONS, CAP_LOG_WRAP, CAP_LOG_LINE_LIMIT, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 36
+    assert api.termite_abi_version() & 0xFFFF >= 37
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -146,6 +146,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_HOST_VALIDATORS
     assert capabilities & CAP_LOG_OPERATIONS
     assert capabilities & CAP_LOG_WRAP
+    assert capabilities & CAP_LOG_LINE_LIMIT
 
 
 def verify_terminal(stage, enhanced):
@@ -294,6 +295,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "host-field-validation")
     verify_replay(stage, sys.argv[2], "log-operations")
     verify_replay(stage, sys.argv[2], "log-wrap")
+    verify_replay(stage, sys.argv[2], "log-line-limit")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

@@ -347,12 +347,20 @@ heading levels and titles. `text_at` reports a visible target at
 focused text node, queues a `text_activated` outcome with its `target`.
 Enter activates the first visible target in the focused node.
 
-A `log` takes a retention `limit`, optional `follow_tail`, and optional
+A `log` takes an optional entry retention `limit`, optional `follow_tail`, and optional
 `rows`. `append_log` takes the log's `key` and `spans` for one entry.
 `scroll_log` takes the `key` and offsets `x`, `y`. Returning to the tail
 resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
+
+ABI 1.37 advertises `TERMITE_CAP_LOG_LINE_LIMIT`. Set `max_lines` to
+bound the history by rendered rows, including hard and wrapped lines.
+The log drops the oldest rows first. A partially retained entry still
+counts as one entry. Both limits apply when supplied together, and zero
+for either limit retains no history. Omit both limits for unbounded
+history. Resubmitting a log with the same key applies new limits to
+its retained history.
 
 ABI 1.36 advertises `TERMITE_CAP_LOG_WRAP`. Send `append_wrapped_log`
 with `key`, `spans`, and an optional positive column `width` to wrap an
