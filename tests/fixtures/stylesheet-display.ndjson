@@ -1,0 +1,38 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":12,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":12,"rows":6}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"id":"root","children":[{"kind":"row","key":2,"id":"row","children":[{"kind":"button","key":3,"id":"before","text":"Before","action":8},{"kind":"button","key":4,"id":"center","text":"Center","action":9},{"kind":"button","key":5,"id":"after","text":"After","action":10}]},{"kind":"label","key":6,"id":"hidden","text":"Hidden"},{"kind":"label","key":7,"id":"tail","text":"Tail"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#before { display: none; margin: 5; padding: 5; } #hidden { display: none; } #row > button:first-child { color: #335577; }"},"expect":null}
+{"request":{"op":"inspect","selector":"button"},"expect":{"geometry":[{"key":4,"bounds":[0,0,6,1]},{"key":5,"bounds":[6,0,6,1]}]}}
+{"request":{"op":"query","selector":"#row > button:first-child"},"expect":{"keys":[4]}}
+{"request":{"op":"query","selector":"#row > button:even"},"expect":{"keys":[5]}}
+{"request":{"op":"query","selector":"button"},"expect":{"keys":[3,4,5]}}
+{"request":{"op":"draw"},"expect":{"focus":4},"cells":[[0,0,"CenterAfter "],[0,1,"Tail"]],"cell_styles":[[0,0,{"foreground":20141431}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":4}}
+{"request":{"op":"stylesheet","css":"#row > button:first-child { display: none; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":4},"cells":[[0,0,"CenterAfter "],[0,1,"Hidden"],[0,2,"Tail"]]}
+{"request":{"op":"draw"},"expect":{"focus":4},"cells":[[0,0,"CenterAfter "]]}
+{"request":{"op":"stylesheet","css":"#row { display: none; } #center { display: block; visibility: visible; } #hidden { display: none; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":null},"cells":[[0,0,"Tail        "],[0,1,"            "]]}
+{"request":{"op":"inspect","selector":"#center"},"expect":{"geometry":[]}}
+{"request":{"op":"stylesheet","css":"#before { display: none; display: initial; }"},"expect":null}
+{"request":{"op":"inspect","selector":"button"},"expect":{"geometry":[{"key":3,"bounds":[0,0,4,1]},{"key":4,"bounds":[4,0,4,1]},{"key":5,"bounds":[8,0,4,1]}]}}
+{"request":{"op":"stylesheet","css":"#root { display: none; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":null},"cells":[[0,0,"            "]]}
+{"request":{"op":"query","selector":"#center"},"expect":{"keys":[4]}}
+{"request":{"op":"submit","root":{"key":10,"kind":"dock","docks":[{"edge":"bottom","length":2,"node":{"key":11,"kind":"label","id":"footer","text":"Footer"}}],"content":{"key":12,"kind":"label","id":"body","text":"Body"}}},"expect":{}}
+{"request":{"op":"inspect","selector":"#body"},"expect":{"geometry":[{"key":12,"bounds":[0,0,12,4]}]}}
+{"request":{"op":"stylesheet","css":"#footer { display: none; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#body"},"expect":{"geometry":[{"key":12,"bounds":[0,0,12,6]}]}}
+{"request":{"op":"stylesheet","css":"#footer { display: hidden; }"},"expect":{"diagnostic":{"message":"invalid style declaration"}}}
+{"request":{"op":"inspect","selector":"#body"},"expect":{"geometry":[{"key":12,"bounds":[0,0,12,6]}]}}
+{"request":{"op":"submit","root":{"key":20,"kind":"column","children":[{"kind":"editor","id":"editor","key":21,"mode":"field","value":"seed"},{"kind":"button","key":22,"text":"Next","action":13}]}},"expect":{}}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"!"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":21}}
+{"request":{"op":"poll_widget"},"expect":{"key":21,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"stylesheet","css":"#editor { display: none; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":22},"cells":[[0,0,"Next"]]}
+{"request":{"op":"widget_state","key":21},"expect":{"value":"seed!","cursor":5}}
+{"request":{"op":"stylesheet","css":"#editor { display: block; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":22},"cells":[[0,0,"seed!"],[0,1,"Next"]]}
+{"request":{"op":"widget_state","key":21},"expect":{"value":"seed!","cursor":5}}

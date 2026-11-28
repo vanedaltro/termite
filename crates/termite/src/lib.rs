@@ -387,7 +387,7 @@ impl Session {
         self.root.as_ref().map_or_else(
             || Ok(Vec::new()),
             |root| {
-                stylesheet::query(root, selector, self.selector_context())
+                stylesheet::query(&self.styles, root, selector, self.selector_context())
                     .map_err(Error::InvalidStyle)
             },
         )
@@ -483,10 +483,10 @@ impl Session {
 
     pub fn set_stylesheet(&mut self, css: &str) -> Result<(), Error> {
         self.ensure_open()?;
-        let had_visibility = self.styles.uses_visibility;
+        let filtered_presentation = self.styles.filters_presentation();
         let invalidation = self.styles.replace(css).map_err(Error::InvalidStyle)?;
         self.invalidate(invalidation);
-        if had_visibility || self.styles.uses_visibility {
+        if filtered_presentation || self.styles.filters_presentation() {
             self.reconcile_visibility();
         }
         Ok(())
@@ -618,6 +618,7 @@ impl Session {
 
     fn paint_frame_cache(&mut self) -> Result<(), Error> {
         self.reconcile_hidden_focus();
+        self.reconcile_hidden_capture();
         let now = self.scheduler.now();
         if self.timeline.active() && self.motion_frame_time != Some(now) {
             self.invalidate(Invalidation::Layout);

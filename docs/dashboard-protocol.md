@@ -53,6 +53,8 @@ Stylesheet `padding` and `margin` accept one cell count for all edges, two for v
 
 `visibility: hidden` keeps layout space while suppressing the widget's drawing, hit targets, and keyboard focus. Descendants inherit visibility and can use `visibility: visible` to show themselves. Hiding a focused widget allows focus to move to a visible control.
 
+`display: none` removes an entire subtree from layout, painting, and input while keeping its mounted state and selector identity. Rows and columns redistribute the released space and a hidden dock releases its reservation. Grid tracks retain their explicit sizes. `display: block` restores the widget's configured layout. Structural selectors on other properties use the resulting displayed siblings. Structural selectors that determine `display` use the sibling order before stylesheet exclusions so rules like `:first-child { display: none; }` have a stable result.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.

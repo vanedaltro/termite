@@ -382,6 +382,7 @@ impl Session {
     fn target_for(&mut self, input: &InteractionInput) -> Result<Option<Key>, Error> {
         Ok(match input {
             InteractionInput::Pointer { column, row, .. } => {
+                self.reconcile_hidden_capture();
                 if self.routing.scroll_pointer.capture().is_some()
                     || self.routing.editor_capture.is_some()
                 {
@@ -444,7 +445,7 @@ impl Session {
 
     pub(crate) fn styled_visible(&self, key: Key) -> bool {
         let Some(root) = &self.root else { return false };
-        if !self.styles.uses_visibility {
+        if !self.styles.filters_presentation() {
             return root.visible(key);
         }
         let mut path = Vec::new();
@@ -467,8 +468,24 @@ impl Session {
     }
 
     pub(crate) fn reconcile_hidden_focus(&mut self) {
-        if self.styles.uses_visibility && self.focus.is_some_and(|key| !self.styled_visible(key)) {
+        if self.styles.filters_presentation()
+            && self.focus.is_some_and(|key| !self.styled_visible(key))
+        {
             self.reconcile_focus();
+        }
+    }
+
+    pub(crate) fn reconcile_hidden_capture(&mut self) {
+        let owner = self
+            .routing
+            .capture_owner()
+            .or(self.routing.scroll_pointer.capture());
+        if self.styles.filters_presentation()
+            && owner.is_some_and(|owner| !self.styled_visible(owner.key))
+        {
+            self.routing.capture = None;
+            self.routing.editor_capture = None;
+            self.clear_scroll_pointer();
         }
     }
 

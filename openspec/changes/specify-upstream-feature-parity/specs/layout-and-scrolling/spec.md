@@ -39,6 +39,13 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - AND a hidden widget keeps its layout space without drawing, receiving pointer hits, or taking focus
 - AND a descendant can make itself visible by overriding inherited visibility
 
+#### Scenario: Layout exclusion preserves mounted state
+- GIVEN a focused widget, its siblings, and a docked region are mounted
+- WHEN the stylesheet sets their display to none
+- THEN excluded subtrees SHALL contribute no flow size, margins, dock reservation, paint, hits, or focus
+- AND the visible siblings use the released layout space
+- AND restoring display reuses the mounted identity and existing widget state
+
 ### Requirement: Scrollable regions
 Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scrollbar position and size, gutter reservation and visibility, programmatic reveal, and clamped offsets after resize or content changes.
 

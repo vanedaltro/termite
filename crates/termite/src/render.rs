@@ -785,7 +785,7 @@ pub(crate) fn draw_at(
     };
     if let Some(root) = root {
         let area = Rect::new(0, 0, size.columns, size.rows);
-        let siblings = styles.sibling_positions(root);
+        let siblings = styles.sibling_positions(root, details.selectors);
         let details = Details {
             selectors: SelectorContext {
                 siblings: siblings.as_ref(),
@@ -832,7 +832,7 @@ pub(crate) fn repaint(
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
-        let siblings = styles.sibling_positions(root);
+        let siblings = styles.sibling_positions(root, details.selectors);
         let details = Details {
             selectors: SelectorContext {
                 siblings: siblings.as_ref(),
@@ -901,6 +901,10 @@ impl<'view> Painter<'_, 'view> {
             return;
         }
         self.path.push(node);
+        if !self.styles.displayed(&self.path, self.details.selectors) {
+            self.path.pop();
+            return;
+        }
         let placement =
             self.styles
                 .placement(&self.path, self.details.selectors, bounds, self.frame.size);
@@ -1136,39 +1140,58 @@ impl<'view> Painter<'_, 'view> {
         margin
     }
 
-    fn row_slots(&mut self, children: &'view [Node], width: u16) -> Vec<(i32, u16, EdgeInsets)> {
-        let margins: Vec<_> = children
-            .iter()
-            .map(|child| self.node_margin(child))
-            .collect();
-        let Some(first) = margins.first() else {
+    fn node_displayed(&mut self, node: &'view Node) -> bool {
+        if !self.styles.uses_display {
+            return true;
+        }
+        self.path.push(node);
+        let displayed = self.styles.displayed(&self.path, self.details.selectors);
+        self.path.pop();
+        displayed
+    }
+
+    fn row_slots(
+        &mut self,
+        children: &'view [Node],
+        width: u16,
+    ) -> Vec<(&'view Node, i32, u16, EdgeInsets)> {
+        let mut slots = Vec::new();
+        for child in children {
+            if self.node_displayed(child) {
+                slots.push((child, self.node_margin(child)));
+            }
+        }
+        let Some((_, first)) = slots.first() else {
             return Vec::new();
         };
         let gaps = std::iter::once(first.left).chain(
-            margins
+            slots
                 .windows(2)
-                .map(|pair| pair[0].right.max(pair[1].left)),
+                .map(|pair| pair[0].1.right.max(pair[1].1.left)),
         );
         let space = gaps.clone().fold(
-            margins.last().map_or(0, |margin| margin.right),
+            slots.last().map_or(0, |(_, margin)| margin.right),
             i32::saturating_add,
         );
         let available = usize::from(extent(i32::from(width).saturating_sub(space)));
-        let (base, remainder) = (available / margins.len(), available % margins.len());
+        let (base, remainder) = (available / slots.len(), available % slots.len());
         let mut x = 0i32;
-        gaps.zip(margins.iter().copied())
+        gaps.zip(slots.iter().copied())
             .enumerate()
-            .map(|(index, (gap, margin))| {
+            .map(|(index, (gap, (child, margin)))| {
                 let width = (base + usize::from(index < remainder)) as u16;
                 x = x.saturating_add(gap);
                 let start = x;
                 x = x.saturating_add(i32::from(width));
-                (start, width, margin)
+                (child, start, width, margin)
             })
             .collect()
     }
 
     fn desired_rows(&mut self, node: &'view Node, width: u16) -> u16 {
+        if !self.node_displayed(node) {
+            return 0;
+        }
         let margin = self.node_margin(node);
         let rows = self.desired_box_rows(node, margin.content_width(width));
         extent(i32::from(rows) + margin.vertical())
@@ -1181,13 +1204,13 @@ impl<'view> Painter<'_, 'view> {
             .content_insets(&self.path, self.details.selectors);
         let width = insets.content_width(width);
         let styled_rows = match &node.kind {
-            Kind::Row(children) if self.styles.uses_margins => {
+            Kind::Row(children) if self.styles.uses_margins || self.styles.uses_display => {
                 let slots = self.row_slots(children, width);
                 Some(
-                    children
-                        .iter()
-                        .zip(slots)
-                        .map(|(child, (_, width, margin))| {
+                    slots
+                        .into_iter()
+                        .filter(|&(_, _, width, _)| width != 0)
+                        .map(|(child, _, width, margin)| {
                             extent(
                                 i32::from(self.desired_box_rows(child, width)) + margin.vertical(),
                             )
@@ -1196,10 +1219,13 @@ impl<'view> Painter<'_, 'view> {
                         .unwrap_or(0),
                 )
             }
-            Kind::Column(children) if self.styles.uses_margins => {
+            Kind::Column(children) if self.styles.uses_margins || self.styles.uses_display => {
                 let mut height = 0i32;
                 let mut previous = None;
                 for child in children {
+                    if !self.node_displayed(child) {
+                        continue;
+                    }
                     let margin = self.node_margin(child);
                     height = height.saturating_add(
                         previous.map_or(margin.top, |bottom: i32| bottom.max(margin.top)),
@@ -1228,10 +1254,8 @@ impl<'view> Painter<'_, 'view> {
 
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect) {
         match &node.kind {
-            Kind::Row(children) if self.styles.uses_margins => {
-                for (child, (x, width, margin)) in
-                    children.iter().zip(self.row_slots(children, bounds.width))
-                {
+            Kind::Row(children) if self.styles.uses_margins || self.styles.uses_display => {
+                for (child, x, width, margin) in self.row_slots(children, bounds.width) {
                     let slot = Rect {
                         x: bounds.x.saturating_add(x),
                         width,
@@ -1259,6 +1283,9 @@ impl<'view> Painter<'_, 'view> {
                 let mut y = bounds.y;
                 let mut previous = None;
                 for child in children {
+                    if !self.node_displayed(child) {
+                        continue;
+                    }
                     let margin = self.node_margin(child);
                     y = y.saturating_add(
                         previous.map_or(margin.top, |bottom: i32| bottom.max(margin.top)),
@@ -1301,6 +1328,9 @@ impl<'view> Painter<'_, 'view> {
             Kind::Dock { docks, content } => {
                 let mut remaining = bounds;
                 for dock in docks {
+                    if !self.node_displayed(&dock.node) {
+                        continue;
+                    }
                     let dock_bounds = take_dock(&mut remaining, dock.edge, dock.length);
                     self.paint(&dock.node, dock_bounds, clip);
                 }

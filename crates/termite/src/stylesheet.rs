@@ -65,6 +65,7 @@ pub(crate) struct Styles {
     uses_padding: bool,
     pub(crate) uses_margins: bool,
     pub(crate) uses_visibility: bool,
+    pub(crate) uses_display: bool,
     uses_offsets: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
@@ -132,28 +133,43 @@ struct SiblingPosition {
     last_of_type: bool,
 }
 
-pub(crate) struct SiblingPositions(HashMap<Key, SiblingPosition>);
+pub(crate) struct SiblingPositions(HashMap<Key, SiblingPosition>, Option<Box<Self>>);
 
 impl SiblingPositions {
-    fn new(root: &Node) -> Self {
-        let mut positions = Self(HashMap::from([(
-            root.key,
-            SiblingPosition {
-                ordinal: 1,
-                last: true,
-                first_of_type: true,
-                last_of_type: true,
-            },
-        )]));
-        positions.record_children(root, &mut HashMap::new());
+    fn new(root: &Node, displayed: impl Fn(&[&Node]) -> bool) -> Self {
+        let mut positions = Self(
+            HashMap::from([(
+                root.key,
+                SiblingPosition {
+                    ordinal: 1,
+                    last: true,
+                    first_of_type: true,
+                    last_of_type: true,
+                },
+            )]),
+            None,
+        );
+        positions.record_children(root, &mut HashMap::new(), &mut vec![root], &displayed);
         positions
     }
 
-    fn record_children(&mut self, parent: &Node, last_by_kind: &mut HashMap<ComponentKind, Key>) {
+    fn record_children<'a>(
+        &mut self,
+        parent: &'a Node,
+        last_by_kind: &mut HashMap<ComponentKind, Key>,
+        path: &mut Vec<&'a Node>,
+        displayed: &impl Fn(&[&Node]) -> bool,
+    ) {
         let mut last_child = None;
         last_by_kind.clear();
         let mut ordinal = 0;
         parent.visit_displayed_children(|child| {
+            path.push(child);
+            let included = displayed(path);
+            path.pop();
+            if !included {
+                return;
+            }
             ordinal += 1;
             last_child = Some(child.key);
             let previous = last_by_kind.insert(child.component_kind(), child.key);
@@ -173,11 +189,23 @@ impl SiblingPositions {
         if let Some(position) = last_child.and_then(|key| self.0.get_mut(&key)) {
             position.last = true;
         }
-        parent.visit_children(|child| self.record_children(child, last_by_kind));
+        parent.visit_children(|child| {
+            path.push(child);
+            self.record_children(child, last_by_kind, path, displayed);
+            path.pop();
+        });
     }
 
     fn matches(&self, key: Key, selector: &SiblingSelector) -> bool {
         let position = self.0.get(&key);
+        if position.is_none()
+            && self
+                .1
+                .as_ref()
+                .is_some_and(|baseline| baseline.0.contains_key(&key))
+        {
+            return false;
+        }
         match selector {
             SiblingSelector::First => position.is_some_and(|position| position.ordinal == 1),
             SiblingSelector::Last => position.is_some_and(|position| position.last),
@@ -218,6 +246,7 @@ enum Property {
     OffsetX,
     OffsetY,
     Visibility,
+    Display,
     PaddingTop,
     PaddingRight,
     PaddingBottom,
@@ -309,6 +338,7 @@ impl Property {
                     | Self::OffsetX
                     | Self::OffsetY
                     | Self::Visibility
+                    | Self::Display
                     | Self::TextWrap
                     | Self::TextOverflow
                     | Self::ScrollbarHorizontalSize
@@ -790,6 +820,10 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property == Property::Visibility);
+        self.uses_display = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::Display);
         self.uses_offsets = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -897,9 +931,57 @@ impl Styles {
         })
     }
 
-    pub(crate) fn sibling_positions(&self, root: &Node) -> Option<SiblingPositions> {
+    pub(crate) fn sibling_positions(
+        &self,
+        root: &Node,
+        context: SelectorContext<'_>,
+    ) -> Option<SiblingPositions> {
         self.uses_sibling_positions
-            .then(|| SiblingPositions::new(root))
+            .then(|| self.build_sibling_positions(root, context))
+    }
+
+    fn build_sibling_positions(
+        &self,
+        root: &Node,
+        context: SelectorContext<'_>,
+    ) -> SiblingPositions {
+        let baseline = SiblingPositions::new(root, |_| true);
+        if !self.uses_display {
+            return baseline;
+        }
+        let mut positions = SiblingPositions::new(root, |path| {
+            self.displayed(
+                path,
+                SelectorContext {
+                    siblings: Some(&baseline),
+                    ..context
+                },
+            )
+        });
+        positions.1 = Some(Box::new(baseline));
+        positions
+    }
+
+    pub(crate) fn displayed(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
+        if !self.uses_display {
+            return true;
+        }
+        // Resolve display against the mounted sibling order before excluding boxes.
+        let siblings = context
+            .siblings
+            .map(|positions| positions.1.as_deref().unwrap_or(positions));
+        let context = SelectorContext {
+            siblings,
+            ..context
+        };
+        !matches!(
+            self.winners(path, context)[Property::Display as usize],
+            Some((_, Value::Visible(false)))
+        )
+    }
+
+    pub(crate) fn filters_presentation(&self) -> bool {
+        self.uses_display || self.uses_visibility
     }
 
     pub(crate) fn text_flow(
@@ -960,7 +1042,8 @@ impl Styles {
         default: impl Fn(&Node) -> Option<&'static str>,
     ) -> Option<&'static str> {
         let siblings = if self.uses_pointer_shapes {
-            path.first().and_then(|root| self.sibling_positions(root))
+            path.first()
+                .and_then(|root| self.sibling_positions(root, context))
         } else {
             None
         };
@@ -1196,17 +1279,20 @@ impl Styles {
     }
 
     pub(crate) fn path_visible(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
-        let siblings = path.first().and_then(|root| self.sibling_positions(root));
+        let siblings = path
+            .first()
+            .and_then(|root| self.sibling_positions(root, context));
         let context = SelectorContext {
             siblings: siblings.as_ref(),
             ..context
         };
-        (1..=path.len())
-            .rev()
-            .find_map(|length| {
-                Self::visibility_declaration(&self.winners(&path[..length], context))
-            })
-            .unwrap_or(true)
+        (1..=path.len()).all(|length| self.displayed(&path[..length], context))
+            && (1..=path.len())
+                .rev()
+                .find_map(|length| {
+                    Self::visibility_declaration(&self.winners(&path[..length], context))
+                })
+                .unwrap_or(true)
     }
 
     fn visibility_declaration(winners: &Winners<'_>) -> Option<bool> {
@@ -1698,6 +1784,7 @@ impl Selector {
 }
 
 pub(crate) fn query(
+    styles: &Styles,
     root: &Node,
     expression: &str,
     context: SelectorContext<'_>,
@@ -1708,7 +1795,7 @@ pub(crate) fn query(
     })?;
     let siblings = selector
         .uses_sibling_positions()
-        .then(|| SiblingPositions::new(root));
+        .then(|| styles.build_sibling_positions(root, context));
     let context = SelectorContext {
         siblings: siblings.as_ref(),
         ..context
@@ -1933,6 +2020,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "offset-x" => Property::OffsetX,
         "offset-y" => Property::OffsetY,
         "visibility" => Property::Visibility,
+        "display" => Property::Display,
         "padding-top" => Property::PaddingTop,
         "padding-right" => Property::PaddingRight,
         "padding-bottom" => Property::PaddingBottom,
@@ -1997,6 +2085,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Pointer => Value::Pointer(parse_pointer_shape(value)?),
             Property::OffsetX | Property::OffsetY => Value::Offset(OffsetAmount::parse(value)?),
             Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
+            Property::Display => Value::Visible(keyword(value, "block", "none")?),
             property
                 if Property::PADDING.contains(&property)
                     || Property::MARGIN.contains(&property) =>
