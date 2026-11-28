@@ -18,6 +18,7 @@ C ABI 1.2 adds `TERMITE_CAP_INTERACTION_DOCUMENT` to `termite_capabilities`. It 
 | `configure_input_modes` | `modes` with desired flags | Effective flags |
 | `inject_interaction` | `input` | `accepted`. Headless sessions only |
 | `poll_interaction` | `timeout_ms` | Original `input`, nullable `target`, and semantic `outcome`, or `null` |
+| `poll_interaction_with_pointer_boundaries` | `timeout_ms` | `routed` with the usual input reply and an ordered `pointer_boundaries` array, or `null` |
 | `focus` | `key` | `null` |
 | `text_recipient` | `key`, `enabled` | `null` |
 | `capture_pointer` | Nullable `owner` | `null` |
@@ -27,6 +28,8 @@ C ABI 1.2 adds `TERMITE_CAP_INTERACTION_DOCUMENT` to `termite_capabilities`. It 
 For example, send a press with `{"kind":"key","key":{"character":"k"},"phase":"press","modifiers":{"control":true}}`. Named keys use strings such as `"tab"`, `"page_down"`, and `"escape"`. Function keys use `{"function":2}`. Modifiers include `shift`, `control`, `alt`, `super_key`, `hyper`, and `meta`. Key phases are `press`, `repeat`, and `release`. Terminal BackTab normalizes to Tab with Shift.
 
 Pointer events carry `column`, `row`, `modifiers`, and a `pointer` value of `"move"`, `{"down":"left"}`, `{"up":"right"}`, `{"drag":"middle"}`, or `{"wheel":{"x":1,"y":0}}`. Coordinates are zero-based. Other inputs include `{"kind":"paste","text":"a\\nb"}`, `{"kind":"terminal_focus","focused":true}`, and `{"kind":"resize","columns":40,"rows":10}`.
+
+ABI 1.5 advertises `TERMITE_CAP_POINTER_BOUNDARIES` for the extended poll. Rust applications can use `Session::poll_interaction_with_pointer_boundaries`. An uncaptured move between hit regions returns a `leave` for the previous component followed by an `enter` for the new one. Each event contains a `component` with its `key` and mount `generation`. Repeated moves within one component and captured moves produce an empty array. Removing a hovered component, disabling mouse reports, or losing terminal focus clears the corresponding hover state.
 
 Live sessions request mouse, bracketed paste, and focus reporting only when configured. The corresponding flags record which modes Termite enabled. Individual reports depend on the emulator. Key-phase support is probed, with ordinary press-only keyboard handling as the fallback. Termite restores acquired modes on exit. Headless sessions can simulate a limited transport by disabling flags. A captured pointer takes precedence over hit testing, and terminal focus loss, unmount, or a screen transition releases capture.
 

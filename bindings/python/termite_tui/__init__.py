@@ -12,6 +12,7 @@ from typing import Sequence
 
 CAP_CONTENT_DOCUMENT = 1 << 2
 CAP_TRANSPORT_OPTIONS = 1 << 3
+CAP_POINTER_BOUNDARIES = 1 << 4
 
 
 class Kind(IntEnum):

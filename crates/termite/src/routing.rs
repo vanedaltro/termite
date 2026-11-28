@@ -2,24 +2,41 @@ use std::{collections::HashSet, time::Duration};
 
 use crate::{
     ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, Mode,
-    RoutedInput, Session,
+    PointerBoundary, PointerKind, RoutedInput, Session,
 };
 
 #[derive(Default)]
 pub(crate) struct Routing {
     capture: Option<ComponentId>,
+    hovered: Option<ComponentId>,
     text_recipients: HashSet<ComponentId>,
 }
 
 impl Routing {
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
+        self.hovered = None;
+    }
+
+    fn pointer_boundaries(&mut self, next: Option<ComponentId>) -> Vec<PointerBoundary> {
+        let previous = std::mem::replace(&mut self.hovered, next);
+        if previous == next {
+            return Vec::new();
+        }
+        previous
+            .map(|component| PointerBoundary::Leave { component })
+            .into_iter()
+            .chain(next.map(|component| PointerBoundary::Enter { component }))
+            .collect()
     }
 
     pub(crate) fn unmount(&mut self, id: ComponentId) {
         self.text_recipients.remove(&id);
         if self.capture == Some(id) {
             self.capture = None;
+        }
+        if self.hovered == Some(id) {
+            self.hovered = None;
         }
     }
 
@@ -99,7 +116,7 @@ impl Session {
         self.headless_modes = modes;
         self.requested_input = modes;
         if !modes.mouse {
-            self.routing.capture = None;
+            self.routing.release_pointer();
         }
         Ok(())
     }
@@ -120,6 +137,17 @@ impl Session {
 
     /// Poll the next input along with its routing and legacy semantic outcome.
     pub fn poll_interaction(&mut self, timeout: Duration) -> Result<Option<RoutedInput>, Error> {
+        Ok(self
+            .poll_interaction_with_pointer_boundaries(timeout)?
+            .map(|(routed, _)| routed))
+    }
+
+    /// Poll normalized input and report any component boundary crossings in leave-then-enter order.
+    /// Captured pointer moves use the capture owner and produce no boundary events.
+    pub fn poll_interaction_with_pointer_boundaries(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {
         let Some(next) = self.next_input(timeout)? else {
             return Ok(None);
         };
@@ -136,6 +164,21 @@ impl Session {
             }
         };
         let target = self.target_for(&input)?;
+        let boundaries = if self.routing.capture.is_none()
+            && matches!(
+                input,
+                InteractionInput::Pointer {
+                    pointer: PointerKind::Move,
+                    ..
+                }
+            ) {
+            let hovered = target
+                .and_then(|key| self.component(key))
+                .map(|node| node.id);
+            self.routing.pointer_boundaries(hovered)
+        } else {
+            Vec::new()
+        };
         let outcome = if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
         } else {
@@ -150,7 +193,7 @@ impl Session {
             match input {
                 InteractionInput::Pointer { .. } => target.map_or(Event::Updated, Event::Targeted),
                 InteractionInput::TerminalFocus { focused: false } => {
-                    self.routing.capture = None;
+                    self.routing.release_pointer();
                     Event::Updated
                 }
                 _ if handled => Event::Updated,
@@ -163,11 +206,14 @@ impl Session {
                 _ => self.dispatch_legacy(legacy)?,
             }
         };
-        Ok(Some(RoutedInput {
-            input,
-            target,
-            outcome,
-        }))
+        Ok(Some((
+            RoutedInput {
+                input,
+                target,
+                outcome,
+            },
+            boundaries,
+        )))
     }
 
     fn target_for(&mut self, input: &InteractionInput) -> Result<Option<Key>, Error> {

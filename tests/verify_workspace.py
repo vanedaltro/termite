@@ -92,12 +92,14 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
             assert replies == reference, (name, "replies differ from native Rust")
         print(f"{name}: all {len(steps)} {fixture} replies match")
 
-    from termite_tui import _load
+    from termite_tui import CAP_POINTER_BOUNDARIES, _load
 
     api = _load()
+    capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 2
-    assert api.termite_capabilities() & 0b11 == 0b11
+    assert api.termite_abi_version() & 0xFFFF >= 5
+    assert capabilities & 0b11 == 0b11
+    assert capabilities & CAP_POINTER_BOUNDARIES
 
 
 def verify_terminal(stage, enhanced):

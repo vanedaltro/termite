@@ -14,8 +14,8 @@ use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
     Error, Event, Geometry, Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key,
     KeyBinding, Layer, Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect,
-    RuntimeEvent, ScreenKind, Session, SessionOptions, Size, Style, Theme, Track, Update,
-    WorkResult,
+    RoutedInput, RuntimeEvent, ScreenKind, Session, SessionOptions, Size, Style, Theme, Track,
+    Update, WorkResult,
 };
 use crate::{
     Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogView,
@@ -114,6 +114,9 @@ enum Request {
         input: InteractionInput,
     },
     PollInteraction {
+        timeout_ms: u32,
+    },
+    PollInteractionWithPointerBoundaries {
         timeout_ms: u32,
     },
     Focus {
@@ -1189,12 +1192,11 @@ impl Request {
             }
             Self::PollInteraction { timeout_ms } => session
                 .poll_interaction(Duration::from_millis(u64::from(timeout_ms)))?
-                .map_or(Value::Null, |routed| {
-                    json!({
-                        "input": routed.input,
-                        "target": routed.target,
-                        "outcome": event(routed.outcome),
-                    })
+                .map_or(Value::Null, routed_input),
+            Self::PollInteractionWithPointerBoundaries { timeout_ms } => session
+                .poll_interaction_with_pointer_boundaries(Duration::from_millis(u64::from(timeout_ms)))?
+                .map_or(Value::Null, |(routed, boundaries)| {
+                    json!({ "routed": routed_input(routed), "pointer_boundaries": boundaries })
                 }),
             Self::Focus { key } => {
                 session.focus(key)?;
@@ -1555,6 +1557,10 @@ fn geometry(entry: &Geometry) -> Value {
         ]
     }
     json!({ "key": entry.key, "bounds": rect(entry.bounds), "clip": rect(entry.clip) })
+}
+
+fn routed_input(routed: RoutedInput) -> Value {
+    json!({ "input": routed.input, "target": routed.target, "outcome": event(routed.outcome) })
 }
 
 pub(crate) fn event(value: Event) -> Value {

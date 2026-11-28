@@ -197,3 +197,11 @@ pub struct RoutedInput {
     pub target: Option<Key>,
     pub outcome: Event,
 }
+
+/// A pointer crossed the boundary of a mounted component.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PointerBoundary {
+    Leave { component: crate::ComponentId },
+    Enter { component: crate::ComponentId },
+}

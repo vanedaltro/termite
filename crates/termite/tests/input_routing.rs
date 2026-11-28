@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use termite::{
     BindingScope, Error, Event, InputModes, InteractionInput, KeyBinding, KeyPhase, KeySymbol,
-    Modifiers, Node, PointerButton, PointerKind, RoutedInput, Session, Shortcut, Size, Theme,
+    Modifiers, Node, PointerBoundary, PointerButton, PointerKind, RoutedInput, Session, Shortcut,
+    Size, Theme,
 };
 
 fn view() -> Node {
@@ -78,6 +79,70 @@ fn pointer_capture_and_paste_have_independent_targets() {
     assert_eq!(
         dispatch(&mut session, pointer(PointerKind::Move)).target,
         Some(2)
+    );
+}
+
+#[test]
+fn pointer_boundaries_follow_hit_regions_and_mount_generations() {
+    let mut session = setup();
+    let editor = session.component(2).unwrap().id;
+    let commands = session.component(5).unwrap().id;
+    let move_to = |session: &mut Session, column, row| {
+        assert!(
+            session
+                .inject_interaction(InteractionInput::Pointer {
+                    column,
+                    row,
+                    pointer: PointerKind::Move,
+                    modifiers: Modifiers::default(),
+                })
+                .unwrap()
+        );
+        session
+            .poll_interaction_with_pointer_boundaries(Duration::ZERO)
+            .unwrap()
+            .unwrap()
+    };
+    let (input, events) = move_to(&mut session, 1, 0);
+    assert_eq!(input.target, Some(2));
+    assert_eq!(events, [PointerBoundary::Enter { component: editor }]);
+    assert!(move_to(&mut session, 2, 0).1.is_empty());
+
+    session.capture_pointer(Some(2)).unwrap();
+    let (input, events) = move_to(&mut session, 20, 1);
+    assert_eq!(input.target, Some(2));
+    assert!(events.is_empty());
+    session.capture_pointer(None).unwrap();
+    let (input, events) = move_to(&mut session, 20, 1);
+    assert_eq!(input.target, Some(5));
+    assert_eq!(
+        events,
+        [
+            PointerBoundary::Leave { component: editor },
+            PointerBoundary::Enter {
+                component: commands
+            },
+        ]
+    );
+    assert_eq!(
+        move_to(&mut session, 32, 0).1,
+        [PointerBoundary::Leave {
+            component: commands
+        }]
+    );
+
+    assert_eq!(
+        move_to(&mut session, 1, 0).1,
+        [PointerBoundary::Enter { component: editor }]
+    );
+    session.submit(Node::button(2, "replace", 6)).unwrap();
+    let replacement = session.component(2).unwrap().id;
+    assert_ne!(replacement, editor);
+    assert_eq!(
+        move_to(&mut session, 1, 0).1,
+        [PointerBoundary::Enter {
+            component: replacement
+        }]
     );
 }
 

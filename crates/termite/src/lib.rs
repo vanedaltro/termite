@@ -53,8 +53,8 @@ pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use drawing::{Drawing, DrawingCommand, DrawingShape, Point};
 pub use editor::{EditEvent, EditMode, Editor, Validation};
 pub use input::{
-    InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerButton, PointerKind,
-    RoutedInput,
+    InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerBoundary, PointerButton,
+    PointerKind, RoutedInput,
 };
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
 pub use log_view::{LogView, display_value};

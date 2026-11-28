@@ -179,5 +179,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_CONTENT_DOCUMENT");
     lua_pushinteger(lua, TERMITE_CAP_TRANSPORT_OPTIONS);
     lua_setfield(lua, -2, "CAP_TRANSPORT_OPTIONS");
+    lua_pushinteger(lua, TERMITE_CAP_POINTER_BOUNDARIES);
+    lua_setfield(lua, -2, "CAP_POINTER_BOUNDARIES");
     return 1;
 }

@@ -70,7 +70,7 @@ impl ComponentKind {
 }
 
 /// Identifies one mounting of a keyed component within its session.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct ComponentId {
     pub key: Key,
     pub generation: u64,

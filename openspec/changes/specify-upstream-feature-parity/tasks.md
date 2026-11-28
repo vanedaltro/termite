@@ -14,6 +14,7 @@
 ## 3. Build the application and widget catalog
 
 - [ ] 3.1 Extend the delivered navigation with pointer enter and leave events, component and descendant focus notifications, separate screen modes, and reusable help panels.
+  - [x] Add ordered uncaptured pointer enter and leave events to the native and shared document APIs. [Workspace protocol](../../../docs/workspace-protocol.md)
 - [x] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
 - [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
 - [x] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
