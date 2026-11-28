@@ -24,7 +24,7 @@ Milestones 1–5 are complete. **Feature-parity release** is next. The [feature-
 | Transports and authoring tools | Shared frame and input contracts | Inline and fixed viewports, supported terminal backends, browser transport, native Rust alloc-only rendering, inspection, and live stylesheet reload. Verify each with its documented platform or runtime profile | [Rendering and platforms](specs/rendering-and-platforms/spec.md) · [Developer tools](specs/developer-tools/spec.md) · [Verified profiles](changes/archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md) |
 | Feature-parity release | Applicable milestones above | Published support matrix linking each inventory entry to consumer test evidence and documenting terminal fallbacks and host-specific profiles | [Parity verification tasks](changes/specify-upstream-feature-parity/tasks.md#5-verify-the-parity-claim) |
 
-The feature-parity release will verify the remaining requirements and publish a support matrix linked to the applicable acceptance evidence.
+Milestone 6 starts with a [release scope](changes/specify-upstream-feature-parity/proposal.md) and [first-pass evidence audit](changes/specify-upstream-feature-parity/release-audit.md). The audit identifies runtime, layout, style and navigation work and shows where case-level or installed-consumer evidence is still required.
 
 ## Review and release checks
 

@@ -1,7 +1,7 @@
 ## 1. Review the coverage contract
 
 - [ ] 1.1 Review the pinned feature inventory, architecture and scenarios. Confirm the supported platform and runtime profiles.
-- [ ] 1.2 Accept and implement the foundation change before exposing dependent features.
+- [x] 1.2 Accept and implement the foundation change before exposing dependent features. [Foundation verification](../archive/2026-11-27-establish-termite-foundation/tasks.md)
 - [ ] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures.
 
 ## 2. Extend the runtime and compositor
@@ -34,3 +34,12 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [ ] 5.1 Expose each shared feature through public Rust, C, C++, Python, Go and Lua entry points.
 - [ ] 5.2 Compare actions, state and styled cells for each applicable catalog entry using installed consumer artifacts. Record terminal and language profile results.
 - [ ] 5.3 Validate the OpenSpec artifacts, publish the support matrix and archive the change only after the applicable acceptance checks pass.
+
+## Milestone 6 execution order
+
+- [x] Audit the inventory rows against the five delivered milestones. [First-pass audit](release-audit.md)
+- [ ] Review the release scope, design and task order with the maintainer. Confirm the declared host profiles.
+- [ ] Close application model and navigation gaps and verify routed events, owner teardown, mode restoration and help through staged consumers.
+- [ ] Close geometry, scrolling, cascade, theme and decoration gaps and verify constrained, overlapping and resized scenes on all six APIs.
+- [ ] Index named catalog cases and add missing assertions for widget behavior, visual properties, capability fallbacks and upstream equivalents.
+- [ ] Verify the isolated consumer installs, older compatible clients, and platform profiles. Publish the support matrix and validate the completed change on the release commit.

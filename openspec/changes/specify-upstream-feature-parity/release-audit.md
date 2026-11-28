@@ -1,0 +1,52 @@
+# Milestone 6 first-pass evidence audit
+
+Baseline: Termite `84e2653`, Textual 8.2.8 and Ratatui 0.30.2. The table follows the [pinned inventory](feature-inventory.md) in order. Evidence refers to suites and fixtures available at the baseline. The last column identifies the remaining implementation or verification needed before publishing the support matrix.
+
+| Inventory requirement | Baseline evidence | Release work |
+| --- | --- | --- |
+| Component lifecycle and queries | Rust component-generation and lifecycle tests, staged dashboard lifecycle and queries | Explicitly cover type, ID, class and selector matching in stable tree order, including removal |
+| Message routing and actions | Rust input-routing tests and staged workspace replay | Verify typed payloads, ancestor bubbling, stop and default suppression |
+| Reactive updates | Rust atomic update and geometry reuse test, staged dashboard changes | Cover derived values, watcher delivery, invalidation levels and coalescing without action loss |
+| Workers and timers | Rust owner-generation timer test and scheduler, staged dashboard timer and worker | Cover cancellation, failure and late delivery for exclusive owner-scoped work in each applicable API |
+| Application helpers | Session title API, terminal guard and PTY lifecycle tests | Close subtitle, suspension and background log routing gaps and verify the active frame survives |
+| Cell geometry and nested layouts | Rust geometry tests, staged dashboard and authoring fixtures | Cover streaming, alignment and missing box and sizing constraints with odd-size resize cases |
+| Grid and docking | Rust dashboard geometry test, staged dashboard resize and clipping | Assert row and column spans, gutters, track sizing and split reservations from consumer APIs |
+| Positioning and layer composition | Dashboard overlays and workspace pointer routing | Close remaining visibility, excluded-layout and shadow behavior and verify paint and hit order together |
+| Scrollable regions | Dashboard scroll offsets and clipped cells, collection widgets | Close missing viewport scrollbar, gutter, keyboard, reveal and resize behavior |
+| Stylesheet cascade | Rust stylesheet precedence and combinator tests, staged invalid and valid reload | Extend declaration coverage, selector states, nesting and initial reset. Check diagnostics and precedence from consumer APIs |
+| Theme tokens and switching | Dashboard palette and stylesheet tokens, staged themed frames | Cover built-in light/dark switching, serialization, token resolution, modifiers and color-depth fallback |
+| Decorations and state styling | Cell styles, structural chrome and drawing fixtures | Implement remaining border, title, hatch, opacity, link, scrollbar and pointer behavior. Assert each named property and fallback |
+| Animation and transitions | Rust motion tests and staged gallery replay | Index duration, speed, delay, easing, completion and cancellation assertions |
+| Input normalization | Rust capture/paste tests and staged workspace replay | Implement uncaptured enter and leave and verify order, capture behavior and transport fallbacks |
+| Key bindings and focus | Rust input priority test and staged workspace shortcuts | Implement focus and blur notifications for components and ancestors and verify ordering |
+| Screens and overlays | Rust modal and focus-restoration tests, staged workspace navigation | Implement independent named modes and verify stack and valid focus restoration |
+| Command discovery | Rust provider tests and staged workspace palette | Expose reusable help and key panels and check refresh from active winning bindings |
+| Styled text and wrapping | Rust rich-text tests and staged gallery replay | Index styled spans, wrapping, alignment, escaping and overflow cases |
+| Markup links and Markdown | Rust content tests and staged gallery replay | Index actions, Markdown navigation and TOC cases and document the custom content equivalent |
+| Text fields and validation | Rust editor tests and staged gallery replay | Index input, masking, validation and suggestions with explicit behavior assertions |
+| Multiline editor | Rust editor tests and staged gallery replay | Index selection, history, syntax ranges and grammar integration cases |
+| Logs and structured values | Rust log tests and staged gallery replay | Index plain, styled and structured output and retention cases |
+| Toggle and choice controls | Rust mounted-widget tests and staged gallery replay | Index each named control and its action or selection behavior |
+| Lists and trees | Rust tree tests and staged gallery replay | Index list, tree and directory cases, including retained selection |
+| Data tables | Rust table tests and staged gallery replay | Index row/cell navigation, scrolling, updates and retained selection |
+| Tabs and content containers | Rust pane tests and staged gallery replay | Index tabs, tab panes, collapsible regions and content switching separately |
+| Labels and structural widgets | Rust chrome and widget fixtures, staged gallery replay | Index the named structural families, including digits, rule and welcome equivalents |
+| Progress and indicators | Rust visual tests and staged gallery replay | Index gauge, line gauge and loading indicator outcomes |
+| Charts and sparklines | Rust visual tests and staged gallery replay | Index grouped bars, datasets, axes and sparkline cases |
+| Canvas and drawing primitives | Rust drawing tests and staged gallery replay | Index each shape, marker mode, clear/fill and clipping case |
+| Calendar and decorative rendering | Rust visual tests and staged gallery replay | Index calendar event highlighting and document original decorative equivalents |
+| Frame buffers and custom widgets | Staged authoring replay mounts keyed cell buffers and reads styled cells | Index cursor, stateful drawing, cell occupancy and integration equivalents |
+| Terminal viewport modes | Staged transport replay and fixed/inline PTY suite | Rerun fullscreen, fixed and inline cases and record negotiated capabilities |
+| Backend selection | Milestone 5 optional backend PTY suite | Rerun the supported backends and index documented fallbacks and unsupported viewport requests |
+| Browser transport | Chromium replay and session checks | Rerun the declared Chromium profile and link input, rendering and teardown assertions |
+| Alloc-only Rust profile | Embedded consumer build and hosted frame equivalence tests | Rerun the declared target build and verify the hosted dependency boundary and equivalent widget cases |
+| Deterministic replay and snapshots | Staged authoring replay and SVG export checks | Index deterministic input, timing, resize and styled export assertions |
+| Live stylesheet and diagnostics | Staged authoring replay and source diagnostics checks | Index rejected reload, retained style and successful update separately |
+| Authoring and integration helpers | Staged authoring replay across all six APIs | Index public construction helpers and document host-specific macro and tooling equivalents |
+| Feature and API coverage | Six-language staged counter, dashboard, workspace, gallery and authoring suites | Link every named widget and style property to applicable assertions and public APIs |
+| Compatibility and installed artifacts | Staged consumer images and transport ABI probe | Verify independent clean installation paths and an older compatible consumer requesting an unsupported capability |
+| Upstream integrations and assets | Inventory notes and Milestone 5 profile documentation | Publish a case-level mapping for each host-specific interface or branded equivalent |
+
+The existing [staged runner](../../../tests/verify-consumers.sh) copies binding sources and compiled libraries into an isolated directory and runs shared replays. The Rust examples are built in the workspace before staging. Release evidence must include independent consumers that build or install using the documented distribution inputs.
+
+Profile evidence starts from the [Milestone 5 checkpoints](../archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md). Ubuntu 24.04 and macOS 15 are the proposed hosted release profiles. Chromium on Ubuntu and the Rust `thumbv7em-none-eabihf` target have dedicated checks. Platforms and transports outside those profiles need their own passing evidence before inclusion in the support matrix.

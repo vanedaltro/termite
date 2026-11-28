@@ -38,4 +38,11 @@ alloc-only Rust rendering, and shared replay and authoring tools.
 
 ## Impact
 
-Extends the Termite design across the shared runtime, rendering, public APIs, conformance fixtures, transport adapters and optional Rust profiles. The [foundation change](../archive/2026-11-27-establish-termite-foundation/proposal.md) supplies the base runtime and binding contracts. This change defines target behavior for subsequent implementation and remains open for review.
+Extends the Termite design across the shared runtime, rendering, public APIs, conformance fixtures, transport adapters and optional Rust profiles. The [foundation change](../archive/2026-11-27-establish-termite-foundation/proposal.md) supplies the base runtime and binding contracts.
+
+## Milestone 6 review
+
+- Close the remaining application model, compositor, style and navigation requirements using the current retained runtime and versioned C ABI.
+- Build a conformance index from the [pinned inventory](feature-inventory.md). Verify each named widget and style property with an applicable assertion. Verify shared behavior through Rust, C, C++, Python, Go and Lua consumer artifacts.
+- Carry forward the supported terminal, browser and alloc-only profiles from Milestone 5. Publish the verified platforms, capabilities, behavioral equivalents and unsupported combinations.
+- Use the [first-pass audit](release-audit.md) to prioritize implementation and pinpoint where existing suites need stronger assertions.
