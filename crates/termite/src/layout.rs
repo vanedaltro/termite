@@ -71,6 +71,91 @@ pub(crate) enum GridLength {
     Fraction { weight: f64, minimum: u16 },
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum FlowLength {
+    Fixed(u16),
+    Flexible {
+        weight: f64,
+        min: u16,
+        max: u16,
+        extra: u16,
+    },
+}
+
+pub(crate) fn resolve_flow_lengths(lengths: &[FlowLength], available: u16) -> Vec<u16> {
+    // Compare totals before rounding so fractional remainders can follow authored order.
+    let total_at = |unit: f64| {
+        lengths
+            .iter()
+            .map(|length| match *length {
+                FlowLength::Fixed(cells) => f64::from(cells),
+                FlowLength::Flexible {
+                    weight,
+                    min,
+                    max,
+                    extra,
+                } => (weight * unit + f64::from(extra))
+                    .max(f64::from(min))
+                    .min(f64::from(max)),
+            })
+            .sum::<f64>()
+    };
+    let goal = f64::from(available);
+    let unit = if total_at(0.0) >= goal {
+        0.0
+    } else if total_at(f64::MAX) <= goal {
+        f64::MAX
+    } else {
+        let mut high = 1.0;
+        while high < f64::MAX / 2.0 && total_at(high) < goal {
+            high *= 2.0;
+        }
+        let mut low = 0.0;
+        for _ in 0..52 {
+            let mid = low + (high - low) / 2.0;
+            if total_at(mid) < goal {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+        high
+    };
+    let mut spare = usize::from(available);
+    let mut rounded: Vec<_> = lengths
+        .iter()
+        .map(|length| {
+            let result = match *length {
+                FlowLength::Fixed(cells) => (cells, false),
+                FlowLength::Flexible {
+                    weight,
+                    min,
+                    max,
+                    extra,
+                } => {
+                    let exact = (weight * unit + f64::from(extra))
+                        .max(f64::from(min))
+                        .min(f64::from(max));
+                    let cells = (exact + 1e-7).floor() as u16;
+                    (cells, exact > f64::from(cells) + 1e-7)
+                }
+            };
+            spare = spare.saturating_sub(usize::from(result.0));
+            result
+        })
+        .collect();
+    for (cells, fractional) in &mut rounded {
+        if spare == 0 {
+            break;
+        }
+        if *fractional {
+            *cells += 1;
+            spare -= 1;
+        }
+    }
+    rounded.into_iter().map(|(cells, _)| cells).collect()
+}
+
 impl Tracks {
     pub(crate) fn new(tracks: &[Track], length: u16, gap: u16) -> Self {
         let gaps = tracks.len().saturating_sub(1);

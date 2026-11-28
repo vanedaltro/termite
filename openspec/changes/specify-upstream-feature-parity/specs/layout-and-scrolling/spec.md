@@ -22,6 +22,14 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - THEN the size limits apply to the declared box and the widget paints within the resulting content area
 - AND inline action targets follow their rendered cells when alignment changes
 
+#### Scenario: Flow sizing redistributes space within bounds
+- GIVEN a row or column combines fixed, percentage, intrinsic, and fractional dimensions with size limits
+- WHEN the viewport is arranged and resized
+- THEN fixed and intrinsic children and collapsed margins take their space before fractional allocation
+- AND a fractional child at its limit leaves available space for other fractional children
+- AND group alignment shifts paint and hit boxes together
+- AND a percentage size retains the scroll viewport as its reference while the content moves
+
 ### Requirement: Grid and docking
 Grid SHALL support explicit rows and columns, track sizing, gutters and cell spans. Docked and split panes SHALL reserve edges before laying out remaining flow content.
 

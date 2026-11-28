@@ -12,7 +12,9 @@ use crate::{
     TextTarget, Theme,
     decoration::{EdgeInsets, KeylineGrid, extent},
     editor::EditorLayout,
-    layout::{GridCursor, GridLength, GridSlot, Tracks, take_dock},
+    layout::{
+        FlowLength, GridCursor, GridLength, GridSlot, Tracks, resolve_flow_lengths, take_dock,
+    },
     markdown::MarkdownViewport,
     motion::Timeline,
     stylesheet::{
@@ -967,6 +969,32 @@ struct Painter<'frame, 'view> {
 
 type LayeredChild<'a> = (usize, &'a Node, Rect);
 
+struct SizedFlow<'a> {
+    children: &'a [Node],
+    slots: Vec<(&'a Node, Rect)>,
+    extent: Size,
+}
+
+fn flow_children(node: &Node) -> Option<(&[Node], bool)> {
+    match &node.kind {
+        Kind::Row(children) => Some((children, true)),
+        Kind::Column(children) => Some((children, false)),
+        _ => None,
+    }
+}
+
+fn leading_margin(margin: EdgeInsets, horizontal: bool) -> i32 {
+    if horizontal { margin.left } else { margin.top }
+}
+
+fn trailing_margin(margin: EdgeInsets, horizontal: bool) -> i32 {
+    if horizontal {
+        margin.right
+    } else {
+        margin.bottom
+    }
+}
+
 struct StylesheetGrid<'a> {
     style: GridStyle<'a>,
     children: &'a [Node],
@@ -1473,7 +1501,15 @@ impl<'view> Painter<'_, 'view> {
 
     fn absolute_flow_box(&mut self, node: &'view Node, parent: Rect) -> Rect {
         let mut bounds = self.node_margin(node).content_bounds(parent);
-        bounds.height = self.desired_box_rows(node, bounds.width).min(bounds.height);
+        if self.styles.uses_box_dimensions {
+            let [width, height] = self.box_axes(node, bounds);
+            bounds.width = self.flow_width(node, width, bounds.width, false);
+            bounds.height = height
+                .resolve(None, || self.desired_box_rows(node, bounds.width))
+                .min(bounds.height);
+        } else {
+            bounds.height = self.desired_box_rows(node, bounds.width).min(bounds.height);
+        }
         bounds
     }
 
@@ -1482,6 +1518,137 @@ impl<'view> Painter<'_, 'view> {
             || self.styles.uses_display
             || self.styles.uses_position
             || self.styles.uses_flow_edges
+    }
+
+    fn uses_sized_flow(&self) -> bool {
+        self.styles.uses_box_dimensions
+            || self
+                .styles
+                .alignment(&self.path, self.details.selectors, false)
+                != [AxisAlignment::Start; 2]
+    }
+
+    fn sized_flow(
+        &mut self,
+        children: &'view [Node],
+        bounds: Rect,
+        horizontal: bool,
+        natural: [bool; 2],
+        fill_main: bool,
+    ) -> SizedFlow<'view> {
+        let mut items = Vec::new();
+        let mut lengths = Vec::new();
+        let mut margin_space = 0i32;
+        let mut trailing = None;
+        let main_natural = natural[usize::from(!horizontal)];
+        for child in children {
+            if !self.node_displayed(child)
+                || self.node_absolute(child)
+                || self.node_flow_edge(child).is_some()
+            {
+                continue;
+            }
+            let margin = self.node_margin(child);
+            let available = margin.content_bounds(bounds);
+            let [width, height] = self.box_axes(child, available);
+            let gap = trailing.map_or(leading_margin(margin, horizontal), |previous: i32| {
+                previous.max(leading_margin(margin, horizontal))
+            });
+            trailing = Some(trailing_margin(margin, horizontal));
+            margin_space = margin_space.saturating_add(gap);
+            let known_width =
+                (!horizontal).then(|| self.flow_width(child, width, available.width, natural[0]));
+            let (main, flex_default) = if horizontal {
+                (width, Some(1.0))
+            } else {
+                (height, None)
+            };
+            let mut measure = || match known_width {
+                Some(width) => self.desired_box_rows(child, width),
+                None => self.intrinsic_box_columns(child),
+            };
+            let length = match main.fraction(flex_default) {
+                Some(weight) if !main_natural || fill_main => {
+                    let min = if main_natural && weight > 0.0 {
+                        main.constrain(measure())
+                    } else {
+                        main.min
+                    };
+                    FlowLength::Flexible {
+                        weight,
+                        min,
+                        max: main.max,
+                        extra: main.fraction_insets,
+                    }
+                }
+                Some(weight) if weight > 0.0 => FlowLength::Fixed(main.constrain(measure())),
+                Some(_) => FlowLength::Fixed(main.constrain(main.fraction_insets)),
+                None => FlowLength::Fixed(main.resolve(None, measure)),
+            };
+            lengths.push(length);
+            items.push((child, available, margin, gap, height, known_width));
+        }
+        let capacity = if horizontal {
+            bounds.width
+        } else {
+            bounds.height
+        };
+        let room = extent(
+            i32::from(capacity)
+                .saturating_sub(margin_space)
+                .saturating_sub(trailing.unwrap_or(0)),
+        );
+        let sizes = resolve_flow_lengths(&lengths, room);
+        let mut main_offset = 0i32;
+        let mut cross_extent = 0u16;
+        let slots = items
+            .into_iter()
+            .zip(sizes)
+            .map(
+                |((child, available, margin, gap, height, known_width), length)| {
+                    main_offset = main_offset.saturating_add(gap);
+                    let slot = if let Some(width) = known_width {
+                        cross_extent =
+                            cross_extent.max(extent(i32::from(width) + margin.left + margin.right));
+                        Rect::new(margin.left, main_offset, width, length)
+                    } else {
+                        let height = height
+                            .resolve((!natural[1]).then_some(available.height), || {
+                                self.desired_box_rows(child, length)
+                            });
+                        cross_extent =
+                            cross_extent.max(extent(i32::from(height) + margin.vertical()));
+                        Rect::new(main_offset, margin.top, length, height)
+                    };
+                    main_offset = main_offset.saturating_add(i32::from(length));
+                    (child, slot)
+                },
+            )
+            .collect();
+        let main_extent = extent(main_offset.saturating_add(trailing.unwrap_or(0)));
+        let extent = if horizontal {
+            Size::new(main_extent, cross_extent)
+        } else {
+            Size::new(cross_extent, main_extent)
+        };
+        SizedFlow {
+            children,
+            slots,
+            extent,
+        }
+    }
+
+    fn flow_width(
+        &mut self,
+        child: &'view Node,
+        width: BoxAxis,
+        available: u16,
+        natural: bool,
+    ) -> u16 {
+        width.resolve(
+            (!natural || width.fraction(None).is_some()).then_some(available),
+            || self.intrinsic_box_columns(child),
+        )
     }
 
     fn row_slots(
@@ -1563,6 +1730,15 @@ impl<'view> Painter<'_, 'view> {
             let bounds = Rect::new(0, 0, width, self.frame.size.rows);
             let columns = self.grid_columns(&grid, bounds, Some(width));
             return self.grid_rows(&grid, bounds, &columns, None).extent();
+        }
+        if self.uses_sized_flow()
+            && let Some((children, horizontal)) = flow_children(node)
+        {
+            let bounds = Rect::new(0, 0, width, self.frame.size.rows);
+            return self
+                .sized_flow(children, bounds, horizontal, [false, true], false)
+                .extent
+                .rows;
         }
         let styled_rows = match &node.kind {
             Kind::Row(children) if self.flow_uses_styles() => {
@@ -1647,6 +1823,16 @@ impl<'view> Painter<'_, 'view> {
             return self
                 .grid_columns(&grid, Rect::new(0, 0, size.columns, size.rows), None)
                 .extent();
+        }
+        if self.uses_sized_flow()
+            && let Some((children, horizontal)) = flow_children(node)
+        {
+            let size = self.frame.size;
+            let bounds = Rect::new(0, 0, size.columns, size.rows);
+            return self
+                .sized_flow(children, bounds, horizontal, [true, true], false)
+                .extent
+                .columns;
         }
         match &node.kind {
             Kind::Label(text) | Kind::Button { text, .. } => text_columns(text),
@@ -1777,6 +1963,48 @@ impl<'view> Painter<'_, 'view> {
             self.paint_scrollbars(node.key, layout, &colors, clip);
             return true;
         }
+        if self.uses_sized_flow()
+            && let Some((children, row)) = flow_children(node)
+        {
+            let (x, y) = node.flow_scroll;
+            let mut size = Size::new(0, 0);
+            let (layout, plan) = loop {
+                let layout = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
+                let viewport = layout.viewport;
+                let plan = self.sized_flow(children, viewport, row, [horizontal, vertical], true);
+                size = Size::new(
+                    if horizontal {
+                        size.columns.max(plan.extent.columns)
+                    } else {
+                        0
+                    },
+                    if vertical {
+                        size.rows.max(plan.extent.rows)
+                    } else {
+                        0
+                    },
+                );
+                let fitted = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
+                if fitted.viewport == viewport {
+                    break (fitted, plan);
+                }
+            };
+            let viewport = layout.viewport;
+            Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
+            if !viewport.empty() {
+                let mut origin = viewport;
+                origin.x -= i32::from(layout.state.x);
+                origin.y -= i32::from(layout.state.y);
+                self.paint_sized_flow(
+                    plan,
+                    origin,
+                    clip.intersection(viewport),
+                    fixed_origin.unwrap_or(origin),
+                );
+            }
+            self.paint_scrollbars(node.key, layout, &colors, clip);
+            return true;
+        }
         let columns = if horizontal {
             self.intrinsic_content_columns(node)
         } else {
@@ -1823,6 +2051,13 @@ impl<'view> Painter<'_, 'view> {
                 .then_some(bounds.height);
             let rows = self.grid_rows(&grid, bounds, &columns, height);
             self.paint_stylesheet_grid(grid, (&columns, &rows), bounds, clip, absolute_bounds);
+            return;
+        }
+        if self.uses_sized_flow()
+            && let Some((children, horizontal)) = flow_children(node)
+        {
+            let plan = self.sized_flow(children, bounds, horizontal, [false; 2], true);
+            self.paint_sized_flow(plan, bounds, clip, absolute_bounds);
             return;
         }
         let mut ordered = Vec::new();
@@ -2023,6 +2258,39 @@ impl<'view> Painter<'_, 'view> {
         ordered.sort_by_key(|&(rank, _, _)| rank);
         for (_, child, bounds) in ordered {
             self.paint_box(child, bounds, clip);
+        }
+    }
+
+    fn paint_sized_flow(
+        &mut self,
+        flow: SizedFlow<'view>,
+        bounds: Rect,
+        clip: Rect,
+        absolute_bounds: Rect,
+    ) {
+        let [horizontal, vertical] =
+            self.styles
+                .alignment(&self.path, self.details.selectors, false);
+        let x = bounds.x + i32::from(horizontal.offset(bounds.width, flow.extent.columns));
+        let y = bounds.y + i32::from(vertical.offset(bounds.height, flow.extent.rows));
+        let mut slots = flow.slots.into_iter().peekable();
+        let mut ordered = Vec::new();
+        for child in flow.children {
+            let slot =
+                if let Some((_, mut slot)) = slots.next_if(|(placed, _)| placed.key == child.key) {
+                    slot.x = slot.x.saturating_add(x);
+                    slot.y = slot.y.saturating_add(y);
+                    slot
+                } else if self.node_displayed(child) && self.node_absolute(child) {
+                    self.absolute_flow_box(child, absolute_bounds)
+                } else {
+                    continue;
+                };
+            self.paint_child(child, slot, clip, &mut ordered);
+        }
+        ordered.sort_by_key(|&(rank, _, _)| rank);
+        for (_, child, slot) in ordered {
+            self.paint_box(child, slot, clip);
         }
     }
 

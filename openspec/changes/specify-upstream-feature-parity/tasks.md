@@ -18,7 +18,8 @@
   - [x] Place stylesheet splits and docks in rows and columns, keeping them fixed during automatic scrolling. [Shared edge placement replay](../../../tests/fixtures/stylesheet-flow-edges.ndjson)
   - [x] Place stylesheet grids with spans, implicit rows, repeating tracks, and measured sizes. Verify grids in nested flow and with fixed edges around a scrolling viewport. [Shared stylesheet grid replay](../../../tests/fixtures/stylesheet-grid.ndjson)
   - [x] Apply box sizing and min/max limits to grid and edge children, align stylesheet grids, and align static text with its hit targets. [Shared box sizing replay](../../../tests/fixtures/stylesheet-box-sizing.ndjson)
-  - [ ] Verify independent stylesheet grid and edge arrangement across named layers. Extend sizing and alignment to ordinary flow and audit interactive content alignment.
+  - [x] Resolve bounded fractional sizing and group alignment in rows and columns, with viewport-relative sizing during scroll. [Shared flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson)
+  - [ ] Verify independent stylesheet grid and edge arrangement across named layers, remaining sizing constraints, and interactive content alignment.
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
   - [x] Support thumb dragging and separate hover and active track and thumb styles. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
 - [ ] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md).

@@ -75,6 +75,7 @@ pub(crate) struct Styles {
     pub(crate) uses_flow_edges: bool,
     uses_grid_layout: bool,
     uses_alignment: bool,
+    pub(crate) uses_box_dimensions: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
@@ -781,6 +782,7 @@ enum Value {
     Spacing(i16),
     Offset(OffsetAmount),
     AutoSize,
+    BoxFraction(f64),
     ContentBox(bool),
     Alignment(AxisAlignment),
     Visible(bool),
@@ -911,13 +913,15 @@ enum BoxLength {
     Default,
     Auto,
     Cells(u16),
+    Fraction(f64),
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct BoxAxis {
     length: BoxLength,
-    min: u16,
-    max: u16,
+    pub(crate) min: u16,
+    pub(crate) max: u16,
+    pub(crate) fraction_insets: u16,
 }
 
 impl BoxAxis {
@@ -930,7 +934,20 @@ impl BoxAxis {
             BoxLength::Default => default.unwrap_or_else(intrinsic),
             BoxLength::Auto => intrinsic(),
             BoxLength::Cells(size) => size,
+            BoxLength::Fraction(weight) => {
+                let basis = default.unwrap_or_else(intrinsic);
+                ((weight * f64::from(basis)).round_ties_even() as u16)
+                    .saturating_add(self.fraction_insets)
+            }
         })
+    }
+
+    pub(crate) fn fraction(self, default: Option<f64>) -> Option<f64> {
+        match self.length {
+            BoxLength::Fraction(weight) => Some(weight),
+            BoxLength::Default => default,
+            _ => None,
+        }
     }
 }
 
@@ -1063,6 +1080,22 @@ impl Styles {
                         | Property::ContentAlignY
                 )
             });
+        self.uses_box_dimensions =
+            rules
+                .iter()
+                .flat_map(|rule| &rule.declarations)
+                .any(|declaration| {
+                    matches!(
+                        declaration.property,
+                        Property::Width
+                            | Property::Height
+                            | Property::MinWidth
+                            | Property::MinHeight
+                            | Property::MaxWidth
+                            | Property::MaxHeight
+                            | Property::BoxSizing
+                    )
+                });
         self.uses_shadows = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1310,10 +1343,12 @@ impl Styles {
                 length: match values[property as usize] {
                     Some((_, Value::Offset(length))) => BoxLength::Cells(resolve(*length)),
                     Some((_, Value::AutoSize)) => BoxLength::Auto,
+                    Some((_, Value::BoxFraction(weight))) => BoxLength::Fraction(*weight),
                     _ => BoxLength::Default,
                 },
                 min: limit(min, 0),
                 max: limit(max, u16::MAX),
+                fraction_insets: if content_box { insets } else { 0 },
             }
         })
     }
@@ -2688,6 +2723,13 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 _ => return None,
             },
             Property::Width | Property::Height if value == "auto" => Value::AutoSize,
+            Property::Width | Property::Height if value.ends_with("fr") => {
+                let weight = value.strip_suffix("fr")?.parse::<f64>().ok()?;
+                if !(0.0..=f64::from(u16::MAX)).contains(&weight) {
+                    return None;
+                }
+                Value::BoxFraction(weight)
+            }
             Property::Width
             | Property::Height
             | Property::MinWidth
