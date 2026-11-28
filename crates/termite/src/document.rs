@@ -107,6 +107,12 @@ enum Request {
     BeginWorker {
         owner: Key,
         group: Option<u64>,
+        exclusive: Option<bool>,
+    },
+    Workers,
+    CancelWorkers {
+        owner: Key,
+        group: Option<u64>,
     },
     FinishWorker {
         ticket: u64,
@@ -1464,9 +1470,14 @@ impl Request {
                 }, action)?
             }),
             Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(ticket, control)?}),
-            Self::BeginWorker { owner, group } => {
-                json!({ "ticket": session.begin_host_worker(owner, group)? })
-            }
+            Self::BeginWorker { owner, group, exclusive } => json!({
+                "ticket": session.begin_host_worker_with_options(owner, crate::WorkerOptions {
+                    group,
+                    exclusive: exclusive.unwrap_or(group.is_some()),
+                })?
+            }),
+            Self::Workers => json!({ "workers": session.workers()? }),
+            Self::CancelWorkers { owner, group } => json!({ "tickets": session.cancel_workers(owner, group)? }),
             Self::FinishWorker { ticket, outcome } => {
                 let result = match outcome {
                     WorkerOutcome::Completed { value } => WorkResult::Completed(value),

@@ -34,7 +34,9 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `advance_clock` | `millis` | `null`. Headless sessions only |
 | `timer` | `owner` node key, `delay_ms`, optional `repeat_ms`, `action`. ABI 1.22 also accepts optional `ticks` and `paused` | `ticket` |
 | `control_timer` | `ticket`, and `control` of `pause`, `resume`, or `reset` | `changed` |
-| `begin_worker` | `owner` node key, optional exclusive `group` | `ticket` |
+| `begin_worker` | `owner` node key, optional `group`. ABI 1.23 also accepts optional `exclusive` | `ticket` |
+| `workers` | None | Active `workers` in ticket order, each with `ticket`, `owner` identity, and `group` |
+| `cancel_workers` | `owner` node key and optional `group` | Cancelled `tickets` in ticket order |
 | `finish_worker` | `ticket`, and `outcome` of `{"kind":"completed","value":42}` or `{"kind":"failed","message":"reason"}` | `accepted`. False means that ticket can no longer publish |
 | `cancel_task` | `ticket` | `cancelled` |
 | `poll_runtime` | None | One timer or worker event, or `null` |
@@ -54,6 +56,17 @@ the initial delay again and restores the original tick limit. Paused timers
 remain bound to the same mounted owner and are removed on unmount. Rust
 exposes the same behavior through `Session::schedule_timer_with_options`
 and `Session::control_timer`.
+
+ABI 1.23 advertises `TERMITE_CAP_WORKER_GROUPS`. By default, supplying a
+group to `begin_worker` replaces pending work in that group for the same
+mounted owner. Set `exclusive: false` to run several workers in one
+group. Set `exclusive: true` without a group to replace that owner's
+unnamed workers. `cancel_workers` cancels the specified owner's members
+of a group, or all its workers when the group is omitted. Timers use
+`cancel_task`. Each cancelled ticket still produces a runtime outcome,
+and late results cannot publish. Hosts handle cancellation of their
+underlying jobs. Native Rust exposes the same controls through
+`WorkerOptions`, `Session::workers`, and `Session::cancel_workers`.
 
 The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` with `columns` and `rows`, and `pointer` with zero-based `column` and `row`. Poll replies use `idle`, `updated`, `resized` with dimensions, `action` with its ID, `targeted` with the topmost visible component key, or `quit`. Dashboard replay uses injected pointer events. Native terminal mouse reporting belongs to the next input and navigation milestone.
 

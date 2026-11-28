@@ -60,6 +60,23 @@ pub enum RuntimeEvent {
     },
 }
 
+/// Worker grouping and replacement policy.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct WorkerOptions {
+    /// Group identifier within the owner. `None` identifies the unnamed group.
+    pub group: Option<u64>,
+    /// Cancel existing workers with the same mounted owner and group.
+    pub exclusive: bool,
+}
+
+/// A worker awaiting completion or cancellation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct WorkerInfo {
+    pub ticket: TaskId,
+    pub owner: ComponentId,
+    pub group: Option<u64>,
+}
+
 #[derive(Clone)]
 pub struct Cancellation(Arc<AtomicBool>);
 
@@ -226,13 +243,10 @@ impl Scheduler {
     pub(crate) fn worker(
         &mut self,
         owner: ComponentId,
-        group: Option<u64>,
+        options: WorkerOptions,
         work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
-        self.collect_workers();
-        self.check_worker_capacity()?;
-
-        let id = self.allocate_id()?;
+        let (id, replaced) = self.prepare_worker(owner, options)?;
         let cancellation = Cancellation(Arc::new(AtomicBool::new(false)));
         let token = cancellation.clone();
         let submit = self.submit.clone();
@@ -248,23 +262,22 @@ impl Scheduler {
             })?;
 
         self.running.insert(id);
-        self.track_worker(id, owner, group, cancellation);
+        self.track_worker(id, owner, options.group, cancellation, replaced);
         Ok(id)
     }
 
     pub(crate) fn begin_host_worker(
         &mut self,
         owner: ComponentId,
-        group: Option<u64>,
+        options: WorkerOptions,
     ) -> Result<TaskId, Error> {
-        self.collect_workers();
-        self.check_worker_capacity()?;
-        let id = self.allocate_id()?;
+        let (id, replaced) = self.prepare_worker(owner, options)?;
         self.track_worker(
             id,
             owner,
-            group,
+            options.group,
             Cancellation(Arc::new(AtomicBool::new(false))),
+            replaced,
         );
         Ok(id)
     }
@@ -276,16 +289,28 @@ impl Scheduler {
         self.publish(id, result)
     }
 
-    fn check_worker_capacity(&self) -> Result<(), Error> {
+    fn prepare_worker(
+        &mut self,
+        owner: ComponentId,
+        options: WorkerOptions,
+    ) -> Result<(TaskId, Vec<TaskId>), Error> {
+        self.collect_workers();
+        let replaced = if options.exclusive {
+            self.worker_tickets(owner, |group| group == options.group)
+        } else {
+            Vec::new()
+        };
+        // Replaced host tickets free capacity immediately. Native threads
+        // still occupy their slots until they exit, even after cancellation.
         let host = self
             .workers
             .keys()
-            .filter(|id| !self.running.contains(id))
+            .filter(|id| !self.running.contains(id) && !replaced.contains(id))
             .count();
         if self.running.len() + host >= MAX_WORKERS {
             return Err(Error::WorkerLimit);
         }
-        Ok(())
+        Ok((self.allocate_id()?, replaced))
     }
 
     fn track_worker(
@@ -294,14 +319,10 @@ impl Scheduler {
         owner: ComponentId,
         group: Option<u64>,
         cancellation: Cancellation,
+        replaced: Vec<TaskId>,
     ) {
-        if group.is_some() {
-            let previous = self.workers.iter().find_map(|(&id, worker)| {
-                (worker.owner == owner && worker.group == group).then_some(id)
-            });
-            if let Some(id) = previous {
-                self.cancel(id);
-            }
+        for previous in replaced {
+            self.cancel(previous);
         }
         self.workers.insert(
             id,
@@ -311,6 +332,41 @@ impl Scheduler {
                 cancellation,
             },
         );
+    }
+
+    pub(crate) fn workers(&mut self) -> Vec<WorkerInfo> {
+        self.collect_workers();
+        self.workers
+            .iter()
+            .map(|(&ticket, worker)| WorkerInfo {
+                ticket,
+                owner: worker.owner,
+                group: worker.group,
+            })
+            .collect()
+    }
+
+    fn worker_tickets(
+        &self,
+        owner: ComponentId,
+        matches_group: impl Fn(Option<u64>) -> bool,
+    ) -> Vec<TaskId> {
+        self.workers
+            .iter()
+            .filter(|(_, worker)| worker.owner == owner && matches_group(worker.group))
+            .map(|(&id, _)| id)
+            .collect()
+    }
+
+    pub(crate) fn cancel_workers(&mut self, owner: ComponentId, group: Option<u64>) -> Vec<TaskId> {
+        self.collect_workers();
+        let tickets = self.worker_tickets(owner, |worker_group| {
+            group.is_none_or(|group| worker_group == Some(group))
+        });
+        for &ticket in &tickets {
+            self.cancel(ticket);
+        }
+        tickets
     }
 
     pub(crate) fn cancel(&mut self, id: TaskId) -> bool {
@@ -339,12 +395,7 @@ impl Scheduler {
                 ..
             } => *source != owner || *result == WorkResult::Cancelled,
         });
-        let owned: Vec<_> = self
-            .workers
-            .iter()
-            .filter_map(|(&id, worker)| (worker.owner == owner).then_some(id))
-            .collect();
-        for id in owned {
+        for id in self.worker_tickets(owner, |_| true) {
             self.cancel(id);
         }
     }
@@ -435,10 +486,14 @@ mod tests {
             key: 8,
             generation: 1,
         };
+        let options = WorkerOptions {
+            group: Some(42),
+            exclusive: true,
+        };
         let (release, wait) = mpsc::channel();
         let (observed, notices) = mpsc::channel();
         let first = scheduler
-            .worker(owner, Some(42), move |cancel| {
+            .worker(owner, options, move |cancel| {
                 wait.recv().unwrap();
                 observed.send(cancel.is_cancelled()).unwrap();
                 Ok(1)
@@ -446,7 +501,7 @@ mod tests {
             .unwrap();
         let (release_next, wait_next) = mpsc::channel();
         let second = scheduler
-            .worker(owner, Some(42), move |cancel| {
+            .worker(owner, options, move |cancel| {
                 wait_next.recv().unwrap();
                 assert!(cancel.is_cancelled());
                 Ok(2)
@@ -482,5 +537,61 @@ mod tests {
             assert_eq!(scheduler.poll(), None);
         }
         assert!(scheduler.running.is_empty());
+    }
+
+    #[test]
+    fn full_scheduler_reuses_a_host_slot_but_keeps_a_running_thread_slot() {
+        let mut scheduler = Scheduler::new(true);
+        let owner = ComponentId {
+            key: 8,
+            generation: 1,
+        };
+        let (release, wait) = mpsc::channel();
+        let native_options = WorkerOptions {
+            group: Some(1),
+            exclusive: true,
+        };
+        let native = scheduler
+            .worker(owner, native_options, move |cancel| {
+                wait.recv().unwrap();
+                Ok(u64::from(cancel.is_cancelled()))
+            })
+            .unwrap();
+        let host_options = WorkerOptions {
+            group: Some(2),
+            exclusive: true,
+        };
+        let host = scheduler.begin_host_worker(owner, host_options).unwrap();
+        for _ in 0..MAX_WORKERS - 2 {
+            scheduler
+                .begin_host_worker(owner, WorkerOptions::default())
+                .unwrap();
+        }
+
+        assert!(matches!(
+            scheduler.begin_host_worker(owner, native_options),
+            Err(Error::WorkerLimit)
+        ));
+        assert!(scheduler.workers.contains_key(&native));
+        assert_eq!(scheduler.poll(), None);
+        let replacement = scheduler.begin_host_worker(owner, host_options).unwrap();
+        assert_eq!(replacement, (MAX_WORKERS + 1) as TaskId);
+        assert!(!scheduler.finish_host_worker(host, WorkResult::Completed(42)));
+        assert_eq!(
+            scheduler.poll(),
+            Some(RuntimeEvent::Worker {
+                id: host,
+                owner,
+                result: WorkResult::Cancelled,
+            })
+        );
+        assert_eq!(scheduler.workers().len(), MAX_WORKERS);
+        release.send(()).unwrap();
+        let completion = scheduler
+            .output
+            .recv_timeout(Duration::from_secs(1))
+            .unwrap();
+        assert_eq!(completion.id, native);
+        assert_eq!(completion.result, WorkResult::Completed(0));
     }
 }

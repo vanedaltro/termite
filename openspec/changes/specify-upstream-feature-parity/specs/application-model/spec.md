@@ -44,6 +44,13 @@ Applications SHALL schedule one-shot and repeating timers and background work, r
 - WHEN the second job supersedes the first and the owner unmounts
 - THEN neither cancelled job can mutate the released UI and completion status is observable
 
+#### Scenario: Manage grouped workers without affecting other owners
+- GIVEN multiple nonexclusive workers share an owner and group
+- WHEN the application submits an exclusive worker in that group or cancels the group
+- THEN the application observes cancellation for every replaced or cancelled ticket in creation order
+- AND unrelated groups, timers, and other mounted owners remain active
+- AND a replaced host ticket frees capacity for its replacement
+
 ### Requirement: Application helpers
 Applications SHALL configure title and subtitle, start and stop a session, manage window focus and suspend/resume, and display background output without corrupting the active interface.
 

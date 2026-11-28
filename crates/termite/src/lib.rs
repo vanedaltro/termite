@@ -85,7 +85,10 @@ pub use render::Frame;
 pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
-pub use scheduler::{Cancellation, RuntimeEvent, TaskId, TimerControl, TimerOptions, WorkResult};
+pub use scheduler::{
+    Cancellation, RuntimeEvent, TaskId, TimerControl, TimerOptions, WorkResult, WorkerInfo,
+    WorkerOptions,
+};
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
@@ -479,14 +482,60 @@ impl Session {
         group: Option<u64>,
         work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
+        self.spawn_worker_with_options(
+            owner,
+            WorkerOptions {
+                group,
+                exclusive: group.is_some(),
+            },
+            work,
+        )
+    }
+
+    /// Start a native thread worker with an explicit group replacement policy.
+    pub fn spawn_worker_with_options(
+        &mut self,
+        owner: Key,
+        options: WorkerOptions,
+        work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
+    ) -> Result<TaskId, Error> {
         let owner = self.task_owner(owner)?;
-        self.scheduler.worker(owner, group, work)
+        self.scheduler.worker(owner, options, work)
     }
 
     /// Register work performed by the host and return its generation-scoped ticket.
     pub fn begin_host_worker(&mut self, owner: Key, group: Option<u64>) -> Result<TaskId, Error> {
+        self.begin_host_worker_with_options(
+            owner,
+            WorkerOptions {
+                group,
+                exclusive: group.is_some(),
+            },
+        )
+    }
+
+    /// Track a worker run by the host with an explicit group replacement policy.
+    pub fn begin_host_worker_with_options(
+        &mut self,
+        owner: Key,
+        options: WorkerOptions,
+    ) -> Result<TaskId, Error> {
         let owner = self.task_owner(owner)?;
-        self.scheduler.begin_host_worker(owner, group)
+        self.scheduler.begin_host_worker(owner, options)
+    }
+
+    /// List active workers in ticket order. Completed and cancelled workers
+    /// report their outcomes through `poll_runtime`.
+    pub fn workers(&mut self) -> Result<Vec<WorkerInfo>, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.workers())
+    }
+
+    /// Cancel workers in a group, or all workers of the current owner if the
+    /// group is omitted. The returned tickets are in creation order.
+    pub fn cancel_workers(&mut self, owner: Key, group: Option<u64>) -> Result<Vec<TaskId>, Error> {
+        let owner = self.task_owner(owner)?;
+        Ok(self.scheduler.cancel_workers(owner, group))
     }
 
     /// Publish a host worker result on the owner thread. Stale tickets return false.
