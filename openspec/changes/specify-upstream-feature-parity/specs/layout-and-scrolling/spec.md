@@ -38,3 +38,11 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - WHEN content overflows and later fits inside the reserved viewport
 - THEN the shown bars use proportional thumbs and the configured thickness
 - AND the empty gutter remains reserved without drawing a bar
+
+#### Scenario: Drag a scrollbar thumb
+
+- GIVEN the pointer is on a scroll region thumb
+- WHEN the user presses, drags beyond the track, and releases
+- THEN the thumb SHALL use its active style during the drag
+- AND the offset SHALL clamp to the track's corresponding limit
+- AND the released pointer SHALL follow normal hit testing

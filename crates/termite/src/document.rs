@@ -707,6 +707,10 @@ struct SceneScrollbars {
     track: Option<SceneStyle>,
     thumb: Option<SceneStyle>,
     corner: Option<SceneStyle>,
+    hover_track: Option<SceneStyle>,
+    hover_thumb: Option<SceneStyle>,
+    active_track: Option<SceneStyle>,
+    active_thumb: Option<SceneStyle>,
 }
 
 impl SceneScrollbars {
@@ -731,6 +735,10 @@ impl SceneScrollbars {
                 .map(SceneStyle::build)
                 .transpose()?
                 .unwrap_or(defaults.corner),
+            hover_track: self.hover_track.map(SceneStyle::build).transpose()?,
+            hover_thumb: self.hover_thumb.map(SceneStyle::build).transpose()?,
+            active_track: self.active_track.map(SceneStyle::build).transpose()?,
+            active_thumb: self.active_thumb.map(SceneStyle::build).transpose()?,
         })
     }
 }

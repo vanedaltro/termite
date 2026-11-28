@@ -597,6 +597,7 @@ impl Session {
                 title: &self.title,
                 hints: &hints,
                 contextual_help: contextual_help(self.root.as_ref(), &self.components, self.focus),
+                scroll_pointer: self.routing.scroll_pointer,
                 timeline: &self.timeline,
                 now,
             };

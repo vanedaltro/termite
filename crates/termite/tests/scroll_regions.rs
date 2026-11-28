@@ -87,3 +87,58 @@ fn automatic_scrollbars_share_gutters_without_consuming_the_last_content_cell() 
     assert_eq!((state.columns, state.rows), (1, 1));
     assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "C");
 }
+
+#[test]
+fn replacing_the_scroll_region_releases_its_drag_capture() {
+    use termite::{
+        InteractionInput, Modifiers, PointerButton, PointerKind, ScrollbarAxis,
+        ScrollbarVisibility, Scrollbars,
+    };
+
+    let mut session = Session::headless(Size::new(8, 5), Theme::default()).unwrap();
+    session
+        .submit(Node::scroll_with_scrollbars(
+            1,
+            Size::new(8, 8),
+            0,
+            0,
+            Node::label(2, "Content"),
+            Scrollbars {
+                vertical: ScrollbarAxis {
+                    visibility: ScrollbarVisibility::Always,
+                    thickness: 1,
+                },
+                ..Scrollbars::default()
+            },
+        ))
+        .unwrap();
+    let dispatch = |session: &mut Session, column, row, pointer| {
+        session
+            .inject_interaction(InteractionInput::Pointer {
+                column,
+                row,
+                pointer,
+                modifiers: Modifiers::default(),
+            })
+            .unwrap();
+        session
+            .poll_interaction(std::time::Duration::ZERO)
+            .unwrap()
+            .unwrap()
+            .target
+    };
+    assert_eq!(
+        dispatch(&mut session, 7, 0, PointerKind::Down(PointerButton::Left)),
+        Some(1)
+    );
+    assert_eq!(
+        dispatch(&mut session, 20, 20, PointerKind::Drag(PointerButton::Left)),
+        Some(1)
+    );
+    assert_eq!(session.scroll_state(1).unwrap().y, 3);
+    session.submit(Node::label(1, "Replacement")).unwrap();
+    assert_eq!(
+        dispatch(&mut session, 20, 20, PointerKind::Drag(PointerButton::Left)),
+        None
+    );
+}

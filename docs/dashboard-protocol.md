@@ -85,6 +85,8 @@ ABI 1.12 advertises `TERMITE_CAP_SCROLLBARS`. A `scroll` node can include a `scr
 
 The optional `track`, `thumb`, and `corner` values use the same style format as nodes. Thumbs show the visible fraction and move with the offset. Pressing a track outside its thumb scrolls by one viewport. Native Rust uses `Node::scroll_with_scrollbars` with `Scrollbars`.
 
+ABI 1.13 advertises `TERMITE_CAP_SCROLLBAR_INTERACTION`. A primary-button press on a thumb captures the pointer for that scrollbar. Dragging beyond a track reaches the corresponding scroll limit. Release, loss of terminal focus, and explicit application capture end the drag. The optional `hover_track`, `hover_thumb`, `active_track`, and `active_thumb` styles override the base styles. An omitted active style falls back to hover, then base.
+
 Styles contain `foreground`, `background`, and `bold`. Color codes match the C header. Stylesheet declarations support `color`, `background`, and `bold`, with type, universal, ID, class, focus and disabled selectors, and child and descendant combinators. Color values include `default`, `white`, `cyan`, `#RRGGBB`, and `var(--token)`. Missing tokens let the next valid declaration apply. `initial` restores the theme property. Indexed mode maps RGB to the xterm color cube.
 
 The [shared fixture](../tests/fixtures/dashboard.ndjson) contains a complete dashboard replay that uses this protocol. Run it with the [staged consumer check](../tests/verify-consumers.sh).

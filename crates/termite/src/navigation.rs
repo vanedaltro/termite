@@ -401,6 +401,7 @@ impl Session {
                 render::Details {
                     hints: &hints,
                     contextual_help: crate::contextual_help(root, components, focus),
+                    scroll_pointer: Default::default(),
                     ..details
                 }
             } else {

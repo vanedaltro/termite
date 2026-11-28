@@ -51,6 +51,10 @@ pub struct Scrollbars {
     pub track: Style,
     pub thumb: Style,
     pub corner: Style,
+    pub hover_track: Option<Style>,
+    pub hover_thumb: Option<Style>,
+    pub active_track: Option<Style>,
+    pub active_thumb: Option<Style>,
 }
 
 impl Default for Scrollbars {
@@ -68,7 +72,93 @@ impl Default for Scrollbars {
                 ..Style::default()
             },
             corner: Style::default(),
+            hover_track: None,
+            hover_thumb: None,
+            active_track: None,
+            active_thumb: None,
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Axis {
+    Horizontal,
+    Vertical,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ScrollHit {
+    owner: crate::ComponentId,
+    axis: Axis,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Drag {
+    hit: ScrollHit,
+    pointer_start: i32,
+    grab: i32,
+    offset_start: u16,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ScrollPointer {
+    hover: Option<ScrollHit>,
+    drag: Option<Drag>,
+}
+
+impl ScrollPointer {
+    pub(crate) fn capture(self) -> Option<crate::ComponentId> {
+        self.drag.map(|drag| drag.hit.owner)
+    }
+
+    pub(crate) fn unmount(&mut self, id: crate::ComponentId) {
+        if self.capture() == Some(id) {
+            self.drag = None;
+        }
+        if self.hover.is_some_and(|hover| hover.owner == id) {
+            self.hover = None;
+        }
+    }
+
+    pub(crate) fn styles(self, key: Key, axis: Axis, bars: Scrollbars) -> (Style, Style) {
+        let matches = |hit: ScrollHit| hit.owner.key == key && hit.axis == axis;
+        let active = self.drag.is_some_and(|drag| matches(drag.hit));
+        let hovered = active || self.hover.is_some_and(matches);
+        let track = if hovered {
+            bars.hover_track.unwrap_or(bars.track)
+        } else {
+            bars.track
+        };
+        let thumb = if hovered {
+            bars.hover_thumb.unwrap_or(bars.thumb)
+        } else {
+            bars.thumb
+        };
+        if active {
+            (
+                bars.active_track.unwrap_or(track),
+                bars.active_thumb.unwrap_or(thumb),
+            )
+        } else {
+            (track, thumb)
+        }
+    }
+}
+
+impl Axis {
+    fn select<T>(self, horizontal: T, vertical: T) -> T {
+        match self {
+            Self::Horizontal => horizontal,
+            Self::Vertical => vertical,
+        }
+    }
+
+    fn bar(self, layout: ScrollLayout) -> Option<ScrollbarLayout> {
+        self.select(layout.horizontal, layout.vertical)
+    }
+
+    fn replace_offset(self, state: ScrollState, offset: u16) -> (u16, u16) {
+        self.select((offset, state.y), (state.x, offset))
     }
 }
 
@@ -261,15 +351,6 @@ impl Session {
         target: Key,
         input: &InteractionInput,
     ) -> Result<bool, Error> {
-        if let InteractionInput::Pointer {
-            column,
-            row,
-            pointer: PointerKind::Down(PointerButton::Left),
-            ..
-        } = input
-        {
-            return self.scrollbar_press(target, (*column).into(), (*row).into());
-        }
         let Some(input) = ScrollInput::from_event(input) else {
             return Ok(false);
         };
@@ -291,40 +372,149 @@ impl Session {
         Ok(true)
     }
 
-    fn scrollbar_press(&mut self, key: Key, column: i32, row: i32) -> Result<bool, Error> {
-        if !self
-            .component(key)
-            .is_some_and(|component| component.kind == crate::ComponentKind::Scroll)
-        {
+    pub(crate) fn route_scroll_pointer(
+        &mut self,
+        target: Option<Key>,
+        input: &InteractionInput,
+    ) -> Result<bool, Error> {
+        let InteractionInput::Pointer {
+            column,
+            row,
+            pointer,
+            ..
+        } = *input
+        else {
+            return Ok(false);
+        };
+        let (column, row) = (i32::from(column), i32::from(row));
+        if let Some(drag) = self.routing.scroll_pointer.drag {
+            match pointer {
+                PointerKind::Move | PointerKind::Drag(PointerButton::Left) => {
+                    self.drag_scrollbar(drag, column, row)?;
+                    return Ok(true);
+                }
+                PointerKind::Up(PointerButton::Left) => {
+                    self.routing.scroll_pointer.drag = None;
+                    self.invalidate(Invalidation::Paint);
+                }
+                _ => return Ok(false),
+            }
+        }
+        if !matches!(
+            pointer,
+            PointerKind::Move | PointerKind::Down(_) | PointerKind::Up(_)
+        ) {
             return Ok(false);
         }
-        let Some(layout) = self.refresh_frame()?.scroll_layout(key) else {
+        let hit = self.scrollbar_at(target, column, row)?;
+        let hovered = hit.map(|(hit, _, _)| hit);
+        if self.routing.scroll_pointer.hover != hovered {
+            self.routing.scroll_pointer.hover = hovered;
+            self.invalidate(Invalidation::Paint);
+        }
+        let Some((hit, bar, state)) =
+            hit.filter(|_| pointer == PointerKind::Down(PointerButton::Left))
+        else {
             return Ok(false);
         };
-        let state = layout.state;
-        let offset = if let Some(bar) = layout
-            .horizontal
-            .filter(|bar| bar.track.contains(column, row))
-        {
-            state.offset(
-                page_direction(column, bar.thumb.x, bar.thumb.right()) * i32::from(state.columns),
-                0,
-            )
-        } else if let Some(bar) = layout
-            .vertical
-            .filter(|bar| bar.track.contains(column, row))
-        {
-            state.offset(
-                0,
-                page_direction(row, bar.thumb.y, bar.thumb.bottom()) * i32::from(state.rows),
-            )
+        let axis = hit.axis;
+        let position = axis.select(column, row);
+        let thumb_start = axis.select(bar.thumb.x, bar.thumb.y);
+        let thumb_end = axis.select(bar.thumb.right(), bar.thumb.bottom());
+        let direction = page_direction(position, thumb_start, thumb_end);
+        if direction == 0 {
+            self.routing.scroll_pointer.drag = Some(Drag {
+                hit,
+                pointer_start: position,
+                grab: position - thumb_start,
+                offset_start: axis.select(state.x, state.y),
+            });
+            self.invalidate(Invalidation::Paint);
         } else {
-            return Ok(false);
-        };
-        if self.store_scroll_offset(key, offset.0, offset.1) {
-            self.invalidate(Invalidation::Layout);
+            let delta = (
+                direction * i32::from(state.columns),
+                direction * i32::from(state.rows),
+            );
+            let (dx, dy) = axis.select((delta.0, 0), (0, delta.1));
+            let (x, y) = state.offset(dx, dy);
+            self.move_scrollbar(hit.owner.key, x, y);
         }
         Ok(true)
+    }
+
+    fn scrollbar_at(
+        &mut self,
+        target: Option<Key>,
+        column: i32,
+        row: i32,
+    ) -> Result<Option<(ScrollHit, ScrollbarLayout, ScrollState)>, Error> {
+        let Some(component) = target
+            .and_then(|key| self.component(key))
+            .filter(|component| component.kind == crate::ComponentKind::Scroll)
+        else {
+            return Ok(None);
+        };
+        let Some(layout) = self.refresh_frame()?.scroll_layout(component.id.key) else {
+            return Ok(None);
+        };
+        Ok([Axis::Horizontal, Axis::Vertical]
+            .into_iter()
+            .find_map(|axis| {
+                let bar = axis.bar(layout)?;
+                bar.track.contains(column, row).then_some((
+                    ScrollHit {
+                        owner: component.id,
+                        axis,
+                    },
+                    bar,
+                    layout.state,
+                ))
+            }))
+    }
+
+    fn drag_scrollbar(&mut self, drag: Drag, column: i32, row: i32) -> Result<(), Error> {
+        let key = drag.hit.owner.key;
+        let axis = drag.hit.axis;
+        let Some(layout) = self.refresh_frame()?.scroll_layout(key) else {
+            self.clear_scroll_pointer();
+            return Ok(());
+        };
+        let Some(bar) = axis.bar(layout) else {
+            self.clear_scroll_pointer();
+            return Ok(());
+        };
+        let limit = axis.select(layout.state.max_x, layout.state.max_y);
+        let track_start = axis.select(bar.track.x, bar.track.y);
+        let travel = axis.select(
+            bar.track.width - bar.thumb.width,
+            bar.track.height - bar.thumb.height,
+        );
+        let position = axis.select(column, row);
+        if travel == 0 {
+            return Ok(());
+        }
+        let offset = if position == drag.pointer_start {
+            drag.offset_start.min(limit)
+        } else {
+            let start = (position - drag.grab - track_start).clamp(0, i32::from(travel));
+            ((i64::from(start) * i64::from(limit) + i64::from(travel) / 2) / i64::from(travel))
+                as u16
+        };
+        let (x, y) = axis.replace_offset(layout.state, offset);
+        self.move_scrollbar(key, x, y);
+        Ok(())
+    }
+
+    fn move_scrollbar(&mut self, key: Key, x: u16, y: u16) {
+        if self.store_scroll_offset(key, x, y) {
+            self.invalidate(Invalidation::Layout);
+        }
+    }
+
+    pub(crate) fn clear_scroll_pointer(&mut self) {
+        if std::mem::take(&mut self.routing.scroll_pointer) != ScrollPointer::default() {
+            self.invalidate(Invalidation::Paint);
+        }
     }
 
     pub(crate) fn reveal_arranged_component(&mut self, key: Key) -> Result<bool, Error> {

@@ -95,13 +95,13 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     from termite_tui import (
         CAP_FOCUS_EVENTS, CAP_HELP_PANELS, CAP_MESSAGE_ROUTING,
         CAP_POINTER_BOUNDARIES, CAP_REACTIVE_STATE, CAP_SCREEN_MODES,
-        CAP_SCROLLBARS, CAP_SCROLL_REGIONS, _load,
+        CAP_SCROLLBARS, CAP_SCROLLBAR_INTERACTION, CAP_SCROLL_REGIONS, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 12
+    assert api.termite_abi_version() & 0xFFFF >= 13
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -111,6 +111,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_REACTIVE_STATE
     assert capabilities & CAP_SCROLL_REGIONS
     assert capabilities & CAP_SCROLLBARS
+    assert capabilities & CAP_SCROLLBAR_INTERACTION
 
 
 def verify_terminal(stage, enhanced):

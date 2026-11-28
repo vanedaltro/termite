@@ -300,6 +300,7 @@ pub(crate) struct Details<'a> {
     pub title: &'a str,
     pub hints: &'a [String],
     pub contextual_help: Option<&'a str>,
+    pub scroll_pointer: crate::scroll::ScrollPointer,
     pub timeline: &'a Timeline,
     pub now: Duration,
 }
@@ -433,7 +434,7 @@ impl<'view> Painter<'_, 'view> {
         if let Kind::Scroll { scrollbars, .. } = &node.kind
             && let Some(layout) = self.frame.scroll_layout(node.key)
         {
-            self.paint_scrollbars(layout, *scrollbars, position.clip);
+            self.paint_scrollbars(node.key, layout, *scrollbars, position.clip);
         }
         self.animated_style = previous;
         self.path.pop();
@@ -528,7 +529,7 @@ impl<'view> Painter<'_, 'view> {
                     ),
                     clip.intersection(viewport),
                 );
-                self.paint_scrollbars(layout, *scrollbars, clip);
+                self.paint_scrollbars(node.key, layout, *scrollbars, clip);
             }
             Kind::Animated {
                 id,
@@ -566,6 +567,7 @@ impl<'view> Painter<'_, 'view> {
 
     fn paint_scrollbars(
         &mut self,
+        key: Key,
         layout: crate::scroll::ScrollLayout,
         bars: crate::Scrollbars,
         clip: Rect,
@@ -573,9 +575,16 @@ impl<'view> Painter<'_, 'view> {
         if clip.empty() {
             return;
         }
-        for scrollbar in [layout.horizontal, layout.vertical].into_iter().flatten() {
-            self.paint_scroll_fill(scrollbar.track.intersection(clip), "░", bars.track);
-            self.paint_scroll_fill(scrollbar.thumb.intersection(clip), "█", bars.thumb);
+        use crate::scroll::Axis;
+        for (axis, scrollbar) in [
+            (Axis::Horizontal, layout.horizontal),
+            (Axis::Vertical, layout.vertical),
+        ] {
+            if let Some(scrollbar) = scrollbar {
+                let (track, thumb) = self.details.scroll_pointer.styles(key, axis, bars);
+                self.paint_scroll_fill(scrollbar.track.intersection(clip), "░", track);
+                self.paint_scroll_fill(scrollbar.thumb.intersection(clip), "█", thumb);
+            }
         }
         if let Some(corner) = layout.corner {
             self.paint_scroll_fill(corner.intersection(clip), " ", bars.corner);

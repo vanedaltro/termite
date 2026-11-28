@@ -93,12 +93,14 @@ pub(crate) struct Routing {
     capture: Option<ComponentId>,
     hovered: Option<ComponentId>,
     text_recipients: HashSet<ComponentId>,
+    pub(crate) scroll_pointer: crate::scroll::ScrollPointer,
 }
 
 impl Routing {
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.hovered = None;
+        self.scroll_pointer = Default::default();
     }
 
     fn pointer_boundaries(&mut self, next: Option<ComponentId>) -> Vec<PointerBoundary> {
@@ -115,6 +117,7 @@ impl Routing {
 
     pub(crate) fn unmount(&mut self, id: ComponentId) {
         self.text_recipients.remove(&id);
+        self.scroll_pointer.unmount(id);
         if self.capture == Some(id) {
             self.capture = None;
         }
@@ -162,6 +165,7 @@ impl Session {
     pub fn capture_pointer(&mut self, owner: Option<Key>) -> Result<(), Error> {
         self.ensure_open()?;
         self.routing.capture = owner.map(|key| self.task_owner(key)).transpose()?;
+        self.clear_scroll_pointer();
         Ok(())
     }
 
@@ -192,6 +196,7 @@ impl Session {
         };
         self.requested_input = modes;
         if !effective.mouse {
+            self.clear_scroll_pointer();
             self.routing.release_pointer();
         }
         Ok(effective)
@@ -206,6 +211,7 @@ impl Session {
         self.headless_modes = modes;
         self.requested_input = modes;
         if !modes.mouse {
+            self.clear_scroll_pointer();
             self.routing.release_pointer();
         }
         Ok(())
@@ -254,7 +260,11 @@ impl Session {
             }
         };
         let target = self.target_for(&input)?;
-        let boundaries = if self.routing.capture.is_none()
+        let boundaries = if self
+            .routing
+            .capture
+            .or(self.routing.scroll_pointer.capture())
+            .is_none()
             && matches!(
                 input,
                 InteractionInput::Pointer {
@@ -272,18 +282,22 @@ impl Session {
         let outcome = if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
         } else {
-            let handled = match target {
-                Some(key) => {
-                    self.route_widget(key, &input)?
-                        || self.route_pane(key, &input)?
-                        || self.route_text_target(key, &input)?
-                        || self.route_scroll(key, &input)?
-                }
-                None => false,
-            };
+            let scrollbar =
+                self.routing.capture.is_none() && self.route_scroll_pointer(target, &input)?;
+            let handled = scrollbar
+                || match target {
+                    Some(key) => {
+                        self.route_widget(key, &input)?
+                            || self.route_pane(key, &input)?
+                            || self.route_text_target(key, &input)?
+                            || self.route_scroll(key, &input)?
+                    }
+                    None => false,
+                };
             match input {
                 InteractionInput::Pointer { .. } => target.map_or(Event::Updated, Event::Targeted),
                 InteractionInput::TerminalFocus { focused: false } => {
+                    self.clear_scroll_pointer();
                     self.routing.release_pointer();
                     Event::Updated
                 }
@@ -310,7 +324,11 @@ impl Session {
     fn target_for(&mut self, input: &InteractionInput) -> Result<Option<Key>, Error> {
         Ok(match input {
             InteractionInput::Pointer { column, row, .. } => {
-                if let Some(owner) = self.routing.capture {
+                if let Some(owner) = self
+                    .routing
+                    .capture
+                    .or(self.routing.scroll_pointer.capture())
+                {
                     Some(owner.key)
                 } else if *column < self.size.columns
                     && *row < self.size.rows
