@@ -187,7 +187,7 @@ impl Session {
         (*phase == KeyPhase::Press || binding.repeat).then_some(binding.action)
     }
 
-    fn screen_root(&self) -> Option<ComponentId> {
+    pub(crate) fn screen_root(&self) -> Option<ComponentId> {
         self.components().first().map(|node| node.id)
     }
 }

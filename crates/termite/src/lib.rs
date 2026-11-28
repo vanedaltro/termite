@@ -15,6 +15,7 @@ mod input;
 mod layout;
 mod log_view;
 mod markdown;
+mod message;
 mod motion;
 mod navigation;
 mod overlay;
@@ -59,6 +60,7 @@ pub use input::{
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
 pub use log_view::{LogView, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
+pub use message::{Message, MessageControl, MessageDelivery, MessageDeliveryKind};
 use motion::Timeline;
 pub use motion::{
     Easing, Motion, MotionEvent, MotionProperty, MotionTiming, MotionValue, TransitionId,
@@ -211,6 +213,7 @@ pub struct Session {
     hyperlinks: bool,
     next_directory_ticket: u64,
     focus: Option<Key>,
+    messages: message::Messages,
     focus_notifications: routing::FocusNotifications,
     input: VecDeque<QueuedInput>,
     routing: Routing,
@@ -283,6 +286,7 @@ impl Session {
             hyperlinks: false,
             next_directory_ticket: 1,
             focus: None,
+            messages: message::Messages::default(),
             focus_notifications: routing::FocusNotifications::default(),
             input: VecDeque::new(),
             routing: Routing::default(),
@@ -319,6 +323,7 @@ impl Session {
         for change in &changes {
             if let Lifecycle::Unmounted(component) = change {
                 self.scheduler.unmount(component.id);
+                self.messages.unmount(component.id);
                 self.routing.unmount(component.id);
                 self.shortcuts.unmount(component.id);
                 self.overlays.unmount(component.id);
@@ -654,6 +659,7 @@ impl Session {
         self.scheduler.close();
         self.timeline = Timeline::default();
         self.focus = None;
+        self.messages = message::Messages::default();
         self.focus_notifications = routing::FocusNotifications::default();
         self.buttons.clear();
         if let Mode::Live(mut terminal) = std::mem::replace(&mut self.mode, Mode::Closed) {

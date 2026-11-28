@@ -69,6 +69,20 @@ ABI 1.7 advertises `TERMITE_CAP_SCREEN_MODES`. Every session starts in the `defa
 
 ABI 1.8 advertises `TERMITE_CAP_HELP_PANELS`. Mount a `key_panel` or `help_panel` node with a reserved `rows` count. Both automatically show the labeled bindings returned by `key_hints`, one per line. `help_panel` also shows the nearest nonempty `help` Markdown from the focused node or its ancestors. The panels follow focus and binding changes and clip to their available rows. Rust applications use `Chrome::KeyPanel`, `Chrome::HelpPanel`, and `Node::with_help`.
 
+## Application messages
+
+ABI 1.9 advertises `TERMITE_CAP_MESSAGE_ROUTING`. A message has a `name`, a structured JSON `payload`, optional `bubbles` (true by default), and an optional `default_action` name. Register a handler on a mounted component and dispatch each returned action on the session owner thread.
+
+| Operation | Fields besides `op` | Reply |
+| --- | --- | --- |
+| `bind_message` | Component `owner`, message `name`, numeric `action` | `null` |
+| `bind_named_action` | Binding `scope`, action `name`, numeric `action` | `null` |
+| `begin_message` | `message`, optional component `target` | First delivery or `null`. The target defaults to the focused component or the screen root |
+| `advance_message` | Delivery `ticket`, `sequence`, optional `control` | Next delivery or `null` |
+| `cancel_message` | `ticket` | Whether a pending route was cancelled |
+
+Deliveries identify the target and recipient by mount generation and carry the original message and action ID. After running a handler, set `control.stop` to skip the remaining ancestors or `control.prevent_default` to suppress the default action. Either flag can be used independently. A named default resolves from the target through its ancestors, then the screen, then the global scope. Old acknowledgements cannot consume the next delivery. The session keeps up to 64 pending routes and releases a route when its target is unmounted.
+
 Each command entry has `id`, `label`, `description`, `available`, and `action`. Providers may finish asynchronously and publish results on the session owner. Search matches all the case-insensitive query terms across the label and description. Provider registration order and entry order determine display order. Successful invocation consumes the query. Screen transitions also clear the active query.
 
 The [shared replay](../tests/fixtures/workspace.ndjson) checks expected replies, styled snapshots, and routing through all six language APIs. The [consumer harness](../tests/verify-consumers.sh) also drives the live workspace on a pseudoterminal.

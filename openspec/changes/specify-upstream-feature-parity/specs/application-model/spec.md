@@ -16,6 +16,11 @@ The runtime SHALL route typed events to the active target, bubble propagating ev
 - WHEN the event is dispatched to the child
 - THEN the parent action is suppressed for that event
 
+#### Scenario: Suppress the default independently
+- GIVEN a bubbling application message carries a structured payload and names a scoped default action
+- WHEN the target prevents the default without stopping propagation
+- THEN ancestor handlers receive the original payload in order and the named default action is skipped
+
 ### Requirement: Reactive updates
 The runtime SHALL support validation, derived values, change notifications, and explicit invalidation of rendering, layout, and composition after state changes. It SHALL coalesce updates before a frame without dropping distinct action events.
 

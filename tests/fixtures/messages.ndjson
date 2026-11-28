@@ -1,0 +1,26 @@
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"row","key":2,"children":[{"kind":"button","key":3,"text":"Edit","action":3}]},{"kind":"button","key":4,"text":"View","action":4}]}},"expect":{}}
+{"request":{"op":"bind_message","owner":1,"name":"selected","action":10},"expect":null}
+{"request":{"op":"bind_message","owner":2,"name":"selected","action":11},"expect":null}
+{"request":{"op":"bind_message","owner":3,"name":"selected","action":12},"expect":null}
+{"request":{"op":"bind_named_action","scope":"global","name":"commit","action":20},"expect":null}
+{"request":{"op":"bind_named_action","scope":"screen","name":"commit","action":21},"expect":null}
+{"request":{"op":"bind_named_action","scope":{"component":3},"name":"commit","action":22},"expect":null}
+{"request":{"op":"begin_message","message":{"name":"selected","payload":{"key":3,"pinned":true,"tags":["界",7]},"default_action":"commit"}},"expect":{"ticket":1,"sequence":1,"target":{"key":3,"generation":3},"recipient":{"key":3,"generation":3},"action":12,"kind":"handler","message":{"payload":{"key":3,"pinned":true,"tags":["界",7]},"bubbles":true}}}
+{"request":{"op":"advance_message","ticket":1,"sequence":1,"control":{"stop":true,"prevent_default":true}},"expect":null}
+{"request":{"op":"begin_message","message":{"name":"selected","payload":{"key":3,"pinned":true,"tags":["界",7]},"default_action":"commit"}},"expect":{"ticket":2,"sequence":1,"target":{"key":3,"generation":3},"recipient":{"key":3,"generation":3},"action":12,"kind":"handler"}}
+{"request":{"op":"advance_message","ticket":2,"sequence":1,"control":{"prevent_default":true}},"expect":{"ticket":2,"sequence":2,"target":{"key":3,"generation":3},"recipient":{"key":2,"generation":2},"action":11,"kind":"handler","message":{"payload":{"key":3,"pinned":true,"tags":["界",7]}}}}
+{"request":{"op":"advance_message","ticket":2,"sequence":2,"control":{}},"expect":{"ticket":2,"sequence":3,"target":{"key":3,"generation":3},"recipient":{"key":1,"generation":1},"action":10,"kind":"handler","message":{"payload":{"key":3,"pinned":true,"tags":["界",7]}}}}
+{"request":{"op":"advance_message","ticket":2,"sequence":3,"control":{}},"expect":null}
+{"request":{"op":"begin_message","message":{"name":"selected","payload":{"key":3,"pinned":true,"tags":["界",7]},"default_action":"commit"}},"expect":{"ticket":3,"sequence":1,"target":{"key":3,"generation":3},"recipient":{"key":3,"generation":3},"action":12,"kind":"handler"}}
+{"request":{"op":"advance_message","ticket":3,"sequence":1,"control":{"stop":true}},"expect":{"ticket":3,"sequence":2,"target":{"key":3,"generation":3},"recipient":{"key":3,"generation":3},"action":22,"kind":"default_action"}}
+{"request":{"op":"advance_message","ticket":3,"sequence":2,"control":{}},"expect":null}
+{"request":{"op":"begin_message","message":{"name":"selected","payload":{"key":3,"pinned":true,"tags":["界",7]},"default_action":"commit","bubbles":false}},"expect":{"ticket":4,"sequence":1,"target":{"key":3,"generation":3},"recipient":{"key":3,"generation":3},"action":12,"kind":"handler"}}
+{"request":{"op":"advance_message","ticket":4,"sequence":1,"control":{}},"expect":{"ticket":4,"sequence":2,"target":{"key":3,"generation":3},"recipient":{"key":3,"generation":3},"action":22,"kind":"default_action"}}
+{"request":{"op":"focus","key":4},"expect":null}
+{"request":{"op":"begin_message","message":{"name":"selected","payload":{"key":3,"pinned":true,"tags":["界",7]},"default_action":"commit"}},"expect":{"ticket":5,"sequence":1,"target":{"key":4,"generation":4},"recipient":{"key":1,"generation":1},"action":10,"kind":"handler"}}
+{"request":{"op":"advance_message","ticket":5,"sequence":1,"control":{}},"expect":{"ticket":5,"sequence":2,"target":{"key":4,"generation":4},"recipient":{"key":1,"generation":1},"action":21,"kind":"default_action"}}
+{"request":{"op":"begin_message","message":{"name":"selected","payload":{"key":3,"pinned":true,"tags":["界",7]},"default_action":"commit"},"target":3},"expect":{"ticket":6,"sequence":1,"target":{"key":3,"generation":3},"recipient":{"key":3,"generation":3},"action":12,"kind":"handler"}}
+{"request":{"op":"cancel_message","ticket":6},"expect":{"cancelled":true}}
+{"request":{"op":"advance_message","ticket":6,"sequence":1,"control":{}},"expect":null}
+{"request":{"op":"submit","root":{"kind":"label","key":5,"text":"New screen root"}},"expect":{}}
+{"request":{"op":"begin_message","message":{"name":"selected","payload":false,"default_action":"commit"}},"expect":{"ticket":7,"sequence":1,"target":{"key":5,"generation":5},"recipient":null,"action":20,"kind":"default_action","message":{"payload":false}}}

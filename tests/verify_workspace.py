@@ -92,17 +92,21 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
             assert replies == reference, (name, "replies differ from native Rust")
         print(f"{name}: all {len(steps)} {fixture} replies match")
 
-    from termite_tui import CAP_FOCUS_EVENTS, CAP_HELP_PANELS, CAP_POINTER_BOUNDARIES, CAP_SCREEN_MODES, _load
+    from termite_tui import (
+        CAP_FOCUS_EVENTS, CAP_HELP_PANELS, CAP_MESSAGE_ROUTING,
+        CAP_POINTER_BOUNDARIES, CAP_SCREEN_MODES, _load,
+    )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 8
+    assert api.termite_abi_version() & 0xFFFF >= 9
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
     assert capabilities & CAP_SCREEN_MODES
     assert capabilities & CAP_HELP_PANELS
+    assert capabilities & CAP_MESSAGE_ROUTING
 
 
 def verify_terminal(stage, enhanced):
@@ -188,6 +192,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "focus")
     verify_replay(stage, sys.argv[2], "screen-modes")
     verify_replay(stage, sys.argv[2], "help-panels")
+    verify_replay(stage, sys.argv[2], "messages")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

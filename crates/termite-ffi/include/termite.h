@@ -77,6 +77,7 @@ typedef struct {
 #define TERMITE_CAP_FOCUS_EVENTS UINT64_C(32)
 #define TERMITE_CAP_SCREEN_MODES UINT64_C(64)
 #define TERMITE_CAP_HELP_PANELS UINT64_C(128)
+#define TERMITE_CAP_MESSAGE_ROUTING UINT64_C(256)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);

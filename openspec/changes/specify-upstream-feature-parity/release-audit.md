@@ -7,7 +7,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Inventory requirement | Baseline evidence | Release work |
 | --- | --- | --- |
 | Component lifecycle and queries | Rust component-generation and lifecycle tests, staged dashboard lifecycle and queries | Explicitly cover type, ID, class and selector matching in stable tree order, including removal |
-| Message routing and actions | Rust input-routing tests and staged workspace replay | Verify typed payloads, ancestor bubbling, stop and default suppression |
+| Message routing and actions | Rust input-routing tests and staged workspace replay | The Milestone 6 branch adds structured application messages and scoped defaults. The shared replay checks bubbling, payloads, propagation stop and default suppression. Rust verifies stale acknowledgements and mount cleanup. Verify using final release artifacts |
 | Reactive updates | Rust atomic update and geometry reuse test, staged dashboard changes | Cover derived values, watcher delivery, invalidation levels and coalescing without action loss |
 | Workers and timers | Rust owner-generation timer test and scheduler, staged dashboard timer and worker | Cover cancellation, failure and late delivery for exclusive owner-scoped work in each applicable API |
 | Application helpers | Session title API, terminal guard and PTY lifecycle tests | Close subtitle, suspension and background log routing gaps and verify the active frame survives |

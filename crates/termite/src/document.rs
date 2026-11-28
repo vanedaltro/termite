@@ -123,6 +123,29 @@ enum Request {
         key: Key,
     },
     PollFocusEvents,
+    BindMessage {
+        owner: Key,
+        name: String,
+        action: u64,
+    },
+    BindNamedAction {
+        scope: BindingScope,
+        name: String,
+        action: u64,
+    },
+    BeginMessage {
+        target: Option<Key>,
+        message: crate::Message,
+    },
+    AdvanceMessage {
+        ticket: u64,
+        sequence: u16,
+        #[serde(default)]
+        control: crate::MessageControl,
+    },
+    CancelMessage {
+        ticket: u64,
+    },
     TextRecipient {
         key: Key,
         enabled: bool,
@@ -1229,6 +1252,19 @@ impl Request {
                 json!(null)
             }
             Self::PollFocusEvents => json!(session.poll_focus_events()?),
+            Self::BindMessage { owner, name, action } => {
+                session.bind_message(owner, name, action)?;
+                Value::Null
+            }
+            Self::BindNamedAction { scope, name, action } => {
+                session.bind_named_action(scope, name, action)?;
+                Value::Null
+            }
+            Self::BeginMessage { target, message } => json!(session.begin_message(target, message)?),
+            Self::AdvanceMessage { ticket, sequence, control } => {
+                json!(session.advance_message(ticket, sequence, control)?)
+            }
+            Self::CancelMessage { ticket } => json!({ "cancelled": session.cancel_message(ticket)? }),
             Self::TextRecipient { key, enabled } => {
                 session.set_text_recipient(key, enabled)?;
                 json!(null)
