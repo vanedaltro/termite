@@ -25,7 +25,7 @@ impl TextStyle {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextTarget {
     Link(String),
@@ -124,24 +124,30 @@ impl RichText {
     }
 
     pub fn desired_rows(&self, width: u16) -> u16 {
-        if self.align == TextAlign::Justify && self.overflow == TextOverflow::Wrap {
-            return self.desired_rows_with_flow(
-                width,
-                TextFlow {
-                    align: self.align,
-                    overflow: self.overflow,
-                    word_wrap: true,
-                },
-            );
-        }
         self.rows.unwrap_or_else(|| {
+            self.total_rows(width, None)
+                .saturating_sub(self.scroll_y)
+                .max(1)
+        })
+    }
+
+    /// Count the laid-out rows before viewport scrolling or height reservation.
+    pub fn total_rows(&self, width: u16, flow: Option<TextFlow>) -> u16 {
+        let flow = flow.unwrap_or_else(|| self.default_flow());
+        if flow.word_wrap {
+            let mut count = 0u16;
+            self.lines(usize::from(width), flow, |_, _| {
+                count = count.saturating_add(1)
+            });
+            count
+        } else {
             let text: String = self.spans.iter().map(|span| span.text.as_str()).collect();
             let mut rows = 1u16;
             let mut columns = 0;
             for glyph in text.graphemes(true) {
                 let columns_needed = display_symbol(glyph).width();
                 let hard = matches!(glyph, "\n" | "\r\n");
-                let wrap = self.overflow == TextOverflow::Wrap && width > 0;
+                let wrap = flow.overflow == TextOverflow::Wrap && width > 0;
                 if hard
                     || (wrap
                         && columns_needed <= usize::from(width)
@@ -154,31 +160,29 @@ impl RichText {
                     columns += columns_needed;
                 }
             }
-            rows.saturating_sub(self.scroll_y).max(1)
-        })
+            rows
+        }
+    }
+
+    fn default_flow(&self) -> TextFlow {
+        TextFlow {
+            align: self.align,
+            overflow: self.overflow,
+            word_wrap: self.align == TextAlign::Justify && self.overflow == TextOverflow::Wrap,
+        }
     }
 
     /// Layout logical cells. A grapheme that crosses a style boundary uses the
     /// style and target of its first code point.
     pub fn layout(&self, width: u16, height: u16) -> Vec<TextGlyph<'_>> {
-        self.layout_with_flow(
-            width,
-            height,
-            TextFlow {
-                align: self.align,
-                overflow: self.overflow,
-                word_wrap: self.align == TextAlign::Justify && self.overflow == TextOverflow::Wrap,
-            },
-        )
+        self.layout_with_flow(width, height, self.default_flow())
     }
 
     pub fn desired_rows_with_flow(&self, width: u16, flow: TextFlow) -> u16 {
         self.rows.unwrap_or_else(|| {
-            let mut count = 0u16;
-            self.lines(usize::from(width), flow, |_, _| {
-                count = count.saturating_add(1)
-            });
-            count.saturating_sub(self.scroll_y).max(1)
+            self.total_rows(width, Some(flow))
+                .saturating_sub(self.scroll_y)
+                .max(1)
         })
     }
 

@@ -1671,7 +1671,11 @@ impl Request {
                 Value::Null
             }
             Self::PollWidget => json!(session.poll_widget()?),
-            Self::WidgetState { key } => match session.widget(key) {
+            Self::WidgetState { key } => {
+                if matches!(session.widget(key), Some(Widget::Markdown(_))) {
+                    session.inspect_frame()?;
+                }
+                match session.widget(key) {
                 Some(Widget::Editor(widget)) => {
                     let editor = &widget.editor;
                     json!({
@@ -1703,7 +1707,8 @@ impl Request {
                     "scroll": view.offset(*rows),
                 }),
                 None => return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into()),
-            },
+                }
+            }
             Self::ApplyEditorSuggestion { key, index } => {
                 json!(session.apply_editor_suggestion(key, index)?)
             }

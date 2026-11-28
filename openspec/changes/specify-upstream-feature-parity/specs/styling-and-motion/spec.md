@@ -147,3 +147,10 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND clipping, folding and ellipsis preserve grapheme boundaries
 - AND justified paragraphs distribute space on soft lines while the final line retains start alignment
 - AND visible link and action targets follow the laid-out text, with no target on a generated ellipsis
+
+#### Scenario: Markdown navigation uses the styled viewport
+- GIVEN a Markdown viewer wraps its contents through stylesheet declarations
+- WHEN the user jumps to a heading, changes the text flow or resizes the viewport
+- THEN the heading remains at the top until the user scrolls
+- AND normal scrolling clamps to the reflowed extent
+- AND pointer and keyboard navigation use the same visible link cells

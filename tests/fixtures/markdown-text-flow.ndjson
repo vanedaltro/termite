@@ -1,0 +1,44 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":8}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":8,"rows":8}}}
+{"request":{"op":"submit","root":{"kind":"markdown_viewer","id":"guide","key":1,"rows":2,"source":"# Intro\n\naaaaaa bbb ccccc\n\n## Links\n\n[aa](one) [bbb](two) [cccc](three)\n\n# Tail\n\ntail"}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#guide { text-wrap: nowrap; text-overflow: ellipsis; text-align: right; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"   Intro"],[0,1,"aaaaaa …"],[0,2,"        "]]}
+{"request":{"op":"jump_markdown","key":1,"heading":1},"expect":{"scroll":2}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"markdown_heading","heading":1,"scroll":2}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"   Links"],[0,1,"aa bbb …"]]}
+{"request":{"op":"text_at","column":7,"row":1},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"text_focused","target":{"link":"two"}}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"text_activated","target":{"link":"two"}}}}
+{"request":{"op":"stylesheet","css":"#guide { text-wrap: wrap; text-overflow: fold; text-align: center; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0," Links  "],[0,1," aa bbb "],[0,2,"        "]]}
+{"request":{"op":"widget_state","key":1},"expect":{"scroll":4}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":1,"pointer":{"wheel":{"x":0,"y":1}}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"scrolled","y":5}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0," aa bbb "],[0,1,"  cccc  "]]}
+{"request":{"op":"text_at","column":3,"row":1},"expect":{"key":1,"target":{"link":"three"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"text_focused","target":{"link":"three"}}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":4,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"text_activated","target":{"link":"two"}}}}
+{"request":{"op":"stylesheet","css":"#guide { text-wrap: wrap; text-overflow: fold; text-align: center; text-opacity: 0; }"},"expect":null}
+{"request":{"op":"text_at","column":4,"row":0},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"end","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"scrolled","y":8}}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":8}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":8}}}
+{"request":{"op":"stylesheet","css":""},"expect":null}
+{"request":{"op":"widget_state","key":1},"expect":{"scroll":5}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"tail"]]}
+{"request":{"op":"jump_markdown","key":1,"heading":1},"expect":{"scroll":2}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Links"],[0,1,"aa bbb cccc"]]}

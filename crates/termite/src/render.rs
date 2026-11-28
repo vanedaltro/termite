@@ -8,6 +8,7 @@ use crate::{
     Theme,
     decoration::{EdgeInsets, KeylineGrid},
     layout::{Tracks, take_dock},
+    markdown::MarkdownViewport,
     motion::Timeline,
     stylesheet::{
         CaptionStyle, Hatch, Keyline, LineEdge, PaintColor, PaintStyle, ScrollbarPaint,
@@ -25,6 +26,7 @@ pub struct Frame {
     content_bounds: Arc<HashMap<Key, Rect>>,
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
+    pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     paint_backdrop: Option<PaintBackdrop>,
     paint_effects: PaintEffects,
 }
@@ -228,6 +230,24 @@ impl Frame {
             .filter(|(_, (key, _))| *key == owner)
             .min_by_key(|(index, _)| *index)
             .map(|(_, (_, target))| target)
+    }
+
+    pub(crate) fn visible_text_targets(&self, owner: Key) -> Vec<TextTarget> {
+        let mut first_cells = HashMap::new();
+        for (&index, (key, target)) in self.text_targets.iter() {
+            if *key == owner {
+                first_cells
+                    .entry(target)
+                    .and_modify(|first: &mut usize| *first = (*first).min(index))
+                    .or_insert(index);
+            }
+        }
+        let mut targets: Vec<_> = first_cells.into_iter().collect();
+        targets.sort_unstable_by_key(|&(_, index)| index);
+        targets
+            .into_iter()
+            .map(|(target, _)| target.clone())
+            .collect()
     }
 
     fn write_styled_glyph(
@@ -752,6 +772,7 @@ pub(crate) fn draw_at(
         content_bounds: Arc::default(),
         scroll_regions: Arc::default(),
         text_targets: Arc::default(),
+        markdown_viewports: Arc::default(),
         paint_backdrop: backdrop.map(|backdrop| PaintBackdrop {
             cells: Arc::clone(&backdrop.cells),
             painted: vec![false; count],
@@ -799,6 +820,7 @@ pub(crate) fn repaint(
         content_bounds: Arc::clone(&previous.content_bounds),
         scroll_regions: Arc::clone(&previous.scroll_regions),
         text_targets: Arc::default(),
+        markdown_viewports: Arc::default(),
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
     };
@@ -1433,6 +1455,20 @@ impl<'view> Painter<'_, 'view> {
                 } else {
                     self.paint_rich(node.key, bounds, clip, text);
                 }
+            }
+            Kind::Widget(crate::Widget::Markdown(view)) => {
+                let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Wrap);
+                let viewport = view.viewport(bounds, flow);
+                Arc::make_mut(&mut self.frame.markdown_viewports).insert(node.key, viewport);
+                let text = view.display(
+                    self.details.selectors.focus == Some(node.key),
+                    viewport.scroll,
+                );
+                let glyphs = match flow {
+                    Some(flow) => text.layout_with_flow(bounds.width, viewport.height, flow),
+                    None => text.layout(bounds.width, viewport.height),
+                };
+                self.paint_glyphs(node.key, bounds, clip, self.theme.text, glyphs);
             }
             Kind::Widget(widget) => {
                 let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);

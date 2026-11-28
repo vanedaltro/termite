@@ -656,6 +656,7 @@ impl Session {
             self.routing.scroll_pointer.retain_visible_bars(&frame);
             self.frame = Some(frame);
             self.clamp_scroll_offsets();
+            self.sync_markdown_viewports();
             self.motion_frame_time = Some(now);
             self.dirty = Invalidation::None;
         }

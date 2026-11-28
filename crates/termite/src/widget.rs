@@ -163,7 +163,7 @@ impl Widget {
             Self::Table(table) => table.display(focused, bounds),
             Self::Calendar(calendar) => calendar.display(focused),
             Self::Chart(chart) => chart.display(bounds.width, bounds.height),
-            Self::Markdown(view) => view.display(focused),
+            Self::Markdown(view) => view.display(focused, view.scroll()),
             Self::Log { view, rows } => view.display(*rows),
         }
     }
@@ -228,18 +228,7 @@ impl Widget {
                 };
                 Some(WidgetOutcome::DateSelected { date, activated })
             }
-            Self::Markdown(view) => match input {
-                InteractionInput::Key { key, modifiers, .. }
-                    if *modifiers == crate::Modifiers::default() =>
-                {
-                    view.key(key, bounds)
-                }
-                InteractionInput::Pointer {
-                    pointer: PointerKind::Wheel { y, .. },
-                    ..
-                } => Some(view.step(i32::from(*y), bounds)),
-                _ => None,
-            },
+            Self::Markdown(_) => None,
             Self::Chart(_) => None,
             Self::Table(table) => match input {
                 InteractionInput::Key { key, modifiers, .. }
@@ -416,20 +405,39 @@ impl Session {
 
     pub fn jump_markdown(&mut self, key: Key, heading: usize) -> Result<u16, Error> {
         self.ensure_open()?;
-        let columns = self
-            .refresh_frame()?
+        self.refresh_stylesheet();
+        let frame = self.refresh_frame()?;
+        let columns = frame
             .content_geometry(key)
             .map_or(0, |item| item.bounds.width);
+        let flow = frame
+            .markdown_viewports
+            .get(&key)
+            .and_then(|layout| layout.flow);
         let Some(Widget::Markdown(view)) = self.widget_mut(key) else {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
         };
-        if !view.jump(heading, columns) {
+        if !view.jump(heading, columns, flow) {
             return Err(Error::InvalidView(ViewError::InvalidTextTarget));
         }
         let scroll = view.scroll();
         self.queue_widget(key, WidgetOutcome::MarkdownHeading { heading, scroll });
         self.invalidate(Invalidation::Paint);
         Ok(scroll)
+    }
+
+    pub(crate) fn sync_markdown_viewports(&mut self) {
+        let viewports = self
+            .frame
+            .as_ref()
+            .map(|frame| frame.markdown_viewports.clone());
+        if let Some(viewports) = viewports {
+            for (&key, viewport) in viewports.iter() {
+                if let Some(Widget::Markdown(view)) = self.widget_mut(key) {
+                    view.sync_scroll(viewport.scroll);
+                }
+            }
+        }
     }
 
     /// Complete a pending directory request on the active screen.
@@ -568,6 +576,20 @@ impl Session {
         let bounds = frame
             .content_geometry(key)
             .map_or(Rect::default(), |item| item.bounds);
+        let markdown = frame.markdown_viewports.get(&key).map(|viewport| {
+            let links = if matches!(
+                input,
+                InteractionInput::Key {
+                    key: KeySymbol::Left | KeySymbol::Right | KeySymbol::Enter,
+                    ..
+                }
+            ) {
+                frame.visible_text_targets(key)
+            } else {
+                Vec::new()
+            };
+            (*viewport, links)
+        });
         if focusable
             && matches!(
                 input,
@@ -588,7 +610,13 @@ impl Session {
         let ticket = self.next_directory_ticket;
         let widget = self.widget_mut(key).expect("widget was checked");
         let before = widget.rows();
-        let Some(outcome) = widget.input(input, bounds, ticket) else {
+        let outcome = match (&mut *widget, markdown) {
+            (Widget::Markdown(view), Some((viewport, links))) => {
+                view.input(input, viewport, &links)
+            }
+            (widget, _) => widget.input(input, bounds, ticket),
+        };
+        let Some(outcome) = outcome else {
             return Ok(false);
         };
         let invalidation = if widget.rows() == before {

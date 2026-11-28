@@ -2,7 +2,7 @@
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
-use crate::{Color, RichText, TextSpan, TextStyle, TextTarget};
+use crate::{Color, RichText, TextFlow, TextSpan, TextStyle, TextTarget};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
@@ -59,12 +59,18 @@ impl MarkdownDocument {
 
     /// Scroll to the named heading's visual line at the current viewport width.
     pub fn reveal_heading(&mut self, heading: usize, width: u16) -> bool {
-        let Some(heading) = self.headings.get(heading) else {
+        let Some(row) = self.heading_row(heading, width, None) else {
             return false;
         };
+        self.text.scroll_y = row;
+        true
+    }
+
+    fn heading_row(&self, heading: usize, width: u16, flow: Option<TextFlow>) -> Option<u16> {
         if width == 0 {
-            return false;
+            return None;
         }
+        let heading = self.headings.get(heading)?;
         let mut prefix = RichText {
             spans: self.text.spans[..heading.first_span].to_vec(),
             align: self.text.align,
@@ -72,11 +78,7 @@ impl MarkdownDocument {
             ..RichText::default()
         };
         prefix.spans.push(TextSpan::plain("x"));
-        self.text.scroll_y = prefix
-            .layout(width, u16::MAX)
-            .last()
-            .map_or(0, |glyph| glyph.row);
-        true
+        Some(prefix.total_rows(width, flow).saturating_sub(1))
     }
 }
 
@@ -217,6 +219,15 @@ pub struct MarkdownView {
     document: MarkdownDocument,
     rows: u16,
     selected_link: Option<TextTarget>,
+    heading_anchor: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct MarkdownViewport {
+    pub flow: Option<TextFlow>,
+    pub scroll: u16,
+    max_scroll: u16,
+    pub height: u16,
 }
 
 impl MarkdownView {
@@ -225,6 +236,7 @@ impl MarkdownView {
             document,
             rows: rows.max(1),
             selected_link: None,
+            heading_anchor: None,
         }
     }
 
@@ -244,15 +256,41 @@ impl MarkdownView {
         if self.document.text.spans == previous.document.text.spans {
             self.document.text.scroll_y = previous.scroll();
             self.selected_link = previous.selected_link.clone();
+            self.heading_anchor = previous.heading_anchor;
         }
     }
 
-    pub(crate) fn jump(&mut self, heading: usize, columns: u16) -> bool {
-        if self.document.reveal_heading(heading, columns) {
-            self.selected_link = None;
-            return true;
+    pub(crate) fn jump(&mut self, heading: usize, columns: u16, flow: Option<TextFlow>) -> bool {
+        let Some(scroll) = self.document.heading_row(heading, columns, flow) else {
+            return false;
+        };
+        self.document.text.scroll_y = scroll;
+        self.heading_anchor = Some(heading);
+        self.selected_link = None;
+        true
+    }
+
+    pub(crate) fn viewport(&self, bounds: crate::Rect, flow: Option<TextFlow>) -> MarkdownViewport {
+        let height = bounds.height.min(self.rows);
+        let max_scroll = self
+            .document
+            .text
+            .total_rows(bounds.width, flow)
+            .saturating_sub(height);
+        let scroll = self
+            .heading_anchor
+            .and_then(|heading| self.document.heading_row(heading, bounds.width, flow))
+            .unwrap_or_else(|| self.scroll().min(max_scroll));
+        MarkdownViewport {
+            flow,
+            scroll,
+            max_scroll,
+            height,
         }
-        false
+    }
+
+    pub(crate) fn sync_scroll(&mut self, scroll: u16) {
+        self.document.text.scroll_y = scroll;
     }
 
     pub(crate) fn has_links(&self) -> bool {
@@ -263,9 +301,10 @@ impl MarkdownView {
             .any(|span| span.target.is_some())
     }
 
-    pub(crate) fn display(&self, focused: bool) -> RichText {
+    pub(crate) fn display(&self, focused: bool, scroll: u16) -> RichText {
         let mut text = self.document.text.clone();
         text.rows = Some(self.rows);
+        text.scroll_y = scroll;
         if focused && let Some(selected) = &self.selected_link {
             for span in &mut text.spans {
                 if span.target.as_ref() == Some(selected) {
@@ -276,13 +315,34 @@ impl MarkdownView {
         text
     }
 
-    pub(crate) fn key(
+    pub(crate) fn input(
+        &mut self,
+        input: &crate::InteractionInput,
+        viewport: MarkdownViewport,
+        links: &[TextTarget],
+    ) -> Option<crate::WidgetOutcome> {
+        match input {
+            crate::InteractionInput::Key { key, modifiers, .. }
+                if *modifiers == crate::Modifiers::default() =>
+            {
+                self.key(key, viewport, links)
+            }
+            crate::InteractionInput::Pointer {
+                pointer: crate::PointerKind::Wheel { y, .. },
+                ..
+            } => Some(self.step(i32::from(*y), viewport)),
+            _ => None,
+        }
+    }
+
+    fn key(
         &mut self,
         key: &crate::KeySymbol,
-        bounds: crate::Rect,
+        viewport: MarkdownViewport,
+        links: &[TextTarget],
     ) -> Option<crate::WidgetOutcome> {
         use crate::{KeySymbol, WidgetOutcome};
-        let step = i32::from(bounds.height.min(self.rows)).max(1);
+        let step = i32::from(viewport.height).max(1);
         let scroll = match key {
             KeySymbol::Up => -1,
             KeySymbol::Down => 1,
@@ -291,10 +351,9 @@ impl MarkdownView {
             KeySymbol::Home => i32::MIN,
             KeySymbol::End => i32::MAX,
             KeySymbol::Left | KeySymbol::Right => {
-                return self.select_link(bounds, *key == KeySymbol::Left);
+                return self.select_link(links, *key == KeySymbol::Left);
             }
             KeySymbol::Enter => {
-                let links = self.visible_links(bounds);
                 let target = links
                     .iter()
                     .find(|target| Some(*target) == self.selected_link.as_ref())
@@ -304,18 +363,15 @@ impl MarkdownView {
             }
             _ => return None,
         };
-        Some(self.step(scroll, bounds))
+        Some(self.step(scroll, viewport))
     }
 
-    pub(crate) fn step(&mut self, delta: i32, bounds: crate::Rect) -> crate::WidgetOutcome {
+    fn step(&mut self, delta: i32, viewport: MarkdownViewport) -> crate::WidgetOutcome {
         let text = &mut self.document.text;
-        let old = std::mem::take(&mut text.scroll_y);
-        let max = text
-            .desired_rows(bounds.width)
-            .saturating_sub(bounds.height.min(self.rows));
-        text.scroll_y = i32::from(old)
+        text.scroll_y = i32::from(viewport.scroll)
             .saturating_add(delta)
-            .clamp(0, i32::from(max)) as u16;
+            .clamp(0, i32::from(viewport.max_scroll)) as u16;
+        self.heading_anchor = None;
         self.selected_link = None;
         crate::WidgetOutcome::Scrolled {
             x: 0,
@@ -323,28 +379,11 @@ impl MarkdownView {
         }
     }
 
-    fn visible_links(&self, bounds: crate::Rect) -> Vec<TextTarget> {
-        let mut links = Vec::new();
-        for target in self
-            .document
-            .text
-            .layout(bounds.width, bounds.height.min(self.rows))
-            .into_iter()
-            .filter_map(|glyph| glyph.target)
-        {
-            if !links.contains(target) {
-                links.push(target.clone());
-            }
-        }
-        links
-    }
-
     fn select_link(
         &mut self,
-        bounds: crate::Rect,
+        links: &[TextTarget],
         backwards: bool,
     ) -> Option<crate::WidgetOutcome> {
-        let links = self.visible_links(bounds);
         let index = self
             .selected_link
             .as_ref()
