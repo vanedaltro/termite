@@ -7,28 +7,26 @@ use crossterm::{
     queue,
     style::{Attribute, Print, SetAttribute},
 };
-use ratatui::{
-    backend::{Backend, CrosstermBackend},
-    buffer::Buffer,
-    layout::Rect as BackendRect,
-};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{Cursor, Rect, Size, Viewport};
+use crate::{
+    Cursor, Frame, Rect, Size, Viewport,
+    backend_output::{changed_cells, draw_ansi},
+};
 
 pub(crate) struct Panel {
-    backend: CrosstermBackend<Stdout>,
+    output: Stdout,
     viewport: Viewport,
     screen: Size,
     area: Rect,
-    previous: Option<Buffer>,
+    previous: Option<Frame>,
 }
 
 impl Panel {
     pub fn new(viewport: Viewport, screen: Size, stdout: Stdout) -> io::Result<Self> {
         let mut panel = Self {
-            backend: CrosstermBackend::new(stdout),
+            output: stdout,
             viewport,
             screen,
             area: match viewport {
@@ -84,34 +82,14 @@ impl Panel {
         Ok(())
     }
 
-    pub fn draw(&mut self, frame: &crate::Frame) -> io::Result<()> {
+    pub fn draw(&mut self, frame: &Frame) -> io::Result<()> {
         if self.area.empty() {
             return Ok(());
         }
-        let area = BackendRect::new(
-            self.area.x as u16,
-            self.area.y as u16,
-            self.area.width,
-            self.area.height,
-        );
-        let mut next = Buffer::empty(area);
-        crate::terminal::paint_cells(frame, area, &mut next);
-        if let Some(previous) = &self.previous {
-            self.backend.draw(previous.diff(&next).into_iter())?;
-        } else {
-            self.backend
-                .draw(next.content.iter().enumerate().filter_map(|(index, cell)| {
-                    let (x, y) = next.pos_of(index);
-                    let local_x = x - area.x;
-                    let local_y = y - area.y;
-                    let start = frame
-                        .cell(local_x, local_y)
-                        .is_none_or(|cell| cell.width > 0);
-                    start.then_some((x, y, cell))
-                }))?;
-        }
-        Backend::flush(&mut self.backend)?;
-        self.previous = Some(next);
+        let size = Size::new(self.area.width, self.area.height);
+        let updates = changed_cells(self.previous.as_ref(), frame, size, self.previous.is_none());
+        draw_ansi(&mut self.output, self.area, updates)?;
+        self.previous = Some(frame.clone());
         Ok(())
     }
 
@@ -136,25 +114,25 @@ impl Panel {
                 self.scroll_display(1)?;
             }
         }
-        <_ as Write>::flush(&mut self.backend)
+        self.output.flush()
     }
 
     pub fn set_cursor(&mut self, cursor: Cursor) -> io::Result<()> {
         queue!(
-            self.backend,
+            self.output,
             MoveTo(
                 self.area.x as u16 + cursor.column,
                 self.area.y as u16 + cursor.row
             )
         )?;
-        <_ as Write>::flush(&mut self.backend)
+        self.output.flush()
     }
 
     pub fn finish(&mut self) -> io::Result<()> {
         if matches!(self.viewport, Viewport::Inline { .. }) && !self.area.empty() {
             if self.area.bottom() < i32::from(self.screen.rows) {
-                queue!(self.backend, MoveTo(0, self.area.bottom() as u16))?;
-                <_ as Write>::flush(&mut self.backend)?;
+                queue!(self.output, MoveTo(0, self.area.bottom() as u16))?;
+                self.output.flush()?;
             } else {
                 self.scroll_display(1)?;
             }
@@ -169,18 +147,18 @@ impl Panel {
         let blank = " ".repeat(usize::from(area.width));
         for row in area.y..area.bottom() {
             queue!(
-                self.backend,
+                self.output,
                 MoveTo(area.x as u16, row as u16),
                 SetAttribute(Attribute::Reset),
                 Print(&blank)
             )?;
         }
-        <_ as Write>::flush(&mut self.backend)
+        self.output.flush()
     }
 
     fn write_line(&mut self, row: u16, line: &str) -> io::Result<()> {
         queue!(
-            self.backend,
+            self.output,
             MoveTo(0, row),
             SetAttribute(Attribute::Reset),
             Print(line)
@@ -193,11 +171,11 @@ impl Panel {
         }
         let newlines = "\r\n".repeat(usize::from(rows));
         queue!(
-            self.backend,
+            self.output,
             MoveTo(0, self.screen.rows - 1),
             Print(newlines)
         )?;
-        <_ as Write>::flush(&mut self.backend)
+        self.output.flush()
     }
 }
 

@@ -102,11 +102,15 @@ def verify_optional_backend(binary, backend):
             wait_for(master, terminal, b"\x1b[2;4r\x1b[1S\x1b[r", deadline)
         os.write(master, b"\r")
         wait_for(process.stderr.fileno(), trace, b"Action(1)", deadline)
+        os.write(master, b"w")
+        wait_for(master, terminal, "界X".encode(), deadline)
+        os.write(master, b"w")
+        wait_for(master, terminal, b"Z  ", deadline)
         os.write(master, b"\x1b")
         wait_for(master, terminal, b"\x1b[?1049l", deadline)
         assert process.wait(timeout=5) == 0, process.stderr.read()
         assert termios.tcgetattr(slave) == before
-        print(f"{backend}: fullscreen frame, input, and terminal restoration verified")
+        print(f"{backend}: fullscreen frame, wide-cell clearing, input, and restoration verified")
     finally:
         if process is not None:
             if process.poll() is None:

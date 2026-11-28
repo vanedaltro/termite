@@ -74,6 +74,12 @@ The [transport ABI probe](../../../tests/verify_transport.py) covers capability 
 | Browser host protocol | The HTTP origin and incompatible-version teardown checks passed locally when run independently of Chromium |
 | Chromium client | The local launch exited before opening a page with a macOS Mach port registration failure. The verified Chromium client result remains the linked Ubuntu baseline CI run |
 
+### Termite-owned terminal output
+
+The replacement uses Termite cell frames for fullscreen, fixed and inline drawing. Unit checks cover wide-glyph replacement and clipping at a fixed edge. The staged consumer suite checks exact actions and styled cells across the six APIs and verifies terminal restoration and viewport behavior. The fullscreen PTY checks exercise Crossterm, Termina, Termion and Termwiz, including repainting the cells released by a wide glyph.
+
+The workspace lockfile and the all-feature, all-target Cargo dependency graph exclude Ratatui packages. The [consumer CI workflow](../../../.github/workflows/foundation.yml) now enforces both checks. The replacement branch still needs the hosted Ubuntu and macOS CI results before completing the rendering release gate.
+
 ## Isolated consumer installation
 
 All six counter clients passed the exact action and styled-frame checks on macOS arm64 using a source archive of `71f14fd`. The shared library was built from the extracted archive with Cargo offline and locked. The archive, installation prefix and consumer working directory were separate. This verifies the paths below for the example. The release still needs to exercise the complete conformance suite using its declared distribution artifacts on both hosted targets.

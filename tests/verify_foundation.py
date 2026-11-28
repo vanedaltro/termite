@@ -56,7 +56,7 @@ def verify_headless(commands, directory):
 
 
 def wait_for(fd, transcript, marker, deadline):
-    while marker not in re.sub(rb"\x1b\[[0-9;]*m", b"", transcript):
+    while marker not in re.sub(rb"\x1b(?:\[[0-9;]*m|\(B)", b"", transcript):
         wait = deadline - time.monotonic()
         if wait <= 0 or not select.select([fd], [], [], wait)[0]:
             raise AssertionError(f"missing terminal output {marker!r}: {transcript[-300:]!r}")

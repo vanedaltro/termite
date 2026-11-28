@@ -19,12 +19,10 @@ use crossterm::{
     },
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
 };
-use ratatui::{buffer::Buffer, layout::Rect as BackendRect, style::Color};
 
 use crate::{
     Backend, Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers,
-    PointerButton, PointerKind, Rect, SessionOptions, Size, Viewport,
-    backend_output::{self, FullscreenOutput},
+    PointerButton, PointerKind, Rect, SessionOptions, Size, Viewport, backend_output::Fullscreen,
     panel::Panel,
 };
 
@@ -42,7 +40,7 @@ pub(crate) struct LiveTerminal {
 }
 
 enum Surface {
-    Fullscreen(Box<dyn FullscreenOutput>),
+    Fullscreen(Box<Fullscreen>),
     Panel(Panel),
 }
 
@@ -92,7 +90,7 @@ impl LiveTerminal {
             modes.acquire_input(requested)?;
             modes.alternate = true;
             execute!(io::stdout(), EnterAlternateScreen)?;
-            let renderer = backend_output::open(backend)?;
+            let renderer = Box::new(Fullscreen::open(backend, screen)?);
             (
                 Surface::Fullscreen(renderer),
                 Rect::new(0, 0, columns, rows),
@@ -265,7 +263,7 @@ impl LiveTerminal {
             self.clear()?;
         }
         match self.surface.as_mut().expect("terminal is open") {
-            Surface::Fullscreen(renderer) => self.area = renderer.paint(frame, cursor)?,
+            Surface::Fullscreen(renderer) => self.area = renderer.paint(frame)?,
             Surface::Panel(panel) => panel.draw(frame)?,
         }
         let visible_cursor =
@@ -273,14 +271,13 @@ impl LiveTerminal {
         if hyperlinks || !self.linked_cells.is_empty() {
             self.draw_hyperlinks(frame, self.area, hyperlinks)?;
         }
-        if let Some(Surface::Panel(panel)) = &mut self.surface {
-            if let Some(point) = visible_cursor {
-                panel.set_cursor(point)?;
+        if let Some(point) = visible_cursor {
+            match self.surface.as_mut().expect("terminal is open") {
+                Surface::Panel(panel) => panel.set_cursor(point)?,
+                Surface::Fullscreen(_) => execute!(io::stdout(), MoveTo(point.column, point.row))?,
             }
-            self.modes.set_hidden(visible_cursor.is_none())?;
-        } else if hyperlinks && let Some(point) = visible_cursor {
-            execute!(io::stdout(), MoveTo(point.column, point.row))?;
         }
+        self.modes.set_hidden(visible_cursor.is_none())?;
         Ok(())
     }
 
@@ -371,24 +368,6 @@ impl LiveTerminal {
 impl Drop for LiveTerminal {
     fn drop(&mut self) {
         let _ = self.restore();
-    }
-}
-
-pub(crate) fn paint_cells(frame: &Frame, area: BackendRect, buffer: &mut Buffer) {
-    for row in 0..area.height.min(frame.size().rows) {
-        for column in 0..area.width.min(frame.size().columns) {
-            let source = frame.cell(column, row).expect("frame bounds");
-            if source.width == 0 || source.width > area.width - column {
-                continue;
-            }
-            let cell = &mut buffer[(area.x + column, area.y + row)];
-            cell.set_symbol(&source.symbol);
-            cell.set_fg(color(source.style.foreground));
-            cell.set_bg(color(source.style.background));
-            if source.style.bold {
-                cell.modifier.insert(ratatui::style::Modifier::BOLD);
-            }
-        }
     }
 }
 
@@ -593,23 +572,13 @@ fn leave_screen() -> io::Result<()> {
     execute!(io::stdout(), LeaveAlternateScreen)
 }
 
-fn terminal_color(color: crate::Color) -> TerminalColor {
+pub(crate) fn terminal_color(color: crate::Color) -> TerminalColor {
     match color {
         crate::Color::Default => TerminalColor::Reset,
         crate::Color::White => TerminalColor::White,
         crate::Color::Cyan => TerminalColor::Cyan,
         crate::Color::Indexed(value) => TerminalColor::AnsiValue(value),
         crate::Color::Rgb(r, g, b) => TerminalColor::Rgb { r, g, b },
-    }
-}
-
-fn color(color: crate::Color) -> Color {
-    match color {
-        crate::Color::Default => Color::Reset,
-        crate::Color::White => Color::White,
-        crate::Color::Cyan => Color::Cyan,
-        crate::Color::Indexed(index) => Color::Indexed(index),
-        crate::Color::Rgb(red, green, blue) => Color::Rgb(red, green, blue),
     }
 }
 

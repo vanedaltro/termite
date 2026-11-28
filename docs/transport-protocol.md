@@ -56,6 +56,7 @@ terminal. The emulator determines how much scrollback it retains.
 Run `cargo run --locked -p termite-tui --example transport -- inline`
 or pass `fixed` to try the example. Escape closes the session. In inline
 mode, press `l` to insert a line above the viewport.
+Press `w` twice to replace a wide-glyph label with a single-cell label.
 
 ## Inspection and authoring
 

@@ -39,6 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     session.set_cursor(Some(Cursor { column: 0, row: 1 }))?;
     session.clear_viewport()?;
     session.draw()?;
+    let mut wide_sample = false;
     eprintln!(
         "{}",
         serde_json::to_string(&session.transport_capabilities()?)?
@@ -52,6 +53,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     session.draw()?;
                 }
                 _ => {
+                    if matches!(
+                        event.input,
+                        InteractionInput::Key {
+                            key: KeySymbol::Character('w'),
+                            ..
+                        }
+                    ) {
+                        wide_sample = !wide_sample;
+                        let label = if wide_sample { "界X" } else { "Z" };
+                        session.submit(Node::button(1, label, 1))?;
+                        session.draw()?;
+                    }
                     if matches!(
                         event.input,
                         InteractionInput::Key {

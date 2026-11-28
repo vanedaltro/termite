@@ -99,6 +99,6 @@ The conformance script needs Rust, C11 and C++20 compilers, Python 3.9+, Go with
 
 The native API is in `crates/termite`. The foreign ABI and snapshot format are documented in [termite.h](crates/termite-ffi/include/termite.h). All bindings use the same ABI and require explicit or scoped session close. The C++, Python and Lua session APIs must run on their opening OS thread. The Go binding owns a dedicated thread.
 
-The current implementation uses Ratatui for terminal buffer diffs, Crossterm for terminal I/O, and unicode-segmentation and unicode-width for measuring text. Ratatui and Crossterm use MIT. The Unicode crates offer MIT or Apache-2.0. Cargo metadata records the dependency manifest license declarations.
+Termite owns its terminal cell diffs and output adapters. It uses Crossterm for terminal I/O and supports optional Termina, Termion, and Termwiz profiles. The rendering crates use unicode-segmentation and unicode-width to measure text. Cargo metadata records dependency licenses.
 
-Milestone 6 requires removing Ratatui from the dependency graph and verifying the complete terminal UI feature catalog of Textual 8.2.8. Track implementation and acceptance in the [OpenSpec release plan](openspec/changes/specify-upstream-feature-parity/proposal.md).
+Milestone 6 requires a Ratatui-free dependency graph and verification of the complete terminal UI feature catalog of Textual 8.2.8. Track implementation and acceptance in the [OpenSpec release plan](openspec/changes/specify-upstream-feature-parity/proposal.md).
