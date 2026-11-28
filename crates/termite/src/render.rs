@@ -801,6 +801,7 @@ pub(crate) fn draw_at(
             details,
             animated_style: TextStyle::default(),
             background: ContentPaint::default(),
+            visible: true,
         }
         .paint(root, bounds, area);
     }
@@ -847,6 +848,7 @@ pub(crate) fn repaint(
             details,
             animated_style: TextStyle::default(),
             background: ContentPaint::default(),
+            visible: true,
         }
         .repaint_node(root, &positions);
     }
@@ -862,6 +864,7 @@ struct Painter<'frame, 'view> {
     details: Details<'view>,
     animated_style: TextStyle,
     background: ContentPaint,
+    visible: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -893,31 +896,53 @@ impl<'view> Painter<'_, 'view> {
         self.paint_box(node, bounds, parent_clip);
     }
 
-    fn paint_box(&mut self, node: &'view Node, bounds: Rect, parent_clip: Rect) {
+    fn paint_box(&mut self, node: &'view Node, mut bounds: Rect, parent_clip: Rect) {
         if bounds.empty() {
             return;
         }
-        let clip = bounds.intersection(parent_clip);
-        Arc::make_mut(&mut self.frame.bounds_by_key).insert(node.key, bounds);
-        if !clip.empty() {
-            Arc::make_mut(&mut self.frame.geometry).push(Geometry {
-                key: node.key,
-                bounds,
-                clip,
-            });
-        }
         self.path.push(node);
-        let surface = self.begin_surface(node, clip);
-        let insets = EdgeInsets::from_edges(surface.style.border.map(|edge| edge.is_some()))
-            .combined(surface.style.padding);
+        let placement =
+            self.styles
+                .placement(&self.path, self.details.selectors, bounds, self.frame.size);
+        bounds.x = bounds.x.saturating_add(placement.offset.0);
+        bounds.y = bounds.y.saturating_add(placement.offset.1);
+        let clip = bounds.intersection(parent_clip);
+        let parent_visible = self.visible;
+        self.visible = placement.visible.unwrap_or(parent_visible);
+        let surface = if self.visible {
+            Arc::make_mut(&mut self.frame.bounds_by_key).insert(node.key, bounds);
+            if !clip.empty() {
+                Arc::make_mut(&mut self.frame.geometry).push(Geometry {
+                    key: node.key,
+                    bounds,
+                    clip,
+                });
+            }
+            Some(self.begin_surface(node, clip))
+        } else {
+            None
+        };
+        let insets = surface.as_ref().map_or_else(
+            || {
+                self.styles
+                    .content_insets(&self.path, self.details.selectors)
+            },
+            |surface| {
+                EdgeInsets::from_edges(surface.style.border.map(|edge| edge.is_some()))
+                    .combined(surface.style.padding)
+            },
+        );
         let content = insets.content_bounds(bounds);
-        if content != bounds {
+        if self.visible && content != bounds {
             Arc::make_mut(&mut self.frame.content_bounds).insert(node.key, content);
         }
         if !content.empty() || matches!(node.kind, Kind::Scroll { .. }) {
             self.paint_kind(node, content, content.intersection(clip));
         }
-        self.end_surface(node, surface, bounds, clip, content.intersection(clip));
+        if let Some(surface) = surface {
+            self.end_surface(node, surface, bounds, clip, content.intersection(clip));
+        }
+        self.visible = parent_visible;
         self.path.pop();
     }
 
@@ -1373,7 +1398,7 @@ impl<'view> Painter<'_, 'view> {
         colors: &ScrollbarPaint,
         clip: Rect,
     ) {
-        if clip.empty() || self.frame.paint_effects.hidden {
+        if !self.visible || clip.empty() || self.frame.paint_effects.hidden {
             return;
         }
         use crate::scroll::Axis;
@@ -1488,7 +1513,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn paint_leaf(&mut self, node: &Node, bounds: Rect, clip: Rect) {
-        if clip.empty() || self.frame.paint_effects.hidden {
+        if !self.visible || clip.empty() || self.frame.paint_effects.hidden {
             return;
         }
         match &node.kind {

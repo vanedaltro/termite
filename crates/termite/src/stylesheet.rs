@@ -64,6 +64,8 @@ pub(crate) struct Styles {
     uses_borders: bool,
     uses_padding: bool,
     pub(crate) uses_margins: bool,
+    pub(crate) uses_visibility: bool,
+    uses_offsets: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
@@ -213,6 +215,9 @@ enum Property {
     LinkBackgroundHover,
     LinkStyleHover,
     Pointer,
+    OffsetX,
+    OffsetY,
+    Visibility,
     PaddingTop,
     PaddingRight,
     PaddingBottom,
@@ -301,6 +306,9 @@ impl Property {
             || matches!(
                 self,
                 Self::TextAlign
+                    | Self::OffsetX
+                    | Self::OffsetY
+                    | Self::Visibility
                     | Self::TextWrap
                     | Self::TextOverflow
                     | Self::ScrollbarHorizontalSize
@@ -647,12 +655,68 @@ enum Value {
     Opacity(u8),
     Cells(u16),
     Spacing(i16),
+    Offset(OffsetAmount),
     Visible(bool),
     Stable(bool),
     Hatch(String, Box<Value>),
     Keyline(KeylineWeight, Box<Value>),
     LineEdge(LineKind, Box<Value>),
     Initial,
+}
+
+#[derive(Clone, Copy)]
+struct OffsetAmount {
+    value: f64,
+    unit: OffsetUnit,
+}
+
+#[derive(Clone, Copy)]
+enum OffsetUnit {
+    Cells,
+    Percent,
+    Width,
+    Height,
+    ViewportWidth,
+    ViewportHeight,
+}
+
+impl OffsetAmount {
+    fn parse(text: &str) -> Option<Self> {
+        let split = text
+            .find(|character: char| character.is_ascii_alphabetic() || character == '%')
+            .unwrap_or(text.len());
+        let (number, suffix) = text.split_at(split);
+        let unit = match suffix {
+            "" | "fr" => OffsetUnit::Cells,
+            "%" => OffsetUnit::Percent,
+            "w" => OffsetUnit::Width,
+            "h" => OffsetUnit::Height,
+            "vw" => OffsetUnit::ViewportWidth,
+            "vh" => OffsetUnit::ViewportHeight,
+            _ => return None,
+        };
+        let value: f64 = number.parse().ok()?;
+        value.is_finite().then_some(Self { value, unit })
+    }
+
+    fn cells(self, axis: u16, bounds: crate::Rect, viewport: crate::Size) -> i32 {
+        let scale = match self.unit {
+            OffsetUnit::Cells => 1.0,
+            OffsetUnit::Percent => f64::from(axis) / 100.0,
+            OffsetUnit::Width => f64::from(bounds.width) / 100.0,
+            OffsetUnit::Height => f64::from(bounds.height) / 100.0,
+            OffsetUnit::ViewportWidth => f64::from(viewport.columns) / 100.0,
+            OffsetUnit::ViewportHeight => f64::from(viewport.rows) / 100.0,
+        };
+        let limit = f64::from(u16::MAX);
+        (self.value * scale).round_ties_even().clamp(-limit, limit) as i32
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct PlacementStyle {
+    pub visible: Option<bool>,
+    pub offset: (i32, i32),
 }
 
 impl Value {
@@ -722,6 +786,16 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| Property::MARGIN.contains(&declaration.property));
+        self.uses_visibility = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::Visibility);
+        self.uses_offsets = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| {
+                matches!(declaration.property, Property::OffsetX | Property::OffsetY)
+            });
         self.uses_action_link_hover = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1094,6 +1168,51 @@ impl Styles {
             Self::spacing(&self.winners(path, context), Property::MARGIN)
         } else {
             EdgeInsets::default()
+        }
+    }
+
+    pub(crate) fn placement(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        bounds: crate::Rect,
+        viewport: crate::Size,
+    ) -> PlacementStyle {
+        if !self.uses_visibility && !self.uses_offsets {
+            return PlacementStyle::default();
+        }
+        let winners = self.winners(path, context);
+        let offset = |property: Property, axis| match winners[property as usize] {
+            Some((_, Value::Offset(amount))) => amount.cells(axis, bounds, viewport),
+            _ => 0,
+        };
+        PlacementStyle {
+            visible: Self::visibility_declaration(&winners),
+            offset: (
+                offset(Property::OffsetX, bounds.width),
+                offset(Property::OffsetY, bounds.height),
+            ),
+        }
+    }
+
+    pub(crate) fn path_visible(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
+        let siblings = path.first().and_then(|root| self.sibling_positions(root));
+        let context = SelectorContext {
+            siblings: siblings.as_ref(),
+            ..context
+        };
+        (1..=path.len())
+            .rev()
+            .find_map(|length| {
+                Self::visibility_declaration(&self.winners(&path[..length], context))
+            })
+            .unwrap_or(true)
+    }
+
+    fn visibility_declaration(winners: &Winners<'_>) -> Option<bool> {
+        match winners[Property::Visibility as usize] {
+            Some((_, Value::Visible(value))) => Some(*value),
+            _ => None,
         }
     }
 
@@ -1716,6 +1835,26 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         value,
         important,
     };
+    if property == "offset" {
+        let offsets = if value == "initial" {
+            [Value::Initial, Value::Initial]
+        } else {
+            let mut fields = value.split_ascii_whitespace();
+            let x = OffsetAmount::parse(fields.next()?)?;
+            let y = OffsetAmount::parse(fields.next()?)?;
+            if fields.next().is_some() {
+                return None;
+            }
+            [Value::Offset(x), Value::Offset(y)]
+        };
+        return Some(
+            [Property::OffsetX, Property::OffsetY]
+                .into_iter()
+                .zip(offsets)
+                .map(|(property, value)| declaration(property, value))
+                .collect(),
+        );
+    }
     let spacing = match property {
         "padding" => Some(Property::PADDING),
         "margin" => Some(Property::MARGIN),
@@ -1791,6 +1930,9 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "link-background-hover" => Property::LinkBackgroundHover,
         "link-style-hover" => Property::LinkStyleHover,
         "pointer" => Property::Pointer,
+        "offset-x" => Property::OffsetX,
+        "offset-y" => Property::OffsetY,
+        "visibility" => Property::Visibility,
         "padding-top" => Property::PaddingTop,
         "padding-right" => Property::PaddingRight,
         "padding-bottom" => Property::PaddingBottom,
@@ -1853,6 +1995,8 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Hatch => parse_hatch(value)?,
             Property::Keyline => parse_keyline(value)?,
             Property::Pointer => Value::Pointer(parse_pointer_shape(value)?),
+            Property::OffsetX | Property::OffsetY => Value::Offset(OffsetAmount::parse(value)?),
+            Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
             property
                 if Property::PADDING.contains(&property)
                     || Property::MARGIN.contains(&property) =>

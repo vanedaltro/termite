@@ -49,6 +49,10 @@ The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` 
 
 Stylesheet `padding` and `margin` accept one cell count for all edges, two for vertical and horizontal pairs, or four in top, right, bottom, left order. The per-edge declarations use the same cascade, including `!important` and `initial`. Counts are signed integers from −32,768 through 32,767. Padding combines with border insets and moves the content clip. Margins change the widget's outer bounds. Adjacent margins along a row or column collapse to the larger value, and negative margins can overlap widgets. A margin cell belongs to the surrounding region, while padding is part of the widget surface.
 
+`offset` takes a horizontal and vertical value, and `offset-x` and `offset-y` can override each axis independently. Offsets can use cells, axis-relative percentages, `w` and `h` for percentages of the widget dimensions, or `vw` and `vh` for percentages of the session dimensions. Resolved values round to cells and saturate at ±65,535. An offset changes painted bounds and hit testing while the widget keeps its original layout reservation.
+
+`visibility: hidden` keeps layout space while suppressing the widget's drawing, hit targets, and keyboard focus. Descendants inherit visibility and can use `visibility: visible` to show themselves. Hiding a focused widget allows focus to move to a visible control.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.

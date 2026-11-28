@@ -483,8 +483,12 @@ impl Session {
 
     pub fn set_stylesheet(&mut self, css: &str) -> Result<(), Error> {
         self.ensure_open()?;
+        let had_visibility = self.styles.uses_visibility;
         let invalidation = self.styles.replace(css).map_err(Error::InvalidStyle)?;
         self.invalidate(invalidation);
+        if had_visibility || self.styles.uses_visibility {
+            self.reconcile_visibility();
+        }
         Ok(())
     }
 
@@ -533,6 +537,7 @@ impl Session {
     }
 
     pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
+        self.reconcile_hidden_focus();
         match self.next_input(timeout)? {
             None => Ok(Event::Idle),
             Some(QueuedInput::Legacy(input)) => self.dispatch_legacy(input),
@@ -612,6 +617,7 @@ impl Session {
     }
 
     fn paint_frame_cache(&mut self) -> Result<(), Error> {
+        self.reconcile_hidden_focus();
         let now = self.scheduler.now();
         if self.timeline.active() && self.motion_frame_time != Some(now) {
             self.invalidate(Invalidation::Layout);
@@ -631,24 +637,26 @@ impl Session {
             let mut frame = if self.navigation.is_modal() {
                 self.draw_modal_stack(details)?
             } else {
-                let mut frame =
-                    if let (Invalidation::Paint, Some(previous)) = (self.dirty, &self.frame) {
-                        render::repaint(
-                            previous,
-                            self.theme,
-                            &self.styles,
-                            self.root.as_ref(),
-                            details,
-                        )
-                    } else {
-                        render::draw(
-                            self.size,
-                            self.theme,
-                            &self.styles,
-                            self.root.as_ref(),
-                            details,
-                        )?
-                    };
+                let mut frame = if let (Invalidation::Paint, Some(previous)) =
+                    (self.dirty, &self.frame)
+                    && !self.styles.uses_visibility
+                {
+                    render::repaint(
+                        previous,
+                        self.theme,
+                        &self.styles,
+                        self.root.as_ref(),
+                        details,
+                    )
+                } else {
+                    render::draw(
+                        self.size,
+                        self.theme,
+                        &self.styles,
+                        self.root.as_ref(),
+                        details,
+                    )?
+                };
                 self.overlays.paint(&mut frame, None);
                 frame
             };

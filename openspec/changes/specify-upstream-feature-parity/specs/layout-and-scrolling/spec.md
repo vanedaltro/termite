@@ -32,6 +32,13 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - WHEN the user clicks the overlap and then hides the upper widget
 - THEN the first click targets the upper widget and a repeat targets the lower widget
 
+#### Scenario: Offsets and inherited visibility preserve flow space
+- GIVEN a widget has a stylesheet offset and a container hides its descendants by default
+- WHEN the view is arranged and the stylesheet changes visibility
+- THEN the offset translates paint and hit geometry without moving the widget's flow siblings
+- AND a hidden widget keeps its layout space without drawing, receiving pointer hits, or taking focus
+- AND a descendant can make itself visible by overriding inherited visibility
+
 ### Requirement: Scrollable regions
 Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scrollbar position and size, gutter reservation and visibility, programmatic reveal, and clamped offsets after resize or content changes.
 

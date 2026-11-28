@@ -295,6 +295,7 @@ impl Session {
                 (input, legacy)
             }
         };
+        self.reconcile_hidden_focus();
         let target = self.target_for(&input)?;
         if let InteractionInput::Pointer { column, row, .. } = input {
             self.routing.pointer_cell = Some((column, row));
@@ -418,7 +419,7 @@ impl Session {
     }
 
     pub(crate) fn focusable(&self, key: Key) -> bool {
-        if !self.root.as_ref().is_some_and(|root| root.visible(key)) {
+        if !self.styled_visible(key) {
             return false;
         }
         if let Some(widget) = self.widget(key) {
@@ -439,6 +440,36 @@ impl Session {
             || self.component(key).is_some_and(|node| {
                 node.kind != crate::ComponentKind::Button && self.routing.accepts_text(node.id)
             })
+    }
+
+    pub(crate) fn styled_visible(&self, key: Key) -> bool {
+        let Some(root) = &self.root else { return false };
+        if !self.styles.uses_visibility {
+            return root.visible(key);
+        }
+        let mut path = Vec::new();
+        root.find_displayed_path(key, &mut path)
+            && self.styles.path_visible(&path, self.selector_context())
+    }
+
+    pub(crate) fn reconcile_visibility(&mut self) {
+        let hovered = self.routing.hovered_key();
+        let captured = self
+            .routing
+            .capture_owner()
+            .or(self.routing.scroll_pointer.capture());
+        if hovered.is_some_and(|key| !self.styled_visible(key))
+            || captured.is_some_and(|owner| !self.styled_visible(owner.key))
+        {
+            self.reset_pointer();
+        }
+        self.reconcile_focus();
+    }
+
+    pub(crate) fn reconcile_hidden_focus(&mut self) {
+        if self.styles.uses_visibility && self.focus.is_some_and(|key| !self.styled_visible(key)) {
+            self.reconcile_focus();
+        }
     }
 
     pub(crate) fn reconcile_focus(&mut self) {
