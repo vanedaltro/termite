@@ -362,6 +362,16 @@ for either limit retains no history. Omit both limits for unbounded
 history. Resubmitting a log with the same key applies new limits to
 its retained history.
 
+ABI 1.38 advertises `TERMITE_CAP_LOG_TEXT_FORMAT`. Set `markup: true`
+on a log to parse trusted Termite markup for `write_log` requests.
+Set `highlight` to `"rust"` or `"json"` to apply lexical highlighting
+while preserving explicit markup colors. Send `write_log` with `key`
+and `text`. Optional `wrap: true` uses the current content width, and a
+positive `width` requests wrapping at that width. Format changes apply
+to future writes. Malformed markup rejects the write and preserves the
+log history. Use `append_log_lines` for verbatim lines, including application
+output or untrusted input.
+
 ABI 1.36 advertises `TERMITE_CAP_LOG_WRAP`. Send `append_wrapped_log`
 with `key`, `spans`, and an optional positive column `width` to wrap an
 entry at word boundaries. Omitting `width` uses the mounted log's

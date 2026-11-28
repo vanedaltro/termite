@@ -122,6 +122,7 @@ pub use widget::{EditorWidget, Widget, WidgetEvent, WidgetOutcome};
 pub enum Error {
     InvalidView(ViewError),
     InvalidStyle(StyleError),
+    InvalidMarkup(MarkupError),
     InvalidTheme,
     InvalidSize,
     UnsupportedOperation(&'static str),
@@ -144,6 +145,7 @@ impl fmt::Display for Error {
         match self {
             Self::InvalidView(error) => error.fmt(f),
             Self::InvalidStyle(error) => error.fmt(f),
+            Self::InvalidMarkup(error) => error.fmt(f),
             Self::InvalidTheme => {
                 f.write_str("invalid theme name, token name or palette selection")
             }
@@ -172,6 +174,7 @@ impl StdError for Error {
         match self {
             Self::InvalidView(error) => Some(error),
             Self::InvalidStyle(error) => Some(error),
+            Self::InvalidMarkup(error) => Some(error),
             Self::InvalidReactive(error) => Some(error),
             Self::Io(error) => Some(error),
             _ => None,

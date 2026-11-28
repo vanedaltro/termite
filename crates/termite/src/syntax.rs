@@ -1,10 +1,10 @@
-//! Lightweight lexical highlighting for the editor.
+//! Lightweight lexical highlighting for editable and logged text.
 
 use std::ops::Range;
 
 use serde::Deserialize;
 
-use crate::{Color, TextStyle};
+use crate::{Color, TextSpan, TextStyle};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -14,6 +14,47 @@ pub enum EditorSyntax {
 }
 
 impl EditorSyntax {
+    pub(crate) fn highlight_spans(self, spans: Vec<TextSpan>) -> Vec<TextSpan> {
+        let text: String = spans.iter().map(|span| span.text.as_str()).collect();
+        let highlights = self.highlights(&text);
+        if highlights.is_empty() {
+            return spans;
+        }
+        let mut pending = highlights.into_iter().peekable();
+        let mut output = Vec::new();
+        let mut start = 0;
+        for span in spans {
+            let end = start + span.text.len();
+            let mut cursor = start;
+            let mut push = |from, to, foreground| {
+                if from < to {
+                    output.push(TextSpan {
+                        text: text[from..to].into(),
+                        style: TextStyle {
+                            foreground: span.style.foreground.or(foreground),
+                            ..span.style
+                        },
+                        target: span.target.clone(),
+                    });
+                }
+            };
+            while let Some((range, style)) = pending.peek().filter(|(range, _)| range.start < end) {
+                let first = cursor.max(range.start);
+                let last = end.min(range.end);
+                push(cursor, first, None);
+                push(first, last, style.foreground);
+                cursor = last;
+                if range.end > end {
+                    break;
+                }
+                pending.next();
+            }
+            push(cursor, end, None);
+            start = end;
+        }
+        output
+    }
+
     pub(crate) fn highlights(self, text: &str) -> Vec<(Range<usize>, TextStyle)> {
         let mut spans = Vec::new();
         let mut chars = text.char_indices().peekable();

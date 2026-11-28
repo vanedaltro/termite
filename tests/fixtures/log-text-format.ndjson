@@ -1,0 +1,13 @@
+{"request":{"op":"submit","root":{"kind":"log","key":6,"markup":true,"highlight":"json","rows":5,"max_lines":5,"follow_tail":true}},"expect":{}}
+{"request":{"op":"write_log","key":6,"width":5,"text":"[bold]tr[fg=#ffcc00]ue[/][/] [link=https://example.com]42[/] \\[x]"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"true"],[0,1,"42"],[0,2,"[x]"]],"cell_styles":[[0,0,{"symbol":"t","foreground":261,"bold":true}],[2,0,{"symbol":"u","foreground":33541120,"bold":true}],[0,1,{"symbol":"4","foreground":259}],[0,2,{"symbol":"[","foreground":1}]]}
+{"request":{"op":"text_at","column":1,"row":1},"expect":{"key":6,"target":{"link":"https://example.com"}}}
+{"request":{"op":"append_log_lines","key":6,"lines":["[bold]42","false"]},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,3,"[bold]42"],[0,4,"false"]],"cell_styles":[[0,3,{"symbol":"[","foreground":1,"bold":false}],[0,4,{"symbol":"f","foreground":1}]]}
+{"request":{"op":"submit","root":{"kind":"log","key":6,"highlight":"rust","rows":5,"max_lines":5,"follow_tail":true}},"expect":{}}
+{"request":{"op":"write_log","key":6,"text":"[bold] let x = 9"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"42"],[0,1,"[x]"],[0,2,"[bold]42"],[0,3,"false"],[0,4,"[bold] let x = 9"]],"cell_styles":[[0,4,{"symbol":"[","foreground":1}],[7,4,{"symbol":"l","foreground":261}],[15,4,{"symbol":"9","foreground":259}]]}
+{"request":{"op":"stylesheet","css":"#source { padding-right: 11; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"log","key":7,"id":"source","markup":true,"rows":5}},"expect":{}}
+{"request":{"op":"write_log","key":7,"wrap":true,"text":"[bold]seven six[/]"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"seven"],[0,1,"six"]],"cell_styles":[[0,1,{"symbol":"s","bold":true}]]}

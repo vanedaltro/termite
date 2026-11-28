@@ -670,6 +670,26 @@ impl Session {
         Ok(())
     }
 
+    /// Write plain or marked-up text using the mounted log's formatting options.
+    /// A supplied width requests wrapping, even if `wrap` is false.
+    pub fn write_log(
+        &mut self,
+        key: Key,
+        source: &str,
+        wrap: bool,
+        width: Option<NonZeroU16>,
+    ) -> Result<(), Error> {
+        let spans = self
+            .log_mut(key)?
+            .format_text(source)
+            .map_err(Error::InvalidMarkup)?;
+        if wrap || width.is_some() {
+            self.append_wrapped_log(key, spans, width)
+        } else {
+            self.append_log(key, spans)
+        }
+    }
+
     /// Wrap a styled entry at the supplied width or the log's current content width.
     pub fn append_wrapped_log(
         &mut self,

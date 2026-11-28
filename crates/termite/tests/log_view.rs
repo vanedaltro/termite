@@ -1,7 +1,9 @@
 use std::num::NonZeroU16;
 
 use serde_json::json;
-use termite::{Color, LogView, TextSpan, TextStyle, display_value};
+use termite::{
+    Color, Error, LogView, Node, Session, Size, TextSpan, TextStyle, Theme, Widget, display_value,
+};
 
 fn rows(log: &LogView) -> [String; 2] {
     let mut output = [String::new(), String::new()];
@@ -113,4 +115,22 @@ fn line_retention_handles_crlf_across_spans_and_keeps_empty_rows() {
     assert_eq!(log.len(), 2);
     log.append_plain("last");
     assert_eq!(rows(&log), ["next", "last"]);
+}
+
+#[test]
+fn malformed_markup_leaves_log_history_intact() {
+    let mut session = Session::headless(Size::new(10, 2), Theme::default()).unwrap();
+    let log = LogView::new(1, true).with_text_format(true, None);
+    session
+        .submit(Node::widget(6, Widget::log(log, 2)))
+        .unwrap();
+    session.write_log(6, "[bold]kept[/]", false, None).unwrap();
+    assert!(matches!(
+        session.write_log(6, "bad [bold]", false, None),
+        Err(Error::InvalidMarkup(error)) if error.offset == 10
+    ));
+    let frame = session.draw().unwrap();
+    let first = frame.cell(0, 0).unwrap();
+    assert_eq!(first.symbol, "k");
+    assert!(first.style.bold);
 }

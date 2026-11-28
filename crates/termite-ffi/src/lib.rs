@@ -102,6 +102,7 @@ fn boundary(run: impl FnOnce() -> Fallible<()>) -> Status {
 fn map_error(error: Error) -> Status {
     match error {
         Error::InvalidSize
+        | Error::InvalidMarkup(_)
         | Error::NotHeadless
         | Error::InvalidTask
         | Error::InvalidMotion
@@ -120,12 +121,12 @@ fn map_error(error: Error) -> Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 37
+    (1 << 16) | 38
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_capabilities() -> u64 {
-    0x1fffffffff
+    0x3fffffffff
 }
 
 /// # Safety

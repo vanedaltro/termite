@@ -245,5 +245,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_LOG_WRAP");
     lua_pushinteger(lua, TERMITE_CAP_LOG_LINE_LIMIT);
     lua_setfield(lua, -2, "CAP_LOG_LINE_LIMIT");
+    lua_pushinteger(lua, TERMITE_CAP_LOG_TEXT_FORMAT);
+    lua_setfield(lua, -2, "CAP_LOG_TEXT_FORMAT");
     return 1;
 }

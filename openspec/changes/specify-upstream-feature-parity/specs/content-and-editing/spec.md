@@ -64,3 +64,11 @@ structured values, and clearing retained history.
 - THEN the oldest rows are evicted even if an entry is only partially evicted
 - AND a paused viewport keeps its retained rows in view whenever possible
 - AND a following viewport shows the newest retained rows
+
+#### Scenario: Apply configured markup and lexical highlighting to new log entries
+- GIVEN a log enables trusted markup and a supported lexical highlighter
+- WHEN the application writes formatted text
+- THEN the entry shows highlighted tokens and preserves explicit styles, targets, and escapes
+- AND wrapping and retention operate on the formatted text
+- AND malformed markup leaves the retained history intact
+- AND verbatim batch writes retain their source text

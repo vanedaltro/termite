@@ -4,7 +4,7 @@ use std::{collections::VecDeque, num::NonZeroU16, ops::Range};
 
 use serde_json::Value;
 
-use crate::{Color, RichText, TextOverflow, TextSpan, TextStyle};
+use crate::{Color, EditorSyntax, MarkupError, RichText, TextOverflow, TextSpan, TextStyle};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
@@ -48,6 +48,8 @@ pub struct LogView {
     scroll_x: u16,
     follow_tail: bool,
     pinned_to_tail: bool,
+    markup: bool,
+    highlight: Option<EditorSyntax>,
 }
 
 impl LogView {
@@ -61,6 +63,8 @@ impl LogView {
             scroll_x: 0,
             follow_tail,
             pinned_to_tail: follow_tail,
+            markup: false,
+            highlight: None,
         }
     }
 
@@ -71,6 +75,26 @@ impl LogView {
         self.max_lines = max_lines;
         self.trim_history();
         self
+    }
+
+    /// Configure markup and syntax highlighting for formatted text writes.
+    pub fn with_text_format(mut self, markup: bool, highlight: Option<EditorSyntax>) -> Self {
+        self.markup = markup;
+        self.highlight = highlight;
+        self
+    }
+
+    /// Prepare text for a formatted write. Markup is for trusted templates.
+    pub fn format_text(&self, source: &str) -> Result<Vec<TextSpan>, MarkupError> {
+        let spans = if self.markup {
+            RichText::from_markup(source)?.spans
+        } else {
+            vec![TextSpan::plain(source)]
+        };
+        Ok(match self.highlight {
+            Some(syntax) => syntax.highlight_spans(spans),
+            None => spans,
+        })
     }
 
     pub(crate) fn retain(&mut self, old: &Self) {

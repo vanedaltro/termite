@@ -361,6 +361,13 @@ enum Request {
         spans: Vec<SceneTextSpan>,
         width: Option<NonZeroU16>,
     },
+    WriteLog {
+        key: Key,
+        text: String,
+        #[serde(default)]
+        wrap: bool,
+        width: Option<NonZeroU16>,
+    },
     AppendLogLines {
         key: Key,
         lines: Vec<String>,
@@ -775,6 +782,9 @@ enum SceneLayout {
     Log {
         limit: Option<usize>,
         max_lines: Option<usize>,
+        #[serde(default)]
+        markup: bool,
+        highlight: Option<EditorSyntax>,
         #[serde(default)]
         follow_tail: bool,
         #[serde(default = "one")]
@@ -1265,11 +1275,14 @@ impl SceneLayout {
             Self::Log {
                 limit,
                 max_lines,
+                markup,
+                highlight,
                 follow_tail,
                 rows,
             } => {
                 let view = LogView::new(limit.unwrap_or(usize::MAX), follow_tail)
-                    .with_max_lines(max_lines);
+                    .with_max_lines(max_lines)
+                    .with_text_format(markup, highlight);
                 Node::widget(key, Widget::log(view, rows))
             }
             Self::Value {
@@ -1914,6 +1927,10 @@ impl Request {
                     .map(SceneTextSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
                 session.append_wrapped_log(key, spans, width)?;
+                Value::Null
+            }
+            Self::WriteLog { key, text, wrap, width } => {
+                session.write_log(key, &text, wrap, width)?;
                 Value::Null
             }
             Self::AppendLogLines { key, lines } => {
