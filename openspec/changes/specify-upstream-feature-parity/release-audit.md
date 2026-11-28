@@ -80,6 +80,12 @@ The replacement uses Termite cell frames for fullscreen, fixed and inline drawin
 
 The workspace lockfile and the all-feature, all-target Cargo dependency graph exclude Ratatui packages. The [consumer CI workflow](../../../.github/workflows/foundation.yml) now enforces both checks. The replacement branch still needs the hosted Ubuntu and macOS CI results before completing the rendering release gate.
 
+### Local verification at `762db41`
+
+On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rust, C, C++, Python, Go and Lua, including all 32 [scrollbar stylesheet checkpoints](../../../tests/fixtures/scrollbar-styles.ndjson). The live checks covered Crossterm fullscreen, fixed and inline modes. Locked workspace tests passed for all targets, and the optional fullscreen PTY verifier passed frame output, wide-cell clearing, input and terminal restoration for Termina, Termion and Termwiz. The embedded consumer built for `thumbv7em-none-eabihf`.
+
+A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
+
 ## Isolated consumer installation
 
 All six counter clients passed the exact action and styled-frame checks on macOS arm64 using a source archive of `71f14fd`. The shared library was built from the extracted archive with Cargo offline and locked. The archive, installation prefix and consumer working directory were separate. This verifies the paths below for the example. The release still needs to exercise the complete conformance suite using its declared distribution artifacts on both hosted targets.
