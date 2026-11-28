@@ -373,7 +373,8 @@ impl Session {
         self.root.as_ref().map_or_else(
             || Ok(Vec::new()),
             |root| {
-                stylesheet::query(root, selector, self.focused_key()).map_err(Error::InvalidStyle)
+                stylesheet::query(root, selector, self.selector_context())
+                    .map_err(Error::InvalidStyle)
             },
         )
     }
@@ -494,6 +495,14 @@ impl Session {
         Ok(())
     }
 
+    fn selector_context(&self) -> stylesheet::SelectorContext<'_> {
+        stylesheet::SelectorContext {
+            focus: self.focus,
+            hovered: self.routing.hovered_key(),
+            components: &self.components,
+        }
+    }
+
     pub fn focused_key(&self) -> Option<Key> {
         self.focus
     }
@@ -597,6 +606,7 @@ impl Session {
                 title: &self.title,
                 hints: &hints,
                 contextual_help: contextual_help(self.root.as_ref(), &self.components, self.focus),
+                selectors: self.selector_context(),
                 scroll_pointer: self.routing.scroll_pointer,
                 timeline: &self.timeline,
                 now,
@@ -611,7 +621,6 @@ impl Session {
                             self.theme,
                             &self.styles,
                             self.root.as_ref(),
-                            self.focused_key(),
                             details,
                         )
                     } else {
@@ -620,7 +629,6 @@ impl Session {
                             self.theme,
                             &self.styles,
                             self.root.as_ref(),
-                            self.focused_key(),
                             details,
                         )?
                     };

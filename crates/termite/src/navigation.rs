@@ -401,6 +401,11 @@ impl Session {
                 render::Details {
                     hints: &hints,
                     contextual_help: crate::contextual_help(root, components, focus),
+                    selectors: crate::stylesheet::SelectorContext {
+                        focus,
+                        hovered: None,
+                        components,
+                    },
                     scroll_pointer: Default::default(),
                     ..details
                 }
@@ -409,7 +414,7 @@ impl Session {
             };
             let mut frame = match kind {
                 ScreenKind::Screen => {
-                    render::draw(self.size, self.theme, &self.styles, root, focus, details)?
+                    render::draw(self.size, self.theme, &self.styles, root, details)?
                 }
                 ScreenKind::Modal { bounds } => {
                     let mut frame = render::draw_at(
@@ -417,7 +422,6 @@ impl Session {
                         self.theme,
                         &self.styles,
                         root,
-                        focus,
                         bounds,
                         details,
                     )?;

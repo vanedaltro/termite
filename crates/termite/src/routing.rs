@@ -97,6 +97,10 @@ pub(crate) struct Routing {
 }
 
 impl Routing {
+    pub(crate) fn hovered_key(&self) -> Option<Key> {
+        self.hovered.map(|component| component.key)
+    }
+
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.hovered = None;
@@ -132,6 +136,21 @@ impl Routing {
 }
 
 impl Session {
+    fn invalidate_hover(&mut self) {
+        if let Some(invalidation) = self.styles.hover_invalidation() {
+            self.invalidate(invalidation);
+        }
+    }
+
+    fn reset_pointer(&mut self) {
+        let was_hovering = self.routing.hovered_key().is_some();
+        self.clear_scroll_pointer();
+        self.routing.release_pointer();
+        if was_hovering {
+            self.invalidate_hover();
+        }
+    }
+
     /// Read the next ordered focus transition, including notifications to ancestors.
     /// The session retains the most recent 64 transitions.
     pub fn poll_focus_events(&mut self) -> Result<Option<Vec<FocusEvent>>, Error> {
@@ -196,8 +215,7 @@ impl Session {
         };
         self.requested_input = modes;
         if !effective.mouse {
-            self.clear_scroll_pointer();
-            self.routing.release_pointer();
+            self.reset_pointer();
         }
         Ok(effective)
     }
@@ -211,8 +229,7 @@ impl Session {
         self.headless_modes = modes;
         self.requested_input = modes;
         if !modes.mouse {
-            self.clear_scroll_pointer();
-            self.routing.release_pointer();
+            self.reset_pointer();
         }
         Ok(())
     }
@@ -279,6 +296,9 @@ impl Session {
         } else {
             Vec::new()
         };
+        if !boundaries.is_empty() {
+            self.invalidate_hover();
+        }
         let outcome = if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
         } else {
@@ -297,8 +317,7 @@ impl Session {
             match input {
                 InteractionInput::Pointer { .. } => target.map_or(Event::Updated, Event::Targeted),
                 InteractionInput::TerminalFocus { focused: false } => {
-                    self.clear_scroll_pointer();
-                    self.routing.release_pointer();
+                    self.reset_pointer();
                     Event::Updated
                 }
                 _ if handled => Event::Updated,

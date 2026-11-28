@@ -14,6 +14,13 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - THEN each nested selector uses its matching enclosing scope and the cascade accounts for the full selector's specificity
 - AND a later reload with an invalid nested declaration reports its original UTF-8 byte offset and retains the previous stylesheet
 
+#### Scenario: State selectors drive painting and layout
+- GIVEN rules use focus-within and hover to style a scroll region and its controls
+- WHEN focus moves to an outside widget and the pointer moves between the scroll region and controls
+- THEN queries and styles use the current focus path and routed hover target
+- AND layout is recomputed if the state changes a scrollbar gutter
+- AND terminal blur or disabling mouse reports clears hover
+
 ### Requirement: Theme tokens and switching
 Termite SHALL support built-in light and dark themes, custom palettes and semantic tokens, style serialization and runtime switching. Styles SHALL resolve truecolor, indexed and named colors, terminal defaults and supported text modifiers, including optional underline color.
 

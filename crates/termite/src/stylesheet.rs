@@ -1,6 +1,8 @@
 use std::{borrow::Cow, collections::BTreeMap, error::Error, fmt};
 
-use crate::{Color, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style, view::Kind};
+use crate::{
+    Color, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style, component::Components,
+};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum ColorDepth {
@@ -43,6 +45,7 @@ pub(crate) struct Styles {
     pub(crate) tokens: BTreeMap<String, Color>,
     pub(crate) depth: ColorDepth,
     scroll_layout: bool,
+    hover_invalidation: Option<Invalidation>,
 }
 
 struct Rule {
@@ -76,9 +79,22 @@ struct Compound {
     states: Vec<State>,
 }
 
+#[derive(PartialEq, Eq)]
 enum State {
     Focus,
+    Blur,
+    FocusWithin,
+    Hover,
     Disabled,
+    Enabled,
+    Empty,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct SelectorContext<'a> {
+    pub(crate) focus: Option<Key>,
+    pub(crate) hovered: Option<Key>,
+    pub(crate) components: &'a Components,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -145,6 +161,22 @@ impl Styles {
         } else {
             Invalidation::Paint
         };
+        self.hover_invalidation = rules
+            .iter()
+            .filter(|rule| {
+                rule.selectors
+                    .iter()
+                    .any(|selector| selector.uses(State::Hover))
+            })
+            .flat_map(|rule| &rule.declarations)
+            .map(|declaration| {
+                if declaration.property.affects_layout() {
+                    Invalidation::Layout
+                } else {
+                    Invalidation::Paint
+                }
+            })
+            .max();
         self.scroll_layout = scroll_layout;
         self.rules = rules;
         Ok(invalidation)
@@ -158,13 +190,17 @@ impl Styles {
         }
     }
 
-    fn winners(&self, path: &[&Node], focus: Option<Key>) -> Winners<'_> {
+    pub(crate) fn hover_invalidation(&self) -> Option<Invalidation> {
+        self.hover_invalidation
+    }
+
+    fn winners(&self, path: &[&Node], context: SelectorContext<'_>) -> Winners<'_> {
         let mut winners = [None; Property::COUNT];
         for (rule_order, rule) in self.rules.iter().enumerate() {
             let Some(specificity) = rule
                 .selectors
                 .iter()
-                .filter(|selector| selector.matches(path, focus))
+                .filter(|selector| selector.matches(path, context))
                 .map(|selector| selector.specificity)
                 .max()
             else {
@@ -188,9 +224,14 @@ impl Styles {
         winners
     }
 
-    pub(crate) fn resolve(&self, path: &[&Node], focus: Option<Key>, default: Style) -> Style {
+    pub(crate) fn resolve(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        default: Style,
+    ) -> Style {
         let inline = path.last().and_then(|node| node.style);
-        let winners = self.winners(path, focus);
+        let winners = self.winners(path, context);
         let mut style = inline.unwrap_or(default);
         for (property, winner) in [
             (Property::Foreground, winners[0]),
@@ -221,10 +262,10 @@ impl Styles {
     pub(crate) fn resolve_scrollbars(
         &self,
         path: &[&Node],
-        focus: Option<Key>,
+        context: SelectorContext<'_>,
         mut bars: Scrollbars,
     ) -> (Scrollbars, bool) {
-        let winners = self.winners(path, focus);
+        let winners = self.winners(path, context);
         let value = |property: Property| winners[property as usize].map(|(_, value)| value);
         if let Some(Value::Cells(size)) = value(Property::ScrollbarHorizontalSize) {
             bars.horizontal.thickness = *size;
@@ -432,7 +473,7 @@ fn strip_comments(source: &str) -> Result<Cow<'_, str>, StyleError> {
 }
 
 impl Compound {
-    fn matches(&self, node: &Node, focus: Option<Key>) -> bool {
+    fn matches(&self, node: &Node, context: SelectorContext<'_>) -> bool {
         self.kind
             .as_deref()
             .is_none_or(|kind| kind == node.component_kind().as_str())
@@ -445,22 +486,38 @@ impl Compound {
                 .iter()
                 .all(|class| node.classes.iter().any(|value| value == class))
             && self.states.iter().all(|state| match state {
-                State::Focus => Some(node.key) == focus,
-                State::Disabled => matches!(node.kind, Kind::Button { enabled: false, .. }),
+                State::Focus => Some(node.key) == context.focus,
+                State::Blur => Some(node.key) != context.focus,
+                State::FocusWithin => context
+                    .components
+                    .ancestors_including(context.focus)
+                    .any(|ancestor| ancestor.id.key == node.key),
+                State::Hover => Some(node.key) == context.hovered,
+                State::Disabled => node.disabled_for_style(),
+                State::Enabled => !node.disabled_for_style(),
+                State::Empty => !node.has_displayed_children(),
             })
     }
 }
 
 impl Selector {
-    fn matches(&self, path: &[&Node], focus: Option<Key>) -> bool {
+    fn uses(&self, state: State) -> bool {
+        self.first.states.contains(&state)
+            || self
+                .rest
+                .iter()
+                .any(|(_, compound)| compound.states.contains(&state))
+    }
+
+    fn matches(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
         if self.rest.is_empty() {
             return path
                 .last()
-                .is_some_and(|node| self.first.matches(node, focus));
+                .is_some_and(|node| self.first.matches(node, context));
         }
         let mut prefixes: Vec<_> = path
             .iter()
-            .map(|node| self.first.matches(node, focus))
+            .map(|node| self.first.matches(node, context))
             .collect();
         for (relation, compound) in &self.rest {
             let mut previous = false;
@@ -470,7 +527,7 @@ impl Selector {
                 *possible = (match relation {
                     Relation::Child => previous,
                     Relation::Descendant => ancestor,
-                }) && compound.matches(path[index], focus);
+                }) && compound.matches(path[index], context);
                 previous = matched;
                 ancestor |= matched;
             }
@@ -482,7 +539,7 @@ impl Selector {
 pub(crate) fn query(
     root: &Node,
     expression: &str,
-    focus: Option<Key>,
+    context: SelectorContext<'_>,
 ) -> Result<Vec<Key>, StyleError> {
     let selector = parse_selector(expression.trim()).ok_or(StyleError {
         offset: 0,
@@ -492,18 +549,18 @@ pub(crate) fn query(
     fn visit<'node>(
         node: &'node Node,
         selector: &Selector,
-        focus: Option<Key>,
+        context: SelectorContext<'_>,
         path: &mut Vec<&'node Node>,
         keys: &mut Vec<Key>,
     ) {
         path.push(node);
-        if selector.matches(path, focus) {
+        if selector.matches(path, context) {
             keys.push(node.key);
         }
-        node.visit_children(|child| visit(child, selector, focus, path, keys));
+        node.visit_children(|child| visit(child, selector, context, path, keys));
         path.pop();
     }
-    visit(root, &selector, focus, &mut Vec::new(), &mut keys);
+    visit(root, &selector, context, &mut Vec::new(), &mut keys);
     Ok(keys)
 }
 
@@ -560,7 +617,12 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
             _ => {
                 compound.states.push(match name {
                     "focus" => State::Focus,
+                    "blur" => State::Blur,
+                    "focus-within" => State::FocusWithin,
+                    "hover" => State::Hover,
                     "disabled" => State::Disabled,
+                    "enabled" => State::Enabled,
+                    "empty" => State::Empty,
                     _ => return None,
                 });
                 specificity.1 += 1;

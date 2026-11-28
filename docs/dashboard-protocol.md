@@ -10,6 +10,8 @@ Stylesheet rules accept comma-separated selector lists and nested blocks. Within
 
 The parser reports a diagnostic if the combined selector expressions exceed 8 MiB after expansion.
 
+Stylesheets and component queries support `:focus`, `:blur`, `:focus-within`, `:hover`, `:disabled`, `:enabled`, and `:empty`. Focus-within matches the focused node and its ancestors. Empty matches nodes without displayed children. Hover follows the last uncaptured pointer move and clears when mouse reports are disabled, the terminal loses focus, or the target unmounts. A state change reruns layout when a matching stylesheet rule can change scrollbar geometry.
+
 Use integers for IDs and action values. Native components and tickets use unsigned 64-bit integers. Encode them without rounding when using intermediate JSON tooling. A request may contain up to 1 MiB of input, and the parser enforces a nesting limit.
 
 | Operation | Request fields besides `op` | Reply |

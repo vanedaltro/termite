@@ -381,6 +381,19 @@ impl Node {
         }
     }
 
+    pub(crate) fn has_displayed_children(&self) -> bool {
+        if let Kind::Panes(panes) = &self.kind {
+            return panes.child().is_some();
+        }
+        let mut has_children = false;
+        self.visit_children(|_| has_children = true);
+        has_children
+    }
+
+    pub(crate) fn disabled_for_style(&self) -> bool {
+        matches!(self.kind, Kind::Button { enabled: false, .. })
+    }
+
     pub(crate) fn visible(&self, key: Key) -> bool {
         if self.key == key {
             return true;

@@ -7,7 +7,7 @@ use crate::{
     Cell, Color, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle, TextTarget,
     layout::{Tracks, take_dock},
     motion::Timeline,
-    stylesheet::Styles,
+    stylesheet::{SelectorContext, Styles},
     view::Kind,
 };
 
@@ -300,6 +300,7 @@ pub(crate) struct Details<'a> {
     pub title: &'a str,
     pub hints: &'a [String],
     pub contextual_help: Option<&'a str>,
+    pub selectors: SelectorContext<'a>,
     pub scroll_pointer: crate::scroll::ScrollPointer,
     pub timeline: &'a Timeline,
     pub now: Duration,
@@ -310,7 +311,6 @@ pub(crate) fn draw(
     theme: Theme,
     styles: &Styles,
     root: Option<&Node>,
-    focus: Option<Key>,
     details: Details<'_>,
 ) -> Result<Frame, Error> {
     draw_at(
@@ -318,7 +318,6 @@ pub(crate) fn draw(
         theme,
         styles,
         root,
-        focus,
         Rect::new(0, 0, size.columns, size.rows),
         details,
     )
@@ -329,7 +328,6 @@ pub(crate) fn draw_at(
     theme: Theme,
     styles: &Styles,
     root: Option<&Node>,
-    focus: Option<Key>,
     bounds: Rect,
     details: Details<'_>,
 ) -> Result<Frame, Error> {
@@ -347,7 +345,6 @@ pub(crate) fn draw_at(
             theme,
             styles,
             path: Vec::new(),
-            focus,
             frame: &mut frame,
             details,
             animated_style: TextStyle::default(),
@@ -362,7 +359,6 @@ pub(crate) fn repaint(
     theme: Theme,
     styles: &Styles,
     root: Option<&Node>,
-    focus: Option<Key>,
     details: Details<'_>,
 ) -> Frame {
     let mut frame = Frame {
@@ -379,7 +375,6 @@ pub(crate) fn repaint(
             theme,
             styles,
             path: Vec::new(),
-            focus,
             frame: &mut frame,
             details,
             animated_style: TextStyle::default(),
@@ -391,7 +386,6 @@ pub(crate) fn repaint(
 
 struct Painter<'frame, 'view> {
     theme: Theme,
-    focus: Option<Key>,
     frame: &'frame mut Frame,
     styles: &'view Styles,
     path: Vec<&'view Node>,
@@ -434,9 +428,9 @@ impl<'view> Painter<'_, 'view> {
         if let Kind::Scroll { scrollbars, .. } = &node.kind
             && let Some(layout) = self.frame.scroll_layout(node.key)
         {
-            let (bars, _) = self
-                .styles
-                .resolve_scrollbars(&self.path, self.focus, *scrollbars);
+            let (bars, _) =
+                self.styles
+                    .resolve_scrollbars(&self.path, self.details.selectors, *scrollbars);
             self.paint_scrollbars(node.key, layout, bars, position.clip);
         }
         self.animated_style = previous;
@@ -521,7 +515,7 @@ impl<'view> Painter<'_, 'view> {
             } => {
                 let (bars, vertical_gutter) =
                     self.styles
-                        .resolve_scrollbars(&self.path, self.focus, *scrollbars);
+                        .resolve_scrollbars(&self.path, self.details.selectors, *scrollbars);
                 let layout =
                     crate::scroll::ScrollLayout::new(bounds, *size, *x, *y, bars, vertical_gutter);
                 Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
@@ -610,7 +604,9 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn paint_rich(&mut self, key: Key, bounds: Rect, clip: Rect, text: &crate::RichText) {
-        let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
+        let base = self
+            .styles
+            .resolve(&self.path, self.details.selectors, self.theme.text);
         for glyph in text.layout(bounds.width, bounds.height) {
             let style = self.color_for(glyph.style.apply(base));
             self.frame
@@ -631,7 +627,7 @@ impl<'view> Painter<'_, 'view> {
                 self.paint_rich(node.key, bounds, clip, &text);
             }
             Kind::Panes(panes) if panes.has_header() => {
-                let text = panes.header(self.focus == Some(node.key));
+                let text = panes.header(self.details.selectors.focus == Some(node.key));
                 self.paint_rich(node.key, bounds, clip, &text);
             }
             Kind::Buffer(buffer) => {
@@ -663,7 +659,9 @@ impl<'view> Painter<'_, 'view> {
                     bounds.height.min(drawing.rows),
                 );
                 let clip = clip.intersection(area);
-                let base = self.styles.resolve(&self.path, self.focus, self.theme.text);
+                let base = self
+                    .styles
+                    .resolve(&self.path, self.details.selectors, self.theme.text);
                 let animated = self.animated_style;
                 drawing.render(area.width, area.height, |x, y, text, style| {
                     self.frame.write_text(
@@ -692,18 +690,22 @@ impl<'view> Painter<'_, 'view> {
                     bounds.y,
                     clip,
                     text,
-                    self.color_for(self.styles.resolve(&self.path, self.focus, self.theme.text)),
+                    self.color_for(self.styles.resolve(
+                        &self.path,
+                        self.details.selectors,
+                        self.theme.text,
+                    )),
                 );
             }
             Kind::RichText(text) => self.paint_rich(node.key, bounds, clip, text),
             Kind::Widget(widget) => {
-                let text = widget.display(self.focus == Some(node.key), bounds);
+                let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);
                 self.paint_rich(node.key, bounds, clip, &text);
             }
             Kind::Button { text, enabled, .. } => {
                 let style = if !enabled {
                     self.theme.disabled_button
-                } else if Some(node.key) == self.focus {
+                } else if Some(node.key) == self.details.selectors.focus {
                     self.theme.focused_button
                 } else {
                     self.theme.button
@@ -713,7 +715,10 @@ impl<'view> Painter<'_, 'view> {
                     bounds.y,
                     clip,
                     text,
-                    self.color_for(self.styles.resolve(&self.path, self.focus, style)),
+                    self.color_for(
+                        self.styles
+                            .resolve(&self.path, self.details.selectors, style),
+                    ),
                 );
             }
             _ => {}
