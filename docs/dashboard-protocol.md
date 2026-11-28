@@ -69,6 +69,10 @@ Use `hatch: cross cyan 25%` to texture blank cells. Presets are `cross`, `horizo
 
 The `inspect` and `draw` operations report outer `bounds` and `clip`, with `content_bounds` and `content_clip` for bordered entries. Rust callers can also use `Frame::content_geometry`.
 
+ABI 1.16 advertises `TERMITE_CAP_BORDER_CAPTIONS`. A node can specify `border_title` for its top edge and `border_subtitle` for its bottom edge. Each accepts a literal string or an array of styled text spans. Rust uses `Node::with_border_title` and `Node::with_border_subtitle` with `RichText`. Use the corresponding `update` properties to change captions without changing layout or component identity. A null value clears the caption.
+
+Set `border-title-align` or `border-subtitle-align` to `left`, `center`, or `right`. Titles default to left alignment, subtitles to right. The `-color`, `-background`, and `-style` properties set each caption's defaults, including alpha colors, automatic foreground contrast, and `bold` or `none`. Span styles override those defaults. Captions use the first content line, truncate with an ellipsis when space permits, and leave room for corners and adjacent spaces on enabled sides. The border glyphs remain when the caption cannot fit. Captions are decorative and carry no text targets.
+
 A translucent foreground blends with the resulting background. For partial blends against an unknown terminal default, Termite uses black as the RGB fallback. Use `color: auto` to select black or white against the known background, falling back to the widget's default foreground when the background is unknown. Output quantizes after composition, and monochrome uses terminal defaults.
 
 ## Reactive state

@@ -494,6 +494,27 @@ impl SceneTextSpan {
 }
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneBorderText {
+    Plain(String),
+    Styled(Vec<SceneTextSpan>),
+}
+
+impl SceneBorderText {
+    fn build(self) -> Result<RichText, DocumentError> {
+        Ok(match self {
+            Self::Plain(text) => RichText::plain(text),
+            Self::Styled(spans) => RichText::new(
+                spans
+                    .into_iter()
+                    .map(SceneTextSpan::build)
+                    .collect::<Result<_, _>>()?,
+            ),
+        })
+    }
+}
+
+#[derive(Deserialize)]
 struct SceneNode {
     key: Key,
     id: Option<String>,
@@ -501,6 +522,8 @@ struct SceneNode {
     classes: Vec<String>,
     style: Option<SceneStyle>,
     help: Option<String>,
+    border_title: Option<SceneBorderText>,
+    border_subtitle: Option<SceneBorderText>,
     #[serde(flatten)]
     layout: SceneLayout,
 }
@@ -877,6 +900,8 @@ impl SceneNode {
             classes,
             style,
             help,
+            border_title,
+            border_subtitle,
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -891,6 +916,12 @@ impl SceneNode {
         }
         if let Some(help) = help {
             node = node.with_help(help);
+        }
+        if let Some(title) = border_title {
+            node = node.with_border_title(title.build()?);
+        }
+        if let Some(subtitle) = border_subtitle {
+            node = node.with_border_subtitle(subtitle.build()?);
         }
         Ok(node)
     }
@@ -1174,9 +1205,27 @@ fn build_nodes(nodes: Vec<SceneNode>) -> Result<Vec<Node>, DocumentError> {
 #[derive(Deserialize)]
 #[serde(tag = "property", rename_all = "snake_case", deny_unknown_fields)]
 enum SceneUpdate {
-    Text { key: Key, value: String },
-    Style { key: Key, value: Option<SceneStyle> },
-    Scroll { key: Key, x: u16, y: u16 },
+    Text {
+        key: Key,
+        value: String,
+    },
+    Style {
+        key: Key,
+        value: Option<SceneStyle>,
+    },
+    BorderTitle {
+        key: Key,
+        value: Option<SceneBorderText>,
+    },
+    BorderSubtitle {
+        key: Key,
+        value: Option<SceneBorderText>,
+    },
+    Scroll {
+        key: Key,
+        x: u16,
+        y: u16,
+    },
 }
 
 impl SceneUpdate {
@@ -1186,6 +1235,14 @@ impl SceneUpdate {
             Self::Style { key, value } => (
                 key,
                 Property::Style(value.map(SceneStyle::build).transpose()?),
+            ),
+            Self::BorderTitle { key, value } => (
+                key,
+                Property::BorderTitle(value.map(SceneBorderText::build).transpose()?),
+            ),
+            Self::BorderSubtitle { key, value } => (
+                key,
+                Property::BorderSubtitle(value.map(SceneBorderText::build).transpose()?),
             ),
             Self::Scroll { key, x, y } => (key, Property::Scroll { x, y }),
         };

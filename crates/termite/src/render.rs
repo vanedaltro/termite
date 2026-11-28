@@ -10,7 +10,8 @@ use crate::{
     layout::{Tracks, take_dock},
     motion::Timeline,
     stylesheet::{
-        Hatch, LineEdge, PaintStyle, ScrollbarPaint, SelectorContext, Styles, SurfaceStyle,
+        CaptionStyle, Hatch, LineEdge, PaintStyle, ScrollbarPaint, SelectorContext, Styles,
+        SurfaceStyle,
     },
     view::Kind,
 };
@@ -421,6 +422,58 @@ impl Frame {
         }
     }
 
+    fn paint_border_caption(
+        &mut self,
+        text: &crate::RichText,
+        band: Rect,
+        clip: Rect,
+        corners: [bool; 2],
+        edge: LineEdge,
+        caption: CaptionStyle,
+    ) {
+        let clip = band.intersection(clip);
+        let [left, right] = corners;
+        let width = band
+            .width
+            .saturating_sub(2 * (u16::from(left) + u16::from(right)));
+        if clip.empty() || width == 0 {
+            return;
+        }
+        let origin = band.x + 2 * i32::from(left);
+        let mut text = text.clone();
+        text.align = caption.align;
+        text.overflow = crate::TextOverflow::Ellipsis;
+        text.scroll_x = 0;
+        text.scroll_y = 0;
+        let glyphs = text.layout(width, 1);
+        let Some(first) = glyphs.first() else {
+            return;
+        };
+        let base = caption.paint(edge);
+        if left {
+            self.write_text(
+                origin + i32::from(first.column) - 1,
+                band.y,
+                clip,
+                " ",
+                base,
+            );
+        }
+        if right && let Some(last) = glyphs.last() {
+            let after = origin + i32::from(last.column) + i32::from(last.width);
+            self.write_text(after, band.y, clip, " ", base);
+        }
+        for glyph in glyphs {
+            self.write_text(
+                origin + i32::from(glyph.column),
+                band.y,
+                clip,
+                &glyph.text,
+                base.apply(glyph.style),
+            );
+        }
+    }
+
     fn transform_surface(&mut self, clip: Rect, clear: bool, transform: impl Fn(Style) -> Style) {
         if clip.empty() {
             return;
@@ -643,6 +696,7 @@ impl<'view> Painter<'_, 'view> {
             self.paint_kind(node, content, content.intersection(clip));
         }
         self.end_surface(
+            node,
             surface,
             bounds,
             clip,
@@ -677,6 +731,7 @@ impl<'view> Painter<'_, 'view> {
         }
         self.animated_style = previous;
         self.end_surface(
+            node,
             surface,
             position.bounds,
             position.clip,
@@ -715,6 +770,7 @@ impl<'view> Painter<'_, 'view> {
 
     fn end_surface(
         &mut self,
+        node: &Node,
         surface: SurfaceStyle<'_>,
         bounds: Rect,
         clip: Rect,
@@ -726,6 +782,37 @@ impl<'view> Painter<'_, 'view> {
         }
         self.frame.paint_edges(bounds, clip, surface.outline);
         self.frame.paint_edges(bounds, clip, surface.border);
+        let [top, right, bottom, left] = surface.border;
+        let corners = [left.is_some(), right.is_some()];
+        if let (Some(edge), Some(title)) = (top, &node.border_title) {
+            self.frame.paint_border_caption(
+                title,
+                Rect {
+                    height: 1,
+                    ..bounds
+                },
+                clip,
+                corners,
+                edge,
+                surface.border_title,
+            );
+        }
+        if (bounds.height > 1 || top.is_none())
+            && let (Some(edge), Some(subtitle)) = (bottom, &node.border_subtitle)
+        {
+            self.frame.paint_border_caption(
+                subtitle,
+                Rect {
+                    y: bounds.bottom() - 1,
+                    height: 1,
+                    ..bounds
+                },
+                clip,
+                corners,
+                edge,
+                surface.border_subtitle,
+            );
+        }
         if surface.paints_tint() {
             self.frame
                 .transform_surface(clip, false, |style| surface.tint(style));

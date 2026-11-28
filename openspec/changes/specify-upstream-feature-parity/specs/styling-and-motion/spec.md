@@ -96,3 +96,10 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND descendants, widget input and scrollbars use the remaining content area
 - AND the widget retains its outer bounds for border hit testing
 - AND a small viewport can reduce the content area to zero cells
+
+#### Scenario: Titles and subtitles decorate border edges
+- GIVEN a bordered widget has a title and subtitle with independently styled text
+- WHEN the viewport narrows or the caption is updated
+- THEN captions preserve border corners and truncate on grapheme boundaries
+- AND alignment, colors and supported text attributes resolve from the stylesheet and caption spans
+- AND an update preserves the widget identity and allocated geometry

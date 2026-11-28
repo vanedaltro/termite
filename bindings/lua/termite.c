@@ -201,5 +201,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_SCROLLBAR_STYLESHEET");
     lua_pushinteger(lua, TERMITE_CAP_THEME_PALETTES);
     lua_setfield(lua, -2, "CAP_THEME_PALETTES");
+    lua_pushinteger(lua, TERMITE_CAP_BORDER_CAPTIONS);
+    lua_setfield(lua, -2, "CAP_BORDER_CAPTIONS");
     return 1;
 }

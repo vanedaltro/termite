@@ -26,6 +26,7 @@
   - [x] Fill clipped widget backgrounds and apply background and whole-widget tints. [Shared stylesheet surface replay](../../../tests/fixtures/stylesheet-surfaces.ndjson)
   - [x] Paint clipped per-edge outlines and preset or custom background hatches. [Shared stylesheet decoration replay](../../../tests/fixtures/stylesheet-decorations.ndjson)
   - [x] Reserve and paint per-edge borders with separate content geometry, pointer routing and scroll layout. [Shared stylesheet border replay](../../../tests/fixtures/stylesheet-borders.ndjson)
+  - [x] Paint styled and aligned border titles and subtitles with cell-aware truncation and paint-only updates. [Shared border caption replay](../../../tests/fixtures/border-captions.ndjson)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog

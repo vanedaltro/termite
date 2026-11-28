@@ -10,7 +10,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     Color, ComponentKind, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
-    TextStyle, ThemeAppearance,
+    TextAlign, TextStyle, ThemeAppearance,
     component::Components,
     decoration::{EdgeInsets, LineKind},
 };
@@ -207,6 +207,14 @@ enum Property {
     BorderRight,
     BorderBottom,
     BorderLeft,
+    BorderTitleAlign,
+    BorderTitleBackground,
+    BorderTitleColor,
+    BorderTitleStyle,
+    BorderSubtitleAlign,
+    BorderSubtitleBackground,
+    BorderSubtitleColor,
+    BorderSubtitleStyle,
     ScrollbarHorizontalSize,
     ScrollbarVerticalSize,
     ScrollbarVisibility,
@@ -389,6 +397,8 @@ pub(crate) struct SurfaceStyle<'a> {
     pub(crate) hatch: Option<Hatch<'a>>,
     pub(crate) outline: [Option<LineEdge>; 4],
     pub(crate) border: [Option<LineEdge>; 4],
+    pub(crate) border_title: CaptionStyle,
+    pub(crate) border_subtitle: CaptionStyle,
 }
 
 #[derive(Clone, Copy)]
@@ -401,6 +411,31 @@ pub(crate) struct Hatch<'a> {
 pub(crate) struct LineEdge {
     pub(crate) kind: LineKind,
     pub(crate) color: PaintColor,
+}
+
+#[derive(Default, Clone, Copy)]
+pub(crate) struct CaptionStyle {
+    pub(crate) align: TextAlign,
+    foreground: Option<PaintColor>,
+    background: Option<PaintColor>,
+    bold: bool,
+}
+
+impl CaptionStyle {
+    pub(crate) fn paint(self, edge: LineEdge) -> PaintStyle {
+        let mut style = edge.color.foreground();
+        style.bold = self.bold;
+        if let Some(background) = self.background {
+            style.background = background;
+        }
+        if let Some(mut foreground) = self.foreground {
+            if foreground.automatic {
+                foreground.color = edge.color.color;
+            }
+            style.foreground = foreground;
+        }
+        style
+    }
 }
 
 impl SurfaceStyle<'_> {
@@ -452,6 +487,7 @@ enum Value {
     Token(String, u8),
     AutoColor(u8),
     Bold(bool),
+    Align(TextAlign),
     Cells(u16),
     Visible(bool),
     Stable(bool),
@@ -661,6 +697,18 @@ impl Styles {
                 *outline = None;
             }
         }
+        let caption =
+            |alignment: Property, foreground, background, style: Property, default_align| {
+                CaptionStyle {
+                    align: match winners[alignment as usize].map(|(_, value)| value) {
+                        Some(Value::Align(align)) => *align,
+                        _ => default_align,
+                    },
+                    foreground: color(foreground),
+                    background: color(background),
+                    bold: matches!(winners[style as usize], Some((_, Value::Bold(true)))),
+                }
+            };
         SurfaceStyle {
             background,
             background_tint,
@@ -668,6 +716,20 @@ impl Styles {
             hatch,
             outline,
             border,
+            border_title: caption(
+                Property::BorderTitleAlign,
+                Property::BorderTitleColor,
+                Property::BorderTitleBackground,
+                Property::BorderTitleStyle,
+                TextAlign::Start,
+            ),
+            border_subtitle: caption(
+                Property::BorderSubtitleAlign,
+                Property::BorderSubtitleColor,
+                Property::BorderSubtitleBackground,
+                Property::BorderSubtitleStyle,
+                TextAlign::End,
+            ),
         }
     }
 
@@ -1341,6 +1403,14 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "border-right" => Property::BorderRight,
         "border-bottom" => Property::BorderBottom,
         "border-left" => Property::BorderLeft,
+        "border-title-align" => Property::BorderTitleAlign,
+        "border-title-background" => Property::BorderTitleBackground,
+        "border-title-color" => Property::BorderTitleColor,
+        "border-title-style" => Property::BorderTitleStyle,
+        "border-subtitle-align" => Property::BorderSubtitleAlign,
+        "border-subtitle-background" => Property::BorderSubtitleBackground,
+        "border-subtitle-color" => Property::BorderSubtitleColor,
+        "border-subtitle-style" => Property::BorderSubtitleStyle,
         "bold" => Property::Bold,
         "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
         "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
@@ -1361,6 +1431,25 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         match property {
             Property::Bold => Value::Bold(keyword(value, "true", "false")?),
             Property::Hatch => parse_hatch(value)?,
+            Property::BorderTitleAlign | Property::BorderSubtitleAlign => {
+                Value::Align(match value {
+                    "left" => TextAlign::Start,
+                    "center" => TextAlign::Center,
+                    "right" => TextAlign::End,
+                    _ => return None,
+                })
+            }
+            Property::BorderTitleStyle | Property::BorderSubtitleStyle => {
+                Value::Bold(match value {
+                    "bold" => true,
+                    "none" | "not bold" => false,
+                    _ => return None,
+                })
+            }
+            Property::BorderTitleColor
+            | Property::BorderTitleBackground
+            | Property::BorderSubtitleColor
+            | Property::BorderSubtitleBackground => parse_color(value, true)?,
             Property::OutlineTop
             | Property::OutlineRight
             | Property::OutlineBottom

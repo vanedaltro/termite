@@ -21,6 +21,8 @@ pub struct Node {
     pub(crate) selector_id: Option<String>,
     pub(crate) classes: Vec<String>,
     pub(crate) help: Option<String>,
+    pub(crate) border_title: Option<RichText>,
+    pub(crate) border_subtitle: Option<RichText>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -252,6 +254,18 @@ impl Node {
         self
     }
 
+    /// Draw a single line of rich text on the top border edge.
+    pub fn with_border_title(mut self, title: RichText) -> Self {
+        self.border_title = Some(title);
+        self
+    }
+
+    /// Draw a single line of rich text on the bottom border edge.
+    pub fn with_border_subtitle(mut self, subtitle: RichText) -> Self {
+        self.border_subtitle = Some(subtitle);
+        self
+    }
+
     fn new(key: Key, kind: Kind) -> Self {
         Self {
             key,
@@ -260,6 +274,8 @@ impl Node {
             selector_id: None,
             classes: Vec::new(),
             help: None,
+            border_title: None,
+            border_subtitle: None,
         }
     }
 

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    ActionId, ComponentId, Error, Key, Session, Style, ViewError,
+    ActionId, ComponentId, Error, Key, RichText, Session, Style, ViewError,
     view::{Kind, Node},
 };
 
@@ -22,6 +22,8 @@ pub enum Invalidation {
 pub enum Property {
     Text(String),
     Style(Option<Style>),
+    BorderTitle(Option<RichText>),
+    BorderSubtitle(Option<RichText>),
     Scroll { x: u16, y: u16 },
 }
 
@@ -44,6 +46,12 @@ impl Node {
         };
         match (&change.property, &mut node.kind) {
             (Property::Style(style), _) => replace(&mut node.style, style, Invalidation::Paint),
+            (Property::BorderTitle(title), _) => {
+                replace(&mut node.border_title, title, Invalidation::Paint)
+            }
+            (Property::BorderSubtitle(subtitle), _) => {
+                replace(&mut node.border_subtitle, subtitle, Invalidation::Paint)
+            }
             (Property::Text(value), Kind::Label(text) | Kind::Button { text, .. }) => {
                 replace(text, value, Invalidation::Paint)
             }
