@@ -59,6 +59,12 @@ The [main-branch CI run for `84e2653`](https://github.com/vanedaltro/termite/act
 
 A local rerun of `tests/verify-consumers.sh` passed against the same tracked implementation on macOS 26.7 arm64 with Rust 1.99.1, Go 1.27.4 and Homebrew Lua 5.4. Each language matched the counter and dashboard checks and all 95 workspace, 191 gallery, 22 transport and four authoring replay replies. The run passed its ABI probes and live terminal checks, including Crossterm fullscreen, fixed and inline. An external Cargo project using a local path dependency built and ran the counter offline and passed seven action checkpoints.
 
+### Backward compatibility
+
+On macOS arm64, the C, C++, Python, Go and Lua counter sources, headers and wrappers from the [ABI 1.0 foundation commit](https://github.com/vanedaltro/termite/tree/8a1fe877226a322fd0f538199b5d2c310c087dcc) were staged in a temporary directory and built or loaded against the ABI 1.4 shared library. The [foundation verifier](../../../tests/verify_foundation.py) confirmed exact legacy events and styled frames. All five consumers also passed live PTY resize and terminal restoration after both Escape and Ctrl+C. This was a local source rebuild and load test. Platform and release-artifact coverage remain part of the release checks.
+
+The [transport ABI probe](../../../tests/verify_transport.py) covers capability discovery, the explicit unsupported status for an unavailable backend and viewport combination, a cleared output handle, and successful use of the original headless constructor after rejection.
+
 ## Consumer distribution gaps
 
 | API | Verified baseline entry point | Evidence still required |

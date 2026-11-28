@@ -133,7 +133,14 @@ def verify_abi():
     }).encode()
     assert native.termite_open_with_options(document, len(document), ct.byref(handle)) == 10
     assert handle.value == 0
+
+    # Rejecting a profile must leave the original ABI 1.0 constructor usable.
+    assert native.termite_open(1, 9, 4, ct.byref(handle)) == 0
+    assert handle.value != 0
+    assert native.termite_close(handle) == 0
+
     assert native.termite_open_with_options(b"\xff", 1, ct.byref(handle)) == 9
+    assert handle.value == 0
 
 
 if __name__ == "__main__" and sys.argv[1] == "--backends":
