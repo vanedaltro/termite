@@ -95,7 +95,9 @@ pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::EditorSyntax;
-pub use table::{Table, TableColumn, TableOptions, TablePosition, TableRow, TableSelection};
+pub use table::{
+    Table, TableColumn, TableOptions, TablePosition, TableRow, TableRowLabels, TableSelection,
+};
 use terminal::LiveTerminal;
 pub use termite_render::{
     Cell, CellBuffer, Color, MarkupError, Progress, ProgressKind, Rect, RichText, Size, Style,

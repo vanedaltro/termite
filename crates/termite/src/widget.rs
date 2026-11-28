@@ -491,6 +491,9 @@ pub enum WidgetOutcome {
         position: TablePosition,
         activated: bool,
     },
+    TableRowLabelSelected {
+        row: Key,
+    },
     TreeExpanded {
         item: Key,
         expanded: bool,

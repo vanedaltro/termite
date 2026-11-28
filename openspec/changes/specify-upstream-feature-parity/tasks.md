@@ -61,6 +61,7 @@
 - [x] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
 - [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
+  - [x] Provide keyed row labels and a selection cursor that can be hidden without disabling scrolling. [Shared table label replay](../../../tests/fixtures/data-table-labels.ndjson)
 - [x] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
 
 The [Milestone 4 verification](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)

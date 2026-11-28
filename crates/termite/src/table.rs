@@ -67,6 +67,27 @@ pub struct TablePosition {
     pub column: Option<Key>,
 }
 
+/// Labels keyed by row, displayed in a separate pinned band.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TableRowLabels {
+    #[serde(deserialize_with = "deserialize_cells")]
+    pub labels: BTreeMap<Key, String>,
+    /// A fixed content width, or `None` to fit the longest label.
+    pub width: Option<u16>,
+    pub visible: bool,
+}
+
+impl Default for TableRowLabels {
+    fn default() -> Self {
+        Self {
+            labels: BTreeMap::new(),
+            width: None,
+            visible: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TableOptions {
@@ -96,6 +117,9 @@ pub struct Table {
     columns: Vec<TableColumn>,
     rows: Vec<TableRow>,
     options: TableOptions,
+    row_labels: TableRowLabels,
+    label_width: u16,
+    show_cursor: bool,
     cursor: TablePosition,
     left: usize,
     top: usize,
@@ -111,13 +135,47 @@ impl Table {
             columns,
             rows,
             options,
+            row_labels: TableRowLabels::default(),
+            label_width: 0,
+            show_cursor: true,
             cursor,
             left: 0,
             top: 0,
         }
     }
 
+    /// Configure the row-label band independently of the data columns.
+    pub fn with_row_labels(mut self, row_labels: TableRowLabels) -> Self {
+        if row_labels.visible && !row_labels.labels.is_empty() {
+            self.label_width = row_labels.width.unwrap_or_else(|| {
+                row_labels
+                    .labels
+                    .values()
+                    .map(|label| label.split(['\r', '\n']).next().unwrap_or_default().width())
+                    .max()
+                    .unwrap_or_default()
+                    .clamp(1, usize::from(u16::MAX)) as u16
+            });
+        } else {
+            self.label_width = 0;
+        }
+        self.row_labels = row_labels;
+        self
+    }
+
+    /// Hide the selection cursor while allowing the table to scroll.
+    pub fn with_cursor_visible(mut self, visible: bool) -> Self {
+        self.show_cursor = visible;
+        self
+    }
+
     pub fn selection(&self) -> TablePosition {
+        if !self.show_cursor {
+            return TablePosition {
+                row: None,
+                column: None,
+            };
+        }
         match self.options.selection {
             TableSelection::Cell => self.cursor,
             TableSelection::Row => TablePosition {
@@ -156,6 +214,8 @@ impl Table {
             && self.rows.iter().all(|row| {
                 rows.insert(row.key) && row.cells.keys().all(|key| columns.contains(key))
             })
+            && self.row_labels.width != Some(0)
+            && self.row_labels.labels.keys().all(|key| rows.contains(key))
     }
 
     pub(crate) fn focusable(&self) -> bool {
@@ -187,13 +247,30 @@ impl Table {
     }
 
     pub(crate) fn intrinsic_columns(&self) -> u16 {
-        self.columns.iter().map(size).fold(0, |width, column| {
+        let labels = u16::try_from(self.label_band()).unwrap_or(u16::MAX);
+        self.columns.iter().map(size).fold(labels, |width, column| {
             width.saturating_add(u16::try_from(column).unwrap_or(u16::MAX))
         })
     }
 
     fn pinned_columns(&self) -> usize {
         self.options.pinned_columns.min(self.columns.len())
+    }
+
+    fn label_band(&self) -> usize {
+        if self.label_width == 0 {
+            0
+        } else {
+            usize::from(self.label_width) + 1
+        }
+    }
+
+    fn unpinned_width(&self, width: u16) -> usize {
+        let fixed = self.columns[..self.pinned_columns()]
+            .iter()
+            .map(size)
+            .sum::<usize>();
+        usize::from(width).saturating_sub(fixed + self.label_band())
     }
 
     fn body_rows(&self, height: u16) -> usize {
@@ -203,8 +280,7 @@ impl Table {
 
     fn scroll_limits(&self, bounds: Rect) -> (usize, usize) {
         let pins = self.pinned_columns();
-        let fixed = self.columns[..pins].iter().map(size).sum::<usize>();
-        let available = usize::from(bounds.width).saturating_sub(fixed);
+        let available = self.unpinned_width(bounds.width);
         let max_left = if available == 0 {
             0
         } else {
@@ -252,11 +328,26 @@ impl Table {
     }
 
     pub(crate) fn key(&mut self, key: &KeySymbol, bounds: Rect) -> Option<WidgetOutcome> {
-        let (mut row, mut column) = self.position();
         let page = self
             .body_rows(bounds.height)
             .saturating_sub(self.pinned_rows())
             .max(1);
+        if !self.show_cursor {
+            let page = page as isize;
+            let (x, y) = match key {
+                KeySymbol::Up => (0, -1),
+                KeySymbol::Down => (0, 1),
+                KeySymbol::PageUp => (0, -page),
+                KeySymbol::PageDown => (0, page),
+                KeySymbol::Left => (-1, 0),
+                KeySymbol::Right => (1, 0),
+                KeySymbol::Home => (0, isize::MIN),
+                KeySymbol::End => (0, isize::MAX),
+                _ => return None,
+            };
+            return Some(self.scroll_by(x, y, bounds));
+        }
+        let (mut row, mut column) = self.position();
         match key {
             KeySymbol::Up => row = row.map(|r| r.saturating_sub(1)),
             KeySymbol::Down => row = row.map(|r| (r + 1).min(self.rows.len() - 1)),
@@ -281,6 +372,17 @@ impl Table {
         let row = y
             .checked_sub(header_rows)
             .and_then(|index| self.row_indices(bounds.height, top).nth(usize::from(index)));
+        let Some(x) = usize::from(x).checked_sub(self.label_band()) else {
+            let row = self.rows[row?].key;
+            return self
+                .row_labels
+                .labels
+                .contains_key(&row)
+                .then_some(WidgetOutcome::TableRowLabelSelected { row });
+        };
+        if !self.show_cursor {
+            return None;
+        }
         if row.is_none()
             && !(self.options.selection == TableSelection::Column && y == 0 && self.options.header)
         {
@@ -289,24 +391,24 @@ impl Table {
         let mut offset = 0usize;
         let column = self.column_indices(left).find(|&column| {
             offset += size(&self.columns[column]);
-            usize::from(x) < offset
+            x < offset
         })?;
         self.select(row.or_else(|| self.position().0), Some(column), bounds);
         Some(self.outcome(false))
     }
 
     pub(crate) fn wheel(&mut self, x: i8, y: i8, bounds: Rect) -> WidgetOutcome {
+        self.scroll_by(x.into(), y.into(), bounds)
+    }
+
+    fn scroll_by(&mut self, x: isize, y: isize, bounds: Rect) -> WidgetOutcome {
         let (max_left, max_top) = self.scroll_limits(bounds);
         self.left = self
             .left
             .min(max_left)
-            .saturating_add_signed(isize::from(x))
+            .saturating_add_signed(x)
             .min(max_left);
-        self.top = self
-            .top
-            .min(max_top)
-            .saturating_add_signed(isize::from(y))
-            .min(max_top);
+        self.top = self.top.min(max_top).saturating_add_signed(y).min(max_top);
         WidgetOutcome::Scrolled {
             x: u16::try_from(self.left).unwrap_or(u16::MAX),
             y: u16::try_from(self.top).unwrap_or(u16::MAX),
@@ -333,8 +435,7 @@ impl Table {
         }
         let pins = self.pinned_columns();
         if let Some(index) = column.and_then(|column| column.checked_sub(pins)) {
-            let fixed = self.columns[..pins].iter().map(size).sum::<usize>();
-            let extent = usize::from(bounds.width).saturating_sub(fixed);
+            let extent = self.unpinned_width(bounds.width);
             self.left = self.left.min(index);
             let mut width: usize = self.columns[pins + self.left..=pins + index]
                 .iter()
@@ -354,7 +455,26 @@ impl Table {
             if !spans.is_empty() {
                 spans.push(TextSpan::plain("\n"));
             }
-            let mut width = 0usize;
+            let mut width = self.label_band();
+            if self.label_width > 0 {
+                let label = row
+                    .and_then(|row| self.row_labels.labels.get(&row.key))
+                    .map_or("", String::as_str);
+                let selected = focused
+                    && self.show_cursor
+                    && self.options.selection == TableSelection::Row
+                    && row.is_some_and(|row| Some(row.key) == self.cursor.row);
+                spans.push(
+                    TextSpan::plain(pad(label, self.label_width)).styled(TextStyle {
+                        foreground: selected.then_some(Color::Cyan),
+                        bold: Some(true),
+                        ..TextStyle::default()
+                    }),
+                );
+                if width >= usize::from(bounds.width) {
+                    return;
+                }
+            }
             for index in self.column_indices(left) {
                 let column = &self.columns[index];
                 let text = match row {
@@ -362,7 +482,7 @@ impl Table {
                     None if footer => column.footer.as_deref().unwrap_or_default(),
                     None => &column.header,
                 };
-                let selected = focused && self.highlighted(row, column.key);
+                let selected = focused && self.show_cursor && self.highlighted(row, column.key);
                 let style = TextStyle {
                     foreground: selected.then_some(Color::Cyan),
                     bold: (selected || row.is_none()).then_some(true),

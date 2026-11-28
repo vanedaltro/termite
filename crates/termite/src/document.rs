@@ -676,6 +676,9 @@ enum SceneLayout {
         rows: Vec<TableRow>,
         #[serde(default)]
         options: TableOptions,
+        #[serde(default)]
+        row_labels: crate::TableRowLabels,
+        show_cursor: Option<bool>,
     },
     Tree {
         entries: Vec<TreeEntry>,
@@ -1106,7 +1109,16 @@ impl SceneLayout {
                 columns,
                 rows,
                 options,
-            } => Node::widget(key, Widget::table(Table::new(columns, rows, options))),
+                row_labels,
+                show_cursor,
+            } => Node::widget(
+                key,
+                Widget::table(
+                    Table::new(columns, rows, options)
+                        .with_row_labels(row_labels)
+                        .with_cursor_visible(show_cursor.unwrap_or(true)),
+                ),
+            ),
             Self::Tree { entries, rows } => {
                 Node::widget(key, Widget::tree(Tree::new(entries, rows)))
             }

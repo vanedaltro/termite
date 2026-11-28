@@ -313,6 +313,20 @@ rows and columns after the pinned bands. `widget_state` reports the
 effective offsets for the current table viewport. Wheel scrolling, mouse
 selection, and drawing use those same bounds after resizing.
 
+ABI 1.25 advertises `TERMITE_CAP_TABLE_LABELS`. A table can set
+`row_labels` with a `labels` object keyed by row ID and an optional
+positive `width` in terminal cells. The default width fits the longest
+label. Labels stay pinned before the data columns while scrolling and
+use the same row order as the data. Set `visible: false` inside
+`row_labels` to hide the band. Clicking a visible label emits
+`table_row_label_selected` with the row key.
+
+Set `show_cursor: false` on a table to hide the selection highlight and
+use arrows, Page Up, Page Down, Home, End, or the wheel to scroll. Data
+cells do not select or activate while the cursor is hidden. An update that
+shows the cursor again restores its retained row and column keys when
+they still exist.
+
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.
