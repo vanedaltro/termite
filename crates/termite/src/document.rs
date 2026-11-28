@@ -1,6 +1,6 @@
 //! Versioned dashboard documents used by the foreign bindings.
 
-use std::{fmt::Write, time::Duration};
+use std::{fmt::Write, io, time::Duration};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -11,10 +11,11 @@ use crate::{
 };
 
 use crate::{
-    BindingScope, Color, ColorDepth, CommandEntry, Cursor, Dock, DrawText, Edge, Error, Event,
-    Geometry, Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key, KeyBinding,
-    Layer, Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect, RuntimeEvent,
-    ScreenKind, Session, SessionOptions, Size, Style, Theme, Track, Update, WorkResult,
+    BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
+    Error, Event, Geometry, Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key,
+    KeyBinding, Layer, Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect,
+    RuntimeEvent, ScreenKind, Session, SessionOptions, Size, Style, Theme, Track, Update,
+    WorkResult,
 };
 use crate::{
     Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogView,
@@ -246,6 +247,24 @@ enum Request {
     ApplyEditorSuggestion {
         key: Key,
         index: usize,
+    },
+    Inspect {
+        selector: Option<String>,
+    },
+    InspectCell {
+        column: u16,
+        row: u16,
+    },
+    SnapshotSvg,
+    WatchStylesheet {
+        path: String,
+    },
+    UnwatchStylesheet,
+    PollDiagnostic,
+    ReportDiagnostic {
+        level: DiagnosticLevel,
+        message: String,
+        key: Option<Key>,
     },
     TransportCapabilities,
     Cursor,
@@ -1029,6 +1048,39 @@ pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentEr
     command.execute(session)
 }
 
+/// Run newline-delimited commands and emit one JSON reply per line.
+pub fn replay(
+    session: &mut Session,
+    mut input: impl io::BufRead,
+    mut output: impl io::Write,
+) -> io::Result<()> {
+    use std::io::{BufRead, Read};
+
+    const MAX_LINE: u64 = 1_048_576;
+    let mut request = String::new();
+    for line in 1.. {
+        request.clear();
+        let bytes = input.by_ref().take(MAX_LINE + 1).read_line(&mut request)?;
+        if bytes == 0 {
+            break;
+        }
+        if bytes as u64 > MAX_LINE {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("request on line {line} exceeds 1 MiB"),
+            ));
+        }
+        let reply = execute(session, &request).map_err(|error| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("request on line {line}: {error}"),
+            )
+        })?;
+        writeln!(output, "{reply}")?;
+    }
+    output.flush()
+}
+
 impl Request {
     fn execute(self, session: &mut Session) -> Result<Value, DocumentError> {
         Ok(match self {
@@ -1335,6 +1387,69 @@ impl Request {
                 let document = MarkdownDocument::parse(&source);
                 json!(headings(document.headings()))
             }
+            Self::Inspect { selector } => {
+                session.refresh_stylesheet();
+                let frame = session.refresh_frame()?.clone();
+                let selected = selector
+                    .as_deref()
+                    .map(|selector| session.query(selector))
+                    .transpose()?;
+                let includes = |key| selected.as_ref().is_none_or(|keys| keys.contains(&key));
+                let components: Vec<_> = session
+                    .components()
+                    .iter()
+                    .copied()
+                    .filter(|node| includes(node.id.key))
+                    .map(component)
+                    .collect();
+                let positions: Vec<_> = frame
+                    .geometry()
+                    .iter()
+                    .filter(|entry| includes(entry.key))
+                    .map(geometry)
+                    .collect();
+                json!({
+                    "components": components, "geometry": positions, "focus": session.focused_key(),
+                    "cursor": session.cursor()?, "columns": frame.size().columns, "rows": frame.size().rows,
+                })
+            }
+            Self::InspectCell { column, row } => {
+                session.refresh_stylesheet();
+                let frame = session.refresh_frame()?;
+                frame.cell(column, row).map_or(Value::Null, |cell| {
+                    let target = frame
+                        .text_target(column, row)
+                        .map(|(key, target)| json!({"key":key,"target":target}));
+                    json!({
+                        "symbol": cell.symbol, "width": cell.width,
+                        "foreground": crate::render::encode_color(cell.style.foreground),
+                        "background": crate::render::encode_color(cell.style.background),
+                        "bold": cell.style.bold,
+                        "owner": frame.hit_test(column, row), "text_target": target,
+                    })
+                })
+            }
+            Self::SnapshotSvg => {
+                session.refresh_stylesheet();
+                json!({"svg": session.refresh_frame()?.snapshot_svg()})
+            }
+            Self::WatchStylesheet { path } => {
+                session.watch_stylesheet(path)?;
+                Value::Null
+            }
+            Self::UnwatchStylesheet => {
+                session.unwatch_stylesheet()?;
+                Value::Null
+            }
+            Self::PollDiagnostic => json!(session.poll_diagnostic()?),
+            Self::ReportDiagnostic {
+                level,
+                message,
+                key,
+            } => {
+                session.report_diagnostic(level, message, key)?;
+                Value::Null
+            }
             Self::TransportCapabilities => json!(session.transport_capabilities()?),
             Self::Cursor => json!(session.cursor()?),
             Self::SetCursor { cursor } => {
@@ -1422,7 +1537,7 @@ fn geometry(entry: &Geometry) -> Value {
     json!({ "key": entry.key, "bounds": rect(entry.bounds), "clip": rect(entry.clip) })
 }
 
-fn event(value: Event) -> Value {
+pub(crate) fn event(value: Event) -> Value {
     match value {
         Event::Idle => json!({ "kind": "idle" }),
         Event::Updated => json!({ "kind": "updated" }),

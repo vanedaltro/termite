@@ -1,0 +1,230 @@
+//! Logical snapshot export and owner-thread stylesheet diagnostics.
+
+use std::{
+    collections::VecDeque,
+    fmt::Write,
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Color, Error, Frame, Key, Session};
+
+const DIAGNOSTIC_LIMIT: usize = 64;
+const STYLESHEET_LIMIT: u64 = 1_048_576;
+const CELL_WIDTH: u32 = 8;
+const CELL_HEIGHT: u32 = 16;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiagnosticLevel {
+    Info,
+    Warning,
+    Error,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Diagnostic {
+    pub level: DiagnosticLevel,
+    pub message: String,
+    pub key: Option<Key>,
+    pub generation: Option<u64>,
+    pub source: Option<PathBuf>,
+    pub line: Option<usize>,
+    pub column: Option<usize>,
+}
+
+#[derive(Default)]
+pub(crate) struct Authoring {
+    watch: Option<Watch>,
+    diagnostics: VecDeque<Diagnostic>,
+}
+
+struct Watch {
+    path: PathBuf,
+    seen: Option<Result<String, String>>,
+}
+
+impl Authoring {
+    fn push(&mut self, event: Diagnostic) {
+        if self.diagnostics.len() == DIAGNOSTIC_LIMIT {
+            self.diagnostics.pop_front();
+        }
+        self.diagnostics.push_back(event);
+    }
+}
+
+impl Session {
+    /// Watch a regular UTF-8 file for stylesheet changes during draw or diagnostic polling.
+    pub fn watch_stylesheet(&mut self, path: impl Into<PathBuf>) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.authoring.watch = Some(Watch {
+            path: path.into(),
+            seen: None,
+        });
+        self.refresh_stylesheet();
+        Ok(())
+    }
+
+    pub fn unwatch_stylesheet(&mut self) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.authoring.watch = None;
+        Ok(())
+    }
+
+    pub fn report_diagnostic(
+        &mut self,
+        level: DiagnosticLevel,
+        message: impl Into<String>,
+        key: Option<Key>,
+    ) -> Result<(), Error> {
+        self.ensure_open()?;
+        let id = key.map(|key| self.task_owner(key)).transpose()?;
+        self.authoring.push(Diagnostic {
+            level,
+            message: message.into(),
+            key,
+            generation: id.map(|owner| owner.generation),
+            source: None,
+            line: None,
+            column: None,
+        });
+        Ok(())
+    }
+
+    pub fn poll_diagnostic(&mut self) -> Result<Option<Diagnostic>, Error> {
+        self.ensure_open()?;
+        self.refresh_stylesheet();
+        Ok(self.authoring.diagnostics.pop_front())
+    }
+
+    pub(crate) fn refresh_stylesheet(&mut self) {
+        let Some(mut watch) = self.authoring.watch.take() else {
+            return;
+        };
+        let content = read_stylesheet(&watch.path);
+        if watch.seen.as_ref() != Some(&content) {
+            let mut diagnostic = Diagnostic {
+                level: DiagnosticLevel::Info,
+                message: String::from("stylesheet reloaded"),
+                key: None,
+                generation: None,
+                source: Some(watch.path.clone()),
+                line: None,
+                column: None,
+            };
+            match &content {
+                Ok(css) => {
+                    if let Err(error) = self.set_stylesheet(css) {
+                        diagnostic.level = DiagnosticLevel::Error;
+                        diagnostic.message = error.to_string();
+                        if let Error::InvalidStyle(error) = error {
+                            let (line, column) = location(css, error.offset);
+                            diagnostic.line = Some(line);
+                            diagnostic.column = Some(column);
+                        }
+                    }
+                }
+                Err(message) => {
+                    diagnostic.level = DiagnosticLevel::Error;
+                    diagnostic.message.clone_from(message);
+                }
+            }
+            watch.seen = Some(content);
+            self.authoring.push(diagnostic);
+        }
+        self.authoring.watch = Some(watch);
+    }
+}
+
+fn read_stylesheet(path: &Path) -> Result<String, String> {
+    let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
+    if !metadata.is_file() || metadata.len() > STYLESHEET_LIMIT {
+        return Err(String::from(
+            "stylesheet source must be a regular file of at most 1 MiB",
+        ));
+    }
+    let mut source = String::new();
+    fs::File::open(path)
+        .map_err(|error| error.to_string())?
+        .take(STYLESHEET_LIMIT + 1)
+        .read_to_string(&mut source)
+        .map_err(|error| error.to_string())?;
+    if source.len() as u64 > STYLESHEET_LIMIT {
+        return Err(String::from("stylesheet source exceeds 1 MiB"));
+    }
+    Ok(source)
+}
+
+fn location(text: &str, offset: usize) -> (usize, usize) {
+    let (mut line, mut column) = (1, 1);
+    for (_, ch) in text.char_indices().take_while(|(index, _)| *index < offset) {
+        if ch == '\n' {
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
+    }
+    (line, column)
+}
+
+impl Frame {
+    /// Export the logical cells with a fixed palette and monospace cell metrics.
+    pub fn snapshot_svg(&self) -> String {
+        let size = self.size();
+        let width = u32::from(size.columns) * CELL_WIDTH;
+        let height = u32::from(size.rows) * CELL_HEIGHT;
+        let mut svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\">"
+        );
+        write!(
+            svg,
+            "<rect width=\"{width}\" height=\"{height}\" fill=\"#000000\"/>"
+        )
+        .expect("String write");
+        for row in 0..size.rows {
+            for column in 0..size.columns {
+                let cell = self.cell(column, row).expect("frame bounds");
+                if cell.width == 0 {
+                    continue;
+                }
+                let x = u32::from(column) * CELL_WIDTH;
+                let y = u32::from(row) * CELL_HEIGHT;
+                let width = u32::from(cell.width) * CELL_WIDTH;
+                if cell.style.background != Color::Default {
+                    let fill = css_color(cell.style.background, false);
+                    write!(svg, "<rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{CELL_HEIGHT}\" fill=\"{fill}\"/>").expect("String write");
+                }
+                if cell.symbol != " " {
+                    let fill = css_color(cell.style.foreground, true);
+                    let weight = if cell.style.bold { "bold" } else { "normal" };
+                    write!(svg, "<text x=\"{x}\" y=\"{}\" fill=\"{fill}\" font-family=\"monospace\" font-size=\"14\" font-weight=\"{weight}\" textLength=\"{width}\" lengthAdjust=\"spacingAndGlyphs\">", y + 13).expect("String write");
+                    escape_xml(&mut svg, &cell.symbol);
+                    svg.push_str("</text>");
+                }
+            }
+        }
+        svg.push_str("</svg>");
+        svg
+    }
+}
+
+pub(crate) fn css_color(color: Color, foreground: bool) -> String {
+    let [red, green, blue] = color.rgb().unwrap_or([if foreground { 255 } else { 0 }; 3]);
+    format!("#{red:02x}{green:02x}{blue:02x}")
+}
+
+fn escape_xml(output: &mut String, text: &str) {
+    for ch in text.chars() {
+        match ch {
+            '&' => output.push_str("&amp;"),
+            '<' => output.push_str("&lt;"),
+            '>' => output.push_str("&gt;"),
+            '\u{fffe}' | '\u{ffff}' => output.push('�'),
+            other => output.push(other),
+        }
+    }
+}

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import termios
 import time
+import xml.etree.ElementTree as ET
 
 from verify_foundation import wait_for
 
@@ -80,6 +81,11 @@ def verify_replay(stage, lua, fixture="workspace", options=None):
                     assert actual == text, (name, index, text, actual)
                 for column, row, style in step.get("cell_styles", []):
                     match(style, cells[row * width + column], (name, index, column, row))
+            if "svg_spans" in step:
+                document = ET.fromstring(reply["svg"])
+                assert document.tag == "{http://www.w3.org/2000/svg}svg"
+                spans = [node.text for node in document if node.tag.endswith("}text")]
+                assert spans == step["svg_spans"], (name, index, spans)
         if reference is None:
             reference = replies
         else:

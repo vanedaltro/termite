@@ -1,5 +1,7 @@
 //! Explicit markup for trusted templates with escaped literal interpolation.
 
+use alloc::{string::String, vec::Vec};
+
 use crate::{Color, RichText, TextSpan, TextStyle, TextTarget};
 
 /// Escape a literal segment before inserting it into a markup template.
@@ -19,13 +21,13 @@ pub struct MarkupError {
     pub offset: usize,
 }
 
-impl std::fmt::Display for MarkupError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for MarkupError {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(formatter, "invalid markup at byte {}", self.offset)
     }
 }
 
-impl std::error::Error for MarkupError {}
+impl core::error::Error for MarkupError {}
 
 #[derive(Clone, Default)]
 struct Format {
@@ -51,7 +53,7 @@ impl Format {
     fn flush(&self, text: &mut String, spans: &mut Vec<TextSpan>) {
         if !text.is_empty() {
             spans.push(TextSpan {
-                text: std::mem::take(text),
+                text: core::mem::take(text),
                 style: self.style,
                 target: self.target.clone(),
             });

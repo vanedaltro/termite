@@ -1,4 +1,7 @@
 //! A caller-driven terminal UI with a native Rust component API.
+mod authoring;
+#[cfg(feature = "browser")]
+pub mod browser;
 mod calendar;
 mod chart;
 mod choice;
@@ -11,7 +14,6 @@ mod input;
 mod layout;
 mod log_view;
 mod markdown;
-mod markup;
 mod motion;
 mod navigation;
 mod overlay;
@@ -21,7 +23,6 @@ mod panes;
 mod raster;
 mod reactive;
 mod render;
-mod rich_text;
 mod routing;
 mod scheduler;
 mod shortcuts;
@@ -32,7 +33,6 @@ mod terminal;
 mod tree;
 mod view;
 mod viewport;
-mod visual;
 mod widget;
 
 use std::{
@@ -42,6 +42,7 @@ use std::{
     time::Duration,
 };
 
+pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use calendar::{Calendar, CalendarDate};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use choice::{Choice, ChoiceItem, ChoiceKind};
@@ -54,10 +55,9 @@ pub use input::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerButton, PointerKind,
     RoutedInput,
 };
-pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Rect, Track};
+pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
 pub use log_view::{LogView, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
-pub use markup::{MarkupError, escape_markup};
 use motion::Timeline;
 pub use motion::{
     Easing, Motion, MotionEvent, MotionProperty, MotionTiming, MotionValue, TransitionId,
@@ -70,10 +70,7 @@ use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandQuery};
 pub use panes::{Pane, PaneMode};
 pub use reactive::{Changes, Invalidation, Property, Update};
-pub use render::{Cell, Color, Frame, Style, Theme};
-pub use rich_text::{
-    RichText, TextAlign, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget,
-};
+pub use render::{Frame, Theme};
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{Cancellation, RuntimeEvent, TaskId, WorkResult};
@@ -84,10 +81,13 @@ pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::EditorSyntax;
 pub use table::{Table, TableColumn, TableOptions, TablePosition, TableRow, TableSelection};
 use terminal::LiveTerminal;
+pub use termite_render::{
+    Cell, CellBuffer, Color, MarkupError, Progress, ProgressKind, Rect, RichText, Size, Style,
+    TextAlign, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget, escape_markup, sparkline,
+};
 pub use tree::{Tree, TreeChildren, TreeEntry};
 pub use view::{ActionId, Key, Node, ViewError};
 pub use viewport::{Backend, Cursor, SessionOptions, TransportCapabilities, Viewport};
-pub use visual::{Progress, ProgressKind, sparkline};
 pub use widget::{EditorWidget, Widget, WidgetEvent, WidgetOutcome};
 
 #[derive(Debug)]
@@ -150,24 +150,8 @@ impl From<io::Error> for Error {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Size {
-    pub columns: u16,
-    pub rows: u16,
-}
-
-impl Size {
-    pub const fn new(columns: u16, rows: u16) -> Self {
-        Self { columns, rows }
-    }
-
-    fn cell_count(self) -> Result<usize, Error> {
-        let count = usize::from(self.columns) * usize::from(self.rows);
-        if count > 1_048_576 {
-            return Err(Error::InvalidSize);
-        }
-        Ok(count)
-    }
+fn cell_count(size: Size) -> Result<usize, Error> {
+    size.cell_count().ok_or(Error::InvalidSize)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -220,6 +204,7 @@ pub struct Session {
     headless_modes: InputModes,
     requested_input: InputModes,
     cursor: Option<Cursor>,
+    authoring: authoring::Authoring,
     mode: Mode,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
@@ -237,7 +222,7 @@ impl Session {
     }
 
     pub fn headless_with_input(size: Size, theme: Theme, modes: InputModes) -> Result<Self, Error> {
-        size.cell_count()?;
+        cell_count(size)?;
         let mut session = Self::new(size, theme, Mode::Headless);
         session.headless_modes = modes;
         session.requested_input = modes;
@@ -289,6 +274,7 @@ impl Session {
             headless_modes: InputModes::default(),
             requested_input: InputModes::default(),
             cursor: None,
+            authoring: authoring::Authoring::default(),
             owner_thread: std::marker::PhantomData,
         }
     }
@@ -512,7 +498,7 @@ impl Session {
                 .map_or(Event::Updated, |&action| Event::Action(action))),
             Input::Escape | Input::Interrupt => Ok(Event::Quit),
             Input::Resize(size) => {
-                size.cell_count()?;
+                cell_count(size)?;
                 self.size = size;
                 self.invalidate(Invalidation::Layout);
                 Ok(Event::Resized(size))
@@ -602,6 +588,7 @@ impl Session {
 
     pub fn draw(&mut self) -> Result<Frame, Error> {
         self.ensure_open()?;
+        self.refresh_stylesheet();
         if let Mode::Live(terminal) = &mut self.mode {
             let size = match terminal.refresh_panel() {
                 Ok(size) => size,
@@ -629,6 +616,7 @@ impl Session {
         self.input.clear();
         self.widget_events.clear();
         self.clipboard = None;
+        self.authoring = authoring::Authoring::default();
         self.routing = Routing::default();
         self.shortcuts = Shortcuts::default();
         self.navigation = Navigation::default();

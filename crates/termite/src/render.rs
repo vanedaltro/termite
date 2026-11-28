@@ -4,29 +4,12 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Error, Geometry, Key, Node, Rect, Size, TextGlyph, TextStyle, TextTarget,
+    Cell, Color, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle, TextTarget,
     layout::{Tracks, take_dock},
     motion::Timeline,
     stylesheet::Styles,
     view::Kind,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Color {
-    #[default]
-    Default,
-    White,
-    Cyan,
-    Indexed(u8),
-    Rgb(u8, u8, u8),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Style {
-    pub foreground: Color,
-    pub background: Color,
-    pub bold: bool,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
@@ -51,25 +34,6 @@ impl Default for Theme {
                 ..text
             },
             disabled_button: Style::default(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Cell {
-    /// Empty for a continuation column of a wide glyph.
-    pub symbol: String,
-    pub style: Style,
-    /// Zero for a continuation. Otherwise the number of occupied columns.
-    pub width: u16,
-}
-
-impl Default for Cell {
-    fn default() -> Self {
-        Self {
-            symbol: " ".into(),
-            style: Style::default(),
-            width: 1,
         }
     }
 }
@@ -286,43 +250,21 @@ impl Frame {
         style: Style,
         clip: std::ops::Range<usize>,
     ) -> bool {
-        let end = start + usize::from(width);
-        let mut old_start = start;
-        while self.cells[old_start].width == 0 {
-            old_start -= 1;
-        }
-        let last = end - 1;
-        let mut old_last = last;
-        while self.cells[old_last].width == 0 {
-            old_last -= 1;
-        }
-        let old_end = old_last + usize::from(self.cells[old_last].width);
-
-        // Preserve a glyph that cannot be replaced wholly inside the clip.
-        if old_start < clip.start || old_end > clip.end {
+        let Some(replaced) = termite_render::replace_cells(
+            Arc::make_mut(&mut self.cells).as_mut_slice(),
+            start,
+            symbol,
+            width,
+            style,
+            clip,
+        ) else {
             return false;
-        }
+        };
         if !self.text_targets.is_empty() {
             let targets = Arc::make_mut(&mut self.text_targets);
-            for cell in old_start..old_end {
+            for cell in replaced {
                 targets.remove(&cell);
             }
-        }
-        let cells = Arc::make_mut(&mut self.cells);
-        for cell in &mut cells[old_start..old_end] {
-            *cell = Cell::default();
-        }
-        cells[start] = Cell {
-            symbol: symbol.into(),
-            style,
-            width,
-        };
-        for cell in &mut cells[start + 1..end] {
-            *cell = Cell {
-                symbol: String::new(),
-                style,
-                width: 0,
-            };
         }
         true
     }
@@ -366,7 +308,7 @@ pub(crate) fn draw_at(
 ) -> Result<Frame, Error> {
     let mut frame = Frame {
         size,
-        cells: Arc::new(vec![Cell::default(); size.cell_count()?]),
+        cells: Arc::new(vec![Cell::default(); crate::cell_count(size)?]),
         geometry: Arc::default(),
         text_targets: Arc::default(),
     };
@@ -665,7 +607,7 @@ impl<'view> Painter<'_, 'view> {
     }
 }
 
-fn encode_color(color: Color) -> u32 {
+pub(crate) fn encode_color(color: Color) -> u32 {
     match color {
         Color::Default => 0,
         Color::White => 1,

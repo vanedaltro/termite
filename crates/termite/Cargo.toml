@@ -8,7 +8,13 @@ publish = false
 [lib]
 name = "termite"
 
+[features]
+browser = ["dep:getrandom", "dep:tiny_http"]
+
 [dependencies]
+getrandom = { version = "=0.3.4", optional = true }
+tiny_http = { version = "=0.12.0", optional = true }
+termite-render = { path = "../termite-render" }
 crossterm = "0.29"
 ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm"] }
 unicode-segmentation = "1.12"
@@ -16,3 +22,7 @@ unicode-width = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 pulldown-cmark = { version = "0.13", default-features = false }
+
+[[example]]
+name = "browser"
+required-features = ["browser"]

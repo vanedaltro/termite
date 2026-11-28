@@ -1,0 +1,187 @@
+"use strict";
+
+const screen = document.querySelector("#screen");
+const status = document.querySelector("#status");
+const token = location.hash.slice(1);
+history.replaceState(null, "", location.pathname);
+const cellWidth = 8;
+const cellHeight = 16;
+const keys = {
+    ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+    Backspace: "backspace", Delete: "delete", Enter: "enter", Escape: "escape",
+    Tab: "tab", Home: "home", End: "end", PageUp: "page_up", PageDown: "page_down",
+};
+const pointerButtons = ["left", "middle", "right"];
+let connected = false;
+let capabilities = {};
+let sequence = 0;
+let pending = Promise.resolve();
+let queued = 0;
+let heartbeat;
+let resize;
+let latestDimensions;
+
+function dimensions() {
+    return {
+        columns: Math.max(1, Math.min(240, Math.floor(screen.clientWidth / cellWidth))),
+        rows: Math.max(1, Math.min(120, Math.floor(screen.clientHeight / cellHeight))),
+    };
+}
+
+function position(element, column, row, width) {
+    element.style.left = column * cellWidth + "px";
+    element.style.top = row * cellHeight + "px";
+    element.style.width = width * cellWidth + "px";
+    element.style.height = cellHeight + "px";
+}
+
+function render(frame) {
+    const result = document.createDocumentFragment();
+    for (const [index, cell] of frame.cells.entries()) {
+        if (!cell.width) continue;
+        const span = document.createElement("span");
+        position(span, index % frame.columns, Math.floor(index / frame.columns), cell.width);
+        span.style.color = cell.foreground;
+        span.style.backgroundColor = cell.background;
+        span.style.fontWeight = cell.bold ? "bold" : "normal";
+        span.textContent = cell.symbol;
+        result.append(span);
+    }
+    if (frame.cursor) {
+        const caret = document.createElement("span");
+        caret.className = "cursor";
+        caret.setAttribute("aria-hidden", "true");
+        position(caret, frame.cursor.column, frame.cursor.row, 1);
+        result.append(caret);
+    }
+    screen.replaceChildren(result);
+    screen.dataset.columns = frame.columns;
+    screen.dataset.rows = frame.rows;
+}
+
+function request(message, keepalive = false) {
+    return fetch("/session", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-Termite-Token": token},
+        body: JSON.stringify({version: 1, message}),
+        keepalive,
+    });
+}
+
+function seal(message) {
+    connected = false;
+    clearInterval(heartbeat);
+    status.hidden = false;
+    status.textContent = message;
+}
+
+async function send(message) {
+    const response = await request(message);
+    if (!response.ok) throw new Error("Session request failed (" + response.status + ")");
+    const payload = await response.json();
+    if (payload.version !== 1 || payload.sequence !== sequence + 1) {
+        throw new Error("Unexpected terminal frame sequence");
+    }
+    sequence = payload.sequence;
+    capabilities = payload.input;
+    if (payload.frame) render(payload.frame);
+    screen.dispatchEvent(new CustomEvent("termite:frame", {detail: payload}));
+}
+
+function enqueue(message) {
+    if (!connected || queued >= 64) return;
+    queued += 1;
+    pending = pending.then(async () => {
+        if (connected) await send(message);
+    }).catch((error) => seal(error.message)).finally(() => {
+        queued -= 1;
+    });
+}
+
+function input(event) {
+    enqueue({kind: "input", input: event});
+}
+
+function modifiers(event) {
+    return {shift: event.shiftKey, control: event.ctrlKey, alt: event.altKey, super_key: event.metaKey};
+}
+
+function keyEvent(event) {
+    if (!connected || event.isComposing) return;
+    if (capabilities.paste && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") return;
+    let key = keys[event.key];
+    if (!key && /^F[1-9][0-9]?$/.test(event.key)) key = {function: Number(event.key.slice(1))};
+    if (!key && [...event.key].length === 1) key = {character: event.key};
+    if (!key) return;
+    if (event.type === "keyup" && !capabilities.key_phases) return;
+    event.preventDefault();
+    const phase = event.type === "keyup" ? "release" : event.repeat ? "repeat" : "press";
+    input({kind: "key", key, phase, modifiers: modifiers(event)});
+}
+
+function pointer(event, pointer) {
+    if (!connected || !capabilities.mouse) return;
+    const bounds = screen.getBoundingClientRect();
+    const column = Math.floor((event.clientX - bounds.left) / cellWidth);
+    const row = Math.floor((event.clientY - bounds.top) / cellHeight);
+    if (column < 0 || row < 0 || column >= Number(screen.dataset.columns) || row >= Number(screen.dataset.rows)) return;
+    input({kind: "pointer", column, row, pointer, modifiers: modifiers(event)});
+}
+
+screen.addEventListener("keydown", keyEvent);
+screen.addEventListener("keyup", keyEvent);
+screen.addEventListener("pointerdown", (event) => {
+    screen.focus();
+    if (pointerButtons[event.button]) pointer(event, {down: pointerButtons[event.button]});
+});
+screen.addEventListener("pointerup", (event) => {
+    if (pointerButtons[event.button]) pointer(event, {up: pointerButtons[event.button]});
+});
+screen.addEventListener("pointermove", (event) => {
+    const button = event.buttons & 1 ? "left" : event.buttons & 2 ? "right" : event.buttons & 4 ? "middle" : null;
+    pointer(event, button ? {drag: button} : "move");
+});
+screen.addEventListener("wheel", (event) => {
+    pointer(event, {wheel: {x: Math.sign(event.deltaX), y: Math.sign(event.deltaY)}});
+}, {passive: true});
+screen.addEventListener("paste", (event) => {
+    if (!capabilities.paste) return;
+    event.preventDefault();
+    const text = event.clipboardData.getData("text/plain");
+    const message = {kind: "paste", text};
+    if (new TextEncoder().encode(JSON.stringify(message)).length <= 130_000) input(message);
+});
+screen.addEventListener("focus", () => {
+    if (capabilities.focus) input({kind: "terminal_focus", focused: true});
+});
+screen.addEventListener("blur", () => {
+    if (capabilities.focus) input({kind: "terminal_focus", focused: false});
+});
+window.addEventListener("resize", () => {
+    clearTimeout(resize);
+    resize = setTimeout(() => {
+        const size = dimensions();
+        if (!latestDimensions || size.columns !== latestDimensions.columns || size.rows !== latestDimensions.rows) {
+            latestDimensions = size;
+            input({kind: "resize", ...size});
+        }
+    }, 20);
+});
+window.addEventListener("pagehide", () => {
+    if (connected) void request({kind: "disconnect"}, true).catch(() => {});
+    connected = false;
+});
+
+async function connect() {
+    if (!token) return seal("Open the session URL printed by Termite.");
+    latestDimensions = dimensions();
+    const input = {mouse: true, paste: true, focus: true, key_phases: true};
+    await send({kind: "connect", input, ...latestDimensions});
+    connected = true;
+    screen.focus();
+    heartbeat = setInterval(() => {
+        if (!queued) enqueue({kind: "refresh"});
+    }, 120);
+}
+
+void connect().catch((error) => seal(error.message));

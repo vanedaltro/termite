@@ -1,5 +1,7 @@
 //! Terminal-safe indicators and compact data views.
 
+use alloc::{format, string::String, vec};
+
 use serde::Deserialize;
 
 use crate::{Color, RichText, TextOverflow, TextSpan, TextStyle};

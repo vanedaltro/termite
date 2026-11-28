@@ -48,3 +48,20 @@ it retains. `scrolling_regions` reports false for this fallback.
 Run `cargo run --locked -p termite-tui --example transport -- inline`
 or pass `fixed` to try the example. Escape closes the session. In inline
 mode, press `l` to insert a line above the viewport.
+
+## Inspection and authoring
+
+| Document operation | Fields and result |
+| --- | --- |
+| `inspect` | Takes an optional stylesheet `selector`. Returns local geometry, mounted components, focus, cursor, and frame dimensions |
+| `inspect_cell` | Takes `column` and `row`. Returns the glyph, display width, style, owner key, and optional semantic text target. Out-of-range cells return null |
+| `snapshot_svg` | Returns the current logical frame as an SVG string in `svg`. The fixed export palette keeps snapshots reproducible |
+| `watch_stylesheet` | Takes the path to a local UTF-8 stylesheet. Draw and diagnostic polling detect file changes |
+| `unwatch_stylesheet` | Stops watching the file |
+| `report_diagnostic` | Takes `level` (`info`, `warning`, or `error`), `message`, and an optional mounted component `key` |
+| `poll_diagnostic` | Returns the next diagnostic or null. Stylesheet syntax errors include the source file and a one-based line and column |
+
+Invalid edits preserve the last valid stylesheet. A watched file can be
+replaced atomically. A syntax or file-read diagnostic is reported once per
+observed content or error. Runtime diagnostics carrying a key include the
+component's mount generation. The session retains the latest 64 diagnostics.

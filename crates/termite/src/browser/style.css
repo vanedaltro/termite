@@ -1,0 +1,6 @@
+:root { color-scheme: dark; }
+body { margin: 0; background: #000; color: #fff; font: 14px monospace; }
+#screen { position: fixed; inset: 0; overflow: hidden; outline: none; user-select: none; }
+#screen span { position: absolute; box-sizing: border-box; white-space: pre; overflow: hidden; line-height: 16px; }
+#status { position: fixed; inset: auto 12px 12px; padding: 8px; background: #222; }
+.cursor { border-bottom: 1px solid #fff; pointer-events: none; }

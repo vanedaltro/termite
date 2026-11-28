@@ -1,0 +1,28 @@
+# Alloc-only rendering
+
+Use the `termite-render` crate for native Rust targets that provide an
+allocator. The crate uses `no_std` and exposes geometry, styles, grapheme-aware
+text, progress indicators, sparklines, and logical cell buffers. The
+hosted crate re-exports these types. A host application owns terminal
+and foreign runtime I/O.
+
+Create a `CellBuffer` for the available columns and rows. Paint a
+`RichText` value into a rectangle with a clip and base style. Use
+`compose` to draw an existing buffer with an offset, and `clear` to
+erase whole glyphs in a region. `diff` yields changed coordinates
+and cells when both buffers have the same size. On resize, send the
+complete new buffer. A glyph with width greater than one occupies
+subsequent cells, whose width is zero. Use that occupancy when sending
+the cells to a display or rasterizer.
+
+The [embedded example](../examples/embedded/src/lib.rs) returns a frame
+of sensor progress and samples. A board application can call it through
+a crate dependency and write the returned cells to its display. The
+example is compiled as a reusable library and the board supplies its
+allocator and startup code.
+
+```sh
+rustup target add thumbv7em-none-eabihf
+cargo build --locked -p termite-embedded-example --target thumbv7em-none-eabihf
+cargo test --locked -p termite-tui --test alloc_profile
+```

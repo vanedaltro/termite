@@ -205,7 +205,7 @@ fn printable_line(text: &str, columns: u16) -> String {
     let mut output = String::new();
     let mut remaining = usize::from(columns);
     for grapheme in text.trim_end_matches('\r').graphemes(true) {
-        let symbol = crate::rich_text::display_symbol(grapheme);
+        let symbol = termite_render::display_symbol(grapheme);
         let width = symbol.width();
         if width > remaining {
             break;

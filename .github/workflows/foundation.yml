@@ -37,6 +37,22 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: cargo test --workspace --all-targets --locked
+      - name: Build the embedded rendering consumer
+        if: runner.os == 'Linux'
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          rustup target add thumbv7em-none-eabihf
+          cargo build --locked -p termite-embedded-example --target thumbv7em-none-eabihf
+      - name: Verify the browser transport in Chromium
+        if: runner.os == 'Linux'
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
+          "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
+          cargo build --locked -p termite-tui --features browser --examples
+          NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_browser.cjs target/debug/examples/browser target/debug/examples/dashboard_replay
       - name: Verify staged replays and terminal lifecycle
         env:
           RUSTUP_TOOLCHAIN: 1.88.0

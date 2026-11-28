@@ -8,3 +8,15 @@
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":5,"rows":2}}}
 {"request":{"op":"cursor"},"expect":null}
 {"request":{"op":"transport_capabilities"},"expect":{"area":{"width":5,"height":2}}}
+{"request":{"op":"inspect","selector":"label"},"expect":{"columns":5,"rows":2,"cursor":null,"components":[{"key":1,"kind":"label"}],"geometry":[{"key":1,"bounds":[0,0,5,2]}]}}
+{"request":{"op":"inspect_cell","column":1,"row":0},"expect":{"owner":1,"symbol":"界","width":2}}
+{"request":{"op":"inspect_cell","column":2,"row":0},"expect":{"owner":1,"symbol":"","width":0}}
+{"request":{"op":"report_diagnostic","level":"warning","message":"sample","key":1},"expect":null}
+{"request":{"op":"poll_diagnostic"},"expect":{"key":1,"generation":1,"level":"warning","message":"sample","source":null}}
+{"request":{"op":"poll_diagnostic"},"expect":null}
+{"request":{"op":"snapshot_svg"},"expect":{},"svg_spans":["A","界"]}
+{"request":{"op":"timer","owner":1,"delay_ms":30,"action":8},"expect":{"ticket":1}}
+{"request":{"op":"start_transition","id":9,"from":{"number":0},"to":{"number":10},"timing":{"millis":100}},"expect":null}
+{"request":{"op":"advance_clock","millis":50},"expect":null}
+{"request":{"op":"poll_runtime"},"expect":{"kind":"timer","action":8,"owner":1}}
+{"request":{"op":"transition_value","id":9},"expect":{"number":5}}

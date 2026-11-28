@@ -1,9 +1,11 @@
 //! Styled terminal text and grapheme-aware line layout.
 
+use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
+
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{ActionId, Color, Style};
+use crate::{Color, Style};
 
 /// Optional overrides applied over the surrounding widget style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +29,7 @@ impl TextStyle {
 #[serde(rename_all = "snake_case")]
 pub enum TextTarget {
     Link(String),
-    Action(ActionId),
+    Action(u64),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,7 +113,7 @@ impl RichText {
         }
     }
 
-    pub(crate) fn desired_rows(&self, width: u16) -> u16 {
+    pub fn desired_rows(&self, width: u16) -> u16 {
         self.rows.unwrap_or_else(|| {
             let text: String = self.spans.iter().map(|span| span.text.as_str()).collect();
             let mut rows = 1u16;
@@ -160,7 +162,7 @@ impl RichText {
                 span_index += 1;
             }
             if matches!(grapheme, "\n" | "\r\n") {
-                lines.push(std::mem::take(&mut line));
+                lines.push(core::mem::take(&mut line));
                 line_width = 0;
                 continue;
             }
@@ -174,7 +176,7 @@ impl RichText {
                     continue;
                 }
                 if line_width + size > usize::from(width) {
-                    lines.push(std::mem::take(&mut line));
+                    lines.push(core::mem::take(&mut line));
                     line_width = 0;
                 }
             }
@@ -233,7 +235,7 @@ impl RichText {
     }
 }
 
-pub(crate) fn display_symbol(grapheme: &str) -> &str {
+pub fn display_symbol(grapheme: &str) -> &str {
     if grapheme.chars().any(char::is_control) {
         "�"
     } else {

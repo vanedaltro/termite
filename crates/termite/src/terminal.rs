@@ -66,7 +66,7 @@ impl LiveTerminal {
         }
         let (columns, rows) = terminal::size()?;
         let screen = Size::new(columns, rows);
-        screen.cell_count()?;
+        crate::cell_count(screen)?;
         if TERMINAL_OWNED.swap(true, Ordering::AcqRel) {
             return Err(Error::TerminalInUse);
         }
@@ -134,7 +134,7 @@ impl LiveTerminal {
     }
 
     fn resize_panel(&mut self, screen: Size) -> Result<Size, Error> {
-        screen.cell_count()?;
+        crate::cell_count(screen)?;
         if let Surface::Panel(panel) = &mut self.surface {
             panel.resize(screen)?;
             if self.area != panel.area() {

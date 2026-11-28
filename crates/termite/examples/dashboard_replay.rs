@@ -1,4 +1,4 @@
-use std::io::{self, BufRead, BufWriter, Write};
+use std::io::{self, BufWriter};
 
 use termite::{Session, Size, Theme, document};
 
@@ -7,12 +7,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(options) => document::open(&options)?,
         None => Session::headless(Size::new(18, 6), Theme::default())?,
     };
-    let mut output = BufWriter::new(io::stdout().lock());
-    for line in io::stdin().lock().lines() {
-        let response = document::execute(&mut session, &line?)?;
-        writeln!(output, "{response}")?;
-    }
-    output.flush()?;
+    document::replay(
+        &mut session,
+        io::stdin().lock(),
+        BufWriter::new(io::stdout().lock()),
+    )?;
     session.close()?;
     Ok(())
 }

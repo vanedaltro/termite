@@ -54,7 +54,9 @@ impl Viewport {
 
     pub(crate) fn validate(self) -> Result<(), Error> {
         match self {
-            Self::Headless { columns, rows } => Size::new(columns, rows).cell_count().map(|_| ()),
+            Self::Headless { columns, rows } => {
+                crate::cell_count(Size::new(columns, rows)).map(|_| ())
+            }
             Self::Fixed { columns, rows, .. } if columns == 0 || rows == 0 => {
                 Err(Error::InvalidSize)
             }
@@ -106,7 +108,7 @@ impl Session {
             ) => {
                 let terminal = LiveTerminal::open(options.input, options.viewport)?;
                 let size = terminal.size()?;
-                size.cell_count()?;
+                crate::cell_count(size)?;
                 let mut session = Self::new(size, theme, crate::Mode::Live(terminal));
                 session.requested_input = options.input;
                 Ok(session)
