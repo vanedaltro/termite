@@ -15,6 +15,7 @@
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
   - [x] Support thumb dragging and separate hover and active track and thumb styles. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
 - [ ] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md).
+  - [x] Apply stylesheet visibility, gutter, thickness, and interaction colors to scrollbars. [Shared scrollbar stylesheet replay](../../../tests/fixtures/scrollbar-styles.ndjson)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog

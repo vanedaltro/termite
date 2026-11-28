@@ -434,7 +434,10 @@ impl<'view> Painter<'_, 'view> {
         if let Kind::Scroll { scrollbars, .. } = &node.kind
             && let Some(layout) = self.frame.scroll_layout(node.key)
         {
-            self.paint_scrollbars(node.key, layout, *scrollbars, position.clip);
+            let (bars, _) = self
+                .styles
+                .resolve_scrollbars(&self.path, self.focus, *scrollbars);
+            self.paint_scrollbars(node.key, layout, bars, position.clip);
         }
         self.animated_style = previous;
         self.path.pop();
@@ -516,7 +519,11 @@ impl<'view> Painter<'_, 'view> {
                 y,
                 scrollbars,
             } => {
-                let layout = crate::scroll::ScrollLayout::new(bounds, *size, *x, *y, *scrollbars);
+                let (bars, vertical_gutter) =
+                    self.styles
+                        .resolve_scrollbars(&self.path, self.focus, *scrollbars);
+                let layout =
+                    crate::scroll::ScrollLayout::new(bounds, *size, *x, *y, bars, vertical_gutter);
                 Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
                 let viewport = layout.viewport;
                 self.paint(
@@ -529,7 +536,7 @@ impl<'view> Painter<'_, 'view> {
                     ),
                     clip.intersection(viewport),
                 );
-                self.paint_scrollbars(node.key, layout, *scrollbars, clip);
+                self.paint_scrollbars(node.key, layout, bars, clip);
             }
             Kind::Animated {
                 id,

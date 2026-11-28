@@ -468,8 +468,8 @@ impl Session {
 
     pub fn set_stylesheet(&mut self, css: &str) -> Result<(), Error> {
         self.ensure_open()?;
-        self.styles.replace(css).map_err(Error::InvalidStyle)?;
-        self.invalidate(Invalidation::Paint);
+        let invalidation = self.styles.replace(css).map_err(Error::InvalidStyle)?;
+        self.invalidate(invalidation);
         Ok(())
     }
 
@@ -627,6 +627,7 @@ impl Session {
                 self.overlays.paint(&mut frame, None, &self.styles);
                 frame
             };
+            self.routing.scroll_pointer.retain_visible_bars(&frame);
             self.frame = Some(frame);
             self.clamp_scroll_offsets();
             self.motion_frame_time = Some(now);

@@ -1,0 +1,32 @@
+{"request":{"op":"token","name":"accent","color":2},"expect":null}
+{"request":{"op":"submit","root":{"kind":"scroll","key":1,"id":"docs","columns":18,"rows":10,"content":{"kind":"label","key":2,"text":"Guide"}}},"expect":{}}
+{"request":{"op":"scroll_state","key":1},"expect":{"columns":18,"rows":6,"max_x":0,"max_y":4}}
+{"request":{"op":"stylesheet","css":"scroll {\nscrollbar-visibility: visible;\nscrollbar-gutter: stable;\nscrollbar-size: 1 3;\nscrollbar-size-horizontal: 2 !important;\nscrollbar-background: #111111;\nscrollbar-color: var(--accent);\nscrollbar-background-hover: #222222;\nscrollbar-color-hover: #444444;\nscrollbar-background-active: #333333;\nscrollbar-color-active: #555555;\nscrollbar-corner-color: #ff0000;\n}\n#docs { scrollbar-size-vertical: 2; scrollbar-size-horizontal: 1; }\nscroll:focus { scrollbar-size-vertical: 1 !important; }"},"expect":null}
+{"request":{"op":"scroll_state","key":1},"expect":{"columns":16,"rows":4,"max_x":2,"max_y":6}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[16,0,{"foreground":2}],[16,3,{"background":17895697}],[16,4,{"background":33488896}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":16,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"targeted"}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[16,0,{"foreground":21251140}],[16,3,{"background":19014178}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":16,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"targeted"}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[16,0,{"foreground":22369621}],[16,3,{"background":20132659}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":16,"row":0,"pointer":{"up":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"targeted"}}}
+{"request":{"op":"color_depth","depth":"indexed"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[16,4,{"background":452}]]}
+{"request":{"op":"focus","key":1},"expect":null}
+{"request":{"op":"scroll_state","key":1},"expect":{"columns":17,"rows":4,"max_x":1,"max_y":6}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":17,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"stylesheet","css":"scroll {\nscrollbar-visibility: visible;\nscrollbar-gutter: stable;\nscrollbar-size: 1 3;\nscrollbar-size-horizontal: 2 !important;\nscrollbar-background: #111111;\nscrollbar-color: var(--accent);\nscrollbar-background-hover: #222222;\nscrollbar-color-hover: #444444;\nscrollbar-background-active: #333333;\nscrollbar-color-active: #555555;\nscrollbar-corner-color: #ff0000;\n}\n#docs { scrollbar-size-vertical: 2; scrollbar-size-horizontal: 1; }\nscroll:focus { scrollbar-size-vertical: 1 !important; }\n#docs { scrollbar-visibility: hidden; }"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":40,"row":40,"pointer":{"drag":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":null}}
+{"request":{"op":"scroll_state","key":1},"expect":{"columns":18,"rows":6,"max_x":0,"max_y":4}}
+{"request":{"op":"stylesheet","css":"scroll {\nscrollbar-visibility: visible;\nscrollbar-gutter: stable;\nscrollbar-size: 1 3;\nscrollbar-size-horizontal: 2 !important;\nscrollbar-background: #111111;\nscrollbar-color: var(--accent);\nscrollbar-background-hover: #222222;\nscrollbar-color-hover: #444444;\nscrollbar-background-active: #333333;\nscrollbar-color-active: #555555;\nscrollbar-corner-color: #ff0000;\n}\n#docs { scrollbar-size-vertical: 2; scrollbar-size-horizontal: 1; }\nscroll:focus { scrollbar-size-vertical: 1 !important; }\n#docs { scrollbar-visibility: hidden; scrollbar-visibility: initial; }"},"expect":null}
+{"request":{"op":"scroll_state","key":1},"expect":{"columns":18,"rows":6,"max_x":0,"max_y":4}}
+{"request":{"op":"stylesheet","css":"scroll {\nscrollbar-visibility: visible;\nscrollbar-gutter: stable;\nscrollbar-size: 1 3;\nscrollbar-size-horizontal: 2 !important;\nscrollbar-background: #111111;\nscrollbar-color: var(--accent);\nscrollbar-background-hover: #222222;\nscrollbar-color-hover: #444444;\nscrollbar-background-active: #333333;\nscrollbar-color-active: #555555;\nscrollbar-corner-color: #ff0000;\n}\n#docs { scrollbar-size-vertical: 2; scrollbar-size-horizontal: 1; }\nscroll:focus { scrollbar-size-vertical: 1 !important; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"scroll","key":1,"id":"docs","columns":4,"rows":2,"content":{"kind":"label","key":2,"text":"Guide"}}},"expect":{}}
+{"request":{"op":"scroll_state","key":1},"expect":{"columns":17,"rows":6,"max_x":0,"max_y":0}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[17,0,{"background":0}],[17,5,{"background":0}]]}
+{"request":{"op":"stylesheet","css":""},"expect":null}
+{"request":{"op":"scroll_state","key":1},"expect":{"columns":18,"rows":6,"max_x":0,"max_y":0}}

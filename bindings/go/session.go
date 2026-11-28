@@ -47,6 +47,7 @@ const CapabilityReactiveState = C.TERMITE_CAP_REACTIVE_STATE
 const CapabilityScrollRegions = C.TERMITE_CAP_SCROLL_REGIONS
 const CapabilityScrollbars = C.TERMITE_CAP_SCROLLBARS
 const CapabilityScrollbarInteraction = C.TERMITE_CAP_SCROLLBAR_INTERACTION
+const CapabilityScrollbarStylesheet = C.TERMITE_CAP_SCROLLBAR_STYLESHEET
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

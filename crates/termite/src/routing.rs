@@ -4,8 +4,8 @@ use std::{
 };
 
 use crate::{
-    ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, Mode,
-    PointerBoundary, PointerKind, RoutedInput, Session,
+    ComponentId, Error, Event, Input, InputModes, InteractionInput, Key, Mode, PointerBoundary,
+    PointerKind, RoutedInput, Session,
 };
 
 const FOCUS_HISTORY: usize = 64;
@@ -324,6 +324,9 @@ impl Session {
     fn target_for(&mut self, input: &InteractionInput) -> Result<Option<Key>, Error> {
         Ok(match input {
             InteractionInput::Pointer { column, row, .. } => {
+                if self.routing.scroll_pointer.capture().is_some() {
+                    self.refresh_frame()?;
+                }
                 if let Some(owner) = self
                     .routing
                     .capture
@@ -394,7 +397,7 @@ impl Session {
         if key != self.focus {
             self.focus = key;
             self.focus_reveal = key.is_some();
-            self.invalidate(Invalidation::Paint);
+            self.invalidate(self.styles.focus_invalidation());
         }
         let path = self
             .components

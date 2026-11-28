@@ -120,6 +120,23 @@ impl ScrollPointer {
         }
     }
 
+    pub(crate) fn retain_visible_bars(&mut self, frame: &crate::Frame) {
+        let exists = |hit: ScrollHit| {
+            let Some(bar) = frame
+                .scroll_layout(hit.owner.key)
+                .and_then(|layout| hit.axis.bar(layout))
+            else {
+                return false;
+            };
+            frame
+                .geometry()
+                .iter()
+                .any(|node| node.key == hit.owner.key && !node.clip.intersection(bar.track).empty())
+        };
+        self.hover = self.hover.filter(|hit| exists(*hit));
+        self.drag = self.drag.filter(|drag| exists(drag.hit));
+    }
+
     pub(crate) fn styles(self, key: Key, axis: Axis, bars: Scrollbars) -> (Style, Style) {
         let matches = |hit: ScrollHit| hit.owner.key == key && hit.axis == axis;
         let active = self.drag.is_some_and(|drag| matches(drag.hit));
@@ -178,7 +195,14 @@ pub(crate) struct ScrollLayout {
 }
 
 impl ScrollLayout {
-    pub(crate) fn new(bounds: Rect, size: Size, x: u16, y: u16, bars: Scrollbars) -> Self {
+    pub(crate) fn new(
+        bounds: Rect,
+        size: Size,
+        x: u16,
+        y: u16,
+        bars: Scrollbars,
+        vertical_gutter: bool,
+    ) -> Self {
         use ScrollbarVisibility::{Always, Auto, Hidden};
 
         // Keep a content cell available even when a viewport is narrower than its scrollbar.
@@ -190,7 +214,7 @@ impl ScrollLayout {
         let mut horizontal = rows > 0 && bars.horizontal.visibility == Always;
         let mut vertical = columns > 0 && bars.vertical.visibility == Always;
         let (viewport, gutter_x, gutter_y) = loop {
-            let reserve_x = vertical || bars.stable_gutter && bars.vertical.visibility != Hidden;
+            let reserve_x = vertical || vertical_gutter && bars.vertical.visibility != Hidden;
             let reserve_y =
                 horizontal || bars.stable_gutter && bars.horizontal.visibility != Hidden;
             let gutter_x = if reserve_x { columns } else { 0 };

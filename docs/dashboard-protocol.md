@@ -87,6 +87,10 @@ The optional `track`, `thumb`, and `corner` values use the same style format as 
 
 ABI 1.13 advertises `TERMITE_CAP_SCROLLBAR_INTERACTION`. A primary-button press on a thumb captures the pointer for that scrollbar. Dragging beyond a track reaches the corresponding scroll limit. Release, loss of terminal focus, and explicit application capture end the drag. The optional `hover_track`, `hover_thumb`, `active_track`, and `active_thumb` styles override the base styles. An omitted active style falls back to hover, then base.
 
+ABI 1.14 advertises `TERMITE_CAP_SCROLLBAR_STYLESHEET`. Stylesheets can override scrollbar geometry with `scrollbar-visibility: visible | hidden`, `scrollbar-gutter: auto | stable`, and `scrollbar-size` followed by horizontal and vertical cell counts. `scrollbar-size-horizontal` and `scrollbar-size-vertical` target one axis. Stylesheet stable gutters reserve the vertical gutter. A hidden scrollbar still allows scrolling.
+
+Use `scrollbar-background` for the track, `scrollbar-color` for the thumb, and `scrollbar-corner-color` for the intersection. Track and thumb colors also accept the `-hover` and `-active` variants. The cascade applies selector specificity, source order, and `!important`. Color declarations support theme tokens and terminal color fallbacks. `initial` returns to the node's configured setting. Hiding a scrollbar ends any drag on its thumb.
+
 Styles contain `foreground`, `background`, and `bold`. Color codes match the C header. Stylesheet declarations support `color`, `background`, and `bold`, with type, universal, ID, class, focus and disabled selectors, and child and descendant combinators. Color values include `default`, `white`, `cyan`, `#RRGGBB`, and `var(--token)`. Missing tokens let the next valid declaration apply. `initial` restores the theme property. Indexed mode maps RGB to the xterm color cube.
 
 The [shared fixture](../tests/fixtures/dashboard.ndjson) contains a complete dashboard replay that uses this protocol. Run it with the [staged consumer check](../tests/verify-consumers.sh).

@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, error::Error, fmt};
 
-use crate::{Color, Key, Node, Style, view::Kind};
+use crate::{Color, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style, view::Kind};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum ColorDepth {
@@ -42,6 +42,7 @@ pub(crate) struct Styles {
     rules: Vec<Rule>,
     pub(crate) tokens: BTreeMap<String, Color>,
     pub(crate) depth: ColorDepth,
+    scroll_layout: bool,
 }
 
 struct Rule {
@@ -75,16 +76,45 @@ enum State {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(usize)]
 enum Property {
     Foreground,
     Background,
     Bold,
+    ScrollbarHorizontalSize,
+    ScrollbarVerticalSize,
+    ScrollbarVisibility,
+    ScrollbarGutter,
+    ScrollbarTrack,
+    ScrollbarThumb,
+    ScrollbarHoverTrack,
+    ScrollbarHoverThumb,
+    ScrollbarActiveTrack,
+    ScrollbarActiveThumb,
+    ScrollbarCorner,
+}
+
+impl Property {
+    const COUNT: usize = Self::ScrollbarCorner as usize + 1;
+
+    fn affects_layout(self) -> bool {
+        matches!(
+            self,
+            Self::ScrollbarHorizontalSize
+                | Self::ScrollbarVerticalSize
+                | Self::ScrollbarVisibility
+                | Self::ScrollbarGutter
+        )
+    }
 }
 
 enum Value {
     Color(Color),
     Token(String),
     Bold(bool),
+    Cells(u16),
+    Visible(bool),
+    Stable(bool),
     Initial,
 }
 
@@ -94,8 +124,11 @@ struct Declaration {
     important: bool,
 }
 
+type Priority = (bool, (usize, usize, usize), usize, usize);
+type Winners<'a> = [Option<(Priority, &'a Value)>; Property::COUNT];
+
 impl Styles {
-    pub(crate) fn replace(&mut self, text: &str) -> Result<(), StyleError> {
+    pub(crate) fn replace(&mut self, text: &str) -> Result<Invalidation, StyleError> {
         let mut rules = Vec::new();
         let mut position = 0;
         while position < text.len() {
@@ -124,7 +157,7 @@ impl Styles {
             let mut declarations = Vec::new();
             for part in text[body..body + close].split(';') {
                 if !part.trim().is_empty() {
-                    declarations.push(parse_declaration(part).ok_or(StyleError {
+                    declarations.extend(parse_declaration(part).ok_or(StyleError {
                         offset,
                         message: "invalid style declaration",
                     })?);
@@ -137,14 +170,30 @@ impl Styles {
             });
             position = body + close + 1;
         }
+        let scroll_layout = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property.affects_layout());
+        let invalidation = if self.scroll_layout || scroll_layout {
+            Invalidation::Layout
+        } else {
+            Invalidation::Paint
+        };
+        self.scroll_layout = scroll_layout;
         self.rules = rules;
-        Ok(())
+        Ok(invalidation)
     }
 
-    pub(crate) fn resolve(&self, path: &[&Node], focus: Option<Key>, default: Style) -> Style {
-        type Priority = (bool, bool, (usize, usize, usize), usize, usize);
-        let mut winners: [Option<(Priority, &Value)>; 3] = [None; 3];
-        let inline = path.last().and_then(|node| node.style);
+    pub(crate) fn focus_invalidation(&self) -> Invalidation {
+        if self.scroll_layout {
+            Invalidation::Layout
+        } else {
+            Invalidation::Paint
+        }
+    }
+
+    fn winners(&self, path: &[&Node], focus: Option<Key>) -> Winners<'_> {
+        let mut winners = [None; Property::COUNT];
         for (rule_order, rule) in self.rules.iter().enumerate() {
             if !rule.selector.matches(path, focus) {
                 continue;
@@ -156,7 +205,6 @@ impl Styles {
                 }
                 let candidate = (
                     declaration.important,
-                    false,
                     rule.selector.specificity,
                     rule_order,
                     order,
@@ -170,6 +218,12 @@ impl Styles {
                 }
             }
         }
+        winners
+    }
+
+    pub(crate) fn resolve(&self, path: &[&Node], focus: Option<Key>, default: Style) -> Style {
+        let inline = path.last().and_then(|node| node.style);
+        let winners = self.winners(path, focus);
         let mut style = inline.unwrap_or(default);
         for (property, winner) in [
             (Property::Foreground, winners[0]),
@@ -191,9 +245,87 @@ impl Styles {
                         _ => default.bold,
                     }
                 }
+                _ => unreachable!("resolve only visits cell style properties"),
             }
         }
         self.quantize(style)
+    }
+
+    pub(crate) fn resolve_scrollbars(
+        &self,
+        path: &[&Node],
+        focus: Option<Key>,
+        mut bars: Scrollbars,
+    ) -> (Scrollbars, bool) {
+        let winners = self.winners(path, focus);
+        let value = |property: Property| winners[property as usize].map(|(_, value)| value);
+        if let Some(Value::Cells(size)) = value(Property::ScrollbarHorizontalSize) {
+            bars.horizontal.thickness = *size;
+        }
+        if let Some(Value::Cells(size)) = value(Property::ScrollbarVerticalSize) {
+            bars.vertical.thickness = *size;
+        }
+        if let Some(Value::Visible(visible)) = value(Property::ScrollbarVisibility) {
+            for axis in [&mut bars.horizontal, &mut bars.vertical] {
+                if !visible {
+                    axis.visibility = ScrollbarVisibility::Hidden;
+                } else if axis.visibility == ScrollbarVisibility::Hidden {
+                    axis.visibility = ScrollbarVisibility::Auto;
+                }
+            }
+        }
+        let mut vertical_gutter = bars.stable_gutter;
+        if let Some(Value::Stable(stable)) = value(Property::ScrollbarGutter) {
+            vertical_gutter = *stable;
+        }
+
+        let override_color = |property, channel: &mut Color| {
+            if let Some(value) = value(property) {
+                *channel = self.color(value, *channel);
+            }
+        };
+        override_color(Property::ScrollbarTrack, &mut bars.track.background);
+        override_color(Property::ScrollbarThumb, &mut bars.thumb.foreground);
+        override_color(Property::ScrollbarCorner, &mut bars.corner.background);
+        let color_override = |property, style: Option<Style>, fallback: Style, background| {
+            let Some(value) = value(property).filter(|value| !matches!(value, Value::Initial))
+            else {
+                return style;
+            };
+            let mut style = style.unwrap_or(fallback);
+            let channel = if background {
+                &mut style.background
+            } else {
+                &mut style.foreground
+            };
+            *channel = self.color(value, *channel);
+            Some(style)
+        };
+        bars.hover_track = color_override(
+            Property::ScrollbarHoverTrack,
+            bars.hover_track,
+            bars.track,
+            true,
+        );
+        bars.hover_thumb = color_override(
+            Property::ScrollbarHoverThumb,
+            bars.hover_thumb,
+            bars.thumb,
+            false,
+        );
+        bars.active_track = color_override(
+            Property::ScrollbarActiveTrack,
+            bars.active_track,
+            bars.hover_track.unwrap_or(bars.track),
+            true,
+        );
+        bars.active_thumb = color_override(
+            Property::ScrollbarActiveThumb,
+            bars.active_thumb,
+            bars.hover_thumb.unwrap_or(bars.thumb),
+            false,
+        );
+        (bars, vertical_gutter)
     }
 
     pub(crate) fn quantize(&self, style: Style) -> Style {
@@ -365,53 +497,101 @@ fn take_identifier<'a>(cursor: &mut &'a str) -> Option<&'a str> {
     Some(identifier)
 }
 
-fn parse_declaration(text: &str) -> Option<Declaration> {
+fn parse_declaration(text: &str) -> Option<Vec<Declaration>> {
     let (property, value) = text.split_once(':')?;
-    let property = match property.trim() {
-        "color" => Property::Foreground,
-        "background" => Property::Background,
-        "bold" => Property::Bold,
-        _ => return None,
-    };
+    let property = property.trim();
     let value = value.trim();
     let important = value.ends_with("!important");
     let value = value.strip_suffix("!important").unwrap_or(value).trim();
+    let declaration = |property, value| Declaration {
+        property,
+        value,
+        important,
+    };
+
+    if property == "scrollbar-size" {
+        let sizes = if value == "initial" {
+            [Value::Initial, Value::Initial]
+        } else {
+            let mut parts = value.split_ascii_whitespace();
+            let horizontal = parts.next()?.parse().ok()?;
+            let vertical = parts.next()?.parse().ok()?;
+            if parts.next().is_some() {
+                return None;
+            }
+            [Value::Cells(horizontal), Value::Cells(vertical)]
+        };
+        let [horizontal, vertical] = sizes;
+        return Some(vec![
+            declaration(Property::ScrollbarHorizontalSize, horizontal),
+            declaration(Property::ScrollbarVerticalSize, vertical),
+        ]);
+    }
+    let property = match property {
+        "color" => Property::Foreground,
+        "background" => Property::Background,
+        "bold" => Property::Bold,
+        "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
+        "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
+        "scrollbar-visibility" => Property::ScrollbarVisibility,
+        "scrollbar-gutter" => Property::ScrollbarGutter,
+        "scrollbar-background" => Property::ScrollbarTrack,
+        "scrollbar-color" => Property::ScrollbarThumb,
+        "scrollbar-background-hover" => Property::ScrollbarHoverTrack,
+        "scrollbar-color-hover" => Property::ScrollbarHoverThumb,
+        "scrollbar-background-active" => Property::ScrollbarActiveTrack,
+        "scrollbar-color-active" => Property::ScrollbarActiveThumb,
+        "scrollbar-corner-color" => Property::ScrollbarCorner,
+        _ => return None,
+    };
     let value = if value == "initial" {
         Value::Initial
-    } else if property == Property::Bold {
-        Value::Bold(match value {
-            "true" => true,
-            "false" => false,
-            _ => return None,
-        })
-    } else if let Some(token) = value
+    } else {
+        match property {
+            Property::Bold => Value::Bold(keyword(value, "true", "false")?),
+            Property::ScrollbarHorizontalSize | Property::ScrollbarVerticalSize => {
+                Value::Cells(value.parse().ok()?)
+            }
+            Property::ScrollbarVisibility => Value::Visible(keyword(value, "visible", "hidden")?),
+            Property::ScrollbarGutter => Value::Stable(keyword(value, "stable", "auto")?),
+            _ => parse_color(value)?,
+        }
+    };
+    Some(vec![declaration(property, value)])
+}
+
+fn keyword(value: &str, yes: &str, no: &str) -> Option<bool> {
+    if value == yes {
+        Some(true)
+    } else if value == no {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn parse_color(value: &str) -> Option<Value> {
+    if let Some(token) = value
         .strip_prefix("var(--")
         .and_then(|value| value.strip_suffix(')'))
     {
         let mut identifier = token;
         take_identifier(&mut identifier)?;
-        if !identifier.is_empty() {
-            return None;
-        }
-        Value::Token(token.to_owned())
-    } else {
-        Value::Color(match value {
-            "default" => Color::Default,
-            "white" => Color::White,
-            "cyan" => Color::Cyan,
-            _ => {
-                let hex = value.strip_prefix('#')?;
-                if hex.len() != 6 {
-                    return None;
-                }
-                let value = u32::from_str_radix(hex, 16).ok()?;
-                Color::Rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
+        return identifier
+            .is_empty()
+            .then(|| Value::Token(token.to_owned()));
+    }
+    Some(Value::Color(match value {
+        "default" => Color::Default,
+        "white" => Color::White,
+        "cyan" => Color::Cyan,
+        _ => {
+            let hex = value.strip_prefix('#')?;
+            if hex.len() != 6 {
+                return None;
             }
-        })
-    };
-    Some(Declaration {
-        property,
-        value,
-        important,
-    })
+            let value = u32::from_str_radix(hex, 16).ok()?;
+            Color::Rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
+        }
+    }))
 }

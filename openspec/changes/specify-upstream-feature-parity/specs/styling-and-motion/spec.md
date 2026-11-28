@@ -19,6 +19,13 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 ### Requirement: Decorations and state styling
 Widgets SHALL support per-edge borders, collapsed borders, styled titles and subtitles, outlines, keylines, hatches, backgrounds, tints, cell opacity, text and link styles, scrollbar styles, and pointer hints where supported.
 
+#### Scenario: Cascade scrollbar presentation
+
+- GIVEN a scroll region matches scrollbar sizing and color declarations from multiple selectors
+- WHEN the viewport is arranged and the pointer moves over or drags a scrollbar
+- THEN the winning thickness and visibility determine the content viewport
+- AND the track, thumb and corner use the winning colors for the current interaction state
+
 #### Scenario: Decorations and state styling conformance
 - GIVEN a focused widget with a translucent background, titled border and link overlaps styled cells
 - WHEN the scene is drawn with reduced terminal capabilities
