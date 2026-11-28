@@ -1068,6 +1068,7 @@ name = "termite-tui"
 version = "0.1.0"
 dependencies = [
  "crossterm",
+ "csscolorparser",
  "getrandom 0.3.4",
  "pulldown-cmark",
  "serde",

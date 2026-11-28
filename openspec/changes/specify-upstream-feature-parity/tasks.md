@@ -21,6 +21,7 @@
   - [x] Resolve structural sibling selectors after keyed reordering and pane switches. [Shared sibling selector replay](../../../tests/fixtures/stylesheet-siblings.ndjson)
   - [x] Resolve top-level stylesheet variables, aliases and live theme token references with atomic reload diagnostics. [Shared stylesheet variable replay](../../../tests/fixtures/stylesheet-variables.ndjson)
   - [x] Add selectable light, dark and custom palettes, appearance selectors and theme state serialization. [Shared theme palette replay](../../../tests/fixtures/theme-palettes.ndjson)
+  - [x] Resolve opaque CSS, ANSI and indexed color forms and automatic foreground contrast. [Shared stylesheet color replay](../../../tests/fixtures/stylesheet-colors.ndjson)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog

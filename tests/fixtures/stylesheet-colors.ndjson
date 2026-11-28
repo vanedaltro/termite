@@ -1,0 +1,16 @@
+{"request":{"op":"submit","root":{"kind":"grid","key":1,"columns":[{"fraction":1}],"rows":[{"cells":1},{"cells":1},{"cells":1},{"cells":1},{"cells":2}],"children":[{"column":0,"row":0,"node":{"kind":"label","id":"r2","key":2,"text":"A"}},{"column":0,"row":1,"node":{"kind":"label","id":"r3","key":3,"text":"B"}},{"column":0,"row":2,"node":{"kind":"label","id":"r4","key":4,"text":"C"}},{"column":0,"row":3,"node":{"kind":"label","id":"r5","key":5,"text":"D"}},{"column":0,"row":4,"node":{"kind":"scroll","key":6,"columns":17,"rows":8,"content":{"kind":"label","key":7,"text":"E"}}}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#r2 { color: ReBeccAPurple; background: #abc; }\n#r3 { color: hsl(120, 100%, 50%); background: RGB(17, 34, 51); }\n#r4 { color: indexed(201); background: ansi_bright_blue; }\n#r5 { color: auto; background: rgb(100%, 100%, 100%); }\nscroll { scrollbar-visibility: visible; scrollbar-color: ansi_bright_cyan; scrollbar-background: silver; }\n"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":23475097,"background":27966412}],[0,1,{"foreground":16842496,"background":17900083}],[0,2,{"foreground":457,"background":268}],[0,3,{"foreground":16777216,"background":33554431}],[17,4,{"foreground":270}],[17,5,{"background":29409472}]]}
+{"request":{"op":"color_depth","depth":"indexed"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":353,"background":408}],[0,1,{"foreground":302}],[0,2,{"foreground":457,"background":268}],[0,3,{"foreground":272,"background":487}],[17,4,{"foreground":270}]]}
+{"request":{"op":"color_depth","depth":"monochrome"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":0,"background":0}],[17,4,{"foreground":0,"background":0}]]}
+{"request":{"op":"color_depth","depth":"true_color"},"expect":null}
+{"request":{"op":"stylesheet","css":"#r2 { color: #aBcF; background: #112233FF; }\n#r3 { color: rgba(17, 34, 51, 1); background: hsla(240, 100%, 50%, 1); }\n#r4 { color: auto; background: #001122; }\n#r5 { color: ansi_default; background: default; }\n"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":27966412,"background":17900083}],[0,1,{"foreground":17900083,"background":16777471}],[0,2,{"foreground":1,"background":16781602}],[0,3,{"foreground":0,"background":0}]]}
+{"request":{"op":"stylesheet","css":"#r2 { color: indexed(256); }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
+{"request":{"op":"stylesheet","css":"#r2 { color: #12345; }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
+{"request":{"op":"stylesheet","css":"#r2 { color: abc; }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
+{"request":{"op":"stylesheet","css":"#r2 { color: ansi_unknown; }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
+{"request":{"op":"stylesheet","css":"#r2 { color: hsla(1, 2%, 3%, .5); }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":27966412,"background":17900083}]]}

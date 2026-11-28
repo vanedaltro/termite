@@ -218,6 +218,7 @@ impl Property {
 
 enum Value {
     Color(Color),
+    AutoColor,
     Token(String),
     Bold(bool),
     Cells(u16),
@@ -330,19 +331,21 @@ impl Styles {
         let inline = path.last().and_then(|node| node.style);
         let winners = self.winners(path, context);
         let mut style = inline.unwrap_or(default);
-        for (property, winner) in [
-            (Property::Foreground, winners[0]),
-            (Property::Background, winners[1]),
-            (Property::Bold, winners[2]),
-        ] {
-            let Some((priority, value)) = winner else {
+        for property in [Property::Background, Property::Foreground, Property::Bold] {
+            let Some((priority, value)) = winners[property as usize] else {
                 continue;
             };
             if inline.is_some() && !priority.0 {
                 continue;
             }
             match property {
-                Property::Foreground => style.foreground = self.color(value, default.foreground),
+                Property::Foreground => {
+                    style.foreground = if matches!(value, Value::AutoColor) {
+                        self.contrast_color(style.background, default.foreground)
+                    } else {
+                        self.color(value, default.foreground)
+                    };
+                }
                 Property::Background => style.background = self.color(value, default.background),
                 Property::Bold => {
                     style.bold = match value {
@@ -463,6 +466,21 @@ impl Styles {
             Value::Color(color) => *color,
             Value::Token(token) => self.token(token).unwrap_or(default),
             _ => default,
+        }
+    }
+
+    fn contrast_color(&self, background: Color, default: Color) -> Color {
+        let Some([red, green, blue]) = background
+            .rgb()
+            .or_else(|| self.palette_tokens.get("background")?.rgb())
+        else {
+            return default;
+        };
+        let brightness = 299 * u32::from(red) + 587 * u32::from(green) + 114 * u32::from(blue);
+        if brightness < 127_500 {
+            Color::White
+        } else {
+            Color::Rgb(0, 0, 0)
         }
     }
 }
@@ -931,6 +949,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         Value::Initial
     } else {
         match property {
+            Property::Foreground if value == "auto" => Value::AutoColor,
             Property::Bold => Value::Bold(keyword(value, "true", "false")?),
             Property::ScrollbarHorizontalSize | Property::ScrollbarVerticalSize => {
                 Value::Cells(value.parse().ok()?)
@@ -960,17 +979,56 @@ fn parse_color(value: &str) -> Option<Value> {
     {
         return is_identifier(token).then(|| Value::Token(token.to_owned()));
     }
-    Some(Value::Color(match value {
-        "default" => Color::Default,
+    let value = value.to_ascii_lowercase();
+    Some(Value::Color(match value.as_str() {
+        "default" | "ansi_default" => Color::Default,
         "white" => Color::White,
         "cyan" => Color::Cyan,
+        value if value.starts_with("ansi_") => parse_ansi_color(&value[5..])?,
+        value if value.starts_with("indexed(") => {
+            let index = value[8..].strip_suffix(')')?.trim().parse().ok()?;
+            Color::Indexed(index)
+        }
         _ => {
-            let hex = value.strip_prefix('#')?;
-            if hex.len() != 6 {
+            // The CSS parser also understands hex without '#'. Stylesheets require it.
+            if value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
                 return None;
             }
-            let value = u32::from_str_radix(hex, 16).ok()?;
-            Color::Rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
+            if let Some((function, _)) = value.split_once('(')
+                && !matches!(function, "rgb" | "rgba" | "hsl" | "hsla")
+            {
+                return None;
+            }
+            let color = csscolorparser::parse(&value).ok()?;
+            if color.a != 1.0 {
+                return None;
+            }
+            let [red, green, blue, _] = color.to_rgba8();
+            Color::Rgb(red, green, blue)
         }
     }))
+}
+
+fn parse_ansi_color(name: &str) -> Option<Color> {
+    const ANSI: [&str; 16] = [
+        "black",
+        "red",
+        "green",
+        "yellow",
+        "blue",
+        "magenta",
+        "cyan",
+        "white",
+        "bright_black",
+        "bright_red",
+        "bright_green",
+        "bright_yellow",
+        "bright_blue",
+        "bright_magenta",
+        "bright_cyan",
+        "bright_white",
+    ];
+    ANSI.iter()
+        .position(|candidate| *candidate == name)
+        .map(|index| Color::Indexed(index as u8))
 }

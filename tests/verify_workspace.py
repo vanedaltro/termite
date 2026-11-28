@@ -210,6 +210,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-siblings")
     verify_replay(stage, sys.argv[2], "stylesheet-variables")
     verify_replay(stage, sys.argv[2], "theme-palettes")
+    verify_replay(stage, sys.argv[2], "stylesheet-colors")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

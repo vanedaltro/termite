@@ -48,6 +48,12 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - AND the caller can register the serialized styles and tokens under a new name
 - AND explicit session token overrides remain effective across theme switches
 
+#### Scenario: Opaque color formats and contrast
+- GIVEN a stylesheet mixes named colors, RGB and HSL syntax, explicit ANSI or indexed colors, and automatic foreground color
+- WHEN the scene is drawn with truecolor, indexed, or monochrome output
+- THEN compatible explicit palette indices are preserved and other colors use the documented terminal fallback
+- AND automatic foreground selects black or white against a known background
+
 ### Requirement: Decorations and state styling
 Widgets SHALL support per-edge borders, collapsed borders, styled titles and subtitles, outlines, keylines, hatches, backgrounds, tints, cell opacity, text and link styles, scrollbar styles, and pointer hints where supported.
 
