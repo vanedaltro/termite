@@ -46,3 +46,13 @@ styles, and keyed header click events.
 - THEN each continuation line keeps its owning row's style
 - AND the header event reports the visible column's key, label, and index without moving the data cursor
 - AND header events remain available when the selection cursor is hidden
+
+### Requirement: Table sorting and measured columns
+Tables SHALL support explicit and content-measured column widths and
+stable sorting by column keys.
+
+#### Scenario: Sort measured columns without losing selection
+- GIVEN a table has automatic column widths, a selected cell, and duplicate sort values
+- WHEN the application sorts by multiple columns
+- THEN ties retain their input order and selection follows its row and column keys
+- AND width measurement includes headers, footers, and effective styled cell text

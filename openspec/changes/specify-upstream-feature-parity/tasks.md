@@ -65,6 +65,7 @@
   - [x] Render styled table cells with grapheme clipping and keyed selection. [Shared table style replay](../../../tests/fixtures/data-table-styles.ndjson)
   - [x] Lay out fixed and content-measured table rows and page through wrapped content. [Shared row-height replay](../../../tests/fixtures/data-table-heights.ndjson)
   - [x] Style alternating and pinned rows and report keyed header clicks. [Shared header and stripe replay](../../../tests/fixtures/data-table-header-and-stripes.ndjson)
+  - [x] Measure table columns and sort rows stably while preserving selection by key. [Shared table sort replay](../../../tests/fixtures/data-table-sort.ndjson)
 - [x] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
 
 The [Milestone 4 verification](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)

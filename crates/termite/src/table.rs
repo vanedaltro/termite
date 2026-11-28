@@ -1,5 +1,7 @@
 //! Keyed terminal tables with a scrolling body and optional pinned bands.
 
+use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 
@@ -84,6 +86,41 @@ pub struct TableRowStyles {
     pub pinned: TextStyle,
 }
 
+/// A key in a stable table sort, with optional numeric comparison.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TableSort {
+    pub column: Key,
+    #[serde(default)]
+    pub descending: bool,
+    #[serde(default)]
+    pub numeric: bool,
+}
+
+enum SortValue<'a> {
+    Text(Cow<'a, str>),
+    Number(f64),
+    Missing,
+}
+
+impl SortValue<'_> {
+    fn compare(&self, other: &Self, descending: bool) -> Ordering {
+        let ordering = match (self, other) {
+            (Self::Text(a), Self::Text(b)) => a.cmp(b),
+            (Self::Number(a), Self::Number(b)) => a.partial_cmp(b).unwrap_or(Ordering::Equal),
+            (Self::Missing, Self::Missing) => return Ordering::Equal,
+            (Self::Missing, _) => return Ordering::Greater,
+            (_, Self::Missing) => return Ordering::Less,
+            _ => unreachable!("sort modes are fixed by column"),
+        };
+        if descending {
+            ordering.reverse()
+        } else {
+            ordering
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct CellStyle {
     row: TextStyle,
@@ -162,6 +199,7 @@ impl Default for TableOptions {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Table {
     columns: Vec<TableColumn>,
+    auto_columns: HashSet<Key>,
     rows: Vec<TableRow>,
     styled_cells: BTreeMap<(Key, Key), RichText>,
     row_heights: BTreeMap<Key, TableRowHeight>,
@@ -185,6 +223,7 @@ impl Table {
         let row_ends = (1..=rows.len()).collect();
         Self {
             columns,
+            auto_columns: HashSet::new(),
             rows,
             styled_cells: BTreeMap::new(),
             row_heights: BTreeMap::new(),
@@ -220,10 +259,44 @@ impl Table {
                 )
             })
             .collect();
+        self.measure_columns();
         if !self.row_heights.is_empty() {
             self.measure_rows();
         }
         self
+    }
+
+    /// Measure the specified columns from their headers, footers, and cells.
+    pub fn with_auto_columns(mut self, columns: impl IntoIterator<Item = Key>) -> Self {
+        self.auto_columns.extend(columns);
+        self.measure_columns();
+        if !self.row_heights.is_empty() {
+            self.measure_rows();
+        }
+        self
+    }
+
+    fn measure_columns(&mut self) {
+        use crate::render::{span_columns, text_columns};
+        for column in self
+            .columns
+            .iter_mut()
+            .filter(|column| self.auto_columns.contains(&column.key))
+        {
+            let mut width =
+                text_columns(&column.header).max(column.footer.as_deref().map_or(0, text_columns));
+            for row in &self.rows {
+                let cell = if let Some(text) = self.styled_cells.get(&(row.key, column.key)) {
+                    span_columns(&text.spans)
+                } else {
+                    row.cells
+                        .get(&column.key)
+                        .map_or(0, |text| text_columns(text))
+                };
+                width = width.max(cell);
+            }
+            column.width = width.max(1);
+        }
     }
 
     /// Configure the row-label band independently of the data columns.
@@ -329,6 +402,11 @@ impl Table {
         (self.left, self.top)
     }
 
+    /// Columns in display order, with their resolved content widths.
+    pub fn columns(&self) -> &[TableColumn] {
+        &self.columns
+    }
+
     /// Effective offsets after clamping to the specified table viewport.
     pub fn offsets_in(&self, bounds: Rect) -> (usize, usize) {
         let (max_left, max_top) = self.scroll_limits(bounds);
@@ -351,6 +429,7 @@ impl Table {
                 rows.insert(row.key) && row.cells.keys().all(|key| columns.contains(key))
             })
             && self.row_labels.width != Some(0)
+            && self.auto_columns.iter().all(|key| columns.contains(key))
             && self.row_labels.labels.keys().all(|key| rows.contains(key))
             && self
                 .styled_cells
@@ -360,6 +439,78 @@ impl Table {
                 .row_heights
                 .iter()
                 .all(|(key, height)| rows.contains(key) && *height != TableRowHeight::Fixed(0))
+    }
+
+    /// Sort rows by columns in priority order. Missing and invalid numeric
+    /// cells sort last. Returns `None` for unknown or repeated sort keys.
+    pub fn sort_rows(&mut self, columns: &[TableSort]) -> Option<bool> {
+        let mut seen = HashSet::new();
+        if !columns.iter().all(|sort| {
+            seen.insert(sort.column) && self.columns.iter().any(|column| column.key == sort.column)
+        }) {
+            return None;
+        }
+        if columns.is_empty() {
+            return Some(false);
+        }
+        let mut order: Vec<_> = self
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| {
+                let values: Vec<_> = columns
+                    .iter()
+                    .map(|sort| {
+                        let text = self
+                            .styled_cells
+                            .get(&(row.key, sort.column))
+                            .map(|text| {
+                                Cow::Owned(
+                                    text.spans.iter().map(|span| span.text.as_str()).collect(),
+                                )
+                            })
+                            .or_else(|| {
+                                row.cells
+                                    .get(&sort.column)
+                                    .map(|text| Cow::Borrowed(text.as_str()))
+                            });
+                        match text {
+                            Some(text) if sort.numeric => text
+                                .trim()
+                                .parse::<f64>()
+                                .ok()
+                                .filter(|value| value.is_finite())
+                                .map_or(SortValue::Missing, SortValue::Number),
+                            Some(text) => SortValue::Text(text),
+                            None => SortValue::Missing,
+                        }
+                    })
+                    .collect();
+                (index, values)
+            })
+            .collect();
+        order.sort_by(|(_, left), (_, right)| {
+            left.iter()
+                .zip(right)
+                .zip(columns)
+                .map(|((a, b), column)| a.compare(b, column.descending))
+                .find(|ordering| ordering.is_ne())
+                .unwrap_or(Ordering::Equal)
+        });
+        let order: Vec<_> = order.into_iter().map(|(index, _)| index).collect();
+        if order.iter().copied().eq(0..self.rows.len()) {
+            return Some(false);
+        }
+        let mut rows: Vec<_> = std::mem::take(&mut self.rows)
+            .into_iter()
+            .map(Some)
+            .collect();
+        self.rows = order
+            .into_iter()
+            .map(|index| rows[index].take().expect("one entry per row"))
+            .collect();
+        self.measure_rows();
+        Some(true)
     }
 
     pub(crate) fn focusable(&self) -> bool {
@@ -495,6 +646,13 @@ impl Table {
                 .iter()
                 .position(|column| Some(column.key) == self.cursor.column),
         )
+    }
+
+    pub(crate) fn reveal_selection(&mut self, bounds: Rect) {
+        if self.show_cursor {
+            let (row, column) = self.position();
+            self.select(row, column, bounds);
+        }
     }
 
     pub(crate) fn key(&mut self, key: &KeySymbol, bounds: Rect) -> Option<WidgetOutcome> {

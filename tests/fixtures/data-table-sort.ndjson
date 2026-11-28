@@ -1,0 +1,16 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":18,"rows":8}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":18,"rows":8}}}
+{"request":{"op":"submit","root":{"kind":"table","key":8,"columns":[{"key":1,"header":"Grp","width":3},{"key":2,"header":"S","footer":"v"},{"key":3,"header":"N","footer":"names"}],"rows":[{"key":10,"cells":{"1":"B","2":"2","3":"bee"}},{"key":20,"cells":{"1":"A","2":"2","3":"unmeasured fallback"}},{"key":30,"cells":{"1":"A","2":"1","3":"ten"}},{"key":40,"cells":{"1":"A","2":"10","3":"tie"}},{"key":50,"cells":{"1":"A","3":"dash"}},{"key":60,"cells":{"1":"B","2":"bad","3":"bad"}}],"styled_cells":[{"row":20,"column":3,"spans":[{"text":"界e"},{"text":"́long"}]},{"row":30,"column":2,"spans":[{"text":"1"},{"text":"0","style":{"foreground":260}}]}],"options":{"height":8,"footer":true}}},"expect":{}}
+{"request":{"op":"widget_state","key":8},"expect":{"kind":"table","selection":{"row":10,"column":1},"column_widths":[3,3,7]}}
+{"request":{"op":"draw"},"expect":{"focus":8},"cells":[[0,0,"Grp S   N"],[0,1,"B   2   bee"],[0,3,"A   10  ten"],[4,7,"v   names"]],"cell_styles":[[8,2,{"symbol":"界","width":2}],[10,2,{"symbol":"é","width":1}],[5,3,{"symbol":"0","foreground":260}]]}
+{"request":{"op":"sort_table","key":8,"columns":[{"column":1},{"column":2,"numeric":true,"descending":true}]},"expect":{"changed":true}}
+{"request":{"op":"widget_state","key":8},"expect":{"kind":"table","selection":{"row":10,"column":1},"column_widths":[3,3,7]}}
+{"request":{"op":"draw"},"expect":{"focus":8},"cells":[[0,1,"A   10  ten"],[0,2,"A   10  tie"],[0,3,"A   2"],[0,4,"A       dash"],[0,5,"B   2   bee"],[0,6,"B   bad bad"]],"cell_styles":[[0,5,{"symbol":"B","foreground":2,"bold":true}]]}
+{"request":{"op":"sort_table","key":8,"columns":[{"column":1},{"column":2,"numeric":true,"descending":true}]},"expect":{"changed":false}}
+{"request":{"op":"sort_table","key":8,"columns":[{"column":2,"numeric":true}]},"expect":{"changed":true}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,1,"A   2"],[0,2,"B   2   bee"],[0,3,"A   10  ten"],[0,4,"A   10  tie"],[0,5,"A       dash"],[0,6,"B   bad bad"]]}
+{"request":{"op":"widget_state","key":8},"expect":{"kind":"table","selection":{"row":10,"column":1},"column_widths":[3,3,7]}}
+{"request":{"op":"sort_table","key":8,"columns":[]},"expect":{"changed":false}}
+{"request":{"op":"submit","root":{"kind":"table","key":8,"columns":[{"key":1,"header":"Grp","width":3},{"key":2,"header":"S","footer":"v"},{"key":3,"header":"N","footer":"names"}],"rows":[{"key":10,"cells":{"1":"B","2":"2","3":"bee"}},{"key":30,"cells":{"1":"A","2":"1","3":"ten"}},{"key":40,"cells":{"1":"A","2":"10","3":"tie"}},{"key":50,"cells":{"1":"A","3":"dash"}},{"key":60,"cells":{"1":"B","2":"bad","3":"bad"}}],"styled_cells":[{"row":30,"column":2,"spans":[{"text":"1"},{"text":"0","style":{"foreground":260}}]}],"options":{"height":8,"footer":true}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"widget_state","key":8},"expect":{"kind":"table","selection":{"row":10,"column":1},"column_widths":[3,3,5]}}
+{"request":{"op":"draw"},"expect":{"focus":8},"cells":[[0,0,"Grp S   N"],[0,1,"B   2   bee"],[4,6,"v   names"]],"cell_styles":[[0,1,{"symbol":"B","foreground":2}]]}

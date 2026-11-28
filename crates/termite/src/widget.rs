@@ -641,6 +641,31 @@ impl Session {
         Ok(())
     }
 
+    /// Sort a mounted table by column keys and reveal its retained selection.
+    pub fn sort_table(&mut self, key: Key, columns: &[crate::TableSort]) -> Result<bool, Error> {
+        self.ensure_open()?;
+        if !matches!(self.widget(key), Some(Widget::Table(_))) {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        }
+        let bounds = self
+            .inspect_frame()?
+            .widget_geometry(key)
+            .map(|geometry| geometry.bounds);
+        let Some(Widget::Table(table)) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        let changed = table
+            .sort_rows(columns)
+            .ok_or(Error::InvalidView(ViewError::InvalidWidget(key)))?;
+        if changed {
+            if let Some(bounds) = bounds {
+                table.reveal_selection(bounds);
+            }
+            self.invalidate(Invalidation::Paint);
+        }
+        Ok(changed)
+    }
+
     fn invalidate_widget_width(&mut self) {
         self.invalidate(if self.styles.uses_overflow {
             Invalidation::Layout

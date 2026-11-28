@@ -2,8 +2,8 @@ use std::{collections::BTreeMap, time::Duration};
 
 use termite::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, PointerKind, Session, Size,
-    Table, TableColumn, TableOptions, TablePosition, TableRow, TableSelection, TextSpan, Theme,
-    Widget, WidgetOutcome,
+    Table, TableColumn, TableOptions, TablePosition, TableRow, TableSelection, TableSort, TextSpan,
+    Theme, Widget, WidgetOutcome,
 };
 
 fn view(order: &[u64], selection: TableSelection) -> Node {
@@ -169,4 +169,43 @@ fn styled_cells_with_unknown_keys_leave_the_existing_table_unchanged() {
         );
         assert_eq!(session.draw().unwrap().snapshot_bytes(), before);
     }
+}
+
+#[test]
+fn invalid_sort_keys_preserve_order_and_a_valid_sort_reveals_the_retained_selection() {
+    let mut session = Session::headless(Size::new(21, 4), Theme::default()).unwrap();
+    session
+        .submit(view(&[10, 11, 12, 13], TableSelection::Cell))
+        .unwrap();
+    let initial = session.draw().unwrap();
+    let descending = TableSort {
+        column: 0,
+        descending: true,
+        numeric: true,
+    };
+    let nonexistent = TableSort {
+        column: 99,
+        ..descending
+    };
+    assert!(session.sort_table(1, &[descending, nonexistent]).is_err());
+    assert!(session.sort_table(1, &[descending, descending]).is_err());
+    assert_eq!(
+        session.draw().unwrap().snapshot_bytes(),
+        initial.snapshot_bytes()
+    );
+
+    assert!(session.sort_table(1, &[descending]).unwrap());
+    let frame = session.draw().unwrap();
+    assert!(row(&frame, 1).starts_with("13"));
+    assert!(row(&frame, 2).starts_with("10"));
+    assert_eq!(
+        key(&mut session, KeySymbol::Enter),
+        WidgetOutcome::TableSelected {
+            position: TablePosition {
+                row: Some(10),
+                column: Some(0)
+            },
+            activated: true,
+        }
+    );
 }

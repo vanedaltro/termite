@@ -227,5 +227,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_TABLE_ROW_HEIGHTS");
     lua_pushinteger(lua, TERMITE_CAP_TABLE_ROW_STYLES);
     lua_setfield(lua, -2, "CAP_TABLE_ROW_STYLES");
+    lua_pushinteger(lua, TERMITE_CAP_TABLE_SORT_AND_WIDTHS);
+    lua_setfield(lua, -2, "CAP_TABLE_SORT_AND_WIDTHS");
     return 1;
 }

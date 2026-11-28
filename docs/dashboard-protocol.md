@@ -355,6 +355,21 @@ column key as `column`, its zero-based `index`, and its `label`. Header
 clicks leave the selection intact and work with the cursor hidden.
 Click a body cell to change the selected column.
 
+ABI 1.29 advertises `TERMITE_CAP_TABLE_SORT_AND_WIDTHS`. Omit a column's
+`width` to measure it from its header, footer, and effective cell text
+in terminal cells. An explicit positive width stays fixed. Table
+`widget_state` returns the resolved `column_widths` in display order.
+
+Send `sort_table` with the table's `key` and an ordered `columns` list.
+Each entry takes a `column` key and optional `descending` and `numeric`
+flags. Text sorting uses lexicographic order. Numeric sorting uses
+finite double-precision values. Missing or invalid values come last
+for that sort key in either direction. Equal rows retain their relative
+order. The operation returns `changed` and reveals the retained keyed
+selection when the cursor is visible. To apply a custom sort key, submit
+the resulting row order. Rust exposes `Table::with_auto_columns`,
+`Table::sort_rows`, and `Session::sort_table`.
+
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.

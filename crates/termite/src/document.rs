@@ -373,6 +373,10 @@ enum Request {
     WidgetState {
         key: Key,
     },
+    SortTable {
+        key: Key,
+        columns: Vec<crate::TableSort>,
+    },
     ApplyEditorSuggestion {
         key: Key,
         index: usize,
@@ -548,6 +552,15 @@ struct SceneTableSpan {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct SceneTableColumn {
+    key: Key,
+    header: String,
+    width: Option<u16>,
+    footer: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SceneTableCell {
     row: Key,
     column: Key,
@@ -713,7 +726,7 @@ enum SceneLayout {
         commands: Vec<SceneDrawingCommand>,
     },
     Table {
-        columns: Vec<TableColumn>,
+        columns: Vec<SceneTableColumn>,
         rows: Vec<TableRow>,
         #[serde(default)]
         options: TableOptions,
@@ -1182,6 +1195,20 @@ impl SceneLayout {
                         return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
                     }
                 }
+                let auto: Vec<_> = columns
+                    .iter()
+                    .filter(|column| column.width.is_none())
+                    .map(|column| column.key)
+                    .collect();
+                let columns = columns
+                    .into_iter()
+                    .map(|column| TableColumn {
+                        key: column.key,
+                        header: column.header,
+                        width: column.width.unwrap_or(1),
+                        footer: column.footer,
+                    })
+                    .collect();
                 Node::widget(
                     key,
                     Widget::table(
@@ -1189,6 +1216,7 @@ impl SceneLayout {
                             .with_row_labels(row_labels)
                             .with_cursor_visible(show_cursor.unwrap_or(true))
                             .with_styled_cells(cells)
+                            .with_auto_columns(auto)
                             .with_row_heights(heights)
                             .with_row_styles(row_styles.build()?),
                     ),
@@ -1876,6 +1904,7 @@ impl Request {
                 Some(Widget::Table(table)) => json!({
                     "kind": "table", "selection": table.selection(),
                     "scroll": table_bounds.map_or_else(|| table.offsets(), |bounds| table.offsets_in(bounds)),
+                    "column_widths": table.columns().iter().map(|column| column.width).collect::<Vec<_>>(),
                 }),
                 Some(Widget::Tree(tree)) => json!({
                     "kind": "tree", "cursor": tree.cursor(), "expanded": tree.expanded().collect::<Vec<_>>(),
@@ -1887,6 +1916,7 @@ impl Request {
                 None => return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into()),
                 }
             }
+            Self::SortTable { key, columns } => json!({"changed": session.sort_table(key, &columns)?}),
             Self::ApplyEditorSuggestion { key, index } => {
                 json!(session.apply_editor_suggestion(key, index)?)
             }
