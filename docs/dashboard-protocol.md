@@ -25,6 +25,10 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `update` | `changes` | Changed `keys` and `invalidation` of `none`, `paint`, or `layout` |
 | `stylesheet` | `css` | `null` or `diagnostic` with `offset` and `message` |
 | `theme` | `theme` with `text`, `button`, `focused_button`, and `disabled_button` styles | `null` |
+| `register_theme` | `name`, `appearance` of `light` or `dark`, `styles` in the same format as the `theme` operation, optional `tokens` map | `null` |
+| `switch_theme` | `name` of a built-in or registered palette | `null` |
+| `theme_names` |  | `names` in sorted order |
+| `theme_state` |  | Current `name`, `appearance`, `styles`, and effective `tokens` |
 | `token` | `name` without leading dashes, `color` | `null` |
 | `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
 | `advance_clock` | `millis` | `null`. Headless sessions only |
@@ -42,6 +46,14 @@ For host workers, start a ticket before scheduling background work and call `fin
 The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` with `columns` and `rows`, and `pointer` with zero-based `column` and `row`. Poll replies use `idle`, `updated`, `resized` with dimensions, `action` with its ID, `targeted` with the topmost visible component key, or `quit`. Dashboard replay uses injected pointer events. Native terminal mouse reporting belongs to the next input and navigation milestone.
 
 `draw` returns the ABI 1 frame bytes as a lowercase hexadecimal string. Geometry entries contain `key`, `bounds`, and `clip`. Both rectangles are `[x, y, width, height]`. Only visible entries are listed, in paint order. Each mounted component has `key`, `generation`, `kind`, and its nullable `parent` key.
+
+## Theme palettes
+
+ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.
+
+Custom names and token names use ASCII letters, digits, underscores, or hyphens. A custom palette supplies its own token map. The `token` operation defines a session override that takes precedence across palette switches. The `theme` operation still replaces the four widget styles and preserves the selected palette's name, appearance, and tokens. Registering a custom palette again replaces it and refreshes the active frame if selected. The built-in names are reserved.
+
+`theme_state` returns colors before terminal quantization. To register a saved state with a non-null appearance, pass its `appearance`, `styles`, and `tokens` to `register_theme` under a name. The saved token map includes any session overrides. Rust exposes the same operations through `Session` and uses `ThemePalette` for custom definitions.
 
 ## Reactive state
 

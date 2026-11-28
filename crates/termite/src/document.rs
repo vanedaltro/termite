@@ -1,6 +1,6 @@
 //! Versioned dashboard documents used by the foreign bindings.
 
-use std::{fmt::Write, io, time::Duration};
+use std::{collections::BTreeMap, fmt::Write, io, time::Duration};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -14,8 +14,8 @@ use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
     Error, Event, Geometry, Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key,
     KeyBinding, Layer, Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect,
-    RoutedInput, RuntimeEvent, ScreenKind, Session, SessionOptions, Size, Style, Theme, Track,
-    Update, WorkResult,
+    RoutedInput, RuntimeEvent, ScreenKind, Session, SessionOptions, Size, Style, Theme,
+    ThemeAppearance, ThemePalette, Track, Update, WorkResult,
 };
 use crate::{
     Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogView,
@@ -69,6 +69,18 @@ enum Request {
     Theme {
         theme: SceneTheme,
     },
+    RegisterTheme {
+        name: String,
+        appearance: ThemeAppearance,
+        styles: SceneTheme,
+        #[serde(default)]
+        tokens: BTreeMap<String, u32>,
+    },
+    SwitchTheme {
+        name: String,
+    },
+    ThemeNames,
+    ThemeState,
     Token {
         name: String,
         color: u32,
@@ -413,6 +425,17 @@ struct SceneTheme {
     button: SceneStyle,
     focused_button: SceneStyle,
     disabled_button: SceneStyle,
+}
+
+impl SceneTheme {
+    fn build(self) -> Result<Theme, DocumentError> {
+        Ok(Theme {
+            text: self.text.build()?,
+            button: self.button.build()?,
+            focused_button: self.focused_button.build()?,
+            disabled_button: self.disabled_button.build()?,
+        })
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -1266,13 +1289,58 @@ impl Request {
                 Err(error) => return Err(error.into()),
             },
             Self::Theme { theme } => {
-                session.set_theme(Theme {
-                    text: theme.text.build()?,
-                    button: theme.button.build()?,
-                    focused_button: theme.focused_button.build()?,
-                    disabled_button: theme.disabled_button.build()?,
-                })?;
+                session.set_theme(theme.build()?)?;
                 json!(null)
+            }
+            Self::RegisterTheme {
+                name,
+                appearance,
+                styles,
+                tokens,
+            } => {
+                let tokens = tokens
+                    .into_iter()
+                    .map(|(name, code)| color(code).map(|color| (name, color)))
+                    .collect::<Result<_, _>>()?;
+                session.register_theme(
+                    &name,
+                    ThemePalette {
+                        appearance,
+                        styles: styles.build()?,
+                        tokens,
+                    },
+                )?;
+                json!(null)
+            }
+            Self::SwitchTheme { name } => {
+                session.switch_theme(&name)?;
+                json!(null)
+            }
+            Self::ThemeNames => json!({ "names": session.theme_names()? }),
+            Self::ThemeState => {
+                let state = session.theme_state()?;
+                let encode = crate::render::encode_color;
+                let tokens: BTreeMap<_, _> = state
+                    .tokens
+                    .into_iter()
+                    .map(|(name, color)| (name, encode(color)))
+                    .collect();
+                let style = |style: Style| json!({
+                    "foreground": encode(style.foreground),
+                    "background": encode(style.background),
+                    "bold": style.bold
+                });
+                json!({
+                    "name": state.name,
+                    "appearance": state.appearance,
+                    "styles": {
+                        "text": style(state.styles.text),
+                        "button": style(state.styles.button),
+                        "focused_button": style(state.styles.focused_button),
+                        "disabled_button": style(state.styles.disabled_button),
+                    },
+                    "tokens": tokens,
+                })
             }
             Self::Token { name, color: code } => {
                 session.set_color_token(name, color(code)?)?;

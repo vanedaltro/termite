@@ -95,13 +95,14 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     from termite_tui import (
         CAP_FOCUS_EVENTS, CAP_HELP_PANELS, CAP_MESSAGE_ROUTING,
         CAP_POINTER_BOUNDARIES, CAP_REACTIVE_STATE, CAP_SCREEN_MODES,
-        CAP_SCROLLBARS, CAP_SCROLLBAR_INTERACTION, CAP_SCROLLBAR_STYLESHEET, CAP_SCROLL_REGIONS, _load,
+        CAP_SCROLLBARS, CAP_SCROLLBAR_INTERACTION, CAP_SCROLLBAR_STYLESHEET, CAP_SCROLL_REGIONS,
+        CAP_THEME_PALETTES, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 14
+    assert api.termite_abi_version() & 0xFFFF >= 15
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -113,6 +114,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_SCROLLBARS
     assert capabilities & CAP_SCROLLBAR_INTERACTION
     assert capabilities & CAP_SCROLLBAR_STYLESHEET
+    assert capabilities & CAP_THEME_PALETTES
 
 
 def verify_terminal(stage, enhanced):
@@ -207,6 +209,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-states")
     verify_replay(stage, sys.argv[2], "stylesheet-siblings")
     verify_replay(stage, sys.argv[2], "stylesheet-variables")
+    verify_replay(stage, sys.argv[2], "theme-palettes")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

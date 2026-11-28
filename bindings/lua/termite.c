@@ -199,5 +199,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_SCROLLBAR_INTERACTION");
     lua_pushinteger(lua, TERMITE_CAP_SCROLLBAR_STYLESHEET);
     lua_setfield(lua, -2, "CAP_SCROLLBAR_STYLESHEET");
+    lua_pushinteger(lua, TERMITE_CAP_THEME_PALETTES);
+    lua_setfield(lua, -2, "CAP_THEME_PALETTES");
     return 1;
 }

@@ -41,6 +41,13 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - WHEN the user switches theme
 - THEN token users change together and the frame uses the documented indexed fallback
 
+#### Scenario: Palette registration and serialization
+- GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
+- WHEN the caller selects the palette and reads the current theme state
+- THEN stylesheets can match the selected appearance and resolve its tokens
+- AND the caller can register the serialized styles and tokens under a new name
+- AND explicit session token overrides remain effective across theme switches
+
 ### Requirement: Decorations and state styling
 Widgets SHALL support per-edge borders, collapsed borders, styled titles and subtitles, outlines, keylines, hatches, backgrounds, tints, cell opacity, text and link styles, scrollbar styles, and pointer hints where supported.
 

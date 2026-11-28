@@ -406,6 +406,7 @@ impl Session {
                         hovered: None,
                         components,
                         siblings: None,
+                        appearance: details.selectors.appearance,
                     },
                     scroll_pointer: Default::default(),
                     ..details

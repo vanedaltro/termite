@@ -416,7 +416,7 @@ impl Session {
         if key != self.focus {
             self.focus = key;
             self.focus_reveal = key.is_some();
-            self.invalidate(self.styles.focus_invalidation());
+            self.invalidate(self.styles.state_invalidation());
         }
         let path = self
             .components

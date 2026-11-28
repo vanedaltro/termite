@@ -20,6 +20,7 @@
   - [x] Resolve focus-within, blur, hover, enabled, and empty in styling and queries, including hover and focus changes that resize scrollbar gutters. [Shared selector state replay](../../../tests/fixtures/stylesheet-states.ndjson)
   - [x] Resolve structural sibling selectors after keyed reordering and pane switches. [Shared sibling selector replay](../../../tests/fixtures/stylesheet-siblings.ndjson)
   - [x] Resolve top-level stylesheet variables, aliases and live theme token references with atomic reload diagnostics. [Shared stylesheet variable replay](../../../tests/fixtures/stylesheet-variables.ndjson)
+  - [x] Add selectable light, dark and custom palettes, appearance selectors and theme state serialization. [Shared theme palette replay](../../../tests/fixtures/theme-palettes.ndjson)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog

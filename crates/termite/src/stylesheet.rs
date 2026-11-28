@@ -7,7 +7,7 @@ use std::{
 
 use crate::{
     Color, ComponentKind, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
-    component::Components,
+    ThemeAppearance, component::Components,
 };
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +49,8 @@ impl Error for StyleError {}
 pub(crate) struct Styles {
     rules: Vec<Rule>,
     pub(crate) tokens: BTreeMap<String, Color>,
+    pub(crate) palette_tokens: BTreeMap<String, Color>,
+    pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) depth: ColorDepth,
     scroll_layout: bool,
     hover_invalidation: Option<Invalidation>,
@@ -94,6 +96,7 @@ enum State {
     Disabled,
     Enabled,
     Empty,
+    Appearance(ThemeAppearance),
     Sibling(SiblingSelector),
 }
 
@@ -177,6 +180,7 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) hovered: Option<Key>,
     pub(crate) components: &'a Components,
     pub(crate) siblings: Option<&'a SiblingPositions>,
+    pub(crate) appearance: Option<ThemeAppearance>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -235,7 +239,7 @@ const MAX_EXPANDED_BYTES: usize = 8 * 1024 * 1024;
 
 impl Styles {
     pub(crate) fn replace(&mut self, text: &str) -> Result<Invalidation, StyleError> {
-        let rules = parse_rules(text, &self.tokens)?;
+        let rules = parse_rules(text, self)?;
         let scroll_layout = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -270,7 +274,7 @@ impl Styles {
         Ok(invalidation)
     }
 
-    pub(crate) fn focus_invalidation(&self) -> Invalidation {
+    pub(crate) fn state_invalidation(&self) -> Invalidation {
         if self.scroll_layout {
             Invalidation::Layout
         } else {
@@ -300,7 +304,7 @@ impl Styles {
                 continue;
             };
             for (order, declaration) in rule.declarations.iter().enumerate() {
-                if matches!(&declaration.value, Value::Token(token) if !self.tokens.contains_key(token))
+                if matches!(&declaration.value, Value::Token(token) if self.token(token).is_none())
                 {
                     continue;
                 }
@@ -437,22 +441,39 @@ impl Styles {
         }
     }
 
+    fn token(&self, name: &str) -> Option<Color> {
+        self.tokens
+            .get(name)
+            .or_else(|| self.palette_tokens.get(name))
+            .copied()
+    }
+
+    pub(crate) fn effective_tokens(&self) -> BTreeMap<String, Color> {
+        let mut tokens = self.palette_tokens.clone();
+        tokens.extend(
+            self.tokens
+                .iter()
+                .map(|(name, &color)| (name.clone(), color)),
+        );
+        tokens
+    }
+
     fn color(&self, value: &Value, default: Color) -> Color {
         match value {
             Value::Color(color) => *color,
-            Value::Token(token) => self.tokens.get(token).copied().unwrap_or(default),
+            Value::Token(token) => self.token(token).unwrap_or(default),
             _ => default,
         }
     }
 }
 
-fn parse_rules(source: &str, tokens: &BTreeMap<String, Color>) -> Result<Vec<Rule>, StyleError> {
+fn parse_rules(source: &str, styles: &Styles) -> Result<Vec<Rule>, StyleError> {
     let text = strip_comments(source)?;
     let mut rules = Vec::<Rule>::new();
     let mut scopes = Vec::<RuleScope>::new();
     let mut variables = Variables {
         definitions: BTreeMap::new(),
-        tokens,
+        styles,
         expanded_bytes: 0,
     };
     let mut expanded_bytes = 0_usize;
@@ -533,7 +554,7 @@ fn parse_rules(source: &str, tokens: &BTreeMap<String, Color>) -> Result<Vec<Rul
 
 struct Variables<'source, 'tokens> {
     definitions: BTreeMap<&'source str, String>,
-    tokens: &'tokens BTreeMap<String, Color>,
+    styles: &'tokens Styles,
     expanded_bytes: usize,
 }
 
@@ -573,7 +594,7 @@ impl<'source> Variables<'source, '_> {
                 message: "invalid stylesheet variable reference",
             })?;
             let definition = self.definitions.get(name);
-            if definition.is_none() && !self.tokens.contains_key(name) {
+            if definition.is_none() && self.styles.token(name).is_none() {
                 return Err(StyleError {
                     offset,
                     message: "unknown stylesheet variable",
@@ -684,6 +705,7 @@ impl Compound {
                 State::Disabled => node.disabled_for_style(),
                 State::Enabled => !node.disabled_for_style(),
                 State::Empty => !node.has_displayed_children(),
+                State::Appearance(appearance) => context.appearance == Some(*appearance),
                 State::Sibling(selector) => context
                     .siblings
                     .is_some_and(|siblings| siblings.matches(node.key, selector)),
@@ -825,6 +847,8 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
                     "disabled" => State::Disabled,
                     "enabled" => State::Enabled,
                     "empty" => State::Empty,
+                    "light" => State::Appearance(ThemeAppearance::Light),
+                    "dark" => State::Appearance(ThemeAppearance::Dark),
                     "first-child" => State::Sibling(SiblingSelector::First),
                     "last-child" => State::Sibling(SiblingSelector::Last),
                     "first-of-type" => State::Sibling(SiblingSelector::FirstOfType),
@@ -838,6 +862,10 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
         }
     }
     (cursor.len() < start).then_some(compound)
+}
+
+pub(crate) fn is_identifier(mut value: &str) -> bool {
+    take_identifier(&mut value).is_some() && value.is_empty()
 }
 
 fn take_identifier<'a>(cursor: &mut &'a str) -> Option<&'a str> {
@@ -930,11 +958,7 @@ fn parse_color(value: &str) -> Option<Value> {
         .strip_prefix("var(--")
         .and_then(|value| value.strip_suffix(')'))
     {
-        let mut identifier = token;
-        take_identifier(&mut identifier)?;
-        return identifier
-            .is_empty()
-            .then(|| Value::Token(token.to_owned()));
+        return is_identifier(token).then(|| Value::Token(token.to_owned()));
     }
     Some(Value::Color(match value {
         "default" => Color::Default,

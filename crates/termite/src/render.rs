@@ -5,38 +5,12 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     Cell, Color, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle, TextTarget,
+    Theme,
     layout::{Tracks, take_dock},
     motion::Timeline,
     stylesheet::{SelectorContext, Styles},
     view::Kind,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Theme {
-    pub text: Style,
-    pub button: Style,
-    pub focused_button: Style,
-    pub disabled_button: Style,
-}
-
-impl Default for Theme {
-    fn default() -> Self {
-        let text = Style {
-            foreground: Color::White,
-            ..Style::default()
-        };
-        Self {
-            text,
-            button: text,
-            focused_button: Style {
-                foreground: Color::Cyan,
-                bold: true,
-                ..text
-            },
-            disabled_button: Style::default(),
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
@@ -306,6 +280,14 @@ pub(crate) struct Details<'a> {
     pub now: Duration,
 }
 
+fn background_cell(theme: Theme, styles: &Styles) -> Cell {
+    let mut cell = Cell::default();
+    if styles.appearance.is_some() {
+        cell.style.background = styles.depth.resolve(theme.text.background);
+    }
+    cell
+}
+
 pub(crate) fn draw(
     size: Size,
     theme: Theme,
@@ -333,7 +315,10 @@ pub(crate) fn draw_at(
 ) -> Result<Frame, Error> {
     let mut frame = Frame {
         size,
-        cells: Arc::new(vec![Cell::default(); crate::cell_count(size)?]),
+        cells: Arc::new(vec![
+            background_cell(theme, styles);
+            crate::cell_count(size)?
+        ]),
         geometry: Arc::default(),
         clipped_bounds: Arc::default(),
         scroll_regions: Arc::default(),
@@ -371,7 +356,7 @@ pub(crate) fn repaint(
 ) -> Frame {
     let mut frame = Frame {
         size: previous.size,
-        cells: Arc::new(vec![Cell::default(); previous.cells.len()]),
+        cells: Arc::new(vec![background_cell(theme, styles); previous.cells.len()]),
         geometry: Arc::clone(&previous.geometry),
         clipped_bounds: Arc::clone(&previous.clipped_bounds),
         scroll_regions: Arc::clone(&previous.scroll_regions),

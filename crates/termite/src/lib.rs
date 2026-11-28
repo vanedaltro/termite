@@ -33,13 +33,14 @@ mod stylesheet;
 mod syntax;
 mod table;
 mod terminal;
+mod theme;
 mod tree;
 mod view;
 mod viewport;
 mod widget;
 
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{BTreeMap, HashMap, VecDeque},
     error::Error as StdError,
     fmt, io,
     time::Duration,
@@ -77,7 +78,7 @@ pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveError, ReactiveExpression,
     ReactiveNotification, ReactiveRule, ReactiveTerm, Update,
 };
-pub use render::{Frame, Theme};
+pub use render::Frame;
 pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
@@ -94,6 +95,7 @@ pub use termite_render::{
     Cell, CellBuffer, Color, MarkupError, Progress, ProgressKind, Rect, RichText, Size, Style,
     TextAlign, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget, escape_markup, sparkline,
 };
+pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
 pub use tree::{Tree, TreeChildren, TreeEntry};
 pub use view::{ActionId, Key, Node, ViewError};
 pub use viewport::{Backend, Cursor, SessionOptions, TransportCapabilities, Viewport};
@@ -103,6 +105,7 @@ pub use widget::{EditorWidget, Widget, WidgetEvent, WidgetOutcome};
 pub enum Error {
     InvalidView(ViewError),
     InvalidStyle(StyleError),
+    InvalidTheme,
     InvalidSize,
     UnsupportedOperation(&'static str),
     InvalidTask,
@@ -124,6 +127,9 @@ impl fmt::Display for Error {
         match self {
             Self::InvalidView(error) => error.fmt(f),
             Self::InvalidStyle(error) => error.fmt(f),
+            Self::InvalidTheme => {
+                f.write_str("invalid theme name, token name or palette selection")
+            }
             Self::InvalidSize => f.write_str("invalid viewport dimensions"),
             Self::UnsupportedOperation(operation) => {
                 write!(f, "unsupported operation: {operation}")
@@ -212,6 +218,8 @@ pub enum Event {
 pub struct Session {
     size: Size,
     theme: Theme,
+    theme_name: Option<String>,
+    themes: BTreeMap<String, ThemePalette>,
     styles: Styles,
     root: Option<Node>,
     frame: Option<Frame>,
@@ -286,6 +294,8 @@ impl Session {
         Self {
             size,
             theme,
+            theme_name: None,
+            themes: theme::built_in_themes(),
             styles: Styles::default(),
             scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
             title: "Termite".into(),
@@ -501,6 +511,7 @@ impl Session {
             hovered: self.routing.hovered_key(),
             components: &self.components,
             siblings: None,
+            appearance: self.styles.appearance,
         }
     }
 
