@@ -418,9 +418,7 @@ impl Session {
         self.ensure_open()?;
         let columns = self
             .refresh_frame()?
-            .geometry()
-            .iter()
-            .find(|item| item.key == key)
+            .content_geometry(key)
             .map_or(0, |item| item.bounds.width);
         let Some(Widget::Markdown(view)) = self.widget_mut(key) else {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
@@ -561,6 +559,15 @@ impl Session {
         ) {
             return Ok(false);
         }
+        let frame = self.refresh_frame()?;
+        if let InteractionInput::Pointer { column, row, .. } = input
+            && frame.pointer_hits_border(key, *column, *row)
+        {
+            return Ok(false);
+        }
+        let bounds = frame
+            .content_geometry(key)
+            .map_or(Rect::default(), |item| item.bounds);
         if focusable
             && matches!(
                 input,
@@ -572,12 +579,6 @@ impl Session {
         {
             self.set_focus(Some(key));
         }
-        let bounds = self
-            .refresh_frame()?
-            .geometry()
-            .iter()
-            .find(|item| item.key == key)
-            .map_or(Rect::default(), |item| item.bounds);
         let paste = self.clipboard.as_ref().filter(|_| {
             self.widget(key).is_some_and(Widget::accepts_text)
                 && matches!(input, InteractionInput::Key { key: KeySymbol::Character('v' | 'V'), modifiers, .. }

@@ -10,7 +10,9 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     Color, ComponentKind, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
-    TextStyle, ThemeAppearance, component::Components, decoration::LineKind,
+    TextStyle, ThemeAppearance,
+    component::Components,
+    decoration::{EdgeInsets, LineKind},
 };
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -55,10 +57,11 @@ pub(crate) struct Styles {
     pub(crate) palette_tokens: BTreeMap<String, Color>,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) depth: ColorDepth,
-    scroll_layout: bool,
+    uses_layout_styles: bool,
     hover_invalidation: Option<Invalidation>,
     uses_sibling_positions: bool,
     uses_surfaces: bool,
+    uses_borders: bool,
 }
 
 struct Rule {
@@ -200,6 +203,10 @@ enum Property {
     OutlineRight,
     OutlineBottom,
     OutlineLeft,
+    BorderTop,
+    BorderRight,
+    BorderBottom,
+    BorderLeft,
     ScrollbarHorizontalSize,
     ScrollbarVerticalSize,
     ScrollbarVisibility,
@@ -222,14 +229,26 @@ impl Property {
         Self::OutlineLeft,
     ];
 
+    const BORDER: [Self; 4] = [
+        Self::BorderTop,
+        Self::BorderRight,
+        Self::BorderBottom,
+        Self::BorderLeft,
+    ];
+
+    fn is_border(self) -> bool {
+        Self::BORDER.contains(&self)
+    }
+
     fn affects_layout(self) -> bool {
-        matches!(
-            self,
-            Self::ScrollbarHorizontalSize
-                | Self::ScrollbarVerticalSize
-                | Self::ScrollbarVisibility
-                | Self::ScrollbarGutter
-        )
+        self.is_border()
+            || matches!(
+                self,
+                Self::ScrollbarHorizontalSize
+                    | Self::ScrollbarVerticalSize
+                    | Self::ScrollbarVisibility
+                    | Self::ScrollbarGutter
+            )
     }
 }
 
@@ -368,7 +387,8 @@ pub(crate) struct SurfaceStyle<'a> {
     background_tint: Option<PaintColor>,
     tint: Option<PaintColor>,
     pub(crate) hatch: Option<Hatch<'a>>,
-    pub(crate) outline: [Option<Outline>; 4],
+    pub(crate) outline: [Option<LineEdge>; 4],
+    pub(crate) border: [Option<LineEdge>; 4],
 }
 
 #[derive(Clone, Copy)]
@@ -378,7 +398,7 @@ pub(crate) struct Hatch<'a> {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Outline {
+pub(crate) struct LineEdge {
     pub(crate) kind: LineKind,
     pub(crate) color: PaintColor,
 }
@@ -436,7 +456,7 @@ enum Value {
     Visible(bool),
     Stable(bool),
     Hatch(String, Box<Value>),
-    Outline(LineKind, Box<Value>),
+    LineEdge(LineKind, Box<Value>),
     Initial,
 }
 
@@ -444,7 +464,7 @@ impl Value {
     fn token(&self) -> Option<&str> {
         match self {
             Self::Token(name, _) => Some(name),
-            Self::Hatch(_, color) | Self::Outline(_, color) => color.token(),
+            Self::Hatch(_, color) | Self::LineEdge(_, color) => color.token(),
             _ => None,
         }
     }
@@ -464,11 +484,11 @@ const MAX_EXPANDED_BYTES: usize = 8 * 1024 * 1024;
 impl Styles {
     pub(crate) fn replace(&mut self, text: &str) -> Result<Invalidation, StyleError> {
         let rules = parse_rules(text, self)?;
-        let scroll_layout = rules
+        let uses_layout_styles = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property.affects_layout());
-        let invalidation = if self.scroll_layout || scroll_layout {
+        let invalidation = if self.uses_layout_styles || uses_layout_styles {
             Invalidation::Layout
         } else {
             Invalidation::Paint
@@ -493,29 +513,34 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.selectors)
             .any(Selector::uses_sibling_positions);
-        self.uses_surfaces = rules
+        self.uses_borders = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
-            .any(|declaration| {
-                matches!(
-                    declaration.property,
-                    Property::Background
-                        | Property::BackgroundTint
-                        | Property::Tint
-                        | Property::Hatch
-                        | Property::OutlineTop
-                        | Property::OutlineRight
-                        | Property::OutlineBottom
-                        | Property::OutlineLeft
-                )
-            });
-        self.scroll_layout = scroll_layout;
+            .any(|declaration| declaration.property.is_border());
+        self.uses_surfaces = self.uses_borders
+            || rules
+                .iter()
+                .flat_map(|rule| &rule.declarations)
+                .any(|declaration| {
+                    matches!(
+                        declaration.property,
+                        Property::Background
+                            | Property::BackgroundTint
+                            | Property::Tint
+                            | Property::Hatch
+                            | Property::OutlineTop
+                            | Property::OutlineRight
+                            | Property::OutlineBottom
+                            | Property::OutlineLeft
+                    )
+                });
+        self.uses_layout_styles = uses_layout_styles;
         self.rules = rules;
         Ok(invalidation)
     }
 
     pub(crate) fn state_invalidation(&self) -> Invalidation {
-        if self.scroll_layout {
+        if self.uses_layout_styles {
             Invalidation::Layout
         } else {
             Invalidation::Paint
@@ -629,23 +654,50 @@ impl Styles {
             }
             _ => None,
         };
-        let outline = Property::OUTLINE.map(|property| {
-            let (_, value) = winners[property as usize]?;
-            let Value::Outline(kind, value) = value else {
-                return None;
-            };
-            Some(Outline {
-                kind: *kind,
-                color: self.color(value, Color::Default.into()),
-            })
-        });
+        let border = self.line_edges(&winners, Property::BORDER);
+        let mut outline = self.line_edges(&winners, Property::OUTLINE);
+        for (outline, border) in outline.iter_mut().zip(border) {
+            if border.is_some() {
+                *outline = None;
+            }
+        }
         SurfaceStyle {
             background,
             background_tint,
             tint: color(Property::Tint).filter(|color| color.opacity > 0),
             hatch,
             outline,
+            border,
         }
+    }
+
+    pub(crate) fn border_insets(&self, path: &[&Node], context: SelectorContext<'_>) -> EdgeInsets {
+        if !self.uses_borders {
+            return EdgeInsets::default();
+        }
+        let winners = self.winners(path, context);
+        EdgeInsets::from_edges(
+            Property::BORDER.map(|property| {
+                matches!(winners[property as usize], Some((_, Value::LineEdge(..))))
+            }),
+        )
+    }
+
+    fn line_edges(
+        &self,
+        winners: &Winners<'_>,
+        properties: [Property; 4],
+    ) -> [Option<LineEdge>; 4] {
+        properties.map(|property| {
+            let (_, value) = winners[property as usize]?;
+            let Value::LineEdge(kind, value) = value else {
+                return None;
+            };
+            Some(LineEdge {
+                kind: *kind,
+                color: self.color(value, Color::Default.into()),
+            })
+        })
     }
 
     pub(crate) fn resolve_scrollbars(
@@ -1262,10 +1314,15 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             declaration(Property::ScrollbarVerticalSize, vertical),
         ]);
     }
-    if property == "outline" {
-        let value = parse_outline(value)?;
+    let edge_properties = match property {
+        "outline" => Some(Property::OUTLINE),
+        "border" => Some(Property::BORDER),
+        _ => None,
+    };
+    if let Some(properties) = edge_properties {
+        let value = parse_line_edge(value)?;
         return Some(
-            Property::OUTLINE
+            properties
                 .map(|property| declaration(property, value.clone()))
                 .into(),
         );
@@ -1280,6 +1337,10 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "outline-right" => Property::OutlineRight,
         "outline-bottom" => Property::OutlineBottom,
         "outline-left" => Property::OutlineLeft,
+        "border-top" => Property::BorderTop,
+        "border-right" => Property::BorderRight,
+        "border-bottom" => Property::BorderBottom,
+        "border-left" => Property::BorderLeft,
         "bold" => Property::Bold,
         "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
         "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
@@ -1303,7 +1364,11 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::OutlineTop
             | Property::OutlineRight
             | Property::OutlineBottom
-            | Property::OutlineLeft => parse_outline(value)?,
+            | Property::OutlineLeft
+            | Property::BorderTop
+            | Property::BorderRight
+            | Property::BorderBottom
+            | Property::BorderLeft => parse_line_edge(value)?,
             Property::ScrollbarHorizontalSize | Property::ScrollbarVerticalSize => {
                 Value::Cells(value.parse().ok()?)
             }
@@ -1315,7 +1380,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
     Some(vec![declaration(property, value)])
 }
 
-fn parse_outline(value: &str) -> Option<Value> {
+fn parse_line_edge(value: &str) -> Option<Value> {
     let (head, rest) = value.split_once(char::is_whitespace).unwrap_or((value, ""));
     let rest = rest.trim();
     if matches!(head, "initial" | "none" | "hidden") && rest.is_empty() {
@@ -1335,7 +1400,7 @@ fn parse_outline(value: &str) -> Option<Value> {
         let (kind, color) = trailing.unwrap_or((LineKind::Solid, value));
         (kind, parse_color(color, false)?)
     };
-    Some(Value::Outline(kind, Box::new(color)))
+    Some(Value::LineEdge(kind, Box::new(color)))
 }
 
 fn parse_hatch(value: &str) -> Option<Value> {

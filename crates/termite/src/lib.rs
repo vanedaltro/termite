@@ -495,7 +495,7 @@ impl Session {
     pub fn set_color_token(&mut self, name: impl Into<String>, color: Color) -> Result<(), Error> {
         self.ensure_open()?;
         self.styles.tokens.insert(name.into(), color);
-        self.invalidate(Invalidation::Paint);
+        self.invalidate(self.styles.state_invalidation());
         Ok(())
     }
 

@@ -550,7 +550,11 @@ impl Node {
         }
     }
 
-    pub(crate) fn desired_rows(&self, width: u16) -> u16 {
+    pub(crate) fn desired_rows<'node>(
+        &'node self,
+        width: u16,
+        mut measure: impl FnMut(&'node Node, u16) -> u16,
+    ) -> u16 {
         match &self.kind {
             Kind::Row(children) if !children.is_empty() => {
                 let columns = usize::from(width);
@@ -560,7 +564,8 @@ impl Node {
                     .take(columns)
                     .enumerate()
                     .map(|(index, child)| {
-                        child.desired_rows(
+                        measure(
+                            child,
                             (columns / count + usize::from(index < columns % count)) as u16,
                         )
                     })
@@ -570,18 +575,18 @@ impl Node {
             Kind::Row(_) => 0,
             Kind::Column(children) => children
                 .iter()
-                .map(|child| child.desired_rows(width))
+                .map(|child| measure(child, width))
                 .fold(0, u16::saturating_add),
             Kind::RichText(text) => text.desired_rows(width),
             Kind::Widget(widget) => widget.rows(),
             Kind::Panes(panes) => {
                 let header = u16::from(panes.has_header());
-                header.saturating_add(panes.child().map_or(0, |child| child.desired_rows(width)))
+                header.saturating_add(panes.child().map_or(0, |child| measure(child, width)))
             }
 
             Kind::Drawing(drawing) => drawing.rows,
             Kind::Buffer(buffer) => buffer.size().rows,
-            Kind::Animated { child, .. } => child.desired_rows(width),
+            Kind::Animated { child, .. } => measure(child, width),
             Kind::Chrome(chrome) => chrome.rows(),
             _ => 1,
         }

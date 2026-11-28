@@ -6,10 +6,11 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     Cell, Color, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle, TextTarget,
     Theme,
+    decoration::EdgeInsets,
     layout::{Tracks, take_dock},
     motion::Timeline,
     stylesheet::{
-        Hatch, Outline, PaintStyle, ScrollbarPaint, SelectorContext, Styles, SurfaceStyle,
+        Hatch, LineEdge, PaintStyle, ScrollbarPaint, SelectorContext, Styles, SurfaceStyle,
     },
     view::Kind,
 };
@@ -20,6 +21,7 @@ pub struct Frame {
     cells: Arc<Vec<Cell>>,
     geometry: Arc<Vec<Geometry>>,
     clipped_bounds: Arc<HashMap<Key, Rect>>,
+    content_bounds: Arc<HashMap<Key, Rect>>,
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
     paint_backdrop: Option<PaintBackdrop>,
@@ -78,6 +80,33 @@ impl Frame {
                 cell.style = styles.quantize(cell.style);
             }
         }
+    }
+
+    /// Visible content bounds after reserving the widget's border edges.
+    pub fn content_geometry(&self, key: Key) -> Option<Geometry> {
+        let outer = *self.geometry.iter().find(|geometry| geometry.key == key)?;
+        Some(self.content_geometry_for(outer))
+    }
+
+    pub(crate) fn content_geometry_for(&self, outer: Geometry) -> Geometry {
+        self.content_bounds
+            .get(&outer.key)
+            .map_or(outer, |&bounds| Geometry {
+                bounds,
+                clip: bounds.intersection(outer.clip),
+                ..outer
+            })
+    }
+
+    pub(crate) fn pointer_hits_border(&self, key: Key, column: u16, row: u16) -> bool {
+        self.content_bounds.get(&key).is_some_and(|bounds| {
+            let (x, y) = (i32::from(column), i32::from(row));
+            !bounds.contains(x, y)
+                && self
+                    .geometry
+                    .iter()
+                    .any(|outer| outer.key == key && outer.clip.contains(x, y))
+        })
     }
 
     pub(crate) fn arranged_bounds(&self, key: Key) -> Option<Rect> {
@@ -333,7 +362,7 @@ impl Frame {
         }
     }
 
-    fn paint_outline(&mut self, bounds: Rect, clip: Rect, edges: [Option<Outline>; 4]) {
+    fn paint_edges(&mut self, bounds: Rect, clip: Rect, edges: [Option<LineEdge>; 4]) {
         let [top, right, bottom, left] = edges;
         if clip.empty() || (top.is_none() && right.is_none() && bottom.is_none() && left.is_none())
         {
@@ -497,6 +526,7 @@ pub(crate) fn draw_at(
         cells: Arc::new(vec![background_cell(theme, styles); count]),
         geometry: Arc::default(),
         clipped_bounds: Arc::default(),
+        content_bounds: Arc::default(),
         scroll_regions: Arc::default(),
         text_targets: Arc::default(),
         paint_backdrop: backdrop.map(|backdrop| PaintBackdrop {
@@ -541,6 +571,7 @@ pub(crate) fn repaint(
         cells: Arc::new(vec![background_cell(theme, styles); previous.cells.len()]),
         geometry: Arc::clone(&previous.geometry),
         clipped_bounds: Arc::clone(&previous.clipped_bounds),
+        content_bounds: Arc::clone(&previous.content_bounds),
         scroll_regions: Arc::clone(&previous.scroll_regions),
         text_targets: Arc::default(),
         paint_backdrop: None,
@@ -603,8 +634,21 @@ impl<'view> Painter<'_, 'view> {
         self.path.push(node);
         let parent_background = self.background;
         let surface = self.begin_surface(node, clip);
-        self.paint_kind(node, bounds, clip);
-        self.end_surface(surface, bounds, clip, parent_background);
+        let insets = EdgeInsets::from_edges(surface.border.map(|edge| edge.is_some()));
+        let content = insets.content_bounds(bounds);
+        if content != bounds {
+            Arc::make_mut(&mut self.frame.content_bounds).insert(node.key, content);
+        }
+        if !content.empty() || matches!(node.kind, Kind::Scroll { .. }) {
+            self.paint_kind(node, content, content.intersection(clip));
+        }
+        self.end_surface(
+            surface,
+            bounds,
+            clip,
+            content.intersection(clip),
+            parent_background,
+        );
         self.path.pop();
     }
 
@@ -615,7 +659,8 @@ impl<'view> Painter<'_, 'view> {
         self.path.push(node);
         let parent_background = self.background;
         let surface = self.begin_surface(node, position.clip);
-        self.paint_leaf(node, position.bounds, position.clip);
+        let content = self.frame.content_geometry_for(*position);
+        self.paint_leaf(node, content.bounds, content.clip);
         let previous = self.animated_style;
         if let Kind::Animated { id, property, .. } = &node.kind {
             self.animated_style =
@@ -628,10 +673,16 @@ impl<'view> Painter<'_, 'view> {
             let (_, _, colors) =
                 self.styles
                     .resolve_scrollbars(&self.path, self.details.selectors, *scrollbars);
-            self.paint_scrollbars(node.key, layout, &colors, position.clip);
+            self.paint_scrollbars(node.key, layout, &colors, content.clip);
         }
         self.animated_style = previous;
-        self.end_surface(surface, position.bounds, position.clip, parent_background);
+        self.end_surface(
+            surface,
+            position.bounds,
+            position.clip,
+            content.clip,
+            parent_background,
+        );
         self.path.pop();
     }
 
@@ -667,12 +718,14 @@ impl<'view> Painter<'_, 'view> {
         surface: SurfaceStyle<'_>,
         bounds: Rect,
         clip: Rect,
+        content_clip: Rect,
         parent: BackgroundScope,
     ) {
         if let Some(hatch) = surface.hatch {
-            self.frame.paint_hatch(clip, hatch);
+            self.frame.paint_hatch(content_clip, hatch);
         }
-        self.frame.paint_outline(bounds, clip, surface.outline);
+        self.frame.paint_edges(bounds, clip, surface.outline);
+        self.frame.paint_edges(bounds, clip, surface.border);
         if surface.paints_tint() {
             self.frame
                 .transform_surface(clip, false, |style| surface.tint(style));
@@ -705,6 +758,18 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
+    fn desired_rows(&mut self, node: &'view Node, width: u16) -> u16 {
+        self.path.push(node);
+        let insets = self
+            .styles
+            .border_insets(&self.path, self.details.selectors);
+        let rows = node.desired_rows(insets.content_width(width), |child, width| {
+            self.desired_rows(child, width)
+        });
+        self.path.pop();
+        rows.saturating_add(insets.border_rows())
+    }
+
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect) {
         match &node.kind {
             Kind::Row(children) if !children.is_empty() => {
@@ -723,8 +788,8 @@ impl<'view> Painter<'_, 'view> {
                     if y == bounds.bottom() {
                         break;
                     }
-                    let height = child
-                        .desired_rows(bounds.width)
+                    let height = self
+                        .desired_rows(child, bounds.width)
                         .min((bounds.bottom() - y) as u16);
                     self.paint(
                         child,

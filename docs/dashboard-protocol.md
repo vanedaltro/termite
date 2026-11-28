@@ -65,6 +65,10 @@ Use `hatch: cross cyan 25%` to texture blank cells. Presets are `cross`, `horizo
 
 `outline: round cyan` draws over the widget's edges without taking layout space. Set individual edges with `outline-top`, `outline-right`, `outline-bottom`, and `outline-left`. The shorthand and longhands follow the ordinary cascade. `none`, `hidden`, and `initial` clear an edge. `blank` covers it with spaces. A color by itself uses a solid line. A line style by itself uses green. Where enabled edges meet, the horizontal edge supplies the corner glyph and color. Hatches are painted before outlines, and the widget's final tint applies to both.
 
+`border: round cyan` and its four per-edge forms use the same syntax. Each enabled border edge reserves one cell on that side, including a `blank` border. A border takes precedence over an outline on the same edge. Widgets lay out their content, children, and scrollbars inside the remaining area. A border cell targets the owning widget, while its text links and widget-specific pointer controls use the inner area. When borders consume the available space, the content area can have zero columns or rows.
+
+The `inspect` and `draw` operations report outer `bounds` and `clip`, with `content_bounds` and `content_clip` for bordered entries. Rust callers can also use `Frame::content_geometry`.
+
 A translucent foreground blends with the resulting background. For partial blends against an unknown terminal default, Termite uses black as the RGB fallback. Use `color: auto` to select black or white against the known background, falling back to the widget's default foreground when the background is unknown. Output quantizes after composition, and monochrome uses terminal defaults.
 
 ## Reactive state

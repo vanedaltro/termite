@@ -215,11 +215,11 @@ impl Session {
                 pointer: PointerKind::Down(PointerButton::Left),
                 ..
             } => {
-                let entry = self
-                    .refresh_frame()?
-                    .geometry()
-                    .iter()
-                    .find(|entry| entry.key == key);
+                let frame = self.refresh_frame()?;
+                if frame.pointer_hits_border(key, *column, *row) {
+                    return Ok(false);
+                }
+                let entry = frame.content_geometry(key);
                 let Some(bounds) = entry
                     .map(|entry| entry.bounds)
                     .filter(|bounds| bounds.y == i32::from(*row))

@@ -93,3 +93,44 @@ pub(crate) struct EdgeGlyphs {
     pub(crate) bottom: &'static str,
     pub(crate) bottom_right: &'static str,
 }
+
+/// Space consumed by the top, right, bottom and left edges of a widget.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct EdgeInsets {
+    top: u16,
+    right: u16,
+    bottom: u16,
+    left: u16,
+}
+
+impl EdgeInsets {
+    pub(crate) fn from_edges([top, right, bottom, left]: [bool; 4]) -> Self {
+        Self {
+            top: top.into(),
+            right: right.into(),
+            bottom: bottom.into(),
+            left: left.into(),
+        }
+    }
+
+    pub(crate) fn content_width(self, width: u16) -> u16 {
+        width.saturating_sub(self.left + self.right)
+    }
+
+    pub(crate) fn border_rows(self) -> u16 {
+        self.top + self.bottom
+    }
+
+    pub(crate) fn content_bounds(self, outer: crate::Rect) -> crate::Rect {
+        crate::Rect::new(
+            outer
+                .x
+                .saturating_add(i32::from(self.left.min(outer.width))),
+            outer
+                .y
+                .saturating_add(i32::from(self.top.min(outer.height))),
+            self.content_width(outer.width),
+            outer.height.saturating_sub(self.border_rows()),
+        )
+    }
+}

@@ -88,3 +88,11 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - THEN the hatch textures visible blank cells and leaves text and wide glyphs visible
 - AND the outline uses the winning edge declarations and covers content only along the visible widget edges
 - AND neither decoration changes the widget's allocated geometry
+
+#### Scenario: Border edges reserve content geometry
+- GIVEN a widget has a shorthand border with per-edge overrides and a competing outline
+- WHEN it is arranged, or a state change changes its border
+- THEN its enabled border edges reserve cells and win over outlines on those edges
+- AND descendants, widget input and scrollbars use the remaining content area
+- AND the widget retains its outer bounds for border hit testing
+- AND a small viewport can reduce the content area to zero cells

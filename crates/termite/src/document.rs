@@ -1667,7 +1667,7 @@ impl Request {
                     .geometry()
                     .iter()
                     .filter(|entry| includes(entry.key))
-                    .map(geometry)
+                    .map(|entry| geometry(&frame, entry))
                     .collect();
                 json!({
                     "components": components, "geometry": positions, "focus": session.focused_key(),
@@ -1747,7 +1747,7 @@ impl Request {
                 for byte in bytes {
                     write!(&mut snapshot, "{byte:02x}").expect("string formatting");
                 }
-                let positions: Vec<_> = frame.geometry().iter().map(geometry).collect();
+                let positions: Vec<_> = frame.geometry().iter().map(|entry| geometry(&frame, entry)).collect();
                 let components: Vec<_> = session
                     .components()
                     .iter()
@@ -1801,7 +1801,7 @@ fn component(node: MountedComponent) -> Value {
             "kind": node.kind.as_str(), "parent": node.parent })
 }
 
-fn geometry(entry: &Geometry) -> Value {
+fn geometry(frame: &crate::Frame, entry: &Geometry) -> Value {
     fn rect(rect: Rect) -> [i64; 4] {
         [
             rect.x.into(),
@@ -1810,7 +1810,14 @@ fn geometry(entry: &Geometry) -> Value {
             rect.height.into(),
         ]
     }
-    json!({ "key": entry.key, "bounds": rect(entry.bounds), "clip": rect(entry.clip) })
+    let mut value =
+        json!({ "key": entry.key, "bounds": rect(entry.bounds), "clip": rect(entry.clip) });
+    let content = frame.content_geometry_for(*entry);
+    if content.bounds != entry.bounds {
+        value["content_bounds"] = json!(rect(content.bounds));
+        value["content_clip"] = json!(rect(content.clip));
+    }
+    value
 }
 
 fn routed_input(routed: RoutedInput) -> Value {

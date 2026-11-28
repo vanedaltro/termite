@@ -210,6 +210,16 @@ impl ScrollLayout {
     ) -> Self {
         use ScrollbarVisibility::{Always, Auto, Hidden};
 
+        if bounds.empty() {
+            return Self {
+                viewport: bounds,
+                state: ScrollState::new(bounds, size, x, y),
+                horizontal: None,
+                vertical: None,
+                corner: None,
+            };
+        }
+
         // Keep a content cell available even when a viewport is narrower than its scrollbar.
         let columns = bars.vertical.thickness.min(bounds.width.saturating_sub(1));
         let rows = bars
