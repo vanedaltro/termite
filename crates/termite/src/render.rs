@@ -6,12 +6,12 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     Cell, Color, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle, TextTarget,
     Theme,
-    decoration::EdgeInsets,
+    decoration::{EdgeInsets, KeylineGrid},
     layout::{Tracks, take_dock},
     motion::Timeline,
     stylesheet::{
-        CaptionStyle, Hatch, LineEdge, PaintStyle, ScrollbarPaint, SelectorContext, Styles,
-        SurfaceStyle,
+        CaptionStyle, Hatch, Keyline, LineEdge, PaintStyle, ScrollbarPaint, SelectorContext,
+        Styles, SurfaceStyle,
     },
     view::Kind,
 };
@@ -21,7 +21,7 @@ pub struct Frame {
     size: Size,
     cells: Arc<Vec<Cell>>,
     geometry: Arc<Vec<Geometry>>,
-    clipped_bounds: Arc<HashMap<Key, Rect>>,
+    bounds_by_key: Arc<HashMap<Key, Rect>>,
     content_bounds: Arc<HashMap<Key, Rect>>,
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
@@ -111,12 +111,7 @@ impl Frame {
     }
 
     pub(crate) fn arranged_bounds(&self, key: Key) -> Option<Rect> {
-        self.clipped_bounds.get(&key).copied().or_else(|| {
-            self.geometry
-                .iter()
-                .find(|node| node.key == key)
-                .map(|node| node.bounds)
-        })
+        self.bounds_by_key.get(&key).copied()
     }
 
     pub(crate) fn scroll_regions(&self) -> &[(Key, crate::scroll::ScrollLayout)] {
@@ -578,7 +573,7 @@ pub(crate) fn draw_at(
         size,
         cells: Arc::new(vec![background_cell(theme, styles); count]),
         geometry: Arc::default(),
-        clipped_bounds: Arc::default(),
+        bounds_by_key: Arc::default(),
         content_bounds: Arc::default(),
         scroll_regions: Arc::default(),
         text_targets: Arc::default(),
@@ -623,7 +618,7 @@ pub(crate) fn repaint(
         size: previous.size,
         cells: Arc::new(vec![background_cell(theme, styles); previous.cells.len()]),
         geometry: Arc::clone(&previous.geometry),
-        clipped_bounds: Arc::clone(&previous.clipped_bounds),
+        bounds_by_key: Arc::clone(&previous.bounds_by_key),
         content_bounds: Arc::clone(&previous.content_bounds),
         scroll_regions: Arc::clone(&previous.scroll_regions),
         text_targets: Arc::default(),
@@ -675,9 +670,8 @@ impl<'view> Painter<'_, 'view> {
             return;
         }
         let clip = bounds.intersection(parent_clip);
-        if clip.empty() {
-            Arc::make_mut(&mut self.frame.clipped_bounds).insert(node.key, bounds);
-        } else {
+        Arc::make_mut(&mut self.frame.bounds_by_key).insert(node.key, bounds);
+        if !clip.empty() {
             Arc::make_mut(&mut self.frame.geometry).push(Geometry {
                 key: node.key,
                 bounds,
@@ -777,6 +771,9 @@ impl<'view> Painter<'_, 'view> {
         content_clip: Rect,
         parent: BackgroundScope,
     ) {
+        if let Some(keyline) = surface.keyline {
+            self.paint_keyline(node, content_clip, keyline);
+        }
         if let Some(hatch) = surface.hatch {
             self.frame.paint_hatch(content_clip, hatch);
         }
@@ -818,6 +815,32 @@ impl<'view> Painter<'_, 'view> {
                 .transform_surface(clip, false, |style| surface.tint(style));
         }
         self.background = parent;
+    }
+
+    fn paint_keyline(&mut self, node: &Node, content_clip: Rect, keyline: Keyline) {
+        let clip = self
+            .frame
+            .scroll_layout(node.key)
+            .map_or(content_clip, |scroll| {
+                content_clip.intersection(scroll.viewport)
+            });
+        if clip.empty() {
+            return;
+        }
+        let mut lines = None;
+        node.visit_displayed_children(|child| {
+            if let Some(bounds) = self.frame.arranged_bounds(child.key) {
+                lines
+                    .get_or_insert_with(|| KeylineGrid::new(clip))
+                    .add_child(bounds);
+            }
+        });
+        if let Some(lines) = lines {
+            let style = keyline.color.foreground();
+            lines.paint(keyline.weight, |x, y, glyph| {
+                self.frame.write_text(x, y, clip, glyph, style);
+            });
+        }
     }
 
     fn widget_style(&self, node: &Node) -> Style {

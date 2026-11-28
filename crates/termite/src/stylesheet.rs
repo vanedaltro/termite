@@ -12,7 +12,7 @@ use crate::{
     Color, ComponentKind, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
     TextAlign, TextStyle, ThemeAppearance,
     component::Components,
-    decoration::{EdgeInsets, LineKind},
+    decoration::{EdgeInsets, KeylineWeight, LineKind},
 };
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -199,6 +199,7 @@ enum Property {
     BackgroundTint,
     Tint,
     Hatch,
+    Keyline,
     OutlineTop,
     OutlineRight,
     OutlineBottom,
@@ -395,6 +396,7 @@ pub(crate) struct SurfaceStyle<'a> {
     background_tint: Option<PaintColor>,
     tint: Option<PaintColor>,
     pub(crate) hatch: Option<Hatch<'a>>,
+    pub(crate) keyline: Option<Keyline>,
     pub(crate) outline: [Option<LineEdge>; 4],
     pub(crate) border: [Option<LineEdge>; 4],
     pub(crate) border_title: CaptionStyle,
@@ -404,6 +406,12 @@ pub(crate) struct SurfaceStyle<'a> {
 #[derive(Clone, Copy)]
 pub(crate) struct Hatch<'a> {
     pub(crate) glyph: &'a str,
+    pub(crate) color: PaintColor,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Keyline {
+    pub(crate) weight: KeylineWeight,
     pub(crate) color: PaintColor,
 }
 
@@ -492,6 +500,7 @@ enum Value {
     Visible(bool),
     Stable(bool),
     Hatch(String, Box<Value>),
+    Keyline(KeylineWeight, Box<Value>),
     LineEdge(LineKind, Box<Value>),
     Initial,
 }
@@ -500,7 +509,9 @@ impl Value {
     fn token(&self) -> Option<&str> {
         match self {
             Self::Token(name, _) => Some(name),
-            Self::Hatch(_, color) | Self::LineEdge(_, color) => color.token(),
+            Self::Hatch(_, color) | Self::LineEdge(_, color) | Self::Keyline(_, color) => {
+                color.token()
+            }
             _ => None,
         }
     }
@@ -564,6 +575,7 @@ impl Styles {
                             | Property::BackgroundTint
                             | Property::Tint
                             | Property::Hatch
+                            | Property::Keyline
                             | Property::OutlineTop
                             | Property::OutlineRight
                             | Property::OutlineBottom
@@ -690,6 +702,16 @@ impl Styles {
             }
             _ => None,
         };
+        let keyline = match winners[Property::Keyline as usize].map(|(_, value)| value) {
+            Some(Value::Keyline(weight, value)) => {
+                let color = self.color(value, Color::Default.into());
+                (color.opacity > 0).then_some(Keyline {
+                    weight: *weight,
+                    color,
+                })
+            }
+            _ => None,
+        };
         let border = self.line_edges(&winners, Property::BORDER);
         let mut outline = self.line_edges(&winners, Property::OUTLINE);
         for (outline, border) in outline.iter_mut().zip(border) {
@@ -714,6 +736,7 @@ impl Styles {
             background_tint,
             tint: color(Property::Tint).filter(|color| color.opacity > 0),
             hatch,
+            keyline,
             outline,
             border,
             border_title: caption(
@@ -1395,6 +1418,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "background-tint" => Property::BackgroundTint,
         "tint" => Property::Tint,
         "hatch" => Property::Hatch,
+        "keyline" => Property::Keyline,
         "outline-top" => Property::OutlineTop,
         "outline-right" => Property::OutlineRight,
         "outline-bottom" => Property::OutlineBottom,
@@ -1431,6 +1455,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         match property {
             Property::Bold => Value::Bold(keyword(value, "true", "false")?),
             Property::Hatch => parse_hatch(value)?,
+            Property::Keyline => parse_keyline(value)?,
             Property::BorderTitleAlign | Property::BorderSubtitleAlign => {
                 Value::Align(match value {
                     "left" => TextAlign::Start,
@@ -1533,6 +1558,29 @@ fn parse_hatch(value: &str) -> Option<Value> {
         glyph,
         Box::new(parse_color(color.trim(), false)?),
     ))
+}
+
+fn parse_keyline(value: &str) -> Option<Value> {
+    let (head, rest) = value.split_once(char::is_whitespace).unwrap_or((value, ""));
+    let rest = rest.trim();
+    let weight = match head {
+        "none" if rest.is_empty() => return Some(Value::Initial),
+        "thin" => Some(KeylineWeight::Thin),
+        "heavy" => Some(KeylineWeight::Heavy),
+        "double" => Some(KeylineWeight::Double),
+        _ => None,
+    };
+    let (weight, color) = if let Some(weight) = weight {
+        let color = if rest.is_empty() {
+            Value::Color(Color::Rgb(0, 255, 0).into())
+        } else {
+            parse_color(rest, false)?
+        };
+        (weight, color)
+    } else {
+        (KeylineWeight::Thin, parse_color(value, false)?)
+    };
+    Some(Value::Keyline(weight, Box::new(color)))
 }
 
 fn keyword(value: &str, yes: &str, no: &str) -> Option<bool> {

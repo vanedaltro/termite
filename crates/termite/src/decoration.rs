@@ -134,3 +134,132 @@ impl EdgeInsets {
         )
     }
 }
+
+#[derive(Clone, Copy)]
+pub(crate) enum KeylineWeight {
+    Thin,
+    Heavy,
+    Double,
+}
+
+impl KeylineWeight {
+    pub(crate) fn glyph(self, connections: u8) -> &'static str {
+        let glyphs = match self {
+            Self::Thin => [
+                " ", "╵", "╶", "└", "╷", "│", "┌", "├", "╴", "┘", "─", "┴", "┐", "┤", "┬", "┼",
+            ],
+            Self::Heavy => [
+                " ", "╹", "╺", "┗", "╻", "┃", "┏", "┣", "╸", "┛", "━", "┻", "┓", "┫", "┳", "╋",
+            ],
+            Self::Double => [
+                " ", "║", "═", "╚", "║", "║", "╔", "╠", "═", "╝", "═", "╩", "╗", "╣", "╦", "╬",
+            ],
+        };
+        glyphs[usize::from(connections)]
+    }
+}
+
+/// Joins the single-cell outlines outside the displayed children of one container.
+/// A rectangle difference grid keeps overlapping child areas out of the linework.
+pub(crate) struct KeylineGrid {
+    clip: crate::Rect,
+    connections: Vec<u8>,
+    coverage: Vec<i32>,
+}
+
+impl KeylineGrid {
+    const NORTH: u8 = 1;
+    const EAST: u8 = 2;
+    const SOUTH: u8 = 4;
+    const WEST: u8 = 8;
+
+    pub(crate) fn new(clip: crate::Rect) -> Self {
+        let width = usize::from(clip.width);
+        let height = usize::from(clip.height);
+        Self {
+            clip,
+            connections: vec![0; width * height],
+            coverage: vec![0; (width + 1) * (height + 1)],
+        }
+    }
+
+    pub(crate) fn add_child(&mut self, child: crate::Rect) {
+        if child.empty() {
+            return;
+        }
+        let covered = child.intersection(self.clip);
+        if !covered.empty() {
+            let col = |x| (x - self.clip.x) as usize;
+            let row = |y| (y - self.clip.y) as usize * (usize::from(self.clip.width) + 1);
+            let (left, right) = (col(covered.x), col(covered.right()));
+            let (top, bottom) = (row(covered.y), row(covered.bottom()));
+            self.coverage[top + left] += 1;
+            self.coverage[top + right] -= 1;
+            self.coverage[bottom + left] -= 1;
+            self.coverage[bottom + right] += 1;
+        }
+
+        let (left, right) = (child.x.saturating_sub(1), child.right());
+        let (top, bottom) = (child.y.saturating_sub(1), child.bottom());
+        self.horizontal(left, right, top, Self::SOUTH);
+        self.horizontal(left, right, bottom, Self::NORTH);
+        self.vertical(left, top, bottom);
+        self.vertical(right, top, bottom);
+    }
+
+    fn horizontal(&mut self, left: i32, right: i32, y: i32, corner: u8) {
+        if y < self.clip.y || y >= self.clip.bottom() {
+            return;
+        }
+        for x in left.max(self.clip.x)..right.saturating_add(1).min(self.clip.right()) {
+            let directions = match x {
+                x if x == left => Self::EAST | corner,
+                x if x == right => Self::WEST | corner,
+                _ => Self::EAST | Self::WEST,
+            };
+            self.join(x, y, directions);
+        }
+    }
+
+    fn vertical(&mut self, x: i32, top: i32, bottom: i32) {
+        if x < self.clip.x || x >= self.clip.right() {
+            return;
+        }
+        for y in top.saturating_add(1).max(self.clip.y)..bottom.min(self.clip.bottom()) {
+            self.join(x, y, Self::NORTH | Self::SOUTH);
+        }
+    }
+
+    fn join(&mut self, x: i32, y: i32, directions: u8) {
+        let column = (x - self.clip.x) as usize;
+        let row = (y - self.clip.y) as usize;
+        self.connections[row * usize::from(self.clip.width) + column] |= directions;
+    }
+
+    pub(crate) fn paint(
+        mut self,
+        weight: KeylineWeight,
+        mut paint: impl FnMut(i32, i32, &'static str),
+    ) {
+        let width = usize::from(self.clip.width);
+        let stride = width + 1;
+        for (row, line) in self.connections.chunks_exact(width).enumerate() {
+            let mut horizontal = 0;
+            for (column, &directions) in line.iter().enumerate() {
+                let index = row * stride + column;
+                horizontal += self.coverage[index];
+                let above = index
+                    .checked_sub(stride)
+                    .map_or(0, |index| self.coverage[index]);
+                self.coverage[index] = horizontal + above;
+                if directions != 0 && self.coverage[index] == 0 {
+                    paint(
+                        self.clip.x + column as i32,
+                        self.clip.y + row as i32,
+                        weight.glyph(directions),
+                    );
+                }
+            }
+        }
+    }
+}

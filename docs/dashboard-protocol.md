@@ -73,6 +73,8 @@ ABI 1.16 advertises `TERMITE_CAP_BORDER_CAPTIONS`. A node can specify `border_ti
 
 Set `border-title-align` or `border-subtitle-align` to `left`, `center`, or `right`. Titles default to left alignment, subtitles to right. The `-color`, `-background`, and `-style` properties set each caption's defaults, including alpha colors, automatic foreground contrast, and `bold` or `none`. Span styles override those defaults. Captions use the first content line, truncate with an ellipsis when space permits, and leave room for corners and adjacent spaces on enabled sides. The border glyphs remain when the caption cannot fit. Captions are decorative and carry no text targets.
 
+Set `keyline: thin cyan` on a container to draw lines one cell outside its displayed children's bounds. The lines join in existing gaps and clip to the container's content area, including its scroll viewport when applicable. Use grid gaps to make room for lines between adjacent children. Where another child occupies a cell, that child covers the keyline. Supported weights are `thin`, `heavy`, and `double`. Use `none` or `initial` to clear a keyline. Keylines use the container's geometry for hit testing and reserve no layout space.
+
 A translucent foreground blends with the resulting background. For partial blends against an unknown terminal default, Termite uses black as the RGB fallback. Use `color: auto` to select black or white against the known background, falling back to the widget's default foreground when the background is unknown. Output quantizes after composition, and monochrome uses terminal defaults.
 
 ## Reactive state

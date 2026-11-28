@@ -103,3 +103,9 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - THEN captions preserve border corners and truncate on grapheme boundaries
 - AND alignment, colors and supported text attributes resolve from the stylesheet and caption spans
 - AND an update preserves the widget identity and allocated geometry
+
+#### Scenario: Keylines join in the space around children
+- GIVEN a container has a keyline and multiple children separated by gutters
+- WHEN the children move, overlap, or scroll within the viewport
+- THEN the keyline connects visible edges in free cells outside the children's bounds
+- AND the container's clip limits the keyline without shifting layout or widget hit targets
