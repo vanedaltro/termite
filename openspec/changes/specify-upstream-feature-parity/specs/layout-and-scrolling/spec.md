@@ -16,6 +16,12 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - AND negative spacing is clipped to the containing region and overlapping widgets follow paint order
 - AND a scroll viewport uses the content area remaining after padding and borders
 
+#### Scenario: Sized grid children distinguish their content and border boxes
+- GIVEN a stylesheet grid contains padded children with borders, explicit or intrinsic sizes, and size limits
+- WHEN the container aligns its tracks and the children align their content
+- THEN the size limits apply to the declared box and the widget paints within the resulting content area
+- AND inline action targets follow their rendered cells when alignment changes
+
 ### Requirement: Grid and docking
 Grid SHALL support explicit rows and columns, track sizing, gutters and cell spans. Docked and split panes SHALL reserve edges before laying out remaining flow content.
 

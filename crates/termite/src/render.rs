@@ -16,8 +16,9 @@ use crate::{
     markdown::MarkdownViewport,
     motion::Timeline,
     stylesheet::{
-        CaptionStyle, FlowEdge, GridStyle, GridTrack, Hatch, Keyline, LineEdge, PaintColor,
-        PaintStyle, ScrollbarPaint, SelectorContext, Shadow, Styles, SurfaceStyle,
+        AxisAlignment, BoxAxis, CaptionStyle, FlowEdge, GridStyle, GridTrack, Hatch, Keyline,
+        LineEdge, PaintColor, PaintStyle, ScrollbarPaint, SelectorContext, Shadow, Styles,
+        SurfaceStyle,
     },
     view::Kind,
     widget::WrappedEditor,
@@ -1443,19 +1444,14 @@ impl<'view> Painter<'_, 'view> {
 
     fn edge_size(&mut self, node: &'view Node, edge: Edge, parent: Rect) -> (Size, EdgeInsets) {
         let margin = self.node_margin(node);
-        self.path.push(node);
-        let [width, height] =
-            self.styles
-                .box_dimensions(&self.path, self.details.selectors, parent, self.frame.size);
-        self.path.pop();
-        let available = margin.content_width(parent.width);
-        let width = width.unwrap_or_else(|| match edge {
-            Edge::Top | Edge::Bottom => available,
-            Edge::Left | Edge::Right => self.intrinsic_box_columns(node),
+        let available = margin.content_bounds(parent);
+        let [width, height] = self.box_axes(node, available);
+        let horizontal = matches!(edge, Edge::Top | Edge::Bottom);
+        let width = width.resolve(horizontal.then_some(available.width), || {
+            self.intrinsic_box_columns(node)
         });
-        let height = height.unwrap_or_else(|| match edge {
-            Edge::Top | Edge::Bottom => self.desired_box_rows(node, width),
-            Edge::Left | Edge::Right => extent(i32::from(parent.height) - margin.vertical()),
+        let height = height.resolve((!horizontal).then_some(available.height), || {
+            self.desired_box_rows(node, width)
         });
         (
             Size::new(
@@ -1464,6 +1460,15 @@ impl<'view> Painter<'_, 'view> {
             ),
             margin,
         )
+    }
+
+    fn box_axes(&mut self, node: &'view Node, bounds: Rect) -> [BoxAxis; 2] {
+        self.path.push(node);
+        let axes =
+            self.styles
+                .box_dimensions(&self.path, self.details.selectors, bounds, self.frame.size);
+        self.path.pop();
+        axes
     }
 
     fn absolute_flow_box(&mut self, node: &'view Node, parent: Rect) -> Rect {
@@ -1599,9 +1604,18 @@ impl<'view> Painter<'_, 'view> {
             Kind::RichText(text) => self
                 .text_flow(text.align, text.overflow)
                 .map(|flow| text.desired_rows_with_flow(width, flow)),
-            Kind::Label(text) | Kind::Button { text, .. } => self
-                .text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip)
-                .map(|flow| crate::RichText::plain(text).desired_rows_with_flow(width, flow)),
+            Kind::Label(text) | Kind::Button { text, .. } => {
+                let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
+                if flow.is_some() || self.content_alignment() != [AxisAlignment::Start; 2] {
+                    let text = crate::RichText {
+                        overflow: crate::TextOverflow::Clip,
+                        ..crate::RichText::plain(text)
+                    };
+                    Some(text.total_rows(width, flow))
+                } else {
+                    None
+                }
+            }
             _ => None,
         };
         styled_rows.unwrap_or_else(|| {
@@ -2075,7 +2089,10 @@ impl<'view> Painter<'_, 'view> {
             let track = grid.column_track(slot.column);
             if slot.columns == 1 && needs_grid_measurement(track, available) {
                 let minimum = &mut minima[usize::from(slot.column)];
-                *minimum = (*minimum).max(self.intrinsic_columns(child));
+                let margin = self.node_margin(child);
+                let [width, _] = self.box_axes(child, margin.content_bounds(bounds));
+                let width = width.constrain(self.intrinsic_box_columns(child));
+                *minimum = (*minimum).max(extent(i32::from(width) + margin.left + margin.right));
             }
         }
         let lengths: Vec<_> = (0..grid.style.columns)
@@ -2108,7 +2125,14 @@ impl<'view> Painter<'_, 'view> {
             {
                 let (_, width) = columns.span(slot.column, slot.columns);
                 let minimum = &mut minima[usize::from(slot.row)];
-                *minimum = (*minimum).max(self.desired_rows(child, width));
+                let margin = self.node_margin(child);
+                let available = margin.content_bounds(Rect { width, ..bounds });
+                let [width, height] = self.box_axes(child, available);
+                let width = width
+                    .resolve(Some(available.width), || self.intrinsic_box_columns(child))
+                    .min(available.width);
+                let height = height.constrain(self.desired_box_rows(child, width));
+                *minimum = (*minimum).max(extent(i32::from(height) + margin.vertical()));
             }
         }
         let lengths: Vec<_> = (0..grid.rows)
@@ -2130,10 +2154,15 @@ impl<'view> Painter<'_, 'view> {
         &mut self,
         grid: StylesheetGrid<'view>,
         (columns, rows): (&Tracks, &Tracks),
-        bounds: Rect,
+        mut bounds: Rect,
         clip: Rect,
         absolute_bounds: Rect,
     ) {
+        let [horizontal, vertical] =
+            self.styles
+                .alignment(&self.path, self.details.selectors, false);
+        bounds.x += i32::from(horizontal.offset(bounds.width, columns.extent()));
+        bounds.y += i32::from(vertical.offset(bounds.height, rows.extent()));
         let mut ordered = Vec::new();
         let mut slots = grid.slots.into_iter().peekable();
         for child in grid.children {
@@ -2143,16 +2172,15 @@ impl<'view> Painter<'_, 'view> {
                 let (y, height) = rows.span(slot.row, slot.rows.min(grid.rows - slot.row));
                 let cell = Rect::new(bounds.x + x, bounds.y + y, width, height);
                 let mut content = self.node_margin(child).content_bounds(cell);
-                self.path.push(child);
-                let [width, height] = self.styles.box_dimensions(
-                    &self.path,
-                    self.details.selectors,
-                    cell,
-                    self.frame.size,
-                );
-                self.path.pop();
-                content.width = width.map_or(content.width, |value| value.min(content.width));
-                content.height = height.map_or(content.height, |value| value.min(content.height));
+                let [width, height] = self.box_axes(child, content);
+                content.width = width
+                    .resolve(Some(content.width), || self.intrinsic_box_columns(child))
+                    .min(content.width);
+                content.height = height
+                    .resolve(Some(content.height), || {
+                        self.desired_box_rows(child, content.width)
+                    })
+                    .min(content.height);
                 content
             } else if self.node_displayed(child) && self.node_absolute(child) {
                 self.absolute_flow_box(child, absolute_bounds)
@@ -2235,6 +2263,47 @@ impl<'view> Painter<'_, 'view> {
     ) -> Option<crate::TextFlow> {
         self.styles
             .text_flow(&self.path, self.details.selectors, align, overflow)
+    }
+
+    fn content_alignment(&self) -> [AxisAlignment; 2] {
+        self.styles
+            .alignment(&self.path, self.details.selectors, true)
+    }
+
+    fn paint_static_text(
+        &mut self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        text: &crate::RichText,
+        flow: Option<crate::TextFlow>,
+        style: Style,
+    ) {
+        let mut glyphs = match flow {
+            Some(flow) => text.layout_with_flow(bounds.width, bounds.height, flow),
+            None => text.layout(bounds.width, bounds.height),
+        };
+        let [horizontal, vertical] = self.content_alignment();
+        if [horizontal, vertical] != [AxisAlignment::Start; 2] {
+            let width = glyphs
+                .iter()
+                .map(|glyph| glyph.column + glyph.width)
+                .max()
+                .unwrap_or(0);
+            let height = if vertical == AxisAlignment::Start {
+                0
+            } else {
+                text.total_rows(bounds.width, flow)
+                    .saturating_sub(text.scroll_y)
+            };
+            let column = horizontal.offset(bounds.width, width);
+            let row = vertical.offset(bounds.height, height);
+            for glyph in &mut glyphs {
+                glyph.column += column;
+                glyph.row += row;
+            }
+        }
+        self.paint_glyphs(key, bounds, clip, style, glyphs);
     }
 
     fn paint_glyphs(
@@ -2374,17 +2443,8 @@ impl<'view> Painter<'_, 'view> {
                 }
             }
             Kind::RichText(text) => {
-                if let Some(flow) = self.text_flow(text.align, text.overflow) {
-                    self.paint_glyphs(
-                        node.key,
-                        bounds,
-                        clip,
-                        self.theme.text,
-                        text.layout_with_flow(bounds.width, bounds.height, flow),
-                    );
-                } else {
-                    self.paint_rich(node.key, bounds, clip, text);
-                }
+                let flow = self.text_flow(text.align, text.overflow);
+                self.paint_static_text(node.key, bounds, clip, text, flow, self.theme.text);
             }
             Kind::Widget(crate::Widget::Markdown(view)) => {
                 let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Wrap);
@@ -2434,17 +2494,13 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Label(text) | Kind::Button { text, .. } => {
                 let base = self.widget_style(node);
-                if let Some(flow) =
-                    self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip)
-                {
-                    let text = crate::RichText::plain(text);
-                    self.paint_glyphs(
-                        node.key,
-                        bounds,
-                        clip,
-                        base,
-                        text.layout_with_flow(bounds.width, bounds.height, flow),
-                    );
+                let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
+                if flow.is_some() || self.content_alignment() != [AxisAlignment::Start; 2] {
+                    let text = crate::RichText {
+                        overflow: crate::TextOverflow::Clip,
+                        ..crate::RichText::plain(text)
+                    };
+                    self.paint_static_text(node.key, bounds, clip, &text, flow, base);
                 } else {
                     self.frame.write_text(
                         bounds.x,

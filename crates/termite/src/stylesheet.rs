@@ -74,6 +74,7 @@ pub(crate) struct Styles {
     pub(crate) uses_position: bool,
     pub(crate) uses_flow_edges: bool,
     uses_grid_layout: bool,
+    uses_alignment: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
@@ -261,6 +262,15 @@ enum Property {
     Split,
     Width,
     Height,
+    MinWidth,
+    MinHeight,
+    MaxWidth,
+    MaxHeight,
+    BoxSizing,
+    AlignX,
+    AlignY,
+    ContentAlignX,
+    ContentAlignY,
     Layout,
     GridColumnCount,
     GridRowCount,
@@ -372,6 +382,13 @@ impl Property {
                     | Self::Split
                     | Self::Width
                     | Self::Height
+                    | Self::MinWidth
+                    | Self::MinHeight
+                    | Self::MaxWidth
+                    | Self::MaxHeight
+                    | Self::BoxSizing
+                    | Self::AlignX
+                    | Self::AlignY
                     | Self::Layout
                     | Self::GridColumnCount
                     | Self::GridRowCount
@@ -763,6 +780,9 @@ enum Value {
     Cells(u16),
     Spacing(i16),
     Offset(OffsetAmount),
+    AutoSize,
+    ContentBox(bool),
+    Alignment(AxisAlignment),
     Visible(bool),
     Stable(bool),
     Hatch(String, Box<Value>),
@@ -865,6 +885,53 @@ pub(crate) struct GridStyle<'a> {
     pub(crate) row_gap: u16,
     pub(crate) column_tracks: &'a [GridTrack],
     pub(crate) row_tracks: &'a [GridTrack],
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AxisAlignment {
+    #[default]
+    Start,
+    Center,
+    End,
+}
+
+impl AxisAlignment {
+    pub(crate) fn offset(self, available: u16, occupied: u16) -> u16 {
+        let free = available.saturating_sub(occupied);
+        match self {
+            Self::Start => 0,
+            Self::Center => free / 2,
+            Self::End => free,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum BoxLength {
+    Default,
+    Auto,
+    Cells(u16),
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct BoxAxis {
+    length: BoxLength,
+    min: u16,
+    max: u16,
+}
+
+impl BoxAxis {
+    pub(crate) fn constrain(self, size: u16) -> u16 {
+        size.max(self.min).min(self.max)
+    }
+
+    pub(crate) fn resolve(self, default: Option<u16>, intrinsic: impl FnOnce() -> u16) -> u16 {
+        self.constrain(match self.length {
+            BoxLength::Default => default.unwrap_or_else(intrinsic),
+            BoxLength::Auto => intrinsic(),
+            BoxLength::Cells(size) => size,
+        })
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -984,6 +1051,18 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property == Property::Layout);
+        self.uses_alignment = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| {
+                matches!(
+                    declaration.property,
+                    Property::AlignX
+                        | Property::AlignY
+                        | Property::ContentAlignX
+                        | Property::ContentAlignY
+                )
+            });
         self.uses_shadows = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1190,15 +1269,73 @@ impl Styles {
         context: SelectorContext<'_>,
         parent: crate::Rect,
         viewport: crate::Size,
-    ) -> [Option<u16>; 2] {
+    ) -> [BoxAxis; 2] {
         let values = self.winners(path, context);
+        let insets = Self::resolved_content_insets(&values);
+        let content_box = matches!(
+            values[Property::BoxSizing as usize],
+            Some((_, Value::ContentBox(true)))
+        );
         [
-            (Property::Width, parent.width),
-            (Property::Height, parent.height),
+            (
+                Property::Width,
+                Property::MinWidth,
+                Property::MaxWidth,
+                parent.width,
+                insets.left + insets.right,
+            ),
+            (
+                Property::Height,
+                Property::MinHeight,
+                Property::MaxHeight,
+                parent.height,
+                insets.vertical(),
+            ),
         ]
-        .map(|(property, axis)| match values[property as usize] {
-            Some((_, Value::Offset(length))) => Some(length.cells(axis, parent, viewport) as u16),
-            _ => None,
+        .map(|(property, min, max, axis, insets)| {
+            let insets = crate::decoration::extent(insets);
+            let resolve = |length: OffsetAmount| {
+                let cells = length.cells(axis, parent, viewport) as u16;
+                if content_box {
+                    cells.saturating_add(insets)
+                } else {
+                    cells.max(insets)
+                }
+            };
+            let limit = |property: Property, fallback| match values[property as usize] {
+                Some((_, Value::Offset(length))) => resolve(*length),
+                _ => fallback,
+            };
+            BoxAxis {
+                length: match values[property as usize] {
+                    Some((_, Value::Offset(length))) => BoxLength::Cells(resolve(*length)),
+                    Some((_, Value::AutoSize)) => BoxLength::Auto,
+                    _ => BoxLength::Default,
+                },
+                min: limit(min, 0),
+                max: limit(max, u16::MAX),
+            }
+        })
+    }
+
+    pub(crate) fn alignment(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        content: bool,
+    ) -> [AxisAlignment; 2] {
+        if !self.uses_alignment {
+            return [AxisAlignment::Start; 2];
+        }
+        let values = self.winners(path, context);
+        let axes = if content {
+            [Property::ContentAlignX, Property::ContentAlignY]
+        } else {
+            [Property::AlignX, Property::AlignY]
+        };
+        axes.map(|axis| match values[axis as usize] {
+            Some((_, Value::Alignment(value))) => *value,
+            _ => AxisAlignment::Start,
         })
     }
 
@@ -1531,13 +1668,16 @@ impl Styles {
         if !self.uses_borders && !self.uses_padding {
             return EdgeInsets::default();
         }
-        let winners = self.winners(path, context);
+        Self::resolved_content_insets(&self.winners(path, context))
+    }
+
+    fn resolved_content_insets(winners: &Winners<'_>) -> EdgeInsets {
         EdgeInsets::from_edges(
             Property::BORDER.map(|property| {
                 matches!(winners[property as usize], Some((_, Value::LineEdge(..))))
             }),
         )
-        .combined(Self::spacing(&winners, Property::PADDING))
+        .combined(Self::spacing(winners, Property::PADDING))
     }
 
     pub(crate) fn margin(&self, path: &[&Node], context: SelectorContext<'_>) -> EdgeInsets {
@@ -2257,6 +2397,30 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         value,
         important,
     };
+    if matches!(property, "align" | "content-align") {
+        let alignment = if value == "initial" {
+            [Value::Initial, Value::Initial]
+        } else {
+            let mut fields = value.split_ascii_whitespace();
+            let horizontal = parse_alignment(fields.next()?, true)?;
+            let vertical = parse_alignment(fields.next()?, false)?;
+            if fields.next().is_some() {
+                return None;
+            }
+            [Value::Alignment(horizontal), Value::Alignment(vertical)]
+        };
+        let axes = if property == "align" {
+            [Property::AlignX, Property::AlignY]
+        } else {
+            [Property::ContentAlignX, Property::ContentAlignY]
+        };
+        return Some(
+            axes.into_iter()
+                .zip(alignment)
+                .map(|(axis, value)| declaration(axis, value))
+                .collect(),
+        );
+    }
     if matches!(property, "grid-size" | "grid-gutter") {
         let sizes = if value == "initial" {
             [Value::Initial, Value::Initial]
@@ -2410,6 +2574,15 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "split" => Property::Split,
         "width" => Property::Width,
         "height" => Property::Height,
+        "min-width" => Property::MinWidth,
+        "min-height" => Property::MinHeight,
+        "max-width" => Property::MaxWidth,
+        "max-height" => Property::MaxHeight,
+        "box-sizing" => Property::BoxSizing,
+        "align-horizontal" => Property::AlignX,
+        "align-vertical" => Property::AlignY,
+        "content-align-horizontal" => Property::ContentAlignX,
+        "content-align-vertical" => Property::ContentAlignY,
         "layout" => Property::Layout,
         "grid-size-columns" => Property::GridColumnCount,
         "grid-size-rows" => Property::GridRowCount,
@@ -2514,16 +2687,25 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 "none" => Value::Initial,
                 _ => return None,
             },
-            Property::Width | Property::Height => {
-                if value == "auto" {
-                    Value::Initial
-                } else {
-                    let length = OffsetAmount::parse(value)?;
-                    if length.value < 0.0 || value.ends_with("fr") {
-                        return None;
-                    }
-                    Value::Offset(length)
+            Property::Width | Property::Height if value == "auto" => Value::AutoSize,
+            Property::Width
+            | Property::Height
+            | Property::MinWidth
+            | Property::MinHeight
+            | Property::MaxWidth
+            | Property::MaxHeight => {
+                let length = OffsetAmount::parse(value)?;
+                if length.value < 0.0 || value.ends_with("fr") {
+                    return None;
                 }
+                Value::Offset(length)
+            }
+            Property::BoxSizing => Value::ContentBox(keyword(value, "content-box", "border-box")?),
+            Property::AlignX | Property::ContentAlignX => {
+                Value::Alignment(parse_alignment(value, true)?)
+            }
+            Property::AlignY | Property::ContentAlignY => {
+                Value::Alignment(parse_alignment(value, false)?)
             }
             Property::Shadow => parse_shadow(value)?,
             Property::Layer => {
@@ -2786,6 +2968,15 @@ fn parse_keyline(value: &str) -> Option<Value> {
         (KeylineWeight::Thin, parse_color(value, false)?)
     };
     Some(Value::Keyline(weight, Box::new(color)))
+}
+
+fn parse_alignment(value: &str, horizontal: bool) -> Option<AxisAlignment> {
+    match (horizontal, value) {
+        (true, "left") | (false, "top") => Some(AxisAlignment::Start),
+        (true, "center") | (false, "middle") => Some(AxisAlignment::Center),
+        (true, "right") | (false, "bottom") => Some(AxisAlignment::End),
+        _ => None,
+    }
 }
 
 fn keyword(value: &str, yes: &str, no: &str) -> Option<bool> {
