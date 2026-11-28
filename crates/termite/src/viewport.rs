@@ -14,6 +14,36 @@ pub enum Backend {
     Termwiz,
 }
 
+impl Backend {
+    pub const ALL: [Self; 5] = [
+        Self::Memory,
+        Self::Crossterm,
+        Self::Termina,
+        Self::Termion,
+        Self::Termwiz,
+    ];
+
+    pub const fn available(self) -> bool {
+        match self {
+            Self::Memory | Self::Crossterm => true,
+            Self::Termina => cfg!(all(unix, feature = "backend-termina")),
+            Self::Termion => cfg!(all(unix, feature = "backend-termion")),
+            Self::Termwiz => cfg!(all(unix, feature = "backend-termwiz")),
+        }
+    }
+
+    pub const fn accepts(self, viewport: Viewport) -> bool {
+        if !self.available() {
+            return false;
+        }
+        match self {
+            Self::Memory => matches!(viewport, Viewport::Headless { .. }),
+            Self::Crossterm => !matches!(viewport, Viewport::Headless { .. }),
+            _ => matches!(viewport, Viewport::Fullscreen),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Viewport {
@@ -73,6 +103,9 @@ pub struct SessionOptions {
     pub viewport: Viewport,
     #[serde(default)]
     pub input: InputModes,
+    /// Enable scroll margins when the selected fullscreen terminal supports them.
+    #[serde(default)]
+    pub scrolling_regions: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -98,34 +131,36 @@ pub struct TransportCapabilities {
 impl Session {
     pub fn open(options: SessionOptions, theme: Theme) -> Result<Self, Error> {
         options.viewport.validate()?;
-        match (options.backend, options.viewport) {
-            (Backend::Memory, Viewport::Headless { columns, rows }) => {
+        if !options.backend.accepts(options.viewport) {
+            return Err(Error::UnsupportedOperation(
+                "backend and viewport combination",
+            ));
+        }
+        match options.viewport {
+            Viewport::Headless { columns, rows } => {
                 Self::headless_with_input(Size::new(columns, rows), theme, options.input)
             }
-            (
-                Backend::Crossterm,
-                Viewport::Fullscreen | Viewport::Fixed { .. } | Viewport::Inline { .. },
-            ) => {
-                let terminal = LiveTerminal::open(options.input, options.viewport)?;
+            _ => {
+                let terminal = LiveTerminal::open(options)?;
                 let size = terminal.size()?;
                 crate::cell_count(size)?;
                 let mut session = Self::new(size, theme, crate::Mode::Live(terminal));
                 session.requested_input = options.input;
                 Ok(session)
             }
-            _ => Err(Error::UnsupportedOperation(
-                "backend and viewport combination",
-            )),
         }
     }
 }
 
 impl Session {
     pub fn transport_capabilities(&self) -> Result<TransportCapabilities, Error> {
-        let (backend, viewport, area) = match &self.mode {
-            crate::Mode::Live(terminal) => {
-                (Backend::Crossterm, terminal.viewport(), terminal.area())
-            }
+        let (backend, viewport, area, scrolling_regions) = match &self.mode {
+            crate::Mode::Live(terminal) => (
+                terminal.backend(),
+                terminal.viewport(),
+                terminal.area(),
+                terminal.scrolling_regions(),
+            ),
             crate::Mode::Headless => (
                 Backend::Memory,
                 Viewport::Headless {
@@ -133,6 +168,7 @@ impl Session {
                     rows: self.size.rows,
                 },
                 Rect::new(0, 0, self.size.columns, self.size.rows),
+                false,
             ),
             crate::Mode::Closed => return Err(Error::Closed),
         };
@@ -144,8 +180,8 @@ impl Session {
             requested_input: self.requested_input,
             cursor: true,
             scrollback: matches!(viewport, Viewport::Inline { .. }),
-            scrolling_regions: false,
-            hyperlinks: self.hyperlinks && backend == Backend::Crossterm,
+            scrolling_regions,
+            hyperlinks: self.hyperlinks && backend != Backend::Memory,
         })
     }
 
@@ -176,6 +212,23 @@ impl Session {
             return Err(error.into());
         }
         Ok(())
+    }
+
+    /// Scroll a fullscreen terminal region using viewport-local rows.
+    /// The bottom bound is exclusive. Positive amounts move content up.
+    pub fn scroll_rows(&mut self, top: u16, bottom: u16, amount: i16) -> Result<(), Error> {
+        self.ensure_open()?;
+        let cursor = self.cursor()?;
+        let crate::Mode::Live(terminal) = &mut self.mode else {
+            return Err(Error::UnsupportedOperation("terminal scrolling regions"));
+        };
+        match terminal.scroll_rows(top, bottom, amount, cursor) {
+            Err(error @ Error::Io(_)) => {
+                let _ = self.close();
+                Err(error)
+            }
+            other => other,
+        }
     }
 
     /// Insert clipped plain text lines above an inline terminal viewport.

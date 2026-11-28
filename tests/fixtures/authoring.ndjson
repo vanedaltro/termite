@@ -1,0 +1,4 @@
+{"request":{"op":"draw"},"expect":{"focus":4,"components":[{"key":1,"kind":"column"},{"key":2,"kind":"row"},{"key":3,"kind":"label"},{"key":4,"kind":"table"}]},"cells":[[0,1,"Value"],[0,2,"a\\b"]],"cell_styles":[[0,0,{"symbol":"T","foreground":2,"bold":true}],[5,0,{"symbol":"界","width":2}],[6,0,{"width":0}]]}
+{"request":{"op":"inspect","selector":"table"},"expect":{"components":[{"key":4,"kind":"table"}],"geometry":[{"key":4,"bounds":[0,1,18,2]}]}}
+{"request":{"op":"report_diagnostic","level":"info","message":"authoring example","key":4},"expect":null}
+{"request":{"op":"poll_diagnostic"},"expect":{"key":4,"level":"info","message":"authoring example"}}

@@ -1,5 +1,6 @@
 //! A caller-driven terminal UI with a native Rust component API.
 mod authoring;
+mod backend_output;
 #[cfg(feature = "browser")]
 pub mod browser;
 mod calendar;
@@ -240,6 +241,7 @@ impl Session {
                 backend: Backend::Crossterm,
                 viewport: Viewport::Fullscreen,
                 input: modes,
+                scrolling_regions: false,
             },
             theme,
         )
@@ -475,7 +477,13 @@ impl Session {
     fn next_input(&mut self, timeout: Duration) -> Result<Option<QueuedInput>, Error> {
         match &mut self.mode {
             Mode::Closed => Err(Error::Closed),
-            Mode::Live(terminal) => Ok(terminal.poll(timeout)?.map(QueuedInput::Interaction)),
+            Mode::Live(terminal) => {
+                let result = terminal.poll(timeout);
+                if matches!(result, Err(Error::Io(_))) {
+                    let _ = self.close();
+                }
+                result.map(|input| input.map(QueuedInput::Interaction))
+            }
             Mode::Headless => {
                 let input = self.input.pop_front();
                 if input.is_none() && !timeout.is_zero() {

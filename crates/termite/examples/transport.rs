@@ -6,7 +6,8 @@ use termite::{
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let viewport = match std::env::args().nth(1).as_deref() {
+    let mut args = std::env::args().skip(1);
+    let viewport = match args.next().as_deref() {
         Some("inline") => Viewport::Inline { rows: 3 },
         Some("fixed") => Viewport::Fixed {
             x: 4,
@@ -16,10 +17,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         _ => Viewport::Fullscreen,
     };
+    let backend = match args.next().as_deref() {
+        Some("termina") => Backend::Termina,
+        Some("termion") => Backend::Termion,
+        Some("termwiz") => Backend::Termwiz,
+        _ => Backend::Crossterm,
+    };
     let mut session = Session::open(
         SessionOptions {
-            backend: Backend::Crossterm,
+            backend,
             viewport,
+            scrolling_regions: true,
             input: InputModes {
                 mouse: true,
                 ..InputModes::default()
@@ -44,6 +52,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     session.draw()?;
                 }
                 _ => {
+                    if matches!(
+                        event.input,
+                        InteractionInput::Key {
+                            key: KeySymbol::Character('s'),
+                            ..
+                        }
+                    ) && session.transport_capabilities()?.scrolling_regions
+                    {
+                        session.scroll_rows(1, 4, 1)?;
+                    }
                     if matches!(
                         event.input,
                         InteractionInput::Key {

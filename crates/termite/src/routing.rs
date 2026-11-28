@@ -71,7 +71,13 @@ impl Session {
     pub fn configure_input_modes(&mut self, modes: InputModes) -> Result<InputModes, Error> {
         let effective = match &mut self.mode {
             Mode::Closed => return Err(Error::Closed),
-            Mode::Live(terminal) => terminal.configure_input_modes(modes)?,
+            Mode::Live(terminal) => match terminal.configure_input_modes(modes) {
+                Ok(effective) => effective,
+                Err(error) => {
+                    let _ = self.close();
+                    return Err(error.into());
+                }
+            },
             Mode::Headless => {
                 self.headless_modes = modes;
                 modes

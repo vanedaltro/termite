@@ -40,10 +40,10 @@ for line in sys.stdin:
 ')"
 cp "$probe" "$stage/startup-probe"
 cp "target/debug/$library" "$stage"
-cp crates/termite-ffi/include/termite.h bindings/cpp/termite.hpp "$stage"
+cp crates/termite-ffi/include/termite.h bindings/c/termite_authoring.h bindings/cpp/termite*.hpp "$stage"
 cp -R bindings/python/termite_tui "$stage"
 cp "$stage/$library" "$stage/termite_tui"
-cp examples/python/{counter,dashboard}.py examples/lua/{counter,dashboard}.lua "$stage"
+cp examples/python/{counter,dashboard}.py examples/lua/{counter,dashboard}.lua bindings/lua/termite_authoring.lua "$stage"
 cp -R bindings/go "$stage/go-src"
 
 "$cc_cmd" -std=c11 -Wall -Wextra -Werror -I "$stage" examples/c/counter.c \

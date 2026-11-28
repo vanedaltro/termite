@@ -27,6 +27,15 @@ pub struct TableRow {
     pub cells: BTreeMap<Key, String>,
 }
 
+impl TableRow {
+    pub fn new(key: Key, cells: impl IntoIterator<Item = (Key, String)>) -> Self {
+        Self {
+            key,
+            cells: cells.into_iter().collect(),
+        }
+    }
+}
+
 fn deserialize_cells<'de, D>(deserializer: D) -> Result<BTreeMap<Key, String>, D::Error>
 where
     D: serde::Deserializer<'de>,

@@ -37,6 +37,13 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: cargo test --workspace --all-targets --locked
+      - name: Verify optional fullscreen backends
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+          TERM: xterm-256color
+        run: |
+          cargo build --locked -p termite-tui --features backend-termina,backend-termion,backend-termwiz --example transport
+          python3 tests/verify_transport.py --backends target/debug/examples/transport
       - name: Build the embedded rendering consumer
         if: runner.os == 'Linux'
         env:

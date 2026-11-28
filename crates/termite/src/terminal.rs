@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    io::{self, IsTerminal, Stdout, Write},
+    io::{self, IsTerminal, Write},
     sync::atomic::{AtomicBool, Ordering},
     time::Duration,
 };
@@ -19,28 +19,30 @@ use crossterm::{
     },
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
 };
-use ratatui::{
-    Terminal, backend::CrosstermBackend, buffer::Buffer, layout::Rect as BackendRect, style::Color,
-};
+use ratatui::{buffer::Buffer, layout::Rect as BackendRect, style::Color};
 
 use crate::{
-    Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers,
-    PointerButton, PointerKind, Rect, Size, Viewport, panel::Panel,
+    Backend, Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers,
+    PointerButton, PointerKind, Rect, SessionOptions, Size, Viewport,
+    backend_output::{self, FullscreenOutput},
+    panel::Panel,
 };
 
 static TERMINAL_OWNED: AtomicBool = AtomicBool::new(false);
 
 pub(crate) struct LiveTerminal {
-    surface: Surface,
+    surface: Option<Surface>,
+    backend: Backend,
     viewport: Viewport,
     area: Rect,
     modes: TerminalModes,
     linked_cells: Vec<(u16, u16)>,
-    finished: bool,
+    scrolling_regions: bool,
+    needs_clear: bool,
 }
 
 enum Surface {
-    Fullscreen(Box<Terminal<CrosstermBackend<Stdout>>>),
+    Fullscreen(Box<dyn FullscreenOutput>),
     Panel(Panel),
 }
 
@@ -52,15 +54,20 @@ struct TerminalModes {
 }
 
 impl LiveTerminal {
-    pub(crate) fn open(requested: InputModes, viewport: Viewport) -> Result<Self, Error> {
-        Self::open_after_raw(requested, viewport, || Ok(()))
+    pub(crate) fn open(options: SessionOptions) -> Result<Self, Error> {
+        Self::open_after_raw(options, || Ok(()))
     }
 
     fn open_after_raw(
-        requested: InputModes,
-        viewport: Viewport,
+        options: SessionOptions,
         after_raw: impl FnOnce() -> io::Result<()>,
     ) -> Result<Self, Error> {
+        let SessionOptions {
+            backend,
+            viewport,
+            input: requested,
+            scrolling_regions,
+        } = options;
         if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
             return Err(Error::NoTerminal);
         }
@@ -85,9 +92,9 @@ impl LiveTerminal {
             modes.acquire_input(requested)?;
             modes.alternate = true;
             execute!(io::stdout(), EnterAlternateScreen)?;
-            let renderer = Terminal::new(CrosstermBackend::new(io::stdout()))?;
+            let renderer = backend_output::open(backend)?;
             (
-                Surface::Fullscreen(Box::new(renderer)),
+                Surface::Fullscreen(renderer),
                 Rect::new(0, 0, columns, rows),
             )
         } else {
@@ -99,20 +106,23 @@ impl LiveTerminal {
         modes.hidden = true;
         execute!(io::stdout(), Hide)?;
         Ok(Self {
-            surface,
+            surface: Some(surface),
+            backend,
             viewport,
             area,
             modes,
             linked_cells: Vec::new(),
-            finished: false,
+            scrolling_regions: scrolling_regions
+                && cfg!(unix)
+                && backend == Backend::Crossterm
+                && viewport == Viewport::Fullscreen,
+            needs_clear: false,
         })
     }
 
     pub(crate) fn size(&self) -> io::Result<Size> {
-        match &self.surface {
-            Surface::Fullscreen(renderer) => renderer
-                .size()
-                .map(|area| Size::new(area.width, area.height)),
+        match self.surface.as_ref().expect("terminal is open") {
+            Surface::Fullscreen(renderer) => renderer.dimensions(),
             Surface::Panel(panel) => Ok(Size::new(panel.area().width, panel.area().height)),
         }
     }
@@ -121,12 +131,16 @@ impl LiveTerminal {
         self.area
     }
 
+    pub(crate) const fn backend(&self) -> Backend {
+        self.backend
+    }
+
     pub(crate) const fn viewport(&self) -> Viewport {
         self.viewport
     }
 
     pub(crate) fn refresh_panel(&mut self) -> Result<Option<Size>, Error> {
-        if !matches!(self.surface, Surface::Panel(_)) {
+        if !matches!(self.surface, Some(Surface::Panel(_))) {
             return Ok(None);
         }
         let (columns, rows) = terminal::size()?;
@@ -135,7 +149,7 @@ impl LiveTerminal {
 
     fn resize_panel(&mut self, screen: Size) -> Result<Size, Error> {
         crate::cell_count(screen)?;
-        if let Surface::Panel(panel) = &mut self.surface {
+        if let Some(Surface::Panel(panel)) = &mut self.surface {
             panel.resize(screen)?;
             if self.area != panel.area() {
                 self.linked_cells.clear();
@@ -148,10 +162,44 @@ impl LiveTerminal {
         }
     }
 
+    pub(crate) const fn scrolling_regions(&self) -> bool {
+        self.scrolling_regions
+    }
+
+    pub(crate) fn scroll_rows(
+        &mut self,
+        top: u16,
+        bottom: u16,
+        amount: i16,
+        cursor: Option<Cursor>,
+    ) -> Result<(), Error> {
+        if !self.scrolling_regions {
+            return Err(Error::UnsupportedOperation("terminal scrolling regions"));
+        }
+        let rows = self.size()?.rows;
+        if bottom > rows || bottom.saturating_sub(top) < 2 {
+            return Err(Error::InvalidSize);
+        }
+        let amount =
+            i32::from(amount).clamp(-i32::from(bottom - top), i32::from(bottom - top)) as i16;
+        if amount != 0 {
+            let Some(Surface::Fullscreen(renderer)) = &mut self.surface else {
+                unreachable!("scroll region requires a fullscreen backend");
+            };
+            renderer.scroll(top..bottom, amount)?;
+            self.needs_clear = true;
+            if let Some(point) = cursor {
+                execute!(io::stdout(), MoveTo(point.column, point.row))?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn clear(&mut self) -> io::Result<()> {
         self.linked_cells.clear();
-        match &mut self.surface {
-            Surface::Fullscreen(renderer) => renderer.clear(),
+        self.needs_clear = false;
+        match self.surface.as_mut().expect("terminal is open") {
+            Surface::Fullscreen(renderer) => renderer.erase(),
             Surface::Panel(panel) => panel.clear(),
         }
     }
@@ -161,7 +209,7 @@ impl LiveTerminal {
             return Err(Error::UnsupportedOperation("inline scrollback"));
         }
         self.refresh_panel()?;
-        let Surface::Panel(panel) = &mut self.surface else {
+        let Some(Surface::Panel(panel)) = &mut self.surface else {
             unreachable!("inline viewport uses a panel");
         };
         panel.insert_before(text)?;
@@ -213,31 +261,19 @@ impl LiveTerminal {
         hyperlinks: bool,
         cursor: Option<Cursor>,
     ) -> Result<(), Error> {
-        let mut visible_cursor = None;
-        match &mut self.surface {
-            Surface::Fullscreen(renderer) => {
-                renderer.draw(|output| {
-                    let area = output.area();
-                    self.area = Rect::new(0, 0, area.width, area.height);
-                    paint_cells(frame, area, output.buffer_mut());
-                    visible_cursor =
-                        cursor.filter(|point| point.column < area.width && point.row < area.height);
-                    if let Some(point) = visible_cursor {
-                        output.set_cursor_position((point.column, point.row));
-                    }
-                })?;
-            }
-            Surface::Panel(panel) => {
-                panel.draw(frame)?;
-                let area = panel.area();
-                visible_cursor =
-                    cursor.filter(|point| point.column < area.width && point.row < area.height);
-            }
+        if self.needs_clear {
+            self.clear()?;
         }
+        match self.surface.as_mut().expect("terminal is open") {
+            Surface::Fullscreen(renderer) => self.area = renderer.paint(frame, cursor)?,
+            Surface::Panel(panel) => panel.draw(frame)?,
+        }
+        let visible_cursor =
+            cursor.filter(|point| point.column < self.area.width && point.row < self.area.height);
         if hyperlinks || !self.linked_cells.is_empty() {
             self.draw_hyperlinks(frame, self.area, hyperlinks)?;
         }
-        if let Surface::Panel(panel) = &mut self.surface {
+        if let Some(Surface::Panel(panel)) = &mut self.surface {
             if let Some(point) = visible_cursor {
                 panel.set_cursor(point)?;
             }
@@ -319,16 +355,16 @@ impl LiveTerminal {
                 .write_all(b"\x1b]8;;\x1b\\")
                 .and_then(|()| terminal.flush())
         };
-        let positioned = if std::mem::replace(&mut self.finished, true) {
-            Ok(())
+        let mut surface = self.surface.take();
+        let positioned = if let Some(Surface::Panel(panel)) = &mut surface {
+            panel.finish()
         } else {
-            match &mut self.surface {
-                Surface::Panel(panel) => panel.finish(),
-                Surface::Fullscreen(_) => Ok(()),
-            }
+            Ok(())
         };
+        let released = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(surface)))
+            .map_err(|_| io::Error::other("terminal backend failed during teardown"));
         let restored = self.modes.restore();
-        hyperlinks.and(positioned).and(restored)
+        hyperlinks.and(positioned).and(released).and(restored)
     }
 }
 
@@ -585,11 +621,18 @@ mod tests {
     #[ignore = "run by verify-consumers.sh on a pseudoterminal"]
     fn startup_rollback_pty() {
         assert!(!terminal::is_raw_mode_enabled().unwrap());
-        let result =
-            LiveTerminal::open_after_raw(InputModes::default(), Viewport::Fullscreen, || {
+        let result = LiveTerminal::open_after_raw(
+            SessionOptions {
+                backend: Backend::Crossterm,
+                viewport: Viewport::Fullscreen,
+                input: InputModes::default(),
+                scrolling_regions: false,
+            },
+            || {
                 assert!(terminal::is_raw_mode_enabled().unwrap());
                 Err(io::Error::other("injected startup failure"))
-            });
+            },
+        );
         assert!(
             matches!(result, Err(Error::Io(error)) if error.to_string() == "injected startup failure")
         );

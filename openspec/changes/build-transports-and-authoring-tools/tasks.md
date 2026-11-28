@@ -7,7 +7,7 @@
 - [x] Add viewport, backend, capability, and options-constructor contracts while preserving existing API and ABI behavior.
 - [x] Implement fullscreen, fixed, and inline rendering with viewport-local input, cursor control, clipping, redraw, and inline scrollback insertion.
 - [x] Implement safe buffer operations and custom drawing with equivalent hosted and foreign frame output.
-- [ ] Test terminal mode ownership, rollback, resize, and teardown. Verify compatible optional backends and document unsupported combinations. Local Crossterm PTYs cover clipping, resize, insertion, and rollback.
+- [x] Test terminal mode ownership, rollback, resize, and teardown. Local PTYs cover Crossterm clipping, resize, insertion and rollback, and the three opt-in fullscreen backends.
 
 ## 3. Browser and alloc-only profiles
 
@@ -18,7 +18,7 @@
 
 - [x] Deliver deterministic replay, cell and component inspection, runtime diagnostics, and SVG snapshot export.
 - [x] Implement hosted stylesheet watching and last-valid stylesheet retention with source diagnostics.
-- [ ] Add and document idiomatic composition helpers for Rust, C, C++, Python, Go, and Lua.
+- [x] Add and document idiomatic composition helpers for Rust, C, C++, Python, Go, and Lua.
 
 ## 5. Verify and deliver
 

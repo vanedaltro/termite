@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "termite.h"
+#include "termite_authoring.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,14 +23,47 @@ static TermiteStatus replay(TermiteHandle session, const char *line, size_t leng
     return status;
 }
 
+static TermiteStatus compose(TermiteHandle session) {
+    char label[128], row[256], table_row[128], table[320], column[640], submit[720];
+    TermiteStyle style = {2, 0, 1};
+    TermiteDocument document = {label, sizeof label, 0};
+    termite_document_label(&document, 3, "TUI \"界\"", &style);
+    if (!termite_document_finish(&document)) return TERMITE_INVALID_ARGUMENT;
+    const char *row_children[] = {label};
+    document = (TermiteDocument){row, sizeof row, 0};
+    termite_document_group(&document, 2, 0, row_children, 1);
+    if (!termite_document_finish(&document)) return TERMITE_INVALID_ARGUMENT;
+    TermiteTableCell values[] = {{1, "a\\b"}};
+    document = (TermiteDocument){table_row, sizeof table_row, 0};
+    termite_document_table_row(&document, 10, values, 1);
+    if (!termite_document_finish(&document)) return TERMITE_INVALID_ARGUMENT;
+    int length = snprintf(table, sizeof table,
+        "{\"kind\":\"table\",\"key\":4,\"columns\":[{\"key\":1,\"header\":\"Value\",\"width\":8}],\"rows\":[%s],\"options\":{\"height\":2}}",
+        table_row);
+    if (length < 0 || (size_t)length >= sizeof table) return TERMITE_INVALID_ARGUMENT;
+    const char *children[] = {row, table};
+    document = (TermiteDocument){column, sizeof column, 0};
+    termite_document_group(&document, 1, 1, children, 2);
+    if (!termite_document_finish(&document)) return TERMITE_INVALID_ARGUMENT;
+    document = (TermiteDocument){submit, sizeof submit, 0};
+    termite_document_submit(&document, column);
+    if (!termite_document_finish(&document)) return TERMITE_INVALID_ARGUMENT;
+    return termite_runtime(session, (const uint8_t *)submit, document.length);
+}
+
 int main(int argc, char **argv) {
     if ((termite_capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
         return EXIT_FAILURE;
     TermiteHandle session;
-    TermiteStatus status = argc > 1
+    int composing = argc > 1 && strcmp(argv[1], "--compose") == 0;
+    TermiteStatus status = argc > 1 && !composing
         ? termite_open_with_options((const uint8_t *)argv[1], strlen(argv[1]), &session)
         : termite_open(1, 18, 6, &session);
     if (status != TERMITE_OK) return EXIT_FAILURE;
+    if (composing && compose(session) != TERMITE_OK) {
+        termite_close(session);
+        return EXIT_FAILURE;
+    }
 
     size_t capacity = 0;
     char *line = NULL;

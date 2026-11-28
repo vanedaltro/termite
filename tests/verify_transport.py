@@ -82,6 +82,41 @@ def verify_pty(stage, mode, fail_startup=False):
         os.close(slave)
 
 
+def verify_optional_backend(binary, backend):
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 48, 0, 0))
+        process = subprocess.Popen(
+            [binary, "fullscreen", backend], stdin=slave, stdout=slave,
+            stderr=subprocess.PIPE, start_new_session=True,
+        )
+        deadline = time.monotonic() + 12
+        terminal, trace = bytearray(), bytearray()
+        wait_for(master, terminal, b"Termite view", deadline)
+        wait_for(process.stderr.fileno(), trace, f'"backend":"{backend}"'.encode(), deadline)
+        if backend == "crossterm":
+            wait_for(process.stderr.fileno(), trace, b'"scrolling_regions":true', deadline)
+            os.write(master, b"s")
+            wait_for(master, terminal, b"\x1b[2;4r\x1b[1S\x1b[r", deadline)
+        os.write(master, b"\r")
+        wait_for(process.stderr.fileno(), trace, b"Action(1)", deadline)
+        os.write(master, b"\x1b")
+        wait_for(master, terminal, b"\x1b[?1049l", deadline)
+        assert process.wait(timeout=5) == 0, process.stderr.read()
+        assert termios.tcgetattr(slave) == before
+        print(f"{backend}: fullscreen frame, input, and terminal restoration verified")
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+        os.close(master)
+        os.close(slave)
+
+
 def verify_abi():
     import ctypes as ct
     import json
@@ -101,7 +136,10 @@ def verify_abi():
     assert native.termite_open_with_options(b"\xff", 1, ct.byref(handle)) == 9
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1] == "--backends":
+    for backend in ("termina", "termion", "termwiz"):
+        verify_optional_backend(Path(sys.argv[2]).resolve(), backend)
+elif __name__ == "__main__":
     staged = Path(sys.argv[1]).resolve()
     verify_abi()
     verify_replay(staged, sys.argv[2], "transport", options={
@@ -112,6 +150,8 @@ if __name__ == "__main__":
             "input": {"mouse": True},
         },
     })
+    verify_replay(staged, sys.argv[2], "authoring", arguments=("--compose",))
+    verify_optional_backend(staged / "rust-transport", "crossterm")
     verify_pty(staged, "fixed")
     verify_pty(staged, "inline")
     verify_pty(staged, "inline", fail_startup=True)

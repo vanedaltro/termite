@@ -9,5 +9,10 @@ publish = false
 name = "termite_ffi"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+backend-termina = ["termite-tui/backend-termina"]
+backend-termion = ["termite-tui/backend-termion"]
+backend-termwiz = ["termite-tui/backend-termwiz"]
+
 [dependencies]
 termite-tui = { path = "../termite" }

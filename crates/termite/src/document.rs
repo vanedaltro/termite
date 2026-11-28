@@ -267,11 +267,17 @@ enum Request {
         key: Option<Key>,
     },
     TransportCapabilities,
+    BackendProfiles,
     Cursor,
     SetCursor {
         cursor: Option<Cursor>,
     },
     ClearViewport,
+    ScrollRows {
+        top: u16,
+        bottom: u16,
+        amount: i16,
+    },
     InsertBefore {
         text: String,
     },
@@ -1450,10 +1456,29 @@ impl Request {
                 session.report_diagnostic(level, message, key)?;
                 Value::Null
             }
+            Self::BackendProfiles => {
+                let profiles: Vec<_> = crate::Backend::ALL.into_iter().map(|backend| json!({
+                    "backend": backend,
+                    "available": backend.available(),
+                    "headless": backend.accepts(crate::Viewport::Headless { columns: 1, rows: 1 }),
+                    "fullscreen": backend.accepts(crate::Viewport::Fullscreen),
+                    "inline": backend.accepts(crate::Viewport::Inline { rows: 1 }),
+                    "fixed": backend.accepts(crate::Viewport::Fixed { x: 0, y: 0, columns: 1, rows: 1 }),
+                })).collect();
+                json!(profiles)
+            }
             Self::TransportCapabilities => json!(session.transport_capabilities()?),
             Self::Cursor => json!(session.cursor()?),
             Self::SetCursor { cursor } => {
                 session.set_cursor(cursor)?;
+                Value::Null
+            }
+            Self::ScrollRows {
+                top,
+                bottom,
+                amount,
+            } => {
+                session.scroll_rows(top, bottom, amount)?;
                 Value::Null
             }
             Self::ClearViewport => {

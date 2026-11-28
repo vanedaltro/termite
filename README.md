@@ -41,6 +41,13 @@ clock-driven transitions. Pass `-- --hyperlinks` to emit OSC 8 links
 on terminals that support them. The [document protocol](docs/dashboard-protocol.md#content-choice-controls-and-motion)
 covers capability discovery and use from all five foreign bindings.
 
+## Run additional transport profiles
+
+Use the `transport` example to try fixed and inline terminal viewports.
+The optional `browser` feature runs the same session in Chromium, and
+`termite-render` supports native Rust targets with an allocator.
+[Terminal options and authoring](docs/transport-protocol.md) · [Browser transport](docs/browser-transport.md) · [Alloc-only rendering](docs/alloc-rendering.md)
+
 ## Verify the language bindings
 
 ```sh

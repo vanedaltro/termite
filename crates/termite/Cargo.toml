@@ -9,6 +9,9 @@ publish = false
 name = "termite"
 
 [features]
+backend-termina = ["ratatui/termina"]
+backend-termion = ["ratatui/termion"]
+backend-termwiz = ["ratatui/termwiz"]
 browser = ["dep:getrandom", "dep:tiny_http"]
 
 [dependencies]
@@ -16,7 +19,7 @@ getrandom = { version = "=0.3.4", optional = true }
 tiny_http = { version = "=0.12.0", optional = true }
 termite-render = { path = "../termite-render" }
 crossterm = "0.29"
-ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm"] }
+ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm", "scrolling-regions"] }
 unicode-segmentation = "1.12"
 unicode-width = "0.2"
 serde = { version = "1", features = ["derive"] }

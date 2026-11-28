@@ -30,8 +30,12 @@ reports the visible dimensions.
 Use `transport_capabilities` to inspect the backend, configured viewport,
 physical area, requested and effective input modes, and available
 operations. Requests for unavailable backend and viewport combinations
-return `TERMITE_UNSUPPORTED` (10). Termina, Termion, and Termwiz are reserved
-backend names while their adapters are being evaluated.
+return `TERMITE_UNSUPPORTED` (10). Termina, Termion, and Termwiz are opt-in
+fullscreen output adapters on Unix. Build the Rust crate or shared library
+with `backend-termina`, `backend-termion`, or `backend-termwiz`. These adapters
+share the same normalized input path and mode ownership as Crossterm.
+Use `backend_profiles` to discover which adapters and viewports the installed
+library can open.
 
 | Document operation | Fields and result |
 | --- | --- |
@@ -39,11 +43,15 @@ backend names while their adapters are being evaluated.
 | `set_cursor` | Takes `cursor` with a zero-based `column` and `row`, or null for hidden |
 | `cursor` | Returns the effective local cursor or null |
 | `clear_viewport` | Clears the visible terminal region. The next draw repaints from the retained view |
+| `scroll_rows` | Takes local `top`, exclusive `bottom`, and signed `amount`. Positive values move content up. The next draw repaints the retained view |
 | `insert_before` | Takes plain `text` with newline-separated lines and inserts it above an inline viewport. Each line clips to the current width |
 
-Inline insertion uses full-screen line feeds when the viewport reaches
-the bottom of the terminal. The emulator determines how much scrollback
-it retains. `scrolling_regions` reports false for this fallback.
+Set `scrolling_regions: true` in the options on a compatible ANSI
+terminal to enable temporary scroll margins in the Unix Crossterm
+fullscreen profile. The operation resets the margins before returning.
+Other profiles report the capability as false. Inline insertion uses
+full-screen line feeds when the viewport reaches the bottom of the
+terminal. The emulator determines how much scrollback it retains.
 
 Run `cargo run --locked -p termite-tui --example transport -- inline`
 or pass `fixed` to try the example. Escape closes the session. In inline
@@ -65,3 +73,23 @@ Invalid edits preserve the last valid stylesheet. A watched file can be
 replaced atomically. A syntax or file-read diagnostic is reported once per
 observed content or error. Runtime diagnostics carrying a key include the
 component's mount generation. The session retains the latest 64 diagnostics.
+
+### Compose a view
+
+Use each language's helpers to build the same document nodes. The dashboard
+examples accept `--compose` and render a styled label, row and column layouts,
+and a keyed table row.
+
+| API | Helpers |
+| --- | --- |
+| Rust | `Node::label`, `Node::styled`, `Node::row`, `Node::column`, and `TableRow::new` |
+| C | `termite_authoring.h` provides a caller-owned writer for labels, styles, groups, table rows, and submit documents |
+| C++ | `termite_authoring.hpp` provides label, group, table row, and submit builders returning strings |
+| Python | `termite_tui.authoring` builds document dictionaries for labels, rows, columns, and table rows |
+| Go | `LabelNode`, `RowNode`, `ColumnNode`, and `TableRow` build values for `encoding/json` |
+| Lua | `require("termite_authoring")` builds JSON with label, style, layout, table row, and submit helpers |
+
+The native `document::replay` driver reads newline-delimited commands and
+emits one JSON reply per line. The staged scripts run the same commands over
+the foreign runtime calls. Use the headless viewport, normalized injection,
+and explicit clock advances to keep replay deterministic.
