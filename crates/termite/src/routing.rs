@@ -426,10 +426,7 @@ impl Session {
         if let Some(widget) = self.widget(key) {
             return widget.focusable();
         }
-        if self
-            .component(key)
-            .is_some_and(|node| node.kind == crate::ComponentKind::Scroll)
-        {
+        if self.scroll_container(key) {
             return true;
         }
         self.buttons.contains_key(&key)
@@ -441,6 +438,22 @@ impl Session {
             || self.component(key).is_some_and(|node| {
                 node.kind != crate::ComponentKind::Button && self.routing.accepts_text(node.id)
             })
+    }
+
+    fn scroll_container(&self, key: Key) -> bool {
+        use crate::ComponentKind;
+        match self.component(key).map(|node| node.kind) {
+            Some(ComponentKind::Scroll) => true,
+            Some(ComponentKind::Row | ComponentKind::Column) if self.styles.uses_overflow => {
+                let Some(root) = &self.root else { return false };
+                let mut path = Vec::new();
+                root.find_displayed_path(key, &mut path)
+                    && self
+                        .styles
+                        .has_scroll_overflow(&path, self.selector_context())
+            }
+            _ => false,
+        }
     }
 
     pub(crate) fn styled_visible(&self, key: Key) -> bool {
@@ -493,7 +506,7 @@ impl Session {
         let key = self.focus.filter(|&key| self.focusable(key)).or_else(|| {
             self.components()
                 .iter()
-                .filter(|node| node.kind != crate::ComponentKind::Scroll)
+                .filter(|node| !self.scroll_container(node.id.key))
                 .map(|node| node.id.key)
                 .find(|&key| self.focusable(key))
         });
@@ -525,7 +538,7 @@ impl Session {
         let keys: Vec<_> = self
             .components()
             .iter()
-            .filter(|node| node.kind != crate::ComponentKind::Scroll)
+            .filter(|node| !self.scroll_container(node.id.key))
             .map(|node| node.id.key)
             .filter(|&key| self.focusable(key))
             .collect();

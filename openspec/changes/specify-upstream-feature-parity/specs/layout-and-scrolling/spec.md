@@ -91,6 +91,13 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - AND axes that remain enabled continue to respond to input and programmatic scroll
 - AND an enclosing region can handle a wheel delta the inner region cannot consume
 
+#### Scenario: Stylesheet overflow creates a flow viewport
+- GIVEN an allocated row or column declares automatic overflow and its children exceed the viewport
+- WHEN the runtime lays out, scrolls, and redraws the container
+- THEN it measures a virtual extent from the same child layout used for painting
+- AND wheel input, focus reveal, and scrollbar capture use the configured viewport
+- AND submitting the same keyed container preserves its clamped offset
+
 #### Scenario: Drag a scrollbar thumb
 
 - GIVEN the pointer is on a scroll region thumb

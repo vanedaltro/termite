@@ -200,10 +200,12 @@ pub(crate) struct ScrollLayout {
     locked: [bool; 2],
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct ScrollSettings {
     pub bars: Scrollbars,
     pub vertical_gutter: bool,
     pub locked: [bool; 2],
+    pub configured: [bool; 2],
 }
 
 impl ScrollLayout {
@@ -213,6 +215,7 @@ impl ScrollLayout {
             bars,
             vertical_gutter,
             locked,
+            ..
         } = settings;
 
         if bounds.empty() {
@@ -517,10 +520,7 @@ impl Session {
         column: i32,
         row: i32,
     ) -> Result<Option<(ScrollHit, ScrollbarLayout, ScrollState)>, Error> {
-        let Some(component) = target
-            .and_then(|key| self.component(key))
-            .filter(|component| component.kind == crate::ComponentKind::Scroll)
-        else {
+        let Some(component) = target.and_then(|key| self.component(key)) else {
             return Ok(None);
         };
         let Some(layout) = self.refresh_frame()?.scroll_layout(component.id.key) else {
@@ -623,7 +623,7 @@ impl Session {
         self.components
             .ancestors_including(Some(key))
             .skip(usize::from(!include_self))
-            .filter(|node| node.kind == crate::ComponentKind::Scroll)
+            .filter(|node| self.styles.uses_overflow || node.kind == crate::ComponentKind::Scroll)
             .map(|node| node.id.key)
             .collect()
     }
@@ -639,11 +639,10 @@ fn store_offset(root: &mut crate::Node, key: Key, x: u16, y: u16) -> bool {
     let Some(node) = root.find_mut(key) else {
         return false;
     };
-    let Kind::Scroll {
-        x: old_x, y: old_y, ..
-    } = &mut node.kind
-    else {
-        return false;
+    let (old_x, old_y) = match &mut node.kind {
+        Kind::Scroll { x, y, .. } => (x, y),
+        Kind::Row(_) | Kind::Column(_) => (&mut node.flow_scroll.0, &mut node.flow_scroll.1),
+        _ => return false,
     };
     if (*old_x, *old_y) == (x, y) {
         return false;

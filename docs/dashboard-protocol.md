@@ -63,6 +63,8 @@ Use `shadow: 2 1 #000000 50%` to tint the cells below and to the right of a widg
 
 On a `scroll` node, `overflow` accepts one mode for both axes or two modes in horizontal, vertical order. `overflow-x` and `overflow-y` can override each axis. The `auto` mode shows a scrollbar when content overflows, and `scroll` reserves a bar even if content fits. `hidden` removes the bar and locks that axis at its current, clamped offset. Wheel, keyboard, reveal, and `scroll_to` respect that lock. `scroll_state` still reports the geometric extent. Use `scrollbar-visibility: hidden` to hide the indicators while allowing scrolling.
 
+A `row` or `column` also becomes a scroll region when a matching stylesheet declares overflow. Its allocated box stays the viewport, and vertical extent comes from child measurements. Horizontal extent uses intrinsic widths of text and fixed drawables and keeps equal-width row allocation. A flexing column can use a grid or an explicit scroll node when it needs a fixed viewport. Stylesheet-driven regions use the same `scroll_state`, `scroll_to`, focus reveal, and scrollbar interactions as explicit scroll nodes.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.

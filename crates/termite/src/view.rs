@@ -24,6 +24,7 @@ pub struct Node {
     pub(crate) help: Option<String>,
     pub(crate) border_title: Option<RichText>,
     pub(crate) border_subtitle: Option<RichText>,
+    pub(crate) flow_scroll: (u16, u16),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -277,6 +278,7 @@ impl Node {
             help: None,
             border_title: None,
             border_subtitle: None,
+            flow_scroll: (0, 0),
         }
     }
 
@@ -500,16 +502,20 @@ impl Node {
     }
 
     pub(crate) fn retain_widgets(&mut self, previous: &Node) {
-        fn index<'a>(root: &'a Node, nodes: &mut HashMap<Key, &'a Kind>) {
-            if matches!(root.kind, Kind::Widget(_) | Kind::Panes(_)) {
-                nodes.insert(root.key, &root.kind);
+        fn index<'a>(root: &'a Node, nodes: &mut HashMap<Key, &'a Node>) {
+            if matches!(root.kind, Kind::Widget(_) | Kind::Panes(_)) || root.flow_scroll != (0, 0) {
+                nodes.insert(root.key, root);
             }
             root.visit_children(|child| index(child, nodes));
         }
-        fn restore(root: &mut Node, nodes: &HashMap<Key, &Kind>) {
-            match (&mut root.kind, nodes.get(&root.key).copied()) {
+        fn restore(root: &mut Node, nodes: &HashMap<Key, &Node>) {
+            let previous = nodes.get(&root.key).copied();
+            match (&mut root.kind, previous.map(|node| &node.kind)) {
                 (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
                 (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
+                (Kind::Row(_), Some(Kind::Row(_))) | (Kind::Column(_), Some(Kind::Column(_))) => {
+                    root.flow_scroll = previous.map_or((0, 0), |node| node.flow_scroll);
+                }
                 _ => {}
             }
             root.visit_children_mut(|child| restore(child, nodes));

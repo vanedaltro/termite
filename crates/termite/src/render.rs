@@ -1030,7 +1030,9 @@ impl<'view> Painter<'_, 'view> {
         if self.visible && content != bounds {
             Arc::make_mut(&mut self.frame.content_bounds).insert(node.key, content);
         }
-        if !content.empty() || matches!(node.kind, Kind::Scroll { .. }) {
+        if !self.paint_flow_scroller(node, content, content.intersection(clip))
+            && (!content.empty() || matches!(node.kind, Kind::Scroll { .. }))
+        {
             self.paint_kind(node, content, content.intersection(clip));
         }
         if let Some(surface) = surface {
@@ -1066,12 +1068,14 @@ impl<'view> Painter<'_, 'view> {
         } else {
             node.visit_children(|child| self.repaint_node(child, positions));
         }
-        if let Kind::Scroll { scrollbars, .. } = &node.kind
-            && let Some(layout) = self.frame.scroll_layout(node.key)
-        {
+        if let Some(layout) = self.frame.scroll_layout(node.key) {
+            let scrollbars = match &node.kind {
+                Kind::Scroll { scrollbars, .. } => *scrollbars,
+                _ => crate::Scrollbars::default(),
+            };
             let (_, colors) =
                 self.styles
-                    .resolve_scrollbars(&self.path, self.details.selectors, *scrollbars);
+                    .resolve_scrollbars(&self.path, self.details.selectors, scrollbars);
             self.paint_scrollbars(node.key, layout, &colors, content.clip);
         }
         self.animated_style = previous;
@@ -1363,7 +1367,12 @@ impl<'view> Painter<'_, 'view> {
         let insets = self
             .styles
             .content_insets(&self.path, self.details.selectors);
-        let width = insets.content_width(width);
+        let rows = self.desired_content_rows(node, insets.content_width(width));
+        self.path.pop();
+        extent(i32::from(rows) + insets.vertical())
+    }
+
+    fn desired_content_rows(&mut self, node: &'view Node, width: u16) -> u16 {
         let styled_rows = match &node.kind {
             Kind::Row(children) if self.flow_uses_styles() => {
                 let slots = self.row_slots(children, width);
@@ -1406,11 +1415,133 @@ impl<'view> Painter<'_, 'view> {
                 .map(|flow| crate::RichText::plain(text).desired_rows_with_flow(width, flow)),
             _ => None,
         };
-        let rows = styled_rows.unwrap_or_else(|| {
+        styled_rows.unwrap_or_else(|| {
             node.desired_rows(width, |child, width| self.desired_rows(child, width))
-        });
+        })
+    }
+
+    fn intrinsic_columns(&mut self, node: &'view Node) -> u16 {
+        if !self.node_displayed(node) || self.node_absolute(node) {
+            return 0;
+        }
+        let margin = self.node_margin(node);
+        extent(i32::from(self.intrinsic_box_columns(node)) + margin.left + margin.right)
+    }
+
+    fn intrinsic_box_columns(&mut self, node: &'view Node) -> u16 {
+        self.path.push(node);
+        let insets = self
+            .styles
+            .content_insets(&self.path, self.details.selectors);
+        let needed = self.intrinsic_content_columns(node);
         self.path.pop();
-        extent(i32::from(rows) + insets.vertical())
+        extent(i32::from(needed) + insets.left + insets.right)
+    }
+
+    fn intrinsic_content_columns(&mut self, node: &'view Node) -> u16 {
+        let text_width = |text: &str| {
+            text.lines()
+                .map(UnicodeWidthStr::width)
+                .max()
+                .unwrap_or(0)
+                .min(usize::from(u16::MAX)) as u16
+        };
+        match &node.kind {
+            Kind::Label(text) | Kind::Button { text, .. } => text_width(text),
+            Kind::RichText(text) => {
+                let plain: String = text.spans.iter().map(|span| span.text.as_str()).collect();
+                text_width(&plain)
+            }
+            Kind::Row(children) => {
+                let mut count = 0u16;
+                let mut widest = 0;
+                let mut space = 0i32;
+                let mut previous = None;
+                for child in children {
+                    if self.node_displayed(child) && !self.node_absolute(child) {
+                        let margin = self.node_margin(child);
+                        space = space.saturating_add(
+                            previous.map_or(margin.left, |right: i32| right.max(margin.left)),
+                        );
+                        count = count.saturating_add(1);
+                        widest = widest.max(self.intrinsic_box_columns(child));
+                        previous = Some(margin.right);
+                    }
+                }
+                extent(
+                    i32::from(widest.saturating_mul(count))
+                        .saturating_add(space)
+                        .saturating_add(previous.unwrap_or(0)),
+                )
+            }
+            Kind::Column(children) => children
+                .iter()
+                .map(|child| self.intrinsic_columns(child))
+                .max()
+                .unwrap_or(0),
+            Kind::Buffer(buffer) => buffer.size().columns,
+            Kind::Drawing(drawing) => drawing.columns,
+            Kind::Canvas(commands) => commands
+                .iter()
+                .map(|command| extent(i32::from(command.x) + i32::from(text_width(&command.text))))
+                .max()
+                .unwrap_or(0),
+            Kind::Animated { child, .. } => self.intrinsic_columns(child),
+            Kind::Panes(panes) => panes
+                .child()
+                .map_or(0, |child| self.intrinsic_columns(child)),
+            _ => 0,
+        }
+    }
+
+    fn paint_flow_scroller(&mut self, node: &'view Node, bounds: Rect, clip: Rect) -> bool {
+        if !self.styles.uses_overflow || !matches!(node.kind, Kind::Column(_) | Kind::Row(_)) {
+            return false;
+        }
+        let (settings, colors) = self.styles.resolve_scrollbars(
+            &self.path,
+            self.details.selectors,
+            crate::Scrollbars::default(),
+        );
+        let [horizontal, vertical] = settings.configured;
+        if !horizontal && !vertical {
+            return false;
+        }
+        let columns = if horizontal {
+            self.intrinsic_content_columns(node)
+        } else {
+            0
+        };
+        let mut size = Size::new(columns, 0);
+        let (x, y) = node.flow_scroll;
+        let layout = loop {
+            let layout = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
+            let width = columns.max(layout.viewport.width);
+            if !vertical || layout.viewport.empty() {
+                break layout;
+            }
+            let rows = self.desired_content_rows(node, width);
+            if rows <= size.rows {
+                break layout;
+            }
+            size.rows = rows;
+        };
+        Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
+        let viewport = layout.viewport;
+        if !viewport.empty() {
+            self.paint_kind(
+                node,
+                Rect::new(
+                    viewport.x - i32::from(layout.state.x),
+                    viewport.y - i32::from(layout.state.y),
+                    columns.max(viewport.width),
+                    size.rows.max(viewport.height),
+                ),
+                clip.intersection(viewport),
+            );
+        }
+        self.paint_scrollbars(node.key, layout, &colors, clip);
+        true
     }
 
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect) {

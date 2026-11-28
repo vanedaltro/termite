@@ -70,6 +70,7 @@ pub(crate) struct Styles {
     uses_offsets: bool,
     uses_layer_rules: bool,
     pub(crate) uses_shadows: bool,
+    pub(crate) uses_overflow: bool,
     pub(crate) uses_position: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
@@ -888,6 +889,15 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property == Property::Shadow);
+        self.uses_overflow = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| {
+                matches!(
+                    declaration.property,
+                    Property::OverflowX | Property::OverflowY
+                )
+            });
         self.uses_action_link_hover = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1446,6 +1456,7 @@ impl Styles {
         if let Some(Value::Cells(size)) = value(Property::ScrollbarVerticalSize) {
             bars.vertical.thickness = *size;
         }
+        let mut configured = [false; 2];
         let locked = [
             (Property::OverflowX, &mut bars.horizontal),
             (Property::OverflowY, &mut bars.vertical),
@@ -1456,6 +1467,7 @@ impl Styles {
                 _ => None,
             };
             if let Some(overflow) = overflow {
+                configured[usize::from(property == Property::OverflowY)] = true;
                 axis.visibility = overflow;
             }
             match value(Property::ScrollbarVisibility) {
@@ -1523,6 +1535,7 @@ impl Styles {
                 bars,
                 vertical_gutter,
                 locked,
+                configured,
             },
             ScrollbarPaint {
                 track,
@@ -1534,6 +1547,27 @@ impl Styles {
                 active_thumb,
             },
         )
+    }
+
+    pub(crate) fn has_scroll_overflow(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
+        let siblings = path
+            .first()
+            .and_then(|root| self.sibling_positions(root, context));
+        let winners = self.winners(
+            path,
+            SelectorContext {
+                siblings: siblings.as_ref(),
+                ..context
+            },
+        );
+        [Property::OverflowX, Property::OverflowY]
+            .into_iter()
+            .any(|property| {
+                matches!(
+                    winners[property as usize],
+                    Some((_, Value::ScrollOverflow(_)))
+                )
+            })
     }
 
     pub(crate) fn quantize(&self, style: Style) -> Style {

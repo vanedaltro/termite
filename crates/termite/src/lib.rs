@@ -484,10 +484,13 @@ impl Session {
     pub fn set_stylesheet(&mut self, css: &str) -> Result<(), Error> {
         self.ensure_open()?;
         let filtered_presentation = self.styles.filters_presentation();
+        let had_overflow = self.styles.uses_overflow;
         let invalidation = self.styles.replace(css).map_err(Error::InvalidStyle)?;
         self.invalidate(invalidation);
         if filtered_presentation || self.styles.filters_presentation() {
             self.reconcile_visibility();
+        } else if had_overflow || self.styles.uses_overflow {
+            self.reconcile_focus();
         }
         Ok(())
     }
