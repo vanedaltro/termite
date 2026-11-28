@@ -825,6 +825,7 @@ struct SceneEditorOptions {
     validation: Validation,
     validators: Vec<crate::FieldValidator>,
     allow_empty: bool,
+    validate_on: Vec<crate::ValidationTrigger>,
     placeholder: String,
     mask: Option<char>,
     template: Option<String>,
@@ -841,6 +842,7 @@ impl SceneEditorOptions {
         editor.read_only = self.read_only;
         editor.validation = self.validation;
         editor.set_validators(self.validators, self.allow_empty)?;
+        editor.set_validation_triggers(self.validate_on)?;
         editor.placeholder = self.placeholder;
         editor.mask = self.mask;
         if let Some(template) = self.template {

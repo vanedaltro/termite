@@ -284,6 +284,15 @@ outcome includes the selected keys in view order.
   slots before running the configured validators. Use either a template
   or the password `mask` option. Rust exposes `InputTemplate::parse` and
   `Editor::set_template`.
+- ABI 1.32 advertises `TERMITE_CAP_VALIDATION_EVENTS`. Set a field's
+  `validate_on` to any combination of `changed`, `blur`, and
+  `submitted`. The next `poll_widget` events include
+  `field_validation` with the trigger, `valid`, and the ordered
+  `failures` array. Change and submit diagnostics follow their edit
+  events. Blur reports the value of the field leaving focus, including
+  when its screen is suspended. Omitting `validate_on` keeps the
+  existing edit event stream. Enter continues to validate before
+  submission regardless of which events the field publishes.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.

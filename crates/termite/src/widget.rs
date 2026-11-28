@@ -456,6 +456,11 @@ pub enum WidgetOutcome {
     Edit {
         event: EditEvent,
     },
+    FieldValidation {
+        trigger: crate::ValidationTrigger,
+        valid: bool,
+        failures: Vec<crate::ValidationFailure>,
+    },
     Scrolled {
         x: u16,
         y: u16,
@@ -533,6 +538,30 @@ impl Session {
                 generation: owner.id.generation,
                 outcome,
             });
+        }
+    }
+
+    pub(crate) fn field_validation_event(
+        &self,
+        key: Key,
+        trigger: crate::ValidationTrigger,
+    ) -> Option<WidgetEvent> {
+        let owner = self.component(key)?;
+        let failures = self.widget_value(key).ok()?.validation_on(trigger)?;
+        Some(WidgetEvent {
+            key,
+            generation: owner.id.generation,
+            outcome: WidgetOutcome::FieldValidation {
+                trigger,
+                valid: failures.is_empty(),
+                failures,
+            },
+        })
+    }
+
+    pub(crate) fn queue_field_validation(&mut self, key: Key, trigger: crate::ValidationTrigger) {
+        if let Some(event) = self.field_validation_event(key, trigger) {
+            self.widget_events.push_back(event);
         }
     }
 
@@ -697,6 +726,9 @@ impl Session {
                     event: event.clone(),
                 },
             );
+            if event == EditEvent::Changed {
+                self.queue_field_validation(key, crate::ValidationTrigger::Changed);
+            }
             self.invalidate(Invalidation::Paint);
         }
         Ok(event)
@@ -877,7 +909,31 @@ impl Session {
             self.next_directory_ticket =
                 ticket.checked_add(1).expect("directory tickets exhausted");
         }
+        let validation = match &outcome {
+            WidgetOutcome::Edit {
+                event: EditEvent::Changed | EditEvent::Cut(_),
+            } => Some(crate::ValidationTrigger::Changed),
+            WidgetOutcome::Edit {
+                event: EditEvent::Submitted(_),
+            } => Some(crate::ValidationTrigger::Submitted),
+            WidgetOutcome::Edit {
+                event: EditEvent::ValidationError(_),
+            } if matches!(
+                input,
+                InteractionInput::Key {
+                    key: KeySymbol::Enter,
+                    ..
+                }
+            ) =>
+            {
+                Some(crate::ValidationTrigger::Submitted)
+            }
+            _ => None,
+        };
         self.queue_widget(key, outcome);
+        if let Some(trigger) = validation {
+            self.queue_field_validation(key, trigger);
+        }
         if rows_changed {
             self.invalidate(Invalidation::Layout);
         } else if tree_width_changed {

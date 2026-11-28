@@ -517,6 +517,9 @@ impl Session {
 
     pub(crate) fn set_focus(&mut self, key: Option<Key>) {
         if key != self.focus {
+            if let Some(previous) = self.focus {
+                self.queue_field_validation(previous, crate::ValidationTrigger::Blur);
+            }
             if self
                 .routing
                 .editor_capture

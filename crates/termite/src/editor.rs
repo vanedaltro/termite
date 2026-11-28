@@ -87,6 +87,7 @@ pub struct Editor {
     pub validation: Validation,
     validators: Vec<crate::FieldValidator>,
     allow_empty: bool,
+    validate_on: Vec<crate::ValidationTrigger>,
     template: Option<crate::InputTemplate>,
     pub placeholder: String,
     pub mask: Option<char>,
@@ -115,6 +116,7 @@ impl Editor {
             validation: Validation::None,
             validators: Vec::new(),
             allow_empty: false,
+            validate_on: Vec::new(),
             template: None,
             placeholder: String::new(),
             mask: None,
@@ -200,6 +202,27 @@ impl Editor {
         self.validators = validators;
         self.allow_empty = allow_empty;
         Ok(())
+    }
+
+    /// Select the field events that also publish a full validation result.
+    pub fn set_validation_triggers(
+        &mut self,
+        triggers: Vec<crate::ValidationTrigger>,
+    ) -> Result<(), &'static str> {
+        if self.mode != EditMode::Field && !triggers.is_empty() {
+            return Err("validation events require field mode");
+        }
+        self.validate_on = triggers;
+        Ok(())
+    }
+
+    pub(crate) fn validation_on(
+        &self,
+        trigger: crate::ValidationTrigger,
+    ) -> Option<Vec<crate::ValidationFailure>> {
+        self.validate_on
+            .contains(&trigger)
+            .then(|| self.validation_failures().collect())
     }
 
     /// Return every validation failure in evaluation order.

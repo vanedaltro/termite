@@ -11,6 +11,12 @@ failure codes and messages independently of submission.
 - AND the rendered field remains masked
 - AND valid input can be submitted through the same field
 
+#### Scenario: Publish validation during editing and focus transitions
+- GIVEN a field requests validation diagnostics on edit, blur, and submit
+- WHEN it changes value, loses focus, or attempts submission
+- THEN each configured trigger reports validity and ordered failures with the field's mount generation
+- AND inspecting the value or moving its cursor does not publish a diagnostic event
+
 ### Requirement: Template-based text fields
 Text fields SHALL support required and optional character slots,
 literal separators, case conversion, and validation of formatted input.

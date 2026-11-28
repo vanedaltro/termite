@@ -1,0 +1,55 @@
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"editor","mode":"field","key":3,"options":{"validators":[{"kind":"required"},{"kind":"digits"}],"validate_on":["changed","blur","submitted"],"suggestions":["12","123"]}},{"kind":"button","key":4,"action":10,"text":"Next"}]}},"expect":{}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":false,"failures":[{"code":"required","message":"a value is required"},{"code":"digits","message":"enter digits only"}]}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"validation_error":"a value is required"}}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"generation":2,"outcome":{"kind":"field_validation","trigger":"submitted","valid":false,"failures":[{"code":"required","message":"a value is required"},{"code":"digits","message":"enter digits only"}]}}}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"x"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"generation":2,"outcome":{"kind":"field_validation","trigger":"changed","valid":false,"failures":[{"code":"digits","message":"enter digits only"}]}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"focus","key":4},"expect":null}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"generation":2,"outcome":{"kind":"field_validation","trigger":"blur","valid":false,"failures":[{"code":"digits","message":"enter digits only"}]}}}
+{"request":{"op":"focus","key":4},"expect":null}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"focus","key":3},"expect":null}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"a"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"1"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"generation":2,"outcome":{"kind":"field_validation","trigger":"changed","valid":true,"failures":[]}}}
+{"request":{"op":"apply_editor_suggestion","key":3,"index":0},"expect":"changed"}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"generation":2,"outcome":{"kind":"field_validation","trigger":"changed","valid":true,"failures":[]}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"submitted":"12"}}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"generation":2,"outcome":{"kind":"field_validation","trigger":"submitted","valid":true,"failures":[]}}}
+{"request":{"op":"push_screen","name":"details","screen":"screen","root":{"kind":"editor","mode":"field","key":3,"options":{"validators":[{"kind":"required"},{"kind":"digits"}],"validate_on":["blur"],"suggestions":["12","123"]}}},"expect":null}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"generation":2,"outcome":{"kind":"field_validation","trigger":"blur","valid":true,"failures":[]}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"validation_error":"a value is required"}}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"pop_screen"},"expect":null}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"generation":4,"outcome":{"kind":"field_validation","trigger":"blur","valid":false,"failures":[{"code":"required","message":"a value is required"},{"code":"digits","message":"enter digits only"}]}}}
+{"request":{"op":"widget_state","key":3},"expect":{"kind":"editor","value":"12"}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"editor","mode":"field","key":3,"options":{"validators":[{"kind":"required"},{"kind":"digits"}],"validate_on":[],"suggestions":["12","123"]}},{"kind":"button","key":4,"action":10,"text":"Next"}]}},"expect":{"lifecycle":[]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"backspace","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"focus","key":4},"expect":null}
+{"request":{"op":"poll_widget"},"expect":null}

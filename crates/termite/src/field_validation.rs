@@ -1,6 +1,15 @@
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
+/// The field lifecycle events that can publish validation results.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ValidationTrigger {
+    Changed,
+    Blur,
+    Submitted,
+}
+
 /// An inclusive finite numeric bound for field validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "f64")]

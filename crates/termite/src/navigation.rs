@@ -145,6 +145,9 @@ impl Session {
             .inactive_modes
             .remove(name)
             .ok_or(Error::InvalidScreen)?;
+        if let Some(previous) = self.focus {
+            self.queue_field_validation(previous, crate::ValidationTrigger::Blur);
+        }
         let mut view = self.take_screen_view();
         view.routing.release_pointer();
         self.palette.cancel();
@@ -243,11 +246,15 @@ impl Session {
             return Err(Error::InvalidScreen);
         }
 
+        let blur = self
+            .focus
+            .and_then(|key| self.field_validation_event(key, crate::ValidationTrigger::Blur));
         let mut previous = self.take_screen_view();
         if let Err(error) = self.submit(view) {
             self.restore_screen_view(previous);
             return Err(error);
         }
+        self.widget_events.extend(blur);
         previous.routing.release_pointer();
         self.palette.cancel();
         let suspended = std::mem::replace(&mut self.navigation.active, name);
@@ -293,6 +300,7 @@ impl Session {
     ) -> (ScreenView, Result<(), Error>) {
         // Updating a suspended view temporarily borrows the active tree machinery.
         let active_notifications = std::mem::take(&mut self.focus_notifications);
+        let active_widget_events = std::mem::take(&mut self.widget_events);
         let active = self.take_screen_view();
         if let Some(view) = previous {
             self.restore_screen_view(view);
@@ -301,6 +309,7 @@ impl Session {
         let updated = self.take_screen_view();
         self.restore_screen_view(active);
         self.focus_notifications = active_notifications;
+        self.widget_events = active_widget_events;
         (updated, result)
     }
 
@@ -312,6 +321,9 @@ impl Session {
             return Err(Error::InvalidScreen);
         }
         let previous = self.navigation.stack.pop().ok_or(Error::InvalidScreen)?;
+        if let Some(key) = self.focus {
+            self.queue_field_validation(key, crate::ValidationTrigger::Blur);
+        }
         self.palette.cancel();
         for component in self.components.list() {
             self.scheduler.unmount(component.id);

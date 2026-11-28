@@ -104,13 +104,14 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_SESSION_SUBTITLE, CAP_TERMINAL_SUSPENSION, CAP_OUTPUT_ROUTING,
         CAP_TIMER_CONTROL, CAP_WORKER_GROUPS, CAP_WORKER_PROGRESS, CAP_TABLE_LABELS,
         CAP_STYLED_TABLE_CELLS, CAP_TABLE_ROW_HEIGHTS, CAP_TABLE_ROW_STYLES,
-        CAP_TABLE_SORT_AND_WIDTHS, CAP_FIELD_VALIDATORS, CAP_INPUT_TEMPLATES, _load,
+        CAP_TABLE_SORT_AND_WIDTHS, CAP_FIELD_VALIDATORS, CAP_INPUT_TEMPLATES,
+        CAP_VALIDATION_EVENTS, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 31
+    assert api.termite_abi_version() & 0xFFFF >= 32
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -139,6 +140,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_TABLE_SORT_AND_WIDTHS
     assert capabilities & CAP_FIELD_VALIDATORS
     assert capabilities & CAP_INPUT_TEMPLATES
+    assert capabilities & CAP_VALIDATION_EVENTS
 
 
 def verify_terminal(stage, enhanced):
@@ -282,6 +284,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "data-table-sort")
     verify_replay(stage, sys.argv[2], "field-validation")
     verify_replay(stage, sys.argv[2], "input-template")
+    verify_replay(stage, sys.argv[2], "field-validation-events")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")
