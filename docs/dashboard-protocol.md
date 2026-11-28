@@ -378,6 +378,14 @@ attribute names, brackets, paths, URLs, UUIDs, and common address
 formats in diagnostic text. Highlighting changes foreground color
 and preserves explicit colors and targets.
 
+ABI 1.40 advertises `TERMITE_CAP_LOG_HIGHLIGHT_RULES`. A log can supply
+`highlight_rules`, an array of objects with a Rust regular-expression
+`pattern` and a span `style`. A nonempty array replaces the built-in
+profile for subsequent `write_log` calls. Where matches overlap, the
+first rule in the array supplies the style. Explicit markup overrides
+the rule for any style attributes it sets. Empty matches are ignored,
+and an invalid rule rejects the submitted view.
+
 ABI 1.36 advertises `TERMITE_CAP_LOG_WRAP`. Send `append_wrapped_log`
 with `key`, `spans`, and an optional positive column `width` to wrap an
 entry at word boundaries. Omitting `width` uses the mounted log's

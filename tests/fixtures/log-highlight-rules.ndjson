@@ -1,0 +1,11 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":36,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":36,"rows":5}}}
+{"request":{"op":"submit","root":{"kind":"log","key":8,"rows":5,"markup":true,"highlight":"repr","highlight_rules":[{"pattern":"^","style":{"foreground":263}},{"pattern":"BC","style":{"foreground":261,"background":264,"bold":true}},{"pattern":"[A-D]+","style":{"foreground":258}},{"pattern":"é+","style":{"foreground":262}}]}},"expect":{}}
+{"request":{"op":"write_log","key":8,"text":"pre[link=https://example.com]AB[fg=#ffcc00]C[/]D[/]post éé http://x"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"preABCDpost éé http://x"]],"cell_styles":[[0,0,{"symbol":"p","foreground":1}],[3,0,{"symbol":"A","foreground":258}],[4,0,{"symbol":"B","foreground":261,"background":264,"bold":true}],[5,0,{"symbol":"C","foreground":33541120,"background":264,"bold":true}],[6,0,{"symbol":"D","foreground":258}],[12,0,{"symbol":"é","foreground":262}],[15,0,{"symbol":"h","foreground":1}]]}
+{"request":{"op":"text_at","column":5,"row":0},"expect":{"key":8,"target":{"link":"https://example.com"}}}
+{"request":{"op":"write_log","key":8,"width":3,"text":"ABCD ABCD"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,1,"ABC"],[0,2,"D"],[0,3,"ABC"],[0,4,"D"]],"cell_styles":[[1,3,{"symbol":"B","foreground":261,"bold":true}],[0,4,{"symbol":"D","foreground":258,"bold":false}]]}
+{"request":{"op":"submit","root":{"kind":"log","key":8,"rows":5,"highlight":"repr","follow_tail":true}},"expect":{}}
+{"request":{"op":"write_log","key":8,"text":"http://x"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ABC"],[0,4,"http://x"]],"cell_styles":[[1,0,{"symbol":"B","foreground":261}],[0,4,{"symbol":"h","foreground":262}]]}

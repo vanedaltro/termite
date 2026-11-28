@@ -134,3 +134,30 @@ fn malformed_markup_leaves_log_history_intact() {
     assert_eq!(first.symbol, "k");
     assert!(first.style.bold);
 }
+
+#[test]
+fn an_invalid_highlight_rule_leaves_the_existing_rules_and_history_mounted() {
+    use termite::document::{DocumentError, execute};
+
+    let mut session = Session::headless(Size::new(12, 2), Theme::default()).unwrap();
+    execute(
+        &mut session,
+        r#"{"op":"submit","root":{"kind":"log","key":6,"rows":2,"highlight_rules":[{"pattern":"OK","style":{"foreground":2}}]}}"#,
+    )
+    .unwrap();
+    session.write_log(6, "OK", false, None).unwrap();
+    assert!(matches!(
+        execute(
+            &mut session,
+            r#"{"op":"submit","root":{"kind":"log","key":6,"limit":0,"highlight_rules":[{"pattern":"(","style":{}}]}}"#,
+        ),
+        Err(DocumentError::InvalidLogHighlight(_))
+    ));
+    session.write_log(6, "OK again", false, None).unwrap();
+    let frame = session.draw().unwrap();
+    for row in [0, 1] {
+        let cell = frame.cell(0, row).unwrap();
+        assert_eq!(cell.symbol, "O");
+        assert_eq!(cell.style.foreground, Color::Cyan);
+    }
+}

@@ -5,7 +5,9 @@ use std::{collections::VecDeque, num::NonZeroU16, ops::Range};
 use serde_json::Value;
 
 use crate::{
-    Color, EditorSyntax, LogHighlight, MarkupError, RichText, TextOverflow, TextSpan, TextStyle,
+    Color, EditorSyntax, LogHighlight, LogHighlightRule, MarkupError, RichText, TextOverflow,
+    TextSpan, TextStyle,
+    syntax::{highlight_spans, rule_highlights},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,6 +54,7 @@ pub struct LogView {
     pinned_to_tail: bool,
     markup: bool,
     highlight: Option<LogHighlight>,
+    highlight_rules: Vec<LogHighlightRule>,
 }
 
 impl LogView {
@@ -67,6 +70,7 @@ impl LogView {
             pinned_to_tail: follow_tail,
             markup: false,
             highlight: None,
+            highlight_rules: Vec::new(),
         }
     }
 
@@ -91,6 +95,12 @@ impl LogView {
         self
     }
 
+    /// Use custom highlighting rules for formatted writes when the list is nonempty.
+    pub fn with_highlight_rules(mut self, rules: Vec<LogHighlightRule>) -> Self {
+        self.highlight_rules = rules;
+        self
+    }
+
     /// Prepare text for a formatted write. Markup is for trusted templates.
     pub fn format_text(&self, source: &str) -> Result<Vec<TextSpan>, MarkupError> {
         let spans = if self.markup {
@@ -98,8 +108,13 @@ impl LogView {
         } else {
             vec![TextSpan::plain(source)]
         };
+        if !self.highlight_rules.is_empty() {
+            return Ok(highlight_spans(spans, |text| {
+                rule_highlights(&self.highlight_rules, text)
+            }));
+        }
         Ok(match self.highlight {
-            Some(syntax) => syntax.highlight_spans(spans),
+            Some(profile) => highlight_spans(spans, |text| profile.ranges(text)),
             None => spans,
         })
     }

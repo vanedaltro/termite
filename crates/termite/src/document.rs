@@ -18,9 +18,10 @@ use crate::{
     ThemeAppearance, ThemePalette, Track, Update, WorkResult,
 };
 use crate::{
-    Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogHighlight, LogView,
-    MarkdownDocument, MarkdownView, Motion, MotionProperty, MotionTiming, MotionValue, RichText,
-    TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget, Validation, ViewError, Widget,
+    Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogHighlight,
+    LogHighlightRule, LogView, MarkdownDocument, MarkdownView, Motion, MotionProperty,
+    MotionTiming, MotionValue, RichText, TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget,
+    Validation, ViewError, Widget,
 };
 
 /// A malformed dashboard document or a failed runtime operation.
@@ -30,6 +31,7 @@ pub enum DocumentError {
     Runtime(Error),
     Markup(crate::MarkupError),
     InvalidColor(u32),
+    InvalidLogHighlight(regex::Error),
 }
 
 impl From<Error> for DocumentError {
@@ -45,6 +47,7 @@ impl std::fmt::Display for DocumentError {
             Self::Runtime(error) => error.fmt(formatter),
             Self::Markup(error) => error.fmt(formatter),
             Self::InvalidColor(color) => write!(formatter, "invalid dashboard color code {color}"),
+            Self::InvalidLogHighlight(error) => error.fmt(formatter),
         }
     }
 }
@@ -586,6 +589,20 @@ struct SceneTableSpan {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct SceneLogHighlightRule {
+    pattern: String,
+    style: SceneTextStyle,
+}
+
+impl SceneLogHighlightRule {
+    fn build(self) -> Result<LogHighlightRule, DocumentError> {
+        LogHighlightRule::new(&self.pattern, self.style.build()?)
+            .map_err(DocumentError::InvalidLogHighlight)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SceneTableColumn {
     key: Key,
     header: String,
@@ -785,6 +802,8 @@ enum SceneLayout {
         #[serde(default)]
         markup: bool,
         highlight: Option<LogHighlight>,
+        #[serde(default)]
+        highlight_rules: Vec<SceneLogHighlightRule>,
         #[serde(default)]
         follow_tail: bool,
         #[serde(default = "one")]
@@ -1277,12 +1296,18 @@ impl SceneLayout {
                 max_lines,
                 markup,
                 highlight,
+                highlight_rules,
                 follow_tail,
                 rows,
             } => {
+                let rules = highlight_rules
+                    .into_iter()
+                    .map(SceneLogHighlightRule::build)
+                    .collect::<Result<_, _>>()?;
                 let view = LogView::new(limit.unwrap_or(usize::MAX), follow_tail)
                     .with_max_lines(max_lines)
-                    .with_highlight(markup, highlight);
+                    .with_highlight(markup, highlight)
+                    .with_highlight_rules(rules);
                 Node::widget(key, Widget::log(view, rows))
             }
             Self::Value {

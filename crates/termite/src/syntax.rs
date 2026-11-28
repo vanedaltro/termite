@@ -1,6 +1,6 @@
 //! Lightweight lexical highlighting for editable and logged text.
 
-use std::{net::IpAddr, ops::Range, sync::LazyLock};
+use std::{collections::BTreeSet, net::IpAddr, ops::Range, sync::LazyLock};
 
 use regex::Regex;
 use serde::Deserialize;
@@ -33,50 +33,118 @@ impl From<EditorSyntax> for LogHighlight {
 }
 
 impl LogHighlight {
-    pub(crate) fn highlight_spans(self, spans: Vec<TextSpan>) -> Vec<TextSpan> {
-        let text: String = spans.iter().map(|span| span.text.as_str()).collect();
-        let highlights = match self {
-            Self::Repr => repr_highlights(&text),
-            Self::Rust => EditorSyntax::Rust.highlights(&text),
-            Self::Json => EditorSyntax::Json.highlights(&text),
-        };
-        if highlights.is_empty() {
-            return spans;
+    pub(crate) fn ranges(self, text: &str) -> Vec<(Range<usize>, TextStyle)> {
+        match self {
+            Self::Repr => repr_highlights(text),
+            Self::Rust => EditorSyntax::Rust.highlights(text),
+            Self::Json => EditorSyntax::Json.highlights(text),
         }
-        let mut pending = highlights.into_iter().peekable();
-        let mut output = Vec::new();
-        let mut start = 0;
-        for span in spans {
-            let end = start + span.text.len();
-            let mut cursor = start;
-            let mut push = |from, to, foreground| {
-                if from < to {
-                    output.push(TextSpan {
-                        text: text[from..to].into(),
-                        style: TextStyle {
-                            foreground: span.style.foreground.or(foreground),
-                            ..span.style
-                        },
-                        target: span.target.clone(),
-                    });
-                }
-            };
-            while let Some((range, style)) = pending.peek().filter(|(range, _)| range.start < end) {
-                let first = cursor.max(range.start);
-                let last = end.min(range.end);
-                push(cursor, first, None);
-                push(first, last, style.foreground);
-                cursor = last;
-                if range.end > end {
-                    break;
-                }
-                pending.next();
-            }
-            push(cursor, end, None);
-            start = end;
-        }
-        output
     }
+}
+
+/// A compiled regular expression and the style to use on its matches.
+#[derive(Debug, Clone)]
+pub struct LogHighlightRule {
+    pattern: Regex,
+    style: TextStyle,
+}
+
+impl LogHighlightRule {
+    pub fn new(pattern: &str, style: TextStyle) -> Result<Self, regex::Error> {
+        Ok(Self {
+            pattern: Regex::new(pattern)?,
+            style,
+        })
+    }
+}
+
+impl PartialEq for LogHighlightRule {
+    fn eq(&self, other: &Self) -> bool {
+        self.pattern.as_str() == other.pattern.as_str() && self.style == other.style
+    }
+}
+
+impl Eq for LogHighlightRule {}
+
+pub(crate) fn rule_highlights(
+    rules: &[LogHighlightRule],
+    text: &str,
+) -> Vec<(Range<usize>, TextStyle)> {
+    let mut edges = Vec::new();
+    for (index, rule) in rules.iter().enumerate() {
+        for matched in rule
+            .pattern
+            .find_iter(text)
+            .filter(|matched| !matched.is_empty())
+        {
+            edges.push((matched.start(), true, index));
+            edges.push((matched.end(), false, index));
+        }
+    }
+    // At shared boundaries close the earlier match before opening its neighbor.
+    edges.sort_unstable();
+    let mut active = BTreeSet::new();
+    let mut highlights = Vec::new();
+    for edge in edges.windows(2) {
+        let (start, opening, index) = edge[0];
+        let end = edge[1].0;
+        if opening {
+            active.insert(index);
+        } else {
+            active.remove(&index);
+        }
+        if start < end
+            && let Some(&rule) = active.first()
+        {
+            highlights.push((start..end, rules[rule].style));
+        }
+    }
+    highlights
+}
+
+pub(crate) fn highlight_spans(
+    spans: Vec<TextSpan>,
+    find: impl FnOnce(&str) -> Vec<(Range<usize>, TextStyle)>,
+) -> Vec<TextSpan> {
+    let text: String = spans.iter().map(|span| span.text.as_str()).collect();
+    let highlights = find(&text);
+    if highlights.is_empty() {
+        return spans;
+    }
+    let mut pending = highlights.into_iter().peekable();
+    let mut output = Vec::new();
+    let mut start = 0;
+    for span in spans {
+        let end = start + span.text.len();
+        let mut cursor = start;
+        let mut push = |from, to, style: TextStyle| {
+            if from < to {
+                output.push(TextSpan {
+                    text: text[from..to].into(),
+                    style: TextStyle {
+                        foreground: span.style.foreground.or(style.foreground),
+                        background: span.style.background.or(style.background),
+                        bold: span.style.bold.or(style.bold),
+                    },
+                    target: span.target.clone(),
+                });
+            }
+        };
+        while let Some((range, style)) = pending.peek().filter(|(range, _)| range.start < end) {
+            let first = cursor.max(range.start);
+            let last = end.min(range.end);
+            push(cursor, first, TextStyle::default());
+            push(first, last, *style);
+            cursor = last;
+            if range.end > end {
+                break;
+            }
+            pending.next();
+        }
+        push(cursor, end, TextStyle::default());
+        start = end;
+    }
+    output
 }
 
 impl EditorSyntax {

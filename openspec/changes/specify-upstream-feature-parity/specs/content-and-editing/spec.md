@@ -78,3 +78,10 @@ structured values, and clearing retained history.
 - WHEN it receives diagnostic text containing values, paths, addresses, or identifiers
 - THEN recognizable tokens are colored without changing their text or adding links
 - AND highlighting continues across markup boundaries while preserving explicit styles and targets
+
+#### Scenario: Apply application-defined highlighting rules
+- GIVEN a log uses ordered application-defined matching rules
+- WHEN it receives text matching one or more rules
+- THEN the first matching rule styles each matching position while retaining explicit markup and targets
+- AND replacing the rules affects future writes and preserves previously formatted entries
+- AND an invalid pattern rejects the proposed view without altering mounted rules or history

@@ -249,5 +249,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_LOG_TEXT_FORMAT");
     lua_pushinteger(lua, TERMITE_CAP_LOG_REPR_HIGHLIGHT);
     lua_setfield(lua, -2, "CAP_LOG_REPR_HIGHLIGHT");
+    lua_pushinteger(lua, TERMITE_CAP_LOG_HIGHLIGHT_RULES);
+    lua_setfield(lua, -2, "CAP_LOG_HIGHLIGHT_RULES");
     return 1;
 }

@@ -101,7 +101,7 @@ use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
-pub use syntax::{EditorSyntax, LogHighlight};
+pub use syntax::{EditorSyntax, LogHighlight, LogHighlightRule};
 pub use table::{
     Table, TableColumn, TableOptions, TablePosition, TableRow, TableRowHeight, TableRowLabels,
     TableRowStyles, TableSelection, TableSort,
