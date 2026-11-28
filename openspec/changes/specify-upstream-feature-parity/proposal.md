@@ -6,7 +6,8 @@ Termite needs a reviewable contract for the graphical and application features p
 
 ## What Changes
 
-- Define requirements for the observable feature families in Textual 8.2.8 and Ratatui 0.30.2, with a pinned inventory linked to each requirement.
+- Verify equivalent behavior for the full documented terminal UI scope of Textual 8.2.8 using a pinned inventory linked to each requirement. Retain Ratatui 0.30.2 as a behavioral reference for existing capabilities.
+- Replace the Ratatui-backed terminal implementation and remove all direct, optional and transitive Ratatui packages from the release.
 - Plan staged delivery over the existing foundation and add cross-language, platform and installed-artifact acceptance.
 - Describe host-specific integrations and equivalents for upstream implementation mechanisms and assets.
 
@@ -23,6 +24,7 @@ Termite needs a reviewable contract for the graphical and application features p
 - **styling-and-motion** Extend the delivered transitions with the remaining cascade, theme, and decoration contracts.
 
 - **input-and-navigation** Extend the delivered workspace behavior with component enter and leave events, descendant focus notifications, screen modes, and reusable help panels.
+- **rendering-and-platforms** Deliver Termite-owned terminal output while preserving supported backends, viewport semantics, and public frame behavior.
 
 ### Delivered in Milestone 4
 
@@ -43,6 +45,7 @@ Extends the Termite design across the shared runtime, rendering, public APIs, co
 ## Milestone 6 review
 
 - Close the remaining application model, compositor, style and navigation requirements using the current retained runtime and versioned C ABI.
-- Build a conformance index from the [pinned inventory](feature-inventory.md). Verify each named widget and style property with an applicable assertion. Verify shared behavior through Rust, C, C++, Python, Go and Lua consumer artifacts.
+- Reconcile the [pinned inventory](feature-inventory.md) with Textual's documented TUI surface. Verify each named widget, style property and terminal UI behavior using Rust, C, C++, Python, Go and Lua consumer artifacts where applicable.
+- Replace Ratatui buffers, frame output, viewport painting and backend wrappers. Verify the resolved dependency graphs and workspace lockfile after removal.
 - Carry forward the supported terminal, browser and alloc-only profiles from Milestone 5. Publish the verified platforms, capabilities, behavioral equivalents and unsupported combinations.
 - Use the [first-pass audit](release-audit.md) to prioritize implementation and pinpoint where existing suites need stronger assertions.

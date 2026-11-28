@@ -18,6 +18,8 @@ The [pinned OpenSpec feature inventory](../openspec/changes/specify-upstream-fea
 
 ## Cross-language acceptance
 
+The [Milestone 6 release gates](../openspec/roadmap.md#development-milestones) require complete behavioral coverage of the pinned Textual terminal UI catalog and Termite-owned terminal rendering with a Ratatui-free dependency graph.
+
 Each capability should define semantic events, input and focus behavior, headless fixtures, and terminal capability fallbacks. Add the runtime feature in Rust and expose it through the versioned ABI where it is part of the shared UI surface. Verify the same behavior through the six language APIs before calling that capability complete.
 
 Keep terminal capabilities explicit. Color depth, hyperlink support, mouse reporting, Unicode cell width, and available keyboard protocols vary by emulator. Specify observable fallbacks and exercise those fallbacks in headless snapshots.

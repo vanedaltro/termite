@@ -8,6 +8,7 @@ Termite is a Rust library for building rich terminal applications. Developers ca
 
 - One Rust runtime owns the retained component tree, layout, focus, action routing, and terminal lifecycle. Applications own their domain state and update the UI through stable component keys and semantic actions.
 - Use Ratatui and Crossterm behind private adapters for the foundation. Termite owns the public layout and rendering contracts so it can extend cell composition for features such as layers and animation.
+- Ship the feature-parity release with Termite-owned terminal rendering and output adapters. The release dependency graph must exclude Ratatui, including optional and transitive dependencies. Preserve the terminal behavior and supported backend profiles delivered by earlier milestones.
 - Rust gets a native typed API. C gets a versioned ABI with explicit ownership and error reporting. C++, Python, Go, and Lua expose idiomatic interfaces over that ABI. Shared behavior is implemented once in Rust. See the [upstream source review](../docs/research/termite-tui-architecture.md).
 
 ## Capability sequence
@@ -20,7 +21,7 @@ The [development roadmap](roadmap.md) gives the build order, first implementatio
 4. Expand content and widgets. Deliver a gallery and workspace covering rich text, Markdown, logs, forms, trees, tables, and editing.
 5. Add motion and the authoring workflow. Prove animation with a controlled clock and demonstrate stylesheet reload and inspection. Timing, invalidation, and layering requirements can inform earlier changes.
 
-The [upstream parity change](changes/specify-upstream-feature-parity/proposal.md) defines the follow-on requirements and scenarios. Its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) is the coverage reference for Textual and Ratatui. Use focused implementation changes to deliver the requirements in stages.
+The [upstream parity change](changes/specify-upstream-feature-parity/proposal.md) requires observable parity for Textual's documented terminal UI capabilities through Termite's APIs. Its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) also retains Ratatui's observable behavior as a reference for existing features. Use focused implementation changes to deliver the requirements in stages.
 
 ## Acceptance across capabilities
 

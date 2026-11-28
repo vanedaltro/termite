@@ -23,3 +23,14 @@ Termite SHALL provide equivalent public behavior for the pinned catalog, with op
 - GIVEN a developer evaluates an upstream API or branded demo against the catalog
 - WHEN they follow its coverage entry
 - THEN they find a Termite requirement and an explicit equivalence or integration profile
+
+### Requirement: Complete Textual terminal UI coverage
+
+The parity release SHALL provide observable equivalents for the full documented terminal UI capabilities in Textual 8.2.8 through Termite's APIs. The published support matrix SHALL link each applicable capability to a passing case and document terminal fallbacks.
+
+#### Scenario: Verify the pinned Textual catalog
+
+- GIVEN a catalog reconciled with the pinned documentation and public exports for widgets, content, editing, layout, scrolling, styles, themes, animation, input, screens and application runtime
+- WHEN the release conformance suite runs against the six installed consumer APIs and the declared terminal profiles
+- THEN every documented terminal UI behavior has a passing observable equivalent on applicable profiles
+- AND the published support matrix links each behavior to its assertion, applicable APIs and any terminal fallback

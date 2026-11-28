@@ -6,6 +6,8 @@ Sources used to check the inventory include the [Textual widget exports](https:/
 
 Entries link to delivered requirements or proposed parity deltas. Observable behavior targets native Rust, C, C++, Python, Go, and Lua. Optional backend and browser combinations depend on available I/O. The alloc-only profile is native Rust. Rust macros, Python class conventions and Rich integration are represented by behavioral equivalents through each language's API. Upstream flags for dependency versions, cache strategy, and experimental internals are represented by outcome or profile and carry no requirement to reproduce an upstream toggle.
 
+The release must reconcile this inventory with the pinned Textual documentation and exports before claiming complete terminal UI coverage. Ratatui's entries are behavior references for Termite's output and widgets. The release must implement those contracts with a [Ratatui-free terminal renderer](specs/rendering-and-platforms/spec.md#requirement-ratatui-free-terminal-rendering).
+
 | OpenSpec requirement | Textual feature or precedent | Ratatui feature or precedent |
 | --- | --- | --- |
 | [Component lifecycle and queries](specs/application-model/spec.md#requirement-component-lifecycle-and-queries) | App, Screen, Widget, DOMNode, compose, mount/unmount, query, query_one, CSS selectors, node traversal | Component architecture examples |

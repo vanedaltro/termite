@@ -1,6 +1,6 @@
 # Termite development roadmap
 
-Milestones 1–5 are complete. **Feature-parity release** is next. The [feature-parity change](changes/specify-upstream-feature-parity/proposal.md) defines the broader target, and its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) maps Textual and Ratatui features to their requirements.
+Milestones 1–5 are complete. **Milestone 6 is the feature-parity release**, with two release gates: remove Ratatui from every Termite dependency profile and verify the documented terminal UI capabilities of Textual 8.2.8. The [feature-parity change](changes/specify-upstream-feature-parity/proposal.md) defines the work, and its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) also tracks the existing Ratatui behavior reference.
 
 ## Delivered milestones
 
@@ -22,9 +22,12 @@ Milestones 1–5 are complete. **Feature-parity release** is next. The [feature-
 | Input and navigation | Runtime, layout, and styles | Workspace with keyboard and mouse routing, overlays, modal results, and a command palette. Interaction fixtures verify shortcut priority, hit testing, and focus restoration | [Input and navigation spec](specs/input-and-navigation/spec.md) |
 | Content, widgets, and motion | Layout, styles, and navigation | Gallery with rich text, Markdown, logs, forms, trees, tables, editors, charts, canvas, calendar, and animation. Catalog checks cover widget behavior and a controlled clock verifies motion | [Gallery requirements](specs/widget-gallery/spec.md) · [Motion requirements](specs/styling-and-motion/spec.md) · [Milestone tasks](changes/archive/2026-11-27-build-content-widgets-and-motion/tasks.md) |
 | Transports and authoring tools | Shared frame and input contracts | Inline and fixed viewports, supported terminal backends, browser transport, native Rust alloc-only rendering, inspection, and live stylesheet reload. Verify each with its documented platform or runtime profile | [Rendering and platforms](specs/rendering-and-platforms/spec.md) · [Developer tools](specs/developer-tools/spec.md) · [Verified profiles](changes/archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md) |
-| Feature-parity release | Applicable milestones above | Published support matrix linking each inventory entry to consumer test evidence and documenting terminal fallbacks and host-specific profiles | [Parity verification tasks](changes/specify-upstream-feature-parity/tasks.md#5-verify-the-parity-claim) |
+| Feature-parity release | Applicable milestones above | Termite-owned terminal rendering with a Ratatui-free Cargo graph. The published support matrix links the complete pinned Textual TUI catalog to passing consumer tests and documents terminal fallbacks and host-specific profiles | [Release tasks](changes/specify-upstream-feature-parity/tasks.md#milestone-6-execution-order) |
 
 Milestone 6 starts with a [release scope](changes/specify-upstream-feature-parity/proposal.md) and [first-pass evidence audit](changes/specify-upstream-feature-parity/release-audit.md). The audit identifies runtime, layout, style and navigation work and shows where case-level or installed-consumer evidence is still required.
+
+- **Remove Ratatui.** Replace the terminal buffer, drawing, and backend adapter usage. Run the existing viewport and backend tests, then verify every release dependency graph and the workspace lockfile.
+- **Complete Textual TUI coverage.** Reconcile the inventory against the pinned built-in widget, style, layout, input, and application behavior catalogs. Implement gaps, then verify rendered cells and interactions through the six installed language APIs.
 
 ## Review and release checks
 

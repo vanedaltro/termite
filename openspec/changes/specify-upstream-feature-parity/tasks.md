@@ -3,6 +3,7 @@
 - [ ] 1.1 Review the pinned feature inventory, architecture and scenarios. Confirm the supported platform and runtime profiles.
 - [x] 1.2 Accept and implement the foundation change before exposing dependent features. [Foundation verification](../archive/2026-11-27-establish-termite-foundation/tasks.md)
 - [ ] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures.
+- [ ] 1.4 Reconcile the inventory against Textual 8.2.8's terminal UI documentation and built-in exports. Add any omitted observable behaviors and link each to an implementation task and release case.
 
 ## 2. Extend the runtime and compositor
 
@@ -27,19 +28,22 @@ records staged gallery and terminal results for the widget families.
 - [x] 4.1 Implement full, fixed and inline terminal viewports, scrollback and backend capability negotiation. Test declared platform profiles in pseudoterminals.
 - [x] 4.2 Specify and implement the browser transport and native Rust alloc-only rendering profiles. Verify clean builds and transport equivalence within each profile.
 - [x] 4.3 Implement deterministic replay, snapshot export, inspection, live stylesheet reload and language-specific authoring helpers.
+- [ ] 4.4 Replace Ratatui cell conversion, diffs and backend adapters with Termite-owned terminal output. Preserve fullscreen, fixed and inline modes and the supported Crossterm, Termina, Termion and Termwiz profiles.
+- [ ] 4.5 Run comparable output and lifecycle checks for the replacement adapters. Remove Ratatui dependencies and enforce zero Ratatui packages in manifests, the lockfile and the resolved graphs for all declared release profiles.
 
 The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md) describe the tested and unsupported combinations.
 
 ## 5. Verify the parity claim
 
 - [ ] 5.1 Expose each shared feature through public Rust, C, C++, Python, Go and Lua entry points.
-- [ ] 5.2 Compare actions, state and styled cells for each applicable catalog entry using installed consumer artifacts. Record terminal and language profile results.
+- [ ] 5.2 Compare actions, state and styled cells for each documented Textual terminal UI capability in the reconciled inventory using installed consumer artifacts. Record terminal and language profile results.
 - [ ] 5.3 Validate the OpenSpec artifacts, publish the support matrix and archive the change only after the applicable acceptance checks pass.
 
 ## Milestone 6 execution order
 
 - [x] Audit the inventory rows against the five delivered milestones. [First-pass audit](release-audit.md)
 - [ ] Review the release scope, design and task order with the maintainer. Confirm the declared host profiles.
+- [ ] Replace Ratatui terminal output and verify dependency removal before the release conformance run.
 - [ ] Close application model and navigation gaps and verify routed events, owner teardown, mode restoration and help through staged consumers.
 - [ ] Close geometry, scrolling, cascade, theme and decoration gaps and verify constrained, overlapping and resized scenes on all six APIs.
 - [ ] Index named catalog cases and add missing assertions for widget behavior, visual properties, capability fallbacks and upstream equivalents.

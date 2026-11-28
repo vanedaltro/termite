@@ -1,6 +1,46 @@
 # Termite
 
-Termite is a Rust terminal UI runtime with C, C++, Python, Go, and Lua bindings. The [OpenSpec roadmap](openspec/roadmap.md) tracks the path from the foundation counter to a Textual-inspired toolkit.
+Termite is a Rust terminal UI runtime with C, C++, Python, Go, and Lua bindings. Build interactive dashboards, forms, editors, and data browsers from the same runtime. [Development roadmap](openspec/roadmap.md)
+
+## Screenshot gallery
+
+These captures show Termite's bundled examples running in a terminal.
+
+### Dashboard
+
+Dock and grid layout, a keyboard-controlled theme switch, a background worker, and custom drawing. [Run the dashboard](#run-the-native-dashboard)
+
+![Termite dashboard showing a theme button, timer, worker result, progress cells, and docked footer](docs/screenshots/dashboard.png)
+
+### Interactive workspace
+
+An editable field and keyboard shortcuts for the command palette, named screens, and help. [Run the workspace](#run-the-interactive-workspace)
+
+![Termite workspace showing an editable field, Commands, Secondary, and Help buttons, and keyboard shortcuts](docs/screenshots/workspace.png)
+
+### Rich content
+
+Gallery **F1** shows styled markup, Markdown, logs, and structured values. [Run the gallery](#run-the-widget-gallery)
+
+![Termite widget gallery showing styled markup, Markdown headings, a log, and structured session data](docs/screenshots/gallery-content.png)
+
+### Editors
+
+Gallery **F2** shows an input field, a syntax-highlighted Rust document, and collapsible read-only JSON.
+
+![Termite widget gallery with a field, a line-numbered Rust editor, and read-only JSON](docs/screenshots/gallery-editors.png)
+
+### Controls and data
+
+Gallery **F3** shows checkboxes, radio buttons, a select control, a directory tree, and a data table.
+
+![Termite widget gallery showing choices, directory entries, and a table with ID and Widget columns](docs/screenshots/gallery-controls.png)
+
+### Visualizations
+
+Gallery **F4** shows a chart, calendar, progress bar, sparkline, and custom cell drawing.
+
+![Termite widget gallery with a line and scatter chart next to a February calendar, above progress and custom drawing](docs/screenshots/gallery-visuals.png)
 
 ## Run the foundation counter
 
@@ -59,4 +99,6 @@ The conformance script needs Rust, C11 and C++20 compilers, Python 3.9+, Go with
 
 The native API is in `crates/termite`. The foreign ABI and snapshot format are documented in [termite.h](crates/termite-ffi/include/termite.h). All bindings use the same ABI and require explicit or scoped session close. The C++, Python and Lua session APIs must run on their opening OS thread. The Go binding owns a dedicated thread.
 
-The implementation uses Ratatui for terminal buffer diffs, Crossterm for terminal I/O, and unicode-segmentation and unicode-width for measuring text. Ratatui and Crossterm use MIT. The Unicode crates offer MIT or Apache-2.0. Cargo metadata records the dependency manifest license declarations.
+The current implementation uses Ratatui for terminal buffer diffs, Crossterm for terminal I/O, and unicode-segmentation and unicode-width for measuring text. Ratatui and Crossterm use MIT. The Unicode crates offer MIT or Apache-2.0. Cargo metadata records the dependency manifest license declarations.
+
+Milestone 6 requires removing Ratatui from the dependency graph and verifying the complete terminal UI feature catalog of Textual 8.2.8. Track implementation and acceptance in the [OpenSpec release plan](openspec/changes/specify-upstream-feature-parity/proposal.md).
