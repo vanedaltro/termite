@@ -1,0 +1,19 @@
+{"request":{"op":"submit","root":{"kind":"grid","key":1,"children":[{"column":0,"row":0,"node":{"kind":"label","id":"left","key":2,"text":"A"}},{"column":0,"row":1,"node":{"kind":"label","id":"right","key":3,"text":"B"}},{"column":0,"row":2,"node":{"kind":"scroll","key":4,"columns":20,"rows":10,"content":{"kind":"label","key":5,"text":"C"}}}],"columns":[{"fraction":1}],"rows":[{"cells":1},{"cells":1},{"cells":4}]}},"expect":{}}
+{"request":{"op":"token","name":"accent","color":23562393},"expect":null}
+{"request":{"op":"stylesheet","css":"/* Source order and nested declarations */\n$horizontal: 2\n$vertical: 3;\n$scroll-size: $horizontal $vertical;\n$live: $accent;\n$accent: #556677;\n$reset: initial;\n#left { color: $accent; bold: $reset; }\n$accent: #334455;\n#right { & { color: $live; background: $accent; } }\nscroll { scrollbar-visibility: visible; scrollbar-size: $scroll-size; }\n"},"expect":null}
+{"request":{"op":"scroll_state","key":4},"expect":{"columns":15,"rows":2}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":22374007,"bold":false}],[0,1,{"foreground":23562393,"background":20137045}]]}
+{"request":{"op":"token","name":"accent","color":19163189},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":22374007}],[0,1,{"foreground":19163189,"background":20137045}]]}
+{"request":{"op":"stylesheet","css":"/* 界 */\n#left { color: $missing; }"},"expect":{"diagnostic":{"message":"unknown stylesheet variable","offset":25}}}
+{"request":{"op":"stylesheet","css":"$first: $later;\n$later: white;\n#left { color: $first; }"},"expect":{"diagnostic":{"message":"unknown stylesheet variable","offset":8}}}
+{"request":{"op":"stylesheet","css":"  $empty: ;"},"expect":{"diagnostic":{"message":"invalid stylesheet variable","offset":2}}}
+{"request":{"op":"stylesheet","css":"#left { color: $; }"},"expect":{"diagnostic":{"message":"invalid stylesheet variable reference","offset":15}}}
+{"request":{"op":"scroll_state","key":4},"expect":{"columns":15}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,1,{"foreground":19163189,"background":20137045}]]}
+{"request":{"op":"stylesheet","css":"#left { color: var(--future); }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":1}]]}
+{"request":{"op":"token","name":"future","color":23562393},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":23562393}]]}
+{"request":{"op":"stylesheet","css":"#left { color: $live; }"},"expect":{"diagnostic":{"message":"unknown stylesheet variable","offset":15}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":23562393}]]}

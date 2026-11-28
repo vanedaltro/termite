@@ -94,3 +94,22 @@ fn a_nested_rule_follows_its_enclosing_rule_in_the_cascade() {
         Color::Rgb(17, 34, 51)
     );
 }
+
+#[test]
+fn repeated_variable_aliases_have_a_bounded_expansion() {
+    use std::fmt::Write as _;
+
+    let mut session = Session::headless(Size::new(5, 1), Theme::default()).unwrap();
+    let mut stylesheet = String::from("$size0: 1;\n");
+    for level in 1..=24 {
+        let previous = level - 1;
+        writeln!(stylesheet, "$size{level}: $size{previous} $size{previous};").unwrap();
+    }
+    let error = session.set_stylesheet(&stylesheet).unwrap_err();
+    assert!(matches!(
+        error,
+        Error::InvalidStyle(diagnostic)
+            if diagnostic.message == "stylesheet variable expansion exceeds limit"
+                && stylesheet[diagnostic.offset..].starts_with("$size")
+    ));
+}

@@ -231,9 +231,11 @@ struct Declaration {
 type Priority = (bool, (usize, usize, usize), usize, usize);
 type Winners<'a> = [Option<(Priority, &'a Value)>; Property::COUNT];
 
+const MAX_EXPANDED_BYTES: usize = 8 * 1024 * 1024;
+
 impl Styles {
     pub(crate) fn replace(&mut self, text: &str) -> Result<Invalidation, StyleError> {
-        let rules = parse_rules(text)?;
+        let rules = parse_rules(text, &self.tokens)?;
         let scroll_layout = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -444,14 +446,33 @@ impl Styles {
     }
 }
 
-fn parse_rules(source: &str) -> Result<Vec<Rule>, StyleError> {
+fn parse_rules(source: &str, tokens: &BTreeMap<String, Color>) -> Result<Vec<Rule>, StyleError> {
     let text = strip_comments(source)?;
     let mut rules = Vec::<Rule>::new();
     let mut scopes = Vec::<RuleScope>::new();
+    let mut variables = Variables {
+        definitions: BTreeMap::new(),
+        tokens,
+        expanded_bytes: 0,
+    };
     let mut expanded_bytes = 0_usize;
     let mut start = 0;
-    for (offset, delimiter) in text.match_indices(['{', '}', ';']) {
+    let mut first_content = 0;
+    for (offset, delimiter) in text.match_indices(['{', '}', ';', '\n']) {
         let part = &text[start..offset];
+        if scopes.is_empty() {
+            let prefix = &text[first_content..offset];
+            first_content += prefix.len() - prefix.trim_start().len();
+            if text[first_content..offset].starts_with('$') && matches!(delimiter, ";" | "\n") {
+                variables.define(part, start)?;
+                start = offset + 1;
+                first_content = start;
+                continue;
+            }
+        }
+        if delimiter == "\n" {
+            continue;
+        }
         let error = |message| StyleError {
             offset: start,
             message,
@@ -476,7 +497,11 @@ fn parse_rules(source: &str) -> Result<Vec<Rule>, StyleError> {
                     return Err(error("expected a rule block"));
                 };
                 if !part.trim().is_empty() {
-                    let declarations = parse_declaration(part)
+                    let (property, value) = part
+                        .split_once(':')
+                        .ok_or_else(|| error("invalid style declaration"))?;
+                    let value = variables.expand(value, start + property.len() + 1)?;
+                    let declarations = parse_declaration(property, &value)
                         .ok_or_else(|| error("invalid style declaration"))?;
                     rules[scope.index].declarations.extend(declarations);
                 }
@@ -486,6 +511,7 @@ fn parse_rules(source: &str) -> Result<Vec<Rule>, StyleError> {
             }
         }
         start = offset + 1;
+        first_content = start;
     }
     if let Some(scope) = scopes.last() {
         return Err(StyleError {
@@ -493,7 +519,10 @@ fn parse_rules(source: &str) -> Result<Vec<Rule>, StyleError> {
             message: "unclosed rule block",
         });
     }
-    if !text[start..].trim().is_empty() {
+    let tail = &text[start..];
+    if tail.trim_start().starts_with('$') {
+        variables.define(tail, start)?;
+    } else if !tail.trim().is_empty() {
         return Err(StyleError {
             offset: start,
             message: "expected a rule block",
@@ -502,13 +531,81 @@ fn parse_rules(source: &str) -> Result<Vec<Rule>, StyleError> {
     Ok(rules)
 }
 
+struct Variables<'source, 'tokens> {
+    definitions: BTreeMap<&'source str, String>,
+    tokens: &'tokens BTreeMap<String, Color>,
+    expanded_bytes: usize,
+}
+
+impl<'source> Variables<'source, '_> {
+    fn define(&mut self, part: &'source str, start: usize) -> Result<(), StyleError> {
+        let error = || StyleError {
+            offset: start + part.len() - part.trim_start().len(),
+            message: "invalid stylesheet variable",
+        };
+        let (prefix, value) = part.split_once(':').ok_or_else(error)?;
+        let mut identifier = prefix.trim().strip_prefix('$').ok_or_else(error)?;
+        let name = take_identifier(&mut identifier).ok_or_else(error)?;
+        if !identifier.is_empty() || value.trim().is_empty() {
+            return Err(error());
+        }
+        let value = self.expand(value, start + prefix.len() + 1)?;
+        self.definitions.insert(name, value.trim().to_owned());
+        Ok(())
+    }
+
+    fn expand<'value>(
+        &mut self,
+        value: &'value str,
+        start: usize,
+    ) -> Result<Cow<'value, str>, StyleError> {
+        if !value.contains('$') {
+            return Ok(Cow::Borrowed(value));
+        }
+        let mut expanded = String::new();
+        let mut remaining = value;
+        while let Some(dollar) = remaining.find('$') {
+            let offset = start + value.len() - remaining.len() + dollar;
+            expanded.push_str(&remaining[..dollar]);
+            remaining = &remaining[dollar + 1..];
+            let name = take_identifier(&mut remaining).ok_or(StyleError {
+                offset,
+                message: "invalid stylesheet variable reference",
+            })?;
+            let definition = self.definitions.get(name);
+            if definition.is_none() && !self.tokens.contains_key(name) {
+                return Err(StyleError {
+                    offset,
+                    message: "unknown stylesheet variable",
+                });
+            }
+            let size = definition.map_or("var(--)".len() + name.len(), String::len);
+            self.expanded_bytes = self.expanded_bytes.saturating_add(size);
+            if self.expanded_bytes > MAX_EXPANDED_BYTES {
+                return Err(StyleError {
+                    offset,
+                    message: "stylesheet variable expansion exceeds limit",
+                });
+            }
+            if let Some(definition) = definition {
+                expanded.push_str(definition);
+            } else {
+                expanded.push_str("var(--");
+                expanded.push_str(name);
+                expanded.push(')');
+            }
+        }
+        expanded.push_str(remaining);
+        Ok(Cow::Owned(expanded))
+    }
+}
+
 fn expand_selectors(
     list: &str,
     parents: Option<&[String]>,
     expanded_bytes: &mut usize,
 ) -> Result<(Vec<String>, Vec<Selector>), &'static str> {
     // Nested selector lists multiply. Bound the work before materializing an expansion.
-    const MAX_EXPANDED_BYTES: usize = 8 * 1024 * 1024;
     let top_level = [String::new()];
     let parents = parents.unwrap_or(&top_level);
     let mut expressions = Vec::new();
@@ -756,8 +853,7 @@ fn take_identifier<'a>(cursor: &mut &'a str) -> Option<&'a str> {
     Some(identifier)
 }
 
-fn parse_declaration(text: &str) -> Option<Vec<Declaration>> {
-    let (property, value) = text.split_once(':')?;
+fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
     let property = property.trim();
     let value = value.trim();
     let important = value.ends_with("!important");

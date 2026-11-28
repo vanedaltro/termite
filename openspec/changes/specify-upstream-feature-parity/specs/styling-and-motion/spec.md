@@ -27,6 +27,12 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - THEN styles and queries recompute first, last, type position and parity from the displayed child order
 - AND an inactive pane does not occupy a displayed sibling position
 
+#### Scenario: Stylesheet variables and live tokens
+- GIVEN a stylesheet defines a multi-value alias and references a registered theme token
+- WHEN the stylesheet is applied and the runtime token changes
+- THEN the alias supplies the declaration values and the token users update to the new color
+- AND a reload with an unresolved dollar reference reports its source offset and retains the current stylesheet
+
 ### Requirement: Theme tokens and switching
 Termite SHALL support built-in light and dark themes, custom palettes and semantic tokens, style serialization and runtime switching. Styles SHALL resolve truecolor, indexed and named colors, terminal defaults and supported text modifiers, including optional underline color.
 
