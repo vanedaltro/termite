@@ -614,7 +614,7 @@ impl Session {
         if std::mem::take(&mut self.focus_reveal)
             && let Some(key) = self.focus
         {
-            self.reveal_arranged_component(key)?;
+            self.reveal_arranged_component(key, false)?;
         }
         Ok(self.frame.as_ref().expect("frame refreshed"))
     }

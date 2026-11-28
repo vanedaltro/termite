@@ -98,6 +98,17 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - AND wheel input, focus reveal, and scrollbar capture use the configured viewport
 - AND submitting the same keyed container preserves its clamped offset
 
+#### Scenario: Forced scroll and reveal use the geometric extent
+- GIVEN an axis uses hidden overflow and its content exceeds the viewport
+- WHEN an application requests a scroll or reveal with force enabled
+- THEN that axis can move within its geometric limits
+- AND subsequent wheel, keyboard, and ordinary programmatic movement continue to follow the lock
+
+#### Scenario: Diagonal wheel input can scroll different ancestors
+- GIVEN a child scroll region can move horizontally and only its parent can move vertically
+- WHEN a wheel event targets the child and supplies deltas on both axes
+- THEN the child consumes the horizontal delta and the parent consumes the vertical delta
+
 #### Scenario: Drag a scrollbar thumb
 
 - GIVEN the pointer is on a scroll region thumb

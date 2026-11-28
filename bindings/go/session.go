@@ -51,6 +51,7 @@ const CapabilityScrollbarStylesheet = C.TERMITE_CAP_SCROLLBAR_STYLESHEET
 const CapabilityThemePalettes = C.TERMITE_CAP_THEME_PALETTES
 const CapabilityBorderCaptions = C.TERMITE_CAP_BORDER_CAPTIONS
 const CapabilityPointerShapes = C.TERMITE_CAP_POINTER_SHAPES
+const CapabilityForceScroll = C.TERMITE_CAP_FORCE_SCROLL
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

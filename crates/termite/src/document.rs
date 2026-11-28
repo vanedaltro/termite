@@ -138,9 +138,13 @@ enum Request {
         key: Key,
         x: u16,
         y: u16,
+        #[serde(default)]
+        force: bool,
     },
     RevealComponent {
         key: Key,
+        #[serde(default)]
+        force: bool,
     },
     Input {
         input: SceneInput,
@@ -1458,11 +1462,19 @@ impl Request {
             }
             Self::PollReactive => json!(session.poll_reactive()?),
             Self::ScrollState { key } => json!(session.scroll_state(key)?),
-            Self::ScrollTo { key, x, y } => {
-                session.scroll_to(key, x, y)?;
+            Self::ScrollTo { key, x, y, force } => {
+                if force {
+                    session.scroll_to_forced(key, x, y)?;
+                } else {
+                    session.scroll_to(key, x, y)?;
+                }
                 Value::Null
             }
-            Self::RevealComponent { key } => json!({ "changed": session.reveal_component(key)? }),
+            Self::RevealComponent { key, force } => {
+                let changed = if force { session.reveal_component_forced(key)? }
+                    else { session.reveal_component(key)? };
+                json!({ "changed": changed })
+            }
             Self::Input { input } => {
                 session.inject(input.into())?;
                 json!(null)

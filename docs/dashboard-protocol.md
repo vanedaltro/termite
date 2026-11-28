@@ -61,7 +61,7 @@ Declare `layers` as a space-separated list from back to front and use `layer` to
 
 Use `shadow: 2 1 #000000 50%` to tint the cells below and to the right of a widget. The shadow paints the translated box outside the widget's own bounds and clips to its containing viewport. A quoted single-cell glyph before the color, as in `shadow: 2 1 "░" #000000`, paints a symbol fill. Tinting preserves the underlying glyphs and text targets, including complete wide glyphs. Symbol fill replaces covered glyphs and their text targets. Shadows follow layer order and widget opacity. `shadow: none` or `initial` clears the effect.
 
-On a `scroll` node, `overflow` accepts one mode for both axes or two modes in horizontal, vertical order. `overflow-x` and `overflow-y` can override each axis. The `auto` mode shows a scrollbar when content overflows, and `scroll` reserves a bar even if content fits. `hidden` removes the bar and locks that axis at its current, clamped offset. Wheel, keyboard, reveal, and `scroll_to` respect that lock. `scroll_state` still reports the geometric extent. Use `scrollbar-visibility: hidden` to hide the indicators while allowing scrolling.
+On a `scroll` node, `overflow` accepts one mode for both axes or two modes in horizontal, vertical order. `overflow-x` and `overflow-y` can override each axis. The `auto` mode shows a scrollbar when content overflows, and `scroll` reserves a bar even if content fits. `hidden` removes the bar and locks that axis at its current, clamped offset. Wheel, keyboard, focus reveal, and ordinary programmatic scroll respect that lock. `scroll_state` reports the geometric extent. Use `scrollbar-visibility: hidden` to hide the indicators while allowing scrolling.
 
 A `row` or `column` also becomes a scroll region when a matching stylesheet declares overflow. Its allocated box stays the viewport, and vertical extent comes from child measurements. Horizontal extent uses intrinsic widths of text and fixed drawables and keeps equal-width row allocation. A flexing column can use a grid or an explicit scroll node when it needs a fixed viewport. Stylesheet-driven regions use the same `scroll_state`, `scroll_to`, focus reveal, and scrollbar interactions as explicit scroll nodes.
 
@@ -152,10 +152,12 @@ ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its c
 | Operation | Fields besides `op` | Reply |
 | --- | --- | --- |
 | `scroll_state` | Scroll node `key` | Effective `x`, `y`, `max_x`, `max_y` and viewport `columns` and `rows` |
-| `scroll_to` | Scroll node `key`, `x`, `y` | `null`. Sets the absolute offset within the current limits |
-| `reveal_component` | Descendant `key` | `changed`. Whether an enclosing region moved |
+| `scroll_to` | Scroll node `key`, `x`, `y`, optional `force` | `null`. Sets the absolute offset within the current limits |
+| `reveal_component` | Descendant `key`, optional `force` | `changed`. Whether an enclosing region moved |
 
 Offsets clamp after an arranged viewport grows or content shrinks. The clamped position is retained on later resizes. Public frame geometry continues to report visible entries, including clipped edges.
+
+ABI 1.18 advertises `TERMITE_CAP_FORCE_SCROLL`. The `force` boolean defaults to `false`. Set it to `true` to move along locked axes within their geometric limits while keeping the stylesheet overflow policy in effect. Native Rust provides `Session::scroll_to_forced` and `Session::reveal_component_forced`. A diagonal wheel event routes each axis to the nearest enclosing region whose offset can move in that direction.
 
 ABI 1.12 advertises `TERMITE_CAP_SCROLLBARS`. A `scroll` node can include a `scrollbars` object. It accepts `horizontal` and `vertical` settings with `visibility` of `hidden`, `auto`, or `always` and a `thickness` in cells. The default hides both scrollbars. `stable_gutter: true` reserves space for an enabled axis even when its automatic bar is hidden. Right and bottom gutters reduce the reported content viewport, and occupied cells are clipped to that viewport. A small viewport always retains at least one content cell per axis.
 

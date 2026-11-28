@@ -291,15 +291,15 @@ impl ScrollLayout {
         }
     }
 
-    fn allowed_offset(self, x: u16, y: u16) -> (u16, u16) {
+    fn clamped_offset(self, x: u16, y: u16, force: bool) -> (u16, u16) {
         let [lock_x, lock_y] = self.locked;
         (
-            if lock_x {
+            if lock_x && !force {
                 self.state.x
             } else {
                 x.min(self.state.max_x)
             },
-            if lock_y {
+            if lock_y && !force {
                 self.state.y
             } else {
                 y.min(self.state.max_y)
@@ -381,6 +381,21 @@ impl ScrollInput {
             Self::AbsoluteY(end) => (state.x, if end { state.max_y } else { 0 }),
         }
     }
+
+    fn unconsumed_axes(self, state: ScrollState, x: u16, y: u16) -> Option<Self> {
+        match self {
+            Self::Offset(mut dx, mut dy) => {
+                if x != state.x {
+                    dx = 0;
+                }
+                if y != state.y {
+                    dy = 0;
+                }
+                (dx != 0 || dy != 0).then_some(Self::Offset(dx, dy))
+            }
+            _ => None,
+        }
+    }
 }
 
 impl Session {
@@ -394,12 +409,27 @@ impl Session {
 
     /// Move to an absolute position, clamped to the current content extent.
     pub fn scroll_to(&mut self, key: Key, x: u16, y: u16) -> Result<(), Error> {
+        self.scroll_to_with_policy(key, x, y, false)
+    }
+
+    /// Move to a clamped position even when stylesheet overflow locks an axis.
+    pub fn scroll_to_forced(&mut self, key: Key, x: u16, y: u16) -> Result<(), Error> {
+        self.scroll_to_with_policy(key, x, y, true)
+    }
+
+    fn scroll_to_with_policy(
+        &mut self,
+        key: Key,
+        x: u16,
+        y: u16,
+        force: bool,
+    ) -> Result<(), Error> {
         self.ensure_open()?;
         let layout = self
             .refresh_frame()?
             .scroll_layout(key)
             .ok_or(Error::InvalidView(ViewError::UnsupportedProperty(key)))?;
-        let (x, y) = layout.allowed_offset(x, y);
+        let (x, y) = layout.clamped_offset(x, y, force);
         if self.store_scroll_offset(key, x, y) {
             self.invalidate(Invalidation::Layout);
         }
@@ -408,12 +438,21 @@ impl Session {
 
     /// Adjust enclosing scroll regions from inner to outer to reveal a mounted component.
     pub fn reveal_component(&mut self, key: Key) -> Result<bool, Error> {
+        self.reveal_with_policy(key, false)
+    }
+
+    /// Reveal a mounted component through enclosing scroll regions, including locked axes.
+    pub fn reveal_component_forced(&mut self, key: Key) -> Result<bool, Error> {
+        self.reveal_with_policy(key, true)
+    }
+
+    fn reveal_with_policy(&mut self, key: Key, force: bool) -> Result<bool, Error> {
         self.ensure_open()?;
         if self.component(key).is_none() {
             return Err(Error::InvalidView(ViewError::UnknownComponent(key)));
         }
         self.refresh_frame()?;
-        self.reveal_arranged_component(key)
+        self.reveal_arranged_component(key, force)
     }
 
     pub(crate) fn route_scroll(
@@ -421,7 +460,7 @@ impl Session {
         target: Key,
         input: &InteractionInput,
     ) -> Result<bool, Error> {
-        let Some(input) = ScrollInput::from_event(input) else {
+        let Some(mut input) = ScrollInput::from_event(input) else {
             return Ok(false);
         };
         let regions = self.scroll_ancestors(target, true);
@@ -429,19 +468,30 @@ impl Session {
             return Ok(false);
         }
         let frame = self.refresh_frame()?;
-        let change = regions.into_iter().find_map(|key| {
-            let layout = frame.scroll_layout(key)?;
+        let mut changes = Vec::new();
+        for key in regions {
+            let Some(layout) = frame.scroll_layout(key) else {
+                continue;
+            };
             let state = layout.state;
             let (x, y) = input.apply(state);
-            let (x, y) = layout.allowed_offset(x, y);
-            ((x, y) != (state.x, state.y)).then_some((key, x, y))
-        });
-        let Some((key, x, y)) = change else {
-            return Ok(false);
-        };
-        self.store_scroll_offset(key, x, y);
-        self.invalidate(Invalidation::Layout);
-        Ok(true)
+            let (x, y) = layout.clamped_offset(x, y, false);
+            if (x, y) != (state.x, state.y) {
+                changes.push((key, x, y));
+                let Some(remaining) = input.unconsumed_axes(state, x, y) else {
+                    break;
+                };
+                input = remaining;
+            }
+        }
+        let mut changed = false;
+        for (key, x, y) in changes {
+            changed |= self.store_scroll_offset(key, x, y);
+        }
+        if changed {
+            self.invalidate(Invalidation::Layout);
+        }
+        Ok(changed)
     }
 
     pub(crate) fn route_scroll_pointer(
@@ -586,7 +636,11 @@ impl Session {
         }
     }
 
-    pub(crate) fn reveal_arranged_component(&mut self, key: Key) -> Result<bool, Error> {
+    pub(crate) fn reveal_arranged_component(
+        &mut self,
+        key: Key,
+        force: bool,
+    ) -> Result<bool, Error> {
         let mut changed = false;
         for owner in self.scroll_ancestors(key, false) {
             let Some(frame) = &self.frame else { break };
@@ -600,7 +654,7 @@ impl Session {
             let dx = reveal_delta(viewport.x, viewport.right(), target.x, target.right());
             let dy = reveal_delta(viewport.y, viewport.bottom(), target.y, target.bottom());
             let (x, y) = layout.state.offset(dx, dy);
-            let (x, y) = layout.allowed_offset(x, y);
+            let (x, y) = layout.clamped_offset(x, y, force);
             if self.store_scroll_offset(owner, x, y) {
                 changed = true;
                 self.invalidate(Invalidation::Layout);
