@@ -56,6 +56,7 @@ struct ScreenView {
     components: Components,
     buttons: HashMap<Key, ActionId>,
     focus: Option<Key>,
+    focus_reveal: bool,
     routing: Routing,
     overlays: Overlays,
 }
@@ -351,6 +352,7 @@ impl Session {
             components: std::mem::replace(&mut self.components, same_generation),
             buttons: std::mem::take(&mut self.buttons),
             focus: self.focus.take(),
+            focus_reveal: std::mem::take(&mut self.focus_reveal),
             routing: std::mem::take(&mut self.routing),
             overlays: std::mem::take(&mut self.overlays),
         }
@@ -363,6 +365,7 @@ impl Session {
         self.components = view.components;
         self.buttons = view.buttons;
         self.focus = view.focus;
+        self.focus_reveal = view.focus_reveal;
         self.routing = view.routing;
         self.overlays = view.overlays;
         self.reconcile_focus();

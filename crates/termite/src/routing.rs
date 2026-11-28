@@ -148,7 +148,7 @@ impl Session {
         Ok(())
     }
 
-    /// Focus an enabled button or registered text control on the current view.
+    /// Focus an eligible control or scroll region on the current view.
     pub fn focus(&mut self, key: Key) -> Result<(), Error> {
         self.ensure_open()?;
         if !self.focusable(key) {
@@ -277,6 +277,7 @@ impl Session {
                     self.route_widget(key, &input)?
                         || self.route_pane(key, &input)?
                         || self.route_text_target(key, &input)?
+                        || self.route_scroll(key, &input)?
                 }
                 None => false,
             };
@@ -343,6 +344,12 @@ impl Session {
         if let Some(widget) = self.widget(key) {
             return widget.focusable();
         }
+        if self
+            .component(key)
+            .is_some_and(|node| node.kind == crate::ComponentKind::Scroll)
+        {
+            return true;
+        }
         self.buttons.contains_key(&key)
             || self
                 .root
@@ -358,6 +365,7 @@ impl Session {
         let key = self.focus.filter(|&key| self.focusable(key)).or_else(|| {
             self.components()
                 .iter()
+                .filter(|node| node.kind != crate::ComponentKind::Scroll)
                 .map(|node| node.id.key)
                 .find(|&key| self.focusable(key))
         });
@@ -367,6 +375,7 @@ impl Session {
     pub(crate) fn set_focus(&mut self, key: Option<Key>) {
         if key != self.focus {
             self.focus = key;
+            self.focus_reveal = key.is_some();
             self.invalidate(Invalidation::Paint);
         }
         let path = self
@@ -381,6 +390,7 @@ impl Session {
         let keys: Vec<_> = self
             .components()
             .iter()
+            .filter(|node| node.kind != crate::ComponentKind::Scroll)
             .map(|node| node.id.key)
             .filter(|&key| self.focusable(key))
             .collect();

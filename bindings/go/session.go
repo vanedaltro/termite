@@ -44,6 +44,7 @@ const CapabilityScreenModes = C.TERMITE_CAP_SCREEN_MODES
 const CapabilityHelpPanels = C.TERMITE_CAP_HELP_PANELS
 const CapabilityMessageRouting = C.TERMITE_CAP_MESSAGE_ROUTING
 const CapabilityReactiveState = C.TERMITE_CAP_REACTIVE_STATE
+const CapabilityScrollRegions = C.TERMITE_CAP_SCROLL_REGIONS
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

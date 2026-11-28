@@ -119,6 +119,17 @@ enum Request {
         action: u64,
     },
     PollReactive,
+    ScrollState {
+        key: Key,
+    },
+    ScrollTo {
+        key: Key,
+        x: u16,
+        y: u16,
+    },
+    RevealComponent {
+        key: Key,
+    },
     Input {
         input: SceneInput,
     },
@@ -1260,6 +1271,12 @@ impl Request {
                 Value::Null
             }
             Self::PollReactive => json!(session.poll_reactive()?),
+            Self::ScrollState { key } => json!(session.scroll_state(key)?),
+            Self::ScrollTo { key, x, y } => {
+                session.scroll_to(key, x, y)?;
+                Value::Null
+            }
+            Self::RevealComponent { key } => json!({ "changed": session.reveal_component(key)? }),
             Self::Input { input } => {
                 session.inject(input.into())?;
                 json!(null)

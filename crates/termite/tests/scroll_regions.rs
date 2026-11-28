@@ -1,0 +1,51 @@
+use termite::{Node, Session, Size, Theme};
+
+#[test]
+fn programmatic_reveal_adjusts_nested_regions_from_inner_to_outer() {
+    let mut session = Session::headless(Size::new(8, 3), Theme::default()).unwrap();
+    session
+        .submit(Node::scroll(
+            1,
+            Size::new(8, 8),
+            0,
+            0,
+            Node::column(
+                2,
+                vec![
+                    Node::button(3, "First", 1),
+                    Node::label(4, "A"),
+                    Node::label(5, "B"),
+                    Node::label(6, "C"),
+                    Node::scroll(
+                        7,
+                        Size::new(8, 4),
+                        0,
+                        0,
+                        Node::column(
+                            8,
+                            vec![
+                                Node::label(9, "One"),
+                                Node::label(10, "Two"),
+                                Node::label(11, "Three"),
+                                Node::button(12, "Target", 2),
+                            ],
+                        ),
+                    ),
+                ],
+            ),
+        ))
+        .unwrap();
+    assert!(
+        !session
+            .draw()
+            .unwrap()
+            .geometry()
+            .iter()
+            .any(|node| node.key == 12)
+    );
+    assert!(session.reveal_component(12).unwrap());
+    assert_eq!(session.scroll_state(7).unwrap().y, 3);
+    assert_eq!(session.scroll_state(1).unwrap().y, 2);
+    assert_eq!(session.draw().unwrap().cell(0, 2).unwrap().symbol, "T");
+    assert!(!session.reveal_component(12).unwrap());
+}

@@ -43,6 +43,8 @@ pub struct Frame {
     size: Size,
     cells: Arc<Vec<Cell>>,
     geometry: Arc<Vec<Geometry>>,
+    clipped_bounds: Arc<HashMap<Key, Rect>>,
+    scroll_regions: Arc<Vec<(Key, crate::ScrollState)>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
 }
 
@@ -85,6 +87,25 @@ impl Frame {
     /// Visible layout entries in paint order.
     pub fn geometry(&self) -> &[Geometry] {
         &self.geometry
+    }
+
+    pub(crate) fn arranged_bounds(&self, key: Key) -> Option<Rect> {
+        self.clipped_bounds.get(&key).copied().or_else(|| {
+            self.geometry
+                .iter()
+                .find(|node| node.key == key)
+                .map(|node| node.bounds)
+        })
+    }
+
+    pub(crate) fn scroll_regions(&self) -> &[(Key, crate::ScrollState)] {
+        &self.scroll_regions
+    }
+
+    pub(crate) fn scroll_state(&self, key: Key) -> Option<crate::ScrollState> {
+        self.scroll_regions
+            .iter()
+            .find_map(|(owner, state)| (*owner == key).then_some(*state))
     }
 
     /// Find the topmost component whose visible area contains the cell.
@@ -311,6 +332,8 @@ pub(crate) fn draw_at(
         size,
         cells: Arc::new(vec![Cell::default(); crate::cell_count(size)?]),
         geometry: Arc::default(),
+        clipped_bounds: Arc::default(),
+        scroll_regions: Arc::default(),
         text_targets: Arc::default(),
     };
     if let Some(root) = root {
@@ -341,6 +364,8 @@ pub(crate) fn repaint(
         size: previous.size,
         cells: Arc::new(vec![Cell::default(); previous.cells.len()]),
         geometry: Arc::clone(&previous.geometry),
+        clipped_bounds: Arc::clone(&previous.clipped_bounds),
+        scroll_regions: Arc::clone(&previous.scroll_regions),
         text_targets: Arc::default(),
     };
     if let Some(root) = root {
@@ -371,15 +396,19 @@ struct Painter<'frame, 'view> {
 
 impl<'view> Painter<'_, 'view> {
     fn paint(&mut self, node: &'view Node, bounds: Rect, parent_clip: Rect) {
-        let clip = bounds.intersection(parent_clip);
-        if clip.empty() {
+        if bounds.empty() {
             return;
         }
-        Arc::make_mut(&mut self.frame.geometry).push(Geometry {
-            key: node.key,
-            bounds,
-            clip,
-        });
+        let clip = bounds.intersection(parent_clip);
+        if clip.empty() {
+            Arc::make_mut(&mut self.frame.clipped_bounds).insert(node.key, bounds);
+        } else {
+            Arc::make_mut(&mut self.frame.geometry).push(Geometry {
+                key: node.key,
+                bounds,
+                clip,
+            });
+        }
         self.path.push(node);
         self.paint_kind(node, bounds, clip);
         self.path.pop();
@@ -476,13 +505,13 @@ impl<'view> Painter<'_, 'view> {
                 x,
                 y,
             } => {
-                let x = (*x).min(size.columns.saturating_sub(bounds.width));
-                let y = (*y).min(size.rows.saturating_sub(bounds.height));
+                let state = crate::ScrollState::new(bounds, *size, *x, *y);
+                Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, state));
                 self.paint(
                     content,
                     Rect::new(
-                        bounds.x - i32::from(x),
-                        bounds.y - i32::from(y),
+                        bounds.x - i32::from(state.x),
+                        bounds.y - i32::from(state.y),
                         size.columns.max(bounds.width),
                         size.rows.max(bounds.height),
                     ),
@@ -533,6 +562,9 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn paint_leaf(&mut self, node: &Node, bounds: Rect, clip: Rect) {
+        if clip.empty() {
+            return;
+        }
         match &node.kind {
             Kind::Chrome(crate::Chrome::HelpPanel { .. }) => {
                 self.paint_help(node.key, bounds, clip)

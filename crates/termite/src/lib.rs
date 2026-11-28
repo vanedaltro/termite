@@ -27,6 +27,7 @@ mod reactive;
 mod render;
 mod routing;
 mod scheduler;
+mod scroll;
 mod shortcuts;
 mod stylesheet;
 mod syntax;
@@ -81,6 +82,7 @@ pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{Cancellation, RuntimeEvent, TaskId, WorkResult};
+pub use scroll::ScrollState;
 use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
 use stylesheet::Styles;
@@ -228,6 +230,7 @@ pub struct Session {
     messages: message::Messages,
     reactive: reactive::ReactiveState,
     focus_notifications: routing::FocusNotifications,
+    focus_reveal: bool,
     input: VecDeque<QueuedInput>,
     routing: Routing,
     shortcuts: Shortcuts,
@@ -302,6 +305,7 @@ impl Session {
             messages: message::Messages::default(),
             reactive: reactive::ReactiveState::default(),
             focus_notifications: routing::FocusNotifications::default(),
+            focus_reveal: false,
             input: VecDeque::new(),
             routing: Routing::default(),
             shortcuts: Shortcuts::default(),
@@ -573,6 +577,16 @@ impl Session {
     }
 
     fn refresh_frame(&mut self) -> Result<&Frame, Error> {
+        self.paint_frame_cache()?;
+        if std::mem::take(&mut self.focus_reveal)
+            && let Some(key) = self.focus
+        {
+            self.reveal_arranged_component(key)?;
+        }
+        Ok(self.frame.as_ref().expect("frame refreshed"))
+    }
+
+    fn paint_frame_cache(&mut self) -> Result<(), Error> {
         let now = self.scheduler.now();
         if self.timeline.active() && self.motion_frame_time != Some(now) {
             self.invalidate(Invalidation::Layout);
@@ -613,10 +627,11 @@ impl Session {
                 frame
             };
             self.frame = Some(frame);
+            self.clamp_scroll_offsets();
             self.motion_frame_time = Some(now);
             self.dirty = Invalidation::None;
         }
-        Ok(self.frame.as_ref().expect("frame refreshed"))
+        Ok(())
     }
 
     /// Opt into OSC 8 output when the application knows its terminal supports it.
@@ -677,6 +692,7 @@ impl Session {
         self.messages = message::Messages::default();
         self.reactive = reactive::ReactiveState::default();
         self.focus_notifications = routing::FocusNotifications::default();
+        self.focus_reveal = false;
         self.buttons.clear();
         if let Mode::Live(mut terminal) = std::mem::replace(&mut self.mode, Mode::Closed) {
             terminal.restore()?;

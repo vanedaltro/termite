@@ -69,6 +69,18 @@ Each node has a unique numeric `key`, a `kind`, and optional `id`, `classes`, an
 
 A grid track is `{"cells": 4}` or `{"fraction": 1}`. Dock edges are `top`, `right`, `bottom`, and `left`. Update records have `key` and `property`. Use a `value` for text or style changes, and `x` and `y` for scroll changes. A null style removes the inline override. The batch is atomic, and a paint-only update reuses the arranged geometry.
 
+## Scroll regions
+
+ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its child against the configured content extent and clips it to the allocated viewport. Wheel input and arrows reach the nearest enclosing region that can move after the target widget has handled its own input. Page Up and Page Down move by one viewport height. Home and End move to the vertical limits. Focus on a descendant reveals it through nested regions. A caller can also explicitly focus the scroll node to scroll content that contains no controls. Scroll nodes leave ordinary Tab traversal to their descendants.
+
+| Operation | Fields besides `op` | Reply |
+| --- | --- | --- |
+| `scroll_state` | Scroll node `key` | Effective `x`, `y`, `max_x`, `max_y` and viewport `columns` and `rows` |
+| `scroll_to` | Scroll node `key`, `x`, `y` | `null`. Sets the absolute offset within the current limits |
+| `reveal_component` | Descendant `key` | `changed`. Whether an enclosing region moved |
+
+Offsets clamp after an arranged viewport grows or content shrinks. The clamped position is retained on later resizes. Public frame geometry continues to report visible entries, including clipped edges.
+
 Styles contain `foreground`, `background`, and `bold`. Color codes match the C header. Stylesheet declarations support `color`, `background`, and `bold`, with type, universal, ID, class, focus and disabled selectors, and child and descendant combinators. Color values include `default`, `white`, `cyan`, `#RRGGBB`, and `var(--token)`. Missing tokens let the next valid declaration apply. `initial` restores the theme property. Indexed mode maps RGB to the xterm color cube.
 
 The [shared fixture](../tests/fixtures/dashboard.ndjson) contains a complete dashboard replay that uses this protocol. Run it with the [staged consumer check](../tests/verify-consumers.sh).
