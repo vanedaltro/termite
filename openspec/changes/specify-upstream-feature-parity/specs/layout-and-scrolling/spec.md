@@ -60,6 +60,14 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - AND paint and hit geometry SHALL remain clipped to the parent and ordered by the applicable layers
 - AND resetting position restores the child's normal flow placement
 
+#### Scenario: Shadows composite without adding hit regions
+- GIVEN a widget declares a tinted or symbol shadow
+- WHEN it paints above existing cells in a clipped viewport
+- THEN the shadow uses the translated widget bounds outside its footprint
+- AND tinting preserves underlying text targets and whole graphemes
+- AND symbol fill replaces covered glyphs
+- AND the shadow creates no additional layout space or widget hit region
+
 ### Requirement: Scrollable regions
 Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scrollbar position and size, gutter reservation and visibility, programmatic reveal, and clamped offsets after resize or content changes.
 

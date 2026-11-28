@@ -13,7 +13,7 @@ use crate::{
     motion::Timeline,
     stylesheet::{
         CaptionStyle, Hatch, Keyline, LineEdge, PaintColor, PaintStyle, ScrollbarPaint,
-        SelectorContext, Styles, SurfaceStyle,
+        SelectorContext, Shadow, Styles, SurfaceStyle,
     },
     view::Kind,
     widget::WrappedEditor,
@@ -97,6 +97,89 @@ struct PaintBackdrop {
 }
 
 impl Frame {
+    fn paint_shadow(&mut self, bounds: Rect, clip: Rect, shadow: Shadow<'_>, opacity: u8) {
+        let color = shadow.color.with_opacity(opacity);
+        if color.transparent() || self.paint_effects.hidden {
+            return;
+        }
+        let projected = Rect {
+            x: bounds.x.saturating_add(i32::from(shadow.x)),
+            y: bounds.y.saturating_add(i32::from(shadow.y)),
+            ..bounds
+        }
+        .intersection(clip);
+        let overlap = projected.intersection(bounds);
+        if overlap.empty() {
+            self.paint_shadow_band(projected, color, shadow.glyph);
+            return;
+        }
+        let top = Rect {
+            height: extent(overlap.y - projected.y),
+            ..projected
+        };
+        let middle = Rect {
+            y: overlap.y,
+            height: overlap.height,
+            ..projected
+        };
+        let left = Rect {
+            width: extent(overlap.x - middle.x),
+            ..middle
+        };
+        let right = Rect {
+            x: overlap.right(),
+            width: extent(middle.right() - overlap.right()),
+            ..middle
+        };
+        let bottom = Rect {
+            y: overlap.bottom(),
+            height: extent(projected.bottom() - overlap.bottom()),
+            ..projected
+        };
+        for band in [top, left, right, bottom] {
+            self.paint_shadow_band(band, color, shadow.glyph);
+        }
+    }
+
+    fn paint_shadow_band(&mut self, band: Rect, color: PaintColor, glyph: Option<&str>) {
+        if band.empty() {
+            return;
+        }
+        if let Some(glyph) = glyph {
+            let line = glyph.repeat(usize::from(band.width));
+            for row in band.y..band.bottom() {
+                self.write_text(band.x, row, band, &line, color.foreground());
+            }
+        } else {
+            self.copy_shadow_backdrop(band);
+            self.transform_surface(band, false, |style| color.tint(style));
+        }
+    }
+
+    fn copy_shadow_backdrop(&mut self, band: Rect) {
+        let Some(backdrop) = &self.paint_backdrop else {
+            return;
+        };
+        let cells = Arc::make_mut(&mut self.cells);
+        let columns = usize::from(self.size.columns);
+        for row in band.y..band.bottom() {
+            let mut index = row as usize * columns + band.x as usize;
+            let end = index + usize::from(band.width);
+            while index < end {
+                let width = usize::from(backdrop.cells[index].width);
+                if width != 0
+                    && index + width <= end
+                    && backdrop.painted[index..index + width]
+                        .iter()
+                        .all(|painted| !painted)
+                {
+                    cells[index..index + width]
+                        .clone_from_slice(&backdrop.cells[index..index + width]);
+                }
+                index += width.max(1);
+            }
+        }
+    }
     pub fn size(&self) -> Size {
         self.size
     }
@@ -929,7 +1012,7 @@ impl<'view> Painter<'_, 'view> {
                     clip,
                 });
             }
-            Some(self.begin_surface(node, clip))
+            Some(self.begin_surface(node, clip, Some((bounds, parent_clip))))
         } else {
             None
         };
@@ -965,7 +1048,7 @@ impl<'view> Painter<'_, 'view> {
         self.path.push(node);
         let previous_order = self.layer_order;
         self.set_child_layer_order();
-        let surface = self.begin_surface(node, position.clip);
+        let surface = self.begin_surface(node, position.clip, None);
         let content = self.frame.content_geometry_for(*position);
         self.paint_leaf(node, content.bounds, content.clip);
         let previous = self.animated_style;
@@ -997,7 +1080,12 @@ impl<'view> Painter<'_, 'view> {
         self.path.pop();
     }
 
-    fn begin_surface(&mut self, node: &Node, clip: Rect) -> SurfacePaint<'view> {
+    fn begin_surface(
+        &mut self,
+        node: &Node,
+        clip: Rect,
+        shadow_geometry: Option<(Rect, Rect)>,
+    ) -> SurfacePaint<'view> {
         let parent = self.background;
         let inherited = self.background.own || self.background.inherited;
         let default = self.widget_style(node);
@@ -1012,6 +1100,10 @@ impl<'view> Painter<'_, 'view> {
         let surface = self
             .styles
             .surface(&self.path, self.details.selectors, tint_base);
+        if let (Some(shadow), Some((bounds, parent_clip))) = (surface.shadow, shadow_geometry) {
+            self.frame
+                .paint_shadow(bounds, parent_clip, shadow, surface.opacity);
+        }
         let opacity = self.frame.begin_opacity(clip, surface.opacity);
         self.background = ContentPaint {
             inherited,

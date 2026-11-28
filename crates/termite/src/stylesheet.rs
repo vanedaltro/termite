@@ -68,6 +68,7 @@ pub(crate) struct Styles {
     pub(crate) uses_display: bool,
     uses_offsets: bool,
     uses_layer_rules: bool,
+    pub(crate) uses_shadows: bool,
     pub(crate) uses_position: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
@@ -252,6 +253,7 @@ enum Property {
     Layer,
     Layers,
     Position,
+    Shadow,
     PaddingTop,
     PaddingRight,
     PaddingBottom,
@@ -375,6 +377,21 @@ impl From<Color> for PaintColor {
 }
 
 impl PaintColor {
+    pub(crate) fn with_opacity(mut self, opacity: u8) -> Self {
+        self.opacity = ((u16::from(self.opacity) * u16::from(opacity) + 127) / 255) as u8;
+        self
+    }
+
+    pub(crate) fn transparent(self) -> bool {
+        self.opacity == 0
+    }
+
+    pub(crate) fn tint(self, mut style: Style) -> Style {
+        style.foreground = self.composite(style.foreground);
+        style.background = self.composite(style.background);
+        style
+    }
+
     pub(crate) fn foreground(self) -> PaintStyle {
         PaintStyle {
             foreground: self,
@@ -569,6 +586,7 @@ pub(crate) struct SurfaceStyle<'a> {
     pub(crate) outline: [Option<LineEdge>; 4],
     pub(crate) border: [Option<LineEdge>; 4],
     pub(crate) padding: EdgeInsets,
+    pub(crate) shadow: Option<Shadow<'a>>,
     pub(crate) border_title: CaptionStyle,
     pub(crate) border_subtitle: CaptionStyle,
     pub(crate) opacity: u8,
@@ -586,12 +604,21 @@ impl Default for SurfaceStyle<'_> {
             outline: [None; 4],
             border: [None; 4],
             padding: EdgeInsets::default(),
+            shadow: None,
             border_title: CaptionStyle::default(),
             border_subtitle: CaptionStyle::default(),
             opacity: 255,
             text_opacity: 255,
         }
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Shadow<'a> {
+    pub x: i16,
+    pub y: i16,
+    pub glyph: Option<&'a str>,
+    pub color: PaintColor,
 }
 
 #[derive(Clone, Copy)]
@@ -693,6 +720,7 @@ enum Value {
     Layer(String),
     Layers(Vec<String>),
     Absolute(bool),
+    Shadow(i16, i16, Option<String>, Box<Value>),
     Opacity(u8),
     Cells(u16),
     Spacing(i16),
@@ -767,6 +795,7 @@ impl Value {
             Self::Hatch(_, color) | Self::LineEdge(_, color) | Self::Keyline(_, color) => {
                 color.token()
             }
+            Self::Shadow(_, _, _, color) => color.token(),
             _ => None,
         }
     }
@@ -849,6 +878,10 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property == Property::Position);
+        self.uses_shadows = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::Shadow);
         self.uses_action_link_hover = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -877,6 +910,7 @@ impl Styles {
                     )
                 });
         self.uses_surfaces = self.uses_borders
+            || self.uses_shadows
             || self.uses_padding
             || rules
                 .iter()
@@ -1267,6 +1301,15 @@ impl Styles {
             outline,
             border,
             padding: Self::spacing(&winners, Property::PADDING),
+            shadow: match winners[Property::Shadow as usize] {
+                Some((_, Value::Shadow(x, y, glyph, color))) => Some(Shadow {
+                    x: *x,
+                    y: *y,
+                    glyph: glyph.as_deref(),
+                    color: self.color(color, Color::Default.into()),
+                }),
+                _ => None,
+            },
             border_title: caption(
                 Property::BorderTitleAlign,
                 Property::BorderTitleColor,
@@ -2081,6 +2124,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "layer" => Property::Layer,
         "layers" => Property::Layers,
         "position" => Property::Position,
+        "shadow" => Property::Shadow,
         "padding-top" => Property::PaddingTop,
         "padding-right" => Property::PaddingRight,
         "padding-bottom" => Property::PaddingBottom,
@@ -2147,6 +2191,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
             Property::Display => Value::Visible(keyword(value, "block", "none")?),
             Property::Position => Value::Absolute(keyword(value, "absolute", "relative")?),
+            Property::Shadow => parse_shadow(value)?,
             Property::Layer => {
                 let (name, rest) = take_layer_name(value)?;
                 if !rest.trim().is_empty() {
@@ -2278,6 +2323,34 @@ fn take_layer_name(value: &str) -> Option<(&str, &str)> {
         let (name, rest) = value.split_at(end);
         is_identifier(name).then_some((name, rest))
     }
+}
+
+fn parse_shadow(value: &str) -> Option<Value> {
+    if value == "none" {
+        return Some(Value::Initial);
+    }
+    let (x, tail) = value.split_once(char::is_whitespace)?;
+    let (y, tail) = tail.trim_start().split_once(char::is_whitespace)?;
+    let tail = tail.trim_start();
+    let (glyph, color) = if tail.starts_with(['\'', '"']) {
+        let end = quoted_end(tail, 0)?;
+        let glyph = &tail[1..end - 1];
+        if glyph.graphemes(true).count() != 1
+            || glyph.width() != 1
+            || glyph.chars().any(char::is_control)
+        {
+            return None;
+        }
+        (Some(glyph.to_owned()), tail[end..].trim_start())
+    } else {
+        (None, tail)
+    };
+    Some(Value::Shadow(
+        x.parse().ok()?,
+        y.parse().ok()?,
+        glyph,
+        Box::new(parse_color(color, false)?),
+    ))
 }
 
 fn parse_line_edge(value: &str) -> Option<Value> {

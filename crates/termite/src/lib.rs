@@ -641,6 +641,7 @@ impl Session {
                 let mut frame = if let (Invalidation::Paint, Some(previous)) =
                     (self.dirty, &self.frame)
                     && !self.styles.uses_visibility
+                    && !self.styles.uses_shadows
                 {
                     render::repaint(
                         previous,
