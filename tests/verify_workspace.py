@@ -233,6 +233,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-layers")
     verify_replay(stage, sys.argv[2], "stylesheet-position")
     verify_replay(stage, sys.argv[2], "stylesheet-shadows")
+    verify_replay(stage, sys.argv[2], "stylesheet-overflow")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

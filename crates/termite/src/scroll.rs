@@ -197,18 +197,23 @@ pub(crate) struct ScrollLayout {
     pub(crate) horizontal: Option<ScrollbarLayout>,
     pub(crate) vertical: Option<ScrollbarLayout>,
     pub(crate) corner: Option<Rect>,
+    locked: [bool; 2],
+}
+
+pub(crate) struct ScrollSettings {
+    pub bars: Scrollbars,
+    pub vertical_gutter: bool,
+    pub locked: [bool; 2],
 }
 
 impl ScrollLayout {
-    pub(crate) fn new(
-        bounds: Rect,
-        size: Size,
-        x: u16,
-        y: u16,
-        bars: Scrollbars,
-        vertical_gutter: bool,
-    ) -> Self {
+    pub(crate) fn new(bounds: Rect, size: Size, x: u16, y: u16, settings: ScrollSettings) -> Self {
         use ScrollbarVisibility::{Always, Auto, Hidden};
+        let ScrollSettings {
+            bars,
+            vertical_gutter,
+            locked,
+        } = settings;
 
         if bounds.empty() {
             return Self {
@@ -217,6 +222,7 @@ impl ScrollLayout {
                 horizontal: None,
                 vertical: None,
                 corner: None,
+                locked,
             };
         }
 
@@ -278,7 +284,24 @@ impl ScrollLayout {
             }),
             corner: (horizontal && vertical)
                 .then(|| Rect::new(viewport.right(), viewport.bottom(), gutter_x, gutter_y)),
+            locked,
         }
+    }
+
+    fn allowed_offset(self, x: u16, y: u16) -> (u16, u16) {
+        let [lock_x, lock_y] = self.locked;
+        (
+            if lock_x {
+                self.state.x
+            } else {
+                x.min(self.state.max_x)
+            },
+            if lock_y {
+                self.state.y
+            } else {
+                y.min(self.state.max_y)
+            },
+        )
     }
 }
 
@@ -368,8 +391,13 @@ impl Session {
 
     /// Move to an absolute position, clamped to the current content extent.
     pub fn scroll_to(&mut self, key: Key, x: u16, y: u16) -> Result<(), Error> {
-        let state = self.scroll_state(key)?;
-        if self.store_scroll_offset(key, x.min(state.max_x), y.min(state.max_y)) {
+        self.ensure_open()?;
+        let layout = self
+            .refresh_frame()?
+            .scroll_layout(key)
+            .ok_or(Error::InvalidView(ViewError::UnsupportedProperty(key)))?;
+        let (x, y) = layout.allowed_offset(x, y);
+        if self.store_scroll_offset(key, x, y) {
             self.invalidate(Invalidation::Layout);
         }
         Ok(())
@@ -399,8 +427,10 @@ impl Session {
         }
         let frame = self.refresh_frame()?;
         let change = regions.into_iter().find_map(|key| {
-            let state = frame.scroll_state(key)?;
+            let layout = frame.scroll_layout(key)?;
+            let state = layout.state;
             let (x, y) = input.apply(state);
+            let (x, y) = layout.allowed_offset(x, y);
             ((x, y) != (state.x, state.y)).then_some((key, x, y))
         });
         let Some((key, x, y)) = change else {
@@ -570,6 +600,7 @@ impl Session {
             let dx = reveal_delta(viewport.x, viewport.right(), target.x, target.right());
             let dy = reveal_delta(viewport.y, viewport.bottom(), target.y, target.bottom());
             let (x, y) = layout.state.offset(dx, dy);
+            let (x, y) = layout.allowed_offset(x, y);
             if self.store_scroll_offset(owner, x, y) {
                 changed = true;
                 self.invalidate(Invalidation::Layout);

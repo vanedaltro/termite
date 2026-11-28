@@ -61,6 +61,8 @@ Declare `layers` as a space-separated list from back to front and use `layer` to
 
 Use `shadow: 2 1 #000000 50%` to tint the cells below and to the right of a widget. The shadow paints the translated box outside the widget's own bounds and clips to its containing viewport. A quoted single-cell glyph before the color, as in `shadow: 2 1 "░" #000000`, paints a symbol fill. Tinting preserves the underlying glyphs and text targets, including complete wide glyphs. Symbol fill replaces covered glyphs and their text targets. Shadows follow layer order and widget opacity. `shadow: none` or `initial` clears the effect.
 
+On a `scroll` node, `overflow` accepts one mode for both axes or two modes in horizontal, vertical order. `overflow-x` and `overflow-y` can override each axis. The `auto` mode shows a scrollbar when content overflows, and `scroll` reserves a bar even if content fits. `hidden` removes the bar and locks that axis at its current, clamped offset. Wheel, keyboard, reveal, and `scroll_to` respect that lock. `scroll_state` still reports the geometric extent. Use `scrollbar-visibility: hidden` to hide the indicators while allowing scrolling.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.

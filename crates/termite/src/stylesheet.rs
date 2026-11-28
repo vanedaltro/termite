@@ -13,6 +13,7 @@ use crate::{
     TextAlign, TextFlow, TextOverflow, TextStyle, ThemeAppearance,
     component::Components,
     decoration::{EdgeInsets, KeylineWeight, LineKind},
+    scroll::ScrollSettings,
 };
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -286,6 +287,8 @@ enum Property {
     ScrollbarHorizontalSize,
     ScrollbarVerticalSize,
     ScrollbarVisibility,
+    OverflowX,
+    OverflowY,
     ScrollbarGutter,
     ScrollbarTrack,
     ScrollbarThumb,
@@ -354,6 +357,8 @@ impl Property {
                     | Self::ScrollbarHorizontalSize
                     | Self::ScrollbarVerticalSize
                     | Self::ScrollbarVisibility
+                    | Self::OverflowX
+                    | Self::OverflowY
                     | Self::ScrollbarGutter
             )
     }
@@ -716,6 +721,7 @@ enum Value {
     Pointer(&'static str),
     Align(TextAlign),
     Overflow(TextOverflow),
+    ScrollOverflow(ScrollbarVisibility),
     WordWrap(bool),
     Layer(String),
     Layers(Vec<String>),
@@ -1431,7 +1437,7 @@ impl Styles {
         path: &[&Node],
         context: SelectorContext<'_>,
         mut bars: Scrollbars,
-    ) -> (Scrollbars, bool, ScrollbarPaint) {
+    ) -> (ScrollSettings, ScrollbarPaint) {
         let winners = self.winners(path, context);
         let value = |property: Property| winners[property as usize].map(|(_, value)| value);
         if let Some(Value::Cells(size)) = value(Property::ScrollbarHorizontalSize) {
@@ -1440,15 +1446,29 @@ impl Styles {
         if let Some(Value::Cells(size)) = value(Property::ScrollbarVerticalSize) {
             bars.vertical.thickness = *size;
         }
-        if let Some(Value::Visible(visible)) = value(Property::ScrollbarVisibility) {
-            for axis in [&mut bars.horizontal, &mut bars.vertical] {
-                if !visible {
-                    axis.visibility = ScrollbarVisibility::Hidden;
-                } else if axis.visibility == ScrollbarVisibility::Hidden {
+        let locked = [
+            (Property::OverflowX, &mut bars.horizontal),
+            (Property::OverflowY, &mut bars.vertical),
+        ]
+        .map(|(property, axis)| {
+            let overflow = match value(property) {
+                Some(Value::ScrollOverflow(visibility)) => Some(*visibility),
+                _ => None,
+            };
+            if let Some(overflow) = overflow {
+                axis.visibility = overflow;
+            }
+            match value(Property::ScrollbarVisibility) {
+                Some(Value::Visible(false)) => axis.visibility = ScrollbarVisibility::Hidden,
+                Some(Value::Visible(true))
+                    if overflow.is_none() && axis.visibility == ScrollbarVisibility::Hidden =>
+                {
                     axis.visibility = ScrollbarVisibility::Auto;
                 }
+                _ => {}
             }
-        }
+            overflow == Some(ScrollbarVisibility::Hidden)
+        });
         let mut vertical_gutter = bars.stable_gutter;
         if let Some(Value::Stable(stable)) = value(Property::ScrollbarGutter) {
             vertical_gutter = *stable;
@@ -1499,8 +1519,11 @@ impl Styles {
             false,
         );
         (
-            bars,
-            vertical_gutter,
+            ScrollSettings {
+                bars,
+                vertical_gutter,
+                locked,
+            },
             ScrollbarPaint {
                 track,
                 thumb,
@@ -2022,6 +2045,26 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         value,
         important,
     };
+    if property == "overflow" {
+        let axes = if value == "initial" {
+            [Value::Initial, Value::Initial]
+        } else {
+            let mut modes = value.split_ascii_whitespace();
+            let x = parse_scroll_overflow(modes.next()?)?;
+            let y = modes.next().map_or(Some(x), parse_scroll_overflow)?;
+            if modes.next().is_some() {
+                return None;
+            }
+            [Value::ScrollOverflow(x), Value::ScrollOverflow(y)]
+        };
+        return Some(
+            [Property::OverflowX, Property::OverflowY]
+                .into_iter()
+                .zip(axes)
+                .map(|(property, value)| declaration(property, value))
+                .collect(),
+        );
+    }
     if property == "offset" {
         let offsets = if value == "initial" {
             [Value::Initial, Value::Initial]
@@ -2158,6 +2201,8 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
         "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
         "scrollbar-visibility" => Property::ScrollbarVisibility,
+        "overflow-x" => Property::OverflowX,
+        "overflow-y" => Property::OverflowY,
         "scrollbar-gutter" => Property::ScrollbarGutter,
         "scrollbar-background" => Property::ScrollbarTrack,
         "scrollbar-color" => Property::ScrollbarThumb,
@@ -2268,6 +2313,9 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 Value::Cells(value.parse().ok()?)
             }
             Property::ScrollbarVisibility => Value::Visible(keyword(value, "visible", "hidden")?),
+            Property::OverflowX | Property::OverflowY => {
+                Value::ScrollOverflow(parse_scroll_overflow(value)?)
+            }
             Property::ScrollbarGutter => Value::Stable(keyword(value, "stable", "auto")?),
             _ => parse_color(value, property == Property::Foreground)?,
         }
@@ -2351,6 +2399,15 @@ fn parse_shadow(value: &str) -> Option<Value> {
         glyph,
         Box::new(parse_color(color, false)?),
     ))
+}
+
+fn parse_scroll_overflow(value: &str) -> Option<ScrollbarVisibility> {
+    match value {
+        "hidden" => Some(ScrollbarVisibility::Hidden),
+        "auto" => Some(ScrollbarVisibility::Auto),
+        "scroll" => Some(ScrollbarVisibility::Always),
+        _ => None,
+    }
 }
 
 fn parse_line_edge(value: &str) -> Option<Value> {

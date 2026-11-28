@@ -83,6 +83,14 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - THEN the shown bars use proportional thumbs and the configured thickness
 - AND the empty gutter remains reserved without drawing a bar
 
+#### Scenario: Overflow declarations control each scroll axis
+- GIVEN a scroll region declares distinct horizontal and vertical overflow modes
+- WHEN the viewport changes or input tries to scroll a hidden axis
+- THEN auto and scroll use their documented indicator and gutter rules
+- AND a hidden axis preserves its current clamped offset
+- AND axes that remain enabled continue to respond to input and programmatic scroll
+- AND an enclosing region can handle a wheel delta the inner region cannot consume
+
 #### Scenario: Drag a scrollbar thumb
 
 - GIVEN the pointer is on a scroll region thumb

@@ -1069,7 +1069,7 @@ impl<'view> Painter<'_, 'view> {
         if let Kind::Scroll { scrollbars, .. } = &node.kind
             && let Some(layout) = self.frame.scroll_layout(node.key)
         {
-            let (_, _, colors) =
+            let (_, colors) =
                 self.styles
                     .resolve_scrollbars(&self.path, self.details.selectors, *scrollbars);
             self.paint_scrollbars(node.key, layout, &colors, content.clip);
@@ -1563,11 +1563,10 @@ impl<'view> Painter<'_, 'view> {
                 y,
                 scrollbars,
             } => {
-                let (bars, vertical_gutter, colors) =
+                let (settings, colors) =
                     self.styles
                         .resolve_scrollbars(&self.path, self.details.selectors, *scrollbars);
-                let layout =
-                    crate::scroll::ScrollLayout::new(bounds, *size, *x, *y, bars, vertical_gutter);
+                let layout = crate::scroll::ScrollLayout::new(bounds, *size, *x, *y, settings);
                 Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
                 let viewport = layout.viewport;
                 self.paint(
