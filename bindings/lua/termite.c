@@ -217,5 +217,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_TIMER_CONTROL");
     lua_pushinteger(lua, TERMITE_CAP_WORKER_GROUPS);
     lua_setfield(lua, -2, "CAP_WORKER_GROUPS");
+    lua_pushinteger(lua, TERMITE_CAP_WORKER_PROGRESS);
+    lua_setfield(lua, -2, "CAP_WORKER_PROGRESS");
     return 1;
 }

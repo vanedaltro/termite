@@ -13,6 +13,7 @@
   - [x] Route captured stdout and stderr into mounted logs through the shared document API and thread-safe native senders. [Shared output replay](../../../tests/fixtures/application-output.ndjson)
   - [x] Expose initially paused timers, finite intervals, and pause, resume, and reset operations with generation-scoped cleanup. [Shared timer replay](../../../tests/fixtures/timer-control.ndjson)
   - [x] Manage nonexclusive and exclusive worker groups, list active tickets, and cancel workers by group or owner. [Shared worker replay](../../../tests/fixtures/worker-groups.ndjson)
+  - [x] Report known and indeterminate worker progress from hosts and native threads and reject updates after completion or cancellation. [Shared progress replay](../../../tests/fixtures/worker-progress.ndjson)
   - [x] Route structured application messages through active mounted components and expose scoped default actions with explicit propagation control. [Shared message replay](../../../tests/fixtures/messages.ndjson)
   - [x] Add atomic validated state transactions, computed values, and mounted watcher actions. [Shared reactive replay](../../../tests/fixtures/reactive-state.ndjson)
 - [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior.

@@ -86,8 +86,8 @@ pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{
-    Cancellation, RuntimeEvent, TaskId, TimerControl, TimerOptions, WorkResult, WorkerInfo,
-    WorkerOptions,
+    Cancellation, RuntimeEvent, TaskId, TimerControl, TimerOptions, WorkResult, WorkerContext,
+    WorkerInfo, WorkerOptions, WorkerProgress, WorkerTotal,
 };
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 use shortcuts::Shortcuts;
@@ -499,6 +499,16 @@ impl Session {
         options: WorkerOptions,
         work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
+        self.spawn_worker_with_context(owner, options, move |context| work(context.cancellation()))
+    }
+
+    /// Start a native worker with a thread-safe progress and cancellation context.
+    pub fn spawn_worker_with_context(
+        &mut self,
+        owner: Key,
+        options: WorkerOptions,
+        work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
+    ) -> Result<TaskId, Error> {
         let owner = self.task_owner(owner)?;
         self.scheduler.worker(owner, options, work)
     }
@@ -529,6 +539,25 @@ impl Session {
     pub fn workers(&mut self) -> Result<Vec<WorkerInfo>, Error> {
         self.ensure_open()?;
         Ok(self.scheduler.workers())
+    }
+
+    /// Read the current progress of an active worker.
+    pub fn worker_progress(&mut self, id: TaskId) -> Result<Option<WorkerProgress>, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.worker_progress(id))
+    }
+
+    /// Update progress for an active host worker from the session owner thread.
+    pub fn update_host_worker_progress(
+        &mut self,
+        id: TaskId,
+        advance: u64,
+        total: Option<WorkerTotal>,
+    ) -> Result<bool, Error> {
+        self.ensure_open()?;
+        Ok(self
+            .scheduler
+            .update_host_worker_progress(id, advance, total))
     }
 
     /// Cancel workers in a group, or all workers of the current owner if the

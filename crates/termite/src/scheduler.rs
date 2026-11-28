@@ -1,11 +1,7 @@
 use std::{
     collections::{BTreeMap, HashSet, VecDeque},
     panic::{AssertUnwindSafe, catch_unwind},
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-        mpsc,
-    },
+    sync::{Arc, Mutex, mpsc},
     thread,
     time::{Duration, Instant},
 };
@@ -77,12 +73,110 @@ pub struct WorkerInfo {
     pub group: Option<u64>,
 }
 
+/// A worker's progress in application-defined units.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WorkerProgress {
+    pub completed_steps: u64,
+    pub total_steps: Option<u64>,
+}
+
+impl WorkerProgress {
+    /// Percentage completed, clamped to 100. Unknown or zero totals report zero.
+    pub fn percent(self) -> f64 {
+        match self.total_steps {
+            Some(total) if total > 0 => {
+                (self.completed_steps.min(total) as f64 / total as f64) * 100.0
+            }
+            _ => 0.0,
+        }
+    }
+}
+
+/// Set a known total or explicitly return a worker to indeterminate progress.
+#[derive(Debug, Clone, Copy, serde::Deserialize)]
+#[serde(
+    tag = "kind",
+    content = "steps",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
+pub enum WorkerTotal {
+    Known(u64),
+    Indeterminate,
+}
+
+enum WorkerState {
+    Active(WorkerProgress),
+    Completed,
+    Cancelled,
+}
+
 #[derive(Clone)]
-pub struct Cancellation(Arc<AtomicBool>);
+pub struct Cancellation {
+    state: Arc<Mutex<WorkerState>>,
+}
 
 impl Cancellation {
     pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Acquire)
+        matches!(
+            *self.state.lock().expect("worker state"),
+            WorkerState::Cancelled
+        )
+    }
+}
+
+/// Thread-safe progress and cancellation for a native worker.
+#[derive(Clone)]
+pub struct WorkerContext {
+    cancellation: Cancellation,
+}
+
+impl WorkerContext {
+    fn new() -> Self {
+        Self {
+            cancellation: Cancellation {
+                state: Arc::new(Mutex::new(WorkerState::Active(WorkerProgress::default()))),
+            },
+        }
+    }
+
+    pub fn cancellation(&self) -> Cancellation {
+        self.cancellation.clone()
+    }
+
+    /// Advance completed steps and optionally change the total in one update.
+    /// A finished or cancelled worker returns false.
+    pub fn update_progress(&self, advance: u64, total: Option<WorkerTotal>) -> bool {
+        let mut state = self.cancellation.state.lock().expect("worker state");
+        let WorkerState::Active(progress) = &mut *state else {
+            return false;
+        };
+        progress.completed_steps = progress.completed_steps.saturating_add(advance);
+        if let Some(total) = total {
+            progress.total_steps = match total {
+                WorkerTotal::Known(steps) => Some(steps),
+                WorkerTotal::Indeterminate => None,
+            };
+        }
+        true
+    }
+
+    fn progress(&self) -> Option<WorkerProgress> {
+        match *self.cancellation.state.lock().expect("worker state") {
+            WorkerState::Active(progress) => Some(progress),
+            _ => None,
+        }
+    }
+
+    fn complete(&self) {
+        let mut current = self.cancellation.state.lock().expect("worker state");
+        if matches!(*current, WorkerState::Active(_)) {
+            *current = WorkerState::Completed;
+        }
+    }
+
+    fn cancel(&self) {
+        *self.cancellation.state.lock().expect("worker state") = WorkerState::Cancelled;
     }
 }
 
@@ -104,7 +198,7 @@ enum TimerState {
 struct Worker {
     owner: ComponentId,
     group: Option<u64>,
-    cancellation: Cancellation,
+    context: WorkerContext,
 }
 
 enum Clock {
@@ -244,25 +338,26 @@ impl Scheduler {
         &mut self,
         owner: ComponentId,
         options: WorkerOptions,
-        work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
+        work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
         let (id, replaced) = self.prepare_worker(owner, options)?;
-        let cancellation = Cancellation(Arc::new(AtomicBool::new(false)));
-        let token = cancellation.clone();
+        let context = WorkerContext::new();
+        let worker = context.clone();
         let submit = self.submit.clone();
         thread::Builder::new()
             .name("termite-worker".into())
             .spawn(move || {
-                let result = match catch_unwind(AssertUnwindSafe(|| work(token))) {
+                let result = match catch_unwind(AssertUnwindSafe(|| work(worker.clone()))) {
                     Ok(Ok(value)) => WorkResult::Completed(value),
                     Ok(Err(error)) => WorkResult::Failed(error),
                     Err(_) => WorkResult::Failed("worker panicked".into()),
                 };
+                worker.complete();
                 let _ = submit.send(Completion { id, result });
             })?;
 
         self.running.insert(id);
-        self.track_worker(id, owner, options.group, cancellation, replaced);
+        self.track_worker(id, owner, options.group, context, replaced);
         Ok(id)
     }
 
@@ -272,13 +367,7 @@ impl Scheduler {
         options: WorkerOptions,
     ) -> Result<TaskId, Error> {
         let (id, replaced) = self.prepare_worker(owner, options)?;
-        self.track_worker(
-            id,
-            owner,
-            options.group,
-            Cancellation(Arc::new(AtomicBool::new(false))),
-            replaced,
-        );
+        self.track_worker(id, owner, options.group, WorkerContext::new(), replaced);
         Ok(id)
     }
 
@@ -318,7 +407,7 @@ impl Scheduler {
         id: TaskId,
         owner: ComponentId,
         group: Option<u64>,
-        cancellation: Cancellation,
+        context: WorkerContext,
         replaced: Vec<TaskId>,
     ) {
         for previous in replaced {
@@ -329,7 +418,7 @@ impl Scheduler {
             Worker {
                 owner,
                 group,
-                cancellation,
+                context,
             },
         );
     }
@@ -344,6 +433,24 @@ impl Scheduler {
                 group: worker.group,
             })
             .collect()
+    }
+
+    pub(crate) fn worker_progress(&mut self, id: TaskId) -> Option<WorkerProgress> {
+        self.collect_workers();
+        self.workers.get(&id)?.context.progress()
+    }
+
+    pub(crate) fn update_host_worker_progress(
+        &mut self,
+        id: TaskId,
+        advance: u64,
+        total: Option<WorkerTotal>,
+    ) -> bool {
+        !self.running.contains(&id)
+            && self
+                .workers
+                .get(&id)
+                .is_some_and(|worker| worker.context.update_progress(advance, total))
     }
 
     fn worker_tickets(
@@ -376,7 +483,7 @@ impl Scheduler {
         let Some(worker) = self.workers.remove(&id) else {
             return false;
         };
-        worker.cancellation.0.store(true, Ordering::Release);
+        worker.context.cancel();
         self.ready.push_back(RuntimeEvent::Worker {
             id,
             owner: worker.owner,
@@ -414,6 +521,7 @@ impl Scheduler {
         let Some(worker) = self.workers.remove(&id) else {
             return false;
         };
+        worker.context.complete();
         self.ready.push_back(RuntimeEvent::Worker {
             id,
             owner: worker.owner,
@@ -462,7 +570,7 @@ impl Scheduler {
         self.timers.clear();
         self.ready.clear();
         for (_, worker) in std::mem::take(&mut self.workers) {
-            worker.cancellation.0.store(true, Ordering::Release);
+            worker.context.cancel();
         }
     }
 }
@@ -495,7 +603,7 @@ mod tests {
         let first = scheduler
             .worker(owner, options, move |cancel| {
                 wait.recv().unwrap();
-                observed.send(cancel.is_cancelled()).unwrap();
+                observed.send(cancel.cancellation().is_cancelled()).unwrap();
                 Ok(1)
             })
             .unwrap();
@@ -503,7 +611,7 @@ mod tests {
         let second = scheduler
             .worker(owner, options, move |cancel| {
                 wait_next.recv().unwrap();
-                assert!(cancel.is_cancelled());
+                assert!(cancel.cancellation().is_cancelled());
                 Ok(2)
             })
             .unwrap();
@@ -554,7 +662,7 @@ mod tests {
         let native = scheduler
             .worker(owner, native_options, move |cancel| {
                 wait.recv().unwrap();
-                Ok(u64::from(cancel.is_cancelled()))
+                Ok(u64::from(cancel.cancellation().is_cancelled()))
             })
             .unwrap();
         let host_options = WorkerOptions {
@@ -593,5 +701,55 @@ mod tests {
             .unwrap();
         assert_eq!(completion.id, native);
         assert_eq!(completion.result, WorkResult::Completed(0));
+    }
+
+    #[test]
+    fn native_progress_is_thread_safe_and_stops_on_completion_or_cancellation() {
+        let mut scheduler = Scheduler::new(true);
+        let owner = ComponentId {
+            key: 8,
+            generation: 1,
+        };
+        let (release, wait) = mpsc::channel();
+        let (report, reported) = mpsc::channel();
+        let id = scheduler
+            .worker(owner, WorkerOptions::default(), move |context| {
+                assert!(context.update_progress(2, Some(WorkerTotal::Known(5))));
+                report.send(context.clone()).unwrap();
+                wait.recv().unwrap();
+                Ok(42)
+            })
+            .unwrap();
+        let context = reported.recv_timeout(Duration::from_secs(1)).unwrap();
+        assert_eq!(
+            scheduler.worker_progress(id),
+            Some(WorkerProgress {
+                completed_steps: 2,
+                total_steps: Some(5)
+            })
+        );
+        assert!(!scheduler.update_host_worker_progress(id, 1, None));
+        release.send(()).unwrap();
+        let completion = scheduler
+            .output
+            .recv_timeout(Duration::from_secs(1))
+            .unwrap();
+        assert_eq!(completion.result, WorkResult::Completed(42));
+        assert!(!context.update_progress(1, None));
+        assert!(!context.cancellation().is_cancelled());
+        assert_eq!(scheduler.worker_progress(id), None);
+
+        let id = scheduler
+            .begin_host_worker(owner, WorkerOptions::default())
+            .unwrap();
+        let context = scheduler.workers.get(&id).unwrap().context.clone();
+        assert!(scheduler.update_host_worker_progress(id, u64::MAX, Some(WorkerTotal::Known(8))));
+        assert!(scheduler.update_host_worker_progress(id, 1, None));
+        let progress = scheduler.worker_progress(id).unwrap();
+        assert_eq!(progress.completed_steps, u64::MAX);
+        assert_eq!(progress.percent(), 100.0);
+        assert!(scheduler.cancel(id));
+        assert!(!context.update_progress(1, None));
+        assert!(context.cancellation().is_cancelled());
     }
 }

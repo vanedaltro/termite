@@ -110,6 +110,15 @@ enum Request {
         exclusive: Option<bool>,
     },
     Workers,
+    WorkerProgress {
+        ticket: u64,
+    },
+    UpdateWorkerProgress {
+        ticket: u64,
+        #[serde(default)]
+        advance: u64,
+        total: Option<crate::WorkerTotal>,
+    },
     CancelWorkers {
         owner: Key,
         group: Option<u64>,
@@ -1477,6 +1486,14 @@ impl Request {
                 })?
             }),
             Self::Workers => json!({ "workers": session.workers()? }),
+            Self::WorkerProgress { ticket } => session.worker_progress(ticket)?.map_or(Value::Null, |progress| json!({
+                "completed_steps": progress.completed_steps,
+                "total_steps": progress.total_steps,
+                "percent": progress.percent(),
+            })),
+            Self::UpdateWorkerProgress { ticket, advance, total } => json!({
+                "accepted": session.update_host_worker_progress(ticket, advance, total)?,
+            }),
             Self::CancelWorkers { owner, group } => json!({ "tickets": session.cancel_workers(owner, group)? }),
             Self::FinishWorker { ticket, outcome } => {
                 let result = match outcome {

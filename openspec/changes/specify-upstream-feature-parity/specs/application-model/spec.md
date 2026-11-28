@@ -51,6 +51,13 @@ Applications SHALL schedule one-shot and repeating timers and background work, r
 - AND unrelated groups, timers, and other mounted owners remain active
 - AND a replaced host ticket frees capacity for its replacement
 
+#### Scenario: Observe worker progress while work is active
+- GIVEN an application starts an owner-scoped worker
+- WHEN the worker reports completed steps and changes its total
+- THEN the owner can read completed steps, the current total, and a percentage clamped to the valid range
+- AND the worker may report an indeterminate total
+- AND completion, replacement, cancellation, and unmount prevent stale updates
+
 ### Requirement: Application helpers
 Applications SHALL configure title and subtitle, start and stop a session, manage window focus and suspend/resume, and display background output without corrupting the active interface.
 

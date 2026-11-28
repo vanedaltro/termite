@@ -57,6 +57,7 @@ const CapabilityTerminalSuspension = C.TERMITE_CAP_TERMINAL_SUSPENSION
 const CapabilityOutputRouting = C.TERMITE_CAP_OUTPUT_ROUTING
 const CapabilityTimerControl = C.TERMITE_CAP_TIMER_CONTROL
 const CapabilityWorkerGroups = C.TERMITE_CAP_WORKER_GROUPS
+const CapabilityWorkerProgress = C.TERMITE_CAP_WORKER_PROGRESS
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

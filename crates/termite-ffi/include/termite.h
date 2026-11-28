@@ -92,6 +92,7 @@ typedef struct {
 #define TERMITE_CAP_OUTPUT_ROUTING UINT64_C(1048576)
 #define TERMITE_CAP_TIMER_CONTROL UINT64_C(2097152)
 #define TERMITE_CAP_WORKER_GROUPS UINT64_C(4194304)
+#define TERMITE_CAP_WORKER_PROGRESS UINT64_C(8388608)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);
