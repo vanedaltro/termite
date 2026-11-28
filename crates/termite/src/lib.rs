@@ -600,7 +600,17 @@ impl Session {
     pub fn set_title(&mut self, title: impl Into<String>) -> Result<(), Error> {
         self.ensure_open()?;
         self.title = title.into();
-        self.invalidate(Invalidation::Paint);
+        self.invalidate(
+            if self
+                .frame
+                .as_ref()
+                .is_some_and(|frame| frame.chrome_measurements.title)
+            {
+                Invalidation::Layout
+            } else {
+                Invalidation::Paint
+            },
+        );
         Ok(())
     }
 

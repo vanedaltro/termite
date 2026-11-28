@@ -35,6 +35,12 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - THEN the caption shifts within its reserved header row and receives hits at the rendered label
 - AND the help text and shortcut hints align as one block
 
+#### Scenario: Structural text changes update intrinsic layout
+- GIVEN a header or help widget participates in intrinsic sizing or horizontal overflow
+- WHEN the title, shortcut hints, or focused help changes
+- THEN cell widths are recomputed from the displayed text
+- AND sibling geometry and scroll limits follow the new size
+
 #### Scenario: Flow sizing redistributes space within bounds
 - GIVEN a row or column combines fixed, percentage, intrinsic, and fractional dimensions with size limits
 - WHEN the viewport is arranged and resized

@@ -40,8 +40,15 @@ pub struct Frame {
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
     widget_viewports: Arc<HashMap<Key, Rect>>,
+    pub(crate) chrome_measurements: ChromeMeasurements,
     paint_backdrop: Option<PaintBackdrop>,
     paint_effects: PaintEffects,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct ChromeMeasurements {
+    pub(crate) title: bool,
+    pub(crate) hints: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -890,6 +897,7 @@ pub(crate) fn draw_at(
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         widget_viewports: Arc::default(),
+        chrome_measurements: ChromeMeasurements::default(),
         paint_backdrop: backdrop.map(|backdrop| PaintBackdrop {
             cells: Arc::clone(&backdrop.cells),
             painted: vec![false; count],
@@ -944,6 +952,7 @@ pub(crate) fn repaint(
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         widget_viewports: Arc::default(),
+        chrome_measurements: previous.chrome_measurements,
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
     };
@@ -2088,6 +2097,7 @@ impl<'view> Painter<'_, 'view> {
             Kind::Label(text) | Kind::Button { text, .. } => text_columns(text),
             Kind::RichText(text) => span_columns(&text.spans),
             Kind::Widget(widget) => widget.intrinsic_columns(),
+            Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Row(children) => {
                 let mut count = 0u16;
                 let mut widest = 0;
@@ -2141,6 +2151,32 @@ impl<'view> Painter<'_, 'view> {
             }
             _ => 0,
         }
+    }
+
+    fn intrinsic_chrome_columns(&mut self, chrome: &crate::Chrome) -> u16 {
+        use crate::Chrome;
+
+        match chrome {
+            Chrome::Header => {
+                self.frame.chrome_measurements.title = true;
+            }
+            Chrome::Footer | Chrome::KeyPanel { .. } | Chrome::HelpPanel { .. } => {
+                self.frame.chrome_measurements.hints = true;
+            }
+            _ => {}
+        }
+        let width = span_columns(
+            &chrome
+                .display(0, self.details.title, self.details.hints)
+                .spans,
+        );
+        if let Chrome::HelpPanel { .. } = chrome
+            && let Some(source) = self.details.contextual_help
+        {
+            let help = crate::MarkdownDocument::parse(source);
+            return width.max(span_columns(&help.text().spans));
+        }
+        width
     }
 
     fn paint_flow_scroller(

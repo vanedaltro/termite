@@ -153,7 +153,17 @@ impl Session {
             BindingScope::Component(key) => Owner::Component(self.task_owner(key)?),
         };
         self.shortcuts.set(owner, binding);
-        self.invalidate(crate::Invalidation::Paint);
+        self.invalidate(
+            if self
+                .frame
+                .as_ref()
+                .is_some_and(|frame| frame.chrome_measurements.hints)
+            {
+                crate::Invalidation::Layout
+            } else {
+                crate::Invalidation::Paint
+            },
+        );
         Ok(())
     }
 
