@@ -354,6 +354,14 @@ resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
 
+ABI 1.36 advertises `TERMITE_CAP_LOG_WRAP`. Send `append_wrapped_log`
+with `key`, `spans`, and an optional positive column `width` to wrap an
+entry at word boundaries. Omitting `width` uses the mounted log's
+current content width and requires a nonzero layout. Styled text,
+links, and explicit line breaks carry over to the wrapped lines.
+The log retains those line breaks through later resizes and counts
+the write as one entry.
+
 ABI 1.35 advertises `TERMITE_CAP_LOG_OPERATIONS`. Send
 `append_log_lines` with the log `key` and a `lines` array to retain each
 string as a separate entry. Send `append_log_value` with `key` and a

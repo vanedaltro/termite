@@ -1,0 +1,18 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":10,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":10,"rows":5}}}
+{"request":{"op":"stylesheet","css":"#log { padding: 0 2; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"log","id":"log","key":6,"rows":5,"limit":2,"follow_tail":true}},"expect":{}}
+{"request":{"op":"append_wrapped_log","key":6,"spans":[{"text":"first "},{"text":"界界 ok","style":{"foreground":263,"bold":true},"target":{"link":"https://example.com"}},{"text":"\r"},{"text":"\n\nlast"}]},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"kind":"log","entries":1,"following":true,"scroll":[0,0]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0,"first"],[2,2,"ok"],[2,3,"      "],[2,4,"last"]],"cell_styles":[[2,1,{"symbol":"界","width":2,"foreground":263,"bold":true}],[4,1,{"symbol":"界","width":2,"foreground":263,"bold":true}]]}
+{"request":{"op":"text_at","column":2,"row":2},"expect":{"key":6,"target":{"link":"https://example.com"}}}
+{"request":{"op":"append_wrapped_log","key":6,"width":3,"spans":[{"text":"abcdef"}]},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":2,"following":true,"scroll":[0,2]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0,"ok"],[2,2,"last"],[2,3,"abc"],[2,4,"def"]]}
+{"request":{"op":"scroll_log","key":6,"x":0,"y":0},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":18,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":18,"rows":5}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0,"first"],[2,2,"ok"],[2,3,"      "],[2,4,"last"]]}
+{"request":{"op":"append_log","key":6,"spans":[{"text":"kept as a single line"}]},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":2,"following":false,"scroll":[0,0]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0,"abc"],[2,1,"def"],[2,2,"kept as a sing"],[2,3,"      "]]}

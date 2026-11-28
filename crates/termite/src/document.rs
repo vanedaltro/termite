@@ -1,6 +1,6 @@
 //! Versioned dashboard documents used by the foreign bindings.
 
-use std::{collections::BTreeMap, fmt::Write, io, time::Duration};
+use std::{collections::BTreeMap, fmt::Write, io, num::NonZeroU16, time::Duration};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -355,6 +355,11 @@ enum Request {
     AppendLog {
         key: Key,
         spans: Vec<SceneTextSpan>,
+    },
+    AppendWrappedLog {
+        key: Key,
+        spans: Vec<SceneTextSpan>,
+        width: Option<NonZeroU16>,
     },
     AppendLogLines {
         key: Key,
@@ -1895,6 +1900,14 @@ impl Request {
                     .map(SceneTextSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
                 session.append_log(key, spans)?;
+                Value::Null
+            }
+            Self::AppendWrappedLog { key, spans, width } => {
+                let spans = spans
+                    .into_iter()
+                    .map(SceneTextSpan::build)
+                    .collect::<Result<Vec<_>, _>>()?;
+                session.append_wrapped_log(key, spans, width)?;
                 Value::Null
             }
             Self::AppendLogLines { key, lines } => {

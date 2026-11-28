@@ -1,6 +1,6 @@
 //! Bounded log history and structured value rendering.
 
-use std::{collections::VecDeque, ops::Range};
+use std::{collections::VecDeque, num::NonZeroU16, ops::Range};
 
 use serde_json::Value;
 
@@ -85,6 +85,11 @@ impl LogView {
 
     pub fn append_plain(&mut self, text: impl Into<String>) {
         self.append(vec![TextSpan::plain(text)]);
+    }
+
+    /// Wrap at the given width before retaining the entry.
+    pub fn append_wrapped(&mut self, spans: Vec<TextSpan>, width: NonZeroU16) {
+        self.append(RichText::new(spans).word_wrapped_spans(width));
     }
 
     /// Append a structured value using the same formatting as a standalone value view.

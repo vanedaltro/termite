@@ -1,3 +1,5 @@
+use std::num::NonZeroU16;
+
 use serde_json::json;
 use termite::{Color, LogView, TextSpan, TextStyle, display_value};
 
@@ -76,4 +78,16 @@ fn a_log_window_preserves_styles_after_large_multiline_entries() {
     assert!(log.is_empty());
     assert!(log.following());
     assert_eq!(log.offset(2), (0, 0));
+}
+
+#[test]
+fn wrapped_entries_keep_visual_rows_beyond_the_terminal_coordinate_range() {
+    let mut log = LogView::new(1, true);
+    log.append_wrapped(
+        vec![TextSpan::plain(format!("{}tail\n", "x".repeat(70_000)))],
+        NonZeroU16::new(1).unwrap(),
+    );
+    assert_eq!(log.len(), 1);
+    assert_eq!(log.offset(2), (0, 70_003));
+    assert_eq!(rows(&log), ["l", ""]);
 }

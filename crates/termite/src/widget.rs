@@ -1,5 +1,7 @@
 //! Mounted widget models and typed, session-owned interaction outcomes.
 
+use std::num::NonZeroU16;
+
 use serde::Serialize;
 
 use crate::{
@@ -664,6 +666,27 @@ impl Session {
 
     pub fn append_log(&mut self, key: Key, spans: Vec<TextSpan>) -> Result<(), Error> {
         self.log_mut(key)?.append(spans);
+        self.invalidate_widget_width();
+        Ok(())
+    }
+
+    /// Wrap a styled entry at the supplied width or the log's current content width.
+    pub fn append_wrapped_log(
+        &mut self,
+        key: Key,
+        spans: Vec<TextSpan>,
+        width: Option<NonZeroU16>,
+    ) -> Result<(), Error> {
+        self.log_mut(key)?;
+        let width = match width {
+            Some(width) => width,
+            None => self
+                .inspect_frame()?
+                .widget_geometry(key)
+                .and_then(|geometry| NonZeroU16::new(geometry.bounds.width))
+                .ok_or(Error::InvalidView(ViewError::InvalidWidget(key)))?,
+        };
+        self.log_mut(key)?.append_wrapped(spans, width);
         self.invalidate_widget_width();
         Ok(())
     }

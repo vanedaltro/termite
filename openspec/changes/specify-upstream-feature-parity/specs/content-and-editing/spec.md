@@ -50,3 +50,10 @@ structured values, and clearing retained history.
 - THEN retention counts each batch string and each structured value as one entry
 - AND the visible log preserves span styles and object-key formatting
 - AND clearing resets both offsets and restores the configured follow behavior
+
+#### Scenario: Retain a word-wrapped styled entry
+- GIVEN a mounted log has a known content width
+- WHEN the application writes a wrapped entry using that width or an explicit positive width
+- THEN words wrap by terminal cell width while preserving styles, targets, and hard line breaks
+- AND scrolling and tail following address the visual rows
+- AND the wrapped entry keeps its line breaks when the viewport resizes

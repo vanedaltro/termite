@@ -1,6 +1,7 @@
 //! Styled terminal text and grapheme-aware line layout.
 
 use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
+use core::num::NonZeroU16;
 
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
@@ -207,6 +208,40 @@ impl RichText {
             }
         });
         glyphs
+    }
+
+    /// Insert hard line breaks at word-wrap boundaries, retaining styles and targets.
+    pub fn word_wrapped_spans(&self, width: NonZeroU16) -> Vec<TextSpan> {
+        let flow = TextFlow {
+            align: TextAlign::Start,
+            overflow: TextOverflow::Wrap,
+            word_wrap: true,
+        };
+        let mut spans = Vec::<TextSpan>::new();
+        let mut first = true;
+        self.lines(usize::from(width.get()), flow, |line, _| {
+            if !first {
+                spans.push(TextSpan::plain("\n"));
+            }
+            first = false;
+            let start = spans.len();
+            for &(symbol, _, style, target) in line {
+                if spans.len() > start
+                    && let Some(previous) = spans.last_mut()
+                    && previous.style == style
+                    && previous.target.as_ref() == target
+                {
+                    previous.text.push_str(symbol);
+                } else {
+                    spans.push(TextSpan {
+                        text: symbol.into(),
+                        style,
+                        target: target.cloned(),
+                    });
+                }
+            }
+        });
+        spans
     }
 
     fn lines<'a>(
