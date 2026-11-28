@@ -377,6 +377,7 @@ impl Session {
                     screen.view.root.as_ref(),
                     screen.view.focus,
                     &screen.view.overlays,
+                    Some(&screen.view.components),
                 )
             })
             .chain(std::iter::once((
@@ -384,8 +385,20 @@ impl Session {
                 self.root.as_ref(),
                 self.focused_key(),
                 &self.overlays,
+                None,
             )));
-        for (kind, root, focus, overlays) in views {
+        for (kind, root, focus, overlays, suspended) in views {
+            let hints;
+            let details = if let Some(components) = suspended {
+                hints = crate::chrome::format_hints(&self.shortcuts.hints_for(components, focus));
+                render::Details {
+                    hints: &hints,
+                    contextual_help: crate::contextual_help(root, components, focus),
+                    ..details
+                }
+            } else {
+                details
+            };
             let mut frame = match kind {
                 ScreenKind::Screen => {
                     render::draw(self.size, self.theme, &self.styles, root, focus, details)?

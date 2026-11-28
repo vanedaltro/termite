@@ -369,12 +369,11 @@ impl Session {
             self.focus = key;
             self.invalidate(Invalidation::Paint);
         }
-        let mut path = Vec::new();
-        let mut component = key.and_then(|key| self.component(key));
-        while let Some(node) = component {
-            path.push(node.id);
-            component = node.parent.and_then(|parent| self.component(parent));
-        }
+        let path = self
+            .components
+            .ancestors_including(key)
+            .map(|node| node.id)
+            .collect();
         self.focus_notifications.synchronize(path);
     }
 

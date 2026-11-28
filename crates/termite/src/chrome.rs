@@ -6,6 +6,8 @@ use crate::{KeyBinding, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle};
 pub enum Chrome {
     Header,
     Footer,
+    KeyPanel { rows: u16 },
+    HelpPanel { rows: u16 },
     Separator,
     Placeholder(String),
     Digits(i64),
@@ -15,20 +17,24 @@ pub enum Chrome {
 impl Chrome {
     pub(crate) fn rows(&self) -> u16 {
         match self {
+            Self::KeyPanel { rows } | Self::HelpPanel { rows } => *rows,
             Self::Digits(_) => 3,
             Self::Welcome { .. } => 2,
             _ => 1,
         }
     }
 
-    pub(crate) fn display(&self, width: u16, title: &str, hints: &str) -> RichText {
+    pub(crate) fn display(&self, width: u16, title: &str, hints: &[String]) -> RichText {
         let bold = TextStyle {
             bold: Some(true),
             ..TextStyle::default()
         };
         let spans = match self {
             Self::Header => vec![TextSpan::plain(title).styled(bold)],
-            Self::Footer => vec![TextSpan::plain(hints)],
+            Self::Footer => vec![TextSpan::plain(hints.join("  "))],
+            Self::KeyPanel { .. } | Self::HelpPanel { .. } => {
+                vec![TextSpan::plain(hints.join("\n"))]
+            }
             Self::Separator => vec![TextSpan::plain("─".repeat(usize::from(width)))],
             Self::Placeholder(text) => vec![TextSpan::plain(text).styled(TextStyle {
                 foreground: Some(crate::Color::Indexed(8)),
@@ -50,7 +56,7 @@ impl Chrome {
     }
 }
 
-pub(crate) fn format_hints(bindings: &[KeyBinding]) -> String {
+pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<String> {
     let mut output = Vec::new();
     for binding in bindings.iter().filter(|binding| !binding.label.is_empty()) {
         let modifiers = binding.shortcut.modifiers;
@@ -76,7 +82,7 @@ pub(crate) fn format_hints(bindings: &[KeyBinding]) -> String {
         chord.push_str(&key);
         output.push(format!("{chord} {}", binding.label));
     }
-    output.join("  ")
+    output
 }
 
 fn digits(value: i64) -> String {

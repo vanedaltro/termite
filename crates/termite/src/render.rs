@@ -273,7 +273,8 @@ impl Frame {
 #[derive(Clone, Copy)]
 pub(crate) struct Details<'a> {
     pub title: &'a str,
-    pub hints: &'a str,
+    pub hints: &'a [String],
+    pub contextual_help: Option<&'a str>,
     pub timeline: &'a Timeline,
     pub now: Duration,
 }
@@ -533,6 +534,9 @@ impl<'view> Painter<'_, 'view> {
 
     fn paint_leaf(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         match &node.kind {
+            Kind::Chrome(crate::Chrome::HelpPanel { .. }) => {
+                self.paint_help(node.key, bounds, clip)
+            }
             Kind::Chrome(chrome) => {
                 let text = chrome.display(bounds.width, self.details.title, self.details.hints);
                 self.paint_rich(node.key, bounds, clip, &text);
@@ -625,6 +629,33 @@ impl<'view> Painter<'_, 'view> {
             }
             _ => {}
         }
+    }
+
+    fn paint_help(&mut self, key: Key, mut bounds: Rect, clip: Rect) {
+        if let Some(source) = self.details.contextual_help {
+            let help = crate::MarkdownDocument::parse(source).into_text();
+            let help_limit = if self.details.hints.is_empty() {
+                bounds.height
+            } else {
+                bounds.height.saturating_sub(1).div_ceil(2)
+            };
+            let help_rows = help
+                .layout(bounds.width, help_limit)
+                .last()
+                .map_or(0, |glyph| glyph.row + 1);
+            let help_bounds = Rect {
+                height: help_rows,
+                ..bounds
+            };
+            self.paint_rich(key, help_bounds, clip, &help);
+            bounds.y += i32::from(help_rows);
+            bounds.height -= help_rows;
+        }
+        let keys = crate::Chrome::KeyPanel {
+            rows: bounds.height,
+        }
+        .display(bounds.width, self.details.title, self.details.hints);
+        self.paint_rich(key, bounds, clip, &keys);
     }
 }
 

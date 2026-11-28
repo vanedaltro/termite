@@ -156,6 +156,20 @@ fn cell_count(size: Size) -> Result<usize, Error> {
     size.cell_count().ok_or(Error::InvalidSize)
 }
 
+fn contextual_help<'a>(
+    root: Option<&'a Node>,
+    components: &Components,
+    focus: Option<Key>,
+) -> Option<&'a str> {
+    let root = root?;
+    components.ancestors_including(focus).find_map(|component| {
+        root.find(component.id.key)?
+            .help
+            .as_deref()
+            .filter(|help| !help.trim().is_empty())
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Input {
     Tab,
@@ -548,6 +562,7 @@ impl Session {
             let details = render::Details {
                 title: &self.title,
                 hints: &hints,
+                contextual_help: contextual_help(self.root.as_ref(), &self.components, self.focus),
                 timeline: &self.timeline,
                 now,
             };

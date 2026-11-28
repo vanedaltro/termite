@@ -20,6 +20,7 @@ pub struct Node {
     pub(crate) style: Option<Style>,
     pub(crate) selector_id: Option<String>,
     pub(crate) classes: Vec<String>,
+    pub(crate) help: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -232,6 +233,12 @@ impl Node {
         self
     }
 
+    /// Set the Markdown help shown when this node or an eligible descendant has focus.
+    pub fn with_help(mut self, markdown: impl Into<String>) -> Self {
+        self.help = Some(markdown.into());
+        self
+    }
+
     fn new(key: Key, kind: Kind) -> Self {
         Self {
             key,
@@ -239,6 +246,7 @@ impl Node {
             style: None,
             selector_id: None,
             classes: Vec::new(),
+            help: None,
         }
     }
 
@@ -494,6 +502,8 @@ impl Node {
             Kind::Chrome(chrome) => match chrome {
                 Chrome::Header => ComponentKind::Header,
                 Chrome::Footer => ComponentKind::Footer,
+                Chrome::KeyPanel { .. } => ComponentKind::KeyPanel,
+                Chrome::HelpPanel { .. } => ComponentKind::HelpPanel,
                 Chrome::Separator => ComponentKind::Separator,
                 Chrome::Placeholder(_) => ComponentKind::Placeholder,
                 Chrome::Digits(_) => ComponentKind::Digits,

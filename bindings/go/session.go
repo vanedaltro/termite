@@ -41,6 +41,7 @@ const CapabilityTransportOptions = C.TERMITE_CAP_TRANSPORT_OPTIONS
 const CapabilityPointerBoundaries = C.TERMITE_CAP_POINTER_BOUNDARIES
 const CapabilityFocusEvents = C.TERMITE_CAP_FOCUS_EVENTS
 const CapabilityScreenModes = C.TERMITE_CAP_SCREEN_MODES
+const CapabilityHelpPanels = C.TERMITE_CAP_HELP_PANELS
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

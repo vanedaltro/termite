@@ -421,6 +421,7 @@ struct SceneNode {
     #[serde(default)]
     classes: Vec<String>,
     style: Option<SceneStyle>,
+    help: Option<String>,
     #[serde(flatten)]
     layout: SceneLayout,
 }
@@ -471,6 +472,12 @@ enum SceneLayout {
     },
     Header,
     Footer,
+    KeyPanel {
+        rows: u16,
+    },
+    HelpPanel {
+        rows: u16,
+    },
     Separator,
     Placeholder {
         text: String,
@@ -743,6 +750,7 @@ impl SceneNode {
             id,
             classes,
             style,
+            help,
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -754,6 +762,9 @@ impl SceneNode {
         }
         if let Some(style) = style {
             node = node.styled(style.build()?);
+        }
+        if let Some(help) = help {
+            node = node.with_help(help);
         }
         Ok(node)
     }
@@ -818,6 +829,8 @@ impl SceneLayout {
             } => Node::animated(key, transition, property, child.build()?),
             Self::Header => Node::chrome(key, Chrome::Header),
             Self::Footer => Node::chrome(key, Chrome::Footer),
+            Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
+            Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
             Self::Separator => Node::chrome(key, Chrome::Separator),
             Self::Placeholder { text } => Node::chrome(key, Chrome::Placeholder(text)),
             Self::Digits { value } => Node::chrome(key, Chrome::Digits(value)),

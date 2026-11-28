@@ -21,6 +21,8 @@ pub enum ComponentKind {
     Animated,
     Header,
     Footer,
+    KeyPanel,
+    HelpPanel,
     Separator,
     Placeholder,
     Digits,
@@ -54,6 +56,8 @@ impl ComponentKind {
             Self::Animated => "animated",
             Self::Header => "header",
             Self::Footer => "footer",
+            Self::KeyPanel => "key_panel",
+            Self::HelpPanel => "help_panel",
             Self::Separator => "separator",
             Self::Placeholder => "placeholder",
             Self::Digits => "digits",
@@ -168,6 +172,15 @@ impl Components {
 
     pub(crate) fn list(&self) -> &[MountedComponent] {
         &self.mounted
+    }
+
+    pub(crate) fn ancestors_including(
+        &self,
+        key: Option<Key>,
+    ) -> impl Iterator<Item = MountedComponent> + '_ {
+        std::iter::successors(key.and_then(|key| self.get(key)), |node| {
+            node.parent.and_then(|parent| self.get(parent))
+        })
     }
 
     pub(crate) fn clear(&mut self) {

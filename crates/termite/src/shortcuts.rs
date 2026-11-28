@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ActionId, ComponentId, Error, InteractionInput, Key, KeyPhase, KeySymbol, Modifiers, Session,
+    component::Components,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize, Serialize)]
@@ -77,6 +78,38 @@ struct Registration {
 pub(crate) struct Shortcuts(Vec<Registration>);
 
 impl Shortcuts {
+    pub(crate) fn hints_for(&self, components: &Components, focus: Option<Key>) -> Vec<KeyBinding> {
+        let context = BindingContext::new(components, focus);
+        let mut seen = HashSet::new();
+        self.0
+            .iter()
+            .filter_map(|registration| {
+                let shortcut = &registration.binding.shortcut;
+                seen.insert(shortcut)
+                    .then(|| self.winner(shortcut, &context))
+                    .flatten()
+                    .cloned()
+            })
+            .collect()
+    }
+
+    fn winner(&self, shortcut: &Shortcut, context: &BindingContext) -> Option<&KeyBinding> {
+        self.0
+            .iter()
+            .filter(|item| item.binding.shortcut == *shortcut)
+            .filter_map(|item| {
+                let distance = match item.owner {
+                    Owner::Global => usize::MAX,
+                    Owner::Screen(id) if Some(id) == context.root => usize::MAX - 1,
+                    Owner::Screen(_) => return None,
+                    Owner::Component(id) => context.path.iter().position(|&owner| owner == id)?,
+                };
+                Some((distance, &item.binding))
+            })
+            .max_by_key(|&(distance, binding)| (binding.priority, std::cmp::Reverse(distance)))
+            .map(|(_, binding)| binding)
+    }
+
     pub(crate) fn unmount(&mut self, id: ComponentId) {
         self.0.retain(|item| !matches!(item.owner, Owner::Screen(owner) | Owner::Component(owner) if owner == id));
     }
@@ -90,6 +123,23 @@ impl Shortcuts {
             existing.binding = binding;
         } else {
             self.0.push(Registration { owner, binding });
+        }
+    }
+}
+
+struct BindingContext {
+    root: Option<ComponentId>,
+    path: Vec<ComponentId>,
+}
+
+impl BindingContext {
+    fn new(components: &Components, focus: Option<Key>) -> Self {
+        Self {
+            root: components.list().first().map(|node| node.id),
+            path: components
+                .ancestors_including(focus)
+                .map(|node| node.id)
+                .collect(),
         }
     }
 }
@@ -110,19 +160,9 @@ impl Session {
     /// The currently winning registrations in declaration order.
     pub fn key_hints(&self) -> Result<Vec<KeyBinding>, Error> {
         self.ensure_open()?;
-        let mut seen = HashSet::new();
         Ok(self
             .shortcuts
-            .0
-            .iter()
-            .filter_map(|item| {
-                let chord = &item.binding.shortcut;
-                if !seen.insert(chord) {
-                    return None;
-                }
-                self.winning_binding(chord).cloned()
-            })
-            .collect())
+            .hints_for(&self.components, self.focused_key()))
     }
 
     pub(crate) fn shortcut_action(&self, input: &InteractionInput) -> Option<ActionId> {
@@ -137,40 +177,17 @@ impl Session {
         if *phase == KeyPhase::Release {
             return None;
         }
-        let binding = self.winning_binding(&Shortcut {
-            key: key.clone(),
-            modifiers: *modifiers,
-        })?;
+        let binding = self.shortcuts.winner(
+            &Shortcut {
+                key: key.clone(),
+                modifiers: *modifiers,
+            },
+            &BindingContext::new(&self.components, self.focused_key()),
+        )?;
         (*phase == KeyPhase::Press || binding.repeat).then_some(binding.action)
     }
 
     fn screen_root(&self) -> Option<ComponentId> {
         self.components().first().map(|node| node.id)
-    }
-
-    fn winning_binding(&self, shortcut: &Shortcut) -> Option<&KeyBinding> {
-        let root = self.screen_root();
-        let mut path = Vec::new();
-        let mut cursor = self.focused_key();
-        while let Some(node) = cursor.and_then(|key| self.component(key)) {
-            path.push(node.id);
-            cursor = node.parent;
-        }
-
-        self.shortcuts
-            .0
-            .iter()
-            .filter(|item| item.binding.shortcut == *shortcut)
-            .filter_map(|item| {
-                let distance = match item.owner {
-                    Owner::Global => usize::MAX,
-                    Owner::Screen(id) if Some(id) == root => usize::MAX - 1,
-                    Owner::Screen(_) => return None,
-                    Owner::Component(id) => path.iter().position(|&owner| owner == id)?,
-                };
-                Some((distance, &item.binding))
-            })
-            .max_by_key(|&(distance, binding)| (binding.priority, std::cmp::Reverse(distance)))
-            .map(|(_, binding)| binding)
     }
 }

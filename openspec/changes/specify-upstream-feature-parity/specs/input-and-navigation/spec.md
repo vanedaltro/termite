@@ -63,3 +63,9 @@ Termite SHALL expose searchable command providers with labels, descriptions, ava
 - GIVEN a key panel is visible while the active scope changes
 - WHEN the panel refreshes its bindings
 - THEN the panel SHALL show the same active shortcuts and labels as command discovery
+
+#### Scenario: Show contextual help
+
+- GIVEN the focused component or one of its ancestors provides contextual help
+- WHEN the help panel renders or focus changes
+- THEN the panel SHALL show the nearest available help and the winning labeled shortcuts for that screen
