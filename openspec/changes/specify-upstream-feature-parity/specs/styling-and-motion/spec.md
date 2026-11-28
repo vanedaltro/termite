@@ -68,3 +68,9 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - GIVEN a focused widget with a translucent background, titled border and link overlaps styled cells
 - WHEN the scene is drawn with reduced terminal capabilities
 - THEN the resulting cells preserve clipping and use the documented decoration fallbacks
+
+#### Scenario: Stylesheet alpha colors composite across layers
+- GIVEN a layer or modal draws translucent foreground and background colors over an already painted cell
+- WHEN the scene is drawn in truecolor, indexed, or monochrome mode
+- THEN the painted glyph uses the composited cell colors before the terminal color fallback is applied
+- AND a wide glyph retains one consistent style through its continuation columns

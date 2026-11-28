@@ -426,6 +426,7 @@ impl Session {
                         root,
                         bounds,
                         details,
+                        backdrop.as_ref(),
                     )?;
                     if let Some(previous) = backdrop.take() {
                         frame.cover(previous, bounds);
@@ -434,10 +435,8 @@ impl Session {
                 }
             };
             match kind {
-                ScreenKind::Screen => overlays.paint(&mut frame, None, &self.styles),
-                ScreenKind::Modal { bounds } => {
-                    overlays.paint(&mut frame, Some(bounds), &self.styles)
-                }
+                ScreenKind::Screen => overlays.paint(&mut frame, None),
+                ScreenKind::Modal { bounds } => overlays.paint(&mut frame, Some(bounds)),
             }
             // The most recent full screen replaces earlier views.
             backdrop = Some(frame);

@@ -623,7 +623,7 @@ impl Session {
                 timeline: &self.timeline,
                 now,
             };
-            let frame = if self.navigation.is_modal() {
+            let mut frame = if self.navigation.is_modal() {
                 self.draw_modal_stack(details)?
             } else {
                 let mut frame =
@@ -644,9 +644,10 @@ impl Session {
                             details,
                         )?
                     };
-                self.overlays.paint(&mut frame, None, &self.styles);
+                self.overlays.paint(&mut frame, None);
                 frame
             };
+            frame.quantize(&self.styles);
             self.routing.scroll_pointer.retain_visible_bars(&frame);
             self.frame = Some(frame);
             self.clamp_scroll_offsets();

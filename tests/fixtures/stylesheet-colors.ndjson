@@ -12,5 +12,5 @@
 {"request":{"op":"stylesheet","css":"#r2 { color: #12345; }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
 {"request":{"op":"stylesheet","css":"#r2 { color: abc; }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
 {"request":{"op":"stylesheet","css":"#r2 { color: ansi_unknown; }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
-{"request":{"op":"stylesheet","css":"#r2 { color: hsla(1, 2%, 3%, .5); }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
+{"request":{"op":"stylesheet","css":"#r2 { color: hsla(1, 2%, bad%, .5); }"},"expect":{"diagnostic":{"offset":5,"message":"invalid style declaration"}}}
 {"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":27966412,"background":17900083}]]}

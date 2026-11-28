@@ -55,7 +55,9 @@ Custom names and token names use ASCII letters, digits, underscores, or hyphens.
 
 `theme_state` returns colors before terminal quantization. To register a saved state with a non-null appearance, pass its `appearance`, `styles`, and `tokens` to `register_theme` under a name. The saved token map includes any session overrides. Rust exposes the same operations through `Session` and uses `ThemePalette` for custom definitions.
 
-Stylesheet colors accept CSS names, three- and six-digit hex, `rgb()`, `hsl()`, and fully opaque alpha forms. Named ANSI colors such as `ansi_bright_blue` and `indexed(0)` through `indexed(255)` keep their palette index on terminals with indexed color. `default` and `ansi_default` use the terminal default. Other opaque colors quantize to the indexed palette when requested. Monochrome uses terminal defaults. Use `color: auto` to select black or white against a known background. When the background is unknown, automatic color uses the widget's default foreground. Translucent color values currently produce a stylesheet diagnostic.
+Stylesheet colors accept CSS names, RGB and RGBA hex, `rgb()`, `rgba()`, `hsl()`, `hsla()`, and `transparent`. A trailing percentage multiplies the color's opacity. Named ANSI colors such as `ansi_bright_blue` and `indexed(0)` through `indexed(255)` retain their index when opaque. `default` and `ansi_default` use the terminal default.
+
+A translucent stylesheet background blends with the cell underneath each painted glyph, including glyphs on overlapping layers and modals. A translucent foreground blends with the resulting background. A rich-text span or animation that supplies a color replaces that channel, including its opacity. Wide glyphs use the background under the leading cell for every column they occupy. For partial blends against an unknown terminal default, Termite uses black as the RGB fallback. Use `color: auto` to select black or white against the known background, falling back to the widget's default foreground when the background is unknown. Output quantizes after composition, and monochrome uses terminal defaults.
 
 ## Reactive state
 

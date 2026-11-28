@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    ComponentId, Error, Frame, Invalidation, Key, Rect, Session, Style, stylesheet::Styles,
-};
+use crate::{ComponentId, Error, Frame, Invalidation, Key, Rect, Session, Style};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -49,15 +47,10 @@ impl Overlays {
         })
     }
 
-    pub(crate) fn paint(&self, target: &mut Frame, clip: Option<Rect>, styles: &Styles) {
+    pub(crate) fn paint(&self, target: &mut Frame, clip: Option<Rect>) {
         for entry in &self.0 {
             let overlay = &entry.overlay;
-            target.paint_overlay(
-                overlay.bounds,
-                clip,
-                &overlay.text,
-                styles.quantize(overlay.style),
-            );
+            target.paint_overlay(overlay.bounds, clip, &overlay.text, overlay.style);
         }
     }
 }

@@ -8,7 +8,7 @@ use crate::{
     Theme,
     layout::{Tracks, take_dock},
     motion::Timeline,
-    stylesheet::{SelectorContext, Styles},
+    stylesheet::{PaintStyle, ScrollbarPaint, SelectorContext, Styles},
     view::Kind,
 };
 
@@ -20,6 +20,13 @@ pub struct Frame {
     clipped_bounds: Arc<HashMap<Key, Rect>>,
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
+    paint_backdrop: Option<PaintBackdrop>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PaintBackdrop {
+    cells: Arc<Vec<Cell>>,
+    painted: Vec<bool>,
 }
 
 impl Frame {
@@ -61,6 +68,14 @@ impl Frame {
     /// Visible layout entries in paint order.
     pub fn geometry(&self) -> &[Geometry] {
         &self.geometry
+    }
+
+    pub(crate) fn quantize(&mut self, styles: &Styles) {
+        if styles.depth != crate::ColorDepth::TrueColor {
+            for cell in Arc::make_mut(&mut self.cells) {
+                cell.style = styles.quantize(cell.style);
+            }
+        }
     }
 
     pub(crate) fn arranged_bounds(&self, key: Key) -> Option<Rect> {
@@ -137,7 +152,7 @@ impl Frame {
         bounds: Rect,
         clip: Rect,
         glyph: TextGlyph<'_>,
-        style: Style,
+        style: PaintStyle,
     ) {
         let x = bounds.x + i32::from(glyph.column);
         let y = bounds.y + i32::from(glyph.row);
@@ -206,7 +221,8 @@ impl Frame {
         }
     }
 
-    fn write_text(&mut self, x: i32, y: i32, clip: Rect, text: &str, style: Style) {
+    fn write_text(&mut self, x: i32, y: i32, clip: Rect, text: &str, style: impl Into<PaintStyle>) {
+        let style = style.into();
         if y < clip.y || y >= clip.bottom() || clip.empty() {
             return;
         }
@@ -246,9 +262,15 @@ impl Frame {
         start: usize,
         symbol: &str,
         width: u16,
-        style: Style,
+        style: PaintStyle,
         clip: std::ops::Range<usize>,
     ) -> bool {
+        let under = self
+            .paint_backdrop
+            .as_ref()
+            .filter(|backdrop| !backdrop.painted[start])
+            .map_or(&self.cells[start], |backdrop| &backdrop.cells[start]);
+        let style = style.composite(under.style.background);
         let Some(replaced) = termite_render::replace_cells(
             Arc::make_mut(&mut self.cells).as_mut_slice(),
             start,
@@ -259,6 +281,9 @@ impl Frame {
         ) else {
             return false;
         };
+        if let Some(backdrop) = &mut self.paint_backdrop {
+            backdrop.painted[replaced.clone()].fill(true);
+        }
         if !self.text_targets.is_empty() {
             let targets = Arc::make_mut(&mut self.text_targets);
             for cell in replaced {
@@ -283,7 +308,7 @@ pub(crate) struct Details<'a> {
 fn background_cell(theme: Theme, styles: &Styles) -> Cell {
     let mut cell = Cell::default();
     if styles.appearance.is_some() {
-        cell.style.background = styles.depth.resolve(theme.text.background);
+        cell.style.background = theme.text.background;
     }
     cell
 }
@@ -302,6 +327,7 @@ pub(crate) fn draw(
         root,
         Rect::new(0, 0, size.columns, size.rows),
         details,
+        None,
     )
 }
 
@@ -312,17 +338,20 @@ pub(crate) fn draw_at(
     root: Option<&Node>,
     bounds: Rect,
     details: Details<'_>,
+    backdrop: Option<&Frame>,
 ) -> Result<Frame, Error> {
+    let count = crate::cell_count(size)?;
     let mut frame = Frame {
         size,
-        cells: Arc::new(vec![
-            background_cell(theme, styles);
-            crate::cell_count(size)?
-        ]),
+        cells: Arc::new(vec![background_cell(theme, styles); count]),
         geometry: Arc::default(),
         clipped_bounds: Arc::default(),
         scroll_regions: Arc::default(),
         text_targets: Arc::default(),
+        paint_backdrop: backdrop.map(|backdrop| PaintBackdrop {
+            cells: Arc::clone(&backdrop.cells),
+            painted: vec![false; count],
+        }),
     };
     if let Some(root) = root {
         let area = Rect::new(0, 0, size.columns, size.rows);
@@ -344,6 +373,7 @@ pub(crate) fn draw_at(
         }
         .paint(root, bounds, area);
     }
+    frame.paint_backdrop = None;
     Ok(frame)
 }
 
@@ -361,6 +391,7 @@ pub(crate) fn repaint(
         clipped_bounds: Arc::clone(&previous.clipped_bounds),
         scroll_regions: Arc::clone(&previous.scroll_regions),
         text_targets: Arc::default(),
+        paint_backdrop: None,
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
@@ -429,10 +460,10 @@ impl<'view> Painter<'_, 'view> {
         if let Kind::Scroll { scrollbars, .. } = &node.kind
             && let Some(layout) = self.frame.scroll_layout(node.key)
         {
-            let (bars, _) =
+            let (_, _, colors) =
                 self.styles
                     .resolve_scrollbars(&self.path, self.details.selectors, *scrollbars);
-            self.paint_scrollbars(node.key, layout, bars, position.clip);
+            self.paint_scrollbars(node.key, layout, &colors, position.clip);
         }
         self.animated_style = previous;
         self.path.pop();
@@ -514,7 +545,7 @@ impl<'view> Painter<'_, 'view> {
                 y,
                 scrollbars,
             } => {
-                let (bars, vertical_gutter) =
+                let (bars, vertical_gutter, colors) =
                     self.styles
                         .resolve_scrollbars(&self.path, self.details.selectors, *scrollbars);
                 let layout =
@@ -531,7 +562,7 @@ impl<'view> Painter<'_, 'view> {
                     ),
                     clip.intersection(viewport),
                 );
-                self.paint_scrollbars(node.key, layout, bars, clip);
+                self.paint_scrollbars(node.key, layout, &colors, clip);
             }
             Kind::Animated {
                 id,
@@ -563,15 +594,15 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
-    fn color_for(&self, style: Style) -> Style {
-        self.styles.quantize(self.animated_style.apply(style))
+    fn color_for(&self, style: impl Into<PaintStyle>) -> PaintStyle {
+        style.into().apply(self.animated_style)
     }
 
     fn paint_scrollbars(
         &mut self,
         key: Key,
         layout: crate::scroll::ScrollLayout,
-        bars: crate::Scrollbars,
+        colors: &ScrollbarPaint,
         clip: Rect,
     ) {
         if clip.empty() {
@@ -583,17 +614,17 @@ impl<'view> Painter<'_, 'view> {
             (Axis::Vertical, layout.vertical),
         ] {
             if let Some(scrollbar) = scrollbar {
-                let (track, thumb) = self.details.scroll_pointer.styles(key, axis, bars);
+                let (track, thumb) = self.details.scroll_pointer.styles(key, axis, colors);
                 self.paint_scroll_fill(scrollbar.track.intersection(clip), "░", track);
                 self.paint_scroll_fill(scrollbar.thumb.intersection(clip), "█", thumb);
             }
         }
         if let Some(corner) = layout.corner {
-            self.paint_scroll_fill(corner.intersection(clip), " ", bars.corner);
+            self.paint_scroll_fill(corner.intersection(clip), " ", colors.corner);
         }
     }
 
-    fn paint_scroll_fill(&mut self, area: Rect, glyph: &str, style: Style) {
+    fn paint_scroll_fill(&mut self, area: Rect, glyph: &str, style: PaintStyle) {
         if area.empty() {
             return;
         }
@@ -609,7 +640,7 @@ impl<'view> Painter<'_, 'view> {
             .styles
             .resolve(&self.path, self.details.selectors, self.theme.text);
         for glyph in text.layout(bounds.width, bounds.height) {
-            let style = self.color_for(glyph.style.apply(base));
+            let style = self.color_for(base.apply(glyph.style));
             self.frame
                 .write_styled_glyph(key, bounds, clip, glyph, style);
         }
@@ -670,7 +701,7 @@ impl<'view> Painter<'_, 'view> {
                         bounds.y.saturating_add(y),
                         clip,
                         text,
-                        self.styles.quantize(animated.apply(style.apply(base))),
+                        base.apply(style).apply(animated),
                     );
                 });
             }

@@ -7,7 +7,7 @@ use std::{
 
 use crate::{
     Color, ComponentKind, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
-    ThemeAppearance, component::Components,
+    TextStyle, ThemeAppearance, component::Components,
 };
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -216,10 +216,125 @@ impl Property {
     }
 }
 
+#[derive(Clone, Copy)]
+struct PaintColor {
+    color: Color,
+    opacity: u8,
+    automatic: bool,
+}
+
+impl From<Color> for PaintColor {
+    fn from(color: Color) -> Self {
+        Self {
+            color,
+            opacity: 255,
+            automatic: false,
+        }
+    }
+}
+
+impl PaintColor {
+    fn composite(self, background: Color) -> Color {
+        let color = if self.automatic {
+            contrast_color(background).unwrap_or(self.color)
+        } else {
+            self.color
+        };
+        match self.opacity {
+            0 => background,
+            255 => color,
+            opacity => {
+                let Some(source) = color.rgb() else {
+                    return background;
+                };
+                let under = background.rgb().unwrap_or([0; 3]);
+                let weight = u16::from(opacity);
+                let channel = |i: usize| {
+                    ((weight * u16::from(source[i]) + (255 - weight) * u16::from(under[i]) + 127)
+                        / 255) as u8
+                };
+                Color::Rgb(channel(0), channel(1), channel(2))
+            }
+        }
+    }
+}
+
+fn contrast_color(color: Color) -> Option<Color> {
+    let [red, green, blue] = color.rgb()?;
+    let brightness = 299 * u32::from(red) + 587 * u32::from(green) + 114 * u32::from(blue);
+    Some(if brightness < 127_500 {
+        Color::White
+    } else {
+        Color::Rgb(0, 0, 0)
+    })
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct PaintStyle {
+    foreground: PaintColor,
+    background: PaintColor,
+    bold: bool,
+}
+
+impl From<Style> for PaintStyle {
+    fn from(style: Style) -> Self {
+        Self {
+            foreground: style.foreground.into(),
+            background: style.background.into(),
+            bold: style.bold,
+        }
+    }
+}
+
+impl PaintStyle {
+    pub(crate) fn apply(self, style: TextStyle) -> Self {
+        Self {
+            foreground: style
+                .foreground
+                .map(PaintColor::from)
+                .unwrap_or(self.foreground),
+            background: style
+                .background
+                .map(PaintColor::from)
+                .unwrap_or(self.background),
+            bold: style.bold.unwrap_or(self.bold),
+        }
+    }
+
+    pub(crate) fn composite(self, under: Color) -> Style {
+        let background = self.background.composite(under);
+        let background = if background == Color::Default && self.foreground.opacity < 255 {
+            under
+        } else {
+            background
+        };
+        let contrast_background = if self.foreground.automatic && background == Color::Default {
+            under
+        } else {
+            background
+        };
+        Style {
+            foreground: self.foreground.composite(contrast_background),
+            background,
+            bold: self.bold,
+        }
+    }
+}
+
+pub(crate) struct ScrollbarPaint {
+    pub(crate) track: PaintStyle,
+    pub(crate) thumb: PaintStyle,
+    pub(crate) corner: PaintStyle,
+    pub(crate) hover_track: Option<PaintStyle>,
+    pub(crate) hover_thumb: Option<PaintStyle>,
+    pub(crate) active_track: Option<PaintStyle>,
+    pub(crate) active_thumb: Option<PaintStyle>,
+}
+
 enum Value {
-    Color(Color),
-    AutoColor,
-    Token(String),
+    Color(PaintColor),
+    Token(String, u8),
+    AutoColor(u8),
     Bold(bool),
     Cells(u16),
     Visible(bool),
@@ -305,7 +420,7 @@ impl Styles {
                 continue;
             };
             for (order, declaration) in rule.declarations.iter().enumerate() {
-                if matches!(&declaration.value, Value::Token(token) if self.token(token).is_none())
+                if matches!(&declaration.value, Value::Token(token, _) if self.token(token).is_none())
                 {
                     continue;
                 }
@@ -327,10 +442,10 @@ impl Styles {
         path: &[&Node],
         context: SelectorContext<'_>,
         default: Style,
-    ) -> Style {
+    ) -> PaintStyle {
         let inline = path.last().and_then(|node| node.style);
         let winners = self.winners(path, context);
-        let mut style = inline.unwrap_or(default);
+        let mut style = PaintStyle::from(inline.unwrap_or(default));
         for property in [Property::Background, Property::Foreground, Property::Bold] {
             let Some((priority, value)) = winners[property as usize] else {
                 continue;
@@ -340,13 +455,11 @@ impl Styles {
             }
             match property {
                 Property::Foreground => {
-                    style.foreground = if matches!(value, Value::AutoColor) {
-                        self.contrast_color(style.background, default.foreground)
-                    } else {
-                        self.color(value, default.foreground)
-                    };
+                    style.foreground = self.color(value, default.foreground.into())
                 }
-                Property::Background => style.background = self.color(value, default.background),
+                Property::Background => {
+                    style.background = self.color(value, default.background.into())
+                }
                 Property::Bold => {
                     style.bold = match value {
                         Value::Bold(value) => *value,
@@ -356,7 +469,7 @@ impl Styles {
                 _ => unreachable!("resolve only visits cell style properties"),
             }
         }
-        self.quantize(style)
+        style
     }
 
     pub(crate) fn resolve_scrollbars(
@@ -364,7 +477,7 @@ impl Styles {
         path: &[&Node],
         context: SelectorContext<'_>,
         mut bars: Scrollbars,
-    ) -> (Scrollbars, bool) {
+    ) -> (Scrollbars, bool, ScrollbarPaint) {
         let winners = self.winners(path, context);
         let value = |property: Property| winners[property as usize].map(|(_, value)| value);
         if let Some(Value::Cells(size)) = value(Property::ScrollbarHorizontalSize) {
@@ -387,53 +500,63 @@ impl Styles {
             vertical_gutter = *stable;
         }
 
-        let override_color = |property, channel: &mut Color| {
+        let override_color = |property, mut style: PaintStyle, background| {
             if let Some(value) = value(property) {
+                let channel = if background {
+                    &mut style.background
+                } else {
+                    &mut style.foreground
+                };
                 *channel = self.color(value, *channel);
             }
+            style
         };
-        override_color(Property::ScrollbarTrack, &mut bars.track.background);
-        override_color(Property::ScrollbarThumb, &mut bars.thumb.foreground);
-        override_color(Property::ScrollbarCorner, &mut bars.corner.background);
-        let color_override = |property, style: Option<Style>, fallback: Style, background| {
-            let Some(value) = value(property).filter(|value| !matches!(value, Value::Initial))
-            else {
-                return style;
-            };
-            let mut style = style.unwrap_or(fallback);
-            let channel = if background {
-                &mut style.background
-            } else {
-                &mut style.foreground
-            };
-            *channel = self.color(value, *channel);
-            Some(style)
+        let track = override_color(Property::ScrollbarTrack, bars.track.into(), true);
+        let thumb = override_color(Property::ScrollbarThumb, bars.thumb.into(), false);
+        let corner = override_color(Property::ScrollbarCorner, bars.corner.into(), true);
+        let color_override = |property, style: Option<Style>, fallback: PaintStyle, background| {
+            if value(property).is_none_or(|value| matches!(value, Value::Initial)) {
+                return style.map(PaintStyle::from);
+            }
+            Some(override_color(
+                property,
+                style.map(PaintStyle::from).unwrap_or(fallback),
+                background,
+            ))
         };
-        bars.hover_track = color_override(
-            Property::ScrollbarHoverTrack,
-            bars.hover_track,
-            bars.track,
-            true,
-        );
-        bars.hover_thumb = color_override(
+        let hover_track =
+            color_override(Property::ScrollbarHoverTrack, bars.hover_track, track, true);
+        let hover_thumb = color_override(
             Property::ScrollbarHoverThumb,
             bars.hover_thumb,
-            bars.thumb,
+            thumb,
             false,
         );
-        bars.active_track = color_override(
+        let active_track = color_override(
             Property::ScrollbarActiveTrack,
             bars.active_track,
-            bars.hover_track.unwrap_or(bars.track),
+            hover_track.unwrap_or(track),
             true,
         );
-        bars.active_thumb = color_override(
+        let active_thumb = color_override(
             Property::ScrollbarActiveThumb,
             bars.active_thumb,
-            bars.hover_thumb.unwrap_or(bars.thumb),
+            hover_thumb.unwrap_or(thumb),
             false,
         );
-        (bars, vertical_gutter)
+        (
+            bars,
+            vertical_gutter,
+            ScrollbarPaint {
+                track,
+                thumb,
+                corner,
+                hover_track,
+                hover_thumb,
+                active_track,
+                active_thumb,
+            },
+        )
     }
 
     pub(crate) fn quantize(&self, style: Style) -> Style {
@@ -461,26 +584,20 @@ impl Styles {
         tokens
     }
 
-    fn color(&self, value: &Value, default: Color) -> Color {
+    fn color(&self, value: &Value, default: PaintColor) -> PaintColor {
         match value {
             Value::Color(color) => *color,
-            Value::Token(token) => self.token(token).unwrap_or(default),
+            Value::Token(token, opacity) => PaintColor {
+                color: self.token(token).unwrap_or(default.color),
+                opacity: *opacity,
+                automatic: false,
+            },
+            Value::AutoColor(opacity) => PaintColor {
+                automatic: true,
+                opacity: *opacity,
+                ..default
+            },
             _ => default,
-        }
-    }
-
-    fn contrast_color(&self, background: Color, default: Color) -> Color {
-        let Some([red, green, blue]) = background
-            .rgb()
-            .or_else(|| self.palette_tokens.get("background")?.rgb())
-        else {
-            return default;
-        };
-        let brightness = 299 * u32::from(red) + 587 * u32::from(green) + 114 * u32::from(blue);
-        if brightness < 127_500 {
-            Color::White
-        } else {
-            Color::Rgb(0, 0, 0)
         }
     }
 }
@@ -949,14 +1066,13 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         Value::Initial
     } else {
         match property {
-            Property::Foreground if value == "auto" => Value::AutoColor,
             Property::Bold => Value::Bold(keyword(value, "true", "false")?),
             Property::ScrollbarHorizontalSize | Property::ScrollbarVerticalSize => {
                 Value::Cells(value.parse().ok()?)
             }
             Property::ScrollbarVisibility => Value::Visible(keyword(value, "visible", "hidden")?),
             Property::ScrollbarGutter => Value::Stable(keyword(value, "stable", "auto")?),
-            _ => parse_color(value)?,
+            _ => parse_color(value, property == Property::Foreground)?,
         }
     };
     Some(vec![declaration(property, value)])
@@ -972,15 +1088,29 @@ fn keyword(value: &str, yes: &str, no: &str) -> Option<bool> {
     }
 }
 
-fn parse_color(value: &str) -> Option<Value> {
+fn parse_color(value: &str, allow_auto: bool) -> Option<Value> {
+    let (value, percentage) = match value.rsplit_once(char::is_whitespace) {
+        Some((color, percentage)) if percentage.ends_with('%') => {
+            let percentage = percentage.strip_suffix('%')?.parse::<f64>().ok()?;
+            if !(0.0..=100.0).contains(&percentage) {
+                return None;
+            }
+            (color.trim_end(), percentage / 100.0)
+        }
+        _ => (value, 1.0),
+    };
+    let opacity = |alpha: f64| (alpha * percentage * 255.0).round() as u8;
+    if allow_auto && value == "auto" {
+        return Some(Value::AutoColor(opacity(1.0)));
+    }
     if let Some(token) = value
         .strip_prefix("var(--")
         .and_then(|value| value.strip_suffix(')'))
     {
-        return is_identifier(token).then(|| Value::Token(token.to_owned()));
+        return is_identifier(token).then(|| Value::Token(token.to_owned(), opacity(1.0)));
     }
     let value = value.to_ascii_lowercase();
-    Some(Value::Color(match value.as_str() {
+    let color = match value.as_str() {
         "default" | "ansi_default" => Color::Default,
         "white" => Color::White,
         "cyan" => Color::Cyan,
@@ -1000,12 +1130,17 @@ fn parse_color(value: &str) -> Option<Value> {
                 return None;
             }
             let color = csscolorparser::parse(&value).ok()?;
-            if color.a != 1.0 {
-                return None;
-            }
             let [red, green, blue, _] = color.to_rgba8();
-            Color::Rgb(red, green, blue)
+            return Some(Value::Color(PaintColor {
+                color: Color::Rgb(red, green, blue),
+                opacity: opacity(color.a),
+                automatic: false,
+            }));
         }
+    };
+    Some(Value::Color(PaintColor {
+        opacity: opacity(1.0),
+        ..color.into()
     }))
 }
 

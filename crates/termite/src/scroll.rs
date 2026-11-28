@@ -137,7 +137,12 @@ impl ScrollPointer {
         self.drag = self.drag.filter(|drag| exists(drag.hit));
     }
 
-    pub(crate) fn styles(self, key: Key, axis: Axis, bars: Scrollbars) -> (Style, Style) {
+    pub(crate) fn styles(
+        self,
+        key: Key,
+        axis: Axis,
+        bars: &crate::stylesheet::ScrollbarPaint,
+    ) -> (crate::stylesheet::PaintStyle, crate::stylesheet::PaintStyle) {
         let matches = |hit: ScrollHit| hit.owner.key == key && hit.axis == axis;
         let active = self.drag.is_some_and(|drag| matches(drag.hit));
         let hovered = active || self.hover.is_some_and(matches);
