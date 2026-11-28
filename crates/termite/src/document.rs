@@ -18,7 +18,7 @@ use crate::{
     ThemeAppearance, ThemePalette, Track, Update, WorkResult,
 };
 use crate::{
-    Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogView,
+    Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogHighlight, LogView,
     MarkdownDocument, MarkdownView, Motion, MotionProperty, MotionTiming, MotionValue, RichText,
     TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget, Validation, ViewError, Widget,
 };
@@ -784,7 +784,7 @@ enum SceneLayout {
         max_lines: Option<usize>,
         #[serde(default)]
         markup: bool,
-        highlight: Option<EditorSyntax>,
+        highlight: Option<LogHighlight>,
         #[serde(default)]
         follow_tail: bool,
         #[serde(default = "one")]
@@ -1282,7 +1282,7 @@ impl SceneLayout {
             } => {
                 let view = LogView::new(limit.unwrap_or(usize::MAX), follow_tail)
                     .with_max_lines(max_lines)
-                    .with_text_format(markup, highlight);
+                    .with_highlight(markup, highlight);
                 Node::widget(key, Widget::log(view, rows))
             }
             Self::Value {

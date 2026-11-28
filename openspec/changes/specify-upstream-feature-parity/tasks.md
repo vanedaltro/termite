@@ -63,6 +63,7 @@
   - [x] Wrap styled log entries at write time using the content width or a caller-supplied width. Preserve visual scroll offsets and targets. [Shared wrap replay](../../../tests/fixtures/log-wrap.ndjson)
   - [x] Retain the newest rendered lines with partial-entry eviction, live limit changes, and scroll anchoring. [Shared line-limit replay](../../../tests/fixtures/log-line-limit.ndjson)
   - [x] Format log writes using trusted markup and Rust or JSON highlighting, preserving links and wrapping. [Shared formatted-write replay](../../../tests/fixtures/log-text-format.ndjson)
+  - [x] Highlight general representations in diagnostic text and preserve explicit formatting. [Shared representation replay](../../../tests/fixtures/log-repr-highlight.ndjson)
   - [x] Support ordered field validators, numeric bounds and structured validation failures. [Shared validation replay](../../../tests/fixtures/field-validation.ndjson)
   - [x] Accept raw and formatted edits in template-based fields with required and optional slots. [Shared input template replay](../../../tests/fixtures/input-template.ndjson)
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)

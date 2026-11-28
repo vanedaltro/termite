@@ -72,3 +72,9 @@ structured values, and clearing retained history.
 - AND wrapping and retention operate on the formatted text
 - AND malformed markup leaves the retained history intact
 - AND verbatim batch writes retain their source text
+
+#### Scenario: Highlight representations and diagnostics
+- GIVEN a log uses the general representation highlighter
+- WHEN it receives diagnostic text containing values, paths, addresses, or identifiers
+- THEN recognizable tokens are colored without changing their text or adding links
+- AND highlighting continues across markup boundaries while preserving explicit styles and targets

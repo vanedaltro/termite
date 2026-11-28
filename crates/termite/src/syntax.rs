@@ -1,7 +1,8 @@
 //! Lightweight lexical highlighting for editable and logged text.
 
-use std::ops::Range;
+use std::{net::IpAddr, ops::Range, sync::LazyLock};
 
+use regex::Regex;
 use serde::Deserialize;
 
 use crate::{Color, TextSpan, TextStyle};
@@ -13,10 +14,32 @@ pub enum EditorSyntax {
     Json,
 }
 
-impl EditorSyntax {
+/// Built-in highlighting profiles for formatted log writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogHighlight {
+    Repr,
+    Rust,
+    Json,
+}
+
+impl From<EditorSyntax> for LogHighlight {
+    fn from(value: EditorSyntax) -> Self {
+        match value {
+            EditorSyntax::Rust => Self::Rust,
+            EditorSyntax::Json => Self::Json,
+        }
+    }
+}
+
+impl LogHighlight {
     pub(crate) fn highlight_spans(self, spans: Vec<TextSpan>) -> Vec<TextSpan> {
         let text: String = spans.iter().map(|span| span.text.as_str()).collect();
-        let highlights = self.highlights(&text);
+        let highlights = match self {
+            Self::Repr => repr_highlights(&text),
+            Self::Rust => EditorSyntax::Rust.highlights(&text),
+            Self::Json => EditorSyntax::Json.highlights(&text),
+        };
         if highlights.is_empty() {
             return spans;
         }
@@ -54,7 +77,9 @@ impl EditorSyntax {
         }
         output
     }
+}
 
+impl EditorSyntax {
     pub(crate) fn highlights(self, text: &str) -> Vec<(Range<usize>, TextStyle)> {
         let mut spans = Vec::new();
         let mut chars = text.char_indices().peekable();
@@ -165,4 +190,56 @@ impl EditorSyntax {
             ),
         }
     }
+}
+
+fn repr_highlights(text: &str) -> Vec<(Range<usize>, TextStyle)> {
+    // Match longer literals before punctuation and numeric prefixes.
+    static TOKENS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r#"(?x)
+            (?P<string> b? (?: "(?:[^"\\\r\n]|\\[^\r\n])*" | '(?:[^'\\\r\n]|\\[^\r\n])*' ))
+            | (?P<url> \b(?:https?|wss?|file)://[^\s<>"'\[\]{}()]+ )
+            | (?P<uuid> \b [[:xdigit:]]{8}(?:-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12} \b )
+            | (?P<mac> \b [[:xdigit:]]{2}(?:[:-][[:xdigit:]]{2}){5}(?:(?:[:-][[:xdigit:]]{2}){2})? \b )
+            | (?P<ip> (?:\b[0-9]{1,3}(?:\.[0-9]{1,3}){3}\b|[[:xdigit:]]{0,4}(?::[[:xdigit:]]{0,4}){2,7}) )
+            | (?P<path> /(?:[\w.+-]+/)*[\w.+-]+/? )
+            | (?P<literal> \b(?:True|False|None|true|false|null)\b )
+            | (?P<number> [+-]?\b(?:0[xX][[:xdigit:]]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?j?)\b )
+            | (?P<attribute> \b [\p{XID_Start}_]\p{XID_Continue}* = )
+            | (?P<punctuation> [\[\]{}()<>]|\.\.\. )
+            "#,
+        )
+        .expect("built-in log highlight patterns")
+    });
+    TOKENS
+        .captures_iter(text)
+        .filter_map(|token| {
+            let (name, found) = token
+                .iter()
+                .skip(1)
+                .zip(TOKENS.capture_names().skip(1))
+                .find_map(|(value, name)| Some((name?, value?)))?;
+            let index = match name {
+                "string" | "path" => 2,
+                "number" => 3,
+                "literal" => 5,
+                "url" | "uuid" | "mac" => 6,
+                "ip" if found.as_str().parse::<IpAddr>().is_ok() => 6,
+                "attribute" => 4,
+                "punctuation" => 8,
+                _ => return None,
+            };
+            let mut range = found.range();
+            if name == "attribute" {
+                range.end -= 1;
+            }
+            Some((
+                range,
+                TextStyle {
+                    foreground: Some(Color::Indexed(index)),
+                    ..TextStyle::default()
+                },
+            ))
+        })
+        .collect()
 }

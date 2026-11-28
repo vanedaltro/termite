@@ -372,6 +372,12 @@ to future writes. Malformed markup rejects the write and preserves the
 log history. Use `append_log_lines` for verbatim lines, including application
 output or untrusted input.
 
+ABI 1.39 advertises `TERMITE_CAP_LOG_REPR_HIGHLIGHT`. Set `highlight`
+to `"repr"` to color quoted strings, numbers, boolean and null literals,
+attribute names, brackets, paths, URLs, UUIDs, and common address
+formats in diagnostic text. Highlighting changes foreground color
+and preserves explicit colors and targets.
+
 ABI 1.36 advertises `TERMITE_CAP_LOG_WRAP`. Send `append_wrapped_log`
 with `key`, `spans`, and an optional positive column `width` to wrap an
 entry at word boundaries. Omitting `width` uses the mounted log's

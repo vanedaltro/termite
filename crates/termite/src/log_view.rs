@@ -4,7 +4,9 @@ use std::{collections::VecDeque, num::NonZeroU16, ops::Range};
 
 use serde_json::Value;
 
-use crate::{Color, EditorSyntax, MarkupError, RichText, TextOverflow, TextSpan, TextStyle};
+use crate::{
+    Color, EditorSyntax, LogHighlight, MarkupError, RichText, TextOverflow, TextSpan, TextStyle,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
@@ -49,7 +51,7 @@ pub struct LogView {
     follow_tail: bool,
     pinned_to_tail: bool,
     markup: bool,
-    highlight: Option<EditorSyntax>,
+    highlight: Option<LogHighlight>,
 }
 
 impl LogView {
@@ -78,7 +80,12 @@ impl LogView {
     }
 
     /// Configure markup and syntax highlighting for formatted text writes.
-    pub fn with_text_format(mut self, markup: bool, highlight: Option<EditorSyntax>) -> Self {
+    pub fn with_text_format(self, markup: bool, highlight: Option<EditorSyntax>) -> Self {
+        self.with_highlight(markup, highlight.map(LogHighlight::from))
+    }
+
+    /// Configure markup and a built-in log highlighting profile.
+    pub fn with_highlight(mut self, markup: bool, highlight: Option<LogHighlight>) -> Self {
         self.markup = markup;
         self.highlight = highlight;
         self

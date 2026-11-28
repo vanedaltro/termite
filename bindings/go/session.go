@@ -72,6 +72,7 @@ const CapabilityLogOperations = C.TERMITE_CAP_LOG_OPERATIONS
 const CapabilityLogWrap = C.TERMITE_CAP_LOG_WRAP
 const CapabilityLogLineLimit = C.TERMITE_CAP_LOG_LINE_LIMIT
 const CapabilityLogTextFormat = C.TERMITE_CAP_LOG_TEXT_FORMAT
+const CapabilityLogReprHighlight = C.TERMITE_CAP_LOG_REPR_HIGHLIGHT
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }
