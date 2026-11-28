@@ -57,7 +57,11 @@ Custom names and token names use ASCII letters, digits, underscores, or hyphens.
 
 Stylesheet colors accept CSS names, RGB and RGBA hex, `rgb()`, `rgba()`, `hsl()`, `hsla()`, and `transparent`. A trailing percentage multiplies the color's opacity. Named ANSI colors such as `ansi_bright_blue` and `indexed(0)` through `indexed(255)` retain their index when opaque. `default` and `ansi_default` use the terminal default.
 
-A translucent stylesheet background blends with the cell underneath each painted glyph, including glyphs on overlapping layers and modals. A translucent foreground blends with the resulting background. A rich-text span or animation that supplies a color replaces that channel, including its opacity. Wide glyphs use the background under the leading cell for every column they occupy. For partial blends against an unknown terminal default, Termite uses black as the RGB fallback. Use `color: auto` to select black or white against the known background, falling back to the widget's default foreground when the background is unknown. Output quantizes after composition, and monochrome uses terminal defaults.
+Stylesheet backgrounds cover the widget's clipped area, including blank cells. Translucent fills blend against the colors already painted by lower layers or screens. A nonzero background fill clears glyphs it covers completely, while a transparent fill leaves them visible. Descendants can paint over this surface, and a rich-text span or animation can replace a color channel.
+
+`background-tint` blends into the background before the widget draws its content. `tint` blends into both channels after drawing, including the visible subtree. Fills and tints leave wide glyphs that cross the clip boundary intact. A newly painted wide glyph uses the backdrop under its leading cell for every occupied column. Text targets are removed when their glyphs are covered and kept when their glyphs are tinted.
+
+A translucent foreground blends with the resulting background. For partial blends against an unknown terminal default, Termite uses black as the RGB fallback. Use `color: auto` to select black or white against the known background, falling back to the widget's default foreground when the background is unknown. Output quantizes after composition, and monochrome uses terminal defaults.
 
 ## Reactive state
 

@@ -8,7 +8,7 @@ use crate::{
     Theme,
     layout::{Tracks, take_dock},
     motion::Timeline,
-    stylesheet::{PaintStyle, ScrollbarPaint, SelectorContext, Styles},
+    stylesheet::{PaintStyle, ScrollbarPaint, SelectorContext, Styles, SurfaceStyle},
     view::Kind,
 };
 
@@ -292,6 +292,58 @@ impl Frame {
         }
         true
     }
+
+    fn transform_surface(&mut self, clip: Rect, clear: bool, transform: impl Fn(Style) -> Style) {
+        if clip.empty() {
+            return;
+        }
+        let columns = usize::from(self.size.columns);
+        let cells = Arc::make_mut(&mut self.cells);
+        let backdrop = &mut self.paint_backdrop;
+        let targets = clear.then(|| Arc::make_mut(&mut self.text_targets));
+        let mut targets = targets;
+        for row in clip.y..clip.bottom() {
+            let first = row as usize * columns + clip.x as usize;
+            let right = first + usize::from(clip.width);
+            let mut index = first;
+            while index < right {
+                let width = usize::from(cells[index].width);
+                if width == 0 {
+                    index += 1;
+                    continue;
+                }
+                let end = index + width;
+                if end > right {
+                    break;
+                }
+                let mut under = cells[index].style;
+                if let Some(backdrop) = backdrop {
+                    if !backdrop.painted[index] {
+                        under.background = backdrop.cells[index].style.background;
+                    }
+                    backdrop.painted[index..end].fill(true);
+                }
+                let style = transform(under);
+                if let Some(targets) = targets.as_deref_mut() {
+                    for offset in index..end {
+                        cells[offset] = Cell {
+                            style: Style {
+                                background: style.background,
+                                ..Style::default()
+                            },
+                            ..Cell::default()
+                        };
+                        targets.remove(&offset);
+                    }
+                } else {
+                    for cell in &mut cells[index..end] {
+                        cell.style = style;
+                    }
+                }
+                index = end;
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -370,6 +422,7 @@ pub(crate) fn draw_at(
             frame: &mut frame,
             details,
             animated_style: TextStyle::default(),
+            background: BackgroundScope::default(),
         }
         .paint(root, bounds, area);
     }
@@ -410,6 +463,7 @@ pub(crate) fn repaint(
             frame: &mut frame,
             details,
             animated_style: TextStyle::default(),
+            background: BackgroundScope::default(),
         }
         .repaint_node(root, &positions);
     }
@@ -423,6 +477,13 @@ struct Painter<'frame, 'view> {
     path: Vec<&'view Node>,
     details: Details<'view>,
     animated_style: TextStyle,
+    background: BackgroundScope,
+}
+
+#[derive(Clone, Copy, Default)]
+struct BackgroundScope {
+    inherited: bool,
+    own: bool,
 }
 
 impl<'view> Painter<'_, 'view> {
@@ -441,7 +502,10 @@ impl<'view> Painter<'_, 'view> {
             });
         }
         self.path.push(node);
+        let parent_background = self.background;
+        let surface = self.begin_surface(node, clip);
         self.paint_kind(node, bounds, clip);
+        self.end_surface(surface, clip, parent_background);
         self.path.pop();
     }
 
@@ -450,6 +514,8 @@ impl<'view> Painter<'_, 'view> {
             return;
         };
         self.path.push(node);
+        let parent_background = self.background;
+        let surface = self.begin_surface(node, position.clip);
         self.paint_leaf(node, position.bounds, position.clip);
         let previous = self.animated_style;
         if let Kind::Animated { id, property, .. } = &node.kind {
@@ -466,7 +532,68 @@ impl<'view> Painter<'_, 'view> {
             self.paint_scrollbars(node.key, layout, &colors, position.clip);
         }
         self.animated_style = previous;
+        self.end_surface(surface, position.clip, parent_background);
         self.path.pop();
+    }
+
+    fn begin_surface(&mut self, node: &Node, clip: Rect) -> SurfaceStyle {
+        let inherited = self.background.own || self.background.inherited;
+        let default = self.widget_style(node);
+        let tint_base = if inherited
+            && node.style.is_none()
+            && default.background == self.theme.text.background
+        {
+            Color::Default
+        } else {
+            node.style.unwrap_or(default).background
+        };
+        let surface = self
+            .styles
+            .surface(&self.path, self.details.selectors, tint_base);
+        self.background = BackgroundScope {
+            inherited,
+            own: surface.paints_background(),
+        };
+        if self.background.own {
+            self.frame
+                .transform_surface(clip, surface.clears_glyphs(), |style| {
+                    surface.background(style)
+                });
+        }
+        surface
+    }
+
+    fn end_surface(&mut self, surface: SurfaceStyle, clip: Rect, parent: BackgroundScope) {
+        if surface.paints_tint() {
+            self.frame
+                .transform_surface(clip, false, |style| surface.tint(style));
+        }
+        self.background = parent;
+    }
+
+    fn widget_style(&self, node: &Node) -> Style {
+        match node.kind {
+            Kind::Button { enabled: false, .. } => self.theme.disabled_button,
+            Kind::Button { .. } if Some(node.key) == self.details.selectors.focus => {
+                self.theme.focused_button
+            }
+            Kind::Button { .. } => self.theme.button,
+            _ => self.theme.text,
+        }
+    }
+
+    fn glyph_style(&self, default: Style) -> PaintStyle {
+        let style = self
+            .styles
+            .resolve(&self.path, self.details.selectors, default);
+        let uses_ancestor = self.background.inherited
+            && default.background == self.theme.text.background
+            && self.path.last().is_some_and(|node| node.style.is_none());
+        if self.background.own || uses_ancestor {
+            style.on_painted_background()
+        } else {
+            style
+        }
     }
 
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect) {
@@ -598,6 +725,16 @@ impl<'view> Painter<'_, 'view> {
         style.into().apply(self.animated_style)
     }
 
+    fn primitive_style(&self, style: impl Into<PaintStyle>) -> PaintStyle {
+        let style = style.into();
+        let style = if self.background.own || self.background.inherited {
+            style.inherit_default_background()
+        } else {
+            style
+        };
+        self.color_for(style)
+    }
+
     fn paint_scrollbars(
         &mut self,
         key: Key,
@@ -629,16 +766,14 @@ impl<'view> Painter<'_, 'view> {
             return;
         }
         let line = glyph.repeat(usize::from(area.width));
-        let style = self.color_for(style);
+        let style = self.primitive_style(style);
         for y in area.y..area.bottom() {
             self.frame.write_text(area.x, y, area, &line, style);
         }
     }
 
     fn paint_rich(&mut self, key: Key, bounds: Rect, clip: Rect, text: &crate::RichText) {
-        let base = self
-            .styles
-            .resolve(&self.path, self.details.selectors, self.theme.text);
+        let base = self.glyph_style(self.theme.text);
         for glyph in text.layout(bounds.width, bounds.height) {
             let style = self.color_for(base.apply(glyph.style));
             self.frame
@@ -677,7 +812,7 @@ impl<'view> Painter<'_, 'view> {
                                 y,
                                 visible,
                                 &cell.symbol,
-                                self.color_for(cell.style),
+                                self.primitive_style(cell.style),
                             );
                         }
                     }
@@ -691,9 +826,7 @@ impl<'view> Painter<'_, 'view> {
                     bounds.height.min(drawing.rows),
                 );
                 let clip = clip.intersection(area);
-                let base = self
-                    .styles
-                    .resolve(&self.path, self.details.selectors, self.theme.text);
+                let base = self.glyph_style(self.theme.text);
                 let animated = self.animated_style;
                 drawing.render(area.width, area.height, |x, y, text, style| {
                     self.frame.write_text(
@@ -712,7 +845,7 @@ impl<'view> Painter<'_, 'view> {
                         bounds.y + i32::from(command.y),
                         clip,
                         &command.text,
-                        self.color_for(command.style),
+                        self.primitive_style(command.style),
                     );
                 }
             }
@@ -722,11 +855,7 @@ impl<'view> Painter<'_, 'view> {
                     bounds.y,
                     clip,
                     text,
-                    self.color_for(self.styles.resolve(
-                        &self.path,
-                        self.details.selectors,
-                        self.theme.text,
-                    )),
+                    self.color_for(self.glyph_style(self.theme.text)),
                 );
             }
             Kind::RichText(text) => self.paint_rich(node.key, bounds, clip, text),
@@ -734,23 +863,13 @@ impl<'view> Painter<'_, 'view> {
                 let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);
                 self.paint_rich(node.key, bounds, clip, &text);
             }
-            Kind::Button { text, enabled, .. } => {
-                let style = if !enabled {
-                    self.theme.disabled_button
-                } else if Some(node.key) == self.details.selectors.focus {
-                    self.theme.focused_button
-                } else {
-                    self.theme.button
-                };
+            Kind::Button { text, .. } => {
                 self.frame.write_text(
                     bounds.x,
                     bounds.y,
                     clip,
                     text,
-                    self.color_for(
-                        self.styles
-                            .resolve(&self.path, self.details.selectors, style),
-                    ),
+                    self.color_for(self.glyph_style(self.widget_style(node))),
                 );
             }
             _ => {}

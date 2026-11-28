@@ -23,6 +23,7 @@
   - [x] Add selectable light, dark and custom palettes, appearance selectors and theme state serialization. [Shared theme palette replay](../../../tests/fixtures/theme-palettes.ndjson)
   - [x] Resolve opaque CSS, ANSI and indexed color forms and automatic foreground contrast. [Shared stylesheet color replay](../../../tests/fixtures/stylesheet-colors.ndjson)
   - [x] Composite stylesheet alpha colors on painted cells across layers, modal backdrops and scrollbar interaction states. [Shared stylesheet alpha replay](../../../tests/fixtures/stylesheet-alpha.ndjson)
+  - [x] Fill clipped widget backgrounds and apply background and whole-widget tints. [Shared stylesheet surface replay](../../../tests/fixtures/stylesheet-surfaces.ndjson)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog

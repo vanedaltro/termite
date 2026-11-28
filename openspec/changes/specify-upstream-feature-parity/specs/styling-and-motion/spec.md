@@ -74,3 +74,10 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - WHEN the scene is drawn in truecolor, indexed, or monochrome mode
 - THEN the painted glyph uses the composited cell colors before the terminal color fallback is applied
 - AND a wide glyph retains one consistent style through its continuation columns
+
+#### Scenario: Widget backgrounds and tints cover clipped surfaces
+- GIVEN a container has a background fill, a background tint and a whole-widget tint
+- WHEN the container and its descendants are painted above another layer
+- THEN the fill and background tint cover all visible cells in the container, including blank cells
+- AND the whole-widget tint applies to the resulting foreground and background channels
+- AND clipping preserves partially covered wide glyphs and metadata for text that remains visible

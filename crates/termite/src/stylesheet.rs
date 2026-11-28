@@ -55,6 +55,7 @@ pub(crate) struct Styles {
     scroll_layout: bool,
     hover_invalidation: Option<Invalidation>,
     uses_sibling_positions: bool,
+    uses_surfaces: bool,
 }
 
 struct Rule {
@@ -189,6 +190,8 @@ enum Property {
     Foreground,
     Background,
     Bold,
+    BackgroundTint,
+    Tint,
     ScrollbarHorizontalSize,
     ScrollbarVerticalSize,
     ScrollbarVisibility,
@@ -287,6 +290,19 @@ impl From<Style> for PaintStyle {
 }
 
 impl PaintStyle {
+    pub(crate) fn on_painted_background(mut self) -> Self {
+        self.background.opacity = 0;
+        self
+    }
+
+    pub(crate) fn inherit_default_background(self) -> Self {
+        if self.background.color == Color::Default && self.background.opacity == 255 {
+            self.on_painted_background()
+        } else {
+            self
+        }
+    }
+
     pub(crate) fn apply(self, style: TextStyle) -> Self {
         Self {
             foreground: style
@@ -318,6 +334,46 @@ impl PaintStyle {
             background,
             bold: self.bold,
         }
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+pub(crate) struct SurfaceStyle {
+    background: Option<PaintColor>,
+    background_tint: Option<PaintColor>,
+    tint: Option<PaintColor>,
+}
+
+impl SurfaceStyle {
+    pub(crate) fn paints_background(self) -> bool {
+        self.background.is_some() || self.background_tint.is_some()
+    }
+
+    pub(crate) fn clears_glyphs(self) -> bool {
+        self.background.is_some_and(|color| color.opacity > 0)
+    }
+
+    pub(crate) fn paints_tint(self) -> bool {
+        self.tint.is_some()
+    }
+
+    pub(crate) fn background(self, under: Style) -> Style {
+        let mut style = under;
+        if let Some(color) = self.background {
+            style.background = color.composite(style.background);
+        }
+        if let Some(color) = self.background_tint {
+            style.background = color.composite(style.background);
+        }
+        style
+    }
+
+    pub(crate) fn tint(self, mut under: Style) -> Style {
+        if let Some(color) = self.tint {
+            under.foreground = color.composite(under.foreground);
+            under.background = color.composite(under.background);
+        }
+        under
     }
 }
 
@@ -385,6 +441,15 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.selectors)
             .any(Selector::uses_sibling_positions);
+        self.uses_surfaces = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| {
+                matches!(
+                    declaration.property,
+                    Property::Background | Property::BackgroundTint | Property::Tint
+                )
+            });
         self.scroll_layout = scroll_layout;
         self.rules = rules;
         Ok(invalidation)
@@ -470,6 +535,36 @@ impl Styles {
             }
         }
         style
+    }
+
+    pub(crate) fn surface(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        tint_base: Color,
+    ) -> SurfaceStyle {
+        if !self.uses_surfaces {
+            return SurfaceStyle::default();
+        }
+        let inline = path.last().is_some_and(|node| node.style.is_some());
+        let winners = self.winners(path, context);
+        let color = |property: Property| {
+            winners[property as usize]
+                .filter(|(priority, value)| {
+                    !matches!(value, Value::Initial)
+                        && (property != Property::Background || !inline || priority.0)
+                })
+                .map(|(_, value)| self.color(value, Color::Default.into()))
+        };
+        let background_tint = color(Property::BackgroundTint).filter(|color| color.opacity > 0);
+        let background = color(Property::Background).or_else(|| {
+            (background_tint.is_some() && tint_base != Color::Default).then(|| tint_base.into())
+        });
+        SurfaceStyle {
+            background,
+            background_tint,
+            tint: color(Property::Tint).filter(|color| color.opacity > 0),
+        }
     }
 
     pub(crate) fn resolve_scrollbars(
@@ -1048,6 +1143,8 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
     let property = match property {
         "color" => Property::Foreground,
         "background" => Property::Background,
+        "background-tint" => Property::BackgroundTint,
+        "tint" => Property::Tint,
         "bold" => Property::Bold,
         "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
         "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
