@@ -65,3 +65,50 @@ fn virtual_timer_tracks_its_owner_generation() {
     session.advance_clock(rate).unwrap();
     assert_eq!(session.poll_runtime().unwrap(), None);
 }
+
+#[test]
+fn timer_validation_and_failed_reset_leave_pending_timers_intact() {
+    use std::time::Duration;
+    use termite::{Error, RuntimeEvent, TimerControl, TimerOptions};
+
+    let mut session = Session::headless(Size::new(12, 3), Theme::default()).unwrap();
+    session.submit(Node::label(9, "owner")).unwrap();
+    for options in [
+        TimerOptions {
+            repeat: Some(Duration::ZERO),
+            ..TimerOptions::default()
+        },
+        TimerOptions {
+            ticks: Some(0),
+            ..TimerOptions::default()
+        },
+        TimerOptions {
+            ticks: Some(2),
+            ..TimerOptions::default()
+        },
+    ] {
+        assert!(matches!(
+            session.schedule_timer_with_options(9, options, 42),
+            Err(Error::InvalidTask)
+        ));
+    }
+
+    let id = session
+        .schedule_timer(9, Duration::from_secs(1), None, 42)
+        .unwrap();
+    assert_eq!(id, 1);
+    session.advance_clock(Duration::MAX).unwrap();
+    assert!(matches!(
+        session.control_timer(id, TimerControl::Reset),
+        Err(Error::InvalidTask)
+    ));
+    assert_eq!(
+        session.poll_runtime().unwrap(),
+        Some(RuntimeEvent::Timer {
+            id,
+            owner: session.component(9).unwrap().id,
+            action: 42
+        })
+    );
+    assert_eq!(session.poll_runtime().unwrap(), None);
+}

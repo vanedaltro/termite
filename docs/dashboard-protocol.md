@@ -32,7 +32,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `token` | `name` without leading dashes, `color` | `null` |
 | `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
 | `advance_clock` | `millis` | `null`. Headless sessions only |
-| `timer` | `owner` node key, `delay_ms`, optional `repeat_ms`, `action` | `ticket` |
+| `timer` | `owner` node key, `delay_ms`, optional `repeat_ms`, `action`. ABI 1.22 also accepts optional `ticks` and `paused` | `ticket` |
+| `control_timer` | `ticket`, and `control` of `pause`, `resume`, or `reset` | `changed` |
 | `begin_worker` | `owner` node key, optional exclusive `group` | `ticket` |
 | `finish_worker` | `ticket`, and `outcome` of `{"kind":"completed","value":42}` or `{"kind":"failed","message":"reason"}` | `accepted`. False means that ticket can no longer publish |
 | `cancel_task` | `ticket` | `cancelled` |
@@ -42,6 +43,17 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
 
 For host workers, start a ticket before scheduling background work and call `finish_worker` on the session owner after receiving the result. The runtime cancels outstanding tickets when their owner unmounts or an exclusive job replaces them. Timer events return `kind: "timer"`, `ticket`, `owner`, `generation`, and `action`. Worker events return `kind: "worker"`, the same identity fields, and an `outcome` of `completed`, `failed`, or `cancelled`. Native Rust additionally supports `Session::spawn_worker` with cooperative cancellation.
+
+ABI 1.22 advertises `TERMITE_CAP_TIMER_CONTROL`. An interval can set a
+positive `ticks` limit on delivered events. With no limit, a timer with
+`repeat_ms` repeats until cancelled. A timer created with `paused: true`
+starts its initial delay on first resume. Pausing an already scheduled
+timer holds its next event until resume. If it is overdue, the next poll
+delivers one event and schedules any repeat from that poll. Reset starts
+the initial delay again and restores the original tick limit. Paused timers
+remain bound to the same mounted owner and are removed on unmount. Rust
+exposes the same behavior through `Session::schedule_timer_with_options`
+and `Session::control_timer`.
 
 The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` with `columns` and `rows`, and `pointer` with zero-based `column` and `row`. Poll replies use `idle`, `updated`, `resized` with dimensions, `action` with its ID, `targeted` with the topmost visible component key, or `quit`. Dashboard replay uses injected pointer events. Native terminal mouse reporting belongs to the next input and navigation milestone.
 

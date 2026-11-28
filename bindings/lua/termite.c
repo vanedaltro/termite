@@ -213,5 +213,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_TERMINAL_SUSPENSION");
     lua_pushinteger(lua, TERMITE_CAP_OUTPUT_ROUTING);
     lua_setfield(lua, -2, "CAP_OUTPUT_ROUTING");
+    lua_pushinteger(lua, TERMITE_CAP_TIMER_CONTROL);
+    lua_setfield(lua, -2, "CAP_TIMER_CONTROL");
     return 1;
 }

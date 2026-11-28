@@ -95,7 +95,14 @@ enum Request {
         owner: Key,
         delay_ms: u64,
         repeat_ms: Option<u64>,
+        ticks: Option<u64>,
+        #[serde(default)]
+        paused: bool,
         action: u64,
+    },
+    ControlTimer {
+        ticket: u64,
+        control: crate::TimerControl,
     },
     BeginWorker {
         owner: Key,
@@ -1445,11 +1452,18 @@ impl Request {
                 owner,
                 delay_ms,
                 repeat_ms,
+                ticks,
+                paused,
                 action,
             } => json!({
-                "ticket": session.schedule_timer(owner, Duration::from_millis(delay_ms),
-                                                 repeat_ms.map(Duration::from_millis), action)?
+                "ticket": session.schedule_timer_with_options(owner, crate::TimerOptions {
+                    delay: Duration::from_millis(delay_ms),
+                    repeat: repeat_ms.map(Duration::from_millis),
+                    ticks,
+                    paused,
+                }, action)?
             }),
+            Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(ticket, control)?}),
             Self::BeginWorker { owner, group } => {
                 json!({ "ticket": session.begin_host_worker(owner, group)? })
             }

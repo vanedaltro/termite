@@ -55,6 +55,7 @@ const CapabilityForceScroll = C.TERMITE_CAP_FORCE_SCROLL
 const CapabilitySessionSubtitle = C.TERMITE_CAP_SESSION_SUBTITLE
 const CapabilityTerminalSuspension = C.TERMITE_CAP_TERMINAL_SUSPENSION
 const CapabilityOutputRouting = C.TERMITE_CAP_OUTPUT_ROUTING
+const CapabilityTimerControl = C.TERMITE_CAP_TIMER_CONTROL
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

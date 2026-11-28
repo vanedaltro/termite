@@ -32,6 +32,13 @@ The runtime SHALL support validation, derived values, change notifications, and 
 ### Requirement: Workers and timers
 Applications SHALL schedule one-shot and repeating timers and background work, receive completion, cancellation, or failure, replace exclusive work within a group, and safely post messages to the owner thread. Unmount SHALL cancel owner-scoped work.
 
+#### Scenario: Control a finite timer on its mounted owner
+- GIVEN a mounted owner schedules a finite interval that starts paused
+- WHEN the application resumes it, pauses it again, and resets it
+- THEN the timer emits no events while paused and reset restores the initial delay and tick limit
+- AND a late poll coalesces overdue ticks into one delivered event
+- AND an unmounted owner or an expired ticket cannot be resumed
+
 #### Scenario: Workers and timers conformance
 - GIVEN two exclusive jobs share a mounted owner and group
 - WHEN the second job supersedes the first and the owner unmounts

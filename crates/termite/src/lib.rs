@@ -85,7 +85,7 @@ pub use render::Frame;
 pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
-pub use scheduler::{Cancellation, RuntimeEvent, TaskId, WorkResult};
+pub use scheduler::{Cancellation, RuntimeEvent, TaskId, TimerControl, TimerOptions, WorkResult};
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
@@ -443,8 +443,32 @@ impl Session {
         repeat: Option<Duration>,
         action: ActionId,
     ) -> Result<TaskId, Error> {
+        self.schedule_timer_with_options(
+            owner,
+            TimerOptions {
+                delay,
+                repeat,
+                ..TimerOptions::default()
+            },
+            action,
+        )
+    }
+
+    /// Schedule a timer with an optional initial pause and finite tick count.
+    pub fn schedule_timer_with_options(
+        &mut self,
+        owner: Key,
+        options: TimerOptions,
+        action: ActionId,
+    ) -> Result<TaskId, Error> {
         let owner = self.task_owner(owner)?;
-        self.scheduler.timer(owner, delay, repeat, action)
+        self.scheduler.timer(owner, options, action)
+    }
+
+    /// Pause, resume, or reset a pending timer. An expired or cancelled ticket returns false.
+    pub fn control_timer(&mut self, id: TaskId, control: TimerControl) -> Result<bool, Error> {
+        self.ensure_open()?;
+        self.scheduler.control_timer(id, control)
     }
 
     /// Start background work. The closure can observe cooperative cancellation.

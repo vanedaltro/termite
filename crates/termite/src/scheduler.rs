@@ -14,6 +14,31 @@ use crate::{ComponentId, Error};
 
 pub type TaskId = u64;
 
+/// Scheduling options for a one-shot or repeating owner-scoped timer.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TimerOptions {
+    /// Time before the first tick after scheduling or reset.
+    pub delay: Duration,
+    /// Time between subsequent ticks, or `None` for a one-shot timer.
+    pub repeat: Option<Duration>,
+    /// Maximum number of delivered ticks. Omitting this keeps an interval repeating.
+    pub ticks: Option<u64>,
+    /// Wait for the first resume before starting the initial delay.
+    pub paused: bool,
+}
+
+/// Change the state of a scheduled timer.
+#[derive(Debug, Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TimerControl {
+    /// Hold the next scheduled tick until resume.
+    Pause,
+    /// Restart a paused timer with its saved deadline, if it has one.
+    Resume,
+    /// Start the initial delay again and restore the original tick limit.
+    Reset,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkResult {
     Completed(u64),
@@ -46,9 +71,17 @@ impl Cancellation {
 
 struct Timer {
     owner: ComponentId,
-    deadline: Duration,
-    repeat: Option<Duration>,
+    state: TimerState,
+    options: TimerOptions,
+    remaining: Option<u64>,
     action: u64,
+}
+
+#[derive(Clone, Copy)]
+enum TimerState {
+    Scheduled(Duration),
+    // An initially paused timer only acquires a deadline when first started.
+    Paused(Option<Duration>),
 }
 
 struct Worker {
@@ -125,25 +158,69 @@ impl Scheduler {
     pub(crate) fn timer(
         &mut self,
         owner: ComponentId,
-        delay: Duration,
-        repeat: Option<Duration>,
+        options: TimerOptions,
         action: u64,
     ) -> Result<TaskId, Error> {
-        if repeat == Some(Duration::ZERO) {
+        if options.repeat == Some(Duration::ZERO)
+            || options.ticks == Some(0)
+            || (options.repeat.is_none() && options.ticks.is_some_and(|ticks| ticks > 1))
+        {
             return Err(Error::InvalidTask);
         }
-        let deadline = self.now().checked_add(delay).ok_or(Error::InvalidTask)?;
+        let state = if options.paused {
+            TimerState::Paused(None)
+        } else {
+            TimerState::Scheduled(
+                self.now()
+                    .checked_add(options.delay)
+                    .ok_or(Error::InvalidTask)?,
+            )
+        };
         let id = self.allocate_id()?;
         self.timers.insert(
             id,
             Timer {
                 owner,
-                deadline,
-                repeat,
+                state,
+                options,
+                remaining: options.ticks,
                 action,
             },
         );
         Ok(id)
+    }
+
+    pub(crate) fn control_timer(
+        &mut self,
+        id: TaskId,
+        control: TimerControl,
+    ) -> Result<bool, Error> {
+        let now = self.now();
+        let Some(timer) = self.timers.get_mut(&id) else {
+            return Ok(false);
+        };
+        let from_now = || {
+            now.checked_add(timer.options.delay)
+                .ok_or(Error::InvalidTask)
+        };
+        timer.state = match (control, timer.state) {
+            (TimerControl::Pause, TimerState::Scheduled(deadline)) => {
+                TimerState::Paused(Some(deadline))
+            }
+            (TimerControl::Resume, TimerState::Paused(deadline)) => {
+                TimerState::Scheduled(match deadline {
+                    Some(deadline) => deadline,
+                    None => from_now()?,
+                })
+            }
+            (TimerControl::Reset, _) => {
+                let deadline = from_now()?;
+                timer.remaining = timer.options.ticks;
+                TimerState::Scheduled(deadline)
+            }
+            _ => return Ok(false),
+        };
+        Ok(true)
     }
 
     pub(crate) fn worker(
@@ -303,16 +380,27 @@ impl Scheduler {
         let (&id, timer) = self
             .timers
             .iter_mut()
-            .filter(|(_, timer)| timer.deadline <= now)
-            .min_by_key(|(_, timer)| timer.deadline)?;
+            .filter_map(|(id, timer)| match timer.state {
+                TimerState::Scheduled(deadline) if deadline <= now => Some((deadline, (id, timer))),
+                _ => None,
+            })
+            .min_by_key(|(deadline, _)| *deadline)?
+            .1;
         let event = RuntimeEvent::Timer {
             id,
             owner: timer.owner,
             action: timer.action,
         };
+        if let Some(remaining) = &mut timer.remaining {
+            *remaining -= 1;
+        }
         // A delayed poll coalesces missed ticks and schedules the next from now.
-        if let Some(next) = timer.repeat.and_then(|interval| now.checked_add(interval)) {
-            timer.deadline = next;
+        let next = timer
+            .options
+            .repeat
+            .and_then(|interval| now.checked_add(interval));
+        if let Some(next) = next.filter(|_| timer.remaining != Some(0)) {
+            timer.state = TimerState::Scheduled(next);
         } else {
             self.timers.remove(&id);
         }
