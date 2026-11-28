@@ -50,3 +50,20 @@ Baseline: Termite `84e2653`, Textual 8.2.8 and Ratatui 0.30.2. The table follows
 The existing [staged runner](../../../tests/verify-consumers.sh) copies binding sources and compiled libraries into an isolated directory and runs shared replays. The Rust examples are built in the workspace before staging. Release evidence must include independent consumers that build or install using the documented distribution inputs.
 
 Profile evidence starts from the [Milestone 5 checkpoints](../archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md). Ubuntu 24.04 and macOS 15 are the proposed hosted release profiles. Chromium on Ubuntu and the Rust `thumbv7em-none-eabihf` target have dedicated checks. Platforms and transports outside those profiles need their own passing evidence before inclusion in the support matrix.
+
+## Verified baseline results
+
+The [main-branch CI run for `84e2653`](https://github.com/vanedaltro/termite/actions/runs/46092292110) passed workspace tests, staged consumer checks and optional fullscreen backend PTYs on Ubuntu 24.04 and macOS 15. The Ubuntu job also passed its Chromium transport check and the bare-metal build. The workflow gates those last two checks to Linux.
+
+A local rerun of `tests/verify-consumers.sh` passed against the same tracked implementation on macOS 26.7 arm64 with Rust 1.99.1, Go 1.27.4 and Homebrew Lua 5.4. Each language matched the counter and dashboard checks and all 95 workspace, 191 gallery, 22 transport and four authoring replay replies. The run passed its ABI probes and live terminal checks, including Crossterm fullscreen, fixed and inline. An external Cargo project using a local path dependency built and ran the counter offline and passed seven action checkpoints.
+
+## Consumer distribution gaps
+
+| API | Verified baseline entry point | Evidence still required |
+| --- | --- | --- |
+| Rust | Independent Cargo project with a local source dependency | Build against the declared release distribution. Both the runtime and rendering crates currently set `publish = false` |
+| C | C11 compiler using the staged public headers and shared library | Build against the declared installed header and library layout from an independent working directory |
+| C++ | C++20 compiler using the staged wrapper headers and shared library | Verify installed include paths and native library discovery with the C++ wrapper |
+| Python | Import from the staged binding directory with the native library beside the module | Verify clean installation and native library discovery using the declared distribution inputs |
+| Go | Build the staged module with cgo, explicit include and linker flags | Build a separate module using the declared version and native library setup |
+| Lua | Load the compiled staged module and Lua authoring helpers | Verify the declared installation layout, module search paths and native library discovery |
