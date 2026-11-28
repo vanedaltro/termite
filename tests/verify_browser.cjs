@@ -94,6 +94,12 @@ async function verify() {
         await page.waitForFunction(() => window.lastTermiteFrame?.columns === 80);
         assert.equal(await page.locator("#screen span").evaluateAll((cells) =>
             cells.find((cell) => cell.textContent === "界").style.width), "16px");
+        await page.mouse.move(4, 19);
+        await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "text");
+        await page.mouse.move(4, 35);
+        await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "pointer");
+        await page.mouse.move(4, 3);
+        await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "");
 
         await page.keyboard.press("x");
         await page.waitForFunction(() => window.lastTermiteFrame.cells[80].symbol === "x");
@@ -139,9 +145,20 @@ async function verifyProtocolClose() {
             headers: {"Content-Type": "application/json", Origin: origin, "X-Termite-Token": token},
             body: JSON.stringify({version, message}),
         });
-        const connect = {kind: "connect", input: {}, columns: 7, rows: 4};
+        const connect = {kind: "connect", input: {mouse: true}, columns: 7, rows: 4};
         assert.equal((await post(1, connect, "http://localhost")).status, 403);
-        assert.equal((await post(1, connect)).status, 200);
+        const connected = await post(1, connect);
+        assert.equal(connected.status, 200);
+        assert.equal((await connected.json()).pointer, null);
+        for (const [row, expected] of [[1, "text"], [2, "pointer"], [0, null]]) {
+            const response = await post(1, {
+                kind: "input", input: {kind: "pointer", column: 0, row, pointer: "move"},
+            });
+            assert.equal(response.status, 200);
+            const payload = await response.json();
+            assert.equal(payload.pointer, expected);
+            assert.equal(payload.frame, null);
+        }
         assert.equal((await post(2, {kind: "refresh"})).status, 400);
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ProtocolError/);

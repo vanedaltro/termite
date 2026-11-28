@@ -79,6 +79,8 @@ Set `keyline: thin cyan` on a container to draw lines one cell outside its displ
 
 Use `link-color`, `link-background`, and `link-style` to style inline action targets. Their `-hover` variants override the corresponding properties over the action under the last uncaptured pointer move. Consecutive glyphs for that action share the hover style, including wide glyph continuations and wrapped spans. Each link style declaration overrides the matching span attribute, and `initial` restores the span default or regular link style. The style properties support `bold` and `none`. Ordinary text and external URL targets keep their span styles. Pointer and keyboard activation still report the original target.
 
+ABI 1.17 advertises `TERMITE_CAP_POINTER_SHAPES`. Use `pointer` in a stylesheet to select a named shape such as `pointer`, `text`, or `crosshair`. The cascade resolves the capture owner or the component at the last tracked pointer position. If its value is missing, `default`, or `initial`, resolution continues through its displayed ancestors. The `pointer_shape` request returns `{"shape":null}` when the transport should use its own cursor. `set_terminal_pointer_shapes` with `{"enabled":true}` opts a live session into Kitty OSC 22 output on subsequent draws. Browser sessions apply the resolved hint to the screen element.
+
 A translucent foreground blends with the resulting background. For partial blends against an unknown terminal default, Termite uses black as the RGB fallback. Use `color: auto` to select black or white against the known background, falling back to the widget's default foreground when the background is unknown. Output quantizes after composition, and monochrome uses terminal defaults.
 
 ## Reactive state

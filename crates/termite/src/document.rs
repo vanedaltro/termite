@@ -292,6 +292,10 @@ enum Request {
     SetHyperlinks {
         enabled: bool,
     },
+    PointerShape,
+    SetTerminalPointerShapes {
+        enabled: bool,
+    },
     Clipboard,
     SetClipboard {
         value: Option<String>,
@@ -1622,6 +1626,11 @@ impl Request {
             Self::Hyperlinks => json!({"enabled":session.hyperlinks()?}),
             Self::SetHyperlinks { enabled } => {
                 session.set_hyperlinks(enabled)?;
+                Value::Null
+            }
+            Self::PointerShape => json!({"shape":session.pointer_shape()?}),
+            Self::SetTerminalPointerShapes { enabled } => {
+                session.set_terminal_pointer_shapes(enabled)?;
                 Value::Null
             }
             Self::Clipboard => json!(session.clipboard()?),

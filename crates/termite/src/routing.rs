@@ -102,6 +102,10 @@ impl Routing {
         self.hovered.map(|component| component.key)
     }
 
+    pub(crate) fn pointer_capture(&self) -> Option<ComponentId> {
+        self.capture.or(self.scroll_pointer.capture())
+    }
+
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.hovered = None;

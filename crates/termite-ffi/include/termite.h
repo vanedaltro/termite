@@ -85,6 +85,7 @@ typedef struct {
 #define TERMITE_CAP_SCROLLBAR_STYLESHEET UINT64_C(8192)
 #define TERMITE_CAP_THEME_PALETTES UINT64_C(16384)
 #define TERMITE_CAP_BORDER_CAPTIONS UINT64_C(32768)
+#define TERMITE_CAP_POINTER_SHAPES UINT64_C(65536)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);

@@ -203,5 +203,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_THEME_PALETTES");
     lua_pushinteger(lua, TERMITE_CAP_BORDER_CAPTIONS);
     lua_setfield(lua, -2, "CAP_BORDER_CAPTIONS");
+    lua_pushinteger(lua, TERMITE_CAP_POINTER_SHAPES);
+    lua_setfield(lua, -2, "CAP_POINTER_SHAPES");
     return 1;
 }

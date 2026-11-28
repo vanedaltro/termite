@@ -124,3 +124,11 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - THEN each action uses normal or hover styles according to its visible glyph run
 - AND external URL styling and keyboard and pointer activation keep their existing target semantics
 - AND losing terminal focus clears the hover style
+
+#### Scenario: Pointer shapes follow the styled pointer target
+- GIVEN a child and its container declare pointer styles
+- WHEN the pointer moves over the child or an application captures the pointer
+- THEN the nearest non-default shape for the target resolves through the stylesheet cascade
+- AND disabling mouse reports or losing terminal focus clears the hint
+- AND a browser applies the resolved shape even when the frame cells do not change
+- AND an opted-in Kitty OSC 22 terminal restores the previous shape when the session closes

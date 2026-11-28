@@ -229,10 +229,11 @@ impl ClientState {
         } else {
             Value::Null
         };
+        let pointer = session.pointer_shape_for(&frame);
         self.last_view = Some((frame, cursor));
         Ok(json!({
             "version": 1, "sequence": self.sequence, "input": session.input_modes().map_err(io::Error::other)?,
-            "frame": view, "routed": result,
+            "frame": view, "routed": result, "pointer": pointer,
         }).to_string().into_bytes())
     }
 }

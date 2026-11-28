@@ -234,6 +234,7 @@ pub struct Session {
     widget_events: VecDeque<WidgetEvent>,
     clipboard: Option<String>,
     hyperlinks: bool,
+    terminal_pointer_shapes: bool,
     next_directory_ticket: u64,
     focus: Option<Key>,
     messages: message::Messages,
@@ -311,6 +312,7 @@ impl Session {
             widget_events: VecDeque::new(),
             clipboard: None,
             hyperlinks: false,
+            terminal_pointer_shapes: false,
             next_directory_ticket: 1,
             focus: None,
             messages: message::Messages::default(),
@@ -672,6 +674,53 @@ impl Session {
         Ok(self.hyperlinks)
     }
 
+    /// Opt into Kitty OSC 22 output when the application knows the terminal supports it.
+    /// Browser and headless sessions can resolve pointer styles without terminal output.
+    pub fn set_terminal_pointer_shapes(&mut self, enabled: bool) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.terminal_pointer_shapes = enabled;
+        Ok(())
+    }
+
+    /// The resolved mouse pointer name, or no override for the transport's default.
+    pub fn pointer_shape(&mut self) -> Result<Option<&'static str>, Error> {
+        self.ensure_open()?;
+        self.refresh_stylesheet();
+        if !self.styles.uses_pointer_shapes {
+            return Ok(None);
+        }
+        self.refresh_frame()?;
+        Ok(self.pointer_shape_for(self.frame.as_ref().expect("frame refreshed")))
+    }
+
+    fn pointer_shape_for(&self, frame: &Frame) -> Option<&'static str> {
+        if !self.styles.uses_pointer_shapes || !self.input_modes().ok()?.mouse {
+            return None;
+        }
+        let root = self.root.as_ref()?;
+        let target = if let Some(owner) = self.routing.pointer_capture() {
+            owner.key
+        } else {
+            let (column, row) = self.routing.hover_cell?;
+            if !self.navigation.permits_pointer(column, row) {
+                return None;
+            }
+            self.overlays
+                .pointer_target(column, row)
+                .or_else(|| frame.hit_test(column, row))?
+        };
+        let mut path = Vec::new();
+        if !root.find_displayed_path(target, &mut path) {
+            return None;
+        }
+        let siblings = self.styles.sibling_positions(root);
+        let context = stylesheet::SelectorContext {
+            siblings: siblings.as_ref(),
+            ..self.selector_context()
+        };
+        self.styles.pointer_shape(&path, context)
+    }
+
     pub fn draw(&mut self) -> Result<Frame, Error> {
         self.ensure_open()?;
         self.refresh_stylesheet();
@@ -689,8 +738,13 @@ impl Session {
             }
         }
         let frame = self.refresh_frame()?.clone();
+        let pointer = if self.terminal_pointer_shapes && matches!(&self.mode, Mode::Live(_)) {
+            self.pointer_shape_for(&frame)
+        } else {
+            None
+        };
         if let Mode::Live(terminal) = &mut self.mode
-            && let Err(error) = terminal.draw(&frame, self.hyperlinks, self.cursor)
+            && let Err(error) = terminal.draw(&frame, self.hyperlinks, self.cursor, pointer)
         {
             let _ = self.close();
             return Err(error);

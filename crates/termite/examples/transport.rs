@@ -23,6 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some("termwiz") => Backend::Termwiz,
         _ => Backend::Crossterm,
     };
+    let pointer_shapes = args.next().as_deref() == Some("pointer-shapes");
     let mut session = Session::open(
         SessionOptions {
             backend,
@@ -36,6 +37,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Theme::default(),
     )?;
     session.submit(Node::button(1, "Termite view", 1))?;
+    session.set_stylesheet("button { pointer: pointer; }")?;
+    session.set_terminal_pointer_shapes(pointer_shapes)?;
     session.set_cursor(Some(Cursor { column: 0, row: 1 }))?;
     session.clear_viewport()?;
     session.draw()?;
@@ -53,6 +56,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     session.draw()?;
                 }
                 _ => {
+                    if matches!(event.input, InteractionInput::Pointer { .. }) {
+                        session.draw()?;
+                    }
                     if matches!(
                         event.input,
                         InteractionInput::Key {
@@ -63,6 +69,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         wide_sample = !wide_sample;
                         let label = if wide_sample { "界X" } else { "Z" };
                         session.submit(Node::button(1, label, 1))?;
+                        if pointer_shapes {
+                            session.set_stylesheet("button { pointer: crosshair; }")?;
+                        }
                         session.draw()?;
                     }
                     if matches!(

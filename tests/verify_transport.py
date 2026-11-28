@@ -82,14 +82,15 @@ def verify_pty(stage, mode, fail_startup=False):
         os.close(slave)
 
 
-def verify_optional_backend(binary, backend):
+def verify_optional_backend(binary, backend, pointer_shapes=False):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
     process = None
     try:
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 48, 0, 0))
         process = subprocess.Popen(
-            [binary, "fullscreen", backend], stdin=slave, stdout=slave,
+            [binary, "fullscreen", backend, *(["pointer-shapes"] if pointer_shapes else [])],
+            stdin=slave, stdout=slave,
             stderr=subprocess.PIPE, start_new_session=True,
         )
         deadline = time.monotonic() + 12
@@ -102,12 +103,26 @@ def verify_optional_backend(binary, backend):
             wait_for(master, terminal, b"\x1b[2;4r\x1b[1S\x1b[r", deadline)
         os.write(master, b"\r")
         wait_for(process.stderr.fileno(), trace, b"Action(1)", deadline)
+        if backend == "crossterm":
+            os.write(master, b"\x1b[<35;2;1M")
+            wait_for(process.stderr.fileno(), trace, b"pointer: Move", deadline)
+        if pointer_shapes:
+            wait_for(master, terminal, b"\x1b]22;>pointer\x1b\\", deadline)
         os.write(master, b"w")
         wait_for(master, terminal, "界X".encode(), deadline)
+        if pointer_shapes:
+            wait_for(master, terminal, b"\x1b]22;=crosshair\x1b\\", deadline)
         os.write(master, b"w")
         wait_for(master, terminal, b"Z  ", deadline)
         os.write(master, b"\x1b")
         wait_for(master, terminal, b"\x1b[?1049l", deadline)
+        if pointer_shapes:
+            assert terminal.count(b"\x1b]22;>pointer\x1b\\") == 1
+            assert terminal.count(b"\x1b]22;=crosshair\x1b\\") == 1
+            assert terminal.count(b"\x1b]22;<\x1b\\") == 1
+            assert terminal.index(b"\x1b]22;<\x1b\\") < terminal.index(b"\x1b[?1049l")
+        else:
+            assert b"\x1b]22;" not in terminal
         assert process.wait(timeout=5) == 0, process.stderr.read()
         assert termios.tcgetattr(slave) == before
         print(f"{backend}: fullscreen frame, wide-cell clearing, input, and restoration verified")
@@ -163,6 +178,7 @@ elif __name__ == "__main__":
     })
     verify_replay(staged, sys.argv[2], "authoring", arguments=("--compose",))
     verify_optional_backend(staged / "rust-transport", "crossterm")
+    verify_optional_backend(staged / "rust-transport", "crossterm", pointer_shapes=True)
     verify_pty(staged, "fixed")
     verify_pty(staged, "inline")
     verify_pty(staged, "inline", fail_startup=True)

@@ -85,6 +85,7 @@ async function send(message) {
     sequence = payload.sequence;
     capabilities = payload.input;
     if (payload.frame) render(payload.frame);
+    screen.style.cursor = payload.pointer || "";
     screen.dispatchEvent(new CustomEvent("termite:frame", {detail: payload}));
 }
 

@@ -64,6 +64,7 @@ pub(crate) struct Styles {
     uses_borders: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
+    pub(crate) uses_pointer_shapes: bool,
 }
 
 struct Rule {
@@ -208,6 +209,7 @@ enum Property {
     LinkColorHover,
     LinkBackgroundHover,
     LinkStyleHover,
+    Pointer,
     Hatch,
     Keyline,
     OutlineTop,
@@ -605,6 +607,7 @@ enum Value {
     Token(String, u8),
     AutoColor(u8),
     Bold(bool),
+    Pointer(&'static str),
     Align(TextAlign),
     Opacity(u8),
     Cells(u16),
@@ -679,6 +682,10 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property.is_link_hover());
+        self.uses_pointer_shapes = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::Pointer);
         self.uses_action_links = self.uses_action_link_hover
             || rules
                 .iter()
@@ -765,6 +772,23 @@ impl Styles {
     pub(crate) fn sibling_positions(&self, root: &Node) -> Option<SiblingPositions> {
         self.uses_sibling_positions
             .then(|| SiblingPositions::new(root))
+    }
+
+    pub(crate) fn pointer_shape(
+        &self,
+        mut path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Option<&'static str> {
+        while let Some((_, ancestors)) = path.split_last() {
+            if let Some((_, Value::Pointer(shape))) =
+                self.winners(path, context)[Property::Pointer as usize]
+                && *shape != "default"
+            {
+                return Some(shape);
+            }
+            path = ancestors;
+        }
+        None
     }
 
     fn winners(&self, path: &[&Node], context: SelectorContext<'_>) -> Winners<'_> {
@@ -1595,6 +1619,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "link-color-hover" => Property::LinkColorHover,
         "link-background-hover" => Property::LinkBackgroundHover,
         "link-style-hover" => Property::LinkStyleHover,
+        "pointer" => Property::Pointer,
         "hatch" => Property::Hatch,
         "keyline" => Property::Keyline,
         "outline-top" => Property::OutlineTop,
@@ -1645,6 +1670,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             }
             Property::Hatch => parse_hatch(value)?,
             Property::Keyline => parse_keyline(value)?,
+            Property::Pointer => Value::Pointer(parse_pointer_shape(value)?),
             Property::BorderTitleAlign | Property::BorderSubtitleAlign => {
                 Value::Align(match value {
                     "left" => TextAlign::Start,
@@ -1686,6 +1712,42 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         }
     };
     Some(vec![declaration(property, value)])
+}
+
+fn parse_pointer_shape(value: &str) -> Option<&'static str> {
+    const SHAPES: [&str; 30] = [
+        "alias",
+        "cell",
+        "copy",
+        "crosshair",
+        "default",
+        "e-resize",
+        "ew-resize",
+        "grab",
+        "grabbing",
+        "help",
+        "move",
+        "n-resize",
+        "ne-resize",
+        "nesw-resize",
+        "no-drop",
+        "not-allowed",
+        "ns-resize",
+        "nw-resize",
+        "nwse-resize",
+        "pointer",
+        "progress",
+        "s-resize",
+        "se-resize",
+        "sw-resize",
+        "text",
+        "vertical-text",
+        "w-resize",
+        "wait",
+        "zoom-in",
+        "zoom-out",
+    ];
+    SHAPES.binary_search(&value).ok().map(|index| SHAPES[index])
 }
 
 fn parse_line_edge(value: &str) -> Option<Value> {

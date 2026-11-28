@@ -35,6 +35,7 @@ pub(crate) struct LiveTerminal {
     area: Rect,
     modes: TerminalModes,
     linked_cells: Vec<(u16, u16)>,
+    pointer_shape: Option<&'static str>,
     scrolling_regions: bool,
     needs_clear: bool,
 }
@@ -110,6 +111,7 @@ impl LiveTerminal {
             area,
             modes,
             linked_cells: Vec::new(),
+            pointer_shape: None,
             scrolling_regions: scrolling_regions
                 && cfg!(unix)
                 && backend == Backend::Crossterm
@@ -258,6 +260,7 @@ impl LiveTerminal {
         frame: &Frame,
         hyperlinks: bool,
         cursor: Option<Cursor>,
+        pointer_shape: Option<&'static str>,
     ) -> Result<(), Error> {
         if self.needs_clear {
             self.clear()?;
@@ -278,7 +281,23 @@ impl LiveTerminal {
             }
         }
         self.modes.set_hidden(visible_cursor.is_none())?;
+        self.set_pointer_shape(pointer_shape)?;
         Ok(())
+    }
+
+    fn set_pointer_shape(&mut self, shape: Option<&'static str>) -> io::Result<()> {
+        if self.pointer_shape == shape {
+            return Ok(());
+        }
+        let mut stdout = io::stdout().lock();
+        // Own one stack entry so closing a panel restores the host's pointer shape.
+        match (self.pointer_shape, shape) {
+            (None, Some(shape)) => write!(stdout, "\x1b]22;>{shape}\x1b\\")?,
+            (Some(_), Some(shape)) => write!(stdout, "\x1b]22;={shape}\x1b\\")?,
+            (_, None) => stdout.write_all(b"\x1b]22;<\x1b\\")?,
+        }
+        self.pointer_shape = shape;
+        stdout.flush()
     }
 
     fn draw_hyperlinks(&mut self, frame: &Frame, area: Rect, enabled: bool) -> io::Result<()> {
@@ -343,6 +362,7 @@ impl LiveTerminal {
     }
 
     pub(crate) fn restore(&mut self) -> io::Result<()> {
+        let pointer = self.set_pointer_shape(None);
         let hyperlinks = if self.linked_cells.is_empty() {
             Ok(())
         } else {
@@ -361,7 +381,11 @@ impl LiveTerminal {
         let released = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(surface)))
             .map_err(|_| io::Error::other("terminal backend failed during teardown"));
         let restored = self.modes.restore();
-        hyperlinks.and(positioned).and(released).and(restored)
+        pointer
+            .and(hyperlinks)
+            .and(positioned)
+            .and(released)
+            .and(restored)
     }
 }
 

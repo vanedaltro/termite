@@ -96,7 +96,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_FOCUS_EVENTS, CAP_HELP_PANELS, CAP_MESSAGE_ROUTING,
         CAP_POINTER_BOUNDARIES, CAP_REACTIVE_STATE, CAP_SCREEN_MODES,
         CAP_SCROLLBARS, CAP_SCROLLBAR_INTERACTION, CAP_SCROLLBAR_STYLESHEET, CAP_SCROLL_REGIONS,
-        CAP_THEME_PALETTES, CAP_BORDER_CAPTIONS, _load,
+        CAP_THEME_PALETTES, CAP_BORDER_CAPTIONS, CAP_POINTER_SHAPES, _load,
     )
 
     api = _load()
@@ -116,6 +116,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_SCROLLBAR_STYLESHEET
     assert capabilities & CAP_THEME_PALETTES
     assert capabilities & CAP_BORDER_CAPTIONS
+    assert capabilities & CAP_POINTER_SHAPES
 
 
 def verify_terminal(stage, enhanced):
@@ -220,6 +221,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-keylines")
     verify_replay(stage, sys.argv[2], "stylesheet-opacity")
     verify_replay(stage, sys.argv[2], "stylesheet-links")
+    verify_replay(stage, sys.argv[2], "stylesheet-pointer")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

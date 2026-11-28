@@ -21,7 +21,8 @@ deployments can provide their own transport and access policy.
 The version 1 JSON protocol accepts `connect`, `input`, `refresh`, and
 `disconnect` messages on `POST /session`. Each successful connection,
 input, or refresh reply includes an ordered sequence number, effective
-input modes, the routed result, and the current frame if it changed.
+input modes, the routed result, the current frame if it changed, and the resolved
+`pointer` cursor name or null. A pointer change can arrive without a new frame.
 Frame cells have a symbol, display width, foreground, background, and
 bold state. Continuations report zero width. Clamp the viewport to 240
 columns and 120 rows. The server accepts at most 128 KiB per request.

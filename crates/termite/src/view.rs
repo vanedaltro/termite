@@ -451,6 +451,20 @@ impl Node {
         found
     }
 
+    pub(crate) fn find_displayed_path<'a>(&'a self, key: Key, path: &mut Vec<&'a Node>) -> bool {
+        path.push(self);
+        let mut found = self.key == key;
+        if !found {
+            self.visit_displayed_children(|child| {
+                found = found || child.find_displayed_path(key, path);
+            });
+        }
+        if !found {
+            path.pop();
+        }
+        found
+    }
+
     pub(crate) fn retain_widgets(&mut self, previous: &Node) {
         fn index<'a>(root: &'a Node, nodes: &mut HashMap<Key, &'a Kind>) {
             if matches!(root.kind, Kind::Widget(_) | Kind::Panes(_)) {
