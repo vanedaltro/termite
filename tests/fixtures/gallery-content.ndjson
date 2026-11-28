@@ -191,3 +191,14 @@
 {"request":{"op":"widget_state","key":85},"expect":{"selected":[3]}}
 {"request":{"op":"submit","root":{"kind":"column","key":90,"children":[{"kind":"placeholder","key":91,"text":"Empty"},{"kind":"separator","key":92},{"kind":"digits","key":93,"value":12},{"kind":"welcome","key":94,"title":"Termite","subtitle":"Build a TUI"}]}},"expect":{}}
 {"request":{"op":"draw"},"expect":{"focus":null},"cells":[[0,0,"Empty"],[0,1,"────────────────────────"],[0,2," ╷  ╶─┐"],[0,3," │  ┌─┘"],[0,4," ╵  └─╴"],[0,5,"Termite"],[0,6,"Build a TUI"]],"cell_styles":[[0,0,{"foreground":264}],[1,2,{"bold":true}],[0,5,{"bold":true}],[0,6,{"bold":false}]]}
+{"request":{"op":"submit","root":{"kind":"column","key":100,"children":[{"kind":"markdown","key":101,"source":"Static **bold**","rows":1},{"kind":"rich_text","key":102,"align":"end","rows":1,"spans":[{"text":"end"}]},{"kind":"rich_text","key":103,"overflow":"ellipsis","rows":1,"spans":[{"text":"abcdefghijklmnopqrstuvwxyz"}]},{"kind":"drawing","key":104,"columns":5,"rows":2,"commands":[{"geometry":{"shape":"point","at":{"x":1,"y":0}},"marker":"+"},{"geometry":{"shape":"points","points":[{"x":0,"y":1},{"x":4,"y":1},{"x":5,"y":1}]},"marker":"*"}]}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{"focus":null},"cells":[[0,0,"Static bold"],[20,1," end"],[0,2,"abcdefghijklmnopqrstuvw…"],[0,3," +   "],[0,4,"*   * "]],"cell_styles":[[0,0,{"bold":false}],[7,0,{"bold":true}]]}
+{"request":{"op":"submit","root":{"kind":"tree","key":105,"rows":4,"entries":[{"key":106,"label":"Branch","children":{"branch":[{"key":107,"label":"Leaf"}]}}]}},"expect":{}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"right","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":105,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":105,"outcome":{"kind":"tree_expanded","item":106,"expanded":true}}}
+{"request":{"op":"draw"},"expect":{"focus":105},"cells":[[2,0,"Branch"],[4,1,"Leaf"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":105,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":105,"outcome":{"kind":"tree_expanded","item":106,"expanded":false}}}
+{"request":{"op":"draw"},"expect":{"focus":105},"cells":[[2,0,"Branch"],[4,1,"    "]]}

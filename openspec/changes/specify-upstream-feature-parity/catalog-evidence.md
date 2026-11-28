@@ -2,7 +2,7 @@
 
 This index records concrete case evidence toward the [pinned inventory](feature-inventory.md). Gallery step numbers refer to the checked-in [NDJSON fixture](../../../tests/fixtures/gallery-content.ndjson). Its [verifier](../../../tests/verify_workspace.py) checks expected replies and selected styled cells for each of the six staged APIs and compares their complete replies against Rust. The remaining checks column identifies limits on those assertions.
 
-All six staged APIs passed the 193-step gallery locally on macOS 26.7 arm64, including the new structural widget assertions.
+All six staged APIs passed the 204-step gallery locally on macOS 26.7 arm64, including the structural widget, Markdown, alignment, overflow, point drawing and tree assertions.
 
 ## Widget cases
 
@@ -10,7 +10,7 @@ All six staged APIs passed the 193-step gallery locally on macOS 26.7 arm64, inc
 | --- | --- | --- |
 | Input and MaskedInput | Gallery 7–14 checks field editing, suggestion application, the retained value and masked output | Explicit invalid submission and validator diagnostics |
 | TextArea | Gallery 121–144 checks syntax colors, line numbers, edits, undo and redo, selection, copy and read-only behavior | Index applicable grammar profiles and add a fixture for caller-provided syntax if exposed |
-| Markdown, MarkdownViewer and Markdown TOC | Gallery 102–112 checks heading data, heading navigation, link focus and activation | Separate static Markdown rendering case |
+| Markdown, MarkdownViewer and Markdown TOC | Gallery 102–112 checks heading data, heading navigation, link focus and activation. Gallery 194–195 checks static Markdown and bold emphasis | Link the cases to the release install fixtures |
 | Log, RichLog and Pretty | Gallery 23–31 checks capacity, eviction and paused following. Rust's log-view tests cover structured-value formatting | Staged styled and structured log output |
 | Button | Foundation counter checks button focus, activation and styled frames | Link the case to the release install fixtures |
 | Checkbox and Switch | Gallery 145–154 checks independent toggle actions and selected state | Link the cases to the release install fixtures |
@@ -18,17 +18,17 @@ All six staged APIs passed the 193-step gallery locally on macOS 26.7 arm64, inc
 | Select | Gallery 160–171 checks open, disabled option traversal, selection and close | Link the case to the release install fixtures |
 | OptionList and SelectionList | Gallery 15–22 and 180–184 check option activation and multi-selection | Link the cases to the release install fixtures |
 | ListItem, ListView and Ratatui List | Gallery 185–191 checks a list pane, activation by item key and selected state | Add retained selection and scroll checkpoints for long lists |
-| Tree and DirectoryTree | Gallery 38–51 checks directory requests, expanded children and failed provider results | Add a plain tree expand/collapse case |
+| Tree and DirectoryTree | Gallery 38–51 checks directory requests, expanded children and failed provider results. Gallery 196–204 checks plain tree expansion, collapse and child visibility | Link the cases to the release install fixtures |
 | DataTable and Ratatui Table | Gallery 52–58 checks row selection, retained row key after reordering, and header and row cells | Add shared cell selection, horizontal scrolling and pinning behavior |
 | Tab, Tabs, TabPane, TabbedContent and Ratatui Tabs | Gallery 73–84 mounts a tab container and exercises its nested pane | Assert tab navigation, visible tab labels, divider and active style |
 | Collapsible and ContentSwitcher | Gallery 73–84 and 180–187 check collapse, focus recovery, reopening, editor retention and switching | Link the cases to the release install fixtures |
-| Label, Static and Paragraph | Gallery 115–116 checks a static label following wrapped styled text | Record the reusable static-content equivalent and index alignment and overflow cases |
+| Label, Static and Paragraph | Gallery 115–116 checks a static label following wrapped styled text. Gallery 194–195 checks end alignment and ellipsis at the cell boundary | Document the reusable static-content equivalent |
 | Link | Gallery 2–6 checks styled text link activation | Document the standalone link equivalent and assert its focus and decoration states |
 | Header and Footer | Gallery 72–84 checks the application title and active footer hint | Verify title and scoped hint changes in the same shared scene |
 | Placeholder, Rule, Digits and Welcome | Gallery 192–193 checks muted placeholder, separator width, large digits and a title/subtitle pair | Document the public Termite names for the equivalents |
 | ProgressBar, LoadingIndicator and Gauge | Gallery 66–69 and 174–175 checks determinate, phased, gauge and busy output | Index the inline indicator and determine whether it meets the LineGauge bar behavior |
 | BarChart, Bar, BarGroup, Sparkline, Chart, Axis and Dataset | Gallery 66–71 and 176–177 checks samples, clipped line plotting, axes, grouped bars and series colors | Add a named axis or dataset label case |
-| Canvas, Shape, Line, Rectangle, Circle, Map, Clear and Fill | Gallery 66–67 and 172–179 checks clipping and layering, clear and fill, rectangle, circle, mapped coordinates and braille markers | Add standalone point/points cases and enumerate applicable marker modes |
+| Canvas, Shape, Points, Line, Rectangle, Circle, Map, Clear and Fill | Gallery 66–67 and 172–179 checks clipping and layering, clear and fill, rectangle, circle, mapped coordinates and braille markers. Gallery 194–195 checks single and multiple points and clips an out-of-bounds point | Enumerate applicable marker modes |
 | Monthly and CalendarEventStore | Gallery 61–65 checks leap-day selection and featured-date styling | Test event updates and the declared event-store equivalent |
 | Logo, Mascot and Block | Custom drawing and cell-buffer paths provide building blocks for original artwork and framed content | Document the branded equivalents and verify the remaining titled border cases |
 
@@ -38,7 +38,7 @@ All six staged APIs passed the 193-step gallery locally on macOS 26.7 arm64, inc
 | --- | --- | --- |
 | `color`, `background`, `text_style` | The stylesheet parser accepts `color`, `background` and `bold`. Dashboard and authoring fixtures check selected color and bold outcomes | Index each supported modifier and the richer text style equivalents and fallbacks |
 | Selector combinators, variables, specificity, source order, importance and initial reset | The [stylesheet implementation](../../../crates/termite/src/stylesheet.rs) recognizes child and descendant combinators, focus and disabled states, variables, importance and initial reset. Rust stylesheet tests check selector behavior and precedence | Add staged assertions for reset, specificity ties and nesting once available |
-| `text_align`, `text_overflow`, `text_wrap` | Gallery 115–116 checks styled wrapping and wide cells. Rust rich-text tests cover alignment and ellipsis | Add shared alignment and overflow cases |
+| `text_align`, `text_overflow`, `text_wrap` | Gallery 115–116 checks styled wrapping and wide cells. Gallery 194–195 checks end alignment and ellipsis | Link the cases to the release install fixtures |
 | `align`, `box_sizing`, `content_align`, `height`, `layout`, `margin`, `max_height`, `max_width`, `min_height`, `min_width`, `padding`, `width` | Dashboard geometry and authoring fixtures cover parts of typed layout and sizing | Inventory the implemented constraints and add a sized scene for each named behavior |
 | `dock`, `column_span`, `grid_columns`, `grid_gutter`, `grid_rows`, `grid_size`, `row_span` | Dashboard uses typed dock, grids, spans and gaps | Identify exact cell consequences for each property, including split reservations and resize |
 | `display`, `layer`, `layers`, `offset`, `position`, `visibility` | Dashboard has typed layers and offsets, and gallery 85–101 checks animated positions | Add visibility, layout exclusion and hit order coverage |
