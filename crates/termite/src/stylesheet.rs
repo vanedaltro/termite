@@ -67,6 +67,7 @@ pub(crate) struct Styles {
     pub(crate) uses_visibility: bool,
     pub(crate) uses_display: bool,
     uses_offsets: bool,
+    uses_layer_rules: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
@@ -247,6 +248,8 @@ enum Property {
     OffsetY,
     Visibility,
     Display,
+    Layer,
+    Layers,
     PaddingTop,
     PaddingRight,
     PaddingBottom,
@@ -339,6 +342,8 @@ impl Property {
                     | Self::OffsetY
                     | Self::Visibility
                     | Self::Display
+                    | Self::Layer
+                    | Self::Layers
                     | Self::TextWrap
                     | Self::TextOverflow
                     | Self::ScrollbarHorizontalSize
@@ -682,6 +687,8 @@ enum Value {
     Align(TextAlign),
     Overflow(TextOverflow),
     WordWrap(bool),
+    Layer(String),
+    Layers(Vec<String>),
     Opacity(u8),
     Cells(u16),
     Spacing(i16),
@@ -830,6 +837,10 @@ impl Styles {
             .any(|declaration| {
                 matches!(declaration.property, Property::OffsetX | Property::OffsetY)
             });
+        self.uses_layer_rules = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| matches!(declaration.property, Property::Layer | Property::Layers));
         self.uses_action_link_hover = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -982,6 +993,36 @@ impl Styles {
 
     pub(crate) fn filters_presentation(&self) -> bool {
         self.uses_display || self.uses_visibility
+    }
+
+    pub(crate) fn layer_order(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Option<&[String]> {
+        if !self.uses_layer_rules {
+            return None;
+        }
+        match self.winners(path, context)[Property::Layers as usize] {
+            Some((_, Value::Layers(layers))) => Some(layers),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn layer_index(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        order: &[String],
+    ) -> usize {
+        let name = match self.winners(path, context)[Property::Layer as usize] {
+            Some((_, Value::Layer(layer))) => layer,
+            _ => "default",
+        };
+        order
+            .iter()
+            .rposition(|candidate| candidate == name)
+            .unwrap_or(0)
     }
 
     pub(crate) fn text_flow(
@@ -2021,6 +2062,8 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "offset-y" => Property::OffsetY,
         "visibility" => Property::Visibility,
         "display" => Property::Display,
+        "layer" => Property::Layer,
+        "layers" => Property::Layers,
         "padding-top" => Property::PaddingTop,
         "padding-right" => Property::PaddingRight,
         "padding-bottom" => Property::PaddingBottom,
@@ -2086,6 +2129,26 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::OffsetX | Property::OffsetY => Value::Offset(OffsetAmount::parse(value)?),
             Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
             Property::Display => Value::Visible(keyword(value, "block", "none")?),
+            Property::Layer => {
+                let (name, rest) = take_layer_name(value)?;
+                if !rest.trim().is_empty() {
+                    return None;
+                }
+                Value::Layer(name.to_owned())
+            }
+            Property::Layers => {
+                let mut names = Vec::new();
+                let mut tail = value;
+                while !tail.is_empty() {
+                    let (name, rest) = take_layer_name(tail)?;
+                    names.push(name.to_owned());
+                    tail = rest.trim_start();
+                }
+                if names.is_empty() {
+                    return None;
+                }
+                Value::Layers(names)
+            }
             property
                 if Property::PADDING.contains(&property)
                     || Property::MARGIN.contains(&property) =>
@@ -2183,6 +2246,20 @@ fn parse_pointer_shape(value: &str) -> Option<&'static str> {
         "zoom-out",
     ];
     SHAPES.binary_search(&value).ok().map(|index| SHAPES[index])
+}
+
+fn take_layer_name(value: &str) -> Option<(&str, &str)> {
+    if value.starts_with(['\'', '"']) {
+        let end = quoted_end(value, 0)?;
+        let (quoted, rest) = value.split_at(end);
+        let name = &quoted[1..quoted.len() - 1];
+        (!name.is_empty() && (rest.is_empty() || rest.starts_with(char::is_whitespace)))
+            .then_some((name, rest))
+    } else {
+        let end = value.find(char::is_whitespace).unwrap_or(value.len());
+        let (name, rest) = value.split_at(end);
+        is_identifier(name).then_some((name, rest))
+    }
 }
 
 fn parse_line_edge(value: &str) -> Option<Value> {

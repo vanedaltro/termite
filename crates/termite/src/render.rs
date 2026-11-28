@@ -802,6 +802,7 @@ pub(crate) fn draw_at(
             animated_style: TextStyle::default(),
             background: ContentPaint::default(),
             visible: true,
+            layer_order: None,
         }
         .paint(root, bounds, area);
     }
@@ -849,6 +850,7 @@ pub(crate) fn repaint(
             animated_style: TextStyle::default(),
             background: ContentPaint::default(),
             visible: true,
+            layer_order: None,
         }
         .repaint_node(root, &positions);
     }
@@ -865,7 +867,10 @@ struct Painter<'frame, 'view> {
     animated_style: TextStyle,
     background: ContentPaint,
     visible: bool,
+    layer_order: Option<&'view [String]>,
 }
+
+type LayeredChild<'a> = (usize, &'a Node, Rect);
 
 #[derive(Clone, Copy)]
 struct ContentPaint {
@@ -905,6 +910,8 @@ impl<'view> Painter<'_, 'view> {
             self.path.pop();
             return;
         }
+        let previous_order = self.layer_order;
+        self.set_child_layer_order();
         let placement =
             self.styles
                 .placement(&self.path, self.details.selectors, bounds, self.frame.size);
@@ -947,6 +954,7 @@ impl<'view> Painter<'_, 'view> {
             self.end_surface(node, surface, bounds, clip, content.intersection(clip));
         }
         self.visible = parent_visible;
+        self.layer_order = previous_order;
         self.path.pop();
     }
 
@@ -955,6 +963,8 @@ impl<'view> Painter<'_, 'view> {
             return;
         };
         self.path.push(node);
+        let previous_order = self.layer_order;
+        self.set_child_layer_order();
         let surface = self.begin_surface(node, position.clip);
         let content = self.frame.content_geometry_for(*position);
         self.paint_leaf(node, content.bounds, content.clip);
@@ -963,7 +973,16 @@ impl<'view> Painter<'_, 'view> {
             self.animated_style =
                 property.style(previous, self.details.timeline.value(*id, self.details.now));
         }
-        node.visit_children(|child| self.repaint_node(child, positions));
+        if let Some(order) = self.layer_order.filter(|order| order.len() > 1) {
+            let mut children = Vec::new();
+            node.visit_children(|child| children.push((self.child_layer(child, order), child)));
+            children.sort_by_key(|&(rank, _)| rank);
+            for (_, child) in children {
+                self.repaint_node(child, positions);
+            }
+        } else {
+            node.visit_children(|child| self.repaint_node(child, positions));
+        }
         if let Kind::Scroll { scrollbars, .. } = &node.kind
             && let Some(layout) = self.frame.scroll_layout(node.key)
         {
@@ -974,6 +993,7 @@ impl<'view> Painter<'_, 'view> {
         }
         self.animated_style = previous;
         self.end_surface(node, surface, position.bounds, position.clip, content.clip);
+        self.layer_order = previous_order;
         self.path.pop();
     }
 
@@ -1140,6 +1160,35 @@ impl<'view> Painter<'_, 'view> {
         margin
     }
 
+    fn set_child_layer_order(&mut self) {
+        if self.layer_order.is_none() {
+            self.layer_order = self.styles.layer_order(&self.path, self.details.selectors);
+        }
+    }
+
+    fn child_layer(&mut self, node: &'view Node, order: &[String]) -> usize {
+        self.path.push(node);
+        let rank = self
+            .styles
+            .layer_index(&self.path, self.details.selectors, order);
+        self.path.pop();
+        rank
+    }
+
+    fn paint_child(
+        &mut self,
+        node: &'view Node,
+        bounds: Rect,
+        clip: Rect,
+        ordered: &mut Vec<LayeredChild<'view>>,
+    ) {
+        if let Some(order) = self.layer_order.filter(|order| order.len() > 1) {
+            ordered.push((self.child_layer(node, order), node, bounds));
+        } else {
+            self.paint_box(node, bounds, clip);
+        }
+    }
+
     fn node_displayed(&mut self, node: &'view Node) -> bool {
         if !self.styles.uses_display {
             return true;
@@ -1253,6 +1302,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect) {
+        let mut ordered = Vec::new();
         match &node.kind {
             Kind::Row(children) if self.styles.uses_margins || self.styles.uses_display => {
                 for (child, x, width, margin) in self.row_slots(children, bounds.width) {
@@ -1266,7 +1316,7 @@ impl<'view> Painter<'_, 'view> {
                         bottom: margin.bottom,
                         ..EdgeInsets::default()
                     };
-                    self.paint_box(child, vertical.content_bounds(slot), clip);
+                    self.paint_child(child, vertical.content_bounds(slot), clip, &mut ordered);
                 }
             }
             Kind::Row(children) if !children.is_empty() => {
@@ -1275,7 +1325,7 @@ impl<'view> Painter<'_, 'view> {
                 let mut x = bounds.x;
                 for (index, child) in children.iter().take(width).enumerate() {
                     let width = (width / count + usize::from(index < width % count)) as u16;
-                    self.paint(child, Rect { x, width, ..bounds }, clip);
+                    self.paint_child(child, Rect { x, width, ..bounds }, clip, &mut ordered);
                     x += i32::from(width);
                 }
             }
@@ -1296,7 +1346,7 @@ impl<'view> Painter<'_, 'view> {
                     let width = margin.content_width(bounds.width);
                     let desired = self.desired_box_rows(child, width);
                     let height = desired.min(extent(bounds.bottom().saturating_sub(y)));
-                    self.paint_box(
+                    self.paint_child(
                         child,
                         Rect {
                             x: bounds
@@ -1307,6 +1357,7 @@ impl<'view> Painter<'_, 'view> {
                             height,
                         },
                         clip,
+                        &mut ordered,
                     );
                     y = y.saturating_add(i32::from(desired));
                     previous = Some(margin.bottom);
@@ -1318,11 +1369,9 @@ impl<'view> Painter<'_, 'view> {
                 for item in &grid.children {
                     let (x, width) = columns.span(item.column, item.column_span);
                     let (y, height) = rows.span(item.row, item.row_span);
-                    self.paint(
-                        &item.node,
-                        Rect::new(bounds.x + x, bounds.y + y, width, height),
-                        clip,
-                    );
+                    let slot = Rect::new(bounds.x + x, bounds.y + y, width, height);
+                    let slot = self.node_margin(&item.node).content_bounds(slot);
+                    self.paint_child(&item.node, slot, clip, &mut ordered);
                 }
             }
             Kind::Dock { docks, content } => {
@@ -1332,23 +1381,23 @@ impl<'view> Painter<'_, 'view> {
                         continue;
                     }
                     let dock_bounds = take_dock(&mut remaining, dock.edge, dock.length);
-                    self.paint(&dock.node, dock_bounds, clip);
+                    let slot = self.node_margin(&dock.node).content_bounds(dock_bounds);
+                    self.paint_child(&dock.node, slot, clip, &mut ordered);
                 }
-                self.paint(content, remaining, clip);
+                let slot = self.node_margin(content).content_bounds(remaining);
+                self.paint_child(content, slot, clip, &mut ordered);
             }
             Kind::Layers { base, overlays } => {
-                self.paint(base, bounds, clip);
+                let slot = self.node_margin(base).content_bounds(bounds);
+                self.paint_child(base, slot, clip, &mut ordered);
                 for overlay in overlays {
-                    self.paint(
-                        &overlay.node,
-                        Rect::new(
-                            bounds.x + i32::from(overlay.x),
-                            bounds.y + i32::from(overlay.y),
-                            overlay.size.columns,
-                            overlay.size.rows,
-                        ),
-                        clip,
-                    );
+                    let slot = self.node_margin(&overlay.node).content_bounds(Rect::new(
+                        bounds.x + i32::from(overlay.x),
+                        bounds.y + i32::from(overlay.y),
+                        overlay.size.columns,
+                        overlay.size.rows,
+                    ));
+                    self.paint_child(&overlay.node, slot, clip, &mut ordered);
                 }
             }
             Kind::Scroll {
@@ -1404,6 +1453,10 @@ impl<'view> Painter<'_, 'view> {
                 }
             }
             _ => self.paint_leaf(node, bounds, clip),
+        }
+        ordered.sort_by_key(|&(rank, _, _)| rank);
+        for (_, child, bounds) in ordered {
+            self.paint_box(child, bounds, clip);
         }
     }
 

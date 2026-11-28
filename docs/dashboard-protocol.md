@@ -55,6 +55,8 @@ Stylesheet `padding` and `margin` accept one cell count for all edges, two for v
 
 `display: none` removes an entire subtree from layout, painting, and input while keeping its mounted state and selector identity. Rows and columns redistribute the released space and a hidden dock releases its reservation. Grid tracks retain their explicit sizes. `display: block` restores the widget's configured layout. Structural selectors on other properties use the resulting displayed siblings. Structural selectors that determine `display` use the sibling order before stylesheet exclusions so rules like `:first-child { display: none; }` have a stable result.
 
+Declare `layers` as a space-separated list from back to front and use `layer` to assign a widget to one name. Names can be quoted. The outermost declared layer list applies to sibling groups in that subtree. An omitted assignment uses `default`, and unlisted names share the first rank. If a name appears more than once, its last position wins. Widgets at the same rank retain their authored paint order. Layers affect painting and hit testing while each widget continues to use its configured layout.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.

@@ -46,6 +46,13 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - AND the visible siblings use the released layout space
 - AND restoring display reuses the mounted identity and existing widget state
 
+#### Scenario: Stylesheet layers order paint and hit testing
+- GIVEN a container defines an ordered list of named layers and its children overlap
+- WHEN widgets are assigned layers and a stylesheet state changes the order
+- THEN their relative paint and hit order follows the winning layer list
+- AND widgets in the same layer retain their authored paint order
+- AND the layer order leaves their layout allocation intact
+
 ### Requirement: Scrollable regions
 Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scrollbar position and size, gutter reservation and visibility, programmatic reveal, and clamped offsets after resize or content changes.
 
