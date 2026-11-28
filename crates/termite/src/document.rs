@@ -555,6 +555,13 @@ struct SceneTableCell {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneTableRowHeight {
+    row: Key,
+    lines: Option<u16>,
+}
+
+#[derive(Deserialize)]
 #[serde(untagged)]
 enum SceneBorderText {
     Plain(String),
@@ -697,6 +704,8 @@ enum SceneLayout {
         show_cursor: Option<bool>,
         #[serde(default)]
         styled_cells: Vec<SceneTableCell>,
+        #[serde(default)]
+        row_heights: Vec<SceneTableRowHeight>,
     },
     Tree {
         entries: Vec<TreeEntry>,
@@ -1130,6 +1139,7 @@ impl SceneLayout {
                 row_labels,
                 show_cursor,
                 styled_cells,
+                row_heights,
             } => {
                 let mut cells = BTreeMap::new();
                 for cell in styled_cells {
@@ -1142,13 +1152,23 @@ impl SceneLayout {
                         return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
                     }
                 }
+                let mut heights = BTreeMap::new();
+                for item in row_heights {
+                    let height = item
+                        .lines
+                        .map_or(crate::TableRowHeight::Auto, crate::TableRowHeight::Fixed);
+                    if heights.insert(item.row, height).is_some() {
+                        return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
+                    }
+                }
                 Node::widget(
                     key,
                     Widget::table(
                         Table::new(columns, rows, options)
                             .with_row_labels(row_labels)
                             .with_cursor_visible(show_cursor.unwrap_or(true))
-                            .with_styled_cells(cells),
+                            .with_styled_cells(cells)
+                            .with_row_heights(heights),
                     ),
                 )
             }

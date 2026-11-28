@@ -1,13 +1,15 @@
 //! Keyed terminal tables with a scrolling body and optional pinned bands.
 
 use std::collections::{BTreeMap, HashSet};
+use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Color, Key, KeySymbol, Rect, RichText, TextOverflow, TextSpan, TextStyle, WidgetOutcome,
+    Color, Key, KeySymbol, Rect, RichText, TextAlign, TextFlow, TextOverflow, TextSpan, TextStyle,
+    WidgetOutcome,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -67,6 +69,19 @@ pub struct TablePosition {
     pub column: Option<Key>,
 }
 
+/// A row can reserve terminal lines or measure wrapped cell content.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TableRowHeight {
+    Fixed(u16),
+    Auto,
+}
+
+const WRAPPED_CELL: TextFlow = TextFlow {
+    align: TextAlign::Start,
+    overflow: TextOverflow::Wrap,
+    word_wrap: true,
+};
+
 /// Labels keyed by row, displayed in a separate pinned band.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -117,6 +132,8 @@ pub struct Table {
     columns: Vec<TableColumn>,
     rows: Vec<TableRow>,
     styled_cells: BTreeMap<(Key, Key), RichText>,
+    row_heights: BTreeMap<Key, TableRowHeight>,
+    row_ends: Vec<usize>,
     options: TableOptions,
     row_labels: TableRowLabels,
     label_width: u16,
@@ -132,10 +149,13 @@ impl Table {
             row: rows.first().map(|item| item.key),
             column: columns.first().map(|item| item.key),
         };
+        let row_ends = (1..=rows.len()).collect();
         Self {
             columns,
             rows,
             styled_cells: BTreeMap::new(),
+            row_heights: BTreeMap::new(),
+            row_ends,
             options,
             row_labels: TableRowLabels::default(),
             label_width: 0,
@@ -166,6 +186,9 @@ impl Table {
                 )
             })
             .collect();
+        if !self.row_heights.is_empty() {
+            self.measure_rows();
+        }
         self
     }
 
@@ -176,7 +199,7 @@ impl Table {
                 row_labels
                     .labels
                     .values()
-                    .map(|label| label.split(['\r', '\n']).next().unwrap_or_default().width())
+                    .flat_map(|label| label.split(['\r', '\n']).map(UnicodeWidthStr::width))
                     .max()
                     .unwrap_or_default()
                     .clamp(1, usize::from(u16::MAX)) as u16
@@ -185,7 +208,55 @@ impl Table {
             self.label_width = 0;
         }
         self.row_labels = row_labels;
+        if !self.row_heights.is_empty() {
+            self.measure_rows();
+        }
         self
+    }
+
+    /// Configure fixed or content-sized heights keyed by row. Other rows use one line.
+    pub fn with_row_heights(mut self, heights: BTreeMap<Key, TableRowHeight>) -> Self {
+        self.row_heights = heights;
+        self.measure_rows();
+        self
+    }
+
+    fn measure_rows(&mut self) {
+        let mut end = 0usize;
+        self.row_ends = self
+            .rows
+            .iter()
+            .map(|row| {
+                let height = match self.row_heights.get(&row.key) {
+                    Some(TableRowHeight::Fixed(lines)) => (*lines).max(1),
+                    Some(TableRowHeight::Auto) => self.measure_row(row),
+                    None => 1,
+                };
+                end += usize::from(height);
+                end
+            })
+            .collect();
+    }
+
+    fn measure_row(&self, row: &TableRow) -> u16 {
+        let label = self
+            .row_labels
+            .labels
+            .get(&row.key)
+            .filter(|_| self.label_width > 0);
+        let lines = label.map_or(1, |label| {
+            RichText::plain(label).total_rows(self.label_width, Some(WRAPPED_CELL))
+        });
+        self.columns.iter().fold(lines, |lines, column| {
+            let height = if let Some(text) = self.styled_cells.get(&(row.key, column.key)) {
+                text.total_rows(column.width, Some(WRAPPED_CELL))
+            } else if let Some(text) = row.cells.get(&column.key) {
+                RichText::plain(text).total_rows(column.width, Some(WRAPPED_CELL))
+            } else {
+                1
+            };
+            lines.max(height)
+        })
     }
 
     /// Hide the selection cursor while allowing the table to scroll.
@@ -245,6 +316,10 @@ impl Table {
                 .styled_cells
                 .keys()
                 .all(|(row, column)| rows.contains(row) && columns.contains(column))
+            && self
+                .row_heights
+                .iter()
+                .all(|(key, height)| rows.contains(key) && *height != TableRowHeight::Fixed(0))
     }
 
     pub(crate) fn focusable(&self) -> bool {
@@ -268,11 +343,30 @@ impl Table {
             .min(self.columns.len().saturating_sub(self.pinned_columns() + 1));
         self.top = old
             .top
-            .min(self.rows.len().saturating_sub(self.pinned_rows() + 1));
+            .min(self.total_lines().saturating_sub(self.pinned_lines() + 1));
     }
 
     fn pinned_rows(&self) -> usize {
         self.options.pinned_rows.min(self.rows.len())
+    }
+
+    fn row_start(&self, index: usize) -> usize {
+        index
+            .checked_sub(1)
+            .map_or(0, |previous| self.row_ends[previous])
+    }
+
+    fn row_at_line(&self, line: usize) -> Option<usize> {
+        let row = self.row_ends.partition_point(|&end| end <= line);
+        (row < self.rows.len()).then_some(row)
+    }
+
+    fn total_lines(&self) -> usize {
+        self.row_start(self.rows.len())
+    }
+
+    fn pinned_lines(&self) -> usize {
+        self.row_start(self.pinned_rows())
     }
 
     pub(crate) fn intrinsic_columns(&self) -> u16 {
@@ -302,7 +396,7 @@ impl Table {
         usize::from(width).saturating_sub(fixed + self.label_band())
     }
 
-    fn body_rows(&self, height: u16) -> usize {
+    fn body_lines(&self, height: u16) -> usize {
         usize::from(height)
             .saturating_sub(usize::from(self.options.header) + usize::from(self.options.footer))
     }
@@ -324,20 +418,27 @@ impl Table {
                 .count();
             self.columns.len().saturating_sub(pins + fitting.max(1))
         };
-        let visible_rows = self.body_rows(bounds.height);
-        let max_top = if visible_rows <= self.pinned_rows() {
+        let visible = self.body_lines(bounds.height);
+        let max_top = if visible <= self.pinned_lines() {
             0
         } else {
-            self.rows.len().saturating_sub(visible_rows)
+            self.total_lines().saturating_sub(visible)
         };
         (max_left, max_top)
     }
 
-    fn row_indices(&self, height: u16, top: usize) -> impl Iterator<Item = usize> {
-        let pinned = self.pinned_rows();
-        (0..pinned)
-            .chain(pinned.saturating_add(top)..self.rows.len())
-            .take(self.body_rows(height))
+    fn row_window(&self, window: Range<usize>) -> impl Iterator<Item = (usize, Range<usize>)> + '_ {
+        let first = self.row_at_line(window.start).unwrap_or(self.rows.len());
+        (first..self.rows.len())
+            .take_while(move |&index| self.row_start(index).max(window.start) < window.end)
+            .map(move |index| {
+                let start = self.row_start(index);
+                (
+                    index,
+                    window.start.saturating_sub(start)
+                        ..(window.end.min(self.row_ends[index]) - start),
+                )
+            })
     }
 
     fn column_indices(&self, left: usize) -> impl Iterator<Item = usize> + '_ {
@@ -358,8 +459,8 @@ impl Table {
 
     pub(crate) fn key(&mut self, key: &KeySymbol, bounds: Rect) -> Option<WidgetOutcome> {
         let page = self
-            .body_rows(bounds.height)
-            .saturating_sub(self.pinned_rows())
+            .body_lines(bounds.height)
+            .saturating_sub(self.pinned_lines())
             .max(1);
         if !self.show_cursor {
             let page = page as isize;
@@ -380,9 +481,32 @@ impl Table {
         match key {
             KeySymbol::Up => row = row.map(|r| r.saturating_sub(1)),
             KeySymbol::Down => row = row.map(|r| (r + 1).min(self.rows.len() - 1)),
-            KeySymbol::PageUp => row = row.map(|r| r.saturating_sub(page)),
-            KeySymbol::PageDown => {
-                row = row.map(|r| r.saturating_add(page).min(self.rows.len() - 1))
+            KeySymbol::PageUp | KeySymbol::PageDown => {
+                if let Some(index) = row {
+                    let step = if *key == KeySymbol::PageUp {
+                        -(page as isize)
+                    } else {
+                        page as isize
+                    };
+                    let start = self.row_start(index);
+                    let last = self.row_ends[index] - 1;
+                    let visible_start =
+                        (self.pinned_lines() + self.offsets_in(bounds).1).clamp(start, last);
+                    let origin = if last + 1 - start > page {
+                        visible_start
+                    } else {
+                        start
+                    };
+                    let target = origin
+                        .saturating_add_signed(step)
+                        .min(self.total_lines() - 1);
+                    row = self.row_at_line(target);
+                    if row == Some(index) && last + 1 - start > page && index >= self.pinned_rows()
+                    {
+                        self.scroll_by(0, step, bounds);
+                        return Some(self.outcome(false));
+                    }
+                }
             }
             KeySymbol::Left => column = column.map(|c| c.saturating_sub(1)),
             KeySymbol::Right => column = column.map(|c| (c + 1).min(self.columns.len() - 1)),
@@ -400,7 +524,15 @@ impl Table {
         let header_rows = u16::from(self.options.header);
         let row = y
             .checked_sub(header_rows)
-            .and_then(|index| self.row_indices(bounds.height, top).nth(usize::from(index)));
+            .map(usize::from)
+            .filter(|&line| line < self.body_lines(bounds.height))
+            .and_then(|line| {
+                self.row_at_line(if line < self.pinned_lines() {
+                    line
+                } else {
+                    line + top
+                })
+            });
         let Some(x) = usize::from(x).checked_sub(self.label_band()) else {
             let row = self.rows[row?].key;
             return self
@@ -423,6 +555,7 @@ impl Table {
             x < offset
         })?;
         self.select(row.or_else(|| self.position().0), Some(column), bounds);
+        self.top = top;
         Some(self.outcome(false))
     }
 
@@ -457,10 +590,16 @@ impl Table {
             row: row.map(|index| self.rows[index].key),
             column: column.map(|index| self.columns[index].key),
         };
-        let pins = self.pinned_rows();
-        let visible = self.body_rows(bounds.height).saturating_sub(pins).max(1);
-        if let Some(index) = row.and_then(|row| row.checked_sub(pins)) {
-            self.top = self.top.min(index).max((index + 1).saturating_sub(visible));
+        let pinned = self.pinned_lines();
+        let visible = self.body_lines(bounds.height).saturating_sub(pinned);
+        if let Some(index) = row.filter(|&row| row >= self.pinned_rows() && visible > 0) {
+            let start = self.row_start(index) - pinned;
+            let end = self.row_ends[index] - pinned;
+            if end - start <= visible {
+                self.top = self.top.clamp(end.saturating_sub(visible), start);
+            } else if self.top >= end || self.top + visible <= start {
+                self.top = start;
+            }
         }
         let pins = self.pinned_columns();
         if let Some(index) = column.and_then(|column| column.checked_sub(pins)) {
@@ -480,10 +619,15 @@ impl Table {
     pub(crate) fn display(&self, focused: bool, bounds: Rect) -> RichText {
         let (left, top) = self.offsets_in(bounds);
         let mut spans = Vec::new();
-        let mut line = |row: Option<&TableRow>, footer: bool| {
-            if !spans.is_empty() {
-                spans.push(TextSpan::plain("\n"));
-            }
+        let mut paint = |row: Option<&TableRow>, footer: bool, window: Range<usize>| {
+            let wrap = row.is_some_and(|row| {
+                matches!(
+                    self.row_heights.get(&row.key),
+                    Some(TableRowHeight::Auto | TableRowHeight::Fixed(2..))
+                )
+            });
+            let first = window.start as u16;
+            let mut lines = vec![Vec::new(); window.len()];
             let mut width = self.label_band();
             if self.label_width > 0 {
                 let label = row
@@ -493,18 +637,23 @@ impl Table {
                     && self.show_cursor
                     && self.options.selection == TableSelection::Row
                     && row.is_some_and(|row| Some(row.key) == self.cursor.row);
-                spans.push(
-                    TextSpan::plain(pad(label, self.label_width)).styled(TextStyle {
+                append_plain_cell(
+                    &mut lines,
+                    label,
+                    self.label_width,
+                    first,
+                    wrap,
+                    TextStyle {
                         foreground: selected.then_some(Color::Cyan),
                         bold: Some(true),
                         ..TextStyle::default()
-                    }),
+                    },
                 );
-                if width >= usize::from(bounds.width) {
-                    return;
-                }
             }
             for index in self.column_indices(left) {
+                if width >= usize::from(bounds.width) {
+                    break;
+                }
                 let column = &self.columns[index];
                 let selected = focused && self.show_cursor && self.highlighted(row, column.key);
                 let style = TextStyle {
@@ -515,29 +664,38 @@ impl Table {
                 if let Some(text) =
                     row.and_then(|row| self.styled_cells.get(&(row.key, column.key)))
                 {
-                    append_styled_cell(&mut spans, text, column.width, style);
+                    append_styled_cell(&mut lines, text, column.width, first, wrap, style);
                 } else {
                     let text = match row {
                         Some(row) => row.cells.get(&column.key).map_or("", String::as_str),
                         None if footer => column.footer.as_deref().unwrap_or_default(),
                         None => &column.header,
                     };
-                    spans.push(TextSpan::plain(pad(text, column.width)).styled(style));
+                    append_plain_cell(&mut lines, text, column.width, first, wrap, style);
                 }
                 width += size(column);
-                if width >= usize::from(bounds.width) {
-                    break;
+            }
+            for line in lines {
+                if !spans.is_empty() {
+                    spans.push(TextSpan::plain("\n"));
                 }
+                spans.extend(line);
             }
         };
         if self.options.header {
-            line(None, false);
+            paint(None, false, 0..1);
         }
-        for index in self.row_indices(bounds.height, top) {
-            line(Some(&self.rows[index]), false);
+        let body = self.body_lines(bounds.height);
+        let pinned = self.pinned_lines().min(body);
+        let scroll_start = pinned + top;
+        let rows = self
+            .row_window(0..pinned)
+            .chain(self.row_window(scroll_start..(body + top)));
+        for (index, window) in rows {
+            paint(Some(&self.rows[index]), false, window);
         }
         if self.options.footer {
-            line(None, true);
+            paint(None, true, 0..1);
         }
         RichText {
             spans,
@@ -559,18 +717,52 @@ impl Table {
     }
 }
 
-fn append_styled_cell(spans: &mut Vec<TextSpan>, text: &RichText, width: u16, style: TextStyle) {
-    let mut used = 0;
-    for glyph in text.layout(width, 1) {
-        spans.push(TextSpan::plain(glyph.text).styled(TextStyle {
-            foreground: style.foreground.or(glyph.style.foreground),
-            background: glyph.style.background,
-            bold: style.bold.or(glyph.style.bold),
-        }));
-        used = glyph.column + glyph.width;
+fn append_plain_cell(
+    lines: &mut [Vec<TextSpan>],
+    text: &str,
+    width: u16,
+    first: u16,
+    wrap: bool,
+    style: TextStyle,
+) {
+    if wrap {
+        append_styled_cell(lines, &RichText::plain(text), width, first, true, style);
+    } else {
+        lines[0].push(TextSpan::plain(pad(text, width)).styled(style));
     }
-    let padding = usize::from(width.saturating_sub(used)) + 1;
-    spans.push(TextSpan::plain(" ".repeat(padding)).styled(style));
+}
+
+fn append_styled_cell(
+    lines: &mut [Vec<TextSpan>],
+    text: &RichText,
+    width: u16,
+    first: u16,
+    wrap: bool,
+    style: TextStyle,
+) {
+    let height = first + lines.len() as u16;
+    let glyphs = if wrap {
+        text.layout_with_flow(width, height, WRAPPED_CELL)
+    } else {
+        text.layout(width, height)
+    };
+    let mut glyphs = glyphs
+        .into_iter()
+        .skip_while(|glyph| glyph.row < first)
+        .peekable();
+    for (offset, line) in lines.iter_mut().enumerate() {
+        let mut used = 0;
+        while let Some(glyph) = glyphs.next_if(|glyph| glyph.row == first + offset as u16) {
+            line.push(TextSpan::plain(glyph.text).styled(TextStyle {
+                foreground: style.foreground.or(glyph.style.foreground),
+                background: glyph.style.background,
+                bold: style.bold.or(glyph.style.bold),
+            }));
+            used = glyph.column + glyph.width;
+        }
+        let padding = usize::from(width.saturating_sub(used)) + 1;
+        line.push(TextSpan::plain(" ".repeat(padding)).styled(style));
+    }
 }
 
 fn size(column: &TableColumn) -> usize {

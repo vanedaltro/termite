@@ -25,3 +25,13 @@ render their styles within the measured column.
 - WHEN the cell renders, the cursor selects it, and its row and column are reordered
 - THEN the cell clips glyphs without drawing partial graphemes and remains attached to its row and column keys
 - AND selection remains visible while explicit span backgrounds are retained
+
+### Requirement: Variable table row heights
+Tables SHALL support fixed and content-measured row heights while keeping
+labels, pinned rows, cell styles, and pointer targeting aligned.
+
+#### Scenario: Scroll and select a multiline row
+- GIVEN a table has fixed-height pinned rows and a wrapped row taller than the scrolling body
+- WHEN the application pages within the tall row and clicks a visible continuation line
+- THEN the pinned rows stay visible and the pointer selects the corresponding keyed cell
+- AND resizing clamps the scroll offset without losing the keyed selection

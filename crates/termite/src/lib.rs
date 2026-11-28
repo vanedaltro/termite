@@ -96,7 +96,8 @@ use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::EditorSyntax;
 pub use table::{
-    Table, TableColumn, TableOptions, TablePosition, TableRow, TableRowLabels, TableSelection,
+    Table, TableColumn, TableOptions, TablePosition, TableRow, TableRowHeight, TableRowLabels,
+    TableSelection,
 };
 use terminal::LiveTerminal;
 pub use termite_render::{

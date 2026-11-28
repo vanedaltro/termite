@@ -309,7 +309,7 @@ Table `options` include `height`, `pinned_rows`, `pinned_columns`, `header`,
 selection, Page Up and Page Down move by the visible unpinned body rows,
 and Enter activates the selection. These operations emit `table_selected`
 with the selected position and an activation flag. Scroll offsets count
-rows and columns after the pinned bands. `widget_state` reports the
+terminal lines and data columns after the pinned bands. `widget_state` reports the
 effective offsets for the current table viewport. Wheel scrolling, mouse
 selection, and drawing use those same bounds after resizing.
 
@@ -330,10 +330,19 @@ they still exist.
 ABI 1.26 advertises `TERMITE_CAP_STYLED_TABLE_CELLS`. A table can include
 `styled_cells`, an array of entries with a `row` key, a `column` key, and
 `spans` containing `text` and optional `style`. A styled entry replaces the
-plain cell text at those keys. The first line is clipped to the column
-width at grapheme boundaries. Selection applies the table's highlight
+plain cell text at those keys. Single-line rows clip the first line to
+the column width at grapheme boundaries. Selection applies the table's highlight
 foreground and bold while preserving explicit span backgrounds. Use
 `Table::with_styled_cells` in native Rust.
+
+ABI 1.27 advertises `TERMITE_CAP_TABLE_ROW_HEIGHTS`. Each entry in
+`row_heights` names a `row` key and optionally a positive `lines` count.
+Omit `lines` to fit the tallest wrapped cell or row label. Unspecified
+rows keep their single-line height. Multiline cells wrap to their column
+width and clip to their row height. The vertical scroll offset counts
+terminal lines after the pinned rows, so wheel and page navigation can
+move within a row taller than the viewport. Native Rust uses
+`Table::with_row_heights` and `TableRowHeight`.
 
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals

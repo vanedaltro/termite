@@ -63,6 +63,7 @@
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
   - [x] Provide keyed row labels and a selection cursor that can be hidden without disabling scrolling. [Shared table label replay](../../../tests/fixtures/data-table-labels.ndjson)
   - [x] Render styled table cells with grapheme clipping and keyed selection. [Shared table style replay](../../../tests/fixtures/data-table-styles.ndjson)
+  - [x] Lay out fixed and content-measured table rows and page through wrapped content. [Shared row-height replay](../../../tests/fixtures/data-table-heights.ndjson)
 - [x] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
 
 The [Milestone 4 verification](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)
