@@ -88,6 +88,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
   - [x] Run the shared consumer suite from a committed source archive with independent installs and record local evidence. [Installation verification](release-audit.md#isolated-consumer-installation)
   - [x] Rebuild the pinned ABI 1.0 clients against the candidate in archive-mode CI and record local compatibility evidence. [Backward compatibility](release-audit.md#backward-compatibility)
 - [ ] 5.3 Validate the OpenSpec artifacts, publish the support matrix and archive the change only after the applicable acceptance checks pass.
+  - [x] Link each inventory requirement to available cases and record the candidate profile results. [Support matrix](../../../docs/support-matrix.md)
 
 ## Milestone 6 execution order
 

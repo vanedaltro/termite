@@ -5,7 +5,6 @@ const {spawn, spawnSync} = require("node:child_process");
 const {once} = require("node:events");
 const {createInterface} = require("node:readline");
 const path = require("node:path");
-const {chromium} = require("playwright");
 
 function headlessFrame(replay) {
     const scene = {key: 1, kind: "column", children: [
@@ -73,6 +72,7 @@ async function boundedExit(exited) {
 }
 
 async function verify() {
+    const {chromium} = require("playwright");
     const host = spawn(path.resolve(process.argv[2]), [], {stdio: ["ignore", "pipe", "pipe"]});
     const exited = once(host, "exit");
     let trace = "";
@@ -176,7 +176,10 @@ async function verifyProtocolClose() {
     }
 }
 
-verify().then(verifyProtocolClose).catch((error) => {
+const checks = process.argv[3] === "--host-only"
+    ? verifyProtocolClose()
+    : verify().then(verifyProtocolClose);
+checks.catch((error) => {
     console.error(error);
     process.exitCode = 1;
 });

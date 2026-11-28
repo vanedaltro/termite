@@ -1,6 +1,6 @@
 # Milestone 6 first-pass evidence audit
 
-Baseline: Termite `84e2653`, Textual 8.2.8 and Ratatui 0.30.2. The table follows the [pinned inventory](feature-inventory.md) in order. Evidence refers to suites and fixtures available at the baseline. The last column identifies the remaining implementation or verification needed before publishing the support matrix.
+Baseline: Termite `84e2653`, Textual 8.2.8 and Ratatui 0.30.2. The table follows the [pinned inventory](feature-inventory.md) in order and includes evidence from later candidates. The last column identifies the remaining implementation or verification for release. The [support matrix](../../../docs/support-matrix.md) records candidate profiles and links all inventory requirements to their cases.
 
 The [widget and style evidence index](catalog-evidence.md) links named cases to specific fixture steps and calls out the assertions still needed.
 
@@ -84,6 +84,11 @@ The [transport ABI probe](../../../tests/verify_transport.py) covers capability 
 | Browser host protocol | The HTTP origin and incompatible-version teardown checks passed locally when run independently of Chromium |
 | Chromium client | The local launch exited before opening a page with a macOS Mach port registration failure. The verified Chromium client result remains the linked Ubuntu baseline CI run |
 
+At `918fe93`, the optional fullscreen adapters passed again under Rust
+1.88, including suspension. The embedded target built and all three host
+equivalence tests passed under Rust 1.99.1. The browser host-only verifier
+passed. Chromium again exited locally during Mach port registration.
+
 On the joined-keyline build, the Termina, Termion and Termwiz fullscreen PTY checks passed again on macOS arm64 with Rust 1.88. The embedded consumer also built again for `thumbv7em-none-eabihf` using the local stable toolchain.
 
 ### Termite-owned terminal output
@@ -99,6 +104,12 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
 ## Isolated consumer installation
+
+At `918fe93`, all six independently installed consumers passed 2,389
+expected replies across 63 shared replays on macOS 26.7 arm64 with Rust
+1.88. The full suite also passed the counter, dashboard, live PTYs and
+all five legacy clients against ABI 1.29. See the [support matrix](../../../docs/support-matrix.md)
+for the tested profiles and case links.
 
 The full consumer suite passed from the source archive of `25e013d` on
 macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. All six
