@@ -151,6 +151,18 @@ enum Request {
         result: Option<String>,
     },
     ScreenStack,
+    AddScreenMode {
+        name: String,
+        root: SceneNode,
+    },
+    SwitchScreenMode {
+        name: String,
+    },
+    RemoveScreenMode {
+        name: String,
+    },
+    ActiveScreenMode,
+    ScreenModes,
     PollNavigation,
     ShowOverlay {
         id: u64,
@@ -1234,6 +1246,20 @@ impl Request {
                 json!(null)
             }
             Self::ScreenStack => json!(session.screen_stack()?),
+            Self::AddScreenMode { name, root } => {
+                session.add_screen_mode(name, root.build()?)?;
+                Value::Null
+            }
+            Self::SwitchScreenMode { name } => {
+                session.switch_screen_mode(&name)?;
+                Value::Null
+            }
+            Self::RemoveScreenMode { name } => {
+                session.remove_screen_mode(&name)?;
+                Value::Null
+            }
+            Self::ActiveScreenMode => json!(session.active_screen_mode()?),
+            Self::ScreenModes => json!(session.screen_modes()?),
             Self::PollNavigation => json!(session.poll_navigation()?),
             Self::ShowOverlay {
                 id,

@@ -30,10 +30,19 @@ pub enum ScreenKind {
 }
 
 pub(crate) struct Navigation {
+    mode: String,
+    inactive_modes: HashMap<String, ScreenMode>,
     active: String,
     kind: ScreenKind,
     stack: Vec<SuspendedScreen>,
     ready: VecDeque<NavigationEvent>,
+}
+
+const DEFAULT_MODE: &str = "default";
+
+struct ScreenMode {
+    active: SuspendedScreen,
+    stack: Vec<SuspendedScreen>,
 }
 
 struct SuspendedScreen {
@@ -54,6 +63,8 @@ struct ScreenView {
 impl Default for Navigation {
     fn default() -> Self {
         Self {
+            mode: DEFAULT_MODE.into(),
+            inactive_modes: HashMap::new(),
             active: "root".into(),
             kind: ScreenKind::Screen,
             stack: Vec::new(),
@@ -76,6 +87,111 @@ impl Navigation {
 }
 
 impl Session {
+    /// Name of the active navigation mode. Sessions start in `default`.
+    pub fn active_screen_mode(&self) -> Result<&str, Error> {
+        self.ensure_open()?;
+        Ok(&self.navigation.mode)
+    }
+
+    /// List registered modes by name.
+    pub fn screen_modes(&self) -> Result<Vec<&str>, Error> {
+        self.ensure_open()?;
+        let mut modes: Vec<_> = self
+            .navigation
+            .inactive_modes
+            .keys()
+            .map(String::as_str)
+            .collect();
+        modes.push(&self.navigation.mode);
+        modes.sort_unstable();
+        Ok(modes)
+    }
+
+    /// Register an independent mode whose root screen has the same name.
+    pub fn add_screen_mode(&mut self, name: impl Into<String>, root: Node) -> Result<(), Error> {
+        self.ensure_open()?;
+        let name = name.into();
+        if name.trim().is_empty()
+            || name == self.navigation.mode
+            || self.navigation.inactive_modes.contains_key(&name)
+        {
+            return Err(Error::InvalidScreen);
+        }
+        let (view, result) = self.edit_inactive_view(None, root);
+        result?;
+        self.navigation.inactive_modes.insert(
+            name.clone(),
+            ScreenMode {
+                active: SuspendedScreen {
+                    name,
+                    kind: ScreenKind::Screen,
+                    view,
+                },
+                stack: Vec::new(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Suspend the current stack and restore the requested mode and its remembered focus.
+    pub fn switch_screen_mode(&mut self, name: &str) -> Result<(), Error> {
+        self.ensure_open()?;
+        if name == self.navigation.mode {
+            return Ok(());
+        }
+        let next = self
+            .navigation
+            .inactive_modes
+            .remove(name)
+            .ok_or(Error::InvalidScreen)?;
+        let mut view = self.take_screen_view();
+        view.routing.release_pointer();
+        self.palette.cancel();
+        let previous_mode = std::mem::replace(&mut self.navigation.mode, name.into());
+        let previous_screen = std::mem::replace(&mut self.navigation.active, next.active.name);
+        let previous_kind = std::mem::replace(&mut self.navigation.kind, next.active.kind);
+        let previous_stack = std::mem::replace(&mut self.navigation.stack, next.stack);
+        self.navigation.inactive_modes.insert(
+            previous_mode,
+            ScreenMode {
+                active: SuspendedScreen {
+                    name: previous_screen.clone(),
+                    kind: previous_kind,
+                    view,
+                },
+                stack: previous_stack,
+            },
+        );
+        self.restore_screen_view(next.active.view);
+        self.navigation.ready.push_back(NavigationEvent::Suspended {
+            screen: previous_screen,
+        });
+        self.navigation.ready.push_back(NavigationEvent::Resumed {
+            screen: self.navigation.active.clone(),
+        });
+        Ok(())
+    }
+
+    /// Remove an inactive custom mode and release the owners in its saved stack.
+    pub fn remove_screen_mode(&mut self, name: &str) -> Result<(), Error> {
+        self.ensure_open()?;
+        if name == DEFAULT_MODE {
+            return Err(Error::InvalidScreen);
+        }
+        let mode = self
+            .navigation
+            .inactive_modes
+            .remove(name)
+            .ok_or(Error::InvalidScreen)?;
+        for screen in mode.stack.iter().chain(std::iter::once(&mode.active)) {
+            for component in screen.view.components.list() {
+                self.scheduler.unmount(component.id);
+                self.shortcuts.unmount(component.id);
+            }
+        }
+        Ok(())
+    }
+
     pub fn name_screen(&mut self, name: impl Into<String>) -> Result<(), Error> {
         self.ensure_open()?;
         let name = name.into();
@@ -160,16 +276,28 @@ impl Session {
             return Err(Error::InvalidScreen);
         };
         let mut previous = self.navigation.stack.remove(index);
+        let (view, result) = self.edit_inactive_view(Some(previous.view), view);
+        previous.view = view;
+        self.navigation.stack.insert(index, previous);
+        result
+    }
+
+    fn edit_inactive_view(
+        &mut self,
+        previous: Option<ScreenView>,
+        root: Node,
+    ) -> (ScreenView, Result<(), Error>) {
         // Updating a suspended view temporarily borrows the active tree machinery.
         let active_notifications = std::mem::take(&mut self.focus_notifications);
         let active = self.take_screen_view();
-        self.restore_screen_view(previous.view);
-        let result = self.submit(view);
-        previous.view = self.take_screen_view();
+        if let Some(view) = previous {
+            self.restore_screen_view(view);
+        }
+        let result = self.submit(root);
+        let updated = self.take_screen_view();
         self.restore_screen_view(active);
         self.focus_notifications = active_notifications;
-        self.navigation.stack.insert(index, previous);
-        result
+        (updated, result)
     }
 
     /// Close the active screen. Only a modal accepts a result.

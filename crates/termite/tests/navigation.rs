@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use termite::{
-    CommandEntry, Event, FocusEvent, Input, InteractionInput, KeyPhase, KeySymbol, Modifiers,
-    NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind, Session, Size,
-    Style, Theme,
+    CommandEntry, Error, Event, FocusEvent, Input, InteractionInput, KeyPhase, KeySymbol,
+    Modifiers, NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind, Session,
+    Size, Style, Theme,
 };
 
 fn setup() -> Session {
@@ -223,6 +223,42 @@ fn named_screen_return_uses_fallback_when_saved_focus_is_removed() {
         result: None
     }));
     assert_eq!(session.focused_key(), Some(3));
+}
+
+#[test]
+fn removing_a_parked_mode_releases_its_owners_without_changing_active_focus() {
+    let mut session = setup();
+    session.poll_focus_events().unwrap().unwrap();
+    let active = session.component(2).unwrap().id;
+    let invalid_root = Node::row(1, vec![Node::label(1, "duplicate key")]);
+    assert!(session.add_screen_mode("jobs", invalid_root).is_err());
+    session
+        .add_screen_mode("jobs", Node::button(2, "Run", 3))
+        .unwrap();
+    assert!(session.poll_focus_events().unwrap().is_none());
+    assert_eq!(session.component(2).unwrap().id, active);
+
+    session.switch_screen_mode("jobs").unwrap();
+    assert_ne!(session.component(2).unwrap().id, active);
+    assert!(matches!(
+        session.remove_screen_mode("jobs"),
+        Err(Error::InvalidScreen)
+    ));
+    session
+        .schedule_timer(2, Duration::from_millis(10), None, 14)
+        .unwrap();
+    session.switch_screen_mode("default").unwrap();
+    session.remove_screen_mode("jobs").unwrap();
+
+    assert_eq!(session.screen_modes().unwrap(), ["default"]);
+    assert_eq!(session.active_screen().unwrap(), "workspace");
+    assert_eq!(session.focused_key(), Some(2));
+    session.advance_clock(Duration::from_millis(10)).unwrap();
+    assert!(session.poll_runtime().unwrap().is_none());
+    assert!(matches!(
+        session.switch_screen_mode("jobs"),
+        Err(Error::InvalidScreen)
+    ));
 }
 
 fn entry(id: &str, label: &str, description: &str, available: bool, action: u64) -> CommandEntry {

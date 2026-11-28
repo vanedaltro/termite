@@ -183,5 +183,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_POINTER_BOUNDARIES");
     lua_pushinteger(lua, TERMITE_CAP_FOCUS_EVENTS);
     lua_setfield(lua, -2, "CAP_FOCUS_EVENTS");
+    lua_pushinteger(lua, TERMITE_CAP_SCREEN_MODES);
+    lua_setfield(lua, -2, "CAP_SCREEN_MODES");
     return 1;
 }

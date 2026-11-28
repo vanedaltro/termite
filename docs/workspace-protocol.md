@@ -47,6 +47,11 @@ A shortcut binding has `shortcut` containing `key` and optional `modifiers`, plu
 | `replace_screen` | `name`, `root` | `null`. Can replace a suspended view |
 | `pop_screen` | Optional modal `result` | `null` |
 | `screen_stack` | None | Screen names from base to active |
+| `add_screen_mode` | `name`, `root` | `null`. Register an independent stack with a root screen named after the mode |
+| `switch_screen_mode` | `name` | `null`. Restore that mode's stack and remembered focus |
+| `remove_screen_mode` | `name` | `null`. Remove an inactive custom mode and unmount its saved stack |
+| `active_screen_mode` | None | Active mode name |
+| `screen_modes` | None | Registered mode names in sorted order |
 | `poll_navigation` | None | One `suspended`, `resumed`, or `modal_result` event, or `null` |
 | `show_overlay` | `id`, `overlay`, `bounds`, `text`, `style`, optional `owner` | `null` |
 | `dismiss_overlay` | Overlay `id` | `removed` |
@@ -59,6 +64,8 @@ A shortcut binding has `shortcut` containing `key` and optional `modifiers`, plu
 | `cancel_command_query` | None | `cancelled` |
 
 The `screen` value is `"screen"` or `{"modal":{"bounds":{"x":4,"y":1,"width":20,"height":4}}}`. A modal draws over the suspended frame while pointer targeting and focus traversal use the active view. Dismissing it restores the suspended view's last valid focus, with the first eligible control as fallback. Escape dismisses an unbound modal. Overlays use the same rectangle fields and a kind of `popover`, `tooltip`, or `notification`. Tooltips and notifications are input-transparent. A popover can route pointer input to its mounted owner.
+
+ABI 1.7 advertises `TERMITE_CAP_SCREEN_MODES`. Every session starts in the `default` mode. Each mode holds its own screen names, stack, and focus. A switch can suspend a modal and restores it on return. The switch emits the existing screen suspend and resume events, releases pointer capture, and cancels the active command query. Adding an inactive mode leaves the visible screen and focus in place. Removing one releases its owners, shortcuts, and timers. Existing screen commands address the active mode.
 
 Each command entry has `id`, `label`, `description`, `available`, and `action`. Providers may finish asynchronously and publish results on the session owner. Search matches all the case-insensitive query terms across the label and description. Provider registration order and entry order determine display order. Successful invocation consumes the query. Screen transitions also clear the active query.
 
