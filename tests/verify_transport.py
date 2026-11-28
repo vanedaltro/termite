@@ -82,6 +82,19 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         request({"op": "transport_capabilities"}, f'"backend":"{backend}"'.encode())
         width, height = dimensions
         request({"op": "inspect", "selector": "#body"}, f'"bounds":[0,0,{width},{height}]'.encode())
+        if kind == "fullscreen":
+            request({"op": "submit", "root": {"kind": "column", "key": 2, "children": [
+                {"kind": "header", "key": 1},
+                {"kind": "log", "key": 3, "rows": 2, "limit": 8, "follow_tail": True},
+            ]}}, b'"lifecycle"')
+            request({"op": "route_output", "stream": "stderr", "key": 3}, b"null")
+            request({"op": "write_output", "stream": "stderr", "text": "Worker\x1b[7m"},
+                    b'{"accepted":true}')
+            assert b"Worker" not in output
+            request({"op": "draw"}, b'"snapshot"')
+            assert b"Worker" in output
+            assert b"\x1b[7m" not in output
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"R"')
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

@@ -211,5 +211,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_SESSION_SUBTITLE");
     lua_pushinteger(lua, TERMITE_CAP_TERMINAL_SUSPENSION);
     lua_setfield(lua, -2, "CAP_TERMINAL_SUSPENSION");
+    lua_pushinteger(lua, TERMITE_CAP_OUTPUT_ROUTING);
+    lua_setfield(lua, -2, "CAP_OUTPUT_ROUTING");
     return 1;
 }

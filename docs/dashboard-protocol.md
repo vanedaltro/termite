@@ -334,6 +334,23 @@ current cursor position. Rust applications can wrap a host callback with
 `Session::with_suspended_terminal`, which attempts restoration even if the
 callback panics.
 
+ABI 1.21 advertises `TERMITE_CAP_OUTPUT_ROUTING`. Send `route_output`
+with a `stream` of `stdout` or `stderr` and the `key` of a mounted log.
+Use a null key to disconnect the route. Send `write_output` with the
+stream and a UTF-8 `text` record from the session owner thread. The reply
+reports `accepted: false` when the stream has no route. Hosts can capture
+worker and subprocess output and forward it through these operations.
+Rust workers can clone a `Session::output_sender` and call `send` directly
+from a background thread.
+
+The next draw appends queued records in submission order to active logs.
+A saved screen receives its queued output when it becomes active and draws
+again. Rerouting a stream or unmounting its log discards its pending records
+and invalidates the affected senders. CRLF becomes a newline, and the log
+renders embedded terminal controls as inert text. The session accepts up
+to 128 pending records of 16 KiB each.
+When the queue is full, drain it by drawing the destination and retry.
+
 An `animated` node takes a numerical `transition` ID, a `child`, and a
 `property` of `position`, `x`, `y`, `width`, `height`, `foreground`,
 or `background`. `position` takes a position sample. The other geometry

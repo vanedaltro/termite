@@ -187,6 +187,7 @@ impl Session {
         for screen in mode.stack.iter().chain(std::iter::once(&mode.active)) {
             for component in screen.view.components.list() {
                 self.scheduler.unmount(component.id);
+                self.output.unmount(component.id);
                 self.messages.unmount(component.id);
                 self.reactive.unmount(component.id);
                 self.shortcuts.unmount(component.id);
@@ -314,6 +315,7 @@ impl Session {
         self.palette.cancel();
         for component in self.components.list() {
             self.scheduler.unmount(component.id);
+            self.output.unmount(component.id);
             self.messages.unmount(component.id);
             self.reactive.unmount(component.id);
             self.shortcuts.unmount(component.id);

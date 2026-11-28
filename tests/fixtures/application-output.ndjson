@@ -1,0 +1,16 @@
+{"request":{"op":"stylesheet","css":"#header { height: 1; } #log { height: 3; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"header","key":2,"id":"header"},{"kind":"log","key":3,"id":"log","limit":4,"rows":3,"follow_tail":true}]}},"expect":{}}
+{"request":{"op":"write_output","stream":"stderr","text":"Ignored"},"expect":{"accepted":false}}
+{"request":{"op":"route_output","stream":"stdout","key":3},"expect":null}
+{"request":{"op":"route_output","stream":"stderr","key":3},"expect":null}
+{"request":{"op":"write_output","stream":"stdout","text":"Start"},"expect":{"accepted":true}}
+{"request":{"op":"write_output","stream":"stderr","text":"Color\u001b[7m"},"expect":{"accepted":true}}
+{"request":{"op":"write_output","stream":"stdout","text":"Done"},"expect":{"accepted":true}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Termite"],[0,1,"Start"],[0,2,"Color�[7m"],[0,3,"Done"]]}
+{"request":{"op":"route_output","stream":"stderr","key":null},"expect":null}
+{"request":{"op":"write_output","stream":"stderr","text":"Ignored"},"expect":{"accepted":false}}
+{"request":{"op":"write_output","stream":"stdout","text":"Discard"},"expect":{"accepted":true}}
+{"request":{"op":"submit","root":{"kind":"header","key":2,"id":"header"}},"expect":{}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"header","key":2,"id":"header"},{"kind":"log","key":3,"id":"log","limit":4,"rows":3,"follow_tail":true}]}},"expect":{}}
+{"request":{"op":"write_output","stream":"stdout","text":"Ignored"},"expect":{"accepted":false}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Termite"],[0,1," "]]}

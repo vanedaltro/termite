@@ -334,6 +334,14 @@ enum Request {
         key: Key,
         spans: Vec<SceneTextSpan>,
     },
+    RouteOutput {
+        stream: crate::OutputStream,
+        key: Option<Key>,
+    },
+    WriteOutput {
+        stream: crate::OutputStream,
+        text: String,
+    },
     ScrollLog {
         key: Key,
         x: u16,
@@ -1696,6 +1704,11 @@ impl Request {
                 session.append_log(key, spans)?;
                 Value::Null
             }
+            Self::RouteOutput { stream, key } => {
+                session.route_output(stream, key)?;
+                Value::Null
+            }
+            Self::WriteOutput { stream, text } => json!({"accepted":session.write_output(stream, &text)?}),
             Self::ScrollLog { key, x, y } => {
                 session.scroll_log(key, x, y)?;
                 Value::Null

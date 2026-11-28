@@ -101,13 +101,13 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_POINTER_BOUNDARIES, CAP_REACTIVE_STATE, CAP_SCREEN_MODES,
         CAP_SCROLLBARS, CAP_SCROLLBAR_INTERACTION, CAP_SCROLLBAR_STYLESHEET, CAP_SCROLL_REGIONS,
         CAP_THEME_PALETTES, CAP_BORDER_CAPTIONS, CAP_POINTER_SHAPES, CAP_FORCE_SCROLL,
-        CAP_SESSION_SUBTITLE, CAP_TERMINAL_SUSPENSION, _load,
+        CAP_SESSION_SUBTITLE, CAP_TERMINAL_SUSPENSION, CAP_OUTPUT_ROUTING, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 20
+    assert api.termite_abi_version() & 0xFFFF >= 21
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -125,6 +125,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_FORCE_SCROLL
     assert capabilities & CAP_SESSION_SUBTITLE
     assert capabilities & CAP_TERMINAL_SUSPENSION
+    assert capabilities & CAP_OUTPUT_ROUTING
 
 
 def verify_terminal(stage, enhanced):
@@ -256,6 +257,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-chrome-alignment")
     verify_replay(stage, sys.argv[2], "stylesheet-chrome-sizing")
     verify_replay(stage, sys.argv[2], "session-subtitle")
+    verify_replay(stage, sys.argv[2], "application-output")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

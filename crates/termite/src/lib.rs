@@ -19,6 +19,7 @@ mod markdown;
 mod message;
 mod motion;
 mod navigation;
+mod output;
 mod overlay;
 mod palette;
 mod panel;
@@ -70,6 +71,7 @@ pub use motion::{
 };
 use navigation::Navigation;
 pub use navigation::{NavigationEvent, ScreenKind};
+pub use output::{OutputSender, OutputStream};
 use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
@@ -228,6 +230,7 @@ pub struct Session {
     dirty: Invalidation,
     components: Components,
     scheduler: Scheduler,
+    output: output::Output,
     title: String,
     subtitle: String,
     timeline: Timeline,
@@ -303,6 +306,7 @@ impl Session {
             themes: theme::built_in_themes(),
             styles: Styles::default(),
             scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
+            output: output::Output::default(),
             title: "Termite".into(),
             subtitle: String::new(),
             timeline: Timeline::default(),
@@ -358,6 +362,7 @@ impl Session {
         for change in &changes {
             if let Lifecycle::Unmounted(component) = change {
                 self.scheduler.unmount(component.id);
+                self.output.unmount(component.id);
                 self.messages.unmount(component.id);
                 self.reactive.unmount(component.id);
                 self.routing.unmount(component.id);
@@ -775,6 +780,7 @@ impl Session {
 
     pub fn draw(&mut self) -> Result<Frame, Error> {
         self.ensure_open()?;
+        self.deliver_output()?;
         self.refresh_stylesheet();
         if let Mode::Live(terminal) = &mut self.mode {
             let size = match terminal.refresh_panel() {
@@ -818,6 +824,7 @@ impl Session {
         self.frame = None;
         self.components.clear();
         self.scheduler.close();
+        self.output.close();
         self.timeline = Timeline::default();
         self.focus = None;
         self.messages = message::Messages::default();

@@ -53,7 +53,9 @@ Applications SHALL configure title and subtitle, start and stop a session, manag
 - AND resume reapplies requested modes and redraws the retained view at the current size
 - AND closing while suspended releases ownership
 
-#### Scenario: Application helpers conformance
-- GIVEN an application emits a log message while the alternate screen is active
-- WHEN the host resumes the next frame
-- THEN the message is routed to the configured output and the active screen remains intact
+#### Scenario: Display captured output in a mounted log
+- GIVEN an application has routed captured stdout or stderr to a mounted log
+- WHEN a worker or host submits a record while the alternate screen is active
+- THEN the next frame appends the record as text to the configured log and retains the surrounding interface
+- AND embedded terminal controls cannot change terminal modes or styles
+- AND unmounting disconnects the route and prevents queued records from reaching a reused key
