@@ -231,5 +231,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_TABLE_SORT_AND_WIDTHS");
     lua_pushinteger(lua, TERMITE_CAP_FIELD_VALIDATORS);
     lua_setfield(lua, -2, "CAP_FIELD_VALIDATORS");
+    lua_pushinteger(lua, TERMITE_CAP_INPUT_TEMPLATES);
+    lua_setfield(lua, -2, "CAP_INPUT_TEMPLATES");
     return 1;
 }

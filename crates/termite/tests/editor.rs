@@ -1,6 +1,6 @@
 use termite::{
-    Color, EditEvent, EditMode, Editor, FieldValidator, InteractionInput, KeyPhase, KeySymbol,
-    Modifiers, NumberBound, TextStyle, Validation,
+    Color, EditEvent, EditMode, Editor, FieldValidator, InputTemplate, InteractionInput, KeyPhase,
+    KeySymbol, Modifiers, NumberBound, TextStyle, Validation,
 };
 
 fn press(key: KeySymbol, modifiers: Modifiers) -> InteractionInput {
@@ -139,6 +139,30 @@ fn invalid_validator_configuration_leaves_the_previous_rules_in_place() {
             .set_validators(vec![FieldValidator::Required], false)
             .is_err()
     );
+}
+
+#[test]
+fn template_supports_literal_escapes_and_preserves_value_after_rejected_edits() {
+    assert!(InputTemplate::parse(r"\A-").is_err());
+    assert!(InputTemplate::parse("99;界").is_err());
+    let mut field = Editor::new(EditMode::Field, "a5f1+z");
+    let template = InputTemplate::parse(r"\A:>ADHB#<A;_").unwrap();
+    field.set_template(template).unwrap();
+    assert_eq!(field.value(), "A:A5F1+z");
+    assert!(field.validation_failures().next().is_none());
+    let value = field.value().to_owned();
+    assert_eq!(
+        field.insert("x"),
+        EditEvent::ValidationError("input exceeds the template")
+    );
+    assert_eq!(field.value(), value);
+    assert!(
+        field
+            .set_template(InputTemplate::parse("99").unwrap())
+            .is_err()
+    );
+    assert_eq!(field.value(), value);
+    assert_eq!(field.undo(), EditEvent::Ignored);
 }
 
 #[test]

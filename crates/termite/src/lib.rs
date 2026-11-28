@@ -14,6 +14,7 @@ mod drawing;
 mod editor;
 mod field_validation;
 mod input;
+mod input_template;
 mod layout;
 mod log_view;
 mod markdown;
@@ -63,6 +64,7 @@ pub use input::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerBoundary, PointerButton,
     PointerKind, RoutedInput,
 };
+pub use input_template::InputTemplate;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
 pub use log_view::{LogView, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};

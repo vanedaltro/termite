@@ -87,6 +87,7 @@ pub struct Editor {
     pub validation: Validation,
     validators: Vec<crate::FieldValidator>,
     allow_empty: bool,
+    template: Option<crate::InputTemplate>,
     pub placeholder: String,
     pub mask: Option<char>,
     pub indent: String,
@@ -114,6 +115,7 @@ impl Editor {
             validation: Validation::None,
             validators: Vec::new(),
             allow_empty: false,
+            template: None,
             placeholder: String::new(),
             mask: None,
             indent: "    ".into(),
@@ -130,6 +132,9 @@ impl Editor {
     }
 
     pub(crate) fn retain_state(&mut self, previous: &Self) {
+        if self.template != previous.template {
+            return;
+        }
         self.state = previous.state.clone();
         self.undo = previous.undo.clone();
         self.redo = previous.redo.clone();
@@ -146,6 +151,38 @@ impl Editor {
     }
     pub fn selection(&self) -> Range<usize> {
         self.state.anchor.min(self.state.cursor)..self.state.anchor.max(self.state.cursor)
+    }
+
+    /// Install a compiled field mask and format the current value with it.
+    pub fn set_template(&mut self, template: crate::InputTemplate) -> Result<(), &'static str> {
+        if self.mode != EditMode::Field || self.mask.is_some() {
+            return Err("templates require a field without password masking");
+        }
+        if self.template.as_ref() == Some(&template) {
+            return Ok(());
+        }
+        let (text, cursor) = template.edit("", 0..0, self.value())?;
+        if text.len() > DOCUMENT_LIMIT {
+            return Err("formatted input exceeds the field limit");
+        }
+        self.state = Snapshot {
+            text,
+            cursor,
+            anchor: cursor,
+        };
+        self.template = Some(template);
+        self.undo.clear();
+        self.redo.clear();
+        Ok(())
+    }
+
+    fn template_caret(&self, template: &crate::InputTemplate, display: &str) -> usize {
+        let index = self.value()[..self.cursor()].graphemes(true).count();
+        let editable = template.next_editable(index);
+        display
+            .grapheme_indices(true)
+            .nth(editable)
+            .map_or(display.len(), |(offset, _)| offset)
     }
 
     /// Configure ordered field validators and whether empty input bypasses them.
@@ -168,7 +205,16 @@ impl Editor {
     /// Return every validation failure in evaluation order.
     pub fn validation_failures(&self) -> impl Iterator<Item = crate::ValidationFailure> + '_ {
         let bypass = self.allow_empty && self.value().is_empty();
-        self.validation
+        let template = self
+            .template
+            .as_ref()
+            .is_some_and(|template| !bypass && !template.complete(self.value()))
+            .then_some(crate::ValidationFailure {
+                code: "template_incomplete",
+                message: "complete all required template slots",
+            });
+        let configured = self
+            .validation
             .rule()
             .into_iter()
             .chain(self.validators.iter().copied())
@@ -178,7 +224,8 @@ impl Editor {
                 } else {
                     rule.check(self.value()).err()
                 }
-            })
+            });
+        template.into_iter().chain(configured)
     }
 
     pub fn set_suggestions(&mut self, suggestions: Vec<String>) {
@@ -212,6 +259,28 @@ impl Editor {
             return EditEvent::ReadOnly;
         }
         let pending = normalize(self.mode, value);
+        if let Some(template) = &self.template {
+            let (text, position) = match template.edit(self.value(), range, &pending) {
+                Ok(result) => result,
+                Err(message) => return EditEvent::ValidationError(message),
+            };
+            if text.len() > DOCUMENT_LIMIT {
+                return EditEvent::LimitExceeded;
+            }
+            if text == self.state.text {
+                return if position == self.cursor() && self.selection().is_empty() {
+                    EditEvent::Ignored
+                } else {
+                    self.move_to(position, false);
+                    EditEvent::Selection
+                };
+            }
+            self.push_undo(self.state.clone());
+            self.redo.clear();
+            self.state.text = text;
+            self.move_to(position, false);
+            return EditEvent::Changed;
+        }
         if self.state.text.len() - range.len() + pending.len() > DOCUMENT_LIMIT {
             return EditEvent::LimitExceeded;
         }
@@ -286,14 +355,14 @@ impl Editor {
             KeySymbol::Backspace => {
                 let mut range = self.selection();
                 if range.is_empty() {
-                    range.start = previous_boundary(self.value(), cursor);
+                    range = self.delete_range(true);
                 }
                 self.replace(range, "")
             }
             KeySymbol::Delete => {
                 let mut range = self.selection();
                 if range.is_empty() {
-                    range.end = next_boundary(self.value(), cursor);
+                    range = self.delete_range(false);
                 }
                 self.replace(range, "")
             }
@@ -320,6 +389,30 @@ impl Editor {
             | KeySymbol::Down => self.move_cursor(key, modifiers.shift),
             _ => EditEvent::Ignored,
         }
+    }
+
+    fn delete_range(&self, backward: bool) -> Range<usize> {
+        let cursor = self.cursor();
+        let Some(template) = &self.template else {
+            return if backward {
+                previous_boundary(self.value(), cursor)..cursor
+            } else {
+                cursor..next_boundary(self.value(), cursor)
+            };
+        };
+        let mut slots = self
+            .value()
+            .grapheme_indices(true)
+            .enumerate()
+            .filter(|(index, _)| template.editable(*index));
+        let target = if backward {
+            slots.take_while(|(_, (offset, _))| *offset < cursor).last()
+        } else {
+            slots.find(|(_, (offset, _))| *offset >= cursor)
+        };
+        target.map_or(cursor..cursor, |(_, (offset, text))| {
+            offset..offset + text.len()
+        })
     }
 
     fn shortcut(&mut self, key: &KeySymbol, shift: bool) -> EditEvent {
@@ -358,8 +451,16 @@ impl Editor {
         let position = match key {
             KeySymbol::Left if !extend && !selection.is_empty() => selection.start,
             KeySymbol::Right if !extend && !selection.is_empty() => selection.end,
-            KeySymbol::Left => previous_boundary(text, cursor),
-            KeySymbol::Right => next_boundary(text, cursor),
+            KeySymbol::Left => self.delete_range(true).start,
+            KeySymbol::Right => {
+                let next = self.delete_range(false).end;
+                self.template.as_ref().map_or(next, |template| {
+                    let index = text[..next].graphemes(true).count();
+                    text.grapheme_indices(true)
+                        .nth(template.next_editable(index))
+                        .map_or(text.len(), |(offset, _)| offset)
+                })
+            }
             KeySymbol::Home => line_bounds(text, cursor).0,
             KeySymbol::End => line_bounds(text, cursor).1,
             KeySymbol::Up => vertical_cursor(text, cursor, false),
@@ -379,6 +480,14 @@ impl Editor {
     }
 
     pub(crate) fn caret_position(&self) -> (u16, u16) {
+        if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
+            let display = template.display(self.value());
+            let offset = self.template_caret(template, &display);
+            return (
+                u16::try_from(display[..offset].width()).unwrap_or(u16::MAX),
+                0,
+            );
+        }
         let prefix = &self.value()[..self.cursor()];
         let line = prefix.bytes().filter(|&byte| byte == b'\n').count();
         let tail = prefix.rsplit('\n').next().unwrap_or_default();
@@ -396,6 +505,13 @@ impl Editor {
     }
 
     pub(crate) fn scroll_limits(&self, columns: u16, rows: u16) -> (u16, u16) {
+        if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
+            let width = template.display(self.value()).width().saturating_add(1);
+            return (
+                u16::try_from(width.saturating_sub(usize::from(columns))).unwrap_or(u16::MAX),
+                1u16.saturating_sub(rows),
+            );
+        }
         let mut lines = 0usize;
         let mut width = 0usize;
         for line in self.value().split('\n') {
@@ -418,7 +534,7 @@ impl Editor {
     }
 
     pub(crate) fn aligned_width(&self) -> u16 {
-        if self.value().is_empty() {
+        if self.value().is_empty() && self.template.is_none() {
             crate::render::text_columns(&self.placeholder).saturating_add(1)
         } else {
             self.scroll_limits(0, 0).0
@@ -468,6 +584,34 @@ impl Editor {
         layout: Option<&EditorLayout>,
     ) -> RichText {
         let selection = self.selection();
+        if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
+            let display = template.display(self.value());
+            let caret = self.template_caret(template, &display);
+            let mut source = self.value().grapheme_indices(true);
+            let mut spans = Vec::new();
+            for (offset, grapheme) in display.grapheme_indices(true) {
+                let selected = source
+                    .next()
+                    .is_some_and(|(offset, _)| selection.contains(&offset));
+                let span = TextSpan::plain(grapheme);
+                spans.push(if selected || (focused && offset == caret) {
+                    span.styled(selection_style)
+                } else {
+                    span
+                });
+            }
+            if focused && caret == display.len() {
+                spans.push(TextSpan::plain(" ").styled(selection_style));
+            }
+            return RichText {
+                spans,
+                overflow: TextOverflow::Clip,
+                scroll_x,
+                scroll_y,
+                rows: Some(rows),
+                ..RichText::default()
+            };
+        }
         let highlights = self
             .syntax
             .filter(|_| self.mask.is_none())

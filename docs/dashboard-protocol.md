@@ -267,6 +267,23 @@ outcome includes the selected keys in view order.
   `failures` array with `code` and `message`. Enter submits on success
   or emits the first failure's existing `validation_error` event.
   Rust exposes `Editor::set_validators` and `Session::validate_field`.
+- ABI 1.31 advertises `TERMITE_CAP_INPUT_TEMPLATES`. Set a field's
+  `template` option to a pattern such as `>(AA)-99h;_`. Required and
+  optional slots use `A/a` for ASCII letters, `N/n` for alphanumeric
+  characters, `X/x` for printable non-space graphemes, `9/0` for
+  digits, `D/d` for nonzero digits, `H/h` for hexadecimal, and
+  `B/b` for binary. `#` optionally accepts a digit or sign.
+  Use `>`, `<`, and `!` to switch to uppercase, lowercase, and
+  unchanged input. Other characters are separators. A backslash escapes
+  a literal, and an optional semicolon suffix picks a one-cell blank
+  marker. Unfilled trailing slots appear on screen as blanks without
+  being added to the submitted value.
+
+  The field accepts raw or formatted paste. Typing skips separators,
+  and invalid edits leave text and history intact. Enter checks required
+  slots before running the configured validators. Use either a template
+  or the password `mask` option. Rust exposes `InputTemplate::parse` and
+  `Editor::set_template`.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.

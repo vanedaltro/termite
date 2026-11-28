@@ -827,6 +827,7 @@ struct SceneEditorOptions {
     allow_empty: bool,
     placeholder: String,
     mask: Option<char>,
+    template: Option<String>,
     line_numbers: bool,
     soft_wrap: bool,
     syntax: Option<EditorSyntax>,
@@ -842,6 +843,9 @@ impl SceneEditorOptions {
         editor.set_validators(self.validators, self.allow_empty)?;
         editor.placeholder = self.placeholder;
         editor.mask = self.mask;
+        if let Some(template) = self.template {
+            editor.set_template(crate::InputTemplate::parse(&template)?)?;
+        }
         editor.line_numbers = self.line_numbers;
         editor.soft_wrap = self.soft_wrap;
         editor.syntax = self.syntax;
