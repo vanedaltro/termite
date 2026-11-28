@@ -8,6 +8,12 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - WHEN the stylesheet is applied and focus moves to that button
 - THEN the style resolves to the documented winning declaration, with the original theme available as a fallback
 
+#### Scenario: Nested selector lists and atomic reload
+- GIVEN a stylesheet groups containers and uses nested descendant, child, and same-node state selectors
+- WHEN the stylesheet is applied
+- THEN each nested selector uses its matching enclosing scope and the cascade accounts for the full selector's specificity
+- AND a later reload with an invalid nested declaration reports its original UTF-8 byte offset and retains the previous stylesheet
+
 ### Requirement: Theme tokens and switching
 Termite SHALL support built-in light and dark themes, custom palettes and semantic tokens, style serialization and runtime switching. Styles SHALL resolve truecolor, indexed and named colors, terminal defaults and supported text modifiers, including optional underline color.
 

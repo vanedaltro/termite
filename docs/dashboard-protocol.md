@@ -6,6 +6,10 @@ Termite ABI 1.1 adds the `TERMITE_CAP_DASHBOARD_DOCUMENT` capability. Native Rus
 
 A dashboard request is one UTF-8 JSON object. Call `termite_runtime` on the session's owner thread with the request bytes and length. Use `termite_runtime_reply` to query the required output size, then copy the last reply into a caller-owned buffer. Reading a reply again does not repeat the operation. Each request replaces the earlier reply. A failed ABI request returns its status and clears the available reply. A stylesheet parse failure instead returns a `diagnostic` with a byte offset and preserves the current rules.
 
+Stylesheet rules accept comma-separated selector lists and nested blocks. Within `#dialog { … }`, a rule for `.item` targets descendants, `& > .item` targets direct children, and `&:focus` targets the dialog itself when focused. Each selector in a nested list expands under each enclosing selector. When several members of a list match the same node, the cascade uses the most specific match. Enclosing declarations precede nested rules in the cascade. Block comments are supported, and diagnostics use offsets in the original UTF-8 source.
+
+The parser reports a diagnostic if the combined selector expressions exceed 8 MiB after expansion.
+
 Use integers for IDs and action values. Native components and tickets use unsigned 64-bit integers. Encode them without rounding when using intermediate JSON tooling. A request may contain up to 1 MiB of input, and the parser enforces a nesting limit.
 
 | Operation | Request fields besides `op` | Reply |

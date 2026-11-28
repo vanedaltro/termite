@@ -81,3 +81,16 @@ fn descendant_and_child_match_with_nonmatching_intermediate_ancestor() {
         Color::Rgb(17, 34, 51)
     );
 }
+
+#[test]
+fn a_nested_rule_follows_its_enclosing_rule_in_the_cascade() {
+    let mut session = Session::headless(Size::new(5, 1), Theme::default()).unwrap();
+    session.submit(Node::label(1, "help")).unwrap();
+    session
+        .set_stylesheet("label { & { color: #112233; } color: white; }")
+        .unwrap();
+    assert_eq!(
+        session.draw().unwrap().cell(0, 0).unwrap().style.foreground,
+        Color::Rgb(17, 34, 51)
+    );
+}

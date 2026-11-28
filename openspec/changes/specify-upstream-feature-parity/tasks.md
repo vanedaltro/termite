@@ -16,6 +16,7 @@
   - [x] Support thumb dragging and separate hover and active track and thumb styles. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
 - [ ] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md).
   - [x] Apply stylesheet visibility, gutter, thickness, and interaction colors to scrollbars. [Shared scrollbar stylesheet replay](../../../tests/fixtures/scrollbar-styles.ndjson)
+  - [x] Expand nested selectors and selector lists with correct specificity, source order, and atomic reload diagnostics. [Shared stylesheet nesting replay](../../../tests/fixtures/stylesheet-nesting.ndjson)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog

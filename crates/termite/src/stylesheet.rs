@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, error::Error, fmt};
+use std::{borrow::Cow, collections::BTreeMap, error::Error, fmt};
 
 use crate::{Color, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style, view::Kind};
 
@@ -46,8 +46,14 @@ pub(crate) struct Styles {
 }
 
 struct Rule {
-    selector: Selector,
+    selectors: Vec<Selector>,
     declarations: Vec<Declaration>,
+}
+
+struct RuleScope {
+    index: usize,
+    expressions: Vec<String>,
+    body_start: usize,
 }
 
 struct Selector {
@@ -129,47 +135,7 @@ type Winners<'a> = [Option<(Priority, &'a Value)>; Property::COUNT];
 
 impl Styles {
     pub(crate) fn replace(&mut self, text: &str) -> Result<Invalidation, StyleError> {
-        let mut rules = Vec::new();
-        let mut position = 0;
-        while position < text.len() {
-            let remaining = &text[position..];
-            if remaining.trim().is_empty() {
-                break;
-            }
-            let Some(open) = remaining.find('{') else {
-                return Err(StyleError {
-                    offset: position,
-                    message: "expected a rule block",
-                });
-            };
-            let selector = parse_selector(remaining[..open].trim()).ok_or(StyleError {
-                offset: position,
-                message: "invalid selector",
-            })?;
-            let body = position + open + 1;
-            let Some(close) = text[body..].find('}') else {
-                return Err(StyleError {
-                    offset: body,
-                    message: "unclosed rule block",
-                });
-            };
-            let mut offset = body;
-            let mut declarations = Vec::new();
-            for part in text[body..body + close].split(';') {
-                if !part.trim().is_empty() {
-                    declarations.extend(parse_declaration(part).ok_or(StyleError {
-                        offset,
-                        message: "invalid style declaration",
-                    })?);
-                }
-                offset += part.len() + 1;
-            }
-            rules.push(Rule {
-                selector,
-                declarations,
-            });
-            position = body + close + 1;
-        }
+        let rules = parse_rules(text)?;
         let scroll_layout = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -195,20 +161,21 @@ impl Styles {
     fn winners(&self, path: &[&Node], focus: Option<Key>) -> Winners<'_> {
         let mut winners = [None; Property::COUNT];
         for (rule_order, rule) in self.rules.iter().enumerate() {
-            if !rule.selector.matches(path, focus) {
+            let Some(specificity) = rule
+                .selectors
+                .iter()
+                .filter(|selector| selector.matches(path, focus))
+                .map(|selector| selector.specificity)
+                .max()
+            else {
                 continue;
-            }
+            };
             for (order, declaration) in rule.declarations.iter().enumerate() {
                 if matches!(&declaration.value, Value::Token(token) if !self.tokens.contains_key(token))
                 {
                     continue;
                 }
-                let candidate = (
-                    declaration.important,
-                    rule.selector.specificity,
-                    rule_order,
-                    order,
-                );
+                let candidate = (declaration.important, specificity, rule_order, order);
                 let target = &mut winners[declaration.property as usize];
                 if target
                     .as_ref()
@@ -343,6 +310,125 @@ impl Styles {
             _ => default,
         }
     }
+}
+
+fn parse_rules(source: &str) -> Result<Vec<Rule>, StyleError> {
+    let text = strip_comments(source)?;
+    let mut rules = Vec::<Rule>::new();
+    let mut scopes = Vec::<RuleScope>::new();
+    let mut expanded_bytes = 0_usize;
+    let mut start = 0;
+    for (offset, delimiter) in text.match_indices(['{', '}', ';']) {
+        let part = &text[start..offset];
+        let error = |message| StyleError {
+            offset: start,
+            message,
+        };
+        match delimiter {
+            "{" => {
+                let parents = scopes.last().map(|scope| scope.expressions.as_slice());
+                let (expressions, selectors) =
+                    expand_selectors(part, parents, &mut expanded_bytes).map_err(error)?;
+                scopes.push(RuleScope {
+                    index: rules.len(),
+                    expressions,
+                    body_start: offset + 1,
+                });
+                rules.push(Rule {
+                    selectors,
+                    declarations: Vec::new(),
+                });
+            }
+            _ => {
+                let Some(scope) = scopes.last() else {
+                    return Err(error("expected a rule block"));
+                };
+                if !part.trim().is_empty() {
+                    let declarations = parse_declaration(part)
+                        .ok_or_else(|| error("invalid style declaration"))?;
+                    rules[scope.index].declarations.extend(declarations);
+                }
+                if delimiter == "}" {
+                    scopes.pop();
+                }
+            }
+        }
+        start = offset + 1;
+    }
+    if let Some(scope) = scopes.last() {
+        return Err(StyleError {
+            offset: scope.body_start,
+            message: "unclosed rule block",
+        });
+    }
+    if !text[start..].trim().is_empty() {
+        return Err(StyleError {
+            offset: start,
+            message: "expected a rule block",
+        });
+    }
+    Ok(rules)
+}
+
+fn expand_selectors(
+    list: &str,
+    parents: Option<&[String]>,
+    expanded_bytes: &mut usize,
+) -> Result<(Vec<String>, Vec<Selector>), &'static str> {
+    // Nested selector lists multiply. Bound the work before materializing an expansion.
+    const MAX_EXPANDED_BYTES: usize = 8 * 1024 * 1024;
+    let top_level = [String::new()];
+    let parents = parents.unwrap_or(&top_level);
+    let mut expressions = Vec::new();
+    let mut selectors = Vec::new();
+    for selector in list.split(',').map(str::trim) {
+        if selector.is_empty() {
+            return Err("invalid selector");
+        }
+        for parent in parents {
+            let (separator, suffix) = match selector.strip_prefix('&') {
+                Some(suffix)
+                    if !parent.is_empty()
+                        && (suffix.is_empty()
+                            || suffix.starts_with(['.', '#', ':', '>'])
+                            || suffix.starts_with(char::is_whitespace)) =>
+                {
+                    ("", suffix)
+                }
+                Some(_) => return Err("invalid selector"),
+                None => (if parent.is_empty() { "" } else { " " }, selector),
+            };
+            let size = parent
+                .len()
+                .saturating_add(separator.len())
+                .saturating_add(suffix.len());
+            *expanded_bytes = expanded_bytes.saturating_add(size);
+            if *expanded_bytes > MAX_EXPANDED_BYTES {
+                return Err("stylesheet selector expansion exceeds limit");
+            }
+            let expression = format!("{parent}{separator}{suffix}");
+            selectors.push(parse_selector(&expression).ok_or("invalid selector")?);
+            expressions.push(expression);
+        }
+    }
+    Ok((expressions, selectors))
+}
+
+fn strip_comments(source: &str) -> Result<Cow<'_, str>, StyleError> {
+    let mut text = Cow::Borrowed(source);
+    let mut position = 0;
+    while let Some(open) = source[position..].find("/*") {
+        let start = position + open;
+        let close = source[start + 2..].find("*/").ok_or(StyleError {
+            offset: start,
+            message: "unclosed stylesheet comment",
+        })?;
+        position = start + close + 4;
+        // Preserve source offsets, including comments with multibyte UTF-8 text.
+        text.to_mut()
+            .replace_range(start..position, &" ".repeat(position - start));
+    }
+    Ok(text)
 }
 
 impl Compound {
