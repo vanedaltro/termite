@@ -1,0 +1,20 @@
+{"request":{"op":"submit","root":{"kind":"label","key":1,"text":"Ready"}},"expect":{}}
+{"request":{"op":"define_reactive","name":"count","value":1,"rule":{"kind":"integer","min":0}},"expect":null}
+{"request":{"op":"define_reactive","name":"enabled","value":true,"rule":{"kind":"boolean"}},"expect":null}
+{"request":{"op":"derive_reactive","name":"total","expression":{"kind":"sum","terms":[{"name":"count"},{"value":1}]}},"expect":null}
+{"request":{"op":"derive_reactive","name":"label","expression":{"kind":"concat","terms":[{"value":"Total: "},{"name":"total"}]}},"expect":null}
+{"request":{"op":"derive_reactive","name":"color","expression":{"kind":"choose","condition":"enabled","when_true":2,"when_false":1}},"expect":null}
+{"request":{"op":"watch_reactive","owner":1,"name":"total","action":11},"expect":null}
+{"request":{"op":"watch_reactive","owner":1,"name":"label","action":12},"expect":null}
+{"request":{"op":"watch_reactive","owner":1,"name":"color","action":13},"expect":null}
+{"request":{"op":"set_reactive","edits":[{"name":"count","value":2},{"name":"count","value":4},{"name":"enabled","value":false}]},"expect":{"changed":["count","enabled","total","label","color"]}}
+{"request":{"op":"poll_reactive"},"expect":{"owner":{"key":1,"generation":1},"name":"total","previous":2,"value":5,"action":11}}
+{"request":{"op":"poll_reactive"},"expect":{"owner":{"key":1,"generation":1},"name":"label","previous":"Total: 2","value":"Total: 5","action":12}}
+{"request":{"op":"poll_reactive"},"expect":{"owner":{"key":1,"generation":1},"name":"color","previous":2,"value":1,"action":13}}
+{"request":{"op":"poll_reactive"},"expect":null}
+{"request":{"op":"reactive_value","name":"label"},"expect":"Total: 5"}
+{"request":{"op":"reactive_value","name":"color"},"expect":1}
+{"request":{"op":"update","changes":[{"key":1,"property":"text","value":"Total: 5"},{"key":1,"property":"style","value":{"foreground":1}}]},"expect":{"keys":[1],"invalidation":"paint"}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Total: 5"]],"cell_styles":[[7,0,{"foreground":1}]]}
+{"request":{"op":"set_reactive","edits":[{"name":"count","value":4}]},"expect":{"changed":[]}}
+{"request":{"op":"poll_reactive"},"expect":null}

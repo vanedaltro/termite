@@ -187,6 +187,7 @@ impl Session {
             for component in screen.view.components.list() {
                 self.scheduler.unmount(component.id);
                 self.messages.unmount(component.id);
+                self.reactive.unmount(component.id);
                 self.shortcuts.unmount(component.id);
             }
         }
@@ -313,6 +314,7 @@ impl Session {
         for component in self.components.list() {
             self.scheduler.unmount(component.id);
             self.messages.unmount(component.id);
+            self.reactive.unmount(component.id);
             self.shortcuts.unmount(component.id);
         }
 

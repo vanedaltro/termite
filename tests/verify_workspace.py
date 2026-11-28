@@ -94,19 +94,20 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
 
     from termite_tui import (
         CAP_FOCUS_EVENTS, CAP_HELP_PANELS, CAP_MESSAGE_ROUTING,
-        CAP_POINTER_BOUNDARIES, CAP_SCREEN_MODES, _load,
+        CAP_POINTER_BOUNDARIES, CAP_REACTIVE_STATE, CAP_SCREEN_MODES, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 9
+    assert api.termite_abi_version() & 0xFFFF >= 10
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
     assert capabilities & CAP_SCREEN_MODES
     assert capabilities & CAP_HELP_PANELS
     assert capabilities & CAP_MESSAGE_ROUTING
+    assert capabilities & CAP_REACTIVE_STATE
 
 
 def verify_terminal(stage, enhanced):
@@ -193,6 +194,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "screen-modes")
     verify_replay(stage, sys.argv[2], "help-panels")
     verify_replay(stage, sys.argv[2], "messages")
+    verify_replay(stage, sys.argv[2], "reactive-state")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

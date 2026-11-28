@@ -66,3 +66,104 @@ fn reactive_text_reuses_arrangement_and_invalid_batch_is_atomic() {
     assert!(!std::ptr::eq(repainted.geometry(), rearranged.geometry()));
     assert_eq!(rearranged.cell(0, 0).unwrap().symbol, " ");
 }
+
+#[test]
+fn model_batches_validate_derive_and_notify_before_paint() {
+    use serde_json::{Value, json};
+    use termite::{
+        Color, ReactiveEdit, ReactiveError, ReactiveExpression, ReactiveRule, ReactiveTerm, Style,
+    };
+
+    let mut session = Session::headless(Size::new(16, 3), Theme::default()).unwrap();
+    session.submit(Node::label(3, "ready")).unwrap();
+    let original = session.draw().unwrap();
+    session
+        .define_reactive(
+            "count",
+            json!(1),
+            ReactiveRule::Integer {
+                min: Some(0),
+                max: None,
+            },
+        )
+        .unwrap();
+    session
+        .derive_reactive(
+            "total",
+            ReactiveExpression::Sum {
+                terms: vec![
+                    ReactiveTerm::Name("count".into()),
+                    ReactiveTerm::Value(json!(1)),
+                ],
+            },
+        )
+        .unwrap();
+    session
+        .derive_reactive(
+            "label",
+            ReactiveExpression::Concat {
+                terms: vec![
+                    ReactiveTerm::Value(json!("Total: ")),
+                    ReactiveTerm::Name("total".into()),
+                ],
+            },
+        )
+        .unwrap();
+    for (name, action) in [("total", 40), ("label", 41)] {
+        session.watch_reactive(3, name, action).unwrap();
+    }
+
+    let count = |number: i64| ReactiveEdit {
+        name: "count".into(),
+        value: json!(number),
+    };
+    assert!(matches!(
+        session.set_reactive(&[count(3), count(-1)]),
+        Err(Error::InvalidReactive(ReactiveError::Validation(_)))
+    ));
+    assert!(matches!(
+        session.set_reactive(&[count(i64::MAX)]),
+        Err(Error::InvalidReactive(ReactiveError::Expression(_)))
+    ));
+    assert_eq!(session.reactive_value("count").unwrap(), &json!(1));
+    assert!(session.poll_reactive().unwrap().is_none());
+
+    assert_eq!(
+        session.set_reactive(&[count(2), count(3)]).unwrap(),
+        ["count", "total", "label"]
+    );
+    assert_eq!(
+        session.set_reactive(&[count(4)]).unwrap(),
+        ["count", "total", "label"]
+    );
+    let mut actions = Vec::new();
+    let mut last_label = Value::Null;
+    while let Some(change) = session.poll_reactive().unwrap() {
+        actions.push(change.action);
+        if change.name == "label" {
+            last_label = change.value;
+        }
+    }
+    assert_eq!(actions, [40, 41, 40, 41]);
+    assert_eq!(last_label, json!("Total: 5"));
+    session
+        .update(&[
+            text(last_label.as_str().unwrap()),
+            Update {
+                key: 3,
+                property: Property::Style(Some(Style {
+                    foreground: Color::Cyan,
+                    ..Style::default()
+                })),
+            },
+        ])
+        .unwrap();
+    let frame = session.draw().unwrap();
+    assert!(std::ptr::eq(original.geometry(), frame.geometry()));
+    assert_eq!(frame.cell(7, 0).unwrap().symbol, "5");
+    assert_eq!(frame.cell(7, 0).unwrap().style.foreground, Color::Cyan);
+
+    session.set_reactive(&[count(5)]).unwrap();
+    session.submit(Node::button(3, "Replacement", 2)).unwrap();
+    assert!(session.poll_reactive().unwrap().is_none());
+}

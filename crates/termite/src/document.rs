@@ -97,6 +97,28 @@ enum Request {
         ticket: u64,
     },
     PollRuntime,
+    DefineReactive {
+        name: String,
+        value: Value,
+        #[serde(default)]
+        rule: crate::ReactiveRule,
+    },
+    DeriveReactive {
+        name: String,
+        expression: crate::ReactiveExpression,
+    },
+    ReactiveValue {
+        name: String,
+    },
+    SetReactive {
+        edits: Vec<crate::ReactiveEdit>,
+    },
+    WatchReactive {
+        owner: Key,
+        name: String,
+        action: u64,
+    },
+    PollReactive,
     Input {
         input: SceneInput,
     },
@@ -1223,6 +1245,21 @@ impl Request {
             }
             Self::CancelTask { ticket } => json!({ "cancelled": session.cancel_task(ticket)? }),
             Self::PollRuntime => session.poll_runtime()?.map_or(Value::Null, runtime_event),
+            Self::DefineReactive { name, value, rule } => {
+                session.define_reactive(name, value, rule)?;
+                Value::Null
+            }
+            Self::DeriveReactive { name, expression } => {
+                session.derive_reactive(name, expression)?;
+                Value::Null
+            }
+            Self::ReactiveValue { name } => session.reactive_value(&name)?.clone(),
+            Self::SetReactive { edits } => json!({ "changed": session.set_reactive(&edits)? }),
+            Self::WatchReactive { owner, name, action } => {
+                session.watch_reactive(owner, &name, action)?;
+                Value::Null
+            }
+            Self::PollReactive => json!(session.poll_reactive()?),
             Self::Input { input } => {
                 session.inject(input.into())?;
                 json!(null)

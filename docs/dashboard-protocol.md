@@ -33,6 +33,25 @@ The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` 
 
 `draw` returns the ABI 1 frame bytes as a lowercase hexadecimal string. Geometry entries contain `key`, `bounds`, and `clip`. Both rectangles are `[x, y, width, height]`. Only visible entries are listed, in paint order. Each mounted component has `key`, `generation`, `kind`, and its nullable `parent` key.
 
+## Reactive state
+
+ABI 1.10 advertises `TERMITE_CAP_REACTIVE_STATE`. A session can define validated inputs, read-only computed values, and watcher actions owned by mounted components.
+
+| Operation | Fields besides `op` | Reply |
+| --- | --- | --- |
+| `define_reactive` | `name`, `value`, optional `rule` | `null` |
+| `derive_reactive` | `name`, `expression` | `null` |
+| `reactive_value` | `name` | The current value |
+| `set_reactive` | `edits` with `name` and `value` per edit | `changed` names once each, in definition order |
+| `watch_reactive` | Component `owner`, `name`, numeric `action` | `null` |
+| `poll_reactive` | None | Next active watcher event or `null` |
+
+Rules accept any JSON value by default. Use `{"kind":"boolean"}`, `{"kind":"integer","min":0,"max":100}`, or `{"kind":"text","min_length":1,"max_length":12}` to constrain inputs. Bounds are inclusive and optional. Text length counts Unicode scalar values.
+
+Expressions use `copy` with a `value` term, `sum` or `concat` with `terms`, `equals` with `left` and `right` terms, or `choose` with a boolean `condition` name and literal `when_true` and `when_false` results. A term is `{"name":"count"}` or `{"value":1}`. References resolve to earlier definitions. A failed validation or calculation rolls back the full batch.
+
+Watcher events carry the owner key and generation, `action`, `name`, `previous`, and `value`. Repeated edits within one transaction generate at most one notification per changed definition and watcher. Successive transactions preserve their distinct action events. Watchers can apply `update` batches before the next frame to combine paint or layout invalidation. Unmounting an owner clears its registrations and queued notifications.
+
 ## Describe the view
 
 Each node has a unique numeric `key`, a `kind`, and optional `id`, `classes`, and `style`.

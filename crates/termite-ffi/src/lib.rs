@@ -108,6 +108,7 @@ fn map_error(error: Error) -> Status {
         | Error::InvalidFocus(_)
         | Error::InvalidScreen
         | Error::InvalidCommand
+        | Error::InvalidReactive(_)
         | Error::WorkerLimit => INVALID_ARGUMENT,
         Error::InvalidView(_) | Error::InvalidStyle(_) => INVALID_VIEW,
         Error::Closed => CLOSED,
@@ -118,12 +119,12 @@ fn map_error(error: Error) -> Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 9
+    (1 << 16) | 10
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_capabilities() -> u64 {
-    0b1_1111_1111
+    0b11_1111_1111
 }
 
 /// # Safety

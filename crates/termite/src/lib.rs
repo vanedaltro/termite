@@ -72,7 +72,10 @@ pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandQuery};
 pub use panes::{Pane, PaneMode};
-pub use reactive::{Changes, Invalidation, Property, Update};
+pub use reactive::{
+    Changes, Invalidation, Property, ReactiveEdit, ReactiveError, ReactiveExpression,
+    ReactiveNotification, ReactiveRule, ReactiveTerm, Update,
+};
 pub use render::{Frame, Theme};
 pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
@@ -105,6 +108,7 @@ pub enum Error {
     InvalidFocus(Key),
     InvalidScreen,
     InvalidCommand,
+    InvalidReactive(ReactiveError),
     WorkerLimit,
     Closed,
     NotHeadless,
@@ -123,6 +127,7 @@ impl fmt::Display for Error {
                 write!(f, "unsupported operation: {operation}")
             }
             Self::InvalidCommand => f.write_str("invalid command provider, match, or search"),
+            Self::InvalidReactive(error) => error.fmt(f),
             Self::InvalidScreen => f.write_str("invalid screen name, result, or stack operation"),
             Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),
             Self::InvalidMotion => f.write_str("invalid transition value or timing"),
@@ -142,6 +147,7 @@ impl StdError for Error {
         match self {
             Self::InvalidView(error) => Some(error),
             Self::InvalidStyle(error) => Some(error),
+            Self::InvalidReactive(error) => Some(error),
             Self::Io(error) => Some(error),
             _ => None,
         }
@@ -151,6 +157,12 @@ impl StdError for Error {
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Self {
         Self::Io(error)
+    }
+}
+
+impl From<ReactiveError> for Error {
+    fn from(error: ReactiveError) -> Self {
+        Self::InvalidReactive(error)
     }
 }
 
@@ -214,6 +226,7 @@ pub struct Session {
     next_directory_ticket: u64,
     focus: Option<Key>,
     messages: message::Messages,
+    reactive: reactive::ReactiveState,
     focus_notifications: routing::FocusNotifications,
     input: VecDeque<QueuedInput>,
     routing: Routing,
@@ -287,6 +300,7 @@ impl Session {
             next_directory_ticket: 1,
             focus: None,
             messages: message::Messages::default(),
+            reactive: reactive::ReactiveState::default(),
             focus_notifications: routing::FocusNotifications::default(),
             input: VecDeque::new(),
             routing: Routing::default(),
@@ -324,6 +338,7 @@ impl Session {
             if let Lifecycle::Unmounted(component) = change {
                 self.scheduler.unmount(component.id);
                 self.messages.unmount(component.id);
+                self.reactive.unmount(component.id);
                 self.routing.unmount(component.id);
                 self.shortcuts.unmount(component.id);
                 self.overlays.unmount(component.id);
@@ -660,6 +675,7 @@ impl Session {
         self.timeline = Timeline::default();
         self.focus = None;
         self.messages = message::Messages::default();
+        self.reactive = reactive::ReactiveState::default();
         self.focus_notifications = routing::FocusNotifications::default();
         self.buttons.clear();
         if let Mode::Live(mut terminal) = std::mem::replace(&mut self.mode, Mode::Closed) {

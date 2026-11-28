@@ -189,5 +189,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_HELP_PANELS");
     lua_pushinteger(lua, TERMITE_CAP_MESSAGE_ROUTING);
     lua_setfield(lua, -2, "CAP_MESSAGE_ROUTING");
+    lua_pushinteger(lua, TERMITE_CAP_REACTIVE_STATE);
+    lua_setfield(lua, -2, "CAP_REACTIVE_STATE");
     return 1;
 }
