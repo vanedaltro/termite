@@ -65,6 +65,15 @@ On macOS arm64, the C, C++, Python, Go and Lua counter sources, headers and wrap
 
 The [transport ABI probe](../../../tests/verify_transport.py) covers capability discovery, the explicit unsupported status for an unavailable backend and viewport combination, a cleared output handle, and successful use of the original headless constructor after rejection.
 
+### Local profile reruns
+
+| Profile | Result on the Milestone 6 review branch |
+| --- | --- |
+| Termina, Termion and Termwiz | All three passed the macOS arm64 fullscreen PTY checks for frames, input and terminal restoration |
+| Alloc-only Rust | The library consumer built for `thumbv7em-none-eabihf`. All three host rendering tests passed and the target dependency tree contained no hosted I/O packages |
+| Browser host protocol | The HTTP origin and incompatible-version teardown checks passed locally when run independently of Chromium |
+| Chromium client | The local launch exited before opening a page with a macOS Mach port registration failure. The verified Chromium client result remains the linked Ubuntu baseline CI run |
+
 ## Consumer distribution gaps
 
 | API | Verified baseline entry point | Evidence still required |
