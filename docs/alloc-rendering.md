@@ -26,3 +26,11 @@ rustup target add thumbv7em-none-eabihf
 cargo build --locked -p termite-embedded-example --target thumbv7em-none-eabihf
 cargo test --locked -p termite-tui --test alloc_profile
 ```
+
+
+For a custom widget in a hosted view, `Node::custom` invokes a painter and
+mounts the resulting buffer under a component key. The painter can use
+captured state, and applications can resubmit the same key when it changes.
+Use `Node::cell_buffer` to mount a buffer rendered elsewhere. Foreign bindings
+can produce equivalent styled cells with ordered `drawing` commands and set
+the same logical cursor through the document interface.

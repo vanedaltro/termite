@@ -59,3 +59,52 @@ fn region_clear_and_buffer_diffs_preserve_wide_cell_occupancy() {
     assert_eq!(composed.cell(2, 0).unwrap().symbol, "界");
     assert_eq!(composed.cell(3, 0).unwrap().width, 0);
 }
+
+#[test]
+fn custom_drawables_match_batched_foreign_drawing_and_keep_app_state() {
+    let size = Size::new(5, 2);
+    let screen = Rect::new(0, 0, 5, 2);
+    let mut state = String::from("界");
+    let custom = |state: &str| {
+        Node::custom(1, size, |buffer| {
+            buffer.paint(
+                &RichText::plain(state),
+                screen,
+                screen,
+                termite::Style {
+                    foreground: Color::Cyan,
+                    ..termite::Style::default()
+                },
+            );
+        })
+        .unwrap()
+    };
+    let mut native = Session::headless(size, Theme::default()).unwrap();
+    native.submit(custom(&state)).unwrap();
+    let mut foreign = Session::headless(size, Theme::default()).unwrap();
+    let compare = |native: &mut Session, foreign: &mut Session, state: &str| {
+        let command = serde_json::json!({
+            "op": "submit", "root": { "kind": "drawing", "key":1, "columns":5, "rows":2, "commands":[
+                { "geometry":{"shape":"text", "at":{"x":0,"y":0},"text":state}, "style":{"foreground":2} }
+            ]}
+        });
+        termite::document::execute(foreign, &command.to_string()).unwrap();
+        let cursor = Some(termite::Cursor { column: 3, row: 1 });
+        native.set_cursor(cursor).unwrap();
+        foreign.set_cursor(cursor).unwrap();
+        assert_eq!(
+            native.draw().unwrap().snapshot_bytes(),
+            foreign.draw().unwrap().snapshot_bytes()
+        );
+        assert_eq!(native.cursor().unwrap(), foreign.cursor().unwrap());
+    };
+    compare(&mut native, &mut foreign, &state);
+    state.push('!');
+    assert!(
+        native
+            .submit_with_lifecycle(custom(&state))
+            .unwrap()
+            .is_empty()
+    );
+    compare(&mut native, &mut foreign, &state);
+}

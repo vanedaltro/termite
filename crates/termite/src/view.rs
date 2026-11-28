@@ -5,8 +5,9 @@ use std::{
 };
 
 use crate::{
-    Chrome, ComponentKind, Dock, DrawText, Drawing, Grid, Layer, MotionProperty, Pane, PaneMode,
-    RichText, Size, Style, TransitionId, Widget, component::ComponentDescription, panes::Panes,
+    CellBuffer, Chrome, ComponentKind, Dock, DrawText, Drawing, Grid, Layer, MotionProperty, Pane,
+    PaneMode, RichText, Size, Style, TransitionId, Widget, component::ComponentDescription,
+    panes::Panes,
 };
 
 pub type Key = u64;
@@ -51,6 +52,7 @@ pub(crate) enum Kind {
         y: u16,
     },
     Canvas(Vec<DrawText>),
+    Buffer(CellBuffer),
     Drawing(Drawing),
     Button {
         text: String,
@@ -182,6 +184,22 @@ impl Node {
                 y,
             },
         )
+    }
+
+    /// Mount a logical buffer as a custom drawable node.
+    pub fn cell_buffer(key: Key, buffer: CellBuffer) -> Self {
+        Self::new(key, Kind::Buffer(buffer))
+    }
+
+    /// Build a custom drawable node using a stateless painter or captured application state.
+    pub fn custom(
+        key: Key,
+        size: Size,
+        paint: impl FnOnce(&mut CellBuffer),
+    ) -> Result<Self, crate::Error> {
+        let mut buffer = CellBuffer::new(size).ok_or(crate::Error::InvalidSize)?;
+        paint(&mut buffer);
+        Ok(Self::cell_buffer(key, buffer))
     }
 
     pub fn drawing(key: Key, drawing: Drawing) -> Self {
@@ -488,6 +506,7 @@ impl Node {
             Kind::Scroll { .. } => ComponentKind::Scroll,
             Kind::Canvas(_) => ComponentKind::Canvas,
             Kind::Drawing(_) => ComponentKind::Drawing,
+            Kind::Buffer(_) => ComponentKind::Buffer,
         }
     }
 
@@ -521,6 +540,7 @@ impl Node {
             }
 
             Kind::Drawing(drawing) => drawing.rows,
+            Kind::Buffer(buffer) => buffer.size().rows,
             Kind::Animated { child, .. } => child.desired_rows(width),
             Kind::Chrome(chrome) => chrome.rows(),
             _ => 1,

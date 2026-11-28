@@ -541,6 +541,27 @@ impl<'view> Painter<'_, 'view> {
                 let text = panes.header(self.focus == Some(node.key));
                 self.paint_rich(node.key, bounds, clip, &text);
             }
+            Kind::Buffer(buffer) => {
+                let size = buffer.size();
+                let visible =
+                    clip.intersection(Rect::new(bounds.x, bounds.y, size.columns, size.rows));
+                for y in visible.y..visible.bottom() {
+                    for x in visible.x..visible.right() {
+                        let cell = buffer
+                            .cell((x - bounds.x) as u16, (y - bounds.y) as u16)
+                            .expect("visible buffer cells");
+                        if cell.width != 0 {
+                            self.frame.write_text(
+                                x,
+                                y,
+                                visible,
+                                &cell.symbol,
+                                self.color_for(cell.style),
+                            );
+                        }
+                    }
+                }
+            }
             Kind::Drawing(drawing) => {
                 let area = Rect::new(
                     bounds.x,
