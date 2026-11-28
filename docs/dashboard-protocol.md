@@ -313,6 +313,13 @@ Structural nodes include `header`, `footer`, `separator`,
 `welcome` with `title` and `subtitle`. `set_title` changes the title
 shown in headers. Footers display the current winning keyboard bindings.
 
+ABI 1.19 advertises `TERMITE_CAP_SESSION_SUBTITLE`. Send `set_subtitle`
+with a `subtitle` string to update it and `subtitle` to read it back.
+The subtitle is shared by session headers across screens. Headers display
+it in normal weight after an em dash. An empty value clears the subtitle
+and separator. Updates remeasure intrinsic header widths and scroll
+extents. Native Rust exposes `Session::set_subtitle` and `Session::subtitle`.
+
 An `animated` node takes a numerical `transition` ID, a `child`, and a
 `property` of `position`, `x`, `y`, `width`, `height`, `foreground`,
 or `background`. `position` takes a position sample. The other geometry

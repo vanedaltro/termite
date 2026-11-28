@@ -8,6 +8,7 @@
 ## 2. Extend the runtime and compositor
 
 - [ ] 2.1 Implement component lifecycle, queries, actions, reactive updates, timers and worker cancellation.
+  - [x] Expose a shared session subtitle and update measured headers across screen changes. [Shared subtitle replay](../../../tests/fixtures/session-subtitle.ndjson)
   - [x] Route structured application messages through active mounted components and expose scoped default actions with explicit propagation control. [Shared message replay](../../../tests/fixtures/messages.ndjson)
   - [x] Add atomic validated state transactions, computed values, and mounted watcher actions. [Shared reactive replay](../../../tests/fixtures/reactive-state.ndjson)
 - [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior.

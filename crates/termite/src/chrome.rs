@@ -24,13 +24,28 @@ impl Chrome {
         }
     }
 
-    pub(crate) fn display(&self, width: u16, title: &str, hints: &[String]) -> RichText {
+    pub(crate) fn display(
+        &self,
+        width: u16,
+        title: &str,
+        subtitle: &str,
+        hints: &[String],
+    ) -> RichText {
         let bold = TextStyle {
             bold: Some(true),
             ..TextStyle::default()
         };
         let spans = match self {
-            Self::Header => vec![TextSpan::plain(title).styled(bold)],
+            Self::Header => {
+                let mut spans = vec![TextSpan::plain(title).styled(bold)];
+                if !subtitle.is_empty() {
+                    spans.push(TextSpan::plain(format!(" — {subtitle}")).styled(TextStyle {
+                        bold: Some(false),
+                        ..TextStyle::default()
+                    }));
+                }
+                spans
+            }
             Self::Footer => vec![TextSpan::plain(hints.join("  "))],
             Self::KeyPanel { .. } | Self::HelpPanel { .. } => {
                 vec![TextSpan::plain(hints.join("\n"))]

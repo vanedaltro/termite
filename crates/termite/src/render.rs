@@ -47,7 +47,7 @@ pub struct Frame {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct ChromeMeasurements {
-    pub(crate) title: bool,
+    pub(crate) header: bool,
     pub(crate) hints: bool,
 }
 
@@ -839,6 +839,7 @@ impl Frame {
 #[derive(Clone, Copy)]
 pub(crate) struct Details<'a> {
     pub title: &'a str,
+    pub subtitle: &'a str,
     pub hints: &'a [String],
     pub contextual_help: Option<&'a str>,
     pub selectors: SelectorContext<'a>,
@@ -2158,7 +2159,7 @@ impl<'view> Painter<'_, 'view> {
 
         match chrome {
             Chrome::Header => {
-                self.frame.chrome_measurements.title = true;
+                self.frame.chrome_measurements.header = true;
             }
             Chrome::Footer | Chrome::KeyPanel { .. } | Chrome::HelpPanel { .. } => {
                 self.frame.chrome_measurements.hints = true;
@@ -2167,7 +2168,12 @@ impl<'view> Painter<'_, 'view> {
         }
         let width = span_columns(
             &chrome
-                .display(0, self.details.title, self.details.hints)
+                .display(
+                    0,
+                    self.details.title,
+                    self.details.subtitle,
+                    self.details.hints,
+                )
                 .spans,
         );
         if let Chrome::HelpPanel { .. } = chrome
@@ -2985,7 +2991,12 @@ impl<'view> Painter<'_, 'view> {
                 self.paint_help(node.key, bounds, clip)
             }
             Kind::Chrome(chrome) => {
-                let text = chrome.display(bounds.width, self.details.title, self.details.hints);
+                let text = chrome.display(
+                    bounds.width,
+                    self.details.title,
+                    self.details.subtitle,
+                    self.details.hints,
+                );
                 self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
             }
             Kind::Panes(panes) if panes.has_header() => {
@@ -3175,6 +3186,7 @@ impl<'view> Painter<'_, 'view> {
         let keys = crate::Chrome::KeyPanel { rows: remaining }.display(
             bounds.width,
             self.details.title,
+            self.details.subtitle,
             self.details.hints,
         );
         glyphs.extend(

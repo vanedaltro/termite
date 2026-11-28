@@ -40,6 +40,12 @@ Applications SHALL schedule one-shot and repeating timers and background work, r
 ### Requirement: Application helpers
 Applications SHALL configure title and subtitle, start and stop a session, manage window focus and suspend/resume, and display background output without corrupting the active interface.
 
+#### Scenario: A session subtitle follows its headers
+- GIVEN a session displays an intrinsically sized header
+- WHEN the application updates or clears its subtitle
+- THEN the header displays the current title and optional subtitle across screen changes
+- AND intrinsic sibling geometry and scroll limits reflect the combined text width
+
 #### Scenario: Application helpers conformance
 - GIVEN an application emits a log message while the alternate screen is active
 - WHEN the host resumes the next frame

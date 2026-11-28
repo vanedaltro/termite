@@ -311,6 +311,10 @@ enum Request {
     SetTitle {
         title: String,
     },
+    Subtitle,
+    SetSubtitle {
+        subtitle: String,
+    },
     SetPane {
         key: Key,
         pane: Option<Key>,
@@ -1657,6 +1661,11 @@ impl Request {
             }
             Self::SetTitle { title } => {
                 session.set_title(title)?;
+                Value::Null
+            }
+            Self::Subtitle => json!(session.subtitle()?),
+            Self::SetSubtitle { subtitle } => {
+                session.set_subtitle(subtitle)?;
                 Value::Null
             }
             Self::SetPane { key, pane } => json!({"changed":session.set_active_pane(key, pane)?}),

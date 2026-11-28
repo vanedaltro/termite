@@ -229,6 +229,7 @@ pub struct Session {
     components: Components,
     scheduler: Scheduler,
     title: String,
+    subtitle: String,
     timeline: Timeline,
     motion_frame_time: Option<Duration>,
     buttons: HashMap<Key, ActionId>,
@@ -302,6 +303,7 @@ impl Session {
             styles: Styles::default(),
             scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
             title: "Termite".into(),
+            subtitle: String::new(),
             timeline: Timeline::default(),
             motion_frame_time: None,
             mode,
@@ -600,23 +602,41 @@ impl Session {
     pub fn set_title(&mut self, title: impl Into<String>) -> Result<(), Error> {
         self.ensure_open()?;
         self.title = title.into();
+        self.invalidate_header();
+        Ok(())
+    }
+
+    /// Set the text after the session title. Pass an empty string to clear it.
+    pub fn set_subtitle(&mut self, subtitle: impl Into<String>) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.subtitle = subtitle.into();
+        self.invalidate_header();
+        Ok(())
+    }
+
+    fn invalidate_header(&mut self) {
         self.invalidate(
             if self
                 .frame
                 .as_ref()
-                .is_some_and(|frame| frame.chrome_measurements.title)
+                .is_some_and(|frame| frame.chrome_measurements.header)
             {
                 Invalidation::Layout
             } else {
                 Invalidation::Paint
             },
         );
-        Ok(())
     }
 
     pub fn title(&self) -> Result<&str, Error> {
         self.ensure_open()?;
         Ok(&self.title)
+    }
+
+    /// Read the current session subtitle.
+    pub fn subtitle(&self) -> Result<&str, Error> {
+        self.ensure_open()?;
+        Ok(&self.subtitle)
     }
 
     fn refresh_frame(&mut self) -> Result<&Frame, Error> {
@@ -640,6 +660,7 @@ impl Session {
             let hints = chrome::format_hints(&self.key_hints()?);
             let details = render::Details {
                 title: &self.title,
+                subtitle: &self.subtitle,
                 hints: &hints,
                 contextual_help: contextual_help(self.root.as_ref(), &self.components, self.focus),
                 selectors: self.selector_context(),

@@ -1,0 +1,31 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":15,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":15,"rows":5}}}
+{"request":{"op":"stylesheet","css":"#header { width: auto; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"row","key":1,"children":[{"kind":"header","key":2,"id":"header"},{"kind":"label","key":3,"id":"body","text":"Body"}]}},"expect":{}}
+{"request":{"op":"subtitle"},"expect":""}
+{"request":{"op":"set_title","title":"App"},"expect":null}
+{"request":{"op":"inspect","selector":"#header"},"expect":{"geometry":[{"key":2,"bounds":[0,0,3,5]}]}}
+{"request":{"op":"set_subtitle","subtitle":"界"},"expect":null}
+{"request":{"op":"subtitle"},"expect":"界"}
+{"request":{"op":"inspect","selector":"#header"},"expect":{"geometry":[{"key":2,"bounds":[0,0,8,5]}]}}
+{"request":{"op":"inspect","selector":"#body"},"expect":{"geometry":[{"key":3,"bounds":[8,0,7,5]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"App — "],[8,0,"Body"]],"cell_styles":[[0,0,{"bold":true}],[4,0,{"symbol":"—","bold":false}],[6,0,{"symbol":"界","width":2,"bold":false}]]}
+{"request":{"op":"set_subtitle","subtitle":""},"expect":null}
+{"request":{"op":"subtitle"},"expect":""}
+{"request":{"op":"inspect","selector":"#body"},"expect":{"geometry":[{"key":3,"bounds":[3,0,12,5]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"AppBody"]]}
+{"request":{"op":"stylesheet","css":"#port { overflow-x: auto; scrollbar-visibility: hidden; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":10,"id":"port","children":[{"kind":"header","key":11}]}},"expect":{}}
+{"request":{"op":"scroll_state","key":10},"expect":{"x":0,"max_x":0}}
+{"request":{"op":"set_subtitle","subtitle":"environment"},"expect":null}
+{"request":{"op":"scroll_state","key":10},"expect":{"x":0,"max_x":2}}
+{"request":{"op":"scroll_to","key":10,"x":2,"y":0},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"p — environment"]]}
+{"request":{"op":"push_screen","name":"dialog","screen":{"modal":{"bounds":{"x":0,"y":2,"width":15,"height":2}}},"root":{"kind":"header","key":20}},"expect":null}
+{"request":{"op":"subtitle"},"expect":"environment"}
+{"request":{"op":"set_subtitle","subtitle":"Run"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"App — Run"],[0,2,"App — Run"]]}
+{"request":{"op":"pop_screen"},"expect":null}
+{"request":{"op":"subtitle"},"expect":"Run"}
+{"request":{"op":"scroll_state","key":10},"expect":{"x":0,"max_x":0}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"App — Run"]]}
