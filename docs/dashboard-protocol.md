@@ -143,7 +143,9 @@ Each node has a unique numeric `key`, a `kind`, and optional `id`, `classes`, an
 | `scroll` | `columns` and `rows` of the content extent, optional `x` and `y` offsets, and `content` node |
 | `canvas` | `commands` containing `x`, `y`, `text`, and `style` |
 
-A grid track is `{"cells": 4}` or `{"fraction": 1}`. Dock edges are `top`, `right`, `bottom`, and `left`. Update records have `key` and `property`. Use a `value` for text or style changes, and `x` and `y` for scroll changes. A null style removes the inline override. The batch is atomic, and a paint-only update reuses the arranged geometry.
+A grid track is `{"cells": 4}` or `{"fraction": 1}`. The grid reserves gutters first, then allocates fixed tracks in declaration order. It divides the remaining cells by fractional weight and assigns leftover cells to the first positive fractional tracks in declaration order. A child spanning multiple tracks occupies the intervening gutters. Dock edges are `top`, `right`, `bottom`, and `left`. Each dock reserves its length from the area remaining after earlier docks, and the content receives the final rectangle.
+
+Update records have `key` and `property`. Use a `value` for text or style changes, and `x` and `y` for scroll changes. A null style removes the inline override. The batch is atomic, and a paint-only update reuses the arranged geometry.
 
 ## Scroll regions
 

@@ -23,6 +23,21 @@ Grid SHALL support explicit rows and columns, track sizing, gutters and cell spa
 - GIVEN a viewport has a docked footer and a grid with a spanning child
 - WHEN the viewport shrinks
 - THEN the footer retains its defined edge and grid spans honor the remaining area and clipping
+- AND a spanning child occupies the gutters between its tracks while uncovered gutters hit the grid container
+- AND fixed tracks take space before fractional tracks, whose leftover cells follow declaration order
+- AND restoring the original size restores the original track and dock geometry
+
+#### Scenario: Stylesheet grids place children with implicit rows
+- GIVEN a stylesheet grid defines a column count, a repeating track list, gutters, and a child that spans rows and columns
+- WHEN displayed flow children are arranged without an explicit row count
+- THEN placement follows authored order and skips cells occupied by earlier spans
+- AND the resolved track sizes and gutters determine the visible rectangles and pointer targets
+
+#### Scenario: Stylesheet splits reserve space before docks
+- GIVEN a layout contains a stylesheet split and two stylesheet docks on the same edge
+- WHEN the viewport is arranged
+- THEN the split reserves its strip before the docks are positioned
+- AND the docks share the edge and ordinary flow reserves their largest extent
 
 ### Requirement: Positioning and layer composition
 The compositor SHALL support offsets, overlay and flow positioning, ordered layers, visibility, excluded layout nodes, shadows and clipped painting; hit testing SHALL use the same visible stacking order.

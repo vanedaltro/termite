@@ -238,6 +238,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-flow-scroll")
     verify_replay(stage, sys.argv[2], "scroll-policy")
     verify_replay(stage, sys.argv[2], "stylesheet-widget-overflow")
+    verify_replay(stage, sys.argv[2], "grid-and-docking")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

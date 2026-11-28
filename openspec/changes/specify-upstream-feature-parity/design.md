@@ -18,6 +18,12 @@ Use the existing Termite cell and frame types for diffs and route terminal outpu
 
 Resolve selectors against the active component tree and semantic theme tokens. Preserve the last valid stylesheet on reload and use explicit invalidation for layout, paint and composition. A session time source drives animations, debounce and timers. Headless tests control time and input. Background work delivers results through the owner thread and uses owner and group identity to make cancellation and late completions observable.
 
+### Arrange stylesheet grids and edge widgets
+
+Resolve container layout and child placement through the stylesheet cascade before measuring tracks. For a stylesheet grid, assign displayed flow children to cells in authored order and skip slots occupied by earlier spans. Repeat the authored track sequence to the configured counts, derive the row count from placement when it is omitted, and clamp a span to the available tracks when computing its rectangle. Resolve cell, fractional, percentage and intrinsic tracks in the measurement pass. Reuse integer track placement where it gives the same observable geometry. Apply margins, child sizing and clipping within the resulting slots. [Textual 8.2.8 grid implementation](https://github.com/Textualize/textual/blob/v8.2.8/src/textual/layouts/grid.py)
+
+Reserve stylesheet splits sequentially, then position stylesheet docks against the remaining rectangle. Docks on a common edge contribute their maximum extent to the reservation for ordinary flow. Check mixed edges, same-edge overlap, layer order, and resize in the acceptance fixtures. Preserve explicit positions and sequential reservations supplied by the existing typed grid and dock nodes. [Textual 8.2.8 layout arrangement](https://github.com/Textualize/textual/blob/v8.2.8/src/textual/_arrange.py)
+
 ### Extend the shared ABI with data and capabilities
 
 Every shared feature has a documented Rust entry point, C representation and idiomatic wrapper in C++, Python, Go and Lua. Prefer batched data for view submission, custom drawing and collection updates. Transport capabilities and integration profiles are discoverable. Rust's alloc-only profile covers cell rendering and alloc-compatible widgets. Rust macros and Python conventions get host-idiomatic equivalents. Native transport integrations may have platform constraints. Specify any alternate backend limitations and unsupported behavior in their acceptance matrices.
