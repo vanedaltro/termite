@@ -81,3 +81,10 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - THEN the fill and background tint cover all visible cells in the container, including blank cells
 - AND the whole-widget tint applies to the resulting foreground and background channels
 - AND clipping preserves partially covered wide glyphs and metadata for text that remains visible
+
+#### Scenario: Hatches and outline edges preserve layout
+- GIVEN a widget uses a hatch and a shorthand outline with a more specific override on one edge
+- WHEN the widget is painted and part of it lies outside its visible clip
+- THEN the hatch textures visible blank cells and leaves text and wide glyphs visible
+- AND the outline uses the winning edge declarations and covers content only along the visible widget edges
+- AND neither decoration changes the widget's allocated geometry

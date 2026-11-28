@@ -1,0 +1,30 @@
+{"request":{"op":"submit","root":{"kind":"layers","key":1,"base":{"kind":"canvas","key":2,"commands":[{"x":0,"y":0,"text":".........","style":{}}]},"overlays":[{"x":1,"y":0,"columns":7,"rows":5,"node":{"kind":"column","key":3,"id":"panel","children":[{"kind":"rich_text","key":4,"spans":[{"text":"Header","target":{"link":"https://example.com/header"}}]},{"kind":"rich_text","key":5,"spans":[{"text":"A B界","target":{"link":"https://example.com/body"}}]}]}},{"x":-2,"y":5,"columns":5,"rows":1,"node":{"kind":"column","key":6,"id":"clipped","children":[]}}]}},"expect":{}}
+{"request":{"op":"token","name":"accent","color":16842496},"expect":null}
+{"request":{"op":"stylesheet","css":"$stipple: \";\";\n#panel {\n   background: #102030;\n   hatch: $stipple rgba(255, 255, 255, 0.5);\n   outline: round red;\n   outline-right: ascii $accent !important;\n   outline-right: heavy white;\n   outline-bottom: blue double;\n   outline-left: none;\n}\n#clipped { outline: solid yellow; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"."}],[1,0,{"symbol":"─","foreground":33488896,"background":17834032}],[7,0,{"symbol":"╮","foreground":33488896}],[1,1,{"symbol":"A","foreground":1}],[2,1,{"symbol":";","foreground":25727128,"background":17834032}],[3,1,{"symbol":"B"}],[4,1,{"symbol":"界","width":2}],[5,1,{"symbol":"","width":0}],[7,1,{"symbol":"|","foreground":16842496}],[3,3,{"symbol":";","foreground":25727128}],[1,4,{"symbol":"═","foreground":16777471}],[7,4,{"symbol":"╝","foreground":16777471}],[0,5,{"symbol":"─","foreground":33554176}],[2,5,{"symbol":"┐"}],[3,5,{"symbol":" "}]]}
+{"request":{"op":"inspect","selector":"#panel"},"expect":{"geometry":[{"key":3,"bounds":[1,0,7,5]}]}}
+{"request":{"op":"text_at","column":2,"row":0},"expect":null}
+{"request":{"op":"text_at","column":2,"row":1},"expect":{"key":5,"target":{"link":"https://example.com/body"}}}
+{"request":{"op":"token","name":"accent","color":19022950},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[7,1,{"symbol":"|","foreground":19022950}]]}
+{"request":{"op":"stylesheet","css":"#panel { background: #102030; hatch: \"$\" rgb(45, 90, 120); outline: none; }\n#clipped { outline: initial; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[1,0,{"symbol":"H"}],[2,1,{"symbol":"$","foreground":19749496}],[3,3,{"symbol":"$","foreground":19749496}],[0,5,{"symbol":" "}]]}
+{"request":{"op":"text_at","column":2,"row":0},"expect":{"key":4,"target":{"link":"https://example.com/header"}}}
+{"request":{"op":"inspect","selector":"#panel"},"expect":{"geometry":[{"key":3,"bounds":[1,0,7,5]}]}}
+{"request":{"op":"stylesheet","css":"/* 界 */ #panel { hatch: \"x cyan; }"},"expect":{"diagnostic":{"offset":26,"message":"unclosed stylesheet string"}}}
+{"request":{"op":"stylesheet","css":"#panel { hatch: \"界\" cyan; }"},"expect":{"diagnostic":{"offset":8,"message":"invalid style declaration"}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[2,1,{"symbol":"$","foreground":19749496}]]}
+{"request":{"op":"stylesheet","css":"#panel { hatch: cross cyan; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[2,1,{"symbol":"╳","foreground":2}],[4,1,{"symbol":"界","width":2}]]}
+{"request":{"op":"stylesheet","css":"#panel { hatch: left cyan; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[2,1,{"symbol":"╲","foreground":2}],[4,1,{"symbol":"界","width":2}]]}
+{"request":{"op":"stylesheet","css":"#panel { hatch: right cyan; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[2,1,{"symbol":"╱","foreground":2}],[4,1,{"symbol":"界","width":2}]]}
+{"request":{"op":"stylesheet","css":"#panel { hatch: horizontal cyan; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[2,1,{"symbol":"─","foreground":2}],[4,1,{"symbol":"界","width":2}]]}
+{"request":{"op":"stylesheet","css":"#panel { hatch: vertical cyan; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[2,1,{"symbol":"│","foreground":2}],[4,1,{"symbol":"界","width":2}]]}
+{"request":{"op":"stylesheet","css":"#panel { hatch: \"}\" cyan; outline-top: blank; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[2,0,{"symbol":" "}],[2,1,{"symbol":"}","foreground":2}]]}
+{"request":{"op":"color_depth","depth":"monochrome"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[2,1,{"symbol":"}","foreground":0,"background":0}]]}

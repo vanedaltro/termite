@@ -8,7 +8,9 @@ use crate::{
     Theme,
     layout::{Tracks, take_dock},
     motion::Timeline,
-    stylesheet::{PaintStyle, ScrollbarPaint, SelectorContext, Styles, SurfaceStyle},
+    stylesheet::{
+        Hatch, Outline, PaintStyle, ScrollbarPaint, SelectorContext, Styles, SurfaceStyle,
+    },
     view::Kind,
 };
 
@@ -265,12 +267,10 @@ impl Frame {
         style: PaintStyle,
         clip: std::ops::Range<usize>,
     ) -> bool {
-        let under = self
-            .paint_backdrop
-            .as_ref()
-            .filter(|backdrop| !backdrop.painted[start])
-            .map_or(&self.cells[start], |backdrop| &backdrop.cells[start]);
-        let style = style.composite(under.style.background);
+        let first_background = self.background_at(start);
+        let end = start + usize::from(width);
+        let last_background = self.background_at(end - 1);
+        let style = style.composite(first_background);
         let Some(replaced) = termite_render::replace_cells(
             Arc::make_mut(&mut self.cells).as_mut_slice(),
             start,
@@ -281,6 +281,15 @@ impl Frame {
         ) else {
             return false;
         };
+        if replaced.start < start || end < replaced.end {
+            let cells = Arc::make_mut(&mut self.cells);
+            for cell in &mut cells[replaced.start..start] {
+                cell.style.background = first_background;
+            }
+            for cell in &mut cells[end..replaced.end] {
+                cell.style.background = last_background;
+            }
+        }
         if let Some(backdrop) = &mut self.paint_backdrop {
             backdrop.painted[replaced.clone()].fill(true);
         }
@@ -291,6 +300,96 @@ impl Frame {
             }
         }
         true
+    }
+
+    fn background_at(&self, index: usize) -> Color {
+        self.paint_backdrop
+            .as_ref()
+            .filter(|backdrop| !backdrop.painted[index])
+            .map_or(&self.cells[index], |backdrop| &backdrop.cells[index])
+            .style
+            .background
+    }
+
+    fn paint_hatch(&mut self, clip: Rect, hatch: Hatch<'_>) {
+        if clip.empty() {
+            return;
+        }
+        let style = hatch.color.foreground();
+        for row in clip.y..clip.bottom() {
+            let first = self.index(clip.x as u16, row as u16);
+            for index in first..first + usize::from(clip.width) {
+                if self.cells[index].width == 1 && self.cells[index].symbol == " " {
+                    let style = style.composite(self.background_at(index));
+                    let cell = &mut Arc::make_mut(&mut self.cells)[index];
+                    cell.style = style;
+                    cell.symbol.clear();
+                    cell.symbol.push_str(hatch.glyph);
+                    if let Some(backdrop) = &mut self.paint_backdrop {
+                        backdrop.painted[index] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    fn paint_outline(&mut self, bounds: Rect, clip: Rect, edges: [Option<Outline>; 4]) {
+        let [top, right, bottom, left] = edges;
+        if clip.empty() || (top.is_none() && right.is_none() && bottom.is_none() && left.is_none())
+        {
+            return;
+        }
+        let last_column = bounds.right() - 1;
+        let last_row = bounds.bottom() - 1;
+        for y in clip.y..clip.bottom() {
+            let horizontal = if y == bounds.y && top.is_some() {
+                top.map(|edge| (edge, true))
+            } else if y == last_row {
+                bottom.map(|edge| (edge, false))
+            } else {
+                None
+            };
+            if let Some((edge, is_top)) = horizontal {
+                let glyphs = edge.kind.glyphs();
+                let (leading, middle, trailing) = if is_top {
+                    (glyphs.top_left, glyphs.top, glyphs.top_right)
+                } else {
+                    (glyphs.bottom_left, glyphs.bottom, glyphs.bottom_right)
+                };
+                let style = edge.color.foreground();
+                for x in clip.x..clip.right() {
+                    let glyph = if x == bounds.x && left.is_some() {
+                        leading
+                    } else if x == last_column && right.is_some() {
+                        trailing
+                    } else {
+                        middle
+                    };
+                    self.write_text(x, y, clip, glyph, style);
+                }
+            } else {
+                if let Some(edge) = left {
+                    self.write_text(
+                        bounds.x,
+                        y,
+                        clip,
+                        edge.kind.glyphs().left,
+                        edge.color.foreground(),
+                    );
+                }
+                if last_column != bounds.x || left.is_none() {
+                    if let Some(edge) = right {
+                        self.write_text(
+                            last_column,
+                            y,
+                            clip,
+                            edge.kind.glyphs().right,
+                            edge.color.foreground(),
+                        );
+                    }
+                }
+            }
+        }
     }
 
     fn transform_surface(&mut self, clip: Rect, clear: bool, transform: impl Fn(Style) -> Style) {
@@ -505,7 +604,7 @@ impl<'view> Painter<'_, 'view> {
         let parent_background = self.background;
         let surface = self.begin_surface(node, clip);
         self.paint_kind(node, bounds, clip);
-        self.end_surface(surface, clip, parent_background);
+        self.end_surface(surface, bounds, clip, parent_background);
         self.path.pop();
     }
 
@@ -532,11 +631,11 @@ impl<'view> Painter<'_, 'view> {
             self.paint_scrollbars(node.key, layout, &colors, position.clip);
         }
         self.animated_style = previous;
-        self.end_surface(surface, position.clip, parent_background);
+        self.end_surface(surface, position.bounds, position.clip, parent_background);
         self.path.pop();
     }
 
-    fn begin_surface(&mut self, node: &Node, clip: Rect) -> SurfaceStyle {
+    fn begin_surface(&mut self, node: &Node, clip: Rect) -> SurfaceStyle<'view> {
         let inherited = self.background.own || self.background.inherited;
         let default = self.widget_style(node);
         let tint_base = if inherited
@@ -563,7 +662,17 @@ impl<'view> Painter<'_, 'view> {
         surface
     }
 
-    fn end_surface(&mut self, surface: SurfaceStyle, clip: Rect, parent: BackgroundScope) {
+    fn end_surface(
+        &mut self,
+        surface: SurfaceStyle<'_>,
+        bounds: Rect,
+        clip: Rect,
+        parent: BackgroundScope,
+    ) {
+        if let Some(hatch) = surface.hatch {
+            self.frame.paint_hatch(clip, hatch);
+        }
+        self.frame.paint_outline(bounds, clip, surface.outline);
         if surface.paints_tint() {
             self.frame
                 .transform_surface(clip, false, |style| surface.tint(style));

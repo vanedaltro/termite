@@ -61,6 +61,10 @@ Stylesheet backgrounds cover the widget's clipped area, including blank cells. T
 
 `background-tint` blends into the background before the widget draws its content. `tint` blends into both channels after drawing, including the visible subtree. Fills and tints leave wide glyphs that cross the clip boundary intact. A newly painted wide glyph uses the backdrop under its leading cell for every occupied column. Text targets are removed when their glyphs are covered and kept when their glyphs are tinted.
 
+Use `hatch: cross cyan 25%` to texture blank cells. Presets are `cross`, `horizontal`, `vertical`, `left`, and `right`. A quoted grapheme that occupies one terminal cell can replace a preset. Use `none` or `initial` to clear a hatch. Hatches preserve nonblank glyphs and text targets.
+
+`outline: round cyan` draws over the widget's edges without taking layout space. Set individual edges with `outline-top`, `outline-right`, `outline-bottom`, and `outline-left`. The shorthand and longhands follow the ordinary cascade. `none`, `hidden`, and `initial` clear an edge. `blank` covers it with spaces. A color by itself uses a solid line. A line style by itself uses green. Where enabled edges meet, the horizontal edge supplies the corner glyph and color. Hatches are painted before outlines, and the widget's final tint applies to both.
+
 A translucent foreground blends with the resulting background. For partial blends against an unknown terminal default, Termite uses black as the RGB fallback. Use `color: auto` to select black or white against the known background, falling back to the widget's default foreground when the background is unknown. Output quantizes after composition, and monochrome uses terminal defaults.
 
 ## Reactive state

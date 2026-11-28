@@ -5,9 +5,12 @@ use std::{
     fmt,
 };
 
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
 use crate::{
     Color, ComponentKind, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
-    TextStyle, ThemeAppearance, component::Components,
+    TextStyle, ThemeAppearance, component::Components, decoration::LineKind,
 };
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -192,6 +195,11 @@ enum Property {
     Bold,
     BackgroundTint,
     Tint,
+    Hatch,
+    OutlineTop,
+    OutlineRight,
+    OutlineBottom,
+    OutlineLeft,
     ScrollbarHorizontalSize,
     ScrollbarVerticalSize,
     ScrollbarVisibility,
@@ -207,6 +215,12 @@ enum Property {
 
 impl Property {
     const COUNT: usize = Self::ScrollbarCorner as usize + 1;
+    const OUTLINE: [Self; 4] = [
+        Self::OutlineTop,
+        Self::OutlineRight,
+        Self::OutlineBottom,
+        Self::OutlineLeft,
+    ];
 
     fn affects_layout(self) -> bool {
         matches!(
@@ -220,7 +234,7 @@ impl Property {
 }
 
 #[derive(Clone, Copy)]
-struct PaintColor {
+pub(crate) struct PaintColor {
     color: Color,
     opacity: u8,
     automatic: bool,
@@ -237,6 +251,17 @@ impl From<Color> for PaintColor {
 }
 
 impl PaintColor {
+    pub(crate) fn foreground(self) -> PaintStyle {
+        PaintStyle {
+            foreground: self,
+            background: PaintColor {
+                opacity: 0,
+                ..Color::Default.into()
+            },
+            bold: false,
+        }
+    }
+
     fn composite(self, background: Color) -> Color {
         let color = if self.automatic {
             contrast_color(background).unwrap_or(self.color)
@@ -338,13 +363,27 @@ impl PaintStyle {
 }
 
 #[derive(Default, Clone, Copy)]
-pub(crate) struct SurfaceStyle {
+pub(crate) struct SurfaceStyle<'a> {
     background: Option<PaintColor>,
     background_tint: Option<PaintColor>,
     tint: Option<PaintColor>,
+    pub(crate) hatch: Option<Hatch<'a>>,
+    pub(crate) outline: [Option<Outline>; 4],
 }
 
-impl SurfaceStyle {
+#[derive(Clone, Copy)]
+pub(crate) struct Hatch<'a> {
+    pub(crate) glyph: &'a str,
+    pub(crate) color: PaintColor,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Outline {
+    pub(crate) kind: LineKind,
+    pub(crate) color: PaintColor,
+}
+
+impl SurfaceStyle<'_> {
     pub(crate) fn paints_background(self) -> bool {
         self.background.is_some() || self.background_tint.is_some()
     }
@@ -387,6 +426,7 @@ pub(crate) struct ScrollbarPaint {
     pub(crate) active_thumb: Option<PaintStyle>,
 }
 
+#[derive(Clone)]
 enum Value {
     Color(PaintColor),
     Token(String, u8),
@@ -395,7 +435,19 @@ enum Value {
     Cells(u16),
     Visible(bool),
     Stable(bool),
+    Hatch(String, Box<Value>),
+    Outline(LineKind, Box<Value>),
     Initial,
+}
+
+impl Value {
+    fn token(&self) -> Option<&str> {
+        match self {
+            Self::Token(name, _) => Some(name),
+            Self::Hatch(_, color) | Self::Outline(_, color) => color.token(),
+            _ => None,
+        }
+    }
 }
 
 struct Declaration {
@@ -447,7 +499,14 @@ impl Styles {
             .any(|declaration| {
                 matches!(
                     declaration.property,
-                    Property::Background | Property::BackgroundTint | Property::Tint
+                    Property::Background
+                        | Property::BackgroundTint
+                        | Property::Tint
+                        | Property::Hatch
+                        | Property::OutlineTop
+                        | Property::OutlineRight
+                        | Property::OutlineBottom
+                        | Property::OutlineLeft
                 )
             });
         self.scroll_layout = scroll_layout;
@@ -485,7 +544,10 @@ impl Styles {
                 continue;
             };
             for (order, declaration) in rule.declarations.iter().enumerate() {
-                if matches!(&declaration.value, Value::Token(token, _) if self.token(token).is_none())
+                if declaration
+                    .value
+                    .token()
+                    .is_some_and(|token| self.token(token).is_none())
                 {
                     continue;
                 }
@@ -542,7 +604,7 @@ impl Styles {
         path: &[&Node],
         context: SelectorContext<'_>,
         tint_base: Color,
-    ) -> SurfaceStyle {
+    ) -> SurfaceStyle<'_> {
         if !self.uses_surfaces {
             return SurfaceStyle::default();
         }
@@ -560,10 +622,29 @@ impl Styles {
         let background = color(Property::Background).or_else(|| {
             (background_tint.is_some() && tint_base != Color::Default).then(|| tint_base.into())
         });
+        let hatch = match winners[Property::Hatch as usize].map(|(_, value)| value) {
+            Some(Value::Hatch(glyph, value)) => {
+                let color = self.color(value, Color::Default.into());
+                (color.opacity > 0).then_some(Hatch { glyph, color })
+            }
+            _ => None,
+        };
+        let outline = Property::OUTLINE.map(|property| {
+            let (_, value) = winners[property as usize]?;
+            let Value::Outline(kind, value) = value else {
+                return None;
+            };
+            Some(Outline {
+                kind: *kind,
+                color: self.color(value, Color::Default.into()),
+            })
+        });
         SurfaceStyle {
             background,
             background_tint,
             tint: color(Property::Tint).filter(|color| color.opacity > 0),
+            hatch,
+            outline,
         }
     }
 
@@ -698,7 +779,7 @@ impl Styles {
 }
 
 fn parse_rules(source: &str, styles: &Styles) -> Result<Vec<Rule>, StyleError> {
-    let text = strip_comments(source)?;
+    let (text, delimiters) = scan_source(source)?;
     let mut rules = Vec::<Rule>::new();
     let mut scopes = Vec::<RuleScope>::new();
     let mut variables = Variables {
@@ -709,7 +790,7 @@ fn parse_rules(source: &str, styles: &Styles) -> Result<Vec<Rule>, StyleError> {
     let mut expanded_bytes = 0_usize;
     let mut start = 0;
     let mut first_content = 0;
-    for (offset, delimiter) in text.match_indices(['{', '}', ';', '\n']) {
+    for (offset, delimiter) in delimiters {
         let part = &text[start..offset];
         if scopes.is_empty() {
             let prefix = &text[first_content..offset];
@@ -815,8 +896,17 @@ impl<'source> Variables<'source, '_> {
         }
         let mut expanded = String::new();
         let mut remaining = value;
-        while let Some(dollar) = remaining.find('$') {
+        while let Some(dollar) = remaining.find(['$', '"', '\'']) {
             let offset = start + value.len() - remaining.len() + dollar;
+            if remaining.as_bytes()[dollar] != b'$' {
+                let end = quoted_end(remaining, dollar).ok_or(StyleError {
+                    offset,
+                    message: "unclosed stylesheet string",
+                })?;
+                expanded.push_str(&remaining[..end]);
+                remaining = &remaining[end..];
+                continue;
+            }
             expanded.push_str(&remaining[..dollar]);
             remaining = &remaining[dollar + 1..];
             let name = take_identifier(&mut remaining).ok_or(StyleError {
@@ -894,21 +984,53 @@ fn expand_selectors(
     Ok((expressions, selectors))
 }
 
-fn strip_comments(source: &str) -> Result<Cow<'_, str>, StyleError> {
+type ScannedSource<'a> = (Cow<'a, str>, Vec<(usize, &'a str)>);
+
+fn scan_source(source: &str) -> Result<ScannedSource<'_>, StyleError> {
     let mut text = Cow::Borrowed(source);
-    let mut position = 0;
-    while let Some(open) = source[position..].find("/*") {
-        let start = position + open;
-        let close = source[start + 2..].find("*/").ok_or(StyleError {
-            offset: start,
-            message: "unclosed stylesheet comment",
-        })?;
-        position = start + close + 4;
-        // Preserve source offsets, including comments with multibyte UTF-8 text.
-        text.to_mut()
-            .replace_range(start..position, &" ".repeat(position - start));
+    let mut delimiters = Vec::new();
+    let mut resume = 0;
+    for (offset, token) in source.match_indices(['{', '}', ';', '\n', '/', '"', '\'']) {
+        if offset < resume {
+            continue;
+        }
+        match token {
+            "/" if source[offset..].starts_with("/*") => {
+                let close = source[offset + 2..].find("*/").ok_or(StyleError {
+                    offset,
+                    message: "unclosed stylesheet comment",
+                })?;
+                resume = offset + close + 4;
+                // Keep diagnostic offsets in the original UTF-8 source.
+                text.to_mut()
+                    .replace_range(offset..resume, &" ".repeat(resume - offset));
+            }
+            "/" => {}
+            "\"" | "'" => {
+                resume = quoted_end(source, offset).ok_or(StyleError {
+                    offset,
+                    message: "unclosed stylesheet string",
+                })?;
+            }
+            _ => delimiters.push((offset, token)),
+        }
     }
-    Ok(text)
+    Ok((text, delimiters))
+}
+
+fn quoted_end(source: &str, opening: usize) -> Option<usize> {
+    let quote = source.as_bytes()[opening];
+    let mut escaped = false;
+    for (index, byte) in source[opening + 1..].bytes().enumerate() {
+        if matches!(byte, b'\n' | b'\r') {
+            return None;
+        }
+        if !escaped && byte == quote {
+            return Some(opening + index + 2);
+        }
+        escaped = !escaped && byte == b'\\';
+    }
+    None
 }
 
 impl Compound {
@@ -1140,11 +1262,24 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             declaration(Property::ScrollbarVerticalSize, vertical),
         ]);
     }
+    if property == "outline" {
+        let value = parse_outline(value)?;
+        return Some(
+            Property::OUTLINE
+                .map(|property| declaration(property, value.clone()))
+                .into(),
+        );
+    }
     let property = match property {
         "color" => Property::Foreground,
         "background" => Property::Background,
         "background-tint" => Property::BackgroundTint,
         "tint" => Property::Tint,
+        "hatch" => Property::Hatch,
+        "outline-top" => Property::OutlineTop,
+        "outline-right" => Property::OutlineRight,
+        "outline-bottom" => Property::OutlineBottom,
+        "outline-left" => Property::OutlineLeft,
         "bold" => Property::Bold,
         "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
         "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
@@ -1164,6 +1299,11 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
     } else {
         match property {
             Property::Bold => Value::Bold(keyword(value, "true", "false")?),
+            Property::Hatch => parse_hatch(value)?,
+            Property::OutlineTop
+            | Property::OutlineRight
+            | Property::OutlineBottom
+            | Property::OutlineLeft => parse_outline(value)?,
             Property::ScrollbarHorizontalSize | Property::ScrollbarVerticalSize => {
                 Value::Cells(value.parse().ok()?)
             }
@@ -1173,6 +1313,72 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         }
     };
     Some(vec![declaration(property, value)])
+}
+
+fn parse_outline(value: &str) -> Option<Value> {
+    let (head, rest) = value.split_once(char::is_whitespace).unwrap_or((value, ""));
+    let rest = rest.trim();
+    if matches!(head, "initial" | "none" | "hidden") && rest.is_empty() {
+        return Some(Value::Initial);
+    }
+    let (kind, color) = if let Some(kind) = LineKind::parse(head) {
+        let color = if rest.is_empty() {
+            Value::Color(Color::Rgb(0, 255, 0).into())
+        } else {
+            parse_color(rest, false)?
+        };
+        (kind, color)
+    } else {
+        let trailing = value
+            .rsplit_once(char::is_whitespace)
+            .and_then(|(color, name)| LineKind::parse(name).map(|kind| (kind, color.trim_end())));
+        let (kind, color) = trailing.unwrap_or((LineKind::Solid, value));
+        (kind, parse_color(color, false)?)
+    };
+    Some(Value::Outline(kind, Box::new(color)))
+}
+
+fn parse_hatch(value: &str) -> Option<Value> {
+    if value == "none" {
+        return Some(Value::Initial);
+    }
+    let (glyph, color) = if value.starts_with(['"', '\'']) {
+        let end = quoted_end(value, 0)?;
+        let glyph_source = &value[1..end - 1];
+        let mut glyph = String::new();
+        let mut characters = glyph_source.chars();
+        while let Some(character) = characters.next() {
+            glyph.push(if character == '\\' {
+                characters.next()?
+            } else {
+                character
+            });
+        }
+        let color = &value[end..];
+        if !color.starts_with(char::is_whitespace)
+            || glyph.graphemes(true).count() != 1
+            || glyph.width() != 1
+            || glyph.chars().any(char::is_control)
+        {
+            return None;
+        }
+        (glyph, color)
+    } else {
+        let (preset, color) = value.split_once(char::is_whitespace)?;
+        let glyph = match preset {
+            "cross" => "╳",
+            "horizontal" => "─",
+            "left" => "╲",
+            "right" => "╱",
+            "vertical" => "│",
+            _ => return None,
+        };
+        (glyph.to_owned(), color)
+    };
+    Some(Value::Hatch(
+        glyph,
+        Box::new(parse_color(color.trim(), false)?),
+    ))
 }
 
 fn keyword(value: &str, yes: &str, no: &str) -> Option<bool> {

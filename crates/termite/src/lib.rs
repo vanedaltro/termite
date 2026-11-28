@@ -8,6 +8,7 @@ mod chart;
 mod choice;
 mod chrome;
 mod component;
+mod decoration;
 pub mod document;
 mod drawing;
 mod editor;
