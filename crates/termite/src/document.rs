@@ -1757,6 +1757,11 @@ impl Request {
             }
             Self::PollWidget => json!(session.poll_widget()?),
             Self::WidgetState { key } => {
+                let table_bounds = if matches!(session.widget(key), Some(Widget::Table(_))) {
+                    session.inspect_frame()?.widget_geometry(key).map(|geometry| geometry.bounds)
+                } else {
+                    None
+                };
                 if matches!(session.widget(key), Some(Widget::Markdown(_) | Widget::Editor(_))) {
                     session.inspect_frame()?;
                 }
@@ -1782,7 +1787,8 @@ impl Request {
                 }
                 Some(Widget::Chart(_)) => json!({"kind":"chart"}),
                 Some(Widget::Table(table)) => json!({
-                    "kind": "table", "selection": table.selection(), "scroll": table.offsets(),
+                    "kind": "table", "selection": table.selection(),
+                    "scroll": table_bounds.map_or_else(|| table.offsets(), |bounds| table.offsets_in(bounds)),
                 }),
                 Some(Widget::Tree(tree)) => json!({
                     "kind": "tree", "cursor": tree.cursor(), "expanded": tree.expanded().collect::<Vec<_>>(),

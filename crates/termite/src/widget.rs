@@ -387,7 +387,7 @@ impl Widget {
                 InteractionInput::Pointer {
                     pointer: PointerKind::Wheel { x, y },
                     ..
-                } => Some(table.wheel(*x, *y, bounds.height)),
+                } => Some(table.wheel(*x, *y, bounds)),
                 InteractionInput::Pointer {
                     column,
                     row,

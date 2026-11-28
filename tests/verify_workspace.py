@@ -265,6 +265,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "timer-control")
     verify_replay(stage, sys.argv[2], "worker-groups")
     verify_replay(stage, sys.argv[2], "worker-progress")
+    verify_replay(stage, sys.argv[2], "data-table")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

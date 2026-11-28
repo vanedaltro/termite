@@ -135,6 +135,12 @@ impl Table {
         (self.left, self.top)
     }
 
+    /// Effective offsets after clamping to the specified table viewport.
+    pub fn offsets_in(&self, bounds: Rect) -> (usize, usize) {
+        let (max_left, max_top) = self.scroll_limits(bounds);
+        (self.left.min(max_left), self.top.min(max_top))
+    }
+
     pub(crate) fn height(&self) -> u16 {
         self.options.height
     }
@@ -195,16 +201,43 @@ impl Table {
             .saturating_sub(usize::from(self.options.header) + usize::from(self.options.footer))
     }
 
-    fn row_indices(&self, height: u16) -> impl Iterator<Item = usize> {
+    fn scroll_limits(&self, bounds: Rect) -> (usize, usize) {
+        let pins = self.pinned_columns();
+        let fixed = self.columns[..pins].iter().map(size).sum::<usize>();
+        let available = usize::from(bounds.width).saturating_sub(fixed);
+        let max_left = if available == 0 {
+            0
+        } else {
+            let mut width = 0;
+            let fitting = self.columns[pins..]
+                .iter()
+                .rev()
+                .take_while(|column| {
+                    width += size(column);
+                    width <= available
+                })
+                .count();
+            self.columns.len().saturating_sub(pins + fitting.max(1))
+        };
+        let visible_rows = self.body_rows(bounds.height);
+        let max_top = if visible_rows <= self.pinned_rows() {
+            0
+        } else {
+            self.rows.len().saturating_sub(visible_rows)
+        };
+        (max_left, max_top)
+    }
+
+    fn row_indices(&self, height: u16, top: usize) -> impl Iterator<Item = usize> {
         let pinned = self.pinned_rows();
         (0..pinned)
-            .chain(pinned.saturating_add(self.top)..self.rows.len())
+            .chain(pinned.saturating_add(top)..self.rows.len())
             .take(self.body_rows(height))
     }
 
-    fn column_indices(&self) -> impl Iterator<Item = usize> + '_ {
+    fn column_indices(&self, left: usize) -> impl Iterator<Item = usize> + '_ {
         let pinned = self.pinned_columns();
-        (0..pinned).chain(pinned.saturating_add(self.left)..self.columns.len())
+        (0..pinned).chain(pinned.saturating_add(left)..self.columns.len())
     }
 
     fn position(&self) -> (Option<usize>, Option<usize>) {
@@ -220,9 +253,17 @@ impl Table {
 
     pub(crate) fn key(&mut self, key: &KeySymbol, bounds: Rect) -> Option<WidgetOutcome> {
         let (mut row, mut column) = self.position();
+        let page = self
+            .body_rows(bounds.height)
+            .saturating_sub(self.pinned_rows())
+            .max(1);
         match key {
             KeySymbol::Up => row = row.map(|r| r.saturating_sub(1)),
             KeySymbol::Down => row = row.map(|r| (r + 1).min(self.rows.len() - 1)),
+            KeySymbol::PageUp => row = row.map(|r| r.saturating_sub(page)),
+            KeySymbol::PageDown => {
+                row = row.map(|r| r.saturating_add(page).min(self.rows.len() - 1))
+            }
             KeySymbol::Left => column = column.map(|c| c.saturating_sub(1)),
             KeySymbol::Right => column = column.map(|c| (c + 1).min(self.columns.len() - 1)),
             KeySymbol::Home => column = self.columns.first().map(|_| 0),
@@ -235,17 +276,18 @@ impl Table {
     }
 
     pub(crate) fn click(&mut self, x: u16, y: u16, bounds: Rect) -> Option<WidgetOutcome> {
+        let (left, top) = self.offsets_in(bounds);
         let header_rows = u16::from(self.options.header);
         let row = y
             .checked_sub(header_rows)
-            .and_then(|index| self.row_indices(bounds.height).nth(usize::from(index)));
+            .and_then(|index| self.row_indices(bounds.height, top).nth(usize::from(index)));
         if row.is_none()
             && !(self.options.selection == TableSelection::Column && y == 0 && self.options.header)
         {
             return None;
         }
         let mut offset = 0usize;
-        let column = self.column_indices().find(|&column| {
+        let column = self.column_indices(left).find(|&column| {
             offset += size(&self.columns[column]);
             usize::from(x) < offset
         })?;
@@ -253,17 +295,18 @@ impl Table {
         Some(self.outcome(false))
     }
 
-    pub(crate) fn wheel(&mut self, x: i8, y: i8, height: u16) -> WidgetOutcome {
-        let max_left = self.columns.len().saturating_sub(self.pinned_columns() + 1);
-        let max_top = self
-            .rows
-            .len()
-            .saturating_sub(self.body_rows(height).max(self.pinned_rows()));
+    pub(crate) fn wheel(&mut self, x: i8, y: i8, bounds: Rect) -> WidgetOutcome {
+        let (max_left, max_top) = self.scroll_limits(bounds);
         self.left = self
             .left
+            .min(max_left)
             .saturating_add_signed(isize::from(x))
             .min(max_left);
-        self.top = self.top.saturating_add_signed(isize::from(y)).min(max_top);
+        self.top = self
+            .top
+            .min(max_top)
+            .saturating_add_signed(isize::from(y))
+            .min(max_top);
         WidgetOutcome::Scrolled {
             x: u16::try_from(self.left).unwrap_or(u16::MAX),
             y: u16::try_from(self.top).unwrap_or(u16::MAX),
@@ -278,6 +321,7 @@ impl Table {
     }
 
     fn select(&mut self, row: Option<usize>, column: Option<usize>, bounds: Rect) {
+        (self.left, self.top) = self.offsets_in(bounds);
         self.cursor = TablePosition {
             row: row.map(|index| self.rows[index].key),
             column: column.map(|index| self.columns[index].key),
@@ -304,13 +348,14 @@ impl Table {
     }
 
     pub(crate) fn display(&self, focused: bool, bounds: Rect) -> RichText {
+        let (left, top) = self.offsets_in(bounds);
         let mut spans = Vec::new();
         let mut line = |row: Option<&TableRow>, footer: bool| {
             if !spans.is_empty() {
                 spans.push(TextSpan::plain("\n"));
             }
             let mut width = 0usize;
-            for index in self.column_indices() {
+            for index in self.column_indices(left) {
                 let column = &self.columns[index];
                 let text = match row {
                     Some(row) => row.cells.get(&column.key).map_or("", String::as_str),
@@ -333,7 +378,7 @@ impl Table {
         if self.options.header {
             line(None, false);
         }
-        for index in self.row_indices(bounds.height) {
+        for index in self.row_indices(bounds.height, top) {
             line(Some(&self.rows[index]), false);
         }
         if self.options.footer {

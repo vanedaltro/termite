@@ -306,9 +306,12 @@ A `table` takes `columns` with `key`, `header`, `width`, and optional
 `footer`, plus `rows` with `key` and a `cells` object keyed by column ID.
 Table `options` include `height`, `pinned_rows`, `pinned_columns`, `header`,
 `footer`, and `selection` (`cell`, `row`, or `column`). Arrow keys move
-selection, Enter activates it, and both operations emit `table_selected`
-with the selected position and an activation flag. Scroll offsets count rows
-and columns after the pinned bands.
+selection, Page Up and Page Down move by the visible unpinned body rows,
+and Enter activates the selection. These operations emit `table_selected`
+with the selected position and an activation flag. Scroll offsets count
+rows and columns after the pinned bands. `widget_state` reports the
+effective offsets for the current table viewport. Wheel scrolling, mouse
+selection, and drawing use those same bounds after resizing.
 
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
