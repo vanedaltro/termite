@@ -31,7 +31,7 @@ pub(crate) struct Panes {
 }
 
 pub(crate) fn pane_header_column(frame: &Frame, key: Key, column: u16, row: u16) -> Option<u16> {
-    if frame.pointer_hits_border(key, column, row) {
+    if frame.pointer_hits_inset(key, column, row) {
         return None;
     }
     let bounds = frame.content_geometry(key)?.bounds;

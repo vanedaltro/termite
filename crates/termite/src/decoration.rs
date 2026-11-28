@@ -97,13 +97,22 @@ pub(crate) struct EdgeGlyphs {
 /// Space consumed by the top, right, bottom and left edges of a widget.
 #[derive(Default, Clone, Copy)]
 pub(crate) struct EdgeInsets {
-    top: u16,
-    right: u16,
-    bottom: u16,
-    left: u16,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+    pub left: i32,
 }
 
 impl EdgeInsets {
+    pub(crate) fn new([top, right, bottom, left]: [i32; 4]) -> Self {
+        Self {
+            top,
+            right,
+            bottom,
+            left,
+        }
+    }
+
     pub(crate) fn from_edges([top, right, bottom, left]: [bool; 4]) -> Self {
         Self {
             top: top.into(),
@@ -114,25 +123,38 @@ impl EdgeInsets {
     }
 
     pub(crate) fn content_width(self, width: u16) -> u16 {
-        width.saturating_sub(self.left + self.right)
+        extent(i32::from(width) - self.left - self.right)
     }
 
-    pub(crate) fn border_rows(self) -> u16 {
+    pub(crate) fn vertical(self) -> i32 {
         self.top + self.bottom
+    }
+
+    pub(crate) fn combined(self, other: Self) -> Self {
+        Self::new([
+            self.top + other.top,
+            self.right + other.right,
+            self.bottom + other.bottom,
+            self.left + other.left,
+        ])
     }
 
     pub(crate) fn content_bounds(self, outer: crate::Rect) -> crate::Rect {
         crate::Rect::new(
             outer
                 .x
-                .saturating_add(i32::from(self.left.min(outer.width))),
+                .saturating_add(self.left.min(i32::from(outer.width))),
             outer
                 .y
-                .saturating_add(i32::from(self.top.min(outer.height))),
+                .saturating_add(self.top.min(i32::from(outer.height))),
             self.content_width(outer.width),
-            outer.height.saturating_sub(self.border_rows()),
+            extent(i32::from(outer.height) - self.vertical()),
         )
     }
+}
+
+pub(crate) fn extent(cells: i32) -> u16 {
+    cells.clamp(0, i32::from(u16::MAX)) as u16
 }
 
 #[derive(Clone, Copy)]

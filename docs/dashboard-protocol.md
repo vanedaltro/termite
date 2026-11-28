@@ -47,6 +47,8 @@ The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` 
 
 `draw` returns the ABI 1 frame bytes as a lowercase hexadecimal string. Geometry entries contain `key`, `bounds`, and `clip`. Both rectangles are `[x, y, width, height]`. Only visible entries are listed, in paint order. Each mounted component has `key`, `generation`, `kind`, and its nullable `parent` key.
 
+Stylesheet `padding` and `margin` accept one cell count for all edges, two for vertical and horizontal pairs, or four in top, right, bottom, left order. The per-edge declarations use the same cascade, including `!important` and `initial`. Counts are signed integers from −32,768 through 32,767. Padding combines with border insets and moves the content clip. Margins change the widget's outer bounds. Adjacent margins along a row or column collapse to the larger value, and negative margins can overlap widgets. A margin cell belongs to the surrounding region, while padding is part of the widget surface.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.

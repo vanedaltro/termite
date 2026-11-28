@@ -62,6 +62,8 @@ pub(crate) struct Styles {
     uses_sibling_positions: bool,
     uses_surfaces: bool,
     uses_borders: bool,
+    uses_padding: bool,
+    pub(crate) uses_margins: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
@@ -211,6 +213,14 @@ enum Property {
     LinkBackgroundHover,
     LinkStyleHover,
     Pointer,
+    PaddingTop,
+    PaddingRight,
+    PaddingBottom,
+    PaddingLeft,
+    MarginTop,
+    MarginRight,
+    MarginBottom,
+    MarginLeft,
     TextAlign,
     TextWrap,
     TextOverflow,
@@ -260,6 +270,18 @@ impl Property {
         Self::BorderBottom,
         Self::BorderLeft,
     ];
+    const PADDING: [Self; 4] = [
+        Self::PaddingTop,
+        Self::PaddingRight,
+        Self::PaddingBottom,
+        Self::PaddingLeft,
+    ];
+    const MARGIN: [Self; 4] = [
+        Self::MarginTop,
+        Self::MarginRight,
+        Self::MarginBottom,
+        Self::MarginLeft,
+    ];
 
     fn is_border(self) -> bool {
         Self::BORDER.contains(&self)
@@ -274,6 +296,8 @@ impl Property {
 
     fn affects_layout(self) -> bool {
         self.is_border()
+            || Self::PADDING.contains(&self)
+            || Self::MARGIN.contains(&self)
             || matches!(
                 self,
                 Self::TextAlign
@@ -498,6 +522,7 @@ pub(crate) struct SurfaceStyle<'a> {
     pub(crate) keyline: Option<Keyline>,
     pub(crate) outline: [Option<LineEdge>; 4],
     pub(crate) border: [Option<LineEdge>; 4],
+    pub(crate) padding: EdgeInsets,
     pub(crate) border_title: CaptionStyle,
     pub(crate) border_subtitle: CaptionStyle,
     pub(crate) opacity: u8,
@@ -514,6 +539,7 @@ impl Default for SurfaceStyle<'_> {
             keyline: None,
             outline: [None; 4],
             border: [None; 4],
+            padding: EdgeInsets::default(),
             border_title: CaptionStyle::default(),
             border_subtitle: CaptionStyle::default(),
             opacity: 255,
@@ -620,6 +646,7 @@ enum Value {
     WordWrap(bool),
     Opacity(u8),
     Cells(u16),
+    Spacing(i16),
     Visible(bool),
     Stable(bool),
     Hatch(String, Box<Value>),
@@ -687,6 +714,14 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property.is_border());
+        self.uses_padding = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| Property::PADDING.contains(&declaration.property));
+        self.uses_margins = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| Property::MARGIN.contains(&declaration.property));
         self.uses_action_link_hover = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -715,6 +750,7 @@ impl Styles {
                     )
                 });
         self.uses_surfaces = self.uses_borders
+            || self.uses_padding
             || rules
                 .iter()
                 .flat_map(|rule| &rule.declarations)
@@ -1016,6 +1052,7 @@ impl Styles {
             keyline,
             outline,
             border,
+            padding: Self::spacing(&winners, Property::PADDING),
             border_title: caption(
                 Property::BorderTitleAlign,
                 Property::BorderTitleColor,
@@ -1035,8 +1072,12 @@ impl Styles {
         }
     }
 
-    pub(crate) fn border_insets(&self, path: &[&Node], context: SelectorContext<'_>) -> EdgeInsets {
-        if !self.uses_borders {
+    pub(crate) fn content_insets(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> EdgeInsets {
+        if !self.uses_borders && !self.uses_padding {
             return EdgeInsets::default();
         }
         let winners = self.winners(path, context);
@@ -1045,6 +1086,22 @@ impl Styles {
                 matches!(winners[property as usize], Some((_, Value::LineEdge(..))))
             }),
         )
+        .combined(Self::spacing(&winners, Property::PADDING))
+    }
+
+    pub(crate) fn margin(&self, path: &[&Node], context: SelectorContext<'_>) -> EdgeInsets {
+        if self.uses_margins {
+            Self::spacing(&self.winners(path, context), Property::MARGIN)
+        } else {
+            EdgeInsets::default()
+        }
+    }
+
+    fn spacing(winners: &Winners<'_>, properties: [Property; 4]) -> EdgeInsets {
+        EdgeInsets::new(properties.map(|property| match winners[property as usize] {
+            Some((_, Value::Spacing(cells))) => i32::from(*cells),
+            _ => 0,
+        }))
     }
 
     fn line_edges(
@@ -1659,6 +1716,35 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         value,
         important,
     };
+    let spacing = match property {
+        "padding" => Some(Property::PADDING),
+        "margin" => Some(Property::MARGIN),
+        _ => None,
+    };
+    if let Some(properties) = spacing {
+        let values = if value == "initial" {
+            [0; 4]
+        } else {
+            let values: Vec<i16> = value
+                .split_ascii_whitespace()
+                .map(str::parse)
+                .collect::<Result<_, _>>()
+                .ok()?;
+            match values.as_slice() {
+                &[all] => [all; 4],
+                &[vertical, horizontal] => [vertical, horizontal, vertical, horizontal],
+                &[top, right, bottom, left] => [top, right, bottom, left],
+                _ => return None,
+            }
+        };
+        return Some(
+            properties
+                .into_iter()
+                .zip(values)
+                .map(|(property, value)| declaration(property, Value::Spacing(value)))
+                .collect(),
+        );
+    }
 
     if property == "scrollbar-size" {
         let sizes = if value == "initial" {
@@ -1705,6 +1791,14 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "link-background-hover" => Property::LinkBackgroundHover,
         "link-style-hover" => Property::LinkStyleHover,
         "pointer" => Property::Pointer,
+        "padding-top" => Property::PaddingTop,
+        "padding-right" => Property::PaddingRight,
+        "padding-bottom" => Property::PaddingBottom,
+        "padding-left" => Property::PaddingLeft,
+        "margin-top" => Property::MarginTop,
+        "margin-right" => Property::MarginRight,
+        "margin-bottom" => Property::MarginBottom,
+        "margin-left" => Property::MarginLeft,
         "text-align" => Property::TextAlign,
         "text-wrap" => Property::TextWrap,
         "text-overflow" => Property::TextOverflow,
@@ -1759,6 +1853,12 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Hatch => parse_hatch(value)?,
             Property::Keyline => parse_keyline(value)?,
             Property::Pointer => Value::Pointer(parse_pointer_shape(value)?),
+            property
+                if Property::PADDING.contains(&property)
+                    || Property::MARGIN.contains(&property) =>
+            {
+                Value::Spacing(value.parse().ok()?)
+            }
             Property::TextAlign => Value::Align(match value {
                 "start" | "left" => TextAlign::Start,
                 "center" => TextAlign::Center,

@@ -724,7 +724,7 @@ impl Session {
         let frame = self.refresh_frame()?;
         if let InteractionInput::Pointer { column, row, .. } = input
             && !editor_captured
-            && frame.pointer_hits_border(key, *column, *row)
+            && frame.pointer_hits_inset(key, *column, *row)
         {
             return Ok(false);
         }

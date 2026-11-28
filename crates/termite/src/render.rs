@@ -6,7 +6,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     Cell, Color, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle, TextTarget,
     Theme,
-    decoration::{EdgeInsets, KeylineGrid},
+    decoration::{EdgeInsets, KeylineGrid, extent},
     editor::EditorLayout,
     layout::{Tracks, take_dock},
     markdown::MarkdownViewport,
@@ -161,7 +161,7 @@ impl Frame {
             })
     }
 
-    pub(crate) fn pointer_hits_border(&self, key: Key, column: u16, row: u16) -> bool {
+    pub(crate) fn pointer_hits_inset(&self, key: Key, column: u16, row: u16) -> bool {
         self.content_bounds.get(&key).is_some_and(|bounds| {
             let (x, y) = (i32::from(column), i32::from(row));
             !bounds.contains(x, y)
@@ -889,6 +889,11 @@ struct SurfacePaint<'a> {
 
 impl<'view> Painter<'_, 'view> {
     fn paint(&mut self, node: &'view Node, bounds: Rect, parent_clip: Rect) {
+        let bounds = self.node_margin(node).content_bounds(bounds);
+        self.paint_box(node, bounds, parent_clip);
+    }
+
+    fn paint_box(&mut self, node: &'view Node, bounds: Rect, parent_clip: Rect) {
         if bounds.empty() {
             return;
         }
@@ -903,7 +908,8 @@ impl<'view> Painter<'_, 'view> {
         }
         self.path.push(node);
         let surface = self.begin_surface(node, clip);
-        let insets = EdgeInsets::from_edges(surface.style.border.map(|edge| edge.is_some()));
+        let insets = EdgeInsets::from_edges(surface.style.border.map(|edge| edge.is_some()))
+            .combined(surface.style.padding);
         let content = insets.content_bounds(bounds);
         if content != bounds {
             Arc::make_mut(&mut self.frame.content_bounds).insert(node.key, content);
@@ -1095,13 +1101,91 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
+    fn node_margin(&mut self, node: &'view Node) -> EdgeInsets {
+        if !self.styles.uses_margins {
+            return EdgeInsets::default();
+        }
+        self.path.push(node);
+        let margin = self.styles.margin(&self.path, self.details.selectors);
+        self.path.pop();
+        margin
+    }
+
+    fn row_slots(&mut self, children: &'view [Node], width: u16) -> Vec<(i32, u16, EdgeInsets)> {
+        let margins: Vec<_> = children
+            .iter()
+            .map(|child| self.node_margin(child))
+            .collect();
+        let Some(first) = margins.first() else {
+            return Vec::new();
+        };
+        let gaps = std::iter::once(first.left).chain(
+            margins
+                .windows(2)
+                .map(|pair| pair[0].right.max(pair[1].left)),
+        );
+        let space = gaps.clone().fold(
+            margins.last().map_or(0, |margin| margin.right),
+            i32::saturating_add,
+        );
+        let available = usize::from(extent(i32::from(width).saturating_sub(space)));
+        let (base, remainder) = (available / margins.len(), available % margins.len());
+        let mut x = 0i32;
+        gaps.zip(margins.iter().copied())
+            .enumerate()
+            .map(|(index, (gap, margin))| {
+                let width = (base + usize::from(index < remainder)) as u16;
+                x = x.saturating_add(gap);
+                let start = x;
+                x = x.saturating_add(i32::from(width));
+                (start, width, margin)
+            })
+            .collect()
+    }
+
     fn desired_rows(&mut self, node: &'view Node, width: u16) -> u16 {
+        let margin = self.node_margin(node);
+        let rows = self.desired_box_rows(node, margin.content_width(width));
+        extent(i32::from(rows) + margin.vertical())
+    }
+
+    fn desired_box_rows(&mut self, node: &'view Node, width: u16) -> u16 {
         self.path.push(node);
         let insets = self
             .styles
-            .border_insets(&self.path, self.details.selectors);
+            .content_insets(&self.path, self.details.selectors);
         let width = insets.content_width(width);
         let styled_rows = match &node.kind {
+            Kind::Row(children) if self.styles.uses_margins => {
+                let slots = self.row_slots(children, width);
+                Some(
+                    children
+                        .iter()
+                        .zip(slots)
+                        .map(|(child, (_, width, margin))| {
+                            extent(
+                                i32::from(self.desired_box_rows(child, width)) + margin.vertical(),
+                            )
+                        })
+                        .max()
+                        .unwrap_or(0),
+                )
+            }
+            Kind::Column(children) if self.styles.uses_margins => {
+                let mut height = 0i32;
+                let mut previous = None;
+                for child in children {
+                    let margin = self.node_margin(child);
+                    height = height.saturating_add(
+                        previous.map_or(margin.top, |bottom: i32| bottom.max(margin.top)),
+                    );
+                    height = height.saturating_add(i32::from(
+                        self.desired_box_rows(child, margin.content_width(width)),
+                    ));
+                    previous = Some(margin.bottom);
+                }
+                Some(extent(height.saturating_add(previous.unwrap_or(0))))
+            }
             Kind::RichText(text) => self
                 .text_flow(text.align, text.overflow)
                 .map(|flow| text.desired_rows_with_flow(width, flow)),
@@ -1114,11 +1198,28 @@ impl<'view> Painter<'_, 'view> {
             node.desired_rows(width, |child, width| self.desired_rows(child, width))
         });
         self.path.pop();
-        rows.saturating_add(insets.border_rows())
+        extent(i32::from(rows) + insets.vertical())
     }
 
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect) {
         match &node.kind {
+            Kind::Row(children) if self.styles.uses_margins => {
+                for (child, (x, width, margin)) in
+                    children.iter().zip(self.row_slots(children, bounds.width))
+                {
+                    let slot = Rect {
+                        x: bounds.x.saturating_add(x),
+                        width,
+                        ..bounds
+                    };
+                    let vertical = EdgeInsets {
+                        top: margin.top,
+                        bottom: margin.bottom,
+                        ..EdgeInsets::default()
+                    };
+                    self.paint_box(child, vertical.content_bounds(slot), clip);
+                }
+            }
             Kind::Row(children) if !children.is_empty() => {
                 let count = children.len();
                 let width = usize::from(bounds.width);
@@ -1131,23 +1232,32 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Column(children) => {
                 let mut y = bounds.y;
+                let mut previous = None;
                 for child in children {
-                    if y == bounds.bottom() {
+                    let margin = self.node_margin(child);
+                    y = y.saturating_add(
+                        previous.map_or(margin.top, |bottom: i32| bottom.max(margin.top)),
+                    );
+                    if y >= bounds.bottom() && !self.styles.uses_margins {
                         break;
                     }
-                    let height = self
-                        .desired_rows(child, bounds.width)
-                        .min((bounds.bottom() - y) as u16);
-                    self.paint(
+                    let width = margin.content_width(bounds.width);
+                    let desired = self.desired_box_rows(child, width);
+                    let height = desired.min(extent(bounds.bottom().saturating_sub(y)));
+                    self.paint_box(
                         child,
                         Rect {
+                            x: bounds
+                                .x
+                                .saturating_add(margin.left.min(i32::from(bounds.width))),
                             y,
+                            width,
                             height,
-                            ..bounds
                         },
                         clip,
                     );
-                    y += i32::from(height);
+                    y = y.saturating_add(i32::from(desired));
+                    previous = Some(margin.bottom);
                 }
             }
             Kind::Grid(grid) => {

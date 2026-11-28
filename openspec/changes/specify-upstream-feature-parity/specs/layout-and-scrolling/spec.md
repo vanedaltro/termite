@@ -8,6 +8,14 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - WHEN the same view is laid out twice and then resized
 - THEN allocation is deterministic in documented sibling order and all clipped output stays in bounds
 
+#### Scenario: Stylesheet spacing affects layout and hit testing
+- GIVEN siblings declare per-edge margins and a bordered widget declares padding
+- WHEN the parent arranges and paints its children
+- THEN consecutive margins on the flow axis collapse to the larger adjacent margin
+- AND padding reduces the content area inside the border while preserving the widget surface and hit region
+- AND negative spacing is clipped to the containing region and overlapping widgets follow paint order
+- AND a scroll viewport uses the content area remaining after padding and borders
+
 ### Requirement: Grid and docking
 Grid SHALL support explicit rows and columns, track sizing, gutters and cell spans. Docked and split panes SHALL reserve edges before laying out remaining flow content.
 
