@@ -71,3 +71,21 @@ fn svg_escapes_text_and_represents_wide_cells_without_their_continuations() {
     assert!(svg.contains("textLength=\"16\" lengthAdjust=\"spacingAndGlyphs\">界"));
     assert_eq!(svg.matches("<text ").count(), 3);
 }
+
+#[test]
+fn document_inspection_requires_an_open_session() {
+    let mut session = Session::headless(Size::new(2, 1), Theme::default()).unwrap();
+    session.close().unwrap();
+    for request in [
+        r#"{"op":"inspect"}"#,
+        r#"{"op":"inspect_cell","column":0,"row":0}"#,
+        r#"{"op":"snapshot_svg"}"#,
+    ] {
+        assert!(matches!(
+            termite::document::execute(&mut session, request),
+            Err(termite::document::DocumentError::Runtime(
+                termite::Error::Closed
+            ))
+        ));
+    }
+}

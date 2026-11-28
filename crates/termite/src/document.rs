@@ -1394,8 +1394,7 @@ impl Request {
                 json!(headings(document.headings()))
             }
             Self::Inspect { selector } => {
-                session.refresh_stylesheet();
-                let frame = session.refresh_frame()?.clone();
+                let frame = session.inspect_frame()?.clone();
                 let selected = selector
                     .as_deref()
                     .map(|selector| session.query(selector))
@@ -1420,8 +1419,7 @@ impl Request {
                 })
             }
             Self::InspectCell { column, row } => {
-                session.refresh_stylesheet();
-                let frame = session.refresh_frame()?;
+                let frame = session.inspect_frame()?;
                 frame.cell(column, row).map_or(Value::Null, |cell| {
                     let target = frame
                         .text_target(column, row)
@@ -1435,10 +1433,7 @@ impl Request {
                     })
                 })
             }
-            Self::SnapshotSvg => {
-                session.refresh_stylesheet();
-                json!({"svg": session.refresh_frame()?.snapshot_svg()})
-            }
+            Self::SnapshotSvg => json!({"svg": session.inspect_frame()?.snapshot_svg()}),
             Self::WatchStylesheet { path } => {
                 session.watch_stylesheet(path)?;
                 Value::Null

@@ -124,7 +124,35 @@ async function verify() {
     }
 }
 
-verify().catch((error) => {
+async function verifyProtocolClose() {
+    const host = spawn(path.resolve(process.argv[2]), [], {stdio: ["ignore", "pipe", "pipe"]});
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [address] = await once(output, "line");
+        const url = new URL(address);
+        const token = url.hash.slice(1);
+        const post = (version, message, origin = url.origin) => fetch(url.origin + "/session", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", Origin: origin, "X-Termite-Token": token},
+            body: JSON.stringify({version, message}),
+        });
+        const connect = {kind: "connect", input: {}, columns: 7, rows: 4};
+        assert.equal((await post(1, connect, "http://localhost")).status, 403);
+        assert.equal((await post(1, connect)).status, 200);
+        assert.equal((await post(2, {kind: "refresh"})).status, 400);
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /ProtocolError/);
+        console.log("Browser host origin checking and incompatible protocol teardown verified");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+verify().then(verifyProtocolClose).catch((error) => {
     console.error(error);
     process.exitCode = 1;
 });

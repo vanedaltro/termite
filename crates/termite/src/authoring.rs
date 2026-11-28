@@ -57,6 +57,12 @@ impl Authoring {
 }
 
 impl Session {
+    pub(crate) fn inspect_frame(&mut self) -> Result<&Frame, Error> {
+        self.ensure_open()?;
+        self.refresh_stylesheet();
+        self.refresh_frame()
+    }
+
     /// Watch a regular UTF-8 file for stylesheet changes during draw or diagnostic polling.
     pub fn watch_stylesheet(&mut self, path: impl Into<PathBuf>) -> Result<(), Error> {
         self.ensure_open()?;

@@ -30,6 +30,7 @@ pub struct BrowserHost {
 pub enum BrowserExit {
     ClientDisconnected,
     ConnectionExpired,
+    ProtocolError,
 }
 
 #[derive(Deserialize)]
@@ -160,6 +161,13 @@ impl BrowserHost {
                     continue;
                 }
             };
+            if packet.version != 1 {
+                let _ = send_error(request, 400, "unsupported browser protocol version");
+                if client.connected {
+                    return Ok(BrowserExit::ProtocolError);
+                }
+                continue;
+            }
             if matches!(packet.message, Message::Disconnect) && client.connected {
                 let _ = send(request, 200, "application/json", b"null".to_vec());
                 return Ok(BrowserExit::ClientDisconnected);
@@ -278,12 +286,7 @@ fn read_packet(request: &mut Request) -> Result<Packet, (u16, &'static str)> {
         .as_reader()
         .read_exact(&mut buffer)
         .map_err(|_| (400, "incomplete request"))?;
-    let packet: Packet =
-        serde_json::from_slice(&buffer).map_err(|_| (400, "invalid browser message"))?;
-    if packet.version != 1 {
-        return Err((400, "unsupported browser protocol version"));
-    }
-    Ok(packet)
+    serde_json::from_slice(&buffer).map_err(|_| (400, "invalid browser message"))
 }
 
 fn header<'a>(request: &'a Request, name: &'static str) -> Option<&'a str> {
