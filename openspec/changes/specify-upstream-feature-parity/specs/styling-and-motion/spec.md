@@ -161,3 +161,10 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - THEN the caret and selection map to grapheme boundaries in the unchanged logical document
 - AND vertical movement and scrolling use the same visual rows used to paint the editor
 - AND a line number is painted once for each logical line
+
+#### Scenario: Editor drags follow the text viewport
+- GIVEN the contents of a field or document editor extend beyond its visible bounds
+- WHEN the pointer presses a visible cell and drags past an edge
+- THEN selection boundaries map to logical graphemes with the current viewport offset
+- AND pointer capture keeps the drag with the editor and scrolls toward the edge
+- AND button release or terminal blur ends capture

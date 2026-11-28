@@ -91,6 +91,7 @@ impl FocusNotifications {
 #[derive(Default)]
 pub(crate) struct Routing {
     capture: Option<ComponentId>,
+    pub(crate) editor_capture: Option<ComponentId>,
     hovered: Option<ComponentId>,
     pub(crate) hover_cell: Option<(u16, u16)>,
     pub(crate) pointer_cell: Option<(u16, u16)>,
@@ -104,11 +105,12 @@ impl Routing {
     }
 
     pub(crate) fn capture_owner(&self) -> Option<ComponentId> {
-        self.capture
+        self.capture.or(self.editor_capture)
     }
 
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
+        self.editor_capture = None;
         self.hovered = None;
         self.hover_cell = None;
         self.pointer_cell = None;
@@ -132,6 +134,9 @@ impl Routing {
         self.scroll_pointer.unmount(id);
         if self.capture == Some(id) {
             self.capture = None;
+        }
+        if self.editor_capture == Some(id) {
+            self.editor_capture = None;
         }
         if self.hovered == Some(id) {
             self.hovered = None;
@@ -197,6 +202,7 @@ impl Session {
     pub fn capture_pointer(&mut self, owner: Option<Key>) -> Result<(), Error> {
         self.ensure_open()?;
         self.routing.capture = owner.map(|key| self.task_owner(key)).transpose()?;
+        self.routing.editor_capture = None;
         self.clear_scroll_pointer();
         Ok(())
     }
@@ -295,7 +301,7 @@ impl Session {
         }
         let boundaries = if self
             .routing
-            .capture
+            .capture_owner()
             .or(self.routing.scroll_pointer.capture())
             .is_none()
             && let InteractionInput::Pointer {
@@ -325,8 +331,8 @@ impl Session {
         let outcome = if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
         } else {
-            let scrollbar =
-                self.routing.capture.is_none() && self.route_scroll_pointer(target, &input)?;
+            let scrollbar = self.routing.capture_owner().is_none()
+                && self.route_scroll_pointer(target, &input)?;
             let handled = scrollbar
                 || match target {
                     Some(key) => {
@@ -353,6 +359,15 @@ impl Session {
                 _ => self.dispatch_legacy(legacy)?,
             }
         };
+        if matches!(
+            input,
+            InteractionInput::Pointer {
+                pointer: PointerKind::Up(crate::PointerButton::Left),
+                ..
+            }
+        ) {
+            self.routing.editor_capture = None;
+        }
         Ok(Some((
             RoutedInput {
                 input,
@@ -366,12 +381,14 @@ impl Session {
     fn target_for(&mut self, input: &InteractionInput) -> Result<Option<Key>, Error> {
         Ok(match input {
             InteractionInput::Pointer { column, row, .. } => {
-                if self.routing.scroll_pointer.capture().is_some() {
+                if self.routing.scroll_pointer.capture().is_some()
+                    || self.routing.editor_capture.is_some()
+                {
                     self.refresh_frame()?;
                 }
                 if let Some(owner) = self
                     .routing
-                    .capture
+                    .capture_owner()
                     .or(self.routing.scroll_pointer.capture())
                 {
                     Some(owner.key)
@@ -437,6 +454,13 @@ impl Session {
 
     pub(crate) fn set_focus(&mut self, key: Option<Key>) {
         if key != self.focus {
+            if self
+                .routing
+                .editor_capture
+                .is_some_and(|owner| Some(owner.key) != key)
+            {
+                self.routing.editor_capture = None;
+            }
             self.focus = key;
             self.focus_reveal = key.is_some();
             self.invalidate(self.styles.state_invalidation());

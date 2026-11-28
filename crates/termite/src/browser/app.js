@@ -125,18 +125,24 @@ function pointer(event, pointer) {
     const bounds = screen.getBoundingClientRect();
     const column = Math.floor((event.clientX - bounds.left) / cellWidth);
     const row = Math.floor((event.clientY - bounds.top) / cellHeight);
-    if (column < 0 || row < 0 || column >= Number(screen.dataset.columns) || row >= Number(screen.dataset.rows)) return;
-    input({kind: "pointer", column, row, pointer, modifiers: modifiers(event)});
+    const captured = screen.hasPointerCapture(event.pointerId);
+    if (!captured && (column < 0 || row < 0 || column >= Number(screen.dataset.columns) || row >= Number(screen.dataset.rows))) return;
+    const coordinate = (value) => Math.min(65535, Math.max(0, value));
+    input({kind: "pointer", column: coordinate(column), row: coordinate(row), pointer, modifiers: modifiers(event)});
 }
 
 screen.addEventListener("keydown", keyEvent);
 screen.addEventListener("keyup", keyEvent);
 screen.addEventListener("pointerdown", (event) => {
     screen.focus();
+    if (connected && capabilities.mouse && event.button === 0) screen.setPointerCapture(event.pointerId);
     if (pointerButtons[event.button]) pointer(event, {down: pointerButtons[event.button]});
 });
 screen.addEventListener("pointerup", (event) => {
     if (pointerButtons[event.button]) pointer(event, {up: pointerButtons[event.button]});
+});
+screen.addEventListener("pointercancel", (event) => {
+    if (screen.hasPointerCapture(event.pointerId)) pointer(event, {up: "left"});
 });
 screen.addEventListener("pointermove", (event) => {
     const button = event.buttons & 1 ? "left" : event.buttons & 2 ? "right" : event.buttons & 4 ? "middle" : null;

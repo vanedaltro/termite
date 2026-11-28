@@ -109,6 +109,13 @@ async function verify() {
             screen.dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, bubbles: true}));
         });
         await page.waitForFunction(() => window.lastTermiteFrame.cells[81].symbol === "y");
+        await page.mouse.move(0, 20);
+        await page.mouse.down();
+        await page.mouse.move(20, 45);
+        await page.mouse.up();
+        await page.waitForFunction(() => window.termiteFrames.some((frame) =>
+            frame.input.kind === "pointer" && frame.input.pointer.drag === "left" && frame.target === 3));
+        await page.keyboard.press("End");
         await page.keyboard.press("Tab");
         await page.keyboard.press("Enter");
         await page.waitForFunction(() => window.termiteFrames.some((frame) => frame.outcome.action === 42));

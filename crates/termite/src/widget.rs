@@ -79,38 +79,6 @@ impl EditorWidget {
                     y: self.scroll_y,
                 });
             }
-            InteractionInput::Pointer {
-                column,
-                row,
-                pointer:
-                    PointerKind::Down(PointerButton::Left) | PointerKind::Drag(PointerButton::Left),
-                modifiers,
-            } if bounds.contains(i32::from(*column), i32::from(*row)) => {
-                let visual_row = (i32::from(*row) - bounds.y) as usize;
-                if visual_row >= usize::from(viewport.rows) {
-                    return None;
-                }
-                let column = (i32::from(*column) - bounds.x) as usize;
-                let position = layout
-                    .hit(
-                        &self.editor,
-                        visual_row + usize::from(viewport.scroll),
-                        column,
-                    )
-                    .unwrap_or_else(|| self.editor.value().len());
-                self.editor.move_to(
-                    position,
-                    modifiers.shift
-                        || matches!(
-                            input,
-                            InteractionInput::Pointer {
-                                pointer: PointerKind::Drag(_),
-                                ..
-                            }
-                        ),
-                );
-                EditEvent::Selection
-            }
             InteractionInput::Key {
                 key:
                     key @ (KeySymbol::Up
@@ -147,6 +115,59 @@ impl EditorWidget {
             );
         }
         Some(WidgetOutcome::Edit { event })
+    }
+
+    fn select_pointer(
+        &mut self,
+        geometry: crate::Geometry,
+        wrapped: Option<WrappedEditor>,
+        cell: (i32, i32),
+        extend: bool,
+    ) -> bool {
+        let bounds = geometry.bounds;
+        let rows = bounds.height.min(self.rows);
+        let clip = geometry.clip.intersection(Rect {
+            height: rows,
+            ..bounds
+        });
+        if clip.empty() {
+            return false;
+        }
+        let (column, row) = cell;
+        let pan = |value, first, end, previous: u16, max| {
+            let delta = i16::from(value >= end) - i16::from(value < first);
+            previous.saturating_add_signed(delta).min(max)
+        };
+        let x = (column.clamp(clip.x, clip.right() - 1) - bounds.x) as usize;
+        let y = (row.clamp(clip.y, clip.bottom() - 1) - bounds.y) as usize;
+        let previous_scroll = (self.scroll_x, self.scroll_y);
+        let position = if let Some(viewport) = wrapped {
+            let layout = EditorLayout::new(&self.editor, bounds.width);
+            self.scroll_x = 0;
+            self.scroll_y = pan(
+                row,
+                clip.y,
+                clip.bottom(),
+                viewport.scroll,
+                layout.row_count().saturating_sub(rows),
+            );
+            layout
+                .hit(&self.editor, y + usize::from(self.scroll_y), x)
+                .unwrap_or_else(|| self.editor.value().len())
+        } else {
+            let (max_x, max_y) = self.editor.scroll_limits(bounds.width, rows);
+            self.scroll_x = pan(column, clip.x, clip.right(), self.scroll_x, max_x);
+            self.scroll_y = pan(row, clip.y, clip.bottom(), self.scroll_y, max_y);
+            self.editor.hit_unwrapped(
+                y + usize::from(self.scroll_y),
+                x + usize::from(self.scroll_x),
+            )
+        };
+        let previous = (self.editor.cursor(), self.editor.selection());
+        self.editor.move_to(position, extend);
+        self.editor.follow_wrapped_caret = false;
+        previous != (self.editor.cursor(), self.editor.selection())
+            || previous_scroll != (self.scroll_x, self.scroll_y)
     }
 }
 
@@ -696,15 +717,19 @@ impl Session {
         ) {
             return Ok(false);
         }
+        let editor_captured = self
+            .routing
+            .editor_capture
+            .is_some_and(|owner| owner.key == key);
         let frame = self.refresh_frame()?;
         if let InteractionInput::Pointer { column, row, .. } = input
+            && !editor_captured
             && frame.pointer_hits_border(key, *column, *row)
         {
             return Ok(false);
         }
-        let bounds = frame
-            .content_geometry(key)
-            .map_or(Rect::default(), |item| item.bounds);
+        let geometry = frame.content_geometry(key);
+        let bounds = geometry.map_or(Rect::default(), |item| item.bounds);
         let markdown = frame.markdown_viewports.get(&key).map(|viewport| {
             let links = if matches!(
                 input,
@@ -720,6 +745,11 @@ impl Session {
             (*viewport, links)
         });
         let wrapped_editor = frame.wrapped_editors.get(&key).copied();
+        if let Some(geometry) = geometry
+            && let Some(handled) = self.route_editor_pointer(key, input, geometry, wrapped_editor)
+        {
+            return Ok(handled);
+        }
         if focusable
             && matches!(
                 input,
@@ -771,5 +801,62 @@ impl Session {
         self.queue_widget(key, outcome);
         self.invalidate(invalidation);
         Ok(true)
+    }
+
+    fn route_editor_pointer(
+        &mut self,
+        key: Key,
+        input: &InteractionInput,
+        geometry: crate::Geometry,
+        wrapped: Option<WrappedEditor>,
+    ) -> Option<bool> {
+        let InteractionInput::Pointer {
+            column,
+            row,
+            pointer,
+            modifiers,
+        } = *input
+        else {
+            return None;
+        };
+        let id = self.component(key)?.id;
+        let Some(Widget::Editor(editor)) = self.widget(key) else {
+            return None;
+        };
+        let captured = self.routing.editor_capture == Some(id);
+        let cell = (i32::from(column), i32::from(row));
+        let clip = geometry.clip.intersection(Rect {
+            height: geometry.bounds.height.min(editor.rows),
+            ..geometry.bounds
+        });
+        let down = pointer == PointerKind::Down(PointerButton::Left);
+        let up = pointer == PointerKind::Up(PointerButton::Left);
+        if down && clip.contains(cell.0, cell.1) {
+            self.set_focus(Some(key));
+            if self.routing.capture_owner().is_none_or(|owner| owner == id) {
+                self.routing.editor_capture = Some(id);
+            }
+        } else if !captured || !(up || pointer == PointerKind::Drag(PointerButton::Left)) {
+            return None;
+        }
+        if up {
+            self.routing.editor_capture = None;
+        }
+        let Some(Widget::Editor(editor)) = self.widget_mut(key) else {
+            return Some(false);
+        };
+        // Release ends capture even if the pointer was outside or the view became clipped.
+        let changed = (!up || clip.contains(cell.0, cell.1))
+            && editor.select_pointer(geometry, wrapped, cell, !down || modifiers.shift);
+        if changed || down {
+            self.queue_widget(
+                key,
+                WidgetOutcome::Edit {
+                    event: EditEvent::Selection,
+                },
+            );
+            self.invalidate(Invalidation::Paint);
+        }
+        Some(true)
     }
 }

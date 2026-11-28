@@ -663,6 +663,30 @@ impl EditorLayout {
 }
 
 impl Editor {
+    pub(crate) fn hit_unwrapped(&self, row: usize, column: usize) -> usize {
+        let mut base = 0;
+        for (index, line) in self.value().split('\n').enumerate() {
+            if index == row {
+                let gutter = if self.line_numbers {
+                    (index + 1).to_string().len() + 3
+                } else {
+                    0
+                };
+                let limit = column.saturating_sub(gutter);
+                let mut cells = 0;
+                for (offset, grapheme) in line.grapheme_indices(true) {
+                    cells += self.glyph_width(grapheme);
+                    if cells > limit {
+                        return base + offset;
+                    }
+                }
+                return base + line.len();
+            }
+            base += line.len() + 1;
+        }
+        self.value().len()
+    }
+
     fn glyph_width(&self, grapheme: &str) -> usize {
         self.mask.map_or_else(
             || termite_render::display_symbol(grapheme).width(),

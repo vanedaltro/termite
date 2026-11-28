@@ -226,6 +226,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "editor-soft-wrap")
+    verify_replay(stage, sys.argv[2], "editor-pointer-selection")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")
