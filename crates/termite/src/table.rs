@@ -76,6 +76,38 @@ pub enum TableRowHeight {
     Auto,
 }
 
+/// Optional alternation for body rows and a separate style for pinned rows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TableRowStyles {
+    pub even: TextStyle,
+    pub odd: TextStyle,
+    pub pinned: TextStyle,
+}
+
+#[derive(Clone, Copy)]
+struct CellStyle {
+    row: TextStyle,
+    selected: bool,
+}
+
+impl CellStyle {
+    fn apply(self, span: TextStyle) -> TextStyle {
+        TextStyle {
+            foreground: self
+                .selected
+                .then_some(Color::Cyan)
+                .or(span.foreground)
+                .or(self.row.foreground),
+            background: span.background.or(self.row.background),
+            bold: self
+                .selected
+                .then_some(true)
+                .or(span.bold)
+                .or(self.row.bold),
+        }
+    }
+}
+
 const WRAPPED_CELL: TextFlow = TextFlow {
     align: TextAlign::Start,
     overflow: TextOverflow::Wrap,
@@ -133,6 +165,7 @@ pub struct Table {
     rows: Vec<TableRow>,
     styled_cells: BTreeMap<(Key, Key), RichText>,
     row_heights: BTreeMap<Key, TableRowHeight>,
+    row_styles: TableRowStyles,
     row_ends: Vec<usize>,
     options: TableOptions,
     row_labels: TableRowLabels,
@@ -155,6 +188,7 @@ impl Table {
             rows,
             styled_cells: BTreeMap::new(),
             row_heights: BTreeMap::new(),
+            row_styles: TableRowStyles::default(),
             row_ends,
             options,
             row_labels: TableRowLabels::default(),
@@ -218,6 +252,12 @@ impl Table {
     pub fn with_row_heights(mut self, heights: BTreeMap<Key, TableRowHeight>) -> Self {
         self.row_heights = heights;
         self.measure_rows();
+        self
+    }
+
+    /// Style even and odd body rows and pinned rows independently.
+    pub fn with_row_styles(mut self, styles: TableRowStyles) -> Self {
+        self.row_styles = styles;
         self
     }
 
@@ -541,20 +581,23 @@ impl Table {
                 .contains_key(&row)
                 .then_some(WidgetOutcome::TableRowLabelSelected { row });
         };
-        if !self.show_cursor {
-            return None;
-        }
-        if row.is_none()
-            && !(self.options.selection == TableSelection::Column && y == 0 && self.options.header)
-        {
-            return None;
-        }
         let mut offset = 0usize;
         let column = self.column_indices(left).find(|&column| {
             offset += size(&self.columns[column]);
             x < offset
         })?;
-        self.select(row.or_else(|| self.position().0), Some(column), bounds);
+        if self.options.header && y == 0 {
+            let header = &self.columns[column];
+            return Some(WidgetOutcome::TableHeaderSelected {
+                column: header.key,
+                index: column,
+                label: header.header.clone(),
+            });
+        }
+        if !self.show_cursor {
+            return None;
+        }
+        self.select(Some(row?), Some(column), bounds);
         self.top = top;
         Some(self.outcome(false))
     }
@@ -619,7 +662,17 @@ impl Table {
     pub(crate) fn display(&self, focused: bool, bounds: Rect) -> RichText {
         let (left, top) = self.offsets_in(bounds);
         let mut spans = Vec::new();
-        let mut paint = |row: Option<&TableRow>, footer: bool, window: Range<usize>| {
+        let mut paint = |index: Option<usize>, footer: bool, window: Range<usize>| {
+            let row = index.map(|index| &self.rows[index]);
+            let row_style = match index {
+                None => TextStyle {
+                    bold: Some(true),
+                    ..TextStyle::default()
+                },
+                Some(index) if index < self.pinned_rows() => self.row_styles.pinned,
+                Some(index) if index % 2 == 0 => self.row_styles.even,
+                Some(_) => self.row_styles.odd,
+            };
             let wrap = row.is_some_and(|row| {
                 matches!(
                     self.row_heights.get(&row.key),
@@ -643,10 +696,12 @@ impl Table {
                     self.label_width,
                     first,
                     wrap,
-                    TextStyle {
-                        foreground: selected.then_some(Color::Cyan),
-                        bold: Some(true),
-                        ..TextStyle::default()
+                    CellStyle {
+                        row: TextStyle {
+                            bold: Some(true),
+                            ..row_style
+                        },
+                        selected,
                     },
                 );
             }
@@ -656,10 +711,9 @@ impl Table {
                 }
                 let column = &self.columns[index];
                 let selected = focused && self.show_cursor && self.highlighted(row, column.key);
-                let style = TextStyle {
-                    foreground: selected.then_some(Color::Cyan),
-                    bold: (selected || row.is_none()).then_some(true),
-                    ..TextStyle::default()
+                let style = CellStyle {
+                    row: row_style,
+                    selected,
                 };
                 if let Some(text) =
                     row.and_then(|row| self.styled_cells.get(&(row.key, column.key)))
@@ -692,7 +746,7 @@ impl Table {
             .row_window(0..pinned)
             .chain(self.row_window(scroll_start..(body + top)));
         for (index, window) in rows {
-            paint(Some(&self.rows[index]), false, window);
+            paint(Some(index), false, window);
         }
         if self.options.footer {
             paint(None, true, 0..1);
@@ -723,12 +777,12 @@ fn append_plain_cell(
     width: u16,
     first: u16,
     wrap: bool,
-    style: TextStyle,
+    style: CellStyle,
 ) {
     if wrap {
         append_styled_cell(lines, &RichText::plain(text), width, first, true, style);
     } else {
-        lines[0].push(TextSpan::plain(pad(text, width)).styled(style));
+        lines[0].push(TextSpan::plain(pad(text, width)).styled(style.apply(TextStyle::default())));
     }
 }
 
@@ -738,7 +792,7 @@ fn append_styled_cell(
     width: u16,
     first: u16,
     wrap: bool,
-    style: TextStyle,
+    style: CellStyle,
 ) {
     let height = first + lines.len() as u16;
     let glyphs = if wrap {
@@ -753,15 +807,11 @@ fn append_styled_cell(
     for (offset, line) in lines.iter_mut().enumerate() {
         let mut used = 0;
         while let Some(glyph) = glyphs.next_if(|glyph| glyph.row == first + offset as u16) {
-            line.push(TextSpan::plain(glyph.text).styled(TextStyle {
-                foreground: style.foreground.or(glyph.style.foreground),
-                background: glyph.style.background,
-                bold: style.bold.or(glyph.style.bold),
-            }));
+            line.push(TextSpan::plain(glyph.text).styled(style.apply(glyph.style)));
             used = glyph.column + glyph.width;
         }
         let padding = usize::from(width.saturating_sub(used)) + 1;
-        line.push(TextSpan::plain(" ".repeat(padding)).styled(style));
+        line.push(TextSpan::plain(" ".repeat(padding)).styled(style.apply(TextStyle::default())));
     }
 }
 

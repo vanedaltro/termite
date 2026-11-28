@@ -96,6 +96,7 @@ typedef struct {
 #define TERMITE_CAP_TABLE_LABELS UINT64_C(16777216)
 #define TERMITE_CAP_STYLED_TABLE_CELLS UINT64_C(33554432)
 #define TERMITE_CAP_TABLE_ROW_HEIGHTS UINT64_C(67108864)
+#define TERMITE_CAP_TABLE_ROW_STYLES UINT64_C(134217728)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);

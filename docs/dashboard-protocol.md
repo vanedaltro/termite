@@ -344,6 +344,17 @@ terminal lines after the pinned rows, so wheel and page navigation can
 move within a row taller than the viewport. Native Rust uses
 `Table::with_row_heights` and `TableRowHeight`.
 
+ABI 1.28 advertises `TERMITE_CAP_TABLE_ROW_STYLES`. Set `row_styles` with
+`even`, `odd`, and `pinned` text style overrides. Even and odd refer to
+the zero-based position in the table's row order. All lines of a row
+share its style. Explicit cell spans take precedence over the row style,
+and selection applies its highlight over the text.
+
+Clicking a visible column header emits `table_header_selected` with the
+column key as `column`, its zero-based `index`, and its `label`. Header
+clicks leave the selection intact and work with the cursor hidden.
+Click a body cell to change the selected column.
+
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.

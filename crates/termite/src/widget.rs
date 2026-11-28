@@ -494,6 +494,11 @@ pub enum WidgetOutcome {
     TableRowLabelSelected {
         row: Key,
     },
+    TableHeaderSelected {
+        column: Key,
+        index: usize,
+        label: String,
+    },
     TreeExpanded {
         item: Key,
         expanded: bool,

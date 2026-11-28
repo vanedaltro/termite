@@ -61,6 +61,7 @@ const CapabilityWorkerProgress = C.TERMITE_CAP_WORKER_PROGRESS
 const CapabilityTableLabels = C.TERMITE_CAP_TABLE_LABELS
 const CapabilityStyledTableCells = C.TERMITE_CAP_STYLED_TABLE_CELLS
 const CapabilityTableRowHeights = C.TERMITE_CAP_TABLE_ROW_HEIGHTS
+const CapabilityTableRowStyles = C.TERMITE_CAP_TABLE_ROW_STYLES
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

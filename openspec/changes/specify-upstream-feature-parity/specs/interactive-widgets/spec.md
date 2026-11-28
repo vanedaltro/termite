@@ -35,3 +35,14 @@ labels, pinned rows, cell styles, and pointer targeting aligned.
 - WHEN the application pages within the tall row and clicks a visible continuation line
 - THEN the pinned rows stay visible and the pointer selects the corresponding keyed cell
 - AND resizing clamps the scroll offset without losing the keyed selection
+
+### Requirement: Table row styles and header interactions
+Tables SHALL support alternating body row styles, independent pinned row
+styles, and keyed header click events.
+
+#### Scenario: Preserve row styling and header identity while scrolling
+- GIVEN a table has alternating row styles, a multiline row, and a pinned column
+- WHEN an application scrolls the table and clicks a visible header
+- THEN each continuation line keeps its owning row's style
+- AND the header event reports the visible column's key, label, and index without moving the data cursor
+- AND header events remain available when the selection cursor is hidden

@@ -561,6 +561,24 @@ struct SceneTableRowHeight {
     lines: Option<u16>,
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneTableRowStyles {
+    even: SceneTextStyle,
+    odd: SceneTextStyle,
+    pinned: SceneTextStyle,
+}
+
+impl SceneTableRowStyles {
+    fn build(self) -> Result<crate::TableRowStyles, DocumentError> {
+        Ok(crate::TableRowStyles {
+            even: self.even.build()?,
+            odd: self.odd.build()?,
+            pinned: self.pinned.build()?,
+        })
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum SceneBorderText {
@@ -706,6 +724,8 @@ enum SceneLayout {
         styled_cells: Vec<SceneTableCell>,
         #[serde(default)]
         row_heights: Vec<SceneTableRowHeight>,
+        #[serde(default)]
+        row_styles: SceneTableRowStyles,
     },
     Tree {
         entries: Vec<TreeEntry>,
@@ -1140,6 +1160,7 @@ impl SceneLayout {
                 show_cursor,
                 styled_cells,
                 row_heights,
+                row_styles,
             } => {
                 let mut cells = BTreeMap::new();
                 for cell in styled_cells {
@@ -1168,7 +1189,8 @@ impl SceneLayout {
                             .with_row_labels(row_labels)
                             .with_cursor_visible(show_cursor.unwrap_or(true))
                             .with_styled_cells(cells)
-                            .with_row_heights(heights),
+                            .with_row_heights(heights)
+                            .with_row_styles(row_styles.build()?),
                     ),
                 )
             }
