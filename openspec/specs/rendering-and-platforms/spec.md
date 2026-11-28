@@ -1,4 +1,9 @@
-## ADDED Requirements
+# rendering-and-platforms Specification
+
+## Purpose
+Define Termite frame operations, transports, viewport modes, and the alloc-only rendering profile.
+
+## Requirements
 
 ### Requirement: Frame buffers and custom widgets
 Termite SHALL expose safe cell, buffer, rectangle and frame operations such as composition, clipping, diffing and cursor placement, plus custom stateless and stateful components. Managed bindings SHALL be able to submit batched custom draw commands.

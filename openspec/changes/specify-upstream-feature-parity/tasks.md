@@ -23,9 +23,11 @@ records staged gallery and terminal results for the widget families.
 
 ## 4. Deliver transports and tooling
 
-- [ ] 4.1 Implement full, fixed and inline terminal viewports, scrollback and backend capability negotiation. Test declared platform profiles in pseudoterminals.
-- [ ] 4.2 Specify and implement the browser transport and native Rust alloc-only rendering profiles. Verify clean builds and transport equivalence within each profile.
-- [ ] 4.3 Implement deterministic replay, snapshot export, inspection, live stylesheet reload and language-specific authoring helpers.
+- [x] 4.1 Implement full, fixed and inline terminal viewports, scrollback and backend capability negotiation. Test declared platform profiles in pseudoterminals.
+- [x] 4.2 Specify and implement the browser transport and native Rust alloc-only rendering profiles. Verify clean builds and transport equivalence within each profile.
+- [x] 4.3 Implement deterministic replay, snapshot export, inspection, live stylesheet reload and language-specific authoring helpers.
+
+The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md) describe the tested and unsupported combinations.
 
 ## 5. Verify the parity claim
 

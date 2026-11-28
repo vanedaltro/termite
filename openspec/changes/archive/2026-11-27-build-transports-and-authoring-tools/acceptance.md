@@ -14,11 +14,16 @@
 
 Record the target, backend, effective capabilities, and verification command for each supported profile. Track untested and unsupported combinations explicitly.
 
-## Proposed verification profiles
+## Verified profiles
 
-| Target | Planned verification |
+| Target | Scope and evidence |
 | --- | --- |
-| Ubuntu 24.04 and macOS 15 | Crossterm and in-memory runs, the six staged language APIs, and live terminal viewport tests |
-| Optional Termina, Termion, and Termwiz adapters | Build with Rust 1.88 and run each compatible backend and viewport combination on its declared platform |
-| Chromium on Ubuntu 24.04 | Real-browser input, resize, frame rendering, and disconnect against the reference host |
-| Bare-metal Rust | Build the alloc-only consumer for `thumbv7em-none-eabihf` and compare logical frames on the hosted runner |
+| Ubuntu 24.04 and macOS 15 | Crossterm fullscreen, fixed, and inline PTYs. Tests cover region scrolling, pointer translation, resize, scrollback insertion, and terminal restoration. The staged suite verifies ABI 1.4 and the six hosted APIs |
+| Ubuntu 24.04 and macOS 15 with optional backend features | Termina, Termion, and Termwiz fullscreen rendering, normalized input, and terminal restoration. Other viewport combinations for these adapters return the documented unsupported result |
+| Chromium on Ubuntu 24.04 | Browser editing, pointer input, resize, wide-cell occupancy, headless frame parity, origin validation, and session teardown |
+| Bare-metal Rust `thumbv7em-none-eabihf` | The no-std consumer builds for the declared target. Hosted tests compare shared styled text, progress, sparklines, and custom cell buffers |
+
+The Chromium test also passed locally on macOS. The embedded check compiles a
+library for the declared target. Other browser engines and hosted platform
+profiles are outside the verification matrix.
+[Implementation CI](https://github.com/vanedaltro/termite/actions/runs/46091975140)

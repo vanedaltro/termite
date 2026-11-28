@@ -1,4 +1,9 @@
-## ADDED Requirements
+# developer-tools Specification
+
+## Purpose
+Define shared Termite replay, inspection, diagnostics, and authoring tools.
+
+## Requirements
 
 ### Requirement: Deterministic replay and snapshots
 Termite SHALL provide a headless test driver with event injection, viewport control, logical time, inspectable components and cells, and exportable visual snapshots.

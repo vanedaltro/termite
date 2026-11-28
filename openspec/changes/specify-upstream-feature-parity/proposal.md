@@ -16,8 +16,6 @@ Termite needs a reviewable contract for the graphical and application features p
 
 - **application-model** Component lifecycle, messages, reactive state, timers and workers.
 - **layout-and-scrolling** Geometry, layout composition, docking, layers and scrolling.
-- **rendering-and-platforms** Frame APIs, backend modes, browser transport and alloc-only profile.
-- **developer-tools** Headless replay, snapshots, inspection and authoring tools.
 - **portability-contract** Feature coverage, installation and equivalence across APIs.
 
 ### Modified Capabilities
@@ -31,6 +29,12 @@ Termite needs a reviewable contract for the graphical and application features p
 The [content, widgets, and motion change](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)
 delivered styled content, editing, interactive and visual widgets, and clock-driven transitions.
 The inventory links those requirements to their living specs.
+
+### Delivered in Milestone 5
+
+The [transports and authoring tools change](../archive/2026-11-27-build-transports-and-authoring-tools/tasks.md)
+delivered terminal viewport and backend profiles, browser transport,
+alloc-only Rust rendering, and shared replay and authoring tools.
 
 ## Impact
 

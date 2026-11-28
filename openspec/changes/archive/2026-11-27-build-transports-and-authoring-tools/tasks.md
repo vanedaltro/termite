@@ -22,5 +22,7 @@
 
 ## 5. Verify and deliver
 
-- [ ] Verify profile-specific PTY, browser, embedded-build, and shared replay checkpoints. Rerun Milestones 1–4 regressions.
-- [ ] Record the tested profile matrix, validate OpenSpec, verify delivery on remote main, and archive the completed change.
+- [x] Verify profile-specific PTY, browser, embedded-build, and shared replay checkpoints. Rerun Milestones 1–4 regressions.
+- [x] Record the tested profile matrix, validate OpenSpec, verify delivery on remote main, and archive the completed change.
+
+Linux and macOS passed the 22-step transport and 4-step authoring replays across Rust, C, C++, Python, Go, and Lua. The run also verified fullscreen, fixed, and inline PTYs, the three opt-in fullscreen backends, and Milestones 1–4. Linux ran Chromium parity and teardown checks and built the bare-metal consumer for `thumbv7em-none-eabihf`. The tested [implementation revision](https://github.com/vanedaltro/termite/commit/eb5423f2d43bd793d3e92a26cd287f9b61fdbf5d) reached remote main. [Consumer CI](https://github.com/vanedaltro/termite/actions/runs/46091975140)
