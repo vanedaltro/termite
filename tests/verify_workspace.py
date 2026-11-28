@@ -246,6 +246,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-layout-switch")
     verify_replay(stage, sys.argv[2], "stylesheet-layer-layout")
     verify_replay(stage, sys.argv[2], "stylesheet-widget-alignment")
+    verify_replay(stage, sys.argv[2], "stylesheet-chrome-alignment")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

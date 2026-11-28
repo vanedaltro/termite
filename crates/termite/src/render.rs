@@ -2773,16 +2773,6 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
-    fn paint_rich(&mut self, key: Key, bounds: Rect, clip: Rect, text: &crate::RichText) {
-        self.paint_glyphs(
-            key,
-            bounds,
-            clip,
-            self.theme.text,
-            text.layout(bounds.width, bounds.height),
-        );
-    }
-
     fn text_flow(
         &self,
         align: crate::TextAlign,
@@ -2822,10 +2812,25 @@ impl<'view> Painter<'_, 'view> {
             Some(flow) => text.layout_with_flow(bounds.width, viewport_rows, flow),
             None => text.layout(bounds.width, viewport_rows),
         };
-        let [horizontal, vertical] = self.content_alignment();
-        if [horizontal, vertical] == [AxisAlignment::Start; 2] {
-            return (glyphs, (0, 0));
-        }
+        let alignment = self.content_alignment();
+        let occupied_rows = if alignment[1] == AxisAlignment::Start {
+            0
+        } else {
+            text.total_rows(bounds.width, flow)
+                .saturating_sub(text.scroll_y)
+                .min(viewport_rows)
+        };
+        let offset = Self::align_glyphs(bounds, alignment, occupied_rows, min_columns, &mut glyphs);
+        (glyphs, offset)
+    }
+
+    fn align_glyphs(
+        bounds: Rect,
+        [horizontal, vertical]: [AxisAlignment; 2],
+        occupied_rows: u16,
+        min_columns: u16,
+        glyphs: &mut [crate::TextGlyph<'_>],
+    ) -> (u16, u16) {
         let column = if horizontal == AxisAlignment::Start {
             0
         } else {
@@ -2837,20 +2842,14 @@ impl<'view> Painter<'_, 'view> {
                 .max(min_columns);
             horizontal.offset(bounds.width, width)
         };
-        let row = if vertical == AxisAlignment::Start {
-            0
-        } else {
-            let height = text
-                .total_rows(bounds.width, flow)
-                .saturating_sub(text.scroll_y)
-                .min(viewport_rows);
-            vertical.offset(bounds.height, height)
-        };
-        for glyph in &mut glyphs {
-            glyph.column += column;
-            glyph.row += row;
+        let row = vertical.offset(bounds.height, occupied_rows);
+        if (column, row) != (0, 0) {
+            for glyph in glyphs {
+                glyph.column += column;
+                glyph.row += row;
+            }
         }
-        (glyphs, (column, row))
+        (column, row)
     }
 
     fn paint_widget_text(
@@ -2951,11 +2950,34 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Chrome(chrome) => {
                 let text = chrome.display(bounds.width, self.details.title, self.details.hints);
-                self.paint_rich(node.key, bounds, clip, &text);
+                self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
             }
             Kind::Panes(panes) if panes.has_header() => {
                 let text = panes.header(self.details.selectors.focus == Some(node.key));
-                self.paint_rich(node.key, bounds, clip, &text);
+                let header = Rect {
+                    height: 1,
+                    ..bounds
+                };
+                let columns = span_columns(&text.spans);
+                let (glyphs, (column, _)) = self.aligned_glyphs(&text, header, None, 1, columns);
+                if self.content_alignment()[0] != AxisAlignment::Start {
+                    Arc::make_mut(&mut self.frame.widget_viewports).insert(
+                        node.key,
+                        Rect::new(
+                            bounds.x + i32::from(column),
+                            bounds.y,
+                            columns.min(bounds.width),
+                            1,
+                        ),
+                    );
+                }
+                self.paint_glyphs(
+                    node.key,
+                    header,
+                    clip.intersection(header),
+                    self.theme.text,
+                    glyphs,
+                );
             }
             Kind::Buffer(buffer) => {
                 let size = buffer.size();
@@ -3099,31 +3121,37 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
-    fn paint_help(&mut self, key: Key, mut bounds: Rect, clip: Rect) {
-        if let Some(source) = self.details.contextual_help {
-            let help = crate::MarkdownDocument::parse(source).into_text();
+    fn paint_help(&mut self, key: Key, bounds: Rect, clip: Rect) {
+        let help = self
+            .details
+            .contextual_help
+            .map(|source| crate::MarkdownDocument::parse(source).into_text());
+        let mut glyphs = help.as_ref().map_or_else(Vec::new, |help| {
             let help_limit = if self.details.hints.is_empty() {
                 bounds.height
             } else {
                 bounds.height.saturating_sub(1).div_ceil(2)
             };
-            let help_rows = help
-                .layout(bounds.width, help_limit)
-                .last()
-                .map_or(0, |glyph| glyph.row + 1);
-            let help_bounds = Rect {
-                height: help_rows,
-                ..bounds
-            };
-            self.paint_rich(key, help_bounds, clip, &help);
-            bounds.y += i32::from(help_rows);
-            bounds.height -= help_rows;
-        }
-        let keys = crate::Chrome::KeyPanel {
-            rows: bounds.height,
-        }
-        .display(bounds.width, self.details.title, self.details.hints);
-        self.paint_rich(key, bounds, clip, &keys);
+            help.layout(bounds.width, help_limit)
+        });
+        let help_rows = glyphs.last().map_or(0, |glyph| glyph.row + 1);
+        let remaining = bounds.height - help_rows;
+        let keys = crate::Chrome::KeyPanel { rows: remaining }.display(
+            bounds.width,
+            self.details.title,
+            self.details.hints,
+        );
+        glyphs.extend(
+            keys.layout(bounds.width, remaining)
+                .into_iter()
+                .map(|mut glyph| {
+                    glyph.row += help_rows;
+                    glyph
+                }),
+        );
+        let rows = glyphs.last().map_or(0, |glyph| glyph.row + 1);
+        Self::align_glyphs(bounds, self.content_alignment(), rows, 0, &mut glyphs);
+        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
     }
 }
 

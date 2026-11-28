@@ -456,7 +456,7 @@ impl Node {
             }
             Kind::Widget(Widget::Choice(choice)) => {
                 let (column, row) = cell?;
-                let geometry = frame.content_geometry(self.key)?;
+                let geometry = frame.widget_geometry(self.key)?;
                 if !geometry.clip.contains(i32::from(column), i32::from(row)) {
                     return None;
                 }

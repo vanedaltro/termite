@@ -32,7 +32,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Lists and trees | Rust tree tests and staged gallery replay | Index list, tree and directory cases, including retained selection |
 | Data tables | Rust table tests and staged gallery replay | Index row/cell navigation, scrolling, updates and retained selection |
 | Tabs and content containers | Rust pane tests and staged gallery replay | Index tabs, tab panes, collapsible regions and content switching separately |
-| Labels and structural widgets | Rust chrome and widget fixtures, staged gallery replay | Index the named structural families, including digits, rule and welcome equivalents |
+| Labels and structural widgets | Rust chrome tests, staged gallery and [structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson) | Verify installed artifacts for headings, footers, welcome text, digits, separators, contextual help, key panels, and pane header input |
 | Progress and indicators | Rust visual tests and staged gallery replay | Index gauge, line gauge and loading indicator outcomes |
 | Charts and sparklines | Rust visual tests and staged gallery replay | Index grouped bars, datasets, axes and sparkline cases |
 | Canvas and drawing primitives | Rust drawing tests and staged gallery replay | Index each shape, marker mode, clear/fill and clipping case |

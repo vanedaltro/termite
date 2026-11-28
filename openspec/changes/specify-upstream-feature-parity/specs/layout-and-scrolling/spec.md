@@ -29,6 +29,12 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - AND editor scrolling retains the configured number of visible rows
 - AND clearing the alignment restores the authored content origin
 
+#### Scenario: Structural captions align within their reserved regions
+- GIVEN a tab or collapsible caption is narrower than its header and a help panel contains text and shortcut hints
+- WHEN a stylesheet aligns their content
+- THEN the caption shifts within its reserved header row and receives hits at the rendered label
+- AND the help text and shortcut hints align as one block
+
 #### Scenario: Flow sizing redistributes space within bounds
 - GIVEN a row or column combines fixed, percentage, intrinsic, and fractional dimensions with size limits
 - WHEN the viewport is arranged and resized

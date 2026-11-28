@@ -1,7 +1,6 @@
 //! Keyed content containers with an optional navigable header.
 
 use serde::Deserialize;
-use unicode_width::UnicodeWidthStr;
 
 use crate::{
     Color, Error, Frame, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers, Node,
@@ -34,11 +33,13 @@ pub(crate) fn pane_header_column(frame: &Frame, key: Key, column: u16, row: u16)
     if frame.pointer_hits_inset(key, column, row) {
         return None;
     }
-    let bounds = frame.content_geometry(key)?.bounds;
-    if bounds.y != i32::from(row) {
+    let geometry = frame.widget_geometry(key)?;
+    if geometry.bounds.y != i32::from(row)
+        || !geometry.clip.contains(i32::from(column), i32::from(row))
+    {
         return None;
     }
-    u16::try_from(i32::from(column) - bounds.x).ok()
+    u16::try_from(i32::from(column) - geometry.bounds.x).ok()
 }
 
 impl Panes {
@@ -115,7 +116,7 @@ impl Panes {
         }
         let mut end = 0;
         for pane in &self.items {
-            end += title(pane).width();
+            end += usize::from(crate::render::text_columns(&title(pane)));
             if usize::from(x) < end && self.mode == PaneMode::Tabs {
                 return Some(Some(pane.node.key));
             }
