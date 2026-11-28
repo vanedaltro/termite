@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// The field lifecycle events that can publish validation results.
@@ -83,13 +84,114 @@ pub enum FieldValidator {
         pattern: FieldPattern,
     },
     Url,
+    Host {
+        id: u64,
+    },
 }
 
 /// A diagnostic with a stable code and human-readable reason.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ValidationFailure {
     pub code: &'static str,
     pub message: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub validator: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+impl ValidationFailure {
+    pub(crate) fn new(code: &'static str, message: &'static str) -> Self {
+        Self {
+            code,
+            message,
+            validator: None,
+            detail: None,
+        }
+    }
+}
+
+/// Identifies the current mounted field and its validation revision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldValidationTicket {
+    pub generation: u64,
+    pub revision: u64,
+}
+
+/// The value and validator IDs for a host to check.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FieldValidationRequest {
+    pub ticket: FieldValidationTicket,
+    pub value: String,
+    pub validators: Vec<u64>,
+}
+
+/// The host's result for one configured validator.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldValidationResult {
+    pub validator: u64,
+    /// An optional explanation. A missing error indicates acceptance.
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct HostValidation {
+    pub(crate) revision: u64,
+    results: Option<BTreeMap<u64, Option<String>>>,
+}
+
+impl HostValidation {
+    pub(crate) fn invalidate(&mut self) {
+        self.revision = self
+            .revision
+            .checked_add(1)
+            .expect("field revisions exhausted");
+        self.results = None;
+    }
+
+    pub(crate) fn pending(&self) -> bool {
+        self.results.is_none()
+    }
+
+    pub(crate) fn publish(
+        &mut self,
+        expected: &[u64],
+        results: Vec<FieldValidationResult>,
+    ) -> Result<(), ()> {
+        if expected.is_empty() || expected.len() != results.len() {
+            return Err(());
+        }
+        let mut received = BTreeMap::new();
+        for result in results {
+            if received.insert(result.validator, result.error).is_some() {
+                return Err(());
+            }
+        }
+        if !expected.iter().all(|id| received.contains_key(id)) {
+            return Err(());
+        }
+        self.results = Some(received);
+        Ok(())
+    }
+
+    pub(crate) fn failure(&self, validator: u64) -> Option<ValidationFailure> {
+        let mut failure = match self
+            .results
+            .as_ref()
+            .and_then(|results| results.get(&validator))
+        {
+            Some(None) => return None,
+            Some(Some(detail)) => ValidationFailure {
+                detail: Some(detail.clone()),
+                ..ValidationFailure::new("host_rejected", "a custom validator rejected the value")
+            },
+            None => ValidationFailure::new("host_pending", "waiting for custom validation"),
+        };
+        failure.validator = Some(validator);
+        Some(failure)
+    }
 }
 
 impl FieldValidator {
@@ -133,9 +235,15 @@ impl FieldValidator {
                 ("regex", "value does not match the required pattern")
             }
             Self::Url if !valid_url(value) => ("url", "enter an absolute URL with a host"),
+            Self::Host { id } => {
+                return Err(ValidationFailure {
+                    validator: Some(id),
+                    ..ValidationFailure::new("host_pending", "waiting for custom validation")
+                });
+            }
             _ => return Ok(()),
         };
-        Err(ValidationFailure { code, message })
+        Err(ValidationFailure::new(code, message))
     }
 }
 

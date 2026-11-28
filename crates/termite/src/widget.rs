@@ -281,10 +281,12 @@ impl Widget {
 
     pub(crate) fn retain(&mut self, old: &Self) {
         match (self, old) {
-            (Self::Editor(new), Self::Editor(old)) if new.editor.mode() == old.editor.mode() => {
+            (Self::Editor(new), Self::Editor(old)) => {
                 new.editor.retain_state(&old.editor);
-                new.scroll_x = old.scroll_x;
-                new.scroll_y = old.scroll_y;
+                if new.editor.mode() == old.editor.mode() {
+                    new.scroll_x = old.scroll_x;
+                    new.scroll_y = old.scroll_y;
+                }
             }
             (Self::Choice(new), Self::Choice(old)) => new.retain(old),
             (Self::Tree(new), Self::Tree(old)) => new.retain(old),
@@ -744,6 +746,46 @@ impl Session {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
         }
         Ok(widget.editor.validation_failures().collect())
+    }
+
+    /// Snapshot the pending custom validators for an active mounted field.
+    pub fn begin_field_validation(
+        &self,
+        key: Key,
+    ) -> Result<Option<crate::FieldValidationRequest>, Error> {
+        self.ensure_open()?;
+        let editor = self.widget_value(key)?;
+        if editor.mode() != crate::EditMode::Field {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        }
+        let generation = self.task_owner(key)?.generation;
+        Ok(editor.host_validation_request(generation))
+    }
+
+    /// Publish all custom results for a matching field revision. Stale tickets return false.
+    pub fn finish_field_validation(
+        &mut self,
+        key: Key,
+        ticket: crate::FieldValidationTicket,
+        results: Vec<crate::FieldValidationResult>,
+    ) -> Result<bool, Error> {
+        self.ensure_open()?;
+        if self
+            .component(key)
+            .is_none_or(|component| component.id.generation != ticket.generation)
+        {
+            return Ok(false);
+        }
+        let Some(Widget::Editor(widget)) = self.widget_mut(key) else {
+            return Ok(false);
+        };
+        if widget.editor.mode() != crate::EditMode::Field {
+            return Ok(false);
+        }
+        widget
+            .editor
+            .finish_host_validation(ticket.revision, results)
+            .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))
     }
 
     fn widget_mut(&mut self, key: Key) -> Option<&mut Widget> {

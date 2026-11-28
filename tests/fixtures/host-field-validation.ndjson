@@ -1,0 +1,47 @@
+{"request":{"op":"submit","root":{"key":3,"kind":"editor","mode":"field","value":"a","options":{"validators":[{"kind":"host","id":7},{"kind":"host","id":9}],"validate_on":["changed","submitted"]}}},"expect":{}}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":false,"failures":[{"code":"host_pending","message":"waiting for custom validation","validator":7},{"code":"host_pending","message":"waiting for custom validation","validator":9}]}}
+{"request":{"op":"begin_field_validation","key":3},"expect":{"ticket":{"generation":1,"revision":1},"value":"a","validators":[7,9]}}
+{"request":{"op":"begin_field_validation","key":3},"expect":{"ticket":{"generation":1,"revision":1},"value":"a","validators":[7,9]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"validation_error":"waiting for custom validation"}}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"field_validation","trigger":"submitted","valid":false,"failures":[{"code":"host_pending","message":"waiting for custom validation","validator":7},{"code":"host_pending","message":"waiting for custom validation","validator":9}]}}}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"b"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"field_validation","trigger":"changed","valid":false,"failures":[{"code":"host_pending","message":"waiting for custom validation","validator":7},{"code":"host_pending","message":"waiting for custom validation","validator":9}]}}}
+{"request":{"op":"finish_field_validation","key":3,"ticket":{"generation":1,"revision":1},"results":[{"validator":9},{"validator":7}]},"expect":{"accepted":false}}
+{"request":{"op":"begin_field_validation","key":3},"expect":{"ticket":{"generation":1,"revision":2},"value":"ab","validators":[7,9]}}
+{"request":{"op":"finish_field_validation","key":3,"ticket":{"generation":1,"revision":2},"results":[{"validator":9,"error":"must be reserved"},{"validator":7}]},"expect":{"accepted":true}}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":false,"failures":[{"code":"host_rejected","message":"a custom validator rejected the value","validator":9,"detail":"must be reserved"}]}}
+{"request":{"op":"begin_field_validation","key":3},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"validation_error":"a custom validator rejected the value"}}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"field_validation","trigger":"submitted","valid":false,"failures":[{"code":"host_rejected","message":"a custom validator rejected the value","validator":9,"detail":"must be reserved"}]}}}
+{"request":{"op":"finish_field_validation","key":3,"ticket":{"generation":1,"revision":2},"results":[{"validator":9},{"validator":7}]},"expect":{"accepted":false}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"z"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"field_validation","trigger":"changed","valid":false,"failures":[{"code":"host_pending","message":"waiting for custom validation","validator":7},{"code":"host_pending","message":"waiting for custom validation","validator":9}]}}}
+{"request":{"op":"begin_field_validation","key":3},"expect":{"ticket":{"generation":1,"revision":3},"value":"a","validators":[7,9]}}
+{"request":{"op":"finish_field_validation","key":3,"ticket":{"generation":1,"revision":1},"results":[{"validator":9},{"validator":7}]},"expect":{"accepted":false}}
+{"request":{"op":"finish_field_validation","key":3,"ticket":{"generation":1,"revision":3},"results":[{"validator":9},{"validator":7}]},"expect":{"accepted":true}}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":true,"failures":[]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"edit","event":{"submitted":"a"}}}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"field_validation","trigger":"submitted","valid":true,"failures":[]}}}
+{"request":{"op":"submit","root":{"key":3,"kind":"editor","mode":"field","value":"ignored","options":{"validators":[{"kind":"host","id":7},{"kind":"host","id":9}],"validate_on":["changed","submitted"]}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"begin_field_validation","key":3},"expect":null}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":true,"failures":[]}}
+{"request":{"op":"submit","root":{"key":3,"kind":"editor","mode":"field","value":"a","options":{"validators":[{"kind":"host","id":22}],"validate_on":["changed","submitted"]}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"begin_field_validation","key":3},"expect":{"ticket":{"generation":1,"revision":4},"value":"a","validators":[22]}}
+{"request":{"op":"finish_field_validation","key":3,"ticket":{"generation":1,"revision":3},"results":[{"validator":9},{"validator":7}]},"expect":{"accepted":false}}
+{"request":{"op":"submit","root":{"kind":"label","key":3,"text":"temporary"}},"expect":{}}
+{"request":{"op":"finish_field_validation","key":3,"ticket":{"generation":1,"revision":4},"results":[{"validator":22}]},"expect":{"accepted":false}}
+{"request":{"op":"submit","root":{"key":3,"kind":"editor","mode":"field","value":"a","options":{"validators":[{"kind":"host","id":7},{"kind":"host","id":9}],"validate_on":["changed","submitted"]}}},"expect":{}}
+{"request":{"op":"begin_field_validation","key":3},"expect":{"ticket":{"generation":3,"revision":1},"value":"a","validators":[7,9]}}
+{"request":{"op":"finish_field_validation","key":3,"ticket":{"generation":1,"revision":1},"results":[{"validator":9},{"validator":7}]},"expect":{"accepted":false}}
+{"request":{"op":"finish_field_validation","key":3,"ticket":{"generation":3,"revision":1},"results":[{"validator":9},{"validator":7}]},"expect":{"accepted":true}}
+{"request":{"op":"validate_field","key":3},"expect":{"valid":true,"failures":[]}}

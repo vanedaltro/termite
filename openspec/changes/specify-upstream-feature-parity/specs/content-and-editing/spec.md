@@ -23,6 +23,12 @@ failure codes and messages independently of submission.
 - THEN inspection and validation events report the same result
 - AND a malformed pattern rejects the proposed view without replacing the mounted field
 
+#### Scenario: Resolve custom validation for a mounted value
+- GIVEN a field uses application-defined validators and has a pending value
+- WHEN the application reports results for that value's ticket
+- THEN accepted results allow submission and rejections include the validator's detail
+- AND edits or remounting prevent earlier tickets from validating the current value
+
 ### Requirement: Template-based text fields
 Text fields SHALL support required and optional character slots,
 literal separators, case conversion, and validation of formatted input.

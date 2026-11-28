@@ -181,6 +181,67 @@ fn invalid_pattern_rejects_recomposition_and_keeps_the_previous_validators() {
 }
 
 #[test]
+fn host_results_are_atomic_and_old_tickets_do_not_survive_an_editor_mode_change() {
+    use termite::{FieldValidationResult, Node, Widget};
+
+    let mut session = Session::headless(Size::new(20, 2), Theme::default()).unwrap();
+    let field = || {
+        let mut editor = Editor::new(EditMode::Field, "ready");
+        editor
+            .set_validators(
+                vec![
+                    FieldValidator::Host { id: 7 },
+                    FieldValidator::Host { id: 9 },
+                ],
+                false,
+            )
+            .unwrap();
+        Node::widget(1, Widget::editor(editor, 1))
+    };
+    session.submit(field()).unwrap();
+    let original = session.begin_field_validation(1).unwrap().unwrap();
+    let passed = |validator| FieldValidationResult {
+        validator,
+        error: None,
+    };
+    for results in [
+        vec![passed(7)],
+        vec![passed(7), passed(7)],
+        vec![passed(7), passed(10)],
+    ] {
+        assert!(
+            session
+                .finish_field_validation(1, original.ticket, results)
+                .is_err()
+        );
+        assert_eq!(
+            session.begin_field_validation(1).unwrap(),
+            Some(original.clone())
+        );
+    }
+    session
+        .submit(Node::widget(
+            1,
+            Widget::editor(Editor::new(EditMode::Document, "draft"), 1),
+        ))
+        .unwrap();
+    session.submit(field()).unwrap();
+    assert!(
+        !session
+            .finish_field_validation(1, original.ticket, vec![passed(7), passed(9)])
+            .unwrap()
+    );
+    let current = session.begin_field_validation(1).unwrap().unwrap();
+    assert_ne!(current.ticket, original.ticket);
+    assert!(
+        session
+            .finish_field_validation(1, current.ticket, vec![passed(7), passed(9)])
+            .unwrap()
+    );
+    assert!(session.validate_field(1).unwrap().is_empty());
+}
+
+#[test]
 fn newline_inherits_indent_and_line_numbers_follow_the_scroll_offset() {
     let mut editor = Editor::new(EditMode::Document, "  first");
     editor.line_numbers = true;

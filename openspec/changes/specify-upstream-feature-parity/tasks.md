@@ -63,6 +63,7 @@
   - [x] Accept raw and formatted edits in template-based fields with required and optional slots. [Shared input template replay](../../../tests/fixtures/input-template.ndjson)
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)
   - [x] Validate whole-field regular expressions and absolute URL syntax. [Shared pattern validation replay](../../../tests/fixtures/field-patterns.ndjson)
+  - [x] Accept application-defined field validation results for the current mounted value. [Shared custom validation replay](../../../tests/fixtures/host-field-validation.ndjson)
 - [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
   - [x] Provide keyed row labels and a selection cursor that can be hidden without disabling scrolling. [Shared table label replay](../../../tests/fixtures/data-table-labels.ndjson)

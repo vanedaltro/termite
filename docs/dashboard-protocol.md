@@ -301,6 +301,23 @@ outcome includes the selected keys in view order.
   checks syntax, including Unicode identifiers and IPv6 literals.
   Both rules report through the same validation query and events.
   Rust exposes `FieldPattern::new` for compiled patterns.
+- ABI 1.34 advertises `TERMITE_CAP_HOST_VALIDATORS`. Add a
+  `{"kind":"host","id":7}` rule to run app-defined validation. Use
+  `begin_field_validation` with the field key to read a ticket,
+  a snapshot of the field value, and the ordered validator IDs.
+  The operation returns null when no host results are pending.
+  The application evaluates the snapshot and sends
+  `finish_field_validation` with the key, ticket, and one result per
+  validator ID. A result has a `validator` and optional `error` string.
+  A missing or null error accepts the value. Invalid result batches
+  leave the pending request intact. Stale or already used tickets
+  return `accepted: false`.
+
+  Enter waits for pending validators to accept the current revision.
+  Rejections appear in ordinary validation diagnostics with the
+  validator ID and supplied detail. Edits, undo, and validator changes
+  invalidate earlier results. Host calls use the session owner thread
+  and may evaluate the snapshot on a separate worker.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.

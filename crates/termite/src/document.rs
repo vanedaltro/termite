@@ -376,6 +376,14 @@ enum Request {
     ValidateField {
         key: Key,
     },
+    BeginFieldValidation {
+        key: Key,
+    },
+    FinishFieldValidation {
+        key: Key,
+        ticket: crate::FieldValidationTicket,
+        results: Vec<crate::FieldValidationResult>,
+    },
     SortTable {
         key: Key,
         columns: Vec<crate::TableSort>,
@@ -1938,6 +1946,10 @@ impl Request {
                 let failures = session.validate_field(key)?;
                 json!({"valid": failures.is_empty(), "failures": failures})
             }
+            Self::BeginFieldValidation { key } => json!(session.begin_field_validation(key)?),
+            Self::FinishFieldValidation { key, ticket, results } => json!({
+                "accepted": session.finish_field_validation(key, ticket, results)?,
+            }),
             Self::ApplyEditorSuggestion { key, index } => {
                 json!(session.apply_editor_suggestion(key, index)?)
             }

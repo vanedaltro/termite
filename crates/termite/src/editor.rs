@@ -86,6 +86,7 @@ pub struct Editor {
     pub read_only: bool,
     pub validation: Validation,
     validators: Vec<crate::FieldValidator>,
+    host_validation: crate::field_validation::HostValidation,
     allow_empty: bool,
     validate_on: Vec<crate::ValidationTrigger>,
     template: Option<crate::InputTemplate>,
@@ -115,6 +116,7 @@ impl Editor {
             read_only: false,
             validation: Validation::None,
             validators: Vec::new(),
+            host_validation: crate::field_validation::HostValidation::default(),
             allow_empty: false,
             validate_on: Vec::new(),
             template: None,
@@ -134,7 +136,15 @@ impl Editor {
     }
 
     pub(crate) fn retain_state(&mut self, previous: &Self) {
-        if self.template != previous.template {
+        self.host_validation.clone_from(&previous.host_validation);
+        if self.mode != previous.mode
+            || self.template != previous.template
+            || self.validators != previous.validators
+            || self.allow_empty != previous.allow_empty
+        {
+            self.host_validation.invalidate();
+        }
+        if self.mode != previous.mode || self.template != previous.template {
             return;
         }
         self.state = previous.state.clone();
@@ -173,6 +183,7 @@ impl Editor {
             anchor: cursor,
         };
         self.template = Some(template);
+        self.host_validation.invalidate();
         self.undo.clear();
         self.redo.clear();
         Ok(())
@@ -199,9 +210,63 @@ impl Editor {
         if !validators.iter().all(|rule| rule.valid()) {
             return Err("validator bounds are inverted");
         }
+        let mut ids = std::collections::HashSet::new();
+        if !validators.iter().all(|rule| match *rule {
+            crate::FieldValidator::Host { id } => ids.insert(id),
+            _ => true,
+        }) {
+            return Err("duplicate custom validator");
+        }
+        if self.validators != validators || self.allow_empty != allow_empty {
+            self.host_validation.invalidate();
+        }
         self.validators = validators;
         self.allow_empty = allow_empty;
         Ok(())
+    }
+
+    fn host_validators(&self) -> impl Iterator<Item = u64> + '_ {
+        self.validators.iter().filter_map(|rule| match *rule {
+            crate::FieldValidator::Host { id } => Some(id),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn host_validation_request(
+        &self,
+        generation: u64,
+    ) -> Option<crate::FieldValidationRequest> {
+        if !self.host_validation.pending() || (self.allow_empty && self.value().is_empty()) {
+            return None;
+        }
+        let validators: Vec<_> = self.host_validators().collect();
+        if validators.is_empty() {
+            return None;
+        }
+        Some(crate::FieldValidationRequest {
+            ticket: crate::FieldValidationTicket {
+                generation,
+                revision: self.host_validation.revision,
+            },
+            value: self.value().into(),
+            validators,
+        })
+    }
+
+    pub(crate) fn finish_host_validation(
+        &mut self,
+        revision: u64,
+        results: Vec<crate::FieldValidationResult>,
+    ) -> Result<bool, ()> {
+        if self.host_validation.revision != revision
+            || !self.host_validation.pending()
+            || (self.allow_empty && self.value().is_empty())
+        {
+            return Ok(false);
+        }
+        let validators: Vec<_> = self.host_validators().collect();
+        self.host_validation.publish(&validators, results)?;
+        Ok(true)
     }
 
     /// Select the field events that also publish a full validation result.
@@ -232,10 +297,10 @@ impl Editor {
             .template
             .as_ref()
             .is_some_and(|template| !bypass && !template.complete(self.value()))
-            .then_some(crate::ValidationFailure {
-                code: "template_incomplete",
-                message: "complete all required template slots",
-            });
+            .then_some(crate::ValidationFailure::new(
+                "template_incomplete",
+                "complete all required template slots",
+            ));
         let legacy = (!bypass)
             .then(|| self.validation.rule())
             .flatten()
@@ -243,6 +308,8 @@ impl Editor {
         let configured = self.validators.iter().filter_map(move |rule| {
             if bypass {
                 None
+            } else if let crate::FieldValidator::Host { id } = *rule {
+                self.host_validation.failure(id)
             } else {
                 rule.check(self.value()).err()
             }
@@ -301,6 +368,7 @@ impl Editor {
             self.redo.clear();
             self.state.text = text;
             self.move_to(position, false);
+            self.host_validation.invalidate();
             return EditEvent::Changed;
         }
         if self.state.text.len() - range.len() + pending.len() > DOCUMENT_LIMIT {
@@ -315,6 +383,7 @@ impl Editor {
         let position = range.start + pending.len();
         // Insertion can merge adjacent graphemes, so recheck the new boundary.
         self.move_to(boundary_at_or_after(&self.state.text, position), false);
+        self.host_validation.invalidate();
         EditEvent::Changed
     }
 
@@ -332,6 +401,7 @@ impl Editor {
         if let Some(previous) = self.undo.pop_back() {
             self.redo.push(std::mem::replace(&mut self.state, previous));
             self.preferred_column = None;
+            self.host_validation.invalidate();
             EditEvent::Changed
         } else {
             EditEvent::Ignored
@@ -346,6 +416,7 @@ impl Editor {
             let previous = std::mem::replace(&mut self.state, next);
             self.push_undo(previous);
             self.preferred_column = None;
+            self.host_validation.invalidate();
             EditEvent::Changed
         } else {
             EditEvent::Ignored

@@ -60,7 +60,8 @@ pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use drawing::{Drawing, DrawingCommand, DrawingShape, Point};
 pub use editor::{EditEvent, EditMode, Editor, Validation};
 pub use field_validation::{
-    FieldPattern, FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
+    FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
+    FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
 };
 pub use input::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerBoundary, PointerButton,
