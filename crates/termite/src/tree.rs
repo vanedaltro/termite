@@ -347,6 +347,34 @@ impl Tree {
         Ok(true)
     }
 
+    fn entry_text(&self, visible: &Visible<'_>) -> String {
+        let entry = visible.entry;
+        let expanded = self.expanded.contains(&entry.key);
+        let marker = match entry.children {
+            NodeChildren::Leaf => "·",
+            _ if expanded => "▾",
+            _ => "▸",
+        };
+        let suffix = match (&entry.children, expanded) {
+            (NodeChildren::Pending { .. }, true) => " (loading)".to_owned(),
+            (NodeChildren::Failed { message, .. }, true) => format!(" (error: {message})"),
+            _ => String::new(),
+        };
+        format!(
+            "{}{marker} {}{suffix}",
+            "  ".repeat(visible.depth),
+            entry.label
+        )
+    }
+
+    pub(crate) fn intrinsic_columns(&self) -> u16 {
+        self.visible()
+            .iter()
+            .map(|entry| crate::render::text_columns(&self.entry_text(entry)))
+            .max()
+            .unwrap_or(0)
+    }
+
     pub(crate) fn display(&self, focused: bool) -> RichText {
         let mut spans = Vec::new();
         for (index, visible) in self
@@ -359,31 +387,12 @@ impl Tree {
             if index > 0 {
                 spans.push(TextSpan::plain("\n"));
             }
-            let entry = visible.entry;
-            let expanded = self.expanded.contains(&entry.key);
-            let marker = match entry.children {
-                NodeChildren::Leaf => "·",
-                _ if expanded => "▾",
-                _ => "▸",
-            };
-            let suffix = match (&entry.children, expanded) {
-                (NodeChildren::Pending { .. }, true) => " (loading)".to_owned(),
-                (NodeChildren::Failed { message, .. }, true) => format!(" (error: {message})"),
-                _ => String::new(),
-            };
-            let current = focused && self.cursor == Some(entry.key);
-            spans.push(
-                TextSpan::plain(format!(
-                    "{}{marker} {}{suffix}",
-                    "  ".repeat(visible.depth),
-                    entry.label
-                ))
-                .styled(TextStyle {
-                    foreground: current.then_some(Color::Cyan),
-                    bold: current.then_some(true),
-                    ..TextStyle::default()
-                }),
-            );
+            let current = focused && self.cursor == Some(visible.entry.key);
+            spans.push(TextSpan::plain(self.entry_text(visible)).styled(TextStyle {
+                foreground: current.then_some(Color::Cyan),
+                bold: current.then_some(true),
+                ..TextStyle::default()
+            }));
         }
         RichText {
             spans,

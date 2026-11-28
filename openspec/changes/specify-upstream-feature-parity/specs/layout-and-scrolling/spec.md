@@ -98,6 +98,12 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - AND wheel input, focus reveal, and scrollbar capture use the configured viewport
 - AND submitting the same keyed container preserves its clamped offset
 
+#### Scenario: A horizontal flow viewport measures mounted widgets
+- GIVEN a horizontally scrollable row or column contains collection controls, tab headers, or document content wider than its viewport
+- WHEN layout is measured and the application scrolls horizontally
+- THEN the scroll extent includes the widgets' rendered content widths, including decorations and Unicode cell widths
+- AND tree expansion or log history changes update the extent and clamp existing offsets
+
 #### Scenario: Forced scroll and reveal use the geometric extent
 - GIVEN an axis uses hidden overflow and its content exceeds the viewport
 - WHEN an application requests a scroll or reveal with force enabled

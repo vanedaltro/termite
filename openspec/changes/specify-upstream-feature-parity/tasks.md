@@ -13,6 +13,7 @@
 - [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior.
   - [x] Route wheel and keyboard scrolling, reveal descendants through nested viewports, and persist resize-clamped offsets. [Shared scroll replay](../../../tests/fixtures/scroll-regions.ndjson)
   - [x] Support forced programmatic offsets and reveal across locked overflow axes, and route diagonal wheel axes independently through nested viewports. [Shared scroll policy replay](../../../tests/fixtures/scroll-policy.ndjson)
+  - [x] Measure collection controls, tab headers and document content for horizontal overflow, and reflow after tree or log updates. [Shared widget overflow replay](../../../tests/fixtures/stylesheet-widget-overflow.ndjson)
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
   - [x] Support thumb dragging and separate hover and active track and thumb styles. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
 - [ ] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md).

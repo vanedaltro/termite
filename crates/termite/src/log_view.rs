@@ -10,6 +10,7 @@ use crate::{Color, RichText, TextOverflow, TextSpan, TextStyle};
 struct Entry {
     spans: Vec<TextSpan>,
     rows: usize,
+    columns: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,7 +67,20 @@ impl LogView {
             self.scroll_y = self.scroll_y.saturating_sub(removed.rows);
         }
         self.rows = self.rows.saturating_add(rows);
-        self.entries.push_back(Entry { spans, rows });
+        let columns = crate::render::span_columns(&spans);
+        self.entries.push_back(Entry {
+            spans,
+            rows,
+            columns,
+        });
+    }
+
+    pub(crate) fn intrinsic_columns(&self) -> u16 {
+        self.entries
+            .iter()
+            .map(|entry| entry.columns)
+            .max()
+            .unwrap_or(0)
     }
 
     pub fn append_plain(&mut self, text: impl Into<String>) {

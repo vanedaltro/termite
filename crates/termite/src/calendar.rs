@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Color, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle};
 
 pub const CALENDAR_ROWS: u16 = 8;
+pub(crate) const CALENDAR_COLUMNS: u16 = 7 * 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

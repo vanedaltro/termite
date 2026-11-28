@@ -252,6 +252,10 @@ impl MarkdownView {
         self.rows
     }
 
+    pub(crate) fn intrinsic_columns(&self) -> u16 {
+        crate::render::span_columns(&self.document.text.spans)
+    }
+
     pub(crate) fn retain(&mut self, previous: &Self) {
         if self.document.text.spans == previous.document.text.spans {
             self.document.text.scroll_y = previous.scroll();

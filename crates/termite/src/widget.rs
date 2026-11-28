@@ -3,7 +3,8 @@
 use serde::Serialize;
 
 use crate::{
-    Calendar, CalendarDate, Chart, MarkdownView, Table, TablePosition, calendar::CALENDAR_ROWS,
+    Calendar, CalendarDate, Chart, MarkdownView, Table, TablePosition,
+    calendar::{CALENDAR_COLUMNS, CALENDAR_ROWS},
 };
 
 pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
@@ -233,6 +234,18 @@ impl Widget {
             Self::Chart(chart) => chart.rows,
             Self::Markdown(view) => view.rows(),
             Self::Log { rows, .. } => *rows,
+        }
+    }
+
+    pub(crate) fn intrinsic_columns(&self) -> u16 {
+        match self {
+            Self::Choice(widget) => widget.intrinsic_columns(),
+            Self::Tree(tree) => tree.intrinsic_columns(),
+            Self::Table(table) => table.intrinsic_columns(),
+            Self::Calendar(_) => CALENDAR_COLUMNS,
+            Self::Markdown(view) => view.intrinsic_columns(),
+            Self::Log { view, .. } => view.intrinsic_columns(),
+            Self::Editor(_) | Self::Chart(_) => 0,
         }
     }
 
@@ -605,7 +618,7 @@ impl Session {
             .finish(ticket, result)
             .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))?;
         if accepted {
-            self.invalidate(Invalidation::Paint);
+            self.invalidate_widget_width();
         }
         Ok(accepted)
     }
@@ -616,8 +629,16 @@ impl Session {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
         };
         view.append(spans);
-        self.invalidate(Invalidation::Paint);
+        self.invalidate_widget_width();
         Ok(())
+    }
+
+    fn invalidate_widget_width(&mut self) {
+        self.invalidate(if self.styles.uses_overflow {
+            Invalidation::Layout
+        } else {
+            Invalidation::Paint
+        });
     }
 
     pub fn scroll_log(&mut self, key: Key, x: u16, y: usize) -> Result<(), Error> {
@@ -782,11 +803,11 @@ impl Session {
         let Some(outcome) = outcome else {
             return Ok(false);
         };
-        let invalidation = if widget.rows() == before {
-            Invalidation::Paint
-        } else {
-            Invalidation::Layout
-        };
+        let rows_changed = widget.rows() != before;
+        let tree_width_changed = matches!(
+            outcome,
+            WidgetOutcome::TreeExpanded { .. } | WidgetOutcome::DirectoryRequested { .. }
+        );
         if let WidgetOutcome::Edit {
             event: EditEvent::Copied(value) | EditEvent::Cut(value),
         } = &outcome
@@ -799,7 +820,13 @@ impl Session {
                 ticket.checked_add(1).expect("directory tickets exhausted");
         }
         self.queue_widget(key, outcome);
-        self.invalidate(invalidation);
+        if rows_changed {
+            self.invalidate(Invalidation::Layout);
+        } else if tree_width_changed {
+            self.invalidate_widget_width();
+        } else {
+            self.invalidate(Invalidation::Paint);
+        }
         Ok(true)
     }
 

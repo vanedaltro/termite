@@ -180,6 +180,12 @@ impl Table {
         self.options.pinned_rows.min(self.rows.len())
     }
 
+    pub(crate) fn intrinsic_columns(&self) -> u16 {
+        self.columns.iter().map(size).fold(0, |width, column| {
+            width.saturating_add(u16::try_from(column).unwrap_or(u16::MAX))
+        })
+    }
+
     fn pinned_columns(&self) -> usize {
         self.options.pinned_columns.min(self.columns.len())
     }

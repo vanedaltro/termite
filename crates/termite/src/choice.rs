@@ -297,6 +297,20 @@ impl Choice {
         })
     }
 
+    pub(crate) fn intrinsic_columns(&self) -> u16 {
+        let widest = self
+            .items
+            .iter()
+            .map(|item| crate::render::text_columns(&format!("    {}", item.label)))
+            .max()
+            .unwrap_or(0);
+        if self.kind == ChoiceKind::Select {
+            widest.max(crate::render::text_columns("▾ Choose"))
+        } else {
+            widest
+        }
+    }
+
     pub(crate) fn display(&self, focused: bool) -> RichText {
         let mut spans = Vec::new();
         if self.kind == ChoiceKind::Select && !self.expanded {

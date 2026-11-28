@@ -1439,19 +1439,10 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn intrinsic_content_columns(&mut self, node: &'view Node) -> u16 {
-        let text_width = |text: &str| {
-            text.lines()
-                .map(UnicodeWidthStr::width)
-                .max()
-                .unwrap_or(0)
-                .min(usize::from(u16::MAX)) as u16
-        };
         match &node.kind {
-            Kind::Label(text) | Kind::Button { text, .. } => text_width(text),
-            Kind::RichText(text) => {
-                let plain: String = text.spans.iter().map(|span| span.text.as_str()).collect();
-                text_width(&plain)
-            }
+            Kind::Label(text) | Kind::Button { text, .. } => text_columns(text),
+            Kind::RichText(text) => span_columns(&text.spans),
+            Kind::Widget(widget) => widget.intrinsic_columns(),
             Kind::Row(children) => {
                 let mut count = 0u16;
                 let mut widest = 0;
@@ -1483,13 +1474,19 @@ impl<'view> Painter<'_, 'view> {
             Kind::Drawing(drawing) => drawing.columns,
             Kind::Canvas(commands) => commands
                 .iter()
-                .map(|command| extent(i32::from(command.x) + i32::from(text_width(&command.text))))
+                .map(|command| {
+                    extent(i32::from(command.x) + i32::from(text_columns(&command.text)))
+                })
                 .max()
                 .unwrap_or(0),
             Kind::Animated { child, .. } => self.intrinsic_columns(child),
-            Kind::Panes(panes) => panes
-                .child()
-                .map_or(0, |child| self.intrinsic_columns(child)),
+            Kind::Panes(panes) => {
+                let header = span_columns(&panes.header(false).spans);
+                let child = panes
+                    .child()
+                    .map_or(0, |child| self.intrinsic_columns(child));
+                header.max(child)
+            }
             _ => 0,
         }
     }
@@ -2065,6 +2062,24 @@ impl<'view> Painter<'_, 'view> {
         .display(bounds.width, self.details.title, self.details.hints);
         self.paint_rich(key, bounds, clip, &keys);
     }
+}
+
+pub(crate) fn text_columns(text: &str) -> u16 {
+    text.lines()
+        .map(|line| {
+            line.graphemes(true)
+                .map(|glyph| termite_render::display_symbol(glyph).width())
+                .sum::<usize>()
+        })
+        .max()
+        .unwrap_or(0)
+        .min(usize::from(u16::MAX)) as u16
+}
+
+pub(crate) fn span_columns(spans: &[crate::TextSpan]) -> u16 {
+    // A grapheme can cross a style boundary.
+    let text: String = spans.iter().map(|span| span.text.as_str()).collect();
+    text_columns(&text)
 }
 
 pub(crate) fn encode_color(color: Color) -> u32 {
