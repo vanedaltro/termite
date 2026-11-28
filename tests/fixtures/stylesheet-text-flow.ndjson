@@ -1,0 +1,30 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":8}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":8,"rows":8}}}
+{"request":{"op":"submit","root":{"key":1,"kind":"column","children":[{"key":2,"kind":"label","id":"intro","text":"ab cd efg"},{"key":3,"kind":"rich_text","id":"message","spans":[{"text":"界界","target":{"action":8}},{"text":"xy","target":{"action":9}},{"text":"zAB"}]},{"key":4,"kind":"button","id":"next","text":"Next","action":10}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#intro { text-wrap: wrap; text-align: justify; } #message { text-wrap: nowrap; text-overflow: ellipsis; } #next { text-align: right; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ab    cd"],[0,1,"efg     "],[4,2,"xyz…"],[4,3,"Next"]],"cell_styles":[[0,2,{"symbol":"界","width":2}],[1,2,{"symbol":"","width":0}],[2,2,{"symbol":"界","width":2}],[3,2,{"symbol":"","width":0}]]}
+{"request":{"op":"text_at","column":3,"row":2},"expect":{"key":3,"target":{"action":8}}}
+{"request":{"op":"text_at","column":5,"row":2},"expect":{"key":3,"target":{"action":9}}}
+{"request":{"op":"text_at","column":7,"row":2},"expect":null}
+{"request":{"op":"stylesheet","css":"#intro { text-wrap: nowrap; text-overflow: fold; } #message { text-align: right; text-wrap: nowrap; text-overflow: clip; } #next { text-align: right; text-align: initial; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ab cd ef"],[0,1,"g       "],[4,2,"xyzA"],[0,3,"Next"]]}
+{"request":{"op":"stylesheet","css":"#intro { text-wrap: wrap; text-overflow: clip; text-align: center; } #message { text-overflow: clip; } #next { text-align: end; } #intro:hover { text-wrap: nowrap; text-overflow: ellipsis; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0," ab cd  "],[0,1,"  efg   "],[4,3,"Next"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ab cd e…"],[4,1,"xyzA"],[4,2,"Next"]]}
+{"request":{"op":"stylesheet","css":"#next { text-align: middle; }"},"expect":{"diagnostic":{"message":"invalid style declaration"}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ab cd e…"],[4,2,"Next"]]}
+{"request":{"op":"stylesheet","css":"#intro { text-wrap: nowrap; text-overflow: clip; } #message { text-align: end; text-wrap: wrap; text-overflow: fold; } #next { text-align: center; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ab cd ef"],[7,2,"B"],[2,3,"Next"]]}
+{"request":{"op":"stylesheet","css":""},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"ab cd ef"],[0,2,"B"],[0,3,"Next"]]}
+{"request":{"op":"submit","root":{"key":20,"kind":"column","children":[{"key":21,"kind":"label","id":"folded","text":"界界界界界 hi"},{"key":22,"kind":"label","id":"clipped","text":"界界界界界 hi"},{"key":23,"kind":"label","id":"ellipsis","text":"界界界界界 hi"},{"key":24,"kind":"label","text":"End"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"label { text-wrap: wrap; } #folded { text-overflow: fold; } #clipped { text-overflow: clip; } #ellipsis { text-overflow: ellipsis; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,1," hi"],[0,3,"hi"],[6,4," …"],[0,5,"hi"],[0,6,"End"]],"cell_styles":[[0,1,{"symbol":"界","width":2}],[6,2,{"symbol":"界","width":2}],[4,4,{"symbol":"界","width":2}],[5,4,{"symbol":"","width":0}]]}
+{"request":{"op":"submit","root":{"key":30,"kind":"column","children":[{"key":31,"kind":"rich_text","id":"align","spans":[{"text":"aaaaaa bbb ccccc"}]},{"key":32,"kind":"label","text":"After"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#align:hover { text-align: justify; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,2,"After"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":31}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"aaaaaa  "],[0,1,"bbb     "],[0,2,"ccccc   "],[0,3,"After"]]}

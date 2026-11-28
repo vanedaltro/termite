@@ -66,6 +66,7 @@ pub enum TextAlign {
     Start,
     Center,
     End,
+    Justify,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -76,6 +77,15 @@ pub enum TextOverflow {
     Clip,
     Ellipsis,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextFlow {
+    pub align: TextAlign,
+    pub overflow: TextOverflow,
+    pub word_wrap: bool,
+}
+
+type StyledGlyph<'text, 'target> = (&'text str, usize, TextStyle, Option<&'target TextTarget>);
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct RichText {
@@ -114,6 +124,16 @@ impl RichText {
     }
 
     pub fn desired_rows(&self, width: u16) -> u16 {
+        if self.align == TextAlign::Justify && self.overflow == TextOverflow::Wrap {
+            return self.desired_rows_with_flow(
+                width,
+                TextFlow {
+                    align: self.align,
+                    overflow: self.overflow,
+                    word_wrap: true,
+                },
+            );
+        }
         self.rows.unwrap_or_else(|| {
             let text: String = self.spans.iter().map(|span| span.text.as_str()).collect();
             let mut rows = 1u16;
@@ -141,9 +161,56 @@ impl RichText {
     /// Layout logical cells. A grapheme that crosses a style boundary uses the
     /// style and target of its first code point.
     pub fn layout(&self, width: u16, height: u16) -> Vec<TextGlyph<'_>> {
+        self.layout_with_flow(
+            width,
+            height,
+            TextFlow {
+                align: self.align,
+                overflow: self.overflow,
+                word_wrap: self.align == TextAlign::Justify && self.overflow == TextOverflow::Wrap,
+            },
+        )
+    }
+
+    pub fn desired_rows_with_flow(&self, width: u16, flow: TextFlow) -> u16 {
+        self.rows.unwrap_or_else(|| {
+            let mut count = 0u16;
+            self.lines(usize::from(width), flow, |_, _| {
+                count = count.saturating_add(1)
+            });
+            count.saturating_sub(self.scroll_y).max(1)
+        })
+    }
+
+    pub fn layout_with_flow(&self, width: u16, height: u16, flow: TextFlow) -> Vec<TextGlyph<'_>> {
         if width == 0 || height == 0 {
             return Vec::new();
         }
+        let mut glyphs = Vec::new();
+        let mut index = 0usize;
+        self.lines(usize::from(width), flow, |line, soft_break| {
+            let row = index.checked_sub(usize::from(self.scroll_y));
+            index += 1;
+            if let Some(row) = row.filter(|row| *row < usize::from(height)) {
+                self.place_line(
+                    line,
+                    soft_break,
+                    flow,
+                    usize::from(width),
+                    row as u16,
+                    &mut glyphs,
+                );
+            }
+        });
+        glyphs
+    }
+
+    fn lines<'a>(
+        &'a self,
+        width: usize,
+        flow: TextFlow,
+        mut emit: impl FnMut(&[StyledGlyph<'_, 'a>], bool),
+    ) {
         let mut text = String::new();
         let mut ranges = Vec::new();
         for span in &self.spans {
@@ -153,86 +220,156 @@ impl RichText {
             }
         }
 
-        let mut lines = Vec::new();
         let mut line = Vec::new();
-        let mut line_width = 0usize;
         let mut span_index = 0;
         for (offset, grapheme) in text.grapheme_indices(true) {
             while offset >= ranges[span_index].0 {
                 span_index += 1;
             }
             if matches!(grapheme, "\n" | "\r\n") {
-                lines.push(core::mem::take(&mut line));
-                line_width = 0;
+                flow_lines(&line, width, flow, &mut emit);
+                line.clear();
                 continue;
             }
             let symbol = display_symbol(grapheme);
             let size = symbol.width();
-            if size == 0 {
+            if size == 0 || (width > 0 && size > width && flow.overflow == TextOverflow::Wrap) {
                 continue;
-            }
-            if self.overflow == TextOverflow::Wrap {
-                if size > usize::from(width) {
-                    continue;
-                }
-                if line_width + size > usize::from(width) {
-                    lines.push(core::mem::take(&mut line));
-                    line_width = 0;
-                }
             }
             let span = ranges[span_index].1;
             line.push((symbol, size, span.style, span.target.as_ref()));
-            line_width += size;
         }
-        lines.push(line);
+        flow_lines(&line, width, flow, &mut emit);
+    }
 
-        let mut glyphs = Vec::new();
-        for (row, mut line) in lines
-            .into_iter()
-            .skip(usize::from(self.scroll_y))
-            .take(usize::from(height))
-            .enumerate()
-        {
-            let line_width: usize = line.iter().map(|glyph| glyph.1).sum();
-            let origin = align_offset(self.align, usize::from(width), line_width);
-            let mut logical = origin;
-            let start = usize::from(self.scroll_x);
-            let end = start + usize::from(width);
-            let ellipsis = self.overflow == TextOverflow::Ellipsis && origin + line_width > end;
-            let limit = end - usize::from(ellipsis);
-            if ellipsis {
-                line.push(("…", 1, TextStyle::default(), None));
-            }
-            let final_index = line.len().saturating_sub(1);
-            for (index, (symbol, columns, style, target)) in line.into_iter().enumerate() {
-                let column = if ellipsis && index == final_index {
-                    limit
-                } else {
-                    logical
-                };
-                logical += columns;
-                if column < start
-                    || column + columns
-                        > if ellipsis && index == final_index {
-                            end
-                        } else {
-                            limit
-                        }
-                {
-                    continue;
-                }
+    fn place_line<'a>(
+        &self,
+        line: &[StyledGlyph<'_, 'a>],
+        soft_break: bool,
+        flow: TextFlow,
+        width: usize,
+        row: u16,
+        glyphs: &mut Vec<TextGlyph<'a>>,
+    ) {
+        let length: usize = line.iter().map(|glyph| glyph.1).sum();
+        let mut column = align_offset(flow.align, width, length);
+        let start = usize::from(self.scroll_x);
+        let end = start + width;
+        let ellipsis = flow.overflow == TextOverflow::Ellipsis && column + length > end;
+        let limit = end - usize::from(ellipsis);
+        let mut gaps = if flow.align == TextAlign::Justify && soft_break {
+            line.windows(2)
+                .filter(|pair| word_gap(pair[0], pair[1]))
+                .count()
+        } else {
+            0
+        };
+        let mut free = width.saturating_sub(length);
+        for (index, &(symbol, columns, style, target)) in line.iter().enumerate() {
+            if column >= start && column + columns <= limit {
                 glyphs.push(TextGlyph {
                     column: (column - start) as u16,
-                    row: row as u16,
+                    row,
                     text: symbol.to_owned(),
                     width: columns as u16,
                     style,
                     target,
                 });
             }
+            column += columns;
+            if gaps != 0
+                && line
+                    .get(index + 1)
+                    .is_some_and(|&next| word_gap(line[index], next))
+            {
+                let extra = free / gaps;
+                column += extra;
+                free -= extra;
+                gaps -= 1;
+            }
         }
-        glyphs
+        if ellipsis {
+            glyphs.push(TextGlyph {
+                column: (limit - start) as u16,
+                row,
+                text: "…".to_owned(),
+                width: 1,
+                style: TextStyle::default(),
+                target: None,
+            });
+        }
     }
+}
+
+fn word_gap(left: StyledGlyph<'_, '_>, right: StyledGlyph<'_, '_>) -> bool {
+    breakable_space(left.0) && !breakable_space(right.0)
+}
+
+fn breakable_space(symbol: &str) -> bool {
+    symbol.chars().all(|character| {
+        character.is_whitespace() && !matches!(character, '\u{a0}' | '\u{2007}' | '\u{202f}')
+    })
+}
+
+fn flow_lines<'a>(
+    mut line: &[StyledGlyph<'_, 'a>],
+    width: usize,
+    flow: TextFlow,
+    emit: &mut impl FnMut(&[StyledGlyph<'_, 'a>], bool),
+) {
+    if width == 0 || (!flow.word_wrap && flow.overflow != TextOverflow::Wrap) {
+        emit(line, false);
+        return;
+    }
+    let mut columns = 0;
+    let mut fit = 0;
+    let mut gap = None;
+    while fit < line.len() {
+        let glyph = line[fit];
+        if flow.word_wrap && fit > 0 && breakable_space(glyph.0) {
+            let end = fit;
+            while fit < line.len() && breakable_space(line[fit].0) {
+                columns += line[fit].1;
+                fit += 1;
+            }
+            gap = Some((end, fit));
+            continue;
+        }
+        if columns + glyph.1 <= width {
+            columns += glyph.1;
+            fit += 1;
+            continue;
+        }
+        let (end, next) = if let Some(gap) = gap {
+            gap
+        } else if flow.overflow == TextOverflow::Wrap {
+            (fit, fit.max(1))
+        } else {
+            let next = line[fit..]
+                .iter()
+                .position(|glyph| breakable_space(glyph.0))
+                .map_or(line.len(), |offset| fit + offset);
+            let resume = line[next..]
+                .iter()
+                .position(|glyph| !breakable_space(glyph.0))
+                .map_or(line.len(), |offset| next + offset);
+            (next, resume)
+        };
+        if end > 0 {
+            emit(&line[..end], next < line.len());
+        }
+        line = &line[next..];
+        columns = 0;
+        fit = 0;
+        gap = None;
+        if line.is_empty() && end > 0 {
+            return;
+        }
+    }
+    let end = gap
+        .filter(|&(_, next)| next == line.len() && columns > width)
+        .map_or(line.len(), |(end, _)| end);
+    emit(&line[..end], false);
 }
 
 pub fn display_symbol(grapheme: &str) -> &str {
@@ -246,7 +383,7 @@ pub fn display_symbol(grapheme: &str) -> &str {
 fn align_offset(align: TextAlign, viewport: usize, length: usize) -> usize {
     let free = viewport.saturating_sub(length);
     match align {
-        TextAlign::Start => 0,
+        TextAlign::Start | TextAlign::Justify => 0,
         TextAlign::Center => free / 2,
         TextAlign::End => free,
     }

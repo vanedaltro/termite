@@ -139,3 +139,11 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - THEN their built-in shapes describe the available interaction when a stylesheet supplies no override
 - AND a captured scrollbar thumb retains the grabbing shape outside its track until release
 - AND after release the hint is resolved again at the release coordinates
+
+#### Scenario: Stylesheet text flow controls static text and its geometry
+- GIVEN labels, rich text and button captions use word wrapping, alignment and overflow declarations
+- WHEN the stylesheet changes or a state selector changes an overflow rule
+- THEN the column measures the wrapped text with the same rules used to paint it
+- AND clipping, folding and ellipsis preserve grapheme boundaries
+- AND justified paragraphs distribute space on soft lines while the final line retains start alignment
+- AND visible link and action targets follow the laid-out text, with no target on a generated ellipsis

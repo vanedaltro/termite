@@ -10,7 +10,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     Color, ComponentKind, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
-    TextAlign, TextStyle, ThemeAppearance,
+    TextAlign, TextFlow, TextOverflow, TextStyle, ThemeAppearance,
     component::Components,
     decoration::{EdgeInsets, KeylineWeight, LineKind},
 };
@@ -65,6 +65,7 @@ pub(crate) struct Styles {
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
+    uses_text_flow: bool,
 }
 
 struct Rule {
@@ -210,6 +211,9 @@ enum Property {
     LinkBackgroundHover,
     LinkStyleHover,
     Pointer,
+    TextAlign,
+    TextWrap,
+    TextOverflow,
     Hatch,
     Keyline,
     OutlineTop,
@@ -272,7 +276,10 @@ impl Property {
         self.is_border()
             || matches!(
                 self,
-                Self::ScrollbarHorizontalSize
+                Self::TextAlign
+                    | Self::TextWrap
+                    | Self::TextOverflow
+                    | Self::ScrollbarHorizontalSize
                     | Self::ScrollbarVerticalSize
                     | Self::ScrollbarVisibility
                     | Self::ScrollbarGutter
@@ -609,6 +616,8 @@ enum Value {
     Bold(bool),
     Pointer(&'static str),
     Align(TextAlign),
+    Overflow(TextOverflow),
+    WordWrap(bool),
     Opacity(u8),
     Cells(u16),
     Visible(bool),
@@ -686,6 +695,15 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property == Property::Pointer);
+        self.uses_text_flow = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| {
+                matches!(
+                    declaration.property,
+                    Property::TextAlign | Property::TextWrap | Property::TextOverflow
+                )
+            });
         self.uses_action_links = self.uses_action_link_hover
             || rules
                 .iter()
@@ -772,6 +790,42 @@ impl Styles {
     pub(crate) fn sibling_positions(&self, root: &Node) -> Option<SiblingPositions> {
         self.uses_sibling_positions
             .then(|| SiblingPositions::new(root))
+    }
+
+    pub(crate) fn text_flow(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        align: TextAlign,
+        overflow: TextOverflow,
+    ) -> Option<TextFlow> {
+        if !self.uses_text_flow {
+            return None;
+        }
+        let winners = self.winners(path, context);
+        let text_align = winners[Property::TextAlign as usize];
+        let text_wrap = winners[Property::TextWrap as usize];
+        let text_overflow = winners[Property::TextOverflow as usize];
+        if text_align.is_none() && text_wrap.is_none() && text_overflow.is_none() {
+            return None;
+        }
+        let align = match text_align {
+            Some((_, Value::Align(align))) => *align,
+            _ => align,
+        };
+        Some(TextFlow {
+            align,
+            overflow: match text_overflow {
+                Some((_, Value::Overflow(overflow))) => *overflow,
+                _ if matches!(text_wrap, Some((_, Value::WordWrap(true)))) => TextOverflow::Wrap,
+                _ => overflow,
+            },
+            word_wrap: match text_wrap {
+                Some((_, Value::WordWrap(wrap))) => *wrap,
+                None => align == TextAlign::Justify && overflow == TextOverflow::Wrap,
+                Some(_) => false,
+            },
+        })
     }
 
     pub(crate) fn pointer_shape(
@@ -1636,6 +1690,9 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "link-background-hover" => Property::LinkBackgroundHover,
         "link-style-hover" => Property::LinkStyleHover,
         "pointer" => Property::Pointer,
+        "text-align" => Property::TextAlign,
+        "text-wrap" => Property::TextWrap,
+        "text-overflow" => Property::TextOverflow,
         "hatch" => Property::Hatch,
         "keyline" => Property::Keyline,
         "outline-top" => Property::OutlineTop,
@@ -1687,6 +1744,20 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Hatch => parse_hatch(value)?,
             Property::Keyline => parse_keyline(value)?,
             Property::Pointer => Value::Pointer(parse_pointer_shape(value)?),
+            Property::TextAlign => Value::Align(match value {
+                "start" | "left" => TextAlign::Start,
+                "center" => TextAlign::Center,
+                "end" | "right" => TextAlign::End,
+                "justify" => TextAlign::Justify,
+                _ => return None,
+            }),
+            Property::TextWrap => Value::WordWrap(keyword(value, "wrap", "nowrap")?),
+            Property::TextOverflow => Value::Overflow(match value {
+                "fold" => TextOverflow::Wrap,
+                "clip" => TextOverflow::Clip,
+                "ellipsis" => TextOverflow::Ellipsis,
+                _ => return None,
+            }),
             Property::BorderTitleAlign | Property::BorderSubtitleAlign => {
                 Value::Align(match value {
                     "left" => TextAlign::Start,

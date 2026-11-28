@@ -14,7 +14,8 @@ pub use buffer::{CellBuffer, replace_cells};
 pub use geometry::{Rect, Size};
 pub use markup::{MarkupError, escape_markup};
 pub use rich_text::{
-    RichText, TextAlign, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget, display_symbol,
+    RichText, TextAlign, TextFlow, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget,
+    display_symbol,
 };
 pub use style::{Cell, Color, Style};
 pub use visual::{Progress, ProgressKind, sparkline};

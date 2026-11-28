@@ -1073,8 +1073,18 @@ impl<'view> Painter<'_, 'view> {
         let insets = self
             .styles
             .border_insets(&self.path, self.details.selectors);
-        let rows = node.desired_rows(insets.content_width(width), |child, width| {
-            self.desired_rows(child, width)
+        let width = insets.content_width(width);
+        let styled_rows = match &node.kind {
+            Kind::RichText(text) => self
+                .text_flow(text.align, text.overflow)
+                .map(|flow| text.desired_rows_with_flow(width, flow)),
+            Kind::Label(text) | Kind::Button { text, .. } => self
+                .text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip)
+                .map(|flow| crate::RichText::plain(text).desired_rows_with_flow(width, flow)),
+            _ => None,
+        };
+        let rows = styled_rows.unwrap_or_else(|| {
+            node.desired_rows(width, |child, width| self.desired_rows(child, width))
         });
         self.path.pop();
         rows.saturating_add(insets.border_rows())
@@ -1257,8 +1267,33 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn paint_rich(&mut self, key: Key, bounds: Rect, clip: Rect, text: &crate::RichText) {
-        let base = self.glyph_style(self.theme.text);
-        let glyphs = text.layout(bounds.width, bounds.height);
+        self.paint_glyphs(
+            key,
+            bounds,
+            clip,
+            self.theme.text,
+            text.layout(bounds.width, bounds.height),
+        );
+    }
+
+    fn text_flow(
+        &self,
+        align: crate::TextAlign,
+        overflow: crate::TextOverflow,
+    ) -> Option<crate::TextFlow> {
+        self.styles
+            .text_flow(&self.path, self.details.selectors, align, overflow)
+    }
+
+    fn paint_glyphs(
+        &mut self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        widget_style: Style,
+        glyphs: Vec<crate::TextGlyph<'_>>,
+    ) {
+        let base = self.glyph_style(widget_style);
         let links = self
             .styles
             .action_link_styles(&self.path, self.details.selectors);
@@ -1386,30 +1421,46 @@ impl<'view> Painter<'_, 'view> {
                     );
                 }
             }
-            Kind::Label(text) => {
-                self.frame.write_text(
-                    bounds.x,
-                    bounds.y,
-                    clip,
-                    text,
-                    self.color_for(self.glyph_style(self.theme.text))
-                        .text_opacity(self.background.text_opacity),
-                );
+            Kind::RichText(text) => {
+                if let Some(flow) = self.text_flow(text.align, text.overflow) {
+                    self.paint_glyphs(
+                        node.key,
+                        bounds,
+                        clip,
+                        self.theme.text,
+                        text.layout_with_flow(bounds.width, bounds.height, flow),
+                    );
+                } else {
+                    self.paint_rich(node.key, bounds, clip, text);
+                }
             }
-            Kind::RichText(text) => self.paint_rich(node.key, bounds, clip, text),
             Kind::Widget(widget) => {
                 let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);
                 self.paint_rich(node.key, bounds, clip, &text);
             }
-            Kind::Button { text, .. } => {
-                self.frame.write_text(
-                    bounds.x,
-                    bounds.y,
-                    clip,
-                    text,
-                    self.color_for(self.glyph_style(self.widget_style(node)))
-                        .text_opacity(self.background.text_opacity),
-                );
+            Kind::Label(text) | Kind::Button { text, .. } => {
+                let base = self.widget_style(node);
+                if let Some(flow) =
+                    self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip)
+                {
+                    let text = crate::RichText::plain(text);
+                    self.paint_glyphs(
+                        node.key,
+                        bounds,
+                        clip,
+                        base,
+                        text.layout_with_flow(bounds.width, bounds.height, flow),
+                    );
+                } else {
+                    self.frame.write_text(
+                        bounds.x,
+                        bounds.y,
+                        clip,
+                        text,
+                        self.color_for(self.glyph_style(base))
+                            .text_opacity(self.background.text_opacity),
+                    );
+                }
             }
             _ => {}
         }
