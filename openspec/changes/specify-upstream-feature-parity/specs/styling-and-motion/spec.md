@@ -109,3 +109,11 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - WHEN the children move, overlap, or scroll within the viewport
 - THEN the keyline connects visible edges in free cells outside the children's bounds
 - AND the container's clip limits the keyline without shifting layout or widget hit targets
+
+#### Scenario: Widget and text opacity compose independently
+- GIVEN a decorated widget contains a second translucent widget above an existing scene
+- WHEN the scene is painted
+- THEN each widget's opacity blends its painted subtree as a group with its backdrop
+- AND text opacity changes only its widget's content foreground
+- AND zero widget opacity reveals the backdrop while preserving layout
+- AND zero text opacity hides complete graphemes and their text targets while keeping their background

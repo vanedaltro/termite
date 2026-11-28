@@ -10,8 +10,8 @@ use crate::{
     layout::{Tracks, take_dock},
     motion::Timeline,
     stylesheet::{
-        CaptionStyle, Hatch, Keyline, LineEdge, PaintStyle, ScrollbarPaint, SelectorContext,
-        Styles, SurfaceStyle,
+        CaptionStyle, Hatch, Keyline, LineEdge, PaintColor, PaintStyle, ScrollbarPaint,
+        SelectorContext, Styles, SurfaceStyle,
     },
     view::Kind,
 };
@@ -26,6 +26,63 @@ pub struct Frame {
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
     text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
     paint_backdrop: Option<PaintBackdrop>,
+    paint_effects: PaintEffects,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct PaintEffects {
+    hidden: bool,
+    epoch: u32,
+    last_paint: Vec<u32>,
+}
+
+impl PaintEffects {
+    fn mark(&mut self, cells: std::ops::Range<usize>) {
+        if !self.last_paint.is_empty() {
+            self.last_paint[cells].fill(self.epoch);
+        }
+    }
+}
+
+enum OpacityScope {
+    Unchanged,
+    Hidden,
+    Blend {
+        opacity: u8,
+        epoch: u32,
+        background: OpacityBackdrop,
+    },
+}
+
+enum OpacityBackdrop {
+    Solid(Color),
+    Varied(Vec<Color>),
+}
+
+impl OpacityBackdrop {
+    fn capture(mut colors: impl Iterator<Item = Color>) -> Self {
+        let first = colors
+            .next()
+            .expect("an opacity backdrop has at least one cell");
+        let Some((unchanged, different)) = colors
+            .by_ref()
+            .enumerate()
+            .find(|&(_, color)| color != first)
+        else {
+            return Self::Solid(first);
+        };
+        let mut background = vec![first; unchanged + 1];
+        background.push(different);
+        background.extend(colors);
+        Self::Varied(background)
+    }
+
+    fn at(&self, index: usize) -> Color {
+        match self {
+            Self::Solid(color) => *color,
+            Self::Varied(colors) => colors[index],
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -250,7 +307,7 @@ impl Frame {
 
     fn write_text(&mut self, x: i32, y: i32, clip: Rect, text: &str, style: impl Into<PaintStyle>) {
         let style = style.into();
-        if y < clip.y || y >= clip.bottom() || clip.empty() {
+        if self.paint_effects.hidden || y < clip.y || y >= clip.bottom() || clip.empty() {
             return;
         }
         let mut column = x;
@@ -292,9 +349,13 @@ impl Frame {
         style: PaintStyle,
         clip: std::ops::Range<usize>,
     ) -> bool {
+        if self.paint_effects.hidden {
+            return false;
+        }
         let first_background = self.background_at(start);
         let end = start + usize::from(width);
         let last_background = self.background_at(end - 1);
+        let hidden = style.hides_glyphs();
         let style = style.composite(first_background);
         let Some(replaced) = termite_render::replace_cells(
             Arc::make_mut(&mut self.cells).as_mut_slice(),
@@ -315,6 +376,14 @@ impl Frame {
                 cell.style.background = last_background;
             }
         }
+        if hidden {
+            for cell in &mut Arc::make_mut(&mut self.cells)[start..end] {
+                cell.symbol.clear();
+                cell.symbol.push(' ');
+                cell.width = 1;
+            }
+        }
+        self.paint_effects.mark(replaced.clone());
         if let Some(backdrop) = &mut self.paint_backdrop {
             backdrop.painted[replaced.clone()].fill(true);
         }
@@ -324,7 +393,7 @@ impl Frame {
                 targets.remove(&cell);
             }
         }
-        true
+        !hidden
     }
 
     fn background_at(&self, index: usize) -> Color {
@@ -336,8 +405,111 @@ impl Frame {
             .background
     }
 
+    fn begin_opacity(&mut self, clip: Rect, opacity: u8) -> OpacityScope {
+        if self.paint_effects.hidden || clip.empty() || opacity == 255 {
+            return OpacityScope::Unchanged;
+        }
+        if opacity == 0 {
+            self.reveal_unpainted_backdrop(clip);
+            self.paint_effects.hidden = true;
+            return OpacityScope::Hidden;
+        }
+        let background = OpacityBackdrop::capture((clip.y..clip.bottom()).flat_map(|row| {
+            let start = self.index(clip.x as u16, row as u16);
+            (start..start + usize::from(clip.width)).map(|index| self.background_at(index))
+        }));
+        let paint = &mut self.paint_effects;
+        if paint.last_paint.is_empty() {
+            paint.last_paint.resize(self.cells.len(), 0);
+        }
+        paint.epoch += 1;
+        OpacityScope::Blend {
+            opacity,
+            epoch: paint.epoch,
+            background,
+        }
+    }
+
+    fn reveal_unpainted_backdrop(&mut self, clip: Rect) {
+        let Some(backdrop) = &self.paint_backdrop else {
+            return;
+        };
+        let columns = usize::from(self.size.columns);
+        let cells = Arc::make_mut(&mut self.cells);
+        for row in clip.y..clip.bottom() {
+            let first = row as usize * columns + clip.x as usize;
+            let right = first + usize::from(clip.width);
+            let mut index = first;
+            while index < right {
+                let width = usize::from(backdrop.cells[index].width).max(1);
+                let end = index + width;
+                if end > right {
+                    break;
+                }
+                if backdrop.cells[index].width != 0
+                    && !backdrop.painted[index..end].iter().any(|&painted| painted)
+                {
+                    cells[index..end].clone_from_slice(&backdrop.cells[index..end]);
+                }
+                index = end;
+            }
+        }
+    }
+
+    fn finish_opacity(&mut self, clip: Rect, scope: OpacityScope) {
+        let (opacity, epoch, background) = match scope {
+            OpacityScope::Unchanged => return,
+            OpacityScope::Hidden => {
+                self.paint_effects.hidden = false;
+                return;
+            }
+            OpacityScope::Blend {
+                opacity,
+                epoch,
+                background,
+            } => (opacity, epoch, background),
+        };
+        let columns = usize::from(self.size.columns);
+        let width = usize::from(clip.width);
+        let cells = Arc::make_mut(&mut self.cells);
+        for (line, row) in (clip.y..clip.bottom()).enumerate() {
+            let first = row as usize * columns + clip.x as usize;
+            let right = first + width;
+            let mut index = first;
+            while index < right {
+                let cell = &cells[index];
+                let length = usize::from(cell.width);
+                if length == 0 {
+                    index += 1;
+                    continue;
+                }
+                let end = index + length;
+                if end > right {
+                    break;
+                }
+                if self.paint_effects.last_paint[index] >= epoch {
+                    let under = background.at(line * width + index - first);
+                    let source = if cell.style.foreground == Color::Default && cell.symbol != " " {
+                        Color::White
+                    } else {
+                        cell.style.foreground
+                    };
+                    let style = Style {
+                        foreground: PaintColor::mix(source, under, opacity),
+                        background: PaintColor::mix(cell.style.background, under, opacity),
+                        bold: cell.style.bold,
+                    };
+                    for cell in &mut cells[index..end] {
+                        cell.style = style;
+                    }
+                }
+                index = end;
+            }
+        }
+    }
+
     fn paint_hatch(&mut self, clip: Rect, hatch: Hatch<'_>) {
-        if clip.empty() {
+        if clip.empty() || self.paint_effects.hidden {
             return;
         }
         let style = hatch.color.foreground();
@@ -350,6 +522,7 @@ impl Frame {
                     cell.style = style;
                     cell.symbol.clear();
                     cell.symbol.push_str(hatch.glyph);
+                    self.paint_effects.mark(index..index + 1);
                     if let Some(backdrop) = &mut self.paint_backdrop {
                         backdrop.painted[index] = true;
                     }
@@ -470,7 +643,7 @@ impl Frame {
     }
 
     fn transform_surface(&mut self, clip: Rect, clear: bool, transform: impl Fn(Style) -> Style) {
-        if clip.empty() {
+        if clip.empty() || self.paint_effects.hidden {
             return;
         }
         let columns = usize::from(self.size.columns);
@@ -500,6 +673,7 @@ impl Frame {
                     backdrop.painted[index..end].fill(true);
                 }
                 let style = transform(under);
+                self.paint_effects.mark(index..end);
                 if let Some(targets) = targets.as_deref_mut() {
                     for offset in index..end {
                         cells[offset] = Cell {
@@ -581,6 +755,7 @@ pub(crate) fn draw_at(
             cells: Arc::clone(&backdrop.cells),
             painted: vec![false; count],
         }),
+        paint_effects: PaintEffects::default(),
     };
     if let Some(root) = root {
         let area = Rect::new(0, 0, size.columns, size.rows);
@@ -599,11 +774,12 @@ pub(crate) fn draw_at(
             frame: &mut frame,
             details,
             animated_style: TextStyle::default(),
-            background: BackgroundScope::default(),
+            background: ContentPaint::default(),
         }
         .paint(root, bounds, area);
     }
     frame.paint_backdrop = None;
+    frame.paint_effects = PaintEffects::default();
     Ok(frame)
 }
 
@@ -623,6 +799,7 @@ pub(crate) fn repaint(
         scroll_regions: Arc::clone(&previous.scroll_regions),
         text_targets: Arc::default(),
         paint_backdrop: None,
+        paint_effects: PaintEffects::default(),
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
@@ -641,10 +818,11 @@ pub(crate) fn repaint(
             frame: &mut frame,
             details,
             animated_style: TextStyle::default(),
-            background: BackgroundScope::default(),
+            background: ContentPaint::default(),
         }
         .repaint_node(root, &positions);
     }
+    frame.paint_effects = PaintEffects::default();
     frame
 }
 
@@ -655,13 +833,30 @@ struct Painter<'frame, 'view> {
     path: Vec<&'view Node>,
     details: Details<'view>,
     animated_style: TextStyle,
-    background: BackgroundScope,
+    background: ContentPaint,
 }
 
-#[derive(Clone, Copy, Default)]
-struct BackgroundScope {
+#[derive(Clone, Copy)]
+struct ContentPaint {
     inherited: bool,
     own: bool,
+    text_opacity: u8,
+}
+
+impl Default for ContentPaint {
+    fn default() -> Self {
+        Self {
+            inherited: false,
+            own: false,
+            text_opacity: 255,
+        }
+    }
+}
+
+struct SurfacePaint<'a> {
+    style: SurfaceStyle<'a>,
+    opacity: OpacityScope,
+    parent: ContentPaint,
 }
 
 impl<'view> Painter<'_, 'view> {
@@ -679,9 +874,8 @@ impl<'view> Painter<'_, 'view> {
             });
         }
         self.path.push(node);
-        let parent_background = self.background;
         let surface = self.begin_surface(node, clip);
-        let insets = EdgeInsets::from_edges(surface.border.map(|edge| edge.is_some()));
+        let insets = EdgeInsets::from_edges(surface.style.border.map(|edge| edge.is_some()));
         let content = insets.content_bounds(bounds);
         if content != bounds {
             Arc::make_mut(&mut self.frame.content_bounds).insert(node.key, content);
@@ -689,14 +883,7 @@ impl<'view> Painter<'_, 'view> {
         if !content.empty() || matches!(node.kind, Kind::Scroll { .. }) {
             self.paint_kind(node, content, content.intersection(clip));
         }
-        self.end_surface(
-            node,
-            surface,
-            bounds,
-            clip,
-            content.intersection(clip),
-            parent_background,
-        );
+        self.end_surface(node, surface, bounds, clip, content.intersection(clip));
         self.path.pop();
     }
 
@@ -705,7 +892,6 @@ impl<'view> Painter<'_, 'view> {
             return;
         };
         self.path.push(node);
-        let parent_background = self.background;
         let surface = self.begin_surface(node, position.clip);
         let content = self.frame.content_geometry_for(*position);
         self.paint_leaf(node, content.bounds, content.clip);
@@ -724,18 +910,12 @@ impl<'view> Painter<'_, 'view> {
             self.paint_scrollbars(node.key, layout, &colors, content.clip);
         }
         self.animated_style = previous;
-        self.end_surface(
-            node,
-            surface,
-            position.bounds,
-            position.clip,
-            content.clip,
-            parent_background,
-        );
+        self.end_surface(node, surface, position.bounds, position.clip, content.clip);
         self.path.pop();
     }
 
-    fn begin_surface(&mut self, node: &Node, clip: Rect) -> SurfaceStyle<'view> {
+    fn begin_surface(&mut self, node: &Node, clip: Rect) -> SurfacePaint<'view> {
+        let parent = self.background;
         let inherited = self.background.own || self.background.inherited;
         let default = self.widget_style(node);
         let tint_base = if inherited
@@ -749,9 +929,11 @@ impl<'view> Painter<'_, 'view> {
         let surface = self
             .styles
             .surface(&self.path, self.details.selectors, tint_base);
-        self.background = BackgroundScope {
+        let opacity = self.frame.begin_opacity(clip, surface.opacity);
+        self.background = ContentPaint {
             inherited,
             own: surface.paints_background(),
+            text_opacity: surface.text_opacity,
         };
         if self.background.own {
             self.frame
@@ -759,17 +941,35 @@ impl<'view> Painter<'_, 'view> {
                     surface.background(style)
                 });
         }
-        surface
+        SurfacePaint {
+            style: surface,
+            opacity,
+            parent,
+        }
     }
 
     fn end_surface(
+        &mut self,
+        node: &Node,
+        paint: SurfacePaint<'_>,
+        bounds: Rect,
+        clip: Rect,
+        content_clip: Rect,
+    ) {
+        if !self.frame.paint_effects.hidden {
+            self.paint_decorations(node, paint.style, bounds, clip, content_clip);
+        }
+        self.frame.finish_opacity(clip, paint.opacity);
+        self.background = paint.parent;
+    }
+
+    fn paint_decorations(
         &mut self,
         node: &Node,
         surface: SurfaceStyle<'_>,
         bounds: Rect,
         clip: Rect,
         content_clip: Rect,
-        parent: BackgroundScope,
     ) {
         if let Some(keyline) = surface.keyline {
             self.paint_keyline(node, content_clip, keyline);
@@ -814,7 +1014,6 @@ impl<'view> Painter<'_, 'view> {
             self.frame
                 .transform_surface(clip, false, |style| surface.tint(style));
         }
-        self.background = parent;
     }
 
     fn paint_keyline(&mut self, node: &Node, content_clip: Rect, keyline: Keyline) {
@@ -1026,7 +1225,7 @@ impl<'view> Painter<'_, 'view> {
         colors: &ScrollbarPaint,
         clip: Rect,
     ) {
-        if clip.empty() {
+        if clip.empty() || self.frame.paint_effects.hidden {
             return;
         }
         use crate::scroll::Axis;
@@ -1059,14 +1258,16 @@ impl<'view> Painter<'_, 'view> {
     fn paint_rich(&mut self, key: Key, bounds: Rect, clip: Rect, text: &crate::RichText) {
         let base = self.glyph_style(self.theme.text);
         for glyph in text.layout(bounds.width, bounds.height) {
-            let style = self.color_for(base.apply(glyph.style));
+            let style = self
+                .color_for(base.apply(glyph.style))
+                .text_opacity(self.background.text_opacity);
             self.frame
                 .write_styled_glyph(key, bounds, clip, glyph, style);
         }
     }
 
     fn paint_leaf(&mut self, node: &Node, bounds: Rect, clip: Rect) {
-        if clip.empty() {
+        if clip.empty() || self.frame.paint_effects.hidden {
             return;
         }
         match &node.kind {
@@ -1096,7 +1297,8 @@ impl<'view> Painter<'_, 'view> {
                                 y,
                                 visible,
                                 &cell.symbol,
-                                self.primitive_style(cell.style),
+                                self.primitive_style(cell.style)
+                                    .text_opacity(self.background.text_opacity),
                             );
                         }
                     }
@@ -1112,13 +1314,14 @@ impl<'view> Painter<'_, 'view> {
                 let clip = clip.intersection(area);
                 let base = self.glyph_style(self.theme.text);
                 let animated = self.animated_style;
+                let opacity = self.background.text_opacity;
                 drawing.render(area.width, area.height, |x, y, text, style| {
                     self.frame.write_text(
                         bounds.x.saturating_add(x),
                         bounds.y.saturating_add(y),
                         clip,
                         text,
-                        base.apply(style).apply(animated),
+                        base.apply(style).apply(animated).text_opacity(opacity),
                     );
                 });
             }
@@ -1129,7 +1332,8 @@ impl<'view> Painter<'_, 'view> {
                         bounds.y + i32::from(command.y),
                         clip,
                         &command.text,
-                        self.primitive_style(command.style),
+                        self.primitive_style(command.style)
+                            .text_opacity(self.background.text_opacity),
                     );
                 }
             }
@@ -1139,7 +1343,8 @@ impl<'view> Painter<'_, 'view> {
                     bounds.y,
                     clip,
                     text,
-                    self.color_for(self.glyph_style(self.theme.text)),
+                    self.color_for(self.glyph_style(self.theme.text))
+                        .text_opacity(self.background.text_opacity),
                 );
             }
             Kind::RichText(text) => self.paint_rich(node.key, bounds, clip, text),
@@ -1153,7 +1358,8 @@ impl<'view> Painter<'_, 'view> {
                     bounds.y,
                     clip,
                     text,
-                    self.color_for(self.glyph_style(self.widget_style(node))),
+                    self.color_for(self.glyph_style(self.widget_style(node)))
+                        .text_opacity(self.background.text_opacity),
                 );
             }
             _ => {}

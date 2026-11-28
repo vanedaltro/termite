@@ -75,6 +75,8 @@ Set `border-title-align` or `border-subtitle-align` to `left`, `center`, or `rig
 
 Set `keyline: thin cyan` on a container to draw lines one cell outside its displayed children's bounds. The lines join in existing gaps and clip to the container's content area, including its scroll viewport when applicable. Use grid gaps to make room for lines between adjacent children. Where another child occupies a cell, that child covers the keyline. Supported weights are `thin`, `heavy`, and `double`. Use `none` or `initial` to clear a keyline. Keylines use the container's geometry for hit testing and reserve no layout space.
 
+`opacity` blends a widget, its descendants, and their decorations as a group against the backdrop. `text-opacity` blends the widget's own content foreground into its background and leaves decorations unchanged. Both accept a fraction or percentage, clamp to the range from 0 to 100%, and default to fully opaque. Zero widget opacity reveals the backdrop while retaining layout and pointer ownership. Zero text opacity leaves background-colored spaces and removes the hidden text's link targets. At partial opacity, a terminal-default foreground uses white when its actual RGB value is unavailable. Color blending precedes terminal quantization, so partial fades depend on the terminal's color capabilities.
+
 A translucent foreground blends with the resulting background. For partial blends against an unknown terminal default, Termite uses black as the RGB fallback. Use `color: auto` to select black or white against the known background, falling back to the widget's default foreground when the background is unknown. Output quantizes after composition, and monochrome uses terminal defaults.
 
 ## Reactive state

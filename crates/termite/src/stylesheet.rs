@@ -198,6 +198,8 @@ enum Property {
     Bold,
     BackgroundTint,
     Tint,
+    Opacity,
+    TextOpacity,
     Hatch,
     Keyline,
     OutlineTop,
@@ -287,7 +289,16 @@ impl PaintColor {
                 ..Color::Default.into()
             },
             bold: false,
+            hide_glyphs: false,
         }
+    }
+
+    pub(crate) fn mix(color: Color, background: Color, opacity: u8) -> Color {
+        Self {
+            opacity,
+            ..Self::from(color)
+        }
+        .composite(background)
     }
 
     fn composite(self, background: Color) -> Color {
@@ -330,6 +341,7 @@ pub(crate) struct PaintStyle {
     foreground: PaintColor,
     background: PaintColor,
     bold: bool,
+    hide_glyphs: bool,
 }
 
 impl From<Style> for PaintStyle {
@@ -338,6 +350,7 @@ impl From<Style> for PaintStyle {
             foreground: style.foreground.into(),
             background: style.background.into(),
             bold: style.bold,
+            hide_glyphs: false,
         }
     }
 }
@@ -367,7 +380,25 @@ impl PaintStyle {
                 .map(PaintColor::from)
                 .unwrap_or(self.background),
             bold: style.bold.unwrap_or(self.bold),
+            hide_glyphs: self.hide_glyphs,
         }
+    }
+
+    pub(crate) fn text_opacity(mut self, opacity: u8) -> Self {
+        if (1..255).contains(&opacity)
+            && self.foreground.color == Color::Default
+            && !self.foreground.automatic
+        {
+            self.foreground.color = Color::White;
+        }
+        self.foreground.opacity =
+            ((u16::from(self.foreground.opacity) * u16::from(opacity) + 127) / 255) as u8;
+        self.hide_glyphs |= opacity == 0;
+        self
+    }
+
+    pub(crate) fn hides_glyphs(self) -> bool {
+        self.hide_glyphs
     }
 
     pub(crate) fn composite(self, under: Color) -> Style {
@@ -390,7 +421,7 @@ impl PaintStyle {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub(crate) struct SurfaceStyle<'a> {
     background: Option<PaintColor>,
     background_tint: Option<PaintColor>,
@@ -401,6 +432,26 @@ pub(crate) struct SurfaceStyle<'a> {
     pub(crate) border: [Option<LineEdge>; 4],
     pub(crate) border_title: CaptionStyle,
     pub(crate) border_subtitle: CaptionStyle,
+    pub(crate) opacity: u8,
+    pub(crate) text_opacity: u8,
+}
+
+impl Default for SurfaceStyle<'_> {
+    fn default() -> Self {
+        Self {
+            background: None,
+            background_tint: None,
+            tint: None,
+            hatch: None,
+            keyline: None,
+            outline: [None; 4],
+            border: [None; 4],
+            border_title: CaptionStyle::default(),
+            border_subtitle: CaptionStyle::default(),
+            opacity: 255,
+            text_opacity: 255,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -496,6 +547,7 @@ enum Value {
     AutoColor(u8),
     Bold(bool),
     Align(TextAlign),
+    Opacity(u8),
     Cells(u16),
     Visible(bool),
     Stable(bool),
@@ -574,6 +626,8 @@ impl Styles {
                         Property::Background
                             | Property::BackgroundTint
                             | Property::Tint
+                            | Property::Opacity
+                            | Property::TextOpacity
                             | Property::Hatch
                             | Property::Keyline
                             | Property::OutlineTop
@@ -731,6 +785,11 @@ impl Styles {
                     bold: matches!(winners[style as usize], Some((_, Value::Bold(true)))),
                 }
             };
+        let opacity = |property: Property| match winners[property as usize].map(|(_, value)| value)
+        {
+            Some(Value::Opacity(opacity)) => *opacity,
+            _ => 255,
+        };
         SurfaceStyle {
             background,
             background_tint,
@@ -753,6 +812,8 @@ impl Styles {
                 Property::BorderSubtitleStyle,
                 TextAlign::End,
             ),
+            opacity: opacity(Property::Opacity),
+            text_opacity: opacity(Property::TextOpacity),
         }
     }
 
@@ -1417,6 +1478,8 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "background" => Property::Background,
         "background-tint" => Property::BackgroundTint,
         "tint" => Property::Tint,
+        "opacity" => Property::Opacity,
+        "text-opacity" => Property::TextOpacity,
         "hatch" => Property::Hatch,
         "keyline" => Property::Keyline,
         "outline-top" => Property::OutlineTop,
@@ -1454,6 +1517,17 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
     } else {
         match property {
             Property::Bold => Value::Bold(keyword(value, "true", "false")?),
+            Property::Opacity | Property::TextOpacity => {
+                let fraction = if let Some(percentage) = value.strip_suffix('%') {
+                    percentage.parse::<f64>().ok()? / 100.0
+                } else {
+                    value.parse::<f64>().ok()?
+                };
+                if !fraction.is_finite() {
+                    return None;
+                }
+                Value::Opacity((fraction.clamp(0.0, 1.0) * 255.0).round() as u8)
+            }
             Property::Hatch => parse_hatch(value)?,
             Property::Keyline => parse_keyline(value)?,
             Property::BorderTitleAlign | Property::BorderSubtitleAlign => {

@@ -28,6 +28,7 @@
   - [x] Reserve and paint per-edge borders with separate content geometry, pointer routing and scroll layout. [Shared stylesheet border replay](../../../tests/fixtures/stylesheet-borders.ndjson)
   - [x] Paint styled and aligned border titles and subtitles with cell-aware truncation and paint-only updates. [Shared border caption replay](../../../tests/fixtures/border-captions.ndjson)
   - [x] Join thin, heavy and double keylines around visible children without changing layout. [Shared keyline replay](../../../tests/fixtures/stylesheet-keylines.ndjson)
+  - [x] Composite widget opacity and fade content foreground independently, including nested widgets and modals. [Shared opacity replay](../../../tests/fixtures/stylesheet-opacity.ndjson)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog
