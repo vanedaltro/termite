@@ -6,8 +6,9 @@ use std::{
 
 use crate::{
     CellBuffer, Chrome, ComponentKind, Dock, DrawText, Drawing, Grid, Layer, MotionProperty, Pane,
-    PaneMode, RichText, Size, Style, TransitionId, Widget, component::ComponentDescription,
-    panes::Panes,
+    PaneMode, RichText, Size, Style, TransitionId, Widget,
+    component::ComponentDescription,
+    panes::{Panes, pane_header_column},
 };
 
 pub type Key = u64;
@@ -435,6 +436,39 @@ impl Node {
             Kind::RichText(text) => text.spans.iter().any(|span| span.target.is_some()),
             Kind::Widget(Widget::Markdown(view)) => view.has_links(),
             _ => false,
+        }
+    }
+
+    pub(crate) fn default_pointer_shape(
+        &self,
+        frame: &crate::Frame,
+        cell: Option<(u16, u16)>,
+    ) -> Option<&'static str> {
+        match &self.kind {
+            Kind::Button { enabled, .. } => Some(if *enabled { "pointer" } else { "not-allowed" }),
+            Kind::Widget(Widget::Editor(_)) => Some("text"),
+            Kind::Panes(panes) => {
+                let (column, row) = cell?;
+                let x = pane_header_column(frame, self.key, column, row)?;
+                panes.click(x).map(|_| "pointer")
+            }
+            Kind::Widget(Widget::Choice(choice)) => {
+                let (column, row) = cell?;
+                let geometry = frame.content_geometry(self.key)?;
+                if !geometry.clip.contains(i32::from(column), i32::from(row)) {
+                    return None;
+                }
+                let row = u16::try_from(i32::from(row) - geometry.bounds.y).ok()?;
+                choice.pointer_shape(row)
+            }
+            Kind::RichText(_) | Kind::Widget(Widget::Markdown(_)) => {
+                let (column, row) = cell?;
+                frame
+                    .text_target(column, row)
+                    .filter(|(owner, _)| *owner == self.key)
+                    .map(|_| "pointer")
+            }
+            _ => None,
         }
     }
 

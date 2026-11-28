@@ -93,6 +93,7 @@ pub(crate) struct Routing {
     capture: Option<ComponentId>,
     hovered: Option<ComponentId>,
     pub(crate) hover_cell: Option<(u16, u16)>,
+    pub(crate) pointer_cell: Option<(u16, u16)>,
     text_recipients: HashSet<ComponentId>,
     pub(crate) scroll_pointer: crate::scroll::ScrollPointer,
 }
@@ -102,14 +103,15 @@ impl Routing {
         self.hovered.map(|component| component.key)
     }
 
-    pub(crate) fn pointer_capture(&self) -> Option<ComponentId> {
-        self.capture.or(self.scroll_pointer.capture())
+    pub(crate) fn capture_owner(&self) -> Option<ComponentId> {
+        self.capture
     }
 
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.hovered = None;
         self.hover_cell = None;
+        self.pointer_cell = None;
         self.scroll_pointer = Default::default();
     }
 
@@ -288,6 +290,9 @@ impl Session {
             }
         };
         let target = self.target_for(&input)?;
+        if let InteractionInput::Pointer { column, row, .. } = input {
+            self.routing.pointer_cell = Some((column, row));
+        }
         let boundaries = if self
             .routing
             .capture

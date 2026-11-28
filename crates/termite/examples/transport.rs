@@ -37,7 +37,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Theme::default(),
     )?;
     session.submit(Node::button(1, "Termite view", 1))?;
-    session.set_stylesheet("button { pointer: pointer; }")?;
     session.set_terminal_pointer_shapes(pointer_shapes)?;
     session.set_cursor(Some(Cursor { column: 0, row: 1 }))?;
     session.clear_viewport()?;

@@ -120,6 +120,25 @@ impl Choice {
         self.items.iter().any(|item| !item.disabled)
     }
 
+    pub(crate) fn pointer_shape(&self, row: u16) -> Option<&'static str> {
+        match self.kind {
+            ChoiceKind::Select if !self.expanded => Some(if self.enabled() {
+                "pointer"
+            } else {
+                "not-allowed"
+            }),
+            ChoiceKind::Checkbox | ChoiceKind::Switch | ChoiceKind::Radio => {
+                let item = self.items.get(self.scroll + usize::from(row))?;
+                Some(if item.disabled {
+                    "not-allowed"
+                } else {
+                    "pointer"
+                })
+            }
+            _ => None,
+        }
+    }
+
     fn contains_enabled(&self, key: Key) -> bool {
         self.items
             .iter()

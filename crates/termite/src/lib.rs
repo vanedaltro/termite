@@ -686,7 +686,7 @@ impl Session {
     pub fn pointer_shape(&mut self) -> Result<Option<&'static str>, Error> {
         self.ensure_open()?;
         self.refresh_stylesheet();
-        if !self.styles.uses_pointer_shapes {
+        if self.routing.pointer_cell.is_none() && self.routing.capture_owner().is_none() {
             return Ok(None);
         }
         self.refresh_frame()?;
@@ -694,14 +694,18 @@ impl Session {
     }
 
     fn pointer_shape_for(&self, frame: &Frame) -> Option<&'static str> {
-        if !self.styles.uses_pointer_shapes || !self.input_modes().ok()?.mouse {
+        if !self.input_modes().ok()?.mouse {
             return None;
         }
+        if self.routing.scroll_pointer.capture().is_some() {
+            return Some("grabbing");
+        }
         let root = self.root.as_ref()?;
-        let target = if let Some(owner) = self.routing.pointer_capture() {
+        let cell = self.routing.pointer_cell;
+        let target = if let Some(owner) = self.routing.capture_owner() {
             owner.key
         } else {
-            let (column, row) = self.routing.hover_cell?;
+            let (column, row) = cell?;
             if !self.navigation.permits_pointer(column, row) {
                 return None;
             }
@@ -713,12 +717,10 @@ impl Session {
         if !root.find_displayed_path(target, &mut path) {
             return None;
         }
-        let siblings = self.styles.sibling_positions(root);
-        let context = stylesheet::SelectorContext {
-            siblings: siblings.as_ref(),
-            ..self.selector_context()
-        };
-        self.styles.pointer_shape(&path, context)
+        self.styles
+            .pointer_shape(&path, self.selector_context(), |node| {
+                node.default_pointer_shape(frame, cell)
+            })
     }
 
     pub fn draw(&mut self) -> Result<Frame, Error> {

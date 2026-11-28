@@ -4,7 +4,7 @@ use serde::Deserialize;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Color, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers, Node,
+    Color, Error, Frame, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers, Node,
     PointerButton, PointerKind, RichText, Session, TextOverflow, TextSpan, TextStyle, ViewError,
     WidgetOutcome, view::Kind,
 };
@@ -28,6 +28,17 @@ pub(crate) struct Panes {
     pub mode: PaneMode,
     pub items: Vec<Pane>,
     pub active: Option<Key>,
+}
+
+pub(crate) fn pane_header_column(frame: &Frame, key: Key, column: u16, row: u16) -> Option<u16> {
+    if frame.pointer_hits_border(key, column, row) {
+        return None;
+    }
+    let bounds = frame.content_geometry(key)?.bounds;
+    if bounds.y != i32::from(row) {
+        return None;
+    }
+    u16::try_from(i32::from(column) - bounds.x).ok()
 }
 
 impl Panes {
@@ -216,17 +227,7 @@ impl Session {
                 ..
             } => {
                 let frame = self.refresh_frame()?;
-                if frame.pointer_hits_border(key, *column, *row) {
-                    return Ok(false);
-                }
-                let entry = frame.content_geometry(key);
-                let Some(bounds) = entry
-                    .map(|entry| entry.bounds)
-                    .filter(|bounds| bounds.y == i32::from(*row))
-                else {
-                    return Ok(false);
-                };
-                let Some(x) = u16::try_from(i32::from(*column) - bounds.x).ok() else {
+                let Some(x) = pane_header_column(frame, key, *column, *row) else {
                     return Ok(false);
                 };
                 self.set_focus(Some(key));

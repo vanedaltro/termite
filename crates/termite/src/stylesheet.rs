@@ -64,7 +64,7 @@ pub(crate) struct Styles {
     uses_borders: bool,
     uses_action_links: bool,
     pub(crate) uses_action_link_hover: bool,
-    pub(crate) uses_pointer_shapes: bool,
+    uses_pointer_shapes: bool,
 }
 
 struct Rule {
@@ -778,13 +778,29 @@ impl Styles {
         &self,
         mut path: &[&Node],
         context: SelectorContext<'_>,
+        default: impl Fn(&Node) -> Option<&'static str>,
     ) -> Option<&'static str> {
-        while let Some((_, ancestors)) = path.split_last() {
-            if let Some((_, Value::Pointer(shape))) =
-                self.winners(path, context)[Property::Pointer as usize]
-                && *shape != "default"
-            {
-                return Some(shape);
+        let siblings = if self.uses_pointer_shapes {
+            path.first().and_then(|root| self.sibling_positions(root))
+        } else {
+            None
+        };
+        let context = SelectorContext {
+            siblings: siblings.as_ref(),
+            ..context
+        };
+        while let Some((&node, ancestors)) = path.split_last() {
+            let declaration = self
+                .uses_pointer_shapes
+                .then(|| self.winners(path, context)[Property::Pointer as usize])
+                .flatten();
+            let shape = match declaration {
+                Some((_, Value::Pointer(shape))) if *shape != "default" => Some(*shape),
+                Some(_) => None,
+                None => default(node),
+            };
+            if shape.is_some() {
+                return shape;
             }
             path = ancestors;
         }

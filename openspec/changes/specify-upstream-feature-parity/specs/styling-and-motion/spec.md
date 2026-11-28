@@ -132,3 +132,10 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND disabling mouse reports or losing terminal focus clears the hint
 - AND a browser applies the resolved shape even when the frame cells do not change
 - AND an opted-in Kitty OSC 22 terminal restores the previous shape when the session closes
+
+#### Scenario: Interactive widgets and scrollbar drags supply pointer defaults
+- GIVEN a view contains buttons, editors, choice controls, tab headers, links and scrollbars
+- WHEN the pointer moves between their visible interactive regions
+- THEN their built-in shapes describe the available interaction when a stylesheet supplies no override
+- AND a captured scrollbar thumb retains the grabbing shape outside its track until release
+- AND after release the hint is resolved again at the release coordinates

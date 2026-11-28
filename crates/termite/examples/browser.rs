@@ -9,11 +9,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         1,
         vec![
             Node::label(2, "Termite browser · A界"),
-            Node::widget(3, Widget::editor(editor, 1)).identified("editor"),
+            Node::widget(3, Widget::editor(editor, 1)),
             Node::button(4, "Action", 42),
         ],
     ))?;
-    session.set_stylesheet("#editor { pointer: text; } button { pointer: pointer; }")?;
     let host = BrowserHost::bind()?;
     println!("{}", host.url());
     io::stdout().flush()?;
