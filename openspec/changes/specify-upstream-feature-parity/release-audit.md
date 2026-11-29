@@ -313,6 +313,16 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `0cdd3d4`, all six source-archive installs again matched 4,847 replies
+across 124 replays, with five rebuilt ABI 1.0 clients passing against ABI
+1.71. The [PTY verifier](../../../tests/verify_transport.py) observed one
+button action on left-button release in Crossterm, Termina, Termion, and
+Termwiz fullscreen and in Crossterm's fixed and inline viewports. The
+macOS arm64 run also passed the Chromium single-process and browser
+protocol suites, the bare-metal build and three alloc-only host tests,
+the all-feature workspace check, and the 11 Ratatui-free graphs with
+Rust 1.88.
+
 At `d20604f`, Rust, C, C++, Python, Go, and Lua each matched 4,847
 replies across 124 replays. The 77 [button pointer checkpoints](../../../tests/fixtures/button-pointer.ndjson)
 cover focus, matching release, cancelled gestures, generation changes and
