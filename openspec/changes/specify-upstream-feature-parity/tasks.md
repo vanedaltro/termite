@@ -140,7 +140,7 @@
   - [x] Verify compact footer density, visible alias selection, keyboard behavior, intrinsic sizing, and scroll hit regions. [Footer presentation replay](../../../tests/fixtures/footer-presentation.ndjson)
   - [x] Verify the header command action, expansion isolation, wide and clipped hit targets, and live command palette invocation. [Header action replay](../../../tests/fixtures/header-action.ndjson)
   - [x] Measure the pinned clock refresh, format changes, compact and tall slot geometry, and narrowing. [Header clock probe](catalog-evidence.md#header-clock)
-  - [ ] Review a design for a configurable header clock with deterministic time replay, then implement and verify it across installed APIs and display profiles.
+  - [ ] Review the [header clock design](design.md#proposed-header-clock), then implement and verify wall-time sources, formatting, clock geometry, input and idle refresh across installed APIs and display profiles.
   - [x] Verify named footer groups, single-member fallback, alias behavior, and independent click targets after scrolling. [Footer group replay](../../../tests/fixtures/footer-groups.ndjson)
   - [x] Verify the pinned footer palette action across scope changes, scrolling, clipping, and live pointer invocation. [Footer palette replay](../../../tests/fixtures/footer-palette.ndjson)
   - [x] Verify divider sizing, active underline, wraparound keys and pointer routing in the configurable single-row strip. [Tab strip replay](../../../tests/fixtures/tab-strip.ndjson)

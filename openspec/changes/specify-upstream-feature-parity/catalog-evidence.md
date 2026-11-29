@@ -82,17 +82,19 @@ keeps that input policy and adds the hover lifecycle.
 Mounted Textual 8.2.8 probes used a controlled local wall time. In a
 40-column header, the icon occupied columns 0–7, the title occupied
 columns 8–29, and the right slot occupied columns 30–39. A hidden clock
-left the same right slot blank. An enabled clock rendered `23:59:59`
-and showed `00:00:00` after the next scheduled refresh. A format change
+left the same right slot blank. The composed frame retained `23:59:59`
+until the scheduled refresh and then displayed `00:00:00`. Its long
+title ended in an ellipsis. A format change
 from `%H:%M:%S` to `%I:%M` showed `12:00`. Clicking the clock area
 expanded the header and its right slot to three rows. At 14 columns,
 the title collapsed to zero width and the right slot began at column 4,
-overlapping the icon's allocated region.
+overlapping the icon's allocated region. The clock took the hit at
+columns 4–7 and painted on the middle row.
 
 Termite supports a custom leading action, the title and subtitle,
 and compact and tall headers. The header configuration has no clock
-format or reserved right slot. Clock implementation needs a reviewed
-wall-time and deterministic replay contract.
+format or reserved right slot. The [proposed clock design](design.md#proposed-header-clock)
+defines the wall-time and replay contract.
 [Pinned Header source](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_header.py) ·
 [Termite Header options](../../../crates/termite/src/chrome.rs)
 

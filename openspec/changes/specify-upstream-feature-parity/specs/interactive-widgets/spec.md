@@ -134,6 +134,22 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - THEN the application receives the same action ID without changing header height or focus
 - AND standard layout, clipping, and modal routing constrain the active cells
 
+#### Scenario: A header clock refreshes in its reserved slot
+
+- GIVEN a header enables a clock with a validated time format
+- WHEN a live session crosses a second boundary or a headless replay advances past midnight
+- THEN the clock SHALL display the corresponding wall time in its configured right-hand slot
+- AND the title and leading action SHALL retain the same bounds as with a blank slot of the same width
+- AND a malformed runtime clock configuration SHALL leave the previous configuration intact
+- AND the visible clock cells SHALL follow the existing header expansion behavior
+
+#### Scenario: Headless wall time remains independent of elapsed timers
+
+- GIVEN a replay configures a wall-time start value and advances the scheduler
+- WHEN the replay replaces the wall-time start value and redraws
+- THEN the clock SHALL display the replacement value and advance from it on subsequent clock advances
+- AND previously scheduled timers and animations SHALL keep their elapsed time
+
 ## ADDED Requirements
 
 ### Requirement: Tab strip presentation and keyed navigation

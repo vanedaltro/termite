@@ -153,6 +153,59 @@ checks delay, ancestor fallback, live updates and edge placement.
   transparency and teardown through all six APIs. Include live terminal
   and Chromium checks for input and paint.
 
+## Proposed header clock
+
+Add an optional clock slot to the header in Rust and the shared scene.
+The [mounted header probe](catalog-evidence.md#header-clock) verifies
+the reserved slot, time refresh, format changes, and narrow geometry.
+
+- Keep the existing Rust header constructors and `HeaderOptions` shape.
+  Add a clock configuration for a blank slot or displayed time, with
+  ten columns by default and a configurable positive width. An absent
+  configuration preserves the legacy header's layout and snapshot.
+  A shared operation changes the active header's slot or format by key.
+  Validate a replacement before committing it, and clear its state
+  on unmount.
+- Use a wall-time source distinct from the scheduler's monotonic time.
+  A live terminal and the browser host sample local host date, time
+  and UTC offset. A headless session starts at the Unix epoch in UTC
+  unless the caller supplies a fixed start time with numeric offset.
+  In headless replays, advance wall time from that start using the
+  existing `advance_clock` operation. A new start time resets the
+  wall-time mapping at the current scheduler instant so elapsed timers,
+  animations and prior advances stay intact.
+- Accept a parsed, documented `strftime` format with literals, clock,
+  date, week and zone fields, including `%H`, `%I`, `%M`, `%S`,
+  `%p`, `%X`, `%z` and `%Z`. Use the documented fixed locale for
+  deterministic textual fields, and define `%X` as `%H:%M:%S` by default.
+  Live zone display uses the host's zone abbreviation when available.
+  Headless zone display derives from the supplied offset. Expose the
+  accepted directives in the protocol guide and reject unsupported or
+  malformed formats before changing the clock.
+- Reserve the right-hand slot at its configured width before measuring
+  the title, keeping the same title bounds for visible and blank
+  clocks. On shortage, clip the slot to the allocated header and keep
+  the leading action's paint and hit cells disjoint from it. The title
+  uses the remaining cells and may collapse entirely. Use grapheme-aware
+  clipping, with a single-line ellipsis for a title that still has space.
+  Center the clock text in its slot and use the middle row for a tall
+  header. Its cells are eligible for normal header expansion and carry
+  no action target.
+- Use the existing frame cache and paint invalidation. In terminal
+  sessions with a displayed clock, a due clock refresh repaints during
+  normal polling even when the terminal is idle. Bound a long wait by
+  the next clock boundary without synthesizing a user input or action.
+  The browser host uses the existing refresh heartbeat, and headless
+  snapshots sample controlled time on the next draw. Refresh once after
+  suspension or refocus using the current sample, without replaying
+  missed seconds. Slots with the same content need no repeated writes.
+- Verify midnight and date rollover, time-zone offset, format changes,
+  malformed updates, preserved legacy snapshots, blank slots, narrow
+  content, wide graphemes, expansion, active screen changes and keyed
+  removal through all six installed APIs. Include an idle live PTY and
+  Chromium check and confirm that Rust alloc-only callers can render a
+  supplied clock value without platform time services.
+
 ## Proposed key and help binding tables
 
 Add a binding-table presentation to both panels. Keep existing panel
