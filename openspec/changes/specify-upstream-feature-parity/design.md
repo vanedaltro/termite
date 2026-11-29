@@ -57,16 +57,27 @@ representation at the renderer and export boundary.
 
 - Preserve the existing Rust style struct literals. Add opt-in attributed
   styles and spans, with conversions from the existing color and bold
-  types. Resolve attribute values and clears through the same cascade as
-  existing text colors across markup, links, captions and selected widgets.
+  types. Style overrides distinguish inheritance, explicit enable and
+  explicit disable. Underline shape and color can be overridden independently.
+  Resolve these overrides through the existing cascade across markup, links,
+  captions and selected widgets. Keep link targets attached to their runs.
 - Keep ABI 1 snapshot bytes intact and add a discoverable extended
-  snapshot and inspection path. Carry attributes together with each
-  grapheme, including continuation cells, clipping, hit targets and diffs.
-- Define the terminal backend and browser behavior for dim, italic,
-  underline, strike and reverse, including underline color where
-  supported. Include SVG output and specify fallbacks by profile.
+  snapshot and inspection path. Both views read the same completed frame
+  and use the existing two-pass caller-owned buffer convention. Keep the
+  legacy bold byte boolean. Carry attributes together with each grapheme,
+  including continuation cells, clipping, hit targets and diffs. An
+  attribute-only change must reach the backend's frame diff.
+- Cover bold, dim, italic, single and double underline, reverse, strike,
+  and blink from the [pinned Textual style](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/style.py).
+  Include hidden text, slow and rapid blink, and optional underline color
+  from the [pinned Ratatui style](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-core/src/style.rs).
+  Record support and fallbacks per terminal backend, browser and SVG.
+  Retain the logical attributes when a display degrades them.
 - Verify the shared style scenarios with the six installed APIs and
-  rebuild the pinned ABI 1 callers against the same candidate.
+  rebuild the pinned ABI 1 callers against the same candidate. Include
+  explicit clears under higher-priority styles, wide graphemes on clipped
+  edges, attribute removal in consecutive frames, and a link action over
+  an attributed span.
 
 The public Rust shape, extended snapshot encoding, and backend support
 table are pending maintainer review before implementation.
