@@ -85,11 +85,42 @@ replay returned an invalid-declaration diagnostic for each.
 | Declaration or value | Observed upstream behavior | Termite evidence and remaining release work |
 | --- | --- | --- |
 | `constrain: inside inflect`, `constrain-x: inside`, `constrain-y: inflect` | The [constraint cases](#screen-overlays-and-placement-constraints) cover mixed axes, margins, negative offsets and oversized boxes. The shorthand resolved both axes. The pinned parser stored the longhands under literal keys while resolved axes stayed at `none`. | [Absolute placement](../../../tests/fixtures/stylesheet-position.ndjson) covers explicit offsets and clipping. Review the [constraint design](design.md#proposed-screen-overlays-and-placement-constraints). |
-| `expand: optimal` | Under an auto-width parent, a fractional-width child and its parent fit the three-cell content after changing the child from greedy to optimal and relaying out the view. Greedy expanded both to 20 cells. | [Flow sizing](../../../tests/fixtures/stylesheet-flow-sizing.ndjson) covers related intrinsic and fractional allocation. Verify the fractional child's participation in auto-width measurement. |
+| `expand: optimal` | [Mounted probes](#optimal-width-expansion) distinguish auto-width contribution from final allocation, including nested flow and grid tracks. | [Flow sizing](../../../tests/fixtures/stylesheet-flow-sizing.ndjson) covers related intrinsic and fractional allocation. Review the [expansion design](design.md#proposed-optimal-width-expansion). |
 | `line-pad: 2` | The [mounted probe](#stylesheet-line-padding) verifies wrapping, intrinsic width, alignment and differences between measurement and paint. | [Spacing](../../../tests/fixtures/stylesheet-spacing.ndjson) reserves box padding. Review the [per-line padding design](design.md#proposed-stylesheet-line-padding). |
 | `overlay: screen` | An [ordinary button](#screen-overlays-and-placement-constraints) escaped its scroll clip, tracked its parent while scrolling and received pointer hits outside the parent. [Select geometry](release-audit.md#pinned-select-overlay-geometry) covers a separate menu case. | Public popovers use explicit rectangles. Review the [generic overlay design](design.md#proposed-screen-overlays-and-placement-constraints). |
 | `transition: opacity 200ms linear 50ms` | The parser captured the duration, easing and delay. In a mounted probe with a 500 ms transition, a class change animated opacity from 1 to 0.2 without an explicit animation call. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Verify transitions triggered by stylesheet state changes and handle interruption and reduced motion. |
 | `layout: stream` | [Mounted probes](#stylesheet-stream-layout) verify full-width content-sized rows, fixed height bounds, layers, resizing and append. | [Layout switching](../../../tests/fixtures/stylesheet-layout-switch.ndjson) covers horizontal, vertical and grid. Review the [stream layout design](design.md#proposed-stylesheet-stream-layout). |
+
+### Optimal width expansion
+
+Pinned Textual was mounted in a 20 × 12 viewport. The table records
+outer widths under explicit greedy and optimal values on the measured
+child. In multi-child probes, dimensions are in authored order.
+
+| Layout and child sizing | Greedy width | Optimal width |
+| --- | --- | --- |
+| Auto-width column, one `1fr` child with three cells of text | Parent 20, child 20 | Parent 3, child 3 |
+| Auto-width column with another auto-width column around the same child | Parent 20, inner 20, child 20 | Parent 3, inner 3, child 3 |
+| Auto-width column, fractional child with five-to-nine-cell bounds, horizontal margin 3 and padding 2 | Parent 20, child 9 | Parent 8, child 5 |
+| Definite 12-cell parent, `1fr` child | Parent 12, child 12 | Parent 12, child 12 |
+| Auto-width column, one child with `50vw` or a fixed six-cell width | Parent and child 10 or 6 | Parent and child 10 or 6 |
+| Auto-width row with another greedy fractional sibling | Parent 20, children 10 and 10 | Parent 20, children 10 and 10 |
+| Auto-width grid, both children `1fr`, automatic tracks | Parent 20, children 3 and 5 | Parent 8, children 3 and 5 |
+| Same grid with cell tracks 5 and 7 | Parent 20, children 5 and 7 | Parent 10, children 5 and 7 |
+| Same grid with two fractional tracks | Parent 20, children 10 and 10 | Parent and children 0 |
+
+When both children of an auto-width row were optimal, text widths 3 and
+5 contributed a total of 8. Final allocation with `1fr` and `2fr`
+gave them widths 2 and 6 and wrapped the first child. An auto-height
+parent with a `1fr` child remained 12 rows in both modes. A
+`width: 50%` child under an auto-width parent measured zero in both
+modes in the probe.
+
+The Termite replay rejected `expand: optimal`. With no expansion
+declaration, the corresponding fractional child and auto-width parent
+measured 20 in a column and 3 in a row. The proposed design retains
+those defaults and defines an explicit policy for intrinsic measurement.
+[Pinned auto-width code](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L1771) · [Pinned child-width propagation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L2410)
 
 ### Screen overlays and placement constraints
 

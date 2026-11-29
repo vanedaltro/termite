@@ -384,6 +384,42 @@ record sizing, resizing, layer, and append behavior in the pinned app.
   Add a native assertion that records before an unchanged append are
   reused, with equivalent output after invalidating a cached row.
 
+## Proposed optimal width expansion
+
+Add `expand: optimal` and `expand: greedy` to the stylesheet cascade.
+The [pinned expansion probes](catalog-evidence.md#optimal-width-expansion)
+show that the declaration affects a child's contribution to auto-width
+measurement. The child's final fractional allocation can still be
+larger or smaller once the parent width is known.
+
+- During intrinsic width measurement, use an optimal fractional
+  child's measured content and insets as its contribution. Propagate
+  that result through auto-width ancestors using the existing sizing and
+  margin rules. A greedy fractional child may instead request the
+  available width, including when an auto-width container wraps it.
+  Hidden children and footprints excluded from flow contribute nothing.
+- Apply the rule on the width axis. Keep existing definite and
+  viewport-relative dimensions, percentage reference rules, and
+  min/max bounds. After resolving the parent width, allocate all
+  fractional positions and tracks through the same weighted solver.
+  An optimal child continues to share space with greedy siblings.
+- Use existing grid track sizing to aggregate measured children, gaps
+  and cell-valued tracks. Compute positive intrinsic contributions for
+  fractional tracks containing visible content, and keep the full
+  reservation of definite tracks. The pinned grid probes measured
+  zero for one fractional grid and a parent smaller than its fixed
+  tracks in another case. Termite's proposed geometry keeps the
+  measured track extent consistent with paint and scrolling.
+- Leave absent declarations and `initial` on Termite's existing
+  intrinsic rules. Resolve explicit overrides, specificity and
+  important declarations through the same stylesheet cascade.
+  Recompute placement when an applicable policy, viewport, or
+  content size changes and preserve mounted widget state.
+- Verify auto and definite parents, nested optimal and greedy
+  contributions, mixed siblings, constrained boxes, auto and
+  fractional grid tracks, vertical dimensions, resize and reset
+  through all six installed APIs.
+
 ## Proposed cumulative rounding for stylesheet flow
 
 Keep stylesheet lengths fractional while solving the main axis of a row

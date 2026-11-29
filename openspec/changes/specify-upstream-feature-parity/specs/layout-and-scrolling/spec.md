@@ -56,6 +56,14 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - AND group alignment shifts paint and hit boxes together
 - AND a percentage size retains the scroll viewport as its reference while the content moves
 
+#### Scenario: Choose the intrinsic contribution of a fractional child
+- GIVEN an auto-width parent contains a fractional child with measurable content
+- WHEN a stylesheet changes the child between `expand: greedy` and `expand: optimal`
+- THEN greedy can pull the available width into the parent's measurement and optimal contributes the measured child width
+- AND after width is established, the existing weighted solver allocates the fractional children or tracks
+- AND explicit height and definite width behavior continue to follow their own sizing rules
+- AND a reset restores the existing intrinsic behavior
+
 #### Scenario: Fractional stylesheet flow uses adjacent cell edges
 - GIVEN a stylesheet row or column computes non-integer child lengths after reserving margins and applying size limits
 - WHEN Termite places the children on the main axis
