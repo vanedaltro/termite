@@ -443,6 +443,17 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `0aab1cb`, all six installed APIs matched 5,018 replies across
+124 replays. The 17 added template checkpoints verify that a click
+on a separator advances the caret to an editable slot. The reported
+UTF-8 byte offset agrees with the painted caret after a wide glyph
+and an accented character. Clicking the wide glyph's continuation
+cell addresses its leading byte. A mounted Textual 8.2.8 probe also
+advanced past the opening parenthesis and the closing punctuation.
+Twelve focused Rust tests, all-feature compilation, Chromium,
+terminal PTYs, and five rebuilt ABI 1.0 clients passed locally.
+[Template replay](../../../tests/fixtures/input-template.ndjson#L71) · [Pinned pointer handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_masked_input.py#L597)
+
 At `d308561`, all six installed APIs matched 5,001 replies across
 124 replays, including the deterministic SVG export. The rebuilt
 ABI 1.0 clients, all-feature compilation, default and optional
