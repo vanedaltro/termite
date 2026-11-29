@@ -102,3 +102,21 @@
 {"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"8"},"phase":"press"}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":6,"outcome":{"kind":"updated"}}}
 {"request":{"op":"widget_state","key":6},"expect":{"value":"12-8","cursor":4,"selection":[4,4]}}
+{"request":{"op":"submit","root":{"kind":"editor","mode":"field","key":7,"value":"12-34-56","options":{"template":"99-99-99;_"}}},"expect":{}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"home","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":7}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"right","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":7}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"right","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":7}}
+{"request":{"op":"widget_state","key":7},"expect":{"value":"12-34-56","cursor":3}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"delete","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":7}}
+{"request":{"op":"widget_state","key":7},"expect":{"value":"12- 4-56","cursor":3,"selection":[3,3]}}
+{"request":{"op":"inspect_cell","column":3,"row":0},"expect":{"symbol":"_","bold":true}}
+{"request":{"op":"inspect_cell","column":5,"row":0},"expect":{"symbol":"-"}}
+{"request":{"op":"validate_field","key":7},"expect":{"valid":false,"failures":[{"code":"template_incomplete"}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"z"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":7}}
+{"request":{"op":"widget_state","key":7},"expect":{"value":"12-34-56","cursor":3,"selection":[3,3]}}
+{"request":{"op":"validate_field","key":7},"expect":{"valid":true,"failures":[]}}

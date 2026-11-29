@@ -59,7 +59,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | Group | Designs | Decisions to review |
 | --- | --- | --- |
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
-| Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [template placeholders](#proposed-template-placeholders), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
+| Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [template placeholders](#proposed-template-placeholders), [template group commands](#proposed-template-group-commands), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
 | Tooltips, notifications, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [timed notifications](#proposed-timed-notifications), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer routing, expiry and dismissal, cover blocking, wall-time replay, and rule and digit layout and selection. |
 | Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
@@ -951,6 +951,31 @@ end. Updating the placeholder on a mounted field retains the value,
 UTF-8 cursor and selection, validation state and undo history.
 Verify partial values, short and wide placeholders, live replacement,
 narrow or scrolled fields, and continued edits across all six APIs.
+
+## Proposed template group commands
+
+A separator run divides a template into editable groups. Derive each
+group's start from the compiled slots and map it to a UTF-8 byte offset
+in the stored field. Default Ctrl+Left and Ctrl+Right move to the
+previous or next boundary, clamped to the stored value. A run of
+adjacent separators contributes one boundary. Propose extending the
+selection on Ctrl+Shift+Left or Ctrl+Shift+Right for consistency with
+the existing Shift+Arrow behavior. Resolve registered application
+shortcuts first through the current key dispatch.
+
+Ctrl+W clears editable slots back to the current group's start, or
+clears the previous group when already at a group start. Ctrl+Backspace
+and Alt+Backspace clear editable slots to the end of the current
+group. A selected range takes precedence over either group range.
+Reuse the template replacement operation so one command retains
+separators and unrelated slots, invalidates stale validation and makes
+one undo entry. Place the caret at the start of the affected editable
+range. Preserve the read-only guard and ordinary single-slot keys.
+
+Verify both directions, adjacent separators, wide input, partial
+values, selection extension, application binding precedence,
+read-only, validation, and one-step undo across the installed APIs.
+[Pinned group probe](catalog-evidence.md#masked-input-group-commands)
 
 ## Proposed floating Select menu
 

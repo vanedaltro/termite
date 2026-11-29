@@ -147,6 +147,8 @@
   - [x] Compare masked-field pointer placement over separators and verify byte offsets and visible caret placement across wide input. [Pointer case](../../../tests/fixtures/input-template.ndjson#L71)
   - [x] Compare trailing unfilled-slot input and positional placeholders in pinned Textual. Verify that the Termite template's painted origin governs pointer hits with line numbers enabled. [Template evidence](catalog-evidence.md#masked-input-placeholders)
   - [ ] Review the [template placeholder design](design.md#proposed-template-placeholders), then implement and verify positional placeholders across installed APIs.
+  - [x] Compare pinned separator-delimited keyboard movement and deletion, and verify existing Termite single-slot deletion, validation and undo. [Template keyboard evidence](catalog-evidence.md#masked-input-group-commands)
+  - [ ] Review the [template group command design](design.md#proposed-template-group-commands), then implement and verify group movement and deletion across the installed APIs.
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)
   - [x] Validate whole-field regular expressions and absolute URL syntax. [Shared pattern validation replay](../../../tests/fixtures/field-patterns.ndjson)
   - [x] Accept application-defined field validation results for the current mounted value. [Shared custom validation replay](../../../tests/fixtures/host-field-validation.ndjson)

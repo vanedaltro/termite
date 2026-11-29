@@ -116,6 +116,14 @@ literal separators, case conversion, and validation of formatted input.
 - AND the placeholder SHALL leave the value, validation, and undo history unchanged
 - AND pointer placement after the stored value SHALL address its current end
 
+#### Scenario: Navigate and clear editable groups in template fields
+- GIVEN a template has several editable groups separated by literal characters
+- WHEN the user invokes group navigation and a group deletion command
+- THEN navigation SHALL address editable group boundaries in the stored value
+- AND deletion SHALL clear only the applicable editable slots and preserve separators
+- AND one undo SHALL restore the previous value and selection
+- AND a registered application shortcut for the same key SHALL receive the command first
+
 ### Requirement: Log operations and structured entries
 Logs SHALL support appending batches of plain entries, appending styled
 structured values, and clearing retained history.

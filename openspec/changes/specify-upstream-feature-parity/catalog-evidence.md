@@ -175,6 +175,24 @@ an enabled line-number setting does not offset clicks in a template
 field, whose painted bounds start at the first text cell.
 [Pinned placeholder update](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_masked_input.py#L520) · [Proposed mapping](design.md#proposed-template-placeholders)
 
+### Masked input group commands
+
+In the pinned Textual field `12-34-56`, Ctrl+Left moved from offset 8
+through 6, 3, and 0. Ctrl+Right followed those boundaries in reverse.
+The shifted variants moved between the same boundaries and collapsed
+the selection in the mounted probe. Ctrl+W at offset 6 cleared the
+middle two slots. Ctrl+Backspace and Alt+Backspace at offset 3 cleared
+the same two slots. In every deletion case the stored value was
+`12-  -56` and the display was `12-__-56`. Ctrl+Delete left that field
+unchanged.
+
+Termite's native replay left the value and cursor unchanged for the
+group shortcuts. The [single-slot case](../../../tests/fixtures/input-template.ndjson#L105)
+checks that deleting one editable value keeps its separators and later
+slots, triggers incomplete-template validation, and restores the value
+and caret together on undo.
+[Pinned binding map](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_input.py#L83) · [Pinned masked actions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_masked_input.py#L632) · [Proposed group commands](design.md#proposed-template-group-commands)
+
 ### Chart axes, legends and datasets
 
 A standalone Rust probe rendered Ratatui 0.30.2 into cell buffers with
