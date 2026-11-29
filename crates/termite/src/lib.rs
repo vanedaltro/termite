@@ -94,7 +94,8 @@ use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{
     Cancellation, RuntimeEvent, TaskId, TimerControl, TimerInfo, TimerMissedTicks, TimerOptions,
-    TimerTick, WorkResult, WorkerContext, WorkerInfo, WorkerOptions, WorkerProgress, WorkerTotal,
+    TimerTick, WorkResult, WorkerContext, WorkerInfo, WorkerLaunch, WorkerOptions, WorkerProgress,
+    WorkerStatus, WorkerStatusEvent, WorkerTotal,
 };
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 use shortcuts::Shortcuts;
@@ -627,8 +628,19 @@ impl Session {
         options: WorkerOptions,
         work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
+        self.spawn_worker_with_notifications(owner, options, false, work)
+    }
+
+    /// Spawn a worker and optionally publish status changes to the session queue.
+    pub fn spawn_worker_with_notifications(
+        &mut self,
+        owner: Key,
+        options: WorkerOptions,
+        notify: bool,
+        work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
+    ) -> Result<TaskId, Error> {
         let owner = self.task_owner(owner)?;
-        self.scheduler.worker(owner, options, work)
+        self.scheduler.worker(owner, options, notify, work)
     }
 
     /// Register work performed by the host and return its generation-scoped ticket.
@@ -648,8 +660,36 @@ impl Session {
         owner: Key,
         options: WorkerOptions,
     ) -> Result<TaskId, Error> {
+        self.register_host_worker(owner, options, WorkerLaunch::default())
+    }
+
+    /// Register host work, optionally waiting for an explicit start.
+    pub fn register_host_worker(
+        &mut self,
+        owner: Key,
+        options: WorkerOptions,
+        launch: WorkerLaunch,
+    ) -> Result<TaskId, Error> {
         let owner = self.task_owner(owner)?;
-        self.scheduler.begin_host_worker(owner, options)
+        self.scheduler.begin_host_worker(owner, options, launch)
+    }
+
+    /// Mark a pending host worker as running.
+    pub fn start_host_worker(&mut self, ticket: TaskId) -> Result<bool, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.start_host_worker(ticket))
+    }
+
+    /// Inspect the status of an active worker.
+    pub fn worker_status(&mut self, ticket: TaskId) -> Result<Option<WorkerStatusEvent>, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.worker_status(ticket))
+    }
+
+    /// Read one opted-in worker state change without consuming a runtime outcome.
+    pub fn poll_worker_state(&mut self) -> Result<Option<WorkerStatusEvent>, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.poll_worker_state())
     }
 
     /// List active workers in ticket order. Completed and cancelled workers

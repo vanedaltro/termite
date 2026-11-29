@@ -39,6 +39,12 @@ The runtime SHALL support validation, derived values, change notifications, and 
 ### Requirement: Workers and timers
 Applications SHALL schedule one-shot and repeating timers and background work, receive completion, cancellation, or failure, replace exclusive work within a group, and safely post messages to the owner thread. Unmount SHALL cancel owner-scoped work.
 
+#### Scenario: Observe worker state transitions
+- GIVEN an application requests notifications for a deferred worker
+- WHEN the host starts the worker and it completes, fails, or is cancelled
+- THEN the ordered notifications identify pending, running, and terminal states with the owner generation
+- AND cancelled pending work cannot be started using its old ticket
+
 #### Scenario: Handle missed recurring timer deadlines
 - GIVEN timers select coalescing, skipping, or catch-up behavior
 - WHEN the session clock advances beyond multiple scheduled ticks

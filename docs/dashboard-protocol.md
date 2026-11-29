@@ -36,7 +36,10 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `timer` | `owner` node key, `delay_ms`, `action`, optional `repeat_ms`, `ticks`, `paused`, `missed_ticks`, and `name` | `ticket` |
 | `timer_state` | `ticket` | Pending timer details or `null` |
 | `control_timer` | `ticket`, and `control` of `pause`, `resume`, or `reset` | `changed` |
-| `begin_worker` | `owner` node key, optional `group`. ABI 1.23 also accepts optional `exclusive` | `ticket` |
+| `begin_worker` | `owner` node key, optional `group`, `exclusive`, `deferred`, and `notify` | `ticket` |
+| `start_worker` | `ticket` | `started` |
+| `worker_state` | `ticket` | Active worker state or `null` |
+| `poll_worker_state` | None | One worker state transition or `null` |
 | `workers` | None | Active `workers` in ticket order, each with `ticket`, `owner` identity, and `group` |
 | `worker_progress` | `ticket` | `completed_steps`, `total_steps`, and `percent`, or `null` |
 | `update_worker_progress` | Host worker `ticket`, optional `advance` and `total` | `accepted` |
@@ -110,6 +113,17 @@ of a group, or all its workers when the group is omitted. Timers use
 and late results cannot publish. Hosts handle cancellation of their
 underlying jobs. Native Rust exposes the same controls through
 `WorkerOptions`, `Session::workers`, and `Session::cancel_workers`.
+
+ABI 1.49 advertises `TERMITE_CAP_WORKER_STATES`. Host workers start
+as running by default. Pass `deferred: true` to register a pending
+worker and call `start_worker` when the host begins it. Pending workers
+accept cancellation. Progress updates and completion require a running
+worker. Pass `notify: true` to queue changes in order for
+`poll_worker_state`. Events carry the ticket, owner key and generation,
+group, and state. States are `pending`, `running`, `success`, `error`,
+and `cancelled`. Terminal outcomes are also available through
+`poll_runtime`. Worker lookup returns active tickets. Unmount discards
+queued non-cancellation notifications for that generation.
 
 ABI 1.24 advertises `TERMITE_CAP_WORKER_PROGRESS`. An update may add
 completed steps with `advance` and set the total in the same operation.

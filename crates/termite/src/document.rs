@@ -127,7 +127,18 @@ enum Request {
         owner: Key,
         group: Option<u64>,
         exclusive: Option<bool>,
+        #[serde(default)]
+        deferred: bool,
+        #[serde(default)]
+        notify: bool,
     },
+    StartWorker {
+        ticket: u64,
+    },
+    WorkerState {
+        ticket: u64,
+    },
+    PollWorkerState,
     Workers,
     WorkerProgress {
         ticket: u64,
@@ -1744,12 +1755,15 @@ impl Request {
             }),
             Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(ticket, control)?}),
             Self::TimerState { ticket } => json!(session.timer_info(ticket)?),
-            Self::BeginWorker { owner, group, exclusive } => json!({
-                "ticket": session.begin_host_worker_with_options(owner, crate::WorkerOptions {
+            Self::BeginWorker { owner, group, exclusive, deferred, notify } => json!({
+                "ticket": session.register_host_worker(owner, crate::WorkerOptions {
                     group,
                     exclusive: exclusive.unwrap_or(group.is_some()),
-                })?
+                }, crate::WorkerLaunch { deferred, notify })?
             }),
+            Self::StartWorker { ticket } => json!({"started": session.start_host_worker(ticket)?}),
+            Self::WorkerState { ticket } => json!(session.worker_status(ticket)?),
+            Self::PollWorkerState => json!(session.poll_worker_state()?),
             Self::Workers => json!({ "workers": session.workers()? }),
             Self::WorkerProgress { ticket } => session.worker_progress(ticket)?.map_or(Value::Null, |progress| json!({
                 "completed_steps": progress.completed_steps,

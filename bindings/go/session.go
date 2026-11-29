@@ -82,6 +82,7 @@ const CapabilityLogAnimatedScroll = C.TERMITE_CAP_LOG_ANIMATED_SCROLL
 const CapabilityComponentQueries = C.TERMITE_CAP_COMPONENT_QUERIES
 const CapabilityTimerMissedTicks = C.TERMITE_CAP_TIMER_MISSED_TICKS
 const CapabilityTimerDiagnostics = C.TERMITE_CAP_TIMER_DIAGNOSTICS
+const CapabilityWorkerStates = C.TERMITE_CAP_WORKER_STATES
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }
