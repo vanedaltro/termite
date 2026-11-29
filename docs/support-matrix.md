@@ -10,12 +10,12 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The runtime at `830b566` passed the [source-archive suite](../tests/verify-consumers.sh)
+The runtime at `c0f70d2` passed the [source-archive suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 3,161 expected replies across 87
+C++, Python, Go, and Lua each matched 3,204 expected replies across 88
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
-sources and passed against the candidate's ABI 1.50 library.
+sources and passed against the candidate's ABI 1.51 library.
 
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |

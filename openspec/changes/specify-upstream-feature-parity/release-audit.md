@@ -100,7 +100,7 @@ checks Cargo's workspace declarations for direct and optional dependencies,
 including renamed declarations, and rejects Ratatui packages in the lockfile.
 It also checks 11 locked graphs covering default Rust and FFI, each optional
 backend through both interfaces, the browser, the embedded renderer, and the
-all-feature, all-target workspace. The Rust 1.88 local rerun at `c5f6bf4` passed all 11.
+all-feature, all-target workspace. The Rust 1.88 local rerun at `c0f70d2` passed all 11.
 The embedded graph includes Termite's portable renderer and Serde's alloc
 support. The [consumer CI workflow](../../../.github/workflows/foundation.yml)
 runs the same gate on Ubuntu and macOS.
@@ -119,6 +119,12 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
 ## Isolated consumer installation
+
+At `c0f70d2`, the six independently installed consumers each matched
+3,204 expected replies across 88 replays on macOS 26.7 arm64 with Rust 1.88.
+All 43 table cell geometry checkpoints passed. The ABI 1.51 library also
+passed the live Crossterm and five ABI 1.0 client checks. Locked workspace
+tests and the Rust 1.88 all-features check passed.
 
 At `830b566`, the six independently installed consumers each matched
 3,161 expected replies across 87 replays on macOS 26.7 arm64 with Rust 1.88.
