@@ -138,7 +138,11 @@ impl Choice {
         self.items.iter().any(|item| !item.disabled)
     }
 
-    pub(crate) fn pointer_shape(&self, row: u16) -> Option<&'static str> {
+    pub(crate) fn pointer_shape(&self, row: u16, allocated_rows: u16) -> Option<&'static str> {
+        let rows = self.viewport_rows(allocated_rows);
+        if row >= rows {
+            return None;
+        }
         match self.kind {
             ChoiceKind::Select if !self.expanded => Some(if self.enabled() {
                 "pointer"
@@ -146,7 +150,9 @@ impl Choice {
                 "not-allowed"
             }),
             ChoiceKind::Checkbox | ChoiceKind::Switch | ChoiceKind::Radio => {
-                let item = self.items.get(self.scroll + usize::from(row))?;
+                let item = self
+                    .items
+                    .get(self.displayed_offset(rows) + usize::from(row))?;
                 Some(if item.disabled {
                     "not-allowed"
                 } else {
@@ -186,7 +192,7 @@ impl Choice {
         self.expanded = old.expanded;
         self.scroll = old.scroll;
         self.follow_cursor = old.follow_cursor || self.cursor != old.cursor;
-        if self.kind != ChoiceKind::List || self.follow_cursor {
+        if self.follow_cursor {
             self.reveal_cursor();
         }
     }
@@ -204,10 +210,11 @@ impl Choice {
                 pointer: crate::PointerKind::Down(crate::PointerButton::Left),
                 ..
             } => {
+                let row = hit_row.filter(|&row| row < rows)?;
                 if self.kind == ChoiceKind::Select && !self.expanded {
                     return self.activate_cursor();
                 }
-                let item = self.items.get(self.scroll + usize::from(hit_row?))?;
+                let item = self.items.get(self.scroll + usize::from(row))?;
                 if item.disabled {
                     return None;
                 }
@@ -282,17 +289,11 @@ impl Choice {
     }
 
     fn viewport_rows(&self, allocated_rows: u16) -> u16 {
-        if self.kind == ChoiceKind::List {
-            self.rows.min(allocated_rows).max(1)
-        } else {
-            self.rows
-        }
+        self.rows().min(allocated_rows).max(1)
     }
 
     fn displayed_offset(&self, rows: u16) -> usize {
-        if self.kind != ChoiceKind::List {
-            self.scroll
-        } else if self.follow_cursor {
+        if self.follow_cursor {
             self.revealed_offset(rows)
         } else {
             self.scroll
@@ -408,7 +409,7 @@ impl Choice {
         RichText {
             spans,
             overflow: TextOverflow::Clip,
-            rows: Some(self.rows()),
+            rows: Some(rows),
             ..RichText::default()
         }
     }

@@ -15,6 +15,14 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - AND reopening shows the committed option as the cursor
 - AND dismissing the menu does not emit a selection action
 
+#### Scenario: Reveal and activate choices in a constrained viewport
+- GIVEN an option list, selection list, radio group, or expanded select has fewer allocated rows than configured
+- WHEN the user navigates, scrolls, resizes, or clicks the control
+- THEN keyboard navigation reveals the enabled cursor in the allocated rows
+- AND wheel panning preserves the cursor and selected keys
+- AND hit testing and pointer hints follow the resolved visible row
+- AND disabled or unpainted items cannot activate
+
 #### Scenario: Show a floating select within the active viewport
 - GIVEN a mounted select requests the floating presentation
 - WHEN the user opens it near an edge or resizes the viewport while it is open

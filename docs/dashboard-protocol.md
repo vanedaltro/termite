@@ -441,10 +441,11 @@ outcome includes the selected keys in view order.
   `widget_state` returns the cursor key, selected keys, and expanded state.
   A select menu closes on Escape or when focus moves to another control.
   Dismissal keeps the committed selection and restores its cursor.
-  Lists use the allocated viewport when it is shorter than `rows`. Arrow
-  keys skip disabled items and reveal the cursor. The wheel pans without
-  moving the cursor or changing selection. Replacing a mounted list retains
-  the cursor and selected items whose keys remain enabled.
+  Visible choices use the allocated viewport when it is shorter than
+  `rows`. Arrow keys skip disabled items and reveal the cursor. The
+  wheel pans without moving the cursor or changing selection. A click
+  uses the displayed row and blank rows do not activate hidden items.
+  Replacing a mounted choice retains enabled cursor and selection keys.
 
 | Motion operation | Request fields besides `op` | Reply |
 | --- | --- | --- |

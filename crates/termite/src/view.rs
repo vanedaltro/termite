@@ -594,7 +594,7 @@ impl Node {
                     return None;
                 }
                 let row = u16::try_from(i32::from(row) - geometry.bounds.y).ok()?;
-                choice.pointer_shape(row)
+                choice.pointer_shape(row, geometry.bounds.height)
             }
             Kind::RichText(_)
             | Kind::Widget(Widget::Markdown(_))
