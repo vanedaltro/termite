@@ -109,6 +109,7 @@
   - [x] Composite widget opacity and fade content foreground independently, including nested widgets and modals. [Shared opacity replay](../../../tests/fixtures/stylesheet-opacity.ndjson)
   - [x] Preserve whole attributed glyphs at transparent modal edges and keep backdrop links inactive until dismissal. [Modal boundary replay](../../../tests/fixtures/stylesheet-opacity.ndjson#L25)
   - [x] Resolve base and hover styles over inline action runs with cell-level pointer routing. [Shared link style replay](../../../tests/fixtures/stylesheet-links.ndjson)
+  - [x] Match popover hit targets and cursor hints at viewport and modal edges after resize. [Pointer bounds replay](../../../tests/fixtures/pointer-defaults.ndjson#L73)
   - [x] Verify standalone URL link styling and activation. Preserve resolved text attributes in OSC 8 draws and repainting after opt-out. [Standalone link replay](../../../tests/fixtures/standalone-link.ndjson) · [Transport PTY](../../../tests/verify_transport.py)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
   - [x] Verify native buffer painting and shared drawing produce the same legacy and attributed snapshots and cursor through keyed updates. [Native equivalence](../../../crates/termite/tests/alloc_profile.rs)

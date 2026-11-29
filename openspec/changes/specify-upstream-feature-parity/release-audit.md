@@ -357,6 +357,14 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `689326c`, all six installed APIs matched 4,942 replies across 124
+replays. The 29 added [pointer checks](../../../tests/fixtures/pointer-defaults.ndjson#L73)
+compare hit and cursor bounds after shrinking both viewport axes,
+restoring a visible region, and clipping a popover to an active modal.
+Twelve focused Rust tests, all-feature compilation, Chromium and
+browser-host checks, the 11 Ratatui-free graphs, the installed PTY
+suite, and five ABI 1.0 clients passed locally.
+
 At `b3ea948`, Rust, C, C++, Python, Go and Lua matched 4,913 replies
 each in 124 source-archive replays. The 24 added [drawing checks](../../../tests/fixtures/drawing-markers.ndjson#L10)
 cover wide attributed cells, ordered clearing, clipped resize, keyed
