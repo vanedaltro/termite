@@ -10,9 +10,9 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The runtime at `12f5528` passed the [source-archive suite](../tests/verify-consumers.sh)
+The runtime at `0bd5ce7` passed the [source-archive suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 3,064 expected replies across 84
+C++, Python, Go, and Lua each matched 3,081 expected replies across 85
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
 sources and passed against the candidate's ABI 1.50 library.
@@ -55,7 +55,7 @@ so every requirement has an entry.
 | Workers and timers | Exclusive groups, scoped cancellation, worker state notifications, progress, finite intervals, timer controls, missed-tick policies and timer diagnostics | Six APIs in [groups](../tests/fixtures/worker-groups.ndjson), [progress](../tests/fixtures/worker-progress.ndjson), [worker states](../tests/fixtures/worker-states.ndjson), [timer controls](../tests/fixtures/timer-control.ndjson), [missed ticks](../tests/fixtures/timer-missed-ticks.ndjson), and [timer diagnostics](../tests/fixtures/timer-diagnostics.ndjson). Native [thread and scheduler cases](../crates/termite/src/scheduler.rs) |
 | Application helpers | Shared subtitle, host-forwarded log output and suspend/resume | Six APIs in [subtitle replay](../tests/fixtures/session-subtitle.ndjson), [output replay](../tests/fixtures/application-output.ndjson), and [fullscreen PTYs](../tests/verify_transport.py) |
 | Cell geometry and nested layouts | Margins, padding, sizing, alignment and runtime layout changes | Six APIs in [spacing](../tests/fixtures/stylesheet-spacing.ndjson), [flow sizing](../tests/fixtures/stylesheet-flow-sizing.ndjson), and [layout switching](../tests/fixtures/stylesheet-layout-switch.ndjson) |
-| Grid and docking | Track spans, gaps, weighted sizing, docks and layers | Six APIs in [typed grid](../tests/fixtures/grid-and-docking.ndjson), [stylesheet grid](../tests/fixtures/stylesheet-grid.ndjson), and [layer layout](../tests/fixtures/stylesheet-layer-layout.ndjson) |
+| Grid and docking | Track spans, gaps, weighted sizing, automatic track measurement, sized slots, docks and layers | Six APIs in [typed grid](../tests/fixtures/grid-and-docking.ndjson), [stylesheet grid](../tests/fixtures/stylesheet-grid.ndjson), [slot sizing](../tests/fixtures/grid-slot-sizing.ndjson), and [layer layout](../tests/fixtures/stylesheet-layer-layout.ndjson) |
 | Positioning and layer composition | Absolute and relative positioning, visibility, layout exclusion, clipping, and shadows | Six APIs in [positions](../tests/fixtures/stylesheet-position.ndjson), [layers](../tests/fixtures/stylesheet-layers.ndjson), [display](../tests/fixtures/stylesheet-display.ndjson), and [shadows](../tests/fixtures/stylesheet-shadows.ndjson) |
 | Scrollable regions | Nested scroll, forced reveal, per-axis locks, gutters, thumb dragging | Six APIs in [scroll policy](../tests/fixtures/scroll-policy.ndjson), [overflow](../tests/fixtures/stylesheet-overflow.ndjson), and [scrollbars](../tests/fixtures/scrollbars.ndjson) |
 | Stylesheet cascade | Combinators, nesting, specificity, state selectors, variables and reload | Six APIs in [nesting](../tests/fixtures/stylesheet-nesting.ndjson), [states](../tests/fixtures/stylesheet-states.ndjson), and [variables](../tests/fixtures/stylesheet-variables.ndjson) |
