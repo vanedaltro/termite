@@ -313,6 +313,13 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `62cbc59`, all six installed APIs matched 4,770 replies each across
+123 replays. The 27 new [toggle selector checkpoints](../../../tests/fixtures/stylesheet-states.ndjson#L65)
+verify the disabled and focus-capable queries, painted and measured
+state, suppressed activation, and keyed enablement. Installed terminal
+profiles, five ABI 1.0 clients, 16 targeted Rust tests and the all-feature
+workspace check passed on macOS arm64 with Rust 1.88.
+
 At `5f3a963`, the installed suite matched 4,743 replies across 123
 replays per API. Five new [trailing-space checks](../../../tests/fixtures/stylesheet-text-flow.ndjson#L42)
 cover final-row overflow, whitespace-only and wide runs, normal word
