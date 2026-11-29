@@ -28,6 +28,13 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - AND an explicit empty string suppresses the inherited value
 - AND suspended screens retain their overrides and a modal displays its own header over the previous screen
 
+#### Scenario: An expandable header reflows the content below it
+- GIVEN a mounted header enables expansion on click
+- WHEN the user presses and releases the primary button over the header
+- THEN the header switches between one and three rows and reflows the content below it
+- AND focus stays in place and equivalent keyed submissions preserve the current height
+- AND releasing outside the header or dragging does not toggle it
+
 ## ADDED Requirements
 
 ### Requirement: Tab strip presentation and keyed navigation

@@ -5,7 +5,8 @@ use std::{
 
 use crate::{
     ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, KeyPhase,
-    KeySymbol, Mode, Modifiers, PointerBoundary, PointerKind, RoutedInput, Session,
+    KeySymbol, Mode, Modifiers, PointerBoundary, PointerButton, PointerKind, RoutedInput, Session,
+    view::Kind,
 };
 
 const FOCUS_HISTORY: usize = 64;
@@ -92,6 +93,7 @@ impl FocusNotifications {
 pub(crate) struct Routing {
     capture: Option<ComponentId>,
     pub(crate) editor_capture: Option<ComponentId>,
+    header_press: Option<ComponentId>,
     hovered: Option<ComponentId>,
     pub(crate) hover_cell: Option<(u16, u16)>,
     pub(crate) table_hover: bool,
@@ -112,6 +114,7 @@ impl Routing {
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.editor_capture = None;
+        self.header_press = None;
         self.hovered = None;
         self.hover_cell = None;
         self.table_hover = false;
@@ -139,6 +142,9 @@ impl Routing {
         }
         if self.editor_capture == Some(id) {
             self.editor_capture = None;
+        }
+        if self.header_press == Some(id) {
+            self.header_press = None;
         }
         if self.hovered == Some(id) {
             self.hovered = None;
@@ -364,6 +370,7 @@ impl Session {
         } else {
             let scrollbar = self.routing.capture_owner().is_none()
                 && self.route_scroll_pointer(target, &input)?;
+            self.route_header_click(target.filter(|_| !scrollbar), &input)?;
             let footer_action = if scrollbar {
                 None
             } else {
@@ -416,6 +423,49 @@ impl Session {
             },
             boundaries,
         )))
+    }
+
+    fn route_header_click(
+        &mut self,
+        target: Option<Key>,
+        input: &InteractionInput,
+    ) -> Result<(), Error> {
+        let InteractionInput::Pointer { pointer, .. } = *input else {
+            return Ok(());
+        };
+        if pointer == PointerKind::Drag(PointerButton::Left) {
+            self.routing.header_press = None;
+            return Ok(());
+        }
+        if !matches!(
+            pointer,
+            PointerKind::Down(PointerButton::Left) | PointerKind::Up(PointerButton::Left)
+        ) {
+            return Ok(());
+        }
+        let header = target
+            .filter(|_| {
+                self.routing.capture_owner().is_none()
+                    && self.routing.scroll_pointer.capture().is_none()
+            })
+            .filter(|&key| {
+                self.root.as_ref().and_then(|root| root.find(key)).is_some_and(|node| {
+                    matches!(&node.kind, Kind::Header(header) if header.options.expand_on_click)
+                })
+            })
+            .and_then(|key| self.component(key))
+            .map(|component| component.id);
+        if pointer == PointerKind::Down(PointerButton::Left) {
+            self.routing.header_press = header;
+        } else if let Some(pressed) = self
+            .routing
+            .header_press
+            .take()
+            .filter(|&pressed| Some(pressed) == header)
+        {
+            self.set_header_tall(pressed.key, !self.header_tall(pressed.key)?)?;
+        }
+        Ok(())
     }
 
     fn footer_action(

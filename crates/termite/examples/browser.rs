@@ -1,17 +1,25 @@
 use std::io::{self, Write};
 
 use termite::{
-    BindingScope, Chrome, EditMode, Editor, Event, KeyBinding, KeySymbol, Modifiers, Node, Session,
-    Shortcut, Size, Theme, Widget, browser::BrowserHost,
+    BindingScope, Chrome, EditMode, Editor, Event, HeaderOptions, KeyBinding, KeySymbol, Modifiers,
+    Node, Session, Shortcut, Size, Theme, Widget, browser::BrowserHost,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session = Session::headless(Size::new(60, 16), Theme::default())?;
+    session.set_title("Termite browser · A界")?;
     let editor = Editor::new(EditMode::Field, "");
     session.submit(Node::column(
         1,
         vec![
-            Node::label(2, "Termite browser · A界").identified("heading"),
+            Node::header(
+                2,
+                HeaderOptions {
+                    tall: false,
+                    expand_on_click: true,
+                },
+            )
+            .identified("heading"),
             Node::widget(3, Widget::editor(editor, 1)),
             Node::button(4, "Action", 42),
             Node::chrome(5, Chrome::Footer),

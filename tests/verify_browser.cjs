@@ -8,13 +8,14 @@ const path = require("node:path");
 
 function headlessFrame(replay) {
     const scene = {key: 1, kind: "column", children: [
-        {key: 2, kind: "label", id: "heading", text: "Termite browser · A界"},
+        {key: 2, kind: "header", id: "heading", options: {expand_on_click: true}},
         {key: 3, kind: "editor", mode: "field"},
         {key: 4, kind: "button", text: "Action", action: 42},
         {key: 5, kind: "footer"},
     ]};
     const requests = [
         {op: "submit", root: scene},
+        {op: "set_title", title: "Termite browser · A界"},
         {op: "bind_key", scope: "screen", binding: {
             shortcut: {key: {character: "k"}}, action: 43, label: "Open",
         }},
@@ -136,6 +137,8 @@ async function verify() {
         await page.mouse.move(4, 35);
         await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "pointer");
         await page.mouse.move(4, 3);
+        await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "pointer");
+        await page.mouse.move(4, 67);
         await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "");
 
         await page.keyboard.press("x");
@@ -182,10 +185,19 @@ async function verify() {
             frame.input.kind === "pointer" && frame.target === 5 && frame.outcome.action === 43),
         previousFrames);
 
+        await page.setViewportSize({width: 160, height: 128});
+        await page.waitForFunction(() =>
+            window.lastTermiteFrame?.columns === 20 && window.lastTermiteFrame.cells[0].symbol === "T");
+        await page.mouse.click(4, 3);
+        await page.waitForFunction(() =>
+            window.lastTermiteFrame.cells[0].symbol === " " && window.lastTermiteFrame.cells[20].symbol === "T");
+        await page.mouse.click(4, 19);
+        await page.waitForFunction(() => window.lastTermiteFrame.cells[0].symbol === "T");
+
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium input, footer scrolling, wide cells, resize, attributed frame parity, and disconnect verified");
+        console.log("Chromium input, header expansion, footer scrolling, attributed frame parity, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();
@@ -208,7 +220,7 @@ async function verifyProtocolClose() {
             headers: {"Content-Type": "application/json", Origin: origin, "X-Termite-Token": token},
             body: JSON.stringify({version, message}),
         });
-        const connect = {kind: "connect", input: {mouse: true}, columns: 7, rows: 4};
+        const connect = {kind: "connect", input: {mouse: true}, columns: 7, rows: 5};
         assert.equal((await post(1, connect, "http://localhost")).status, 403);
         const connected = await post(1, connect);
         assert.equal(connected.status, 200);
@@ -218,7 +230,7 @@ async function verifyProtocolClose() {
             dim: false, italic: true, overline: true, reverse: false, hidden: false, strike: false,
             underline: "double", underline_color: "#00ffff", blink: "none",
         });
-        for (const [row, expected] of [[1, "text"], [2, "pointer"], [0, null]]) {
+        for (const [row, expected] of [[1, "text"], [2, "pointer"], [0, "pointer"], [4, null]]) {
             const response = await post(1, {
                 kind: "input", input: {kind: "pointer", column: 0, row, pointer: "move"},
             });

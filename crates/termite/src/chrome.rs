@@ -1,8 +1,65 @@
 //! Structural widgets shared by application shells.
 
 use crate::{
-    ActionId, KeyBinding, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle, TextTarget,
+    ActionId, Error, Invalidation, Key, KeyBinding, KeySymbol, RichText, Session, TextOverflow,
+    TextSpan, TextStyle, TextTarget, ViewError, view::Kind,
 };
+
+/// Initial height and pointer behavior for a session header.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HeaderOptions {
+    pub tall: bool,
+    pub expand_on_click: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Header {
+    pub options: HeaderOptions,
+    pub tall: bool,
+}
+
+impl Header {
+    pub(crate) fn rows(&self) -> u16 {
+        if self.tall { 3 } else { 1 }
+    }
+}
+
+impl Session {
+    /// Read the mounted header's current height mode.
+    pub fn header_tall(&self, key: Key) -> Result<bool, Error> {
+        self.ensure_open()?;
+        match self
+            .root
+            .as_ref()
+            .and_then(|root| root.find(key))
+            .map(|node| &node.kind)
+        {
+            Some(Kind::Header(header)) => Ok(header.tall),
+            Some(_) => Err(Error::InvalidView(ViewError::UnsupportedProperty(key))),
+            None => Err(Error::InvalidView(ViewError::UnknownComponent(key))),
+        }
+    }
+
+    /// Set the header height mode, returning whether its layout changed.
+    pub fn set_header_tall(&mut self, key: Key, tall: bool) -> Result<bool, Error> {
+        self.ensure_open()?;
+        let node = self
+            .root
+            .as_mut()
+            .and_then(|root| root.find_mut(key))
+            .ok_or(Error::InvalidView(ViewError::UnknownComponent(key)))?;
+        let Kind::Header(header) = &mut node.kind else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        if header.tall == tall {
+            return Ok(false);
+        }
+        header.tall = tall;
+        self.invalidate(Invalidation::Layout);
+        Ok(true)
+    }
+}
 
 pub(crate) struct KeyHint {
     text: String,

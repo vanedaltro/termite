@@ -2396,6 +2396,7 @@ impl<'view> Painter<'_, 'view> {
             Kind::Sparkline(plot) => plot.columns,
             Kind::Widget(widget) => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
+            Kind::Header(_) => self.intrinsic_chrome_columns(&crate::Chrome::Header),
             Kind::Row(children) => {
                 let mut count = 0u16;
                 let mut widest = 0;
@@ -3388,6 +3389,21 @@ impl<'view> Painter<'_, 'view> {
             return;
         }
         match &node.kind {
+            Kind::Header(header) => {
+                let mut text = crate::Chrome::Header.display(
+                    bounds.width,
+                    self.details.title,
+                    self.details.subtitle,
+                    self.details.hints,
+                );
+                if header.tall
+                    && bounds.height > 1
+                    && self.content_alignment()[1] == AxisAlignment::Start
+                {
+                    text.spans.insert(0, crate::TextSpan::plain("\n"));
+                }
+                self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
+            }
             Kind::Chrome(crate::Chrome::HelpPanel { .. }) => {
                 self.paint_help(node.key, bounds, clip)
             }

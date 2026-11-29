@@ -271,6 +271,13 @@ enum Request {
         binding: KeyBinding,
     },
     KeyHints,
+    HeaderTall {
+        key: Key,
+    },
+    SetHeaderTall {
+        key: Key,
+        tall: bool,
+    },
     NameScreen {
         name: String,
     },
@@ -1099,7 +1106,10 @@ enum SceneLayout {
         property: MotionProperty,
         child: Box<SceneNode>,
     },
-    Header,
+    Header {
+        #[serde(default)]
+        options: crate::HeaderOptions,
+    },
     Footer,
     KeyPanel {
         rows: u16,
@@ -1553,7 +1563,7 @@ impl SceneLayout {
                 property,
                 child,
             } => Node::animated(key, transition, property, child.build()?),
-            Self::Header => Node::chrome(key, Chrome::Header),
+            Self::Header { options } => Node::header(key, options),
             Self::Footer => Node::chrome(key, Chrome::Footer),
             Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
             Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
@@ -2320,6 +2330,8 @@ impl Request {
                 json!(null)
             }
             Self::KeyHints => json!(session.key_hints()?),
+            Self::HeaderTall { key } => json!(session.header_tall(key)?),
+            Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
             Self::NameScreen { name } => {
                 session.name_screen(name)?;
                 json!(null)

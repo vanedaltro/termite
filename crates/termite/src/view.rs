@@ -37,6 +37,7 @@ pub(crate) enum Kind {
     Sparkline(Box<crate::Sparkline>),
     Widget(Widget),
     Panes(Panes),
+    Header(crate::chrome::Header),
     Chrome(Chrome),
     Animated {
         id: TransitionId,
@@ -167,7 +168,20 @@ impl Node {
     }
 
     pub fn chrome(key: Key, chrome: Chrome) -> Self {
-        Self::new(key, Kind::Chrome(chrome))
+        match chrome {
+            Chrome::Header => Self::header(key, crate::HeaderOptions::default()),
+            _ => Self::new(key, Kind::Chrome(chrome)),
+        }
+    }
+
+    pub fn header(key: Key, options: crate::HeaderOptions) -> Self {
+        Self::new(
+            key,
+            Kind::Header(crate::chrome::Header {
+                options,
+                tall: options.tall,
+            }),
+        )
     }
 
     pub fn panes(key: Key, mode: PaneMode, items: Vec<Pane>, active: Option<Key>) -> Self {
@@ -509,6 +523,7 @@ impl Node {
         cell: Option<(u16, u16)>,
     ) -> Option<&'static str> {
         match &self.kind {
+            Kind::Header(header) if header.options.expand_on_click => Some("pointer"),
             Kind::Button { enabled, .. } => Some(if *enabled { "pointer" } else { "not-allowed" }),
             Kind::Widget(Widget::Editor(_)) => Some("text"),
             Kind::Panes(panes) => {
@@ -567,7 +582,11 @@ impl Node {
 
     pub(crate) fn retain_widgets(&mut self, previous: &Node) {
         fn index<'a>(root: &'a Node, nodes: &mut HashMap<Key, &'a Node>) {
-            if matches!(root.kind, Kind::Widget(_) | Kind::Panes(_)) || root.flow_scroll != (0, 0) {
+            if matches!(
+                root.kind,
+                Kind::Widget(_) | Kind::Panes(_) | Kind::Header(_)
+            ) || root.flow_scroll != (0, 0)
+            {
                 nodes.insert(root.key, root);
             }
             root.visit_children(|child| index(child, nodes));
@@ -577,6 +596,9 @@ impl Node {
             match (&mut root.kind, previous.map(|node| &node.kind)) {
                 (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
                 (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
+                (Kind::Header(new), Some(Kind::Header(old))) if new.options == old.options => {
+                    new.tall = old.tall;
+                }
                 (Kind::Row(_), Some(Kind::Row(_)))
                 | (Kind::Column(_), Some(Kind::Column(_)))
                 | (Kind::Chrome(Chrome::Footer), Some(Kind::Chrome(Chrome::Footer))) => {
@@ -664,6 +686,7 @@ impl Node {
             Kind::Widget(Widget::Markdown(_)) => ComponentKind::Markdown,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Panes(_) => ComponentKind::Panes,
+            Kind::Header(_) => ComponentKind::Header,
             Kind::Animated { .. } => ComponentKind::Animated,
             Kind::Chrome(chrome) => match chrome {
                 Chrome::Header => ComponentKind::Header,
@@ -725,6 +748,7 @@ impl Node {
             Kind::Buffer(buffer) => buffer.size().rows,
             Kind::Animated { child, .. } => measure(child, width),
             Kind::Chrome(chrome) => chrome.rows(),
+            Kind::Header(header) => header.rows(),
             _ => 1,
         }
     }

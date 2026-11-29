@@ -862,6 +862,15 @@ C uses `termite_abi_version()`. C++, Python, Go, and Lua expose the same
 packed version through `Session::abi_version()`, `Session.abi_version`,
 `ABIVersion()`, and `termite.abi_version()`.
 
+ABI 1.66 lets a `header` take `options` with `tall` and
+`expand_on_click` booleans. The tall presentation reserves three rows
+and centers the title vertically by default. A completed primary click
+on an expandable header toggles its height and leaves keyboard focus in
+place. The mounted state survives a keyed update with the same options.
+`header_tall` reads the state, and `set_header_tall` sets it and reports
+`changed`. Rust exposes `HeaderOptions`, `Node::header`, and the two
+session methods.
+
 ABI 1.20 advertises `TERMITE_CAP_TERMINAL_SUSPENSION`. On a live session,
 `suspend_terminal` releases terminal input and display modes so the host
 can run a command or interactive program. `resume_terminal` reapplies the
