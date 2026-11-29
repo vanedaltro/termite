@@ -214,6 +214,13 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - THEN that axis SHALL reach the nearest enclosing scroll region that can move
 - AND the widget SHALL emit a scroll outcome only if at least one of its offsets changes
 
+#### Scenario: Keep tree paint and pointer hits aligned after resize
+- GIVEN a tree has more configured rows than its allocated viewport
+- WHEN keyboard input moves its cursor or wheel input pans the tree
+- THEN the tree SHALL use its allocated rows for cursor reveal, scroll limits, painting, and pointer hits
+- AND panning SHALL retain the cursor and survive keyed updates
+- AND resizing SHALL clamp the displayed offset to the new viewport
+
 #### Scenario: Scrollable regions conformance
 - GIVEN a child is focused beyond the lower edge of a scrolling container
 - WHEN the runtime reveals the focused child and the container then grows

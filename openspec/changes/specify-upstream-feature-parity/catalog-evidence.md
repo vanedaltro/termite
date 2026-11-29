@@ -159,6 +159,25 @@ first-line measurement, paint, and row targeting agree across two
 items, including a click on the wide glyph's continuation cell.
 [Pinned Selection prompt](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_selection_list.py#L57) · [Termite replay](../../../tests/fixtures/choice-viewport.ndjson#L80)
 
+### Collection viewport height
+
+A mounted Textual tree with six leaves and two visible rows showed
+`E` and `F` after moving the cursor to the final leaf. Termite formerly
+selected the final leaf and kept painting the first two. The shared
+tree replay now checks keyboard reveal after shrinking, wheel offsets,
+keyed retention, clicks in the panned view and clamping after widening
+the viewport vertically.
+[Pinned cursor movement](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L1471) · [Tree viewport replay](../../../tests/fixtures/scroll-policy.ndjson#L98)
+
+A separate two-row Textual Log showed its latest line after appending
+six lines with tail following enabled. A Termite log configured for
+six rows and allocated two painted lines 0 and 1 and reported scroll
+offset 0 under the same append pattern. Its paint and input still use
+configured rows for the history window. The log follow-up needs one
+allocated row count for paint, wheel and programmatic offsets,
+inspection, deferred writes and animation samples.
+[Log paint path](../../../crates/termite/src/render.rs) · [Mounted log operations](../../../crates/termite/src/widget.rs)
+
 ### Field completion providers
 
 A mounted Textual input requested completions for `a` and then `ab`

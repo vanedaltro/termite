@@ -354,7 +354,7 @@ impl Widget {
                 focused,
             ),
             Self::Choice(widget) => widget.display(focused, bounds.height),
-            Self::Tree(tree) => tree.display(focused),
+            Self::Tree(tree) => tree.display(focused, bounds.height),
             Self::Table(table) => table.display(focused, bounds, None, None).into_text(),
             Self::Calendar(calendar) => calendar.display(focused),
             Self::Chart(chart) => chart.display(bounds.width, bounds.height),
@@ -374,7 +374,7 @@ impl Widget {
         Some(match self {
             Self::Editor(editor) => editor.scroll_wheel(x, y, bounds, wrapped),
             Self::Choice(choice) => choice.wheel(y, bounds.height)?,
-            Self::Tree(tree) => tree.wheel(y),
+            Self::Tree(tree) => tree.wheel(y, bounds.height),
             Self::Table(table) => table.wheel(x, y, bounds),
             Self::Markdown(view) => view.wheel(y, markdown?),
             Self::Log { view, rows } => {
@@ -460,13 +460,16 @@ impl Widget {
                 InteractionInput::Key { key, modifiers, .. }
                     if *modifiers == crate::Modifiers::default() =>
                 {
-                    tree.key(key, ticket)
+                    tree.key(key, ticket, bounds.height)
                 }
                 InteractionInput::Pointer {
                     row,
                     pointer: PointerKind::Down(PointerButton::Left),
                     ..
-                } => tree.click(u16::try_from(i32::from(*row) - bounds.y).ok()?),
+                } => tree.click(
+                    u16::try_from(i32::from(*row) - bounds.y).ok()?,
+                    bounds.height,
+                ),
                 _ => None,
             },
             Self::Log { .. } => None,

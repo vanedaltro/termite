@@ -104,6 +104,7 @@ pub struct Tree {
     expanded: BTreeSet<Key>,
     cursor: Option<Key>,
     scroll: usize,
+    follow_cursor: bool,
     pub rows: u16,
 }
 
@@ -122,6 +123,7 @@ impl Tree {
             expanded: BTreeSet::new(),
             cursor,
             scroll: 0,
+            follow_cursor: true,
             rows: rows.max(1),
         }
     }
@@ -206,79 +208,95 @@ impl Tree {
             })
             .or(self.cursor);
         self.scroll = old.scroll;
-        self.reveal_cursor();
+        self.follow_cursor = old.follow_cursor || self.cursor != old.cursor;
     }
 
-    pub(crate) fn key(&mut self, key: &KeySymbol, ticket: u64) -> Option<WidgetOutcome> {
+    pub(crate) fn key(
+        &mut self,
+        key: &KeySymbol,
+        ticket: u64,
+        allocated_rows: u16,
+    ) -> Option<WidgetOutcome> {
         let cursor = self.cursor?;
         let visible = self.visible();
         let index = visible.iter().position(|row| row.entry.key == cursor)?;
+        let scroll = self.displayed_offset(&visible, self.rows.min(allocated_rows));
         match key {
-            KeySymbol::Up => self.select(visible[index.saturating_sub(1)].entry.key),
-            KeySymbol::Down => self.select(visible[(index + 1).min(visible.len() - 1)].entry.key),
-            KeySymbol::Home => self.select(visible.first()?.entry.key),
-            KeySymbol::End => self.select(visible.last()?.entry.key),
+            KeySymbol::Up => self.select(visible[index.saturating_sub(1)].entry.key, scroll),
+            KeySymbol::Down => self.select(
+                visible[(index + 1).min(visible.len() - 1)].entry.key,
+                scroll,
+            ),
+            KeySymbol::Home => self.select(visible.first()?.entry.key, scroll),
+            KeySymbol::End => self.select(visible.last()?.entry.key, scroll),
             KeySymbol::Left if !self.expanded.contains(&cursor) => {
-                self.select(visible[index].parent?)
+                self.select(visible[index].parent?, scroll)
             }
-            KeySymbol::Left => self.collapse(cursor),
+            KeySymbol::Left => self.collapse(cursor, scroll),
             KeySymbol::Right if self.expanded.contains(&cursor) => {
-                self.select(visible[index].entry.children.entries().first()?.key)
+                self.select(visible[index].entry.children.entries().first()?.key, scroll)
             }
             KeySymbol::Right => self.expand(cursor, ticket),
             KeySymbol::Enter if matches!(visible[index].entry.children, NodeChildren::Leaf) => {
                 Some(WidgetOutcome::Activated { item: cursor })
             }
-            KeySymbol::Enter if self.expanded.contains(&cursor) => self.collapse(cursor),
+            KeySymbol::Enter if self.expanded.contains(&cursor) => self.collapse(cursor, scroll),
             KeySymbol::Enter => self.expand(cursor, ticket),
             _ => None,
         }
     }
 
-    pub(crate) fn click(&mut self, row: u16) -> Option<WidgetOutcome> {
-        let key = self
-            .visible()
-            .get(self.scroll + usize::from(row))?
-            .entry
-            .key;
-        self.select(key)
+    pub(crate) fn click(&mut self, row: u16, allocated_rows: u16) -> Option<WidgetOutcome> {
+        let rows = self.rows.min(allocated_rows);
+        if row >= rows {
+            return None;
+        }
+        let visible = self.visible();
+        let scroll = self.displayed_offset(&visible, rows);
+        self.select(visible.get(scroll + usize::from(row))?.entry.key, scroll)
     }
 
-    pub(crate) fn wheel(&mut self, distance: i8) -> ScrollMovement {
-        let max = self.visible().len().saturating_sub(usize::from(self.rows));
-        let before = self.scroll.min(max);
-        self.scroll = before.saturating_add_signed(isize::from(distance)).min(max);
+    pub(crate) fn wheel(&mut self, distance: i8, allocated_rows: u16) -> ScrollMovement {
+        let rows = self.rows.min(allocated_rows);
+        let visible = self.visible();
+        let max = visible.len().saturating_sub(usize::from(rows));
+        let before = self.displayed_offset(&visible, rows);
+        let after = before.saturating_add_signed(isize::from(distance)).min(max);
+        if after != before {
+            self.scroll = after;
+            self.follow_cursor = false;
+        }
         ScrollMovement {
             before: (0, before),
-            after: (0, self.scroll),
+            after: (0, after),
         }
     }
 
-    fn select(&mut self, key: Key) -> Option<WidgetOutcome> {
+    fn select(&mut self, key: Key, scroll: usize) -> Option<WidgetOutcome> {
         self.cursor = Some(key);
-        self.reveal_cursor();
+        self.scroll = scroll;
+        self.follow_cursor = true;
         Some(WidgetOutcome::Cursor { item: self.cursor })
     }
 
-    fn reveal_cursor(&mut self) {
-        let visible = self.visible();
-        let height = usize::from(self.rows);
+    fn displayed_offset(&self, visible: &[Visible<'_>], rows: u16) -> usize {
+        let height = usize::from(rows);
         let max = visible.len().saturating_sub(height);
-        let index = visible
-            .iter()
-            .position(|row| Some(row.entry.key) == self.cursor);
-        self.scroll = self.scroll.min(max);
-        if let Some(index) = index {
-            self.scroll = self
-                .scroll
-                .min(index)
-                .max((index + 1).saturating_sub(height));
+        let scroll = self.scroll.min(max);
+        if self.follow_cursor
+            && let Some(index) = visible
+                .iter()
+                .position(|row| Some(row.entry.key) == self.cursor)
+        {
+            return scroll.min(index).max((index + 1).saturating_sub(height));
         }
+        scroll
     }
 
-    fn collapse(&mut self, key: Key) -> Option<WidgetOutcome> {
+    fn collapse(&mut self, key: Key, scroll: usize) -> Option<WidgetOutcome> {
         self.expanded.remove(&key);
-        self.reveal_cursor();
+        self.scroll = scroll;
+        self.follow_cursor = true;
         Some(WidgetOutcome::TreeExpanded {
             item: key,
             expanded: false,
@@ -376,13 +394,15 @@ impl Tree {
             .unwrap_or(0)
     }
 
-    pub(crate) fn display(&self, focused: bool) -> RichText {
+    pub(crate) fn display(&self, focused: bool, allocated_rows: u16) -> RichText {
+        let rows = self.rows.min(allocated_rows);
+        let visible = self.visible();
+        let scroll = self.displayed_offset(&visible, rows);
         let mut spans = Vec::new();
-        for (index, visible) in self
-            .visible()
+        for (index, visible) in visible
             .iter()
-            .skip(self.scroll)
-            .take(usize::from(self.rows))
+            .skip(scroll)
+            .take(usize::from(rows))
             .enumerate()
         {
             if index > 0 {
@@ -398,7 +418,7 @@ impl Tree {
         RichText {
             spans,
             overflow: TextOverflow::Clip,
-            rows: Some(self.rows),
+            rows: Some(rows),
             ..RichText::default()
         }
     }

@@ -598,7 +598,7 @@ unloaded directory reports `directory_requested` with its item, path, and
 ticket. The application supplies the result using `finish_directory` with the
 tree's `key`, the `ticket`, and `result` of `{"entries":[...]}` or
 `{"error":"message"}`. The result is accepted once on the active tree.
-To retry an error, collapse and expand the directory again.
+To retry an error, collapse and expand the directory again. The tree uses its allocated rows for painting, cursor reveal, wheel offsets, and pointer hits.
 
 A `table` takes `columns` with `key`, `header`, `width`, and optional
 `footer`, plus `rows` with `key` and a `cells` object keyed by column ID.
