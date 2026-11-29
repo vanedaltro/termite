@@ -83,6 +83,7 @@
   - [x] Distinguish Markdown emphasis, strong emphasis and strikethrough in content and help, and inherit widget text flags through stylesheet ancestry. [Markdown attributes](../../../tests/fixtures/markdown-attributes.ndjson) · [Stylesheet inheritance](../../../tests/fixtures/stylesheet-text-inheritance.ndjson)
   - [x] Preserve RichLog inline attributes and targets through highlighting, wrapping, deferred writes, retained history, and rendered frames. [Log attributes](../../../tests/fixtures/log-attributes.ndjson)
   - [x] Preserve inline attributes in styled table cells through automatic measurement, wrapping, sorting, selection and clipping. [Table text attributes](../../../tests/fixtures/data-table-text-attributes.ndjson)
+  - [x] Verify title and subtitle inline flag overrides, wide continuation cells and styled clipping in all six installed consumers. [Attributed captions](../../../tests/fixtures/border-captions.ndjson#L37)
   - [x] Verify terminal output and documented fallbacks for double underline, conceal, blink, overline, and underline color. Verify Chromium conceal and reduced-motion behavior locally. [Terminal harness](../../../tests/verify_transport.py) · [Chromium harness](../../../tests/verify_browser.cjs)
   - [ ] Verify attributed Chromium rendering on the hosted profile.
   - [x] Compare mounted inline label markup in Textual Button, Label, Static, OptionList, Tree and Tab against the corresponding Termite scene fields. [Widget label probe](catalog-evidence.md#widget-label-markup)

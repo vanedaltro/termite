@@ -313,6 +313,13 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `2252a68`, Rust, C, C++, Python, Go and Lua each matched 4,867
+replies across 124 replays. The 20 added [caption checks](../../../tests/fixtures/border-captions.ndjson#L37)
+verify CSS and span precedence, underline color on both cells of a wide
+glyph, subtitle blink and overline overrides, absent hit targets and
+attribute cleanup after clipping. Installed Crossterm PTY checks and
+five rebuilt ABI 1.0 consumers also passed on macOS arm64.
+
 At `0cdd3d4`, all six source-archive installs again matched 4,847 replies
 across 124 replays, with five rebuilt ABI 1.0 clients passing against ABI
 1.71. The [PTY verifier](../../../tests/verify_transport.py) observed one
