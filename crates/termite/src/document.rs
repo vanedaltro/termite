@@ -710,6 +710,33 @@ impl SceneTableRowStyles {
     }
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneTableCursorStyle {
+    style: Option<SceneTextStyle>,
+    foreground_priority: Option<crate::TableCursorPriority>,
+    background_priority: Option<crate::TableCursorPriority>,
+}
+
+impl SceneTableCursorStyle {
+    fn build(self) -> Result<crate::TableCursorStyle, DocumentError> {
+        let default = crate::TableCursorStyle::default();
+        Ok(crate::TableCursorStyle {
+            style: self
+                .style
+                .map(SceneTextStyle::build)
+                .transpose()?
+                .unwrap_or(default.style),
+            foreground_priority: self
+                .foreground_priority
+                .unwrap_or(default.foreground_priority),
+            background_priority: self
+                .background_priority
+                .unwrap_or(default.background_priority),
+        })
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum SceneBorderText {
@@ -853,6 +880,8 @@ enum SceneLayout {
         #[serde(default)]
         row_labels: crate::TableRowLabels,
         show_cursor: Option<bool>,
+        #[serde(default)]
+        cursor_style: SceneTableCursorStyle,
         #[serde(default)]
         styled_cells: Vec<SceneTableCell>,
         #[serde(default)]
@@ -1309,6 +1338,7 @@ impl SceneLayout {
                 cell_padding,
                 row_labels,
                 show_cursor,
+                cursor_style,
                 styled_cells,
                 row_heights,
                 row_styles,
@@ -1351,6 +1381,7 @@ impl SceneLayout {
                     .with_header_height(header_height.unwrap_or(NonZeroU16::MIN))
                     .with_row_labels(row_labels)
                     .with_cursor_visible(show_cursor.unwrap_or(true))
+                    .with_cursor_style(cursor_style.build()?)
                     .with_styled_cells(cells)
                     .with_auto_columns(auto)
                     .with_row_heights(heights)

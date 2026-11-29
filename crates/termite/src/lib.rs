@@ -104,8 +104,8 @@ use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::{EditorSyntax, LogHighlight, LogHighlightRule};
 pub use table::{
-    Table, TableColumn, TableOptions, TablePosition, TableRow, TableRowHeight, TableRowLabels,
-    TableRowStyles, TableSelection, TableSort,
+    Table, TableColumn, TableCursorPriority, TableCursorStyle, TableOptions, TablePosition,
+    TableRow, TableRowHeight, TableRowLabels, TableRowStyles, TableSelection, TableSort,
 };
 use terminal::LiveTerminal;
 pub use termite_render::{

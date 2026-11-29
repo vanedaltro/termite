@@ -627,6 +627,19 @@ documents use one header line and a single trailing space when the new
 fields are omitted. Rust exposes `Table::with_header_height` and
 `Table::with_cell_padding`.
 
+ABI 1.52 advertises `TERMITE_CAP_TABLE_CURSOR_STYLE`. A table can set
+`cursor_style` with a `style` object containing any of `foreground`,
+`background`, and `bold`. These fields apply to the selected cell, row,
+or column. An omitted field inherits from the cell and its row. An
+omitted `style` object uses the default cyan, bold cursor.
+
+Set `foreground_priority` and `background_priority` inside
+`cursor_style` to `cursor` or `cell` independently. Defaults are
+`cursor` for the foreground and `cell` for the background. Each
+priority applies when both the cursor and a cell span supply that color.
+Rust exposes `Table::with_cursor_style`, `TableCursorStyle`, and
+`TableCursorPriority`.
+
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.

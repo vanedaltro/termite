@@ -120,6 +120,7 @@ typedef struct {
 #define TERMITE_CAP_WORKER_STATES UINT64_C(281474976710656)
 #define TERMITE_CAP_REACTIVE_REFRESH UINT64_C(562949953421312)
 #define TERMITE_CAP_TABLE_CELL_GEOMETRY UINT64_C(1125899906842624)
+#define TERMITE_CAP_TABLE_CURSOR_STYLE UINT64_C(2251799813685248)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);

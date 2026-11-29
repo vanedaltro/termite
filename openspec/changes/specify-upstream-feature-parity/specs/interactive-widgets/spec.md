@@ -41,6 +41,13 @@ render their styles within the measured column.
 - THEN the cell clips glyphs without drawing partial graphemes and remains attached to its row and column keys
 - AND selection remains visible while explicit span backgrounds are retained
 
+#### Scenario: Set cursor colors independently of the cell
+- GIVEN a table has explicit span colors and a custom cursor style
+- WHEN the cell, row, or column is selected
+- THEN foreground and background precedence follow their independently configured sources
+- AND colors fall back to the other source when the preferred source leaves them unset
+- AND moving or hiding the cursor restores the ordinary span and row styles
+
 ### Requirement: Variable table row heights
 Tables SHALL support fixed and content-measured row heights while keeping
 labels, pinned rows, cell styles, and pointer targeting aligned.

@@ -86,6 +86,7 @@
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
   - [x] Verify row and column cursor navigation, orthogonal scrolling, keyed activation, and resize. [Shared cursor navigation replay](../../../tests/fixtures/data-table-cursor-navigation.ndjson)
   - [x] Provide keyed row labels and a selection cursor that can be hidden without disabling scrolling. [Shared table label replay](../../../tests/fixtures/data-table-labels.ndjson)
+  - [x] Set table cursor style and verify independent foreground and background precedence. [Shared cursor styling replay](../../../tests/fixtures/data-table-cursor-style.ndjson)
   - [x] Render styled table cells with grapheme clipping and keyed selection. [Shared table style replay](../../../tests/fixtures/data-table-styles.ndjson)
   - [x] Lay out fixed and content-measured table rows and page through wrapped content. [Shared row-height replay](../../../tests/fixtures/data-table-heights.ndjson)
   - [x] Highlight hovered cells, rows and columns using the same geometry as table clicks. [Shared hover replay](../../../tests/fixtures/data-table-hover.ndjson)

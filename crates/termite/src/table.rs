@@ -66,6 +66,45 @@ pub enum TableSelection {
     Column,
 }
 
+/// Which color wins when the selection cursor and a cell span both supply it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TableCursorPriority {
+    Cursor,
+    Cell,
+}
+
+impl TableCursorPriority {
+    fn color(self, cursor: Option<Color>, cell: Option<Color>) -> Option<Color> {
+        match self {
+            Self::Cursor => cursor.or(cell),
+            Self::Cell => cell.or(cursor),
+        }
+    }
+}
+
+/// Selection styling and independent foreground and background color priorities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TableCursorStyle {
+    pub style: TextStyle,
+    pub foreground_priority: TableCursorPriority,
+    pub background_priority: TableCursorPriority,
+}
+
+impl Default for TableCursorStyle {
+    fn default() -> Self {
+        Self {
+            style: TextStyle {
+                foreground: Some(Color::Cyan),
+                bold: Some(true),
+                ..TextStyle::default()
+            },
+            foreground_priority: TableCursorPriority::Cursor,
+            background_priority: TableCursorPriority::Cell,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct TablePosition {
     pub row: Option<Key>,
@@ -125,28 +164,30 @@ impl SortValue<'_> {
 #[derive(Clone, Copy)]
 struct CellStyle {
     row: TextStyle,
-    selected: bool,
+    cursor: Option<TableCursorStyle>,
     hover_background: Option<Color>,
     padding: [u16; 2],
 }
 
 impl CellStyle {
     fn apply(self, span: TextStyle) -> TextStyle {
+        let mut style = span;
+        if let Some(cursor) = self.cursor {
+            style.foreground = cursor
+                .foreground_priority
+                .color(cursor.style.foreground, style.foreground);
+            style.background = cursor
+                .background_priority
+                .color(cursor.style.background, style.background);
+            style.bold = cursor.style.bold.or(style.bold);
+        }
         TextStyle {
-            foreground: self
-                .selected
-                .then_some(Color::Cyan)
-                .or(span.foreground)
-                .or(self.row.foreground),
-            background: span
+            foreground: style.foreground.or(self.row.foreground),
+            background: style
                 .background
                 .or(self.hover_background)
                 .or(self.row.background),
-            bold: self
-                .selected
-                .then_some(true)
-                .or(span.bold)
-                .or(self.row.bold),
+            bold: style.bold.or(self.row.bold),
         }
     }
 }
@@ -233,6 +274,7 @@ pub struct Table {
     row_labels: TableRowLabels,
     label_width: u16,
     show_cursor: bool,
+    cursor_style: TableCursorStyle,
     cursor: TablePosition,
     left: usize,
     top: usize,
@@ -259,6 +301,7 @@ impl Table {
             row_labels: TableRowLabels::default(),
             label_width: 0,
             show_cursor: true,
+            cursor_style: TableCursorStyle::default(),
             cursor,
             left: 0,
             top: 0,
@@ -413,6 +456,12 @@ impl Table {
     /// Hide the selection cursor while allowing the table to scroll.
     pub fn with_cursor_visible(mut self, visible: bool) -> Self {
         self.show_cursor = visible;
+        self
+    }
+
+    /// Style the selected region and choose how its colors combine with cell spans.
+    pub fn with_cursor_style(mut self, style: TableCursorStyle) -> Self {
+        self.cursor_style = style;
         self
     }
 
@@ -967,7 +1016,7 @@ impl Table {
                             bold: Some(true),
                             ..row_style
                         },
-                        selected,
+                        cursor: selected.then_some(self.cursor_style),
                         hover_background: hover_background(None),
                         padding: self.cell_padding,
                     },
@@ -981,7 +1030,7 @@ impl Table {
                 let selected = focused && self.show_cursor && self.highlighted(row, column.key);
                 let style = CellStyle {
                     row: row_style,
-                    selected,
+                    cursor: selected.then_some(self.cursor_style),
                     hover_background: hover_background(Some(index)),
                     padding: self.cell_padding,
                 };
