@@ -665,7 +665,21 @@ impl Session {
     }
 
     pub fn append_log(&mut self, key: Key, spans: Vec<TextSpan>) -> Result<(), Error> {
-        self.log_mut(key)?.append(spans);
+        self.append_log_entries(key, [spans], None)
+    }
+
+    /// Append a batch of styled entries with an optional vertical scroll override.
+    pub fn append_log_entries(
+        &mut self,
+        key: Key,
+        entries: impl IntoIterator<Item = Vec<TextSpan>>,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
+        self.ensure_open()?;
+        let Some(Widget::Log { view, rows }) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        view.append_entries(entries, scroll_end, *rows);
         self.invalidate_widget_width();
         Ok(())
     }
@@ -679,14 +693,26 @@ impl Session {
         wrap: bool,
         width: Option<NonZeroU16>,
     ) -> Result<(), Error> {
+        self.write_log_with_scroll(key, source, wrap, width, None)
+    }
+
+    /// Format a text write and optionally override its vertical scroll behavior.
+    pub fn write_log_with_scroll(
+        &mut self,
+        key: Key,
+        source: &str,
+        wrap: bool,
+        width: Option<NonZeroU16>,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
         let spans = self
             .log_mut(key)?
             .format_text(source)
             .map_err(Error::InvalidMarkup)?;
         if wrap || width.is_some() {
-            self.append_wrapped_log(key, spans, width)
+            self.append_wrapped_log_with_scroll(key, spans, width, scroll_end)
         } else {
-            self.append_log(key, spans)
+            self.append_log_entries(key, [spans], scroll_end)
         }
     }
 
@@ -697,17 +723,25 @@ impl Session {
         spans: Vec<TextSpan>,
         width: Option<NonZeroU16>,
     ) -> Result<(), Error> {
+        self.append_wrapped_log_with_scroll(key, spans, width, None)
+    }
+
+    /// Append wrapped spans with an optional vertical scroll override.
+    pub fn append_wrapped_log_with_scroll(
+        &mut self,
+        key: Key,
+        spans: Vec<TextSpan>,
+        width: Option<NonZeroU16>,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
         let width = self.log_width(key, width)?;
-        self.log_mut(key)?.append_wrapped(spans, width);
-        self.invalidate_widget_width();
-        Ok(())
+        let spans = RichText::new(spans).word_wrapped_spans(width);
+        self.append_log_entries(key, [spans], scroll_end)
     }
 
     /// Append a rendered frame as one log entry.
     pub fn append_log_frame(&mut self, key: Key, frame: &Frame) -> Result<(), Error> {
-        self.log_mut(key)?.append_frame(frame);
-        self.invalidate_widget_width();
-        Ok(())
+        self.append_log_entries(key, crate::log_view::frame_spans(frame), None)
     }
 
     /// Render a standalone view at the given size and append its styled snapshot.
@@ -719,12 +753,28 @@ impl Session {
         width: Option<NonZeroU16>,
         rows: NonZeroU16,
     ) -> Result<(), Error> {
+        self.append_log_node_with_scroll(key, node, width, rows, None)
+    }
+
+    /// Append an isolated view snapshot with an optional vertical scroll override.
+    pub fn append_log_node_with_scroll(
+        &mut self,
+        key: Key,
+        node: Node,
+        width: Option<NonZeroU16>,
+        rows: NonZeroU16,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
         let width = self.log_width(key, width)?;
         self.refresh_stylesheet();
         let mut snapshot = Session::headless(Size::new(width.get(), rows.get()), self.theme)?;
         snapshot.styles = self.styles.clone();
         snapshot.submit(node)?;
-        self.append_log_frame(key, &snapshot.draw()?)
+        self.append_log_entries(
+            key,
+            crate::log_view::frame_spans(&snapshot.draw()?),
+            scroll_end,
+        )
     }
 
     fn log_width(&mut self, key: Key, width: Option<NonZeroU16>) -> Result<NonZeroU16, Error> {
@@ -745,19 +795,16 @@ impl Session {
         key: Key,
         lines: impl IntoIterator<Item = String>,
     ) -> Result<(), Error> {
-        let log = self.log_mut(key)?;
-        for line in lines {
-            log.append_plain(line);
-        }
-        self.invalidate_widget_width();
-        Ok(())
+        self.append_log_entries(
+            key,
+            lines.into_iter().map(|line| vec![TextSpan::plain(line)]),
+            None,
+        )
     }
 
     /// Append a structured value to a mounted log.
     pub fn append_log_value(&mut self, key: Key, value: &serde_json::Value) -> Result<(), Error> {
-        self.log_mut(key)?.append_value(value);
-        self.invalidate_widget_width();
-        Ok(())
+        self.append_log(key, crate::display_value(value).spans)
     }
 
     /// Clear the history and reset the scroll origin of a mounted log.

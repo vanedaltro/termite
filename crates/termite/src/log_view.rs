@@ -52,6 +52,7 @@ pub struct LogView {
     scroll_x: u16,
     follow_tail: bool,
     pinned_to_tail: bool,
+    hold_tail: bool,
     markup: bool,
     highlight: Option<LogHighlight>,
     highlight_rules: Vec<LogHighlightRule>,
@@ -68,6 +69,7 @@ impl LogView {
             scroll_x: 0,
             follow_tail,
             pinned_to_tail: follow_tail,
+            hold_tail: false,
             markup: false,
             highlight: None,
             highlight_rules: Vec::new(),
@@ -132,13 +134,38 @@ impl LogView {
         self.scroll_y = old.scroll_y.saturating_sub(removed_rows);
         self.scroll_x = old.scroll_x;
         self.pinned_to_tail = self.follow_tail && (old.pinned_to_tail || !old.follow_tail);
+        self.hold_tail = self.pinned_to_tail && old.hold_tail;
         self.trim_history();
     }
 
     pub fn append(&mut self, spans: Vec<TextSpan>) {
-        if self.limit == 0 || self.max_lines == Some(0) {
+        self.append_entries([spans], None, 0);
+    }
+
+    /// Append entries with an optional one-write vertical scroll override.
+    pub fn append_entries(
+        &mut self,
+        entries: impl IntoIterator<Item = Vec<TextSpan>>,
+        scroll_end: Option<bool>,
+        viewport_rows: u16,
+    ) {
+        let mut entries = entries.into_iter().peekable();
+        if self.limit == 0 || self.max_lines == Some(0) || entries.peek().is_none() {
             return;
         }
+        if scroll_end == Some(false) {
+            self.scroll_y = self.offset(viewport_rows).1;
+        }
+        self.hold_tail = self.pinned_to_tail && scroll_end == Some(false);
+        for spans in entries {
+            self.push_entry(spans);
+        }
+        if scroll_end == Some(true) {
+            self.scroll_y = self.rows.saturating_sub(usize::from(viewport_rows));
+        }
+    }
+
+    fn push_entry(&mut self, spans: Vec<TextSpan>) {
         let rows = spans
             .iter()
             .map(|span| span.text.bytes().filter(|&byte| byte == b'\n').count())
@@ -205,47 +232,7 @@ impl LogView {
 
     /// Retain the styled cells and inline targets of a rendered frame.
     pub fn append_frame(&mut self, frame: &Frame) {
-        let size = frame.size();
-        if frame.cells().is_empty() {
-            return;
-        }
-        let mut spans: Vec<TextSpan> = Vec::new();
-        for row in 0..size.rows {
-            if row != 0 {
-                spans.push(TextSpan::plain("\n"));
-            }
-            let start = spans.len();
-            for column in 0..size.columns {
-                let cell = frame.cell(column, row).expect("within frame bounds");
-                if cell.width == 0 {
-                    continue;
-                }
-                let style = TextStyle {
-                    foreground: Some(cell.style.foreground),
-                    background: Some(cell.style.background),
-                    bold: Some(cell.style.bold),
-                };
-                let target = frame.text_target(column, row).map(|(_, target)| target);
-                if spans.len() == start
-                    || spans
-                        .last()
-                        .is_none_or(|span| span.style != style || span.target.as_ref() != target)
-                {
-                    spans.push(TextSpan {
-                        text: String::new(),
-                        style,
-                        target: target.cloned(),
-                    });
-                }
-                let span = spans.last_mut().expect("a span exists for this cell");
-                // Prevent adjacent rendered cells from joining into a new grapheme.
-                if column != 0 {
-                    span.text.push('\u{200b}');
-                }
-                span.text.push_str(&cell.symbol);
-            }
-        }
-        self.append(spans);
+        self.append_entries(frame_spans(frame), None, 0);
     }
 
     /// Remove all entries and restore the configured initial scroll behavior.
@@ -255,6 +242,7 @@ impl LogView {
         self.scroll_x = 0;
         self.scroll_y = 0;
         self.pinned_to_tail = self.follow_tail;
+        self.hold_tail = false;
     }
 
     pub fn len(&self) -> usize {
@@ -271,11 +259,12 @@ impl LogView {
         let tail = self.rows.saturating_sub(usize::from(viewport_rows));
         self.scroll_y = row.min(tail);
         self.pinned_to_tail = self.follow_tail && self.scroll_y == tail;
+        self.hold_tail = false;
     }
 
     pub fn offset(&self, viewport_rows: u16) -> (u16, usize) {
         let tail = self.rows.saturating_sub(usize::from(viewport_rows));
-        let row = if self.pinned_to_tail {
+        let row = if self.pinned_to_tail && !self.hold_tail {
             tail
         } else {
             self.scroll_y.min(tail)
@@ -317,6 +306,50 @@ impl LogView {
             ..RichText::default()
         }
     }
+}
+
+pub(crate) fn frame_spans(frame: &Frame) -> Option<Vec<TextSpan>> {
+    let size = frame.size();
+    if frame.cells().is_empty() {
+        return None;
+    }
+    let mut spans: Vec<TextSpan> = Vec::new();
+    for row in 0..size.rows {
+        if row != 0 {
+            spans.push(TextSpan::plain("\n"));
+        }
+        let start = spans.len();
+        for column in 0..size.columns {
+            let cell = frame.cell(column, row).expect("within frame bounds");
+            if cell.width == 0 {
+                continue;
+            }
+            let style = TextStyle {
+                foreground: Some(cell.style.foreground),
+                background: Some(cell.style.background),
+                bold: Some(cell.style.bold),
+            };
+            let target = frame.text_target(column, row).map(|(_, target)| target);
+            if spans.len() == start
+                || spans
+                    .last()
+                    .is_none_or(|span| span.style != style || span.target.as_ref() != target)
+            {
+                spans.push(TextSpan {
+                    text: String::new(),
+                    style,
+                    target: target.cloned(),
+                });
+            }
+            let span = spans.last_mut().expect("a span exists for this cell");
+            // Prevent adjacent rendered cells from joining into a new grapheme.
+            if column != 0 {
+                span.text.push('\u{200b}');
+            }
+            span.text.push_str(&cell.symbol);
+        }
+    }
+    Some(spans)
 }
 
 fn append_visible_lines(output: &mut Vec<TextSpan>, spans: &[TextSpan], window: Range<usize>) {

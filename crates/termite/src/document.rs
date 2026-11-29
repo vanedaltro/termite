@@ -358,17 +358,20 @@ enum Request {
     AppendLog {
         key: Key,
         spans: Vec<SceneTextSpan>,
+        scroll_end: Option<bool>,
     },
     AppendWrappedLog {
         key: Key,
         spans: Vec<SceneTextSpan>,
         width: Option<NonZeroU16>,
+        scroll_end: Option<bool>,
     },
     AppendLogNode {
         key: Key,
         node: SceneNode,
         width: Option<NonZeroU16>,
         rows: NonZeroU16,
+        scroll_end: Option<bool>,
     },
     WriteLog {
         key: Key,
@@ -376,14 +379,17 @@ enum Request {
         #[serde(default)]
         wrap: bool,
         width: Option<NonZeroU16>,
+        scroll_end: Option<bool>,
     },
     AppendLogLines {
         key: Key,
         lines: Vec<String>,
+        scroll_end: Option<bool>,
     },
     AppendLogValue {
         key: Key,
         value: Value,
+        scroll_end: Option<bool>,
     },
     ClearLog {
         key: Key,
@@ -1944,36 +1950,36 @@ impl Request {
                 };
                 json!({"accepted":session.finish_directory(key, ticket, result)?})
             }
-            Self::AppendLog { key, spans } => {
+            Self::AppendLog { key, spans, scroll_end } => {
                 let spans = spans
                     .into_iter()
                     .map(SceneTextSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
-                session.append_log(key, spans)?;
+                session.append_log_entries(key, [spans], scroll_end)?;
                 Value::Null
             }
-            Self::AppendWrappedLog { key, spans, width } => {
+            Self::AppendWrappedLog { key, spans, width, scroll_end } => {
                 let spans = spans
                     .into_iter()
                     .map(SceneTextSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
-                session.append_wrapped_log(key, spans, width)?;
+                session.append_wrapped_log_with_scroll(key, spans, width, scroll_end)?;
                 Value::Null
             }
-            Self::AppendLogNode { key, node, width, rows } => {
-                session.append_log_node(key, node.build()?, width, rows)?;
+            Self::AppendLogNode { key, node, width, rows, scroll_end } => {
+                session.append_log_node_with_scroll(key, node.build()?, width, rows, scroll_end)?;
                 Value::Null
             }
-            Self::WriteLog { key, text, wrap, width } => {
-                session.write_log(key, &text, wrap, width)?;
+            Self::WriteLog { key, text, wrap, width, scroll_end } => {
+                session.write_log_with_scroll(key, &text, wrap, width, scroll_end)?;
                 Value::Null
             }
-            Self::AppendLogLines { key, lines } => {
-                session.append_log_lines(key, lines)?;
+            Self::AppendLogLines { key, lines, scroll_end } => {
+                session.append_log_entries(key, lines.into_iter().map(|line| vec![TextSpan::plain(line)]), scroll_end)?;
                 Value::Null
             }
-            Self::AppendLogValue { key, value } => {
-                session.append_log_value(key, &value)?;
+            Self::AppendLogValue { key, value, scroll_end } => {
+                session.append_log_entries(key, [crate::display_value(&value).spans], scroll_end)?;
                 Value::Null
             }
             Self::ClearLog { key } => {

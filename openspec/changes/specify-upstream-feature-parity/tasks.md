@@ -66,6 +66,7 @@
   - [x] Highlight general representations in diagnostic text and preserve explicit formatting. [Shared representation replay](../../../tests/fixtures/log-repr-highlight.ndjson)
   - [x] Apply ordered application-defined log highlighting rules with atomic validation. [Shared rules replay](../../../tests/fixtures/log-highlight-rules.ndjson)
   - [x] Append styled snapshots of renderable nodes with retained targets and no changes to the mounted component tree. [Shared renderable replay](../../../tests/fixtures/log-renderable.ndjson)
+  - [x] Override tail scrolling per write while preserving horizontal offset and the following policy. [Shared scroll-override replay](../../../tests/fixtures/log-write-scroll.ndjson)
   - [x] Support ordered field validators, numeric bounds and structured validation failures. [Shared validation replay](../../../tests/fixtures/field-validation.ndjson)
   - [x] Accept raw and formatted edits in template-based fields with required and optional slots. [Shared input template replay](../../../tests/fixtures/input-template.ndjson)
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)

@@ -92,3 +92,9 @@ structured values, and clearing retained history.
 - THEN the node is rendered in an isolated view and the resulting cells and targets are retained as one entry
 - AND width, painted styles and spacing are preserved through later writes and eviction
 - AND invalid nodes leave the log history intact
+
+#### Scenario: Override vertical scrolling for one log write
+- GIVEN a log is following its tail or the user has paused scrolling
+- WHEN a write requests scrolling to the end or preserving the current position
+- THEN the override applies after retention without moving the horizontal offset
+- AND later writes without overrides use the existing following policy

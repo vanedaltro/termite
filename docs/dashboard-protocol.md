@@ -354,6 +354,13 @@ resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
 
+ABI 1.42 advertises `TERMITE_CAP_LOG_WRITE_SCROLL`. Log append and
+`write_log` requests take an optional `scroll_end`. Set it to true to
+reveal the tail after the write, or false to keep the prior vertical
+position as far as retention allows. Horizontal scroll stays in place.
+The next write without an override uses the log's normal tail-following
+policy again. `widget_state.following` reports that policy.
+
 ABI 1.41 advertises `TERMITE_CAP_LOG_RENDERABLE`. Send
 `append_log_node` with the log `key`, a dashboard `node`, positive
 `rows`, and an optional positive `width`. Omit `width` to use the log's
