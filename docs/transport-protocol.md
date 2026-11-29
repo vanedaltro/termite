@@ -22,10 +22,13 @@ Use `"backend": "memory"` with `{"kind":"headless","columns":40,"rows":8}`
 for in-memory sessions. Crossterm supports `{"kind":"fullscreen"}`,
 `fixed`, and `{"kind":"inline","rows":6}`. Inline mode obtains the
 current cursor row from the terminal. Both fixed and inline render on
-the primary screen. Fixed regions are clipped to the screen and mouse
-reports outside them are discarded. All coordinates used by views,
-semantic input, and inspection are local to the visible region. A resize
-reports the visible dimensions.
+the primary screen. Fixed regions are clipped to the screen. Button
+presses and wheel reports outside a fixed or inline viewport are
+ignored. In `poll_interaction`, motion, drag and release still reach
+the dispatcher so hover can end and captured gestures can complete.
+An uncaptured outside report has no hit target. Coordinates are
+relative to the viewport, with positions above or to its left clamped
+to zero. A resize reports the visible dimensions.
 
 Use `transport_capabilities` to inspect the backend, configured viewport,
 physical area, requested and effective input modes, and available

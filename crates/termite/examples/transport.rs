@@ -47,7 +47,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         serde_json::to_string(&session.transport_capabilities()?)?
     );
     loop {
-        if let Some(event) = session.poll_interaction(Duration::from_millis(200))? {
+        if let Some((event, boundaries)) =
+            session.poll_interaction_with_pointer_boundaries(Duration::from_millis(200))?
+        {
+            for boundary in boundaries {
+                eprintln!("{boundary:?}");
+            }
             eprintln!("{event:?}");
             match event.outcome {
                 Event::Quit => break,

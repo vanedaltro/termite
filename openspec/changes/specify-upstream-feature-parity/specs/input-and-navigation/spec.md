@@ -16,6 +16,14 @@ Termite SHALL normalize reported key codes, text, modifiers and key phases, poin
 - WHEN the pointer moves into another visible component
 - THEN the previous component SHALL receive leave before the new component receives enter
 
+#### Scenario: Leave a fixed or inline terminal viewport
+
+- GIVEN a live fixed or inline viewport has a hovered component or a captured drag
+- WHEN a motion or release report arrives from outside its physical bounds
+- THEN uncaptured motion SHALL report leave without targeting an in-viewport widget
+- AND the capture owner SHALL continue to receive its drag or release
+- AND an outside release SHALL end a transient drag or press without activating a widget
+
 ### Requirement: Scoped shortcuts and focus
 
 Termite SHALL support explicit focus, traversal past disabled controls, scoped shortcut priorities, and hints that reflect the active winning bindings. The runtime SHALL report component focus and blur and notify ancestors when descendant focus changes.

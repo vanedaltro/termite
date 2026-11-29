@@ -217,6 +217,7 @@ records staged gallery and terminal results for the widget families.
 ## 4. Deliver transports and tooling
 
 - [x] 4.1 Implement full, fixed and inline terminal viewports, scrollback and backend capability negotiation. Test declared platform profiles in pseudoterminals.
+  - [x] Route fixed and inline viewport exit motion and release. Verify hover leave, click cancellation and scrollbar capture cleanup. [Terminal PTY verifier](../../../tests/verify_transport.py)
 - [x] 4.2 Specify and implement the browser transport and native Rust alloc-only rendering profiles. Verify clean builds and transport equivalence within each profile.
 - [x] 4.3 Implement deterministic replay, snapshot export, inspection, live stylesheet reload and language-specific authoring helpers.
 - [x] 4.4 Replace Ratatui cell conversion, diffs and backend adapters with Termite-owned terminal output. Preserve fullscreen, fixed and inline modes and the supported Crossterm, Termina, Termion and Termwiz profiles.

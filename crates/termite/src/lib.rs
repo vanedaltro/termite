@@ -846,7 +846,7 @@ impl Session {
     pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
         self.reconcile_hidden_focus();
         match self.next_input(timeout)? {
-            None => Ok(Event::Idle),
+            None | Some(QueuedInput::OutsidePointer(_)) => Ok(Event::Idle),
             Some(QueuedInput::Legacy(input)) => self.dispatch_legacy(input),
             Some(QueuedInput::Interaction(input)) => self.dispatch_legacy(input.legacy()),
         }
@@ -861,7 +861,7 @@ impl Session {
                 if matches!(result, Err(Error::Io(_))) {
                     let _ = self.close();
                 }
-                result.map(|input| input.map(QueuedInput::Interaction))
+                result
             }
             Mode::Headless => {
                 let input = self.input.pop_front();

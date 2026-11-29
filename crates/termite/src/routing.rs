@@ -317,17 +317,18 @@ impl Session {
         {
             return Ok(None);
         }
+        let outside_viewport = matches!(&next, QueuedInput::OutsidePointer(_));
         let (input, legacy) = match next {
             QueuedInput::Legacy(input) => (input.into(), input),
-            QueuedInput::Interaction(input) => {
+            QueuedInput::Interaction(input) | QueuedInput::OutsidePointer(input) => {
                 let legacy = input.legacy();
                 (input, legacy)
             }
         };
         self.reconcile_hidden_focus();
-        let target = self.target_for(&input)?;
+        let target = self.target_for(&input, outside_viewport)?;
         if let InteractionInput::Pointer { column, row, .. } = input {
-            self.routing.pointer_cell = Some((column, row));
+            self.routing.pointer_cell = (!outside_viewport).then_some((column, row));
         }
         let boundaries = if self
             .routing
@@ -378,13 +379,14 @@ impl Session {
         let outcome = if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
         } else {
-            let scrollbar = self.routing.capture_owner().is_none()
-                && self.route_scroll_pointer(target, &input)?;
-            let click_action = self.route_click(target.filter(|_| !scrollbar), &input)?;
+            let hit = target.filter(|_| !outside_viewport);
+            let scrollbar =
+                self.routing.capture_owner().is_none() && self.route_scroll_pointer(hit, &input)?;
+            let click_action = self.route_click(hit.filter(|_| !scrollbar), &input)?;
             let pointer_action = if scrollbar {
                 None
             } else {
-                click_action.or(self.footer_action(target, &input)?)
+                click_action.or(self.footer_action(hit, &input)?)
             };
             let handled = scrollbar
                 || pointer_action.is_some()
@@ -542,7 +544,11 @@ impl Session {
         })
     }
 
-    fn target_for(&mut self, input: &InteractionInput) -> Result<Option<Key>, Error> {
+    fn target_for(
+        &mut self,
+        input: &InteractionInput,
+        outside_viewport: bool,
+    ) -> Result<Option<Key>, Error> {
         Ok(match input {
             InteractionInput::Pointer { column, row, .. } => {
                 self.reconcile_hidden_capture();
@@ -557,7 +563,9 @@ impl Session {
                     .or(self.routing.scroll_pointer.capture())
                 {
                     Some(owner.key)
-                } else if self.navigation.permits_pointer(self.size, *column, *row) {
+                } else if !outside_viewport
+                    && self.navigation.permits_pointer(self.size, *column, *row)
+                {
                     match self.overlays.pointer_target(*column, *row) {
                         Some(key) => Some(key),
                         None => self.refresh_frame()?.hit_test(*column, *row),
@@ -729,4 +737,60 @@ impl Session {
 pub(crate) enum QueuedInput {
     Legacy(Input),
     Interaction(InteractionInput),
+    OutsidePointer(InteractionInput),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Node, ScrollbarAxis, ScrollbarVisibility, Scrollbars, Size, Theme};
+
+    #[test]
+    fn outside_drag_reaches_the_scrollbar_and_outside_release_ends_capture() {
+        let mut session = Session::headless(Size::new(8, 5), Theme::default()).unwrap();
+        session
+            .submit(Node::scroll_with_scrollbars(
+                1,
+                Size::new(8, 15),
+                0,
+                0,
+                Node::label(2, "Content"),
+                Scrollbars {
+                    vertical: ScrollbarAxis {
+                        visibility: ScrollbarVisibility::Always,
+                        thickness: 1,
+                    },
+                    ..Scrollbars::default()
+                },
+            ))
+            .unwrap();
+        let pointer = |row, pointer| InteractionInput::Pointer {
+            column: 7,
+            row,
+            pointer,
+            modifiers: Modifiers::default(),
+        };
+        session
+            .inject_interaction(pointer(0, PointerKind::Down(PointerButton::Left)))
+            .unwrap();
+        session.poll_interaction(Duration::ZERO).unwrap();
+        assert!(session.routing.scroll_pointer.capture().is_some());
+
+        session.input.push_back(QueuedInput::OutsidePointer(pointer(
+            12,
+            PointerKind::Drag(PointerButton::Left),
+        )));
+        let drag = session.poll_interaction(Duration::ZERO).unwrap().unwrap();
+        assert_eq!(drag.target, Some(1));
+        let state = session.scroll_state(1).unwrap();
+        assert_eq!(state.y, state.max_y);
+
+        session.input.push_back(QueuedInput::OutsidePointer(pointer(
+            12,
+            PointerKind::Up(PointerButton::Left),
+        )));
+        let release = session.poll_interaction(Duration::ZERO).unwrap().unwrap();
+        assert_eq!(release.target, Some(1));
+        assert!(session.routing.scroll_pointer.capture().is_none());
+    }
 }

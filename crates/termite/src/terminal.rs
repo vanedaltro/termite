@@ -241,7 +241,12 @@ impl LiveTerminal {
         self.modes.input
     }
 
-    pub(crate) fn poll(&mut self, timeout: Duration) -> Result<Option<InteractionInput>, Error> {
+    pub(crate) fn poll(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<crate::routing::QueuedInput>, Error> {
+        use crate::routing::QueuedInput;
+
         if !event::poll(timeout)? {
             return Ok(None);
         }
@@ -252,18 +257,26 @@ impl LiveTerminal {
                 *columns = size.columns;
                 *rows = size.rows;
             }
-            InteractionInput::Pointer { column, row, .. }
-                if self.viewport != Viewport::Fullscreen =>
-            {
-                if !self.area.contains(i32::from(*column), i32::from(*row)) {
-                    return Ok(None);
+            InteractionInput::Pointer {
+                column,
+                row,
+                pointer,
+                ..
+            } if self.viewport != Viewport::Fullscreen => {
+                let outside = !self.area.contains(i32::from(*column), i32::from(*row));
+                let tracks_pointer = matches!(
+                    pointer,
+                    PointerKind::Move | PointerKind::Drag(_) | PointerKind::Up(_)
+                );
+                *column = column.saturating_sub(self.area.x as u16);
+                *row = row.saturating_sub(self.area.y as u16);
+                if outside {
+                    return Ok(tracks_pointer.then_some(QueuedInput::OutsidePointer(input)));
                 }
-                *column -= self.area.x as u16;
-                *row -= self.area.y as u16;
             }
             _ => {}
         }
-        Ok(Some(input))
+        Ok(Some(QueuedInput::Interaction(input)))
     }
 
     pub(crate) fn draw(

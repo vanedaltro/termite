@@ -265,6 +265,26 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         os.close(slave)
 
 
+def verify_viewport_pointer_exit(master, trace, reported, column, row):
+    def mouse(code, x, y, suffix, marker):
+        trace.clear()
+        os.write(master, f"\x1b[<{code};{x};{y}{suffix}".encode())
+        reported(marker)
+
+    targeted = b"outcome: Targeted(1) }"
+    outside = b"target: None, outcome: Updated }"
+    mouse(35, column, row, "M", targeted)
+    assert b"Enter { component: ComponentId { key: 1," in trace, trace
+    mouse(35, 1, 1, "M", outside)
+    assert b"Leave { component: ComponentId { key: 1," in trace, trace
+    mouse(0, column, row, "M", targeted)
+    mouse(0, 1, 1, "m", outside)
+    assert b"pointer: Up(Left)" in trace
+    mouse(0, column, row, "m", targeted)
+    assert b"outcome: Action(" not in trace
+    trace.clear()
+
+
 def verify_pty(stage, mode, fail_startup=False):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -298,6 +318,7 @@ def verify_pty(stage, mode, fail_startup=False):
         if mode == "fixed":
             rendered(b"\x1b[4;5H")
             reported(b'"area":{"x":4,"y":2,"width":12,"height":3}')
+            verify_viewport_pointer_exit(master, trace, reported, 5, 3)
             os.write(master, b"\x1b[<0;1;1M\x1b[<0;5;3M\x1b[<0;5;3m")
             reported(b"column: 0, row: 0")
             reported(b"outcome: Targeted(1)")
@@ -311,6 +332,7 @@ def verify_pty(stage, mode, fail_startup=False):
             rendered(b"inserted")
             reported(b'"area":{"x":0,"y":9,"width":24,"height":3}')
             rendered(b"\x1b[12;1H\r\n")
+            verify_viewport_pointer_exit(master, trace, reported, 1, 10)
             os.write(master, b"\x1b[<0;1;10M\x1b[<0;1;10m")
             reported(b"column: 0, row: 0")
             reported(b"outcome: Targeted(1)")
