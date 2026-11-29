@@ -754,6 +754,74 @@ impl SceneCalendarEvent {
     }
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneCalendarStyle {
+    style: SceneTextStyle,
+    attributes: SceneTextAttributes,
+}
+
+impl SceneCalendarStyle {
+    fn build(self) -> Result<crate::CalendarEventStyle, DocumentError> {
+        Ok(crate::CalendarEventStyle {
+            style: self.style.build()?,
+            attributes: self.attributes.build()?,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneCalendarPresentation {
+    month_header: Option<SceneCalendarStyle>,
+    weekday_header: Option<SceneCalendarStyle>,
+    surrounding: Option<SceneCalendarStyle>,
+    day_style: SceneCalendarStyle,
+    compact: bool,
+}
+
+impl Default for SceneCalendarPresentation {
+    fn default() -> Self {
+        fn header() -> Option<SceneCalendarStyle> {
+            Some(SceneCalendarStyle {
+                style: SceneTextStyle {
+                    bold: Some(true),
+                    ..SceneTextStyle::default()
+                },
+                ..SceneCalendarStyle::default()
+            })
+        }
+        Self {
+            month_header: header(),
+            weekday_header: header(),
+            surrounding: None,
+            day_style: SceneCalendarStyle::default(),
+            compact: false,
+        }
+    }
+}
+
+impl SceneCalendarPresentation {
+    fn build(self) -> Result<crate::CalendarPresentation, DocumentError> {
+        Ok(crate::CalendarPresentation {
+            month_header: self
+                .month_header
+                .map(SceneCalendarStyle::build)
+                .transpose()?,
+            weekday_header: self
+                .weekday_header
+                .map(SceneCalendarStyle::build)
+                .transpose()?,
+            surrounding: self
+                .surrounding
+                .map(SceneCalendarStyle::build)
+                .transpose()?,
+            day_style: self.day_style.build()?,
+            compact: self.compact,
+        })
+    }
+}
+
 impl SceneTableSpan {
     fn build(self) -> Result<AttributedTextSpan, DocumentError> {
         Ok(AttributedTextSpan {
@@ -971,6 +1039,7 @@ enum SceneLayout {
         featured: Vec<CalendarDate>,
         #[serde(default)]
         events: Vec<SceneCalendarEvent>,
+        presentation: Option<Box<SceneCalendarPresentation>>,
     },
     Drawing {
         columns: u16,
@@ -1427,14 +1496,18 @@ impl SceneLayout {
                 date,
                 featured,
                 events,
+                presentation,
             } => {
                 let events = events
                     .into_iter()
                     .map(SceneCalendarEvent::build)
                     .collect::<Result<Vec<_>, _>>()?;
-                let calendar = Calendar::new(date, featured)
+                let mut calendar = Calendar::new(date, featured)
                     .and_then(|calendar| calendar.with_event_styles(events))
                     .ok_or(Error::InvalidView(ViewError::InvalidWidget(key)))?;
+                if let Some(presentation) = presentation {
+                    calendar = calendar.with_presentation(presentation.build()?);
+                }
                 Node::widget(key, Widget::Calendar(calendar))
             }
             Self::Drawing {

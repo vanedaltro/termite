@@ -31,6 +31,7 @@ pub struct Calendar {
     date: CalendarDate,
     featured: BTreeSet<CalendarDate>,
     events: BTreeMap<CalendarDate, CalendarEventStyle>,
+    presentation: CalendarPresentation,
 }
 
 /// Presentation overrides for a date in a calendar.
@@ -38,6 +39,68 @@ pub struct Calendar {
 pub struct CalendarEventStyle {
     pub style: TextStyle,
     pub attributes: TextAttributeOverrides,
+}
+
+impl CalendarEventStyle {
+    fn overlay(self, next: Self) -> Self {
+        let base = self.attributes;
+        let extra = next.attributes;
+        Self {
+            style: TextStyle {
+                foreground: next.style.foreground.or(self.style.foreground),
+                background: next.style.background.or(self.style.background),
+                bold: next.style.bold.or(self.style.bold),
+            },
+            attributes: TextAttributeOverrides {
+                dim: extra.dim.or(base.dim),
+                italic: extra.italic.or(base.italic),
+                overline: extra.overline.or(base.overline),
+                underline: extra.underline.or(base.underline),
+                underline_color: extra.underline_color.or(base.underline_color),
+                blink: extra.blink.or(base.blink),
+                reverse: extra.reverse.or(base.reverse),
+                hidden: extra.hidden.or(base.hidden),
+                strike: extra.strike.or(base.strike),
+            },
+        }
+    }
+
+    fn span(self, text: impl Into<String>) -> AttributedTextSpan {
+        AttributedTextSpan {
+            span: TextSpan::plain(text).styled(self.style),
+            attributes: self.attributes,
+        }
+    }
+}
+
+/// Optional headings, adjacent-month dates, and styles for a month view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CalendarPresentation {
+    pub month_header: Option<CalendarEventStyle>,
+    pub weekday_header: Option<CalendarEventStyle>,
+    pub surrounding: Option<CalendarEventStyle>,
+    pub day_style: CalendarEventStyle,
+    /// Size the month grid to the weeks intersecting the displayed month.
+    pub compact: bool,
+}
+
+impl Default for CalendarPresentation {
+    fn default() -> Self {
+        let header = Some(CalendarEventStyle {
+            style: TextStyle {
+                bold: Some(true),
+                ..TextStyle::default()
+            },
+            ..CalendarEventStyle::default()
+        });
+        Self {
+            month_header: header,
+            weekday_header: header,
+            surrounding: None,
+            day_style: CalendarEventStyle::default(),
+            compact: false,
+        }
+    }
 }
 
 impl Calendar {
@@ -50,11 +113,35 @@ impl Calendar {
             date,
             featured,
             events: BTreeMap::new(),
+            presentation: CalendarPresentation::default(),
         })
     }
 
     pub fn date(&self) -> CalendarDate {
         self.date
+    }
+
+    pub fn with_presentation(mut self, presentation: CalendarPresentation) -> Self {
+        self.presentation = presentation;
+        self
+    }
+
+    fn header_rows(&self) -> u16 {
+        u16::from(self.presentation.month_header.is_some())
+            + u16::from(self.presentation.weekday_header.is_some())
+    }
+
+    fn month_weeks(&self) -> u16 {
+        u16::from(first_weekday(self.date) + days(self.date.year, self.date.month)).div_ceil(7)
+    }
+
+    pub(crate) fn rows(&self) -> u16 {
+        let weeks = if self.presentation.compact {
+            self.month_weeks()
+        } else {
+            CALENDAR_ROWS - 2
+        };
+        self.header_rows() + weeks
     }
 
     /// Replace event styles. Later entries for the same date take precedence.
@@ -87,28 +174,42 @@ impl Calendar {
     }
 
     pub(crate) fn click(&mut self, x: u16, y: u16) -> Option<CalendarDate> {
-        let week = y.checked_sub(2)?;
-        if x >= 21 || week >= 6 {
+        let week = y.checked_sub(self.header_rows())?;
+        if x >= CALENDAR_COLUMNS || y >= self.rows() {
             return None;
         }
-        let slot = week * 7 + x / 3;
-        let day = slot.checked_sub(u16::from(first_weekday(self.date)))? + 1;
-        if day > u16::from(days(self.date.year, self.date.month)) {
-            return None;
-        }
-        self.date.day = day as u8;
+        self.date = self.date_for_slot(week * 7 + x / 3)?;
         Some(self.date)
     }
 
-    fn shift_month(&mut self, offset: i32) {
-        let month = i32::from(self.date.year - 1) * 12 + i32::from(self.date.month - 1);
-        let shifted = month + offset;
-        if !(0..9999 * 12).contains(&shifted) {
-            return;
+    fn date_for_slot(&self, slot: u16) -> Option<CalendarDate> {
+        let day = slot as i16 - i16::from(first_weekday(self.date)) + 1;
+        let last = i16::from(days(self.date.year, self.date.month));
+        if (1..=last).contains(&day) {
+            return Some(CalendarDate {
+                day: day as u8,
+                ..self.date
+            });
         }
-        self.date.year = (shifted / 12 + 1) as u16;
-        self.date.month = (shifted % 12 + 1) as u8;
-        self.date.day = self.date.day.min(days(self.date.year, self.date.month));
+        self.presentation.surrounding?;
+        if slot / 7 >= self.month_weeks() {
+            return None;
+        }
+        let mut adjacent = self.date;
+        let offset = if day < 1 { -1 } else { 1 };
+        if !shift_month(&mut adjacent, offset) {
+            return None;
+        }
+        adjacent.day = if day < 1 {
+            (i16::from(days(adjacent.year, adjacent.month)) + day) as u8
+        } else {
+            (day - last) as u8
+        };
+        Some(adjacent)
+    }
+
+    fn shift_month(&mut self, offset: i32) {
+        shift_month(&mut self.date, offset);
     }
 
     fn shift_days(&mut self, delta: i8) {
@@ -154,60 +255,68 @@ impl Calendar {
             "November",
             "December",
         ];
-        let style = TextStyle {
-            bold: Some(true),
-            ..TextStyle::default()
-        };
-        let mut spans = vec![
-            TextSpan::plain(format!(
+        let mut spans = Vec::new();
+        if let Some(header) = self.presentation.month_header {
+            spans.push(header.span(format!(
                 "{} {}",
                 MONTHS[usize::from(self.date.month) - 1],
                 self.date.year
-            ))
-            .styled(style)
-            .into(),
-            TextSpan::plain("\nSu Mo Tu We Th Fr Sa")
-                .styled(style)
-                .into(),
-        ];
-        let start = i16::from(first_weekday(self.date));
-        let last = i16::from(days(self.date.year, self.date.month));
-        for slot in 0..42 {
-            if slot % 7 == 0 {
+            )));
+        }
+        if let Some(header) = self.presentation.weekday_header {
+            if !spans.is_empty() {
                 spans.push(TextSpan::plain("\n").into());
             }
-            let day = slot - start + 1;
-            if !(1..=last).contains(&day) {
-                spans.push(TextSpan::plain("   ").into());
-                continue;
+            spans.push(header.span("Su Mo Tu We Th Fr Sa"));
+        }
+        let gutter = CalendarEventStyle {
+            style: TextStyle {
+                background: self.presentation.day_style.style.background,
+                ..TextStyle::default()
+            },
+            ..CalendarEventStyle::default()
+        };
+        for slot in 0..(self.rows() - self.header_rows()) * 7 {
+            if slot % 7 == 0 && !spans.is_empty() {
+                spans.push(TextSpan::plain("\n").into());
             }
-            let date = CalendarDate {
-                day: day as u8,
-                ..self.date
+            let Some(date) = self.date_for_slot(slot) else {
+                spans.push(gutter.span("   "));
+                continue;
             };
             let selected = date == self.date;
-            let featured = self.featured.contains(&date);
+            let highlighted = selected || self.featured.contains(&date);
+            let mut style = self.presentation.day_style;
+            if date.month != self.date.month {
+                style = style.overlay(self.presentation.surrounding.unwrap_or_default());
+            }
             let event = self.events.get(&date).copied().unwrap_or_default();
-            let style = TextStyle {
-                foreground: event
-                    .style
-                    .foreground
-                    .or((featured || selected).then_some(Color::Cyan)),
-                background: (focused && selected)
-                    .then_some(Color::Indexed(4))
-                    .or(event.style.background),
-                bold: event.style.bold.or((featured || selected).then_some(true)),
-            };
-            spans.push(AttributedTextSpan {
-                span: TextSpan::plain(format!("{day:>2}")).styled(style),
-                attributes: event.attributes,
-            });
-            spans.push(TextSpan::plain(" ").into());
+            if highlighted {
+                style.style.foreground = Some(Color::Cyan);
+                style.style.bold = Some(true);
+            }
+            style = style.overlay(event);
+            if focused && selected {
+                style.style.background = Some(Color::Indexed(4));
+            }
+            spans.push(style.span(format!("{:>2}", date.day)));
+            spans.push(gutter.span(" "));
         }
         AttributedRichText::new(spans)
             .with_flow(TextAlign::Start, TextOverflow::Clip)
-            .with_viewport(0, 0, Some(CALENDAR_ROWS))
+            .with_viewport(0, 0, Some(self.rows()))
     }
+}
+
+fn shift_month(date: &mut CalendarDate, offset: i32) -> bool {
+    let month = i32::from(date.year - 1) * 12 + i32::from(date.month - 1) + offset;
+    if !(0..9999 * 12).contains(&month) {
+        return false;
+    }
+    date.year = (month / 12 + 1) as u16;
+    date.month = (month % 12 + 1) as u8;
+    date.day = date.day.min(days(date.year, date.month));
+    true
 }
 
 fn days(year: u16, month: u8) -> u8 {

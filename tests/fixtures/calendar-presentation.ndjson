@@ -1,0 +1,35 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":10}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":10}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"calendar","key":21,"date":{"year":2024,"month":2,"day":29},"presentation":{"month_header":null,"weekday_header":{"style":{"foreground":262},"attributes":{"underline":"single"}},"day_style":{"style":{"foreground":261,"background":258},"attributes":{"italic":true}},"surrounding":{"style":{"foreground":264},"attributes":{"dim":true}},"compact":true},"events":[{"date":{"year":2024,"month":1,"day":28},"style":{"foreground":265},"attributes":{"italic":false}}]},{"kind":"label","key":2,"text":"After calendar"}]}},"expect":{}}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"symbol":"S","foreground":262,"attributes":{"underline":"single"}}}
+{"request":{"op":"inspect_cell","column":1,"row":1,"attributes":true},"expect":{"symbol":"8","foreground":265,"background":258,"attributes":{"italic":false,"dim":true}}}
+{"request":{"op":"inspect_cell","column":13,"row":1,"attributes":true},"expect":{"symbol":"1","foreground":261,"background":258,"attributes":{"italic":true,"dim":false}}}
+{"request":{"op":"inspect_cell","column":16,"row":5,"attributes":true},"expect":{"symbol":"1","foreground":264,"background":258,"attributes":{"italic":true,"dim":true}}}
+{"request":{"op":"inspect_cell","column":0,"row":6,"attributes":true},"expect":{"symbol":"A"}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":21}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":16,"row":5,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":21}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"date_selected","date":{"year":2024,"month":3,"day":1},"activated":false}}}
+{"request":{"op":"inspect_cell","column":16,"row":1,"attributes":true},"expect":{"symbol":"1","background":260}}
+{"request":{"op":"inspect_cell","column":0,"row":7,"attributes":true},"expect":{"symbol":"A"}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"calendar","key":21,"date":{"year":2024,"month":2,"day":1},"presentation":{"month_header":{"style":{"foreground":265}},"weekday_header":null},"events":[]},{"kind":"label","key":2,"text":"After calendar"}]}},"expect":{}}
+{"request":{"op":"widget_state","key":21},"expect":{"date":{"year":2024,"month":3,"day":1}}}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"symbol":"M","foreground":265}}
+{"request":{"op":"inspect_cell","column":1,"row":1,"attributes":true},"expect":{"symbol":" "}}
+{"request":{"op":"inspect_cell","column":0,"row":7,"attributes":true},"expect":{"symbol":"A"}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":21}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"calendar","key":22,"date":{"year":1,"month":1,"day":1},"presentation":{"month_header":null,"weekday_header":null,"surrounding":{},"compact":true},"events":[]},{"kind":"label","key":2,"text":"After calendar"}]}},"expect":{}}
+{"request":{"op":"inspect_cell","column":1,"row":0,"attributes":true},"expect":{"symbol":" "}}
+{"request":{"op":"inspect_cell","column":4,"row":0,"attributes":true},"expect":{"symbol":"1"}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"calendar","key":23,"date":{"year":9999,"month":12,"day":31},"presentation":{"month_header":null,"weekday_header":null,"surrounding":{},"compact":true},"events":[]},{"kind":"label","key":2,"text":"After calendar"}]}},"expect":{}}
+{"request":{"op":"inspect_cell","column":16,"row":4,"attributes":true},"expect":{"symbol":"1"}}
+{"request":{"op":"inspect_cell","column":19,"row":4,"attributes":true},"expect":{"symbol":" "}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"calendar","key":24,"date":{"year":2026,"month":2,"day":1},"presentation":{"surrounding":{},"compact":true}},{"kind":"label","key":2,"text":"After calendar"}]}},"expect":{}}
+{"request":{"op":"inspect_cell","column":0,"row":0},"expect":{"symbol":"F","bold":true}}
+{"request":{"op":"inspect_cell","column":0,"row":1},"expect":{"symbol":"S","bold":true}}
+{"request":{"op":"inspect_cell","column":19,"row":5},"expect":{"symbol":"8"}}
+{"request":{"op":"inspect_cell","column":0,"row":6},"expect":{"symbol":"A"}}

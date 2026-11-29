@@ -52,7 +52,7 @@ use std::{
 };
 
 pub use authoring::{Diagnostic, DiagnosticLevel};
-pub use calendar::{Calendar, CalendarDate, CalendarEventStyle};
+pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use choice::{Choice, ChoiceItem, ChoiceKind};
 pub use chrome::Chrome;

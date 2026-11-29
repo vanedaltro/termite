@@ -110,6 +110,14 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - AND the focused selection keeps its background and the event's remaining style
 - AND an invalid date leaves the current calendar and styles intact
 
+#### Scenario: Calendar headers and adjacent dates have independent styles
+- GIVEN a calendar with custom day and header styles, visible adjacent-month dates, and compact sizing
+- WHEN a caller suppresses a header or changes the displayed month
+- THEN the visible headings use their own styles and the grid occupies the weeks intersecting the displayed month
+- AND adjacent dates inherit the day style with their surrounding-date and event overrides
+- AND clicking a visible adjacent date selects it and lays out the newly displayed month
+- AND omitting presentation options preserves the two default headings and six-week grid with blank adjacent dates
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

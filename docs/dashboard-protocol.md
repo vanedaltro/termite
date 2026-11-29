@@ -759,6 +759,19 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   selection background and uses the event's other style values. Resubmitting
   a calendar at the same key replaces its events while retaining the current
   date. In Rust, use `Calendar::with_event_styles` and `CalendarEventStyle`.
+  ABI 1.60 advertises `TERMITE_CAP_CALENDAR_PRESENTATION`. The optional
+  `presentation` object retains both bold headers, six weeks of space,
+  and blank adjacent dates by default. Set `month_header` or
+  `weekday_header` to null to hide it, or supply an object with optional
+  `style` and `attributes` to style it. A `surrounding` style object shows
+  dates in the adjacent months that share a week with the displayed month.
+  Clicking one selects that date and switches months. `compact: true`
+  sizes the grid to the weeks that intersect the month. `day_style` sets
+  common date styles, and surrounding-date and event styles override
+  those values. Featured and selected dates keep their highlight unless
+  an event overrides it. A focused selection uses the selection background.
+  Rust exposes the same options through `Calendar::with_presentation`
+  and `CalendarPresentation`.
 - `drawing` takes `columns`, `rows`, and ordered `commands`, each with a
   `geometry` object, optional single-width `marker`, and optional `style`
   overrides. Geometry has a `shape` of `point`, `points`, `line`, `rectangle`,

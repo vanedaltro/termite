@@ -5,8 +5,7 @@ use std::num::NonZeroU16;
 use serde::Serialize;
 
 use crate::{
-    Calendar, CalendarDate, Chart, MarkdownView, Table, TablePosition,
-    calendar::{CALENDAR_COLUMNS, CALENDAR_ROWS},
+    Calendar, CalendarDate, Chart, MarkdownView, Table, TablePosition, calendar::CALENDAR_COLUMNS,
 };
 
 pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
@@ -233,7 +232,7 @@ impl Widget {
             Self::Choice(widget) => widget.rows(),
             Self::Tree(tree) => tree.rows,
             Self::Table(table) => table.height(),
-            Self::Calendar(_) => CALENDAR_ROWS,
+            Self::Calendar(calendar) => calendar.rows(),
             Self::Chart(chart) => chart.rows,
             Self::Markdown(view) => view.rows(),
             Self::Log { rows, .. } => *rows,
