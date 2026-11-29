@@ -115,7 +115,14 @@ impl OpacityBackdrop {
 struct PaintBackdrop {
     cells: Arc<Vec<Cell>>,
     attributes: Arc<BTreeMap<usize, TextAttributes>>,
-    painted: Vec<bool>,
+    coverage: Vec<BackdropCoverage>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BackdropCoverage {
+    Untouched,
+    Revealed,
+    Painted,
 }
 
 fn clear_attributes(attributes: &mut Arc<BTreeMap<usize, TextAttributes>>, range: Range<usize>) {
@@ -212,9 +219,9 @@ impl Frame {
                 let width = usize::from(backdrop.cells[index].width);
                 if width != 0
                     && index + width <= end
-                    && backdrop.painted[index..index + width]
+                    && backdrop.coverage[index..index + width]
                         .iter()
-                        .all(|painted| !painted)
+                        .all(|&cell| cell != BackdropCoverage::Painted)
                 {
                     cells[index..index + width]
                         .clone_from_slice(&backdrop.cells[index..index + width]);
@@ -484,15 +491,23 @@ impl Frame {
     /// Compose a modal's cells over a background while retaining only active hit regions.
     pub(crate) fn cover(&mut self, backdrop: Frame, bounds: Rect) {
         let clip = bounds.intersection(Rect::new(0, 0, self.size.columns, self.size.rows));
+        let coverage = self.paint_backdrop.take().map(|backdrop| backdrop.coverage);
+        let is_revealed = |range: Range<usize>| {
+            coverage.as_ref().is_some_and(|coverage| {
+                coverage[range]
+                    .iter()
+                    .all(|&cell| cell == BackdropCoverage::Revealed)
+            })
+        };
         let mut composed = backdrop;
         for row in clip.y..clip.bottom() {
-            let start = composed.index(clip.x as u16, row as u16);
-            let end = start + usize::from(clip.width);
+            let mut start = composed.index(clip.x as u16, row as u16);
+            let mut end = start + usize::from(clip.width);
             if start == end {
                 continue;
             }
             let underlying = Arc::make_mut(&mut composed.cells);
-            // Clear any glyph straddling the boundary before copying the modal's row.
+            // Keep a straddling glyph whole if the modal revealed every cell it covers.
             let mut left = start;
             while underlying[left].width == 0 {
                 left -= 1;
@@ -501,7 +516,21 @@ impl Frame {
             while underlying[last].width == 0 {
                 last -= 1;
             }
-            let right = last + usize::from(underlying[last].width);
+            let mut right = last + usize::from(underlying[last].width);
+            if left < start {
+                let first_end = left + usize::from(underlying[left].width);
+                if is_revealed(start..first_end.min(end)) {
+                    start = first_end.min(end);
+                    left = start;
+                }
+            }
+            if start == end {
+                continue;
+            }
+            if right > end && is_revealed(last.max(start)..end) {
+                end = last.max(start);
+                right = end;
+            }
             underlying[left..start].fill(Cell::default());
             underlying[end..right].fill(Cell::default());
             underlying[start..end].clone_from_slice(&self.cells[start..end]);
@@ -621,7 +650,7 @@ impl Frame {
         }
         self.paint_effects.mark(replaced.clone());
         if let Some(backdrop) = &mut self.paint_backdrop {
-            backdrop.painted[replaced.clone()].fill(true);
+            backdrop.coverage[replaced.clone()].fill(BackdropCoverage::Painted);
         }
         if !self.text_targets.is_empty() {
             let targets = Arc::make_mut(&mut self.text_targets);
@@ -635,7 +664,7 @@ impl Frame {
     fn background_at(&self, index: usize) -> Color {
         self.paint_backdrop
             .as_ref()
-            .filter(|backdrop| !backdrop.painted[index])
+            .filter(|backdrop| backdrop.coverage[index] != BackdropCoverage::Painted)
             .map_or(&self.cells[index], |backdrop| &backdrop.cells[index])
             .style
             .background
@@ -667,7 +696,7 @@ impl Frame {
     }
 
     fn reveal_unpainted_backdrop(&mut self, clip: Rect) {
-        let Some(backdrop) = &self.paint_backdrop else {
+        let Some(backdrop) = &mut self.paint_backdrop else {
             return;
         };
         let columns = usize::from(self.size.columns);
@@ -675,6 +704,11 @@ impl Frame {
         for row in clip.y..clip.bottom() {
             let first = row as usize * columns + clip.x as usize;
             let right = first + usize::from(clip.width);
+            for cell in &mut backdrop.coverage[first..right] {
+                if *cell == BackdropCoverage::Untouched {
+                    *cell = BackdropCoverage::Revealed;
+                }
+            }
             let mut index = first;
             while index < right {
                 let width = usize::from(backdrop.cells[index].width).max(1);
@@ -683,7 +717,7 @@ impl Frame {
                     break;
                 }
                 if backdrop.cells[index].width != 0
-                    && !backdrop.painted[index..end].iter().any(|&painted| painted)
+                    && !backdrop.coverage[index..end].contains(&BackdropCoverage::Painted)
                 {
                     cells[index..end].clone_from_slice(&backdrop.cells[index..end]);
                     copy_attributes(&mut self.attributes, &backdrop.attributes, index..end);
@@ -762,7 +796,7 @@ impl Frame {
                     clear_attributes(&mut self.attributes, index..index + 1);
                     self.paint_effects.mark(index..index + 1);
                     if let Some(backdrop) = &mut self.paint_backdrop {
-                        backdrop.painted[index] = true;
+                        backdrop.coverage[index] = BackdropCoverage::Painted;
                     }
                 }
             }
@@ -794,7 +828,7 @@ impl Frame {
                 let cell = self
                     .paint_backdrop
                     .as_ref()
-                    .filter(|backdrop| !backdrop.painted[index])
+                    .filter(|backdrop| backdrop.coverage[index] != BackdropCoverage::Painted)
                     .map_or(&self.cells[index], |backdrop| &backdrop.cells[index]);
                 let mut chars = cell.symbol.chars();
                 let symbol = chars.next()?;
@@ -975,10 +1009,10 @@ impl Frame {
                 }
                 let mut under = cells[index].style;
                 if let Some(backdrop) = backdrop {
-                    if !backdrop.painted[index] {
+                    if backdrop.coverage[index] != BackdropCoverage::Painted {
                         under.background = backdrop.cells[index].style.background;
                     }
-                    backdrop.painted[index..end].fill(true);
+                    backdrop.coverage[index..end].fill(BackdropCoverage::Painted);
                 }
                 let style = transform(under);
                 self.paint_effects.mark(index..end);
@@ -1059,7 +1093,7 @@ pub(crate) fn draw_at(
     frame.paint_backdrop = backdrop.map(|backdrop| PaintBackdrop {
         cells: Arc::clone(&backdrop.cells),
         attributes: Arc::clone(&backdrop.attributes),
-        painted: vec![false; count],
+        coverage: vec![BackdropCoverage::Untouched; count],
     });
     if let Some(root) = root {
         let area = Rect::new(0, 0, size.columns, size.rows);
@@ -1067,7 +1101,6 @@ pub(crate) fn draw_at(
             painter.paint(root, bounds, area);
         });
     }
-    frame.paint_backdrop = None;
     frame.paint_effects = PaintEffects::default();
     Ok(frame)
 }

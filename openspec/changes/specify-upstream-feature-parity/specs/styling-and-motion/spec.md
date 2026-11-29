@@ -280,6 +280,7 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - THEN each widget's opacity blends its painted subtree as a group with its backdrop
 - AND text opacity changes only its widget's content foreground
 - AND zero widget opacity reveals the backdrop while preserving layout
+- AND a zero-opacity modal preserves complete backdrop glyphs and their attributes across its clip boundary while keeping suspended text targets inactive
 - AND zero text opacity hides complete graphemes and their text targets while keeping their background
 
 #### Scenario: Action links repaint independently on hover
