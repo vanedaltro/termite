@@ -108,13 +108,14 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_VALIDATION_EVENTS, CAP_PATTERN_VALIDATORS, CAP_HOST_VALIDATORS,
         CAP_LOG_OPERATIONS, CAP_LOG_WRAP, CAP_LOG_LINE_LIMIT, CAP_LOG_TEXT_FORMAT,
         CAP_LOG_REPR_HIGHLIGHT, CAP_LOG_HIGHLIGHT_RULES, CAP_LOG_RENDERABLE,
-        CAP_LOG_WRITE_SCROLL, CAP_LOG_WIDTH_OPTIONS, CAP_LOG_DEFERRED_WRITES, _load,
+        CAP_LOG_WRITE_SCROLL, CAP_LOG_WIDTH_OPTIONS, CAP_LOG_DEFERRED_WRITES,
+        CAP_LOG_ANIMATED_SCROLL, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 44
+    assert api.termite_abi_version() & 0xFFFF >= 45
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -156,6 +157,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_LOG_WRITE_SCROLL
     assert capabilities & CAP_LOG_WIDTH_OPTIONS
     assert capabilities & CAP_LOG_DEFERRED_WRITES
+    assert capabilities & CAP_LOG_ANIMATED_SCROLL
 
 
 def verify_terminal(stage, enhanced):
@@ -312,6 +314,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "log-write-scroll")
     verify_replay(stage, sys.argv[2], "log-width-options")
     verify_replay(stage, sys.argv[2], "log-deferred-writes")
+    verify_replay(stage, sys.argv[2], "log-animated-scroll")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

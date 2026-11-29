@@ -19,9 +19,9 @@ use crate::{
 };
 use crate::{
     Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogHighlight,
-    LogHighlightRule, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion, MotionProperty,
-    MotionTiming, MotionValue, RichText, TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget,
-    Validation, ViewError, Widget,
+    LogHighlightRule, LogScroll, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion,
+    MotionProperty, MotionTiming, MotionValue, RichText, TextAlign, TextOverflow, TextSpan,
+    TextStyle, TextTarget, Validation, ViewError, Widget,
 };
 
 /// A malformed dashboard document or a failed runtime operation.
@@ -359,6 +359,8 @@ enum Request {
         key: Key,
         spans: Vec<SceneTextSpan>,
         scroll_end: Option<bool>,
+        #[serde(default)]
+        animate: bool,
     },
     AppendWrappedLog {
         key: Key,
@@ -367,6 +369,8 @@ enum Request {
         expand: Option<bool>,
         shrink: Option<bool>,
         scroll_end: Option<bool>,
+        #[serde(default)]
+        animate: bool,
     },
     AppendLogNode {
         key: Key,
@@ -376,6 +380,8 @@ enum Request {
         shrink: Option<bool>,
         rows: NonZeroU16,
         scroll_end: Option<bool>,
+        #[serde(default)]
+        animate: bool,
     },
     WriteLog {
         key: Key,
@@ -386,16 +392,22 @@ enum Request {
         expand: Option<bool>,
         shrink: Option<bool>,
         scroll_end: Option<bool>,
+        #[serde(default)]
+        animate: bool,
     },
     AppendLogLines {
         key: Key,
         lines: Vec<String>,
         scroll_end: Option<bool>,
+        #[serde(default)]
+        animate: bool,
     },
     AppendLogValue {
         key: Key,
         value: Value,
         scroll_end: Option<bool>,
+        #[serde(default)]
+        animate: bool,
     },
     ClearLog {
         key: Key,
@@ -1959,36 +1971,36 @@ impl Request {
                 };
                 json!({"accepted":session.finish_directory(key, ticket, result)?})
             }
-            Self::AppendLog { key, spans, scroll_end } => {
+            Self::AppendLog { key, spans, scroll_end, animate } => {
                 let spans = spans
                     .into_iter()
                     .map(SceneTextSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
-                session.append_log_entries(key, [spans], scroll_end)?;
+                session.append_log_entries(key, [spans], LogScroll { scroll_end, animate })?;
                 Value::Null
             }
-            Self::AppendWrappedLog { key, spans, width, expand, shrink, scroll_end } => {
+            Self::AppendWrappedLog { key, spans, width, expand, shrink, scroll_end, animate } => {
                 let spans = spans
                     .into_iter()
                     .map(SceneTextSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
-                session.append_wrapped_log_with_options(key, spans, LogWidth { width, expand, shrink }, scroll_end)?;
+                session.append_wrapped_log_with_options(key, spans, LogWidth { width, expand, shrink }, LogScroll { scroll_end, animate })?;
                 Value::Null
             }
-            Self::AppendLogNode { key, node, width, expand, shrink, rows, scroll_end } => {
-                session.append_log_node_with_options(key, node.build()?, LogWidth { width, expand, shrink }, rows, scroll_end)?;
+            Self::AppendLogNode { key, node, width, expand, shrink, rows, scroll_end, animate } => {
+                session.append_log_node_with_options(key, node.build()?, LogWidth { width, expand, shrink }, rows, LogScroll { scroll_end, animate })?;
                 Value::Null
             }
-            Self::WriteLog { key, text, wrap, width, expand, shrink, scroll_end } => {
-                session.write_log_with_options(key, &text, wrap, LogWidth { width, expand, shrink }, scroll_end)?;
+            Self::WriteLog { key, text, wrap, width, expand, shrink, scroll_end, animate } => {
+                session.write_log_with_options(key, &text, wrap, LogWidth { width, expand, shrink }, LogScroll { scroll_end, animate })?;
                 Value::Null
             }
-            Self::AppendLogLines { key, lines, scroll_end } => {
-                session.append_log_entries(key, lines.into_iter().map(|line| vec![TextSpan::plain(line)]), scroll_end)?;
+            Self::AppendLogLines { key, lines, scroll_end, animate } => {
+                session.append_log_entries(key, lines.into_iter().map(|line| vec![TextSpan::plain(line)]), LogScroll { scroll_end, animate })?;
                 Value::Null
             }
-            Self::AppendLogValue { key, value, scroll_end } => {
-                session.append_log_entries(key, [crate::display_value(&value).spans], scroll_end)?;
+            Self::AppendLogValue { key, value, scroll_end, animate } => {
+                session.append_log_entries(key, [crate::display_value(&value).spans], LogScroll { scroll_end, animate })?;
                 Value::Null
             }
             Self::ClearLog { key } => {
@@ -2006,6 +2018,9 @@ impl Request {
             }
             Self::PollWidget => json!(session.poll_widget()?),
             Self::WidgetState { key } => {
+                if session.has_log_motion {
+                    session.advance_log_motion();
+                }
                 let table_bounds = if matches!(session.widget(key), Some(Widget::Table(_))) {
                     session.inspect_frame()?.widget_geometry(key).map(|geometry| geometry.bounds)
                 } else {

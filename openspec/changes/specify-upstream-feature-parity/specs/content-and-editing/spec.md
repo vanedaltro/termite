@@ -112,3 +112,10 @@ structured values, and clearing retained history.
 - THEN the writes are committed in arrival order when a width becomes available
 - AND clearing or unmounting discards pending entries
 - AND a deferred size error reports a widget outcome and later writes still commit
+
+#### Scenario: Animate a write to the tail
+- GIVEN a write requests animated tail scrolling
+- WHEN the session clock advances
+- THEN the vertical viewport moves from the retained position to the new tail
+- AND manual scrolling cancels the animation and horizontal position is preserved
+- AND reduced motion resolves the animation immediately

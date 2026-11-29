@@ -1,6 +1,6 @@
 //! Bounded log history and structured value rendering.
 
-use std::{collections::VecDeque, num::NonZeroU16, ops::Range};
+use std::{collections::VecDeque, num::NonZeroU16, ops::Range, time::Duration};
 
 use serde_json::Value;
 
@@ -49,6 +49,30 @@ pub(crate) enum LogWrite {
     Node(Node, LogWidth, Option<NonZeroU16>, NonZeroU16),
 }
 
+/// Vertical scroll behavior for an individual log write.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LogScroll {
+    pub scroll_end: Option<bool>,
+    pub animate: bool,
+}
+
+impl From<Option<bool>> for LogScroll {
+    fn from(scroll_end: Option<bool>) -> Self {
+        Self {
+            scroll_end,
+            animate: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TailMotion {
+    from: usize,
+    started: Duration,
+}
+
+const TAIL_SCROLL_DURATION: Duration = Duration::from_millis(200);
+
 impl LogWrite {
     pub(crate) fn needs_viewport(&self) -> bool {
         match self {
@@ -93,7 +117,7 @@ impl Entry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogView {
     entries: VecDeque<Entry>,
-    pub(crate) pending: VecDeque<(LogWrite, Option<bool>)>,
+    pub(crate) pending: VecDeque<(LogWrite, LogScroll)>,
     limit: usize,
     max_lines: Option<usize>,
     min_width: Option<NonZeroU16>,
@@ -103,6 +127,7 @@ pub struct LogView {
     follow_tail: bool,
     pinned_to_tail: bool,
     hold_tail: bool,
+    tail_motion: Option<TailMotion>,
     markup: bool,
     highlight: Option<LogHighlight>,
     highlight_rules: Vec<LogHighlightRule>,
@@ -122,6 +147,7 @@ impl LogView {
             follow_tail,
             pinned_to_tail: follow_tail,
             hold_tail: false,
+            tail_motion: None,
             markup: false,
             highlight: None,
             highlight_rules: Vec::new(),
@@ -205,7 +231,11 @@ impl LogView {
         self.scroll_y = old.scroll_y.saturating_sub(removed_rows);
         self.scroll_x = old.scroll_x;
         self.pinned_to_tail = self.follow_tail && (old.pinned_to_tail || !old.follow_tail);
-        self.hold_tail = self.pinned_to_tail && old.hold_tail;
+        self.hold_tail = self.pinned_to_tail && (old.hold_tail || old.tail_motion.is_some());
+        self.tail_motion = old.tail_motion.map(|mut motion| {
+            motion.from = motion.from.saturating_sub(removed_rows);
+            motion
+        });
         self.trim_history();
     }
 
@@ -220,20 +250,73 @@ impl LogView {
         scroll_end: Option<bool>,
         viewport_rows: u16,
     ) {
+        self.append_entries_at(
+            entries,
+            scroll_end.into(),
+            viewport_rows,
+            Duration::ZERO,
+            false,
+        );
+    }
+
+    pub(crate) fn append_entries_at(
+        &mut self,
+        entries: impl IntoIterator<Item = Vec<TextSpan>>,
+        scroll: LogScroll,
+        viewport_rows: u16,
+        now: Duration,
+        reduced: bool,
+    ) {
         let mut entries = entries.into_iter().peekable();
         if !self.retains_writes() || entries.peek().is_none() {
             return;
         }
-        if scroll_end == Some(false) {
+        self.advance_motion(now, viewport_rows, reduced);
+        let tail_request = scroll.scroll_end.unwrap_or(self.pinned_to_tail);
+        let animate = scroll.animate && tail_request && !reduced;
+        if animate || scroll.scroll_end == Some(false) {
             self.scroll_y = self.offset(viewport_rows).1;
         }
-        self.hold_tail = self.pinned_to_tail && scroll_end == Some(false);
+        self.tail_motion = None;
+        self.hold_tail = self.pinned_to_tail && (animate || scroll.scroll_end == Some(false));
         for spans in entries {
             self.push_entry(spans);
         }
-        if scroll_end == Some(true) {
-            self.scroll_y = self.rows.saturating_sub(usize::from(viewport_rows));
+        let tail = self.rows.saturating_sub(usize::from(viewport_rows));
+        if animate && self.scroll_y < tail {
+            self.tail_motion = Some(TailMotion {
+                from: self.scroll_y,
+                started: now,
+            });
+        } else if tail_request {
+            self.hold_tail = false;
+            if scroll.scroll_end == Some(true) {
+                self.scroll_y = tail;
+            }
         }
+    }
+
+    pub(crate) fn advance_motion(&mut self, now: Duration, rows: u16, reduced: bool) -> bool {
+        let Some(motion) = self.tail_motion else {
+            return false;
+        };
+        let previous = self.offset(rows).1;
+        let tail = self.rows.saturating_sub(usize::from(rows));
+        let elapsed = now.saturating_sub(motion.started);
+        if elapsed >= TAIL_SCROLL_DURATION || reduced {
+            self.scroll_y = tail;
+            self.tail_motion = None;
+            self.hold_tail = false;
+        } else {
+            let from = motion.from.min(tail);
+            let step = (tail - from) as u128 * elapsed.as_nanos() / TAIL_SCROLL_DURATION.as_nanos();
+            self.scroll_y = from + step as usize;
+        }
+        previous != self.offset(rows).1
+    }
+
+    pub(crate) fn is_animating(&self) -> bool {
+        self.tail_motion.is_some()
     }
 
     fn push_entry(&mut self, spans: Vec<TextSpan>) {
@@ -277,6 +360,9 @@ impl LogView {
         }
         self.rows = limit;
         self.scroll_y = self.scroll_y.saturating_sub(overflow);
+        if let Some(motion) = &mut self.tail_motion {
+            motion.from = motion.from.saturating_sub(overflow);
+        }
     }
 
     pub(crate) fn intrinsic_columns(&self) -> u16 {
@@ -315,6 +401,7 @@ impl LogView {
         self.scroll_y = 0;
         self.pinned_to_tail = self.follow_tail;
         self.hold_tail = false;
+        self.tail_motion = None;
     }
 
     pub fn len(&self) -> usize {
@@ -332,6 +419,7 @@ impl LogView {
         self.scroll_y = row.min(tail);
         self.pinned_to_tail = self.follow_tail && self.scroll_y == tail;
         self.hold_tail = false;
+        self.tail_motion = None;
     }
 
     pub fn offset(&self, viewport_rows: u16) -> (u16, usize) {

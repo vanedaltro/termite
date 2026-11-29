@@ -17,9 +17,9 @@ pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
 
 use crate::{
     Choice, EditEvent, Editor, Error, Frame, InteractionInput, Invalidation, Key, KeyPhase,
-    KeySymbol, LogView, LogWidth, Node, PointerButton, PointerKind, Rect, RichText, Session, Size,
-    TextSpan, TextStyle, TextTarget, Tree, TreeEntry, ViewError, editor::EditorLayout,
-    log_view::LogWrite, view::Kind,
+    KeySymbol, LogScroll, LogView, LogWidth, Node, PointerButton, PointerKind, Rect, RichText,
+    Session, Size, TextSpan, TextStyle, TextTarget, Tree, TreeEntry, ViewError,
+    editor::EditorLayout, log_view::LogWrite, view::Kind,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -683,8 +683,9 @@ impl Session {
         &mut self,
         key: Key,
         entries: impl IntoIterator<Item = Vec<TextSpan>>,
-        scroll_end: Option<bool>,
+        scroll_end: impl Into<LogScroll>,
     ) -> Result<(), Error> {
+        let scroll_end = scroll_end.into();
         let log = self.log_mut(key)?;
         if !log.retains_writes() {
             return Ok(());
@@ -704,15 +705,50 @@ impl Session {
         &mut self,
         key: Key,
         entries: impl IntoIterator<Item = Vec<TextSpan>>,
-        scroll_end: Option<bool>,
+        scroll_end: LogScroll,
     ) -> Result<(), Error> {
         self.ensure_open()?;
+        let now = self.scheduler.now();
+        let reduced = self.timeline.reduced_motion;
         let Some(Widget::Log { view, rows }) = self.widget_mut(key) else {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
         };
-        view.append_entries(entries, scroll_end, *rows);
+        view.append_entries_at(entries, scroll_end, *rows, now, reduced);
+        let animating = view.is_animating();
+        self.has_log_motion |= animating;
         self.invalidate_widget_width();
         Ok(())
+    }
+
+    pub(crate) fn advance_log_motion(&mut self) {
+        fn advance(
+            node: &mut Node,
+            now: std::time::Duration,
+            reduced: bool,
+            changed: &mut bool,
+            animating: &mut bool,
+        ) {
+            if let Kind::Widget(Widget::Log { view, rows }) = &mut node.kind {
+                *changed |= view.advance_motion(now, *rows, reduced);
+                *animating |= view.is_animating();
+            }
+            node.visit_children_mut(|child| advance(child, now, reduced, changed, animating));
+        }
+
+        let mut changed = false;
+        self.has_log_motion = false;
+        if let Some(root) = &mut self.root {
+            advance(
+                root,
+                self.scheduler.now(),
+                self.timeline.reduced_motion,
+                &mut changed,
+                &mut self.has_log_motion,
+            );
+        }
+        if changed {
+            self.invalidate(Invalidation::Paint);
+        }
     }
 
     /// Write plain or marked-up text using the mounted log's formatting options.
@@ -755,7 +791,7 @@ impl Session {
         source: &str,
         wrap: bool,
         width: LogWidth,
-        scroll_end: Option<bool>,
+        scroll_end: impl Into<LogScroll>,
     ) -> Result<(), Error> {
         let spans = self
             .log_mut(key)?
@@ -803,10 +839,14 @@ impl Session {
         key: Key,
         spans: Vec<TextSpan>,
         options: LogWidth,
-        scroll_end: Option<bool>,
+        scroll_end: impl Into<LogScroll>,
     ) -> Result<(), Error> {
         let minimum = self.log_mut(key)?.min_width();
-        self.submit_log_write(key, LogWrite::Wrapped(spans, options, minimum), scroll_end)
+        self.submit_log_write(
+            key,
+            LogWrite::Wrapped(spans, options, minimum),
+            scroll_end.into(),
+        )
     }
 
     /// Append a rendered frame as one log entry.
@@ -854,7 +894,7 @@ impl Session {
         node: Node,
         options: LogWidth,
         rows: NonZeroU16,
-        scroll_end: Option<bool>,
+        scroll_end: impl Into<LogScroll>,
     ) -> Result<(), Error> {
         let minimum = self.log_mut(key)?.min_width();
         if let Some(width) = options.width {
@@ -863,7 +903,7 @@ impl Session {
         self.submit_log_write(
             key,
             LogWrite::Node(node, options, minimum, rows),
-            scroll_end,
+            scroll_end.into(),
         )
     }
 
@@ -871,7 +911,7 @@ impl Session {
         &mut self,
         key: Key,
         write: LogWrite,
-        scroll_end: Option<bool>,
+        scroll_end: LogScroll,
     ) -> Result<(), Error> {
         let viewport = if write.needs_viewport() {
             frame_log_width(self.inspect_frame()?, key)
@@ -896,7 +936,7 @@ impl Session {
         key: Key,
         write: LogWrite,
         viewport: Option<NonZeroU16>,
-        scroll_end: Option<bool>,
+        scroll_end: LogScroll,
     ) -> Result<(), Error> {
         match write {
             LogWrite::Entries(entries) => self.commit_log_entries(key, entries, scroll_end),

@@ -113,6 +113,7 @@ typedef struct {
 #define TERMITE_CAP_LOG_WRITE_SCROLL UINT64_C(2199023255552)
 #define TERMITE_CAP_LOG_WIDTH_OPTIONS UINT64_C(4398046511104)
 #define TERMITE_CAP_LOG_DEFERRED_WRITES UINT64_C(8796093022208)
+#define TERMITE_CAP_LOG_ANIMATED_SCROLL UINT64_C(17592186044416)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);

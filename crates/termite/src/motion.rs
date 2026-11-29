@@ -202,7 +202,7 @@ pub(crate) struct Timeline {
     active: BTreeMap<TransitionId, Transition>,
     values: BTreeMap<TransitionId, MotionValue>,
     events: VecDeque<MotionEvent>,
-    reduced_motion: bool,
+    pub(crate) reduced_motion: bool,
 }
 
 impl Timeline {
@@ -309,6 +309,7 @@ impl Session {
     pub fn set_reduced_motion(&mut self, reduced: bool) -> Result<(), Error> {
         self.ensure_open()?;
         self.timeline.reduced_motion = reduced;
+        self.advance_log_motion();
         if self.timeline.settle(self.scheduler.now()) {
             self.invalidate(crate::Invalidation::Layout);
         }

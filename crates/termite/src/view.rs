@@ -527,7 +527,7 @@ impl Node {
         }
     }
 
-    fn visit_children_mut(&mut self, mut visit: impl FnMut(&mut Node)) {
+    pub(crate) fn visit_children_mut(&mut self, mut visit: impl FnMut(&mut Node)) {
         match &mut self.kind {
             Kind::Row(children) | Kind::Column(children) => children.iter_mut().for_each(visit),
             Kind::Grid(grid) => grid

@@ -354,6 +354,13 @@ resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
 
+ABI 1.45 advertises `TERMITE_CAP_LOG_ANIMATED_SCROLL`. Set
+`animate: true` on a log write that follows the tail or requests
+`scroll_end: true`. The viewport moves vertically to the tail over
+200 milliseconds on the session clock. Manual scrolling cancels
+the animation, and reduced motion uses an immediate jump. If a
+queued write requested animation, it starts when the write is applied.
+
 ABI 1.44 advertises `TERMITE_CAP_LOG_DEFERRED_WRITES`. If a mounted
 log has no usable content width, a width-dependent write waits for
 layout. Subsequent writes to that log wait in arrival order. Layout
