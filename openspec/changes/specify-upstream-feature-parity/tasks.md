@@ -4,6 +4,11 @@
 - [x] 1.2 Accept and implement the foundation change before exposing dependent features. [Foundation verification](../archive/2026-11-27-establish-termite-foundation/tasks.md)
 - [ ] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures.
 - [ ] 1.4 Reconcile the inventory against Textual 8.2.8's terminal UI documentation and built-in exports. Add any omitted observable behaviors and link each to an implementation task and release case.
+  - [x] Cross-check all 42 pinned public widget exports against the named evidence table. [Widget cases](catalog-evidence.md#widget-cases)
+  - [x] Measure automatic tooltip delay, inherited content, live updates and edge placement. [Tooltip probe](catalog-evidence.md#tooltip-hover-behavior)
+  - [ ] Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips), then implement and verify the lifecycle across installed APIs and displays.
+  - [ ] Audit KeyPanel namespace headings, alias grouping and binding tooltip text against Termite's active binding panels.
+  - [ ] Bring ordinary Button pointer activation into parity with its keyboard action. [Button evidence](catalog-evidence.md#widget-cases)
   - [x] Compare the 65 documented style properties and all 103 pinned declaration handlers against the Termite parser. Record supported names separately from verified behavior. [Declaration reconciliation](catalog-evidence.md#stylesheet-declaration-reconciliation)
   - [x] Observe pinned stylesheet transition sampling, delay, reversal, reduced motion and discrete declarations. [Mounted transition probes](catalog-evidence.md#stylesheet-triggered-transitions)
   - [ ] Review the [stylesheet transition design](design.md#proposed-stylesheet-transitions), then implement and verify cascade-triggered motion across installed APIs and display profiles.

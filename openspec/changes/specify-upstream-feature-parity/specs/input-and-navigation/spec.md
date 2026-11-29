@@ -48,6 +48,14 @@ Termite SHALL support named screens, suspend and resume events, modal dialogs wi
 - WHEN the application switches from one mode to the other and back
 - THEN the restored mode SHALL present its previous stack and valid focus target
 
+#### Scenario: Show contextual tooltip content after hover
+
+- GIVEN a mounted component or its ancestor supplies styled tooltip content
+- WHEN an uncaptured pointer remains over its hit region for the configured dwell
+- THEN the nearest tooltip content appears within the active viewport and leaves pointer hits available to the underlying scene
+- AND changing visible tooltip content updates its next frame
+- AND hover departure, capture, blur or owner teardown removes the visible tooltip and cancels a pending one
+
 ### Requirement: Command discovery and invocation
 
 Termite SHALL expose searchable command providers with labels, descriptions, availability, cancellation, and semantic invocation. The workspace SHALL expose a command palette, help, and active key hints. Applications SHALL be able to show reusable help and key panels populated from the active bindings.

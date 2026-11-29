@@ -118,6 +118,41 @@ found separate boolean and navigate-then-commit behavior in Textual.
   group navigation, clipped clicks and keyed updates. Verify decorated
   cells, outcomes and focus across the six installed APIs.
 
+## Proposed automatic hover tooltips
+
+Keep the explicit tooltip overlay API and add an automatic tooltip
+using the same input-transparent presentation. The
+[pinned tooltip probe](catalog-evidence.md#tooltip-hover-behavior)
+checks delay, ancestor fallback, live updates and edge placement.
+
+- Allow a component to declare optional styled tooltip content in
+  Rust and the shared scene. On an uncaptured pointer move, use the
+  active screen's routed hover path and take the nearest tooltip
+  content from the hovered component or its ancestors. Keep the
+  tooltip tied to the mount generations of both the hit component and
+  the source of the content.
+- Use the session clock to show the tooltip after a configurable dwell,
+  defaulting to 500 ms. Maintain at most one pending automatic tooltip
+  per active screen. Movement over another eligible owner replaces the
+  pending request. Leaving the hover path, capture, terminal blur,
+  disabled mouse reporting, screen suspension, or owner removal cancels
+  its schedule and clears the visible tooltip. Content changes on a
+  visible tooltip update its next frame.
+- Measure and wrap styled content before choosing the viewport-local
+  position, using a default 40-cell width cap and available space.
+  Place it below the pointer when it fits, try above if the bottom
+  would overflow, then clamp and clip to the active viewport. Restyle
+  through the existing palette and a stylesheet rule scoped to the
+  automatic tooltip surface. Resize recomputes the current footprint.
+- Keep the surface out of normal layout, focus traversal and pointer
+  hits. Pinned Textual returned the displayed tooltip as the top hit in
+  its rectangle. The proposed Termite behavior keeps nearby controls
+  reachable and matches the existing explicit tooltip contract.
+- Verify the delay, queued-owner replacement, ancestor fallback,
+  changing visible content, narrow and edge placement, pointer
+  transparency and teardown through all six APIs. Include live terminal
+  and Chromium checks for input and paint.
+
 ## Proposed loading indicators and component covers
 
 Termite's busy progress display takes a caller-supplied phase. The
