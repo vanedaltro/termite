@@ -77,6 +77,27 @@ observed the tooltip disappear when its owner unmounted. The
 keeps that input policy and adds the hover lifecycle.
 [Pinned tooltip handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L1564) · [Pinned tooltip widget](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tooltip.py)
 
+### Widget label markup
+
+A mounted Textual 8.2.8 probe showed that Button, Label, Static,
+OptionList, Tree and Tab each interpret inline markup in their text or
+label. The composed frame showed italic paint on the marked run and
+plain paint on the adjacent run for all six.
+[Pinned Button](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_button.py) ·
+[Pinned OptionList](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_option_list.py) ·
+[Pinned Tree](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py) ·
+[Pinned tabs](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tabs.py)
+
+Termite's native scene replay submitted the same marked wide text in
+a label, button, option, tree entry and tab caption. Those fields
+showed the bracketed markup as literal text. An explicit markup node
+showed the wide text without markup tokens and applied italic only to
+the marked run. Attributed markup is available for standalone content.
+The control and collection APIs need their own reviewed styled-label
+contract to preserve activation, selection and geometry.
+[Termite scene structure](../../../crates/termite/src/document.rs) ·
+[Styled content replay](../../../tests/fixtures/inline-text-attributes.ndjson)
+
 ### Chart axes, legends and datasets
 
 A standalone Rust probe rendered Ratatui 0.30.2 into cell buffers with
@@ -485,7 +506,7 @@ with three spaces before `X` on the second row.
 | Ratatui Shadow recipes | [Shadow replay](../../../tests/fixtures/stylesheet-shadows.ndjson) checks offset tint and glyph fills, opacity, wide cells, clipping, preserved hit targets, and modal backdrops | Verify release installs and audit the custom paint equivalent |
 | `overflow`, `overflow_x`, `overflow_y`, `scrollbar_gutter`, `scrollbar_size`, `scrollbar_visibility` | [Scroll region replay](../../../tests/fixtures/scroll-regions.ndjson) checks clipping, nested reveal and clamping. [Scrollbar style replay](../../../tests/fixtures/scrollbar-styles.ndjson) checks presentation and gutters. [Overflow replay](../../../tests/fixtures/stylesheet-overflow.ndjson) checks per-axis cascade and locks. [Flow scroll replay](../../../tests/fixtures/stylesheet-flow-scroll.ndjson) checks stylesheet-created row and column viewports. [Scroll policy replay](../../../tests/fixtures/scroll-policy.ndjson) checks forced offsets, forced reveal, and independently routed wheel axes. [Widget overflow replay](../../../tests/fixtures/stylesheet-widget-overflow.ndjson) checks natural widget widths, styled cells, clipped tab hits, and offset clamping after content shrinks | Verify release installs and audit nested layout sizing |
 | `border` and per-edge overrides | [Border steps 5–28](../../../tests/fixtures/stylesheet-borders.ndjson#L5) assert the cascade, outline precedence, measured rows, contents, hits and late tokens. [Steps 29–56](../../../tests/fixtures/stylesheet-borders.ndjson#L29) assert small scroll viewports, pane clicks and focus-driven reflow | [Edge shorthands](../../../tests/fixtures/stylesheet-edge-shorthands.ndjson) checks field order, default color, alpha, live tokens and disabled geometry. [Edge colors](../../../tests/fixtures/stylesheet-edge-colors.ndjson) verifies specialized glyph roles, caption inversion, and alpha over a varying backdrop. [Collapsed borders](../../../tests/fixtures/stylesheet-collapsed-borders.ndjson) verifies overlapping panes, exact and fuzzy junctions, later-pane styles, clipping and resize. Verify final release installs |
-| `border_subtitle_align`, `border_subtitle_background`, `border_subtitle_color`, `border_subtitle_style`, `border_title_align`, `border_title_background`, `border_title_color`, `border_title_style` | [Caption steps 2–16](../../../tests/fixtures/border-captions.ndjson#L2) assert colors, bold and span overrides, default alignment, identity, updates and removal. [Steps 17–36](../../../tests/fixtures/border-captions.ndjson#L17) assert resized wide text, corner preservation, reset and explicit alignment, and automatic text color. The [stylesheet tests](../../../crates/termite/tests/stylesheet.rs) assert caption dim and reverse | Verify final release installs |
+| `border_subtitle_align`, `border_subtitle_background`, `border_subtitle_color`, `border_subtitle_style`, `border_title_align`, `border_title_background`, `border_title_color`, `border_title_style` | [Caption steps 2–16](../../../tests/fixtures/border-captions.ndjson#L2) assert colors, bold and span overrides, default alignment, identity, updates and removal. [Steps 17–36](../../../tests/fixtures/border-captions.ndjson#L17) assert resized wide text, corner preservation, reset and explicit alignment, and automatic text color. [Steps 37–56](../../../tests/fixtures/border-captions.ndjson#L37) cover inline clears, double underline and its color on both wide-glyph cells, subtitle blink and overline overrides, styled ellipses and clipping. The [stylesheet tests](../../../crates/termite/tests/stylesheet.rs) assert caption dim and reverse | Verify final release installs |
 | `hatch` and `outline` | [Decoration steps 2–16](../../../tests/fixtures/stylesheet-decorations.ndjson#L2) assert edge precedence, color tokens, clipped corners, custom hatch parsing, links, wide glyphs and stable geometry. [Steps 17–30](../../../tests/fixtures/stylesheet-decorations.ndjson#L17) exercise all five hatch presets, blank outlines and monochrome fallback. [Border steps 6–11](../../../tests/fixtures/stylesheet-borders.ndjson#L6) assert outline suppression on a bordered edge | Verify final release installs |
 | `keyline` | [Keyline steps 3–14](../../../tests/fixtures/stylesheet-keylines.ndjson#L3) assert thin, heavy and double intersections, alpha and palette colors, stable child geometry and overlapping coverage. [Steps 15–33](../../../tests/fixtures/stylesheet-keylines.ndjson#L15) assert clipping on resize, clearing declarations, monochrome, and scrolling without changing scrollbar cells. [Spacing replay](../../../tests/fixtures/stylesheet-spacing.ndjson) checks keylines between padded and margined edges | Verify against final release artifacts |
 | `opacity` and `text_opacity` | [Opacity steps 2–15](../../../tests/fixtures/stylesheet-opacity.ndjson#L2) assert nested group blending, independent text fades, unchanged decoration, complete wide-cell hiding, retained geometry, link metadata and monochrome fallback. [Steps 16–24](../../../tests/fixtures/stylesheet-opacity.ndjson#L16) assert modal transparency and restoration | Verify against final release artifacts |
