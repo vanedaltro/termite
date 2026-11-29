@@ -234,14 +234,54 @@ impl Frame {
 
     /// Encode the frame in the little-endian Termite ABI 1 snapshot format.
     pub fn snapshot_bytes(&self) -> Vec<u8> {
-        let mut output = Vec::with_capacity(4 + self.cells.len() * 16);
+        self.encode_snapshot(false)
+    }
+
+    /// Encode the frame in the versioned attributed snapshot format.
+    pub fn snapshot_attributed_bytes(&self) -> Vec<u8> {
+        self.encode_snapshot(true)
+    }
+
+    fn encode_snapshot(&self, attributed: bool) -> Vec<u8> {
+        let mut output =
+            Vec::with_capacity(10 + self.cells.len() * if attributed { 22 } else { 16 });
+        if attributed {
+            output.extend(b"TMAS\x01\x00");
+        }
         output.extend(self.size.columns.to_le_bytes());
         output.extend(self.size.rows.to_le_bytes());
-        for cell in self.cells.iter() {
+        let mut attributes = self.attributes.iter().peekable();
+        for (index, cell) in self.cells.iter().enumerate() {
             output.extend(cell.width.to_le_bytes());
             output.extend(encode_color(cell.style.foreground).to_le_bytes());
             output.extend(encode_color(cell.style.background).to_le_bytes());
             output.push(u8::from(cell.style.bold));
+            if attributed {
+                let attr = attributes
+                    .next_if(|&(&at, _)| at == index)
+                    .map(|(_, &attr)| attr)
+                    .unwrap_or_default();
+                let flags = [
+                    attr.dim,
+                    attr.italic,
+                    attr.overline,
+                    attr.reverse,
+                    attr.hidden,
+                    attr.strike,
+                    attr.underline == crate::Underline::Single,
+                    attr.underline == crate::Underline::Double,
+                    attr.blink == crate::Blink::Slow,
+                    attr.blink == crate::Blink::Rapid,
+                ];
+                let flags = flags
+                    .into_iter()
+                    .enumerate()
+                    .fold(0_u16, |mask, (bit, enabled)| {
+                        mask | (u16::from(enabled) << bit)
+                    });
+                output.extend(flags.to_le_bytes());
+                output.extend(encode_color(attr.underline_color).to_le_bytes());
+            }
             output.extend((cell.symbol.len() as u32).to_le_bytes());
             output.extend(cell.symbol.as_bytes());
         }

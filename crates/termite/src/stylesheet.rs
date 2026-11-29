@@ -9,8 +9,8 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Color, ComponentKind, Edge, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
-    TextAlign, TextFlow, TextOverflow, TextStyle, ThemeAppearance,
+    Blink, Color, ComponentKind, Edge, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars,
+    Style, TextAlign, TextFlow, TextOverflow, TextStyle, ThemeAppearance, Underline,
     border_merge::BorderMerge,
     component::Components,
     decoration::{EdgeColorRole, EdgeInsets, KeylineWeight, LineKind},
@@ -248,6 +248,8 @@ enum Property {
     Foreground,
     Background,
     Bold,
+    TextFlags,
+    UnderlineColor,
     BackgroundTint,
     Tint,
     Opacity,
@@ -535,24 +537,18 @@ pub(crate) struct LinkStyles {
 struct LinkStyle {
     foreground: Option<PaintColor>,
     background: Option<PaintColor>,
-    bold: Option<bool>,
+    flags: TextFlags,
 }
 
 impl LinkStyles {
     pub(crate) fn apply(self, mut style: PaintStyle, hovered: bool) -> PaintStyle {
-        let LinkStyle {
-            foreground,
-            background,
-            bold,
-        } = if hovered {
-            LinkStyle {
-                foreground: self.hover.foreground.or(self.regular.foreground),
-                background: self.hover.background.or(self.regular.background),
-                bold: self.hover.bold.or(self.regular.bold),
-            }
+        let hover = if hovered {
+            self.hover
         } else {
-            self.regular
+            LinkStyle::default()
         };
+        let foreground = hover.foreground.or(self.regular.foreground);
+        let background = hover.background.or(self.regular.background);
         if let Some(mut foreground) = foreground {
             if foreground.automatic {
                 foreground.color = style.foreground.color;
@@ -562,10 +558,49 @@ impl LinkStyles {
         if let Some(background) = background {
             style.background = background;
         }
-        if let Some(bold) = bold {
-            style.bold = bold;
-        }
+        self.regular.flags.apply(&mut style);
+        hover.flags.apply(&mut style);
         style
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+struct TextFlags {
+    bold: Option<bool>,
+    dim: Option<bool>,
+    italic: Option<bool>,
+    overline: Option<bool>,
+    underline: Option<Underline>,
+    blink: Option<Blink>,
+    reverse: Option<bool>,
+    hidden: Option<bool>,
+    strike: Option<bool>,
+}
+
+impl TextFlags {
+    const NONE: Self = Self {
+        bold: Some(false),
+        dim: Some(false),
+        italic: Some(false),
+        overline: Some(false),
+        underline: Some(Underline::None),
+        blink: Some(Blink::None),
+        reverse: Some(false),
+        hidden: Some(false),
+        strike: Some(false),
+    };
+
+    fn apply(self, style: &mut PaintStyle) {
+        let attributes = &mut style.attributes;
+        style.bold = self.bold.unwrap_or(style.bold);
+        attributes.dim = self.dim.unwrap_or(attributes.dim);
+        attributes.italic = self.italic.unwrap_or(attributes.italic);
+        attributes.overline = self.overline.unwrap_or(attributes.overline);
+        attributes.underline = self.underline.unwrap_or(attributes.underline);
+        attributes.blink = self.blink.unwrap_or(attributes.blink);
+        attributes.reverse = self.reverse.unwrap_or(attributes.reverse);
+        attributes.hidden = self.hidden.unwrap_or(attributes.hidden);
+        attributes.strike = self.strike.unwrap_or(attributes.strike);
     }
 }
 
@@ -755,12 +790,13 @@ pub(crate) struct CaptionStyle {
     pub(crate) align: TextAlign,
     foreground: Option<PaintColor>,
     background: Option<PaintColor>,
-    bold: bool,
+    flags: TextFlags,
 }
 
 impl CaptionStyle {
     pub(crate) fn paint(self, edge: LineEdge, mut style: PaintStyle) -> PaintStyle {
-        style.bold = self.bold;
+        style.bold = false;
+        self.flags.apply(&mut style);
         if let Some(background) = self.background {
             style.background = background;
         }
@@ -823,6 +859,7 @@ enum Value {
     Token(String, u8),
     AutoColor(u8),
     Bold(bool),
+    TextFlags(TextFlags),
     Pointer(&'static str),
     Align(TextAlign),
     Overflow(TextOverflow),
@@ -1267,10 +1304,7 @@ impl Styles {
         let style = |foreground, background, style: Property| LinkStyle {
             foreground: color(foreground),
             background: color(background),
-            bold: match winners[style as usize] {
-                Some((_, Value::Bold(bold))) => Some(*bold),
-                _ => None,
-            },
+            flags: flags_from(winners[style as usize].map(|(_, value)| value)),
         };
         Some(LinkStyles {
             regular: style(
@@ -1657,7 +1691,40 @@ impl Styles {
         let inline = path.last().and_then(|node| node.style);
         let winners = self.winners(path, context);
         let mut style = PaintStyle::from(inline.unwrap_or(default));
-        for property in [Property::Background, Property::Foreground, Property::Bold] {
+        let flags_winner = winners[Property::TextFlags as usize];
+        let flags = flags_from(flags_winner.map(|(_, value)| value));
+        TextFlags {
+            bold: None,
+            ..flags
+        }
+        .apply(&mut style);
+        let text_bold = flags_winner
+            .zip(flags.bold)
+            .map(|((priority, _), bold)| (priority, bold));
+        let legacy_bold = winners[Property::Bold as usize].map(|(priority, value)| {
+            (
+                priority,
+                match value {
+                    Value::Bold(bold) => *bold,
+                    _ => default.bold,
+                },
+            )
+        });
+        if let Some((priority, bold)) = text_bold
+            .into_iter()
+            .chain(legacy_bold)
+            .max_by_key(|(priority, _)| *priority)
+            && (inline.is_none() || priority.0)
+        {
+            style.bold = bold;
+        }
+        if let Some((_, value)) = winners[Property::UnderlineColor as usize] {
+            style.attributes.underline_color = self.depth.resolve(
+                self.color(value, Color::Default.into())
+                    .composite(Color::Default),
+            );
+        }
+        for property in [Property::Background, Property::Foreground] {
             let Some((priority, value)) = winners[property as usize] else {
                 continue;
             };
@@ -1670,12 +1737,6 @@ impl Styles {
                 }
                 Property::Background => {
                     style.background = self.color(value, default.background.into())
-                }
-                Property::Bold => {
-                    style.bold = match value {
-                        Value::Bold(value) => *value,
-                        _ => default.bold,
-                    }
                 }
                 _ => unreachable!("resolve only visits cell style properties"),
             }
@@ -1739,7 +1800,7 @@ impl Styles {
                     },
                     foreground: color(foreground),
                     background: color(background),
-                    bold: matches!(winners[style as usize], Some((_, Value::Bold(true)))),
+                    flags: flags_from(winners[style as usize].map(|(_, value)| value)),
                 }
             };
         let opacity = |property: Property| match winners[property as usize].map(|(_, value)| value)
@@ -2777,6 +2838,8 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "border-subtitle-color" => Property::BorderSubtitleColor,
         "border-subtitle-style" => Property::BorderSubtitleStyle,
         "bold" => Property::Bold,
+        "text-style" => Property::TextFlags,
+        "underline-color" => Property::UnderlineColor,
         "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
         "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
         "scrollbar-visibility" => Property::ScrollbarVisibility,
@@ -2921,14 +2984,12 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                     _ => return None,
                 })
             }
-            Property::BorderTitleStyle
+            Property::TextFlags
+            | Property::BorderTitleStyle
             | Property::BorderSubtitleStyle
             | Property::LinkStyle
-            | Property::LinkStyleHover => Value::Bold(match value {
-                "bold" => true,
-                "none" | "not bold" => false,
-                _ => return None,
-            }),
+            | Property::LinkStyleHover => Value::TextFlags(parse_text_flags(value)?),
+            Property::UnderlineColor => parse_color(value, false)?,
             Property::BorderTitleColor
             | Property::BorderTitleBackground
             | Property::BorderSubtitleColor
@@ -3174,6 +3235,55 @@ fn keyword(value: &str, yes: &str, no: &str) -> Option<bool> {
     } else {
         None
     }
+}
+
+fn flags_from(value: Option<&Value>) -> TextFlags {
+    match value {
+        Some(Value::TextFlags(flags)) => *flags,
+        _ => TextFlags::default(),
+    }
+}
+
+fn parse_text_flags(value: &str) -> Option<TextFlags> {
+    if value == "none" {
+        return Some(TextFlags::NONE);
+    }
+    let mut flags = TextFlags::default();
+    let mut words = value.split_ascii_whitespace();
+    while let Some(word) = words.next() {
+        let (name, enabled) = if word == "not" {
+            (words.next()?, false)
+        } else {
+            (word, true)
+        };
+        match name {
+            "bold" | "b" => flags.bold = Some(enabled),
+            "dim" => flags.dim = Some(enabled),
+            "italic" | "i" => flags.italic = Some(enabled),
+            "overline" | "o" => flags.overline = Some(enabled),
+            "underline" | "u" => {
+                flags.underline = Some(if enabled {
+                    Underline::Single
+                } else {
+                    Underline::None
+                })
+            }
+            "underline2" | "uu" => {
+                flags.underline = Some(if enabled {
+                    Underline::Double
+                } else {
+                    Underline::None
+                })
+            }
+            "blink" => flags.blink = Some(if enabled { Blink::Slow } else { Blink::None }),
+            "rapid-blink" => flags.blink = Some(if enabled { Blink::Rapid } else { Blink::None }),
+            "reverse" => flags.reverse = Some(enabled),
+            "hidden" => flags.hidden = Some(enabled),
+            "strike" => flags.strike = Some(enabled),
+            _ => return None,
+        }
+    }
+    Some(flags)
 }
 
 fn parse_color(value: &str, allow_auto: bool) -> Option<Value> {

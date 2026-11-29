@@ -137,6 +137,9 @@ fn write_ansi_attributes(output: &mut impl Write, attributes: TextAttributes) ->
             SetUnderlineColor(terminal_color(attributes.underline_color))
         )?;
     }
+    if attributes.overline {
+        output.write_all(b"\x1b[53m")?;
+    }
     Ok(())
 }
 
@@ -299,6 +302,7 @@ fn draw_termwiz<'a>(
                     Intensity::Normal
                 })
                 .set_italic(text_attributes.italic)
+                .set_overline(text_attributes.overline)
                 .set_underline(match text_attributes.underline {
                     Underline::None => TermwizUnderline::None,
                     Underline::Single => TermwizUnderline::Single,

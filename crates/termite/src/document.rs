@@ -499,7 +499,10 @@ enum Request {
     InspectCell {
         column: u16,
         row: u16,
+        #[serde(default)]
+        attributes: bool,
     },
+    SnapshotAttributed,
     SnapshotSvg,
     WatchStylesheet {
         path: String,
@@ -2234,20 +2237,35 @@ impl Request {
                     "cursor": session.cursor()?, "columns": frame.size().columns, "rows": frame.size().rows,
                 })
             }
-            Self::InspectCell { column, row } => {
+            Self::InspectCell { column, row, attributes } => {
                 let frame = session.inspect_frame()?;
                 frame.cell(column, row).map_or(Value::Null, |cell| {
                     let target = frame
                         .text_target(column, row)
                         .map(|(key, target)| json!({"key":key,"target":target}));
-                    json!({
+                    let mut result = json!({
                         "symbol": cell.symbol, "width": cell.width,
                         "foreground": crate::render::encode_color(cell.style.foreground),
                         "background": crate::render::encode_color(cell.style.background),
                         "bold": cell.style.bold,
                         "owner": frame.hit_test(column, row), "text_target": target,
-                    })
+                    });
+                    if attributes {
+                        let attr = frame.text_attributes(column, row).expect("visible frame cell");
+                        result["attributes"] = json!({
+                            "dim": attr.dim, "italic": attr.italic, "overline": attr.overline,
+                            "reverse": attr.reverse, "hidden": attr.hidden, "strike": attr.strike,
+                            "underline": match attr.underline { crate::Underline::None => "none", crate::Underline::Single => "single", crate::Underline::Double => "double" },
+                            "blink": match attr.blink { crate::Blink::None => "none", crate::Blink::Slow => "slow", crate::Blink::Rapid => "rapid" },
+                            "underline_color": crate::render::encode_color(attr.underline_color),
+                        });
+                    }
+                    result
                 })
+            }
+            Self::SnapshotAttributed => {
+                let frame = session.inspect_frame()?;
+                json!({ "version": 1, "snapshot": snapshot_hex(&frame.snapshot_attributed_bytes()) })
             }
             Self::SnapshotSvg => json!({"svg": session.inspect_frame()?.snapshot_svg()}),
             Self::WatchStylesheet { path } => {
@@ -2302,11 +2320,7 @@ impl Request {
             }
             Self::Draw => {
                 let frame = session.draw()?;
-                let bytes = frame.snapshot_bytes();
-                let mut snapshot = String::with_capacity(bytes.len() * 2);
-                for byte in bytes {
-                    write!(&mut snapshot, "{byte:02x}").expect("string formatting");
-                }
+                let snapshot = snapshot_hex(&frame.snapshot_bytes());
                 let positions: Vec<_> = frame.geometry().iter().map(|entry| geometry(&frame, entry)).collect();
                 let components: Vec<_> = session
                     .components()
@@ -2319,6 +2333,14 @@ impl Request {
             }
         })
     }
+}
+
+fn snapshot_hex(bytes: &[u8]) -> String {
+    let mut snapshot = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        write!(&mut snapshot, "{byte:02x}").expect("string formatting");
+    }
+    snapshot
 }
 
 impl From<SceneInput> for Input {

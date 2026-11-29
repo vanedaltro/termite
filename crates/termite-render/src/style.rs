@@ -38,6 +38,7 @@ pub enum Blink {
 pub struct TextAttributes {
     pub dim: bool,
     pub italic: bool,
+    pub overline: bool,
     pub underline: Underline,
     pub underline_color: Color,
     pub blink: Blink,

@@ -74,7 +74,8 @@ Press `w` twice to replace a wide-glyph label with a single-cell label.
 | Document operation | Fields and result |
 | --- | --- |
 | `inspect` | Takes an optional stylesheet `selector`. Returns local geometry, mounted components, focus, cursor, and frame dimensions |
-| `inspect_cell` | Takes `column` and `row`. Returns the glyph, display width, style, owner key, and optional semantic text target. Out-of-range cells return null |
+| `inspect_cell` | Takes `column` and `row`. Returns the glyph, display width, style, owner key, and optional semantic text target. Set `attributes: true` to include text attributes. Out-of-range cells return null |
+| `snapshot_attributed` | Returns `version: 1` and `snapshot`, the hexadecimal bytes of the current attributed frame |
 | `snapshot_svg` | Returns the current logical frame as an SVG string in `svg`. The fixed export palette keeps snapshots reproducible |
 | `watch_stylesheet` | Takes the path to a local UTF-8 stylesheet. Draw and diagnostic polling detect file changes |
 | `unwatch_stylesheet` | Stops watching the file |
@@ -85,6 +86,32 @@ Invalid edits preserve the last valid stylesheet. A watched file can be
 replaced atomically. A syntax or file-read diagnostic is reported once per
 observed content or error. Runtime diagnostics carrying a key include the
 component's mount generation. The session retains the latest 64 diagnostics.
+
+### Attributed snapshots and stylesheet flags
+
+ABI 1.56 advertises `TERMITE_CAP_ATTRIBUTED_SNAPSHOT`. The
+`termite_snapshot_attributed` symbol uses the same two-pass buffer contract
+as `termite_snapshot` and reads the same last successful `termite_draw`.
+The `snapshot_attributed` document operation is available through the
+shared document API and reads the current logical frame.
+
+An attributed snapshot starts with the ASCII bytes `TMAS`, a little-endian
+`u16` version (`1`), and little-endian `u16` columns and rows. Each
+row-major record contains `u16` width, `u32` foreground, `u32` background,
+`u8` bold, `u16` flags, `u32` underline color, `u32` UTF-8 byte length,
+and the text bytes. Colors use the same encoding as the legacy snapshot.
+A continuation has zero width and an empty string. Its attributes match
+its glyph's leading column.
+
+Flags from bit zero through bit nine are dim, italic, overline, reverse,
+hidden, strike, single underline, double underline, slow blink, and rapid
+blink. The remaining bits are reserved and zero in version 1.
+
+`text-style`, `link-style`, `link-style-hover`, `border-title-style`, and
+`border-subtitle-style` take space-separated flags. Use `not` before a flag
+to clear it and `none` to clear all flags. `underline2` and `uu` select
+double underline, and `blink` selects slow blink. `underline-color` is a
+separate widget declaration and accepts theme tokens and indexed colors.
 
 ### Compose a view
 

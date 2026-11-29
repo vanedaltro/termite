@@ -124,6 +124,7 @@ typedef struct {
 #define TERMITE_CAP_TABLE_CURSOR_MOVEMENT UINT64_C(4503599627370496)
 #define TERMITE_CAP_TABLE_CLICK_ACTIVATION UINT64_C(9007199254740992)
 #define TERMITE_CAP_TABLE_ANIMATED_REVEAL UINT64_C(18014398509481984)
+#define TERMITE_CAP_ATTRIBUTED_SNAPSHOT UINT64_C(36028797018963968)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);
@@ -170,6 +171,12 @@ TermiteStatus termite_draw(TermiteHandle handle);
  * u32 UTF-8 length, then that many text bytes. */
 TermiteStatus termite_snapshot(TermiteHandle handle, uint8_t *output,
                                size_t capacity, size_t *required);
+
+/* ABI 1.56. Copy the last successful draw with text attributes using the
+ * same buffer and lifetime rules as termite_snapshot. See the attributed
+ * snapshot format in docs/transport-protocol.md. */
+TermiteStatus termite_snapshot_attributed(TermiteHandle handle, uint8_t *output,
+                                          size_t capacity, size_t *required);
 
 #ifdef __cplusplus
 }

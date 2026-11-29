@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use termite::{Error, Session, Size, Theme};
+use termite::{Error, Frame, Session, Size, Theme};
 pub use wire::{TermiteEvent, TermiteNode, TermiteStyle};
 
 type Handle = u64;
@@ -44,6 +44,8 @@ thread_local! {
 struct Entry {
     session: Session,
     snapshot: Vec<u8>,
+    drawn_frame: Option<Frame>,
+    attributed_snapshot: Option<Vec<u8>>,
     runtime_reply: Vec<u8>,
     close_only: bool,
 }
@@ -121,12 +123,12 @@ fn map_error(error: Error) -> Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 55
+    (1 << 16) | 56
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_capabilities() -> u64 {
-    (1 << 55) - 1
+    (1 << 56) - 1
 }
 
 /// # Safety
@@ -239,6 +241,8 @@ fn register_session(session: Session) -> Fallible<Handle> {
             Entry {
                 session,
                 snapshot: Vec::new(),
+                drawn_frame: None,
+                attributed_snapshot: None,
                 runtime_reply: Vec::new(),
                 close_only: false,
             },
@@ -319,6 +323,8 @@ pub extern "C" fn termite_draw(handle: Handle) -> Status {
         with_entry(handle, |entry| {
             let frame = entry.session.draw().map_err(map_error)?;
             entry.snapshot = frame.snapshot_bytes();
+            entry.drawn_frame = Some(frame);
+            entry.attributed_snapshot = None;
             Ok(())
         })
     })
@@ -337,6 +343,30 @@ pub unsafe extern "C" fn termite_snapshot(
     boundary(|| {
         with_entry(handle, |entry| unsafe {
             copy_output(&entry.snapshot, output, capacity, required)
+        })
+    })
+}
+
+/// # Safety
+/// `required` must point to one writable length. A non-null `output` must be
+/// writable for `capacity` bytes and must not overlap `required`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_snapshot_attributed(
+    handle: Handle,
+    output: *mut u8,
+    capacity: usize,
+    required: *mut usize,
+) -> Status {
+    boundary(|| {
+        with_entry(handle, |entry| {
+            let bytes = entry.attributed_snapshot.get_or_insert_with(|| {
+                entry
+                    .drawn_frame
+                    .as_ref()
+                    .map(Frame::snapshot_attributed_bytes)
+                    .unwrap_or_default()
+            });
+            unsafe { copy_output(bytes, output, capacity, required) }
         })
     })
 }
@@ -368,6 +398,58 @@ unsafe fn copy_output(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn attributed_snapshot_uses_the_last_draw_and_two_pass_copy() {
+        let mut handle = 0;
+        assert_eq!(unsafe { termite_open(1, 2, 1, &mut handle) }, 0);
+        let mut length = usize::MAX;
+        let query = |length: &mut usize| unsafe {
+            termite_snapshot_attributed(handle, ptr::null_mut(), 0, length)
+        };
+        assert_eq!(query(&mut length), 0);
+        assert_eq!(length, 0);
+        let send = |input: &str| unsafe { termite_runtime(handle, input.as_ptr(), input.len()) };
+        assert_eq!(
+            send(r#"{"op":"submit","root":{"kind":"label","key":1,"text":"界"}}"#),
+            0
+        );
+        assert_eq!(
+            send(r#"{"op":"stylesheet","css":"label { text-style: italic; }"}"#),
+            0
+        );
+        assert_eq!(termite_draw(handle), 0);
+        assert_eq!(query(&mut length), 0);
+        assert_eq!(length, 55);
+        let mut bytes = vec![0xff; length];
+        assert_eq!(
+            unsafe {
+                termite_snapshot_attributed(
+                    handle,
+                    bytes.as_mut_ptr(),
+                    bytes.len() - 1,
+                    &mut length,
+                )
+            },
+            BUFFER_TOO_SMALL
+        );
+        assert!(bytes.iter().all(|&byte| byte == 0xff));
+        assert_eq!(
+            send(r#"{"op":"stylesheet","css":"label { text-style: none; }"}"#),
+            0
+        );
+        let copy = |bytes: &mut [u8], length: &mut usize| unsafe {
+            termite_snapshot_attributed(handle, bytes.as_mut_ptr(), bytes.len(), length)
+        };
+        assert_eq!(copy(&mut bytes, &mut length), 0);
+        assert_eq!(&bytes[..10], b"TMAS\x01\x00\x02\x00\x01\x00");
+        assert_eq!(&bytes[21..23], &[2, 0]);
+        assert_eq!(&bytes[45..47], &[2, 0]);
+        assert_eq!(termite_draw(handle), 0);
+        assert_eq!(copy(&mut bytes, &mut length), 0);
+        assert_eq!(&bytes[21..23], &[0, 0]);
+        assert_eq!(termite_close(handle), 0);
+    }
 
     #[test]
     fn mutation_unwind_makes_session_close_only() {
