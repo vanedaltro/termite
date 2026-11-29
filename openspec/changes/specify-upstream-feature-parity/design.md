@@ -349,6 +349,41 @@ caret without changing document offsets or undo history. Expose the same
 settings through Rust and the versioned document API for C, C++, Python,
 Go and Lua.
 
+## Proposed stylesheet stream layout
+
+Add `layout: stream` as a vertical layout for a long sequence of
+unequal-height children. The [mounted stream probes](catalog-evidence.md#stylesheet-stream-layout)
+record sizing, resizing, layer, and append behavior in the pinned app.
+
+- On a container that supports stylesheet layout, arrange its displayed
+  children in authored order. Reserve existing docks and splits before
+  streaming ordinary children within each named layer. Collapse adjacent
+  top and bottom margins. Fill the remaining width minus the child's
+  horizontal margins, and derive its height from content and its box
+  insets. Apply cell-valued min and max height and ignore ordinary child
+  width, height, relative extrema, and absolute offsets in stream flow.
+- Measure using the width left after margins and insets, and paint and
+  route hits from those placements. This keeps all wrapped rows
+  available to scrolling. The pinned margin probe clipped a row
+  because its height was measured before deducting side margins.
+  Use the existing scrollbars, nested viewport, and focus reveal rules.
+- Retain placement records in content coordinates per mounted
+  container and layer. Reuse the unchanged prefix on append and
+  remeasure from the first affected child when content size, selectors,
+  layout inputs or keyed order change. Invalidate on width, layer or
+  screen changes and discard records on unmount. Use the current clip
+  to bound visible paint and hit work. Mounted components remain
+  available to queries and focus traversal off screen.
+- Preserve the existing offset on append when it still fits, even when
+  it was the prior end. Use ordinary explicit scroll and reveal
+  operations to reach the new tail. On stylesheet reset, restore the
+  authored layout and clamp scrolling to the new content extent.
+- Verify mixed heights, relative and fixed sizing, margins, layer
+  reservations, append at multiple offsets, width reflow, keyed
+  replacement, focus reveal and pointer hits across the installed APIs.
+  Add a native assertion that records before an unchanged append are
+  reused, with equivalent output after invalidating a cached row.
+
 ## Proposed cumulative rounding for stylesheet flow
 
 Keep stylesheet lengths fractional while solving the main axis of a row

@@ -70,6 +70,21 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - AND scroll offsets clamp to the new extent
 - AND clearing the declaration restores the authored direction
 
+#### Scenario: Measure and route a stylesheet stream
+- GIVEN a stream contains children with explicit dimensions, margins, and both cell and relative height bounds
+- WHEN the viewport is arranged or resized
+- THEN children fill the available width after margins and measure intrinsic height at their painted width
+- AND adjacent vertical margins collapse and only cell-valued height bounds constrain ordinary stream rows
+- AND docks and splits reserve their layer's edges, while absolute offsets leave stream rows in order
+- AND painting, focus reveal and pointer hits follow the same placements
+
+#### Scenario: Append without moving the visible stream
+- GIVEN a mounted stream is scrolled and a child appends to its unchanged keyed prefix
+- WHEN the next frame is drawn
+- THEN the prefix placements are reused and the content extent grows while the scroll offset remains stable
+- AND explicitly revealing the appended child scrolls it into view
+- AND resizing or changing an earlier row invalidates affected placements and recomputes the extent
+
 ### Requirement: Grid and docking
 Grid SHALL support explicit rows and columns, track sizing, gutters and cell spans. Docked and split panes SHALL reserve edges before laying out remaining flow content.
 

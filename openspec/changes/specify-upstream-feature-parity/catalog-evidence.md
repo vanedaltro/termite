@@ -89,7 +89,34 @@ replay returned an invalid-declaration diagnostic for each.
 | `line-pad: 2` | The [mounted probe](#stylesheet-line-padding) verifies wrapping, intrinsic width, alignment and differences between measurement and paint. | [Spacing](../../../tests/fixtures/stylesheet-spacing.ndjson) reserves box padding. Review the [per-line padding design](design.md#proposed-stylesheet-line-padding). |
 | `overlay: screen` | The Select option surface stayed out of sibling flow and moved into the viewport as space ran out. [Pinned geometry](release-audit.md#pinned-select-overlay-geometry) | Public popovers use explicit rectangles. The [floating Select design](design.md#proposed-floating-select-menu) covers one widget. Verify stylesheet-driven screen overlays for arbitrary nodes, including scrolling and hit order. |
 | `transition: opacity 200ms linear 50ms` | The parser captured the duration, easing and delay. In a mounted probe with a 500 ms transition, a class change animated opacity from 1 to 0.2 without an explicit animation call. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Verify transitions triggered by stylesheet state changes and handle interruption and reduced motion. |
-| `layout: stream` | This value belongs to the recognized `layout` property. An explicitly 3 × 4 child became a 10 × 1 content-sized row in a ten-column stream. The next child followed in flow. | [Layout switching](../../../tests/fixtures/stylesheet-layout-switch.ndjson) covers horizontal, vertical and grid. Verify stream sizing, row placement and append behavior. |
+| `layout: stream` | [Mounted probes](#stylesheet-stream-layout) verify full-width content-sized rows, fixed height bounds, layers, resizing and append. | [Layout switching](../../../tests/fixtures/stylesheet-layout-switch.ndjson) covers horizontal, vertical and grid. Review the [stream layout design](design.md#proposed-stylesheet-stream-layout). |
+
+### Stylesheet stream layout
+
+Mounted pinned Textual children in a 14-cell stream had the following
+boxes. Coordinates are local to the stream and list `x, y, width, height`.
+Termite's native replay rejected the `layout: stream` declaration at the
+source offset.
+
+| Child setup | Upstream box |
+| --- | --- |
+| Declared 3 × 4 label, margins of 1 top, 2 right, 3 bottom, and 1 left, with one pad above and below its text | `(1, 1, 11, 3)`. The content and box insets determine height. |
+| Absolute position and offset, top margin 2, minimum height 2 cells | `(0, 7, 14, 2)`. The preceding bottom margin 3 wins and the child stays in flow. |
+| Three text lines and maximum height 2 cells | `(0, 9, 14, 2)`. The third row is clipped. |
+| One line with percentage height and percentage extrema | `(0, 12, 14, 1)`. The relative declarations leave the intrinsic height in effect. |
+
+In a separate eight-cell container, a base layer's one-row dock
+reserved the top row while an upper-layer child occupied its own
+top row. A base-layer label with two columns of margin on each side
+received four columns and height two. Its intended third wrapped
+word fell outside the assigned box.
+
+In a four-row scroll viewport, appending held offset 2 and increased
+the maximum to 4. Resizing the outer viewport from 30 to 22 columns
+changed the existing row width from 29 to 21 with offset 2 retained.
+An explicit scroll to the end revealed the appended row. A second
+probe appended while at the previous end and kept offset 3 while the
+maximum rose to 4. [Pinned stream layout](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/layouts/stream.py) · [Pinned layer and edge arrangements](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_arrange.py#L46)
 
 ### Stylesheet line padding
 
