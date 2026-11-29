@@ -129,6 +129,16 @@ icon, opens the modal, filters results, and selects one. [Pinned Textual header 
 
 ## Local Chromium verification
 
+At `c50c9a5`, Chromium observed both the visible and invisible
+phases of slow and rapid text blink during 18 consecutive editor
+repaints. The regression originally reproduced slow glyphs staying
+visible throughout the repaints. Replacement glyphs now resume the
+document's blink phase. The existing checks still pass for
+reduced-motion handling, concealed glyph geometry, and equality with
+the attributed Rust snapshot. Three consecutive local browser runs
+passed on macOS 26.7 arm64.
+[Chromium verifier](../../../tests/verify_browser.cjs)
+
 At `a880aaa`, the browser and native replay examples built with Rust 1.88
 and the `browser` feature. On macOS 26.7 arm64, Playwright 1.58.2 launched
 Chromium 145.0.7632.6 with `--single-process`. The replay verified
@@ -424,6 +434,12 @@ and publication remain gated on the acceptance checks and hosted
 verification in the task list.
 
 ## Isolated consumer installation
+
+At `c50c9a5`, all six installed APIs matched 5,001 replies across 124
+replays. Five rebuilt ABI 1.0 clients, the default and optional terminal
+PTY checks, all-feature compilation, and all 11 Ratatui-free dependency
+profiles passed locally. The [Chromium run](#local-chromium-verification)
+checks the updated browser blink behavior separately.
 
 At `c1065b2`, the locked Rust 1.88 workspace suite across all targets
 passed 97 tests on macOS 26.7 arm64. Two live-only PTY tests were
