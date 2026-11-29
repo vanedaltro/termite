@@ -215,6 +215,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
   - [x] Rebuild the pinned ABI 1.0 clients against the candidate in archive-mode CI and record local compatibility evidence. [Backward compatibility](release-audit.md#backward-compatibility)
 - [ ] 5.3 Validate the OpenSpec artifacts, publish the support matrix and archive the change only after the applicable acceptance checks pass.
   - [x] Configure strict OpenSpec validation and an all-feature workspace compilation check in the [consumer workflow](../../../.github/workflows/foundation.yml). Run the workflow linter and both commands locally.
+  - [x] Rehearse the archive merge, strict validation and evidence-link relocation in a detached checkout. [Archive rehearsal](release-audit.md#archive-rehearsal)
   - [ ] Confirm strict OpenSpec and all-feature checks on the hosted release revision and verify the archived change on remote main.
   - [x] Link each inventory requirement to available cases and record the candidate profile results. [Support matrix](../../../docs/support-matrix.md)
   - [x] Map upstream-specific interfaces and assets to documented Termite profiles and applicable acceptance cases. [Integration profiles](../../../docs/support-matrix.md#upstream-integration-profiles)

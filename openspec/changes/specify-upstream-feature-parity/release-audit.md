@@ -375,6 +375,29 @@ selection on `Zulu`. The proposed Termite timeout is measured from
 the last search key on the session clock, with a deterministic boundary.
 [Pinned Select search](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L69) · [Pinned timer reset](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/timer.py#L136)
 
+## Archive rehearsal
+
+OpenSpec 2.0.0 merged the parity change in a detached checkout of
+`62bbf1b`. It added 30 requirements and modified nine across nine
+capabilities. Strict validation passed on all 15 resulting baseline
+specifications, including the three new capabilities.
+
+The move changes the relative paths in the evidence documents and
+the links to them from the roadmap, README and support matrix. The
+rehearsal rebased the affected links in 12 Markdown files, preserving
+their targets and fragments. Running the helper again made zero
+changes. The helper rejected a document edited after the source
+revision and preserved that edit.
+[Archive link helper](../../../tests/rebase_openspec_archive_links.py)
+
+At release time, record the final active change's commit before
+archiving. Then pass that commit and the resulting archive path to
+`python3 tests/rebase_openspec_archive_links.py`, and run strict
+validation and `git diff --check` on the archived tree. The rehearsal
+used an incomplete change in an isolated checkout. Release archive
+and publication remain gated on the acceptance checks and hosted
+verification in the task list.
+
 ## Isolated consumer installation
 
 At `c1065b2`, the locked Rust 1.88 workspace suite across all targets
