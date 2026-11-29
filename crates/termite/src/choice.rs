@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     Color, InteractionInput, Key, KeyPhase, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle,
-    WidgetOutcome,
+    WidgetOutcome, widget::ScrollMovement,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -222,21 +222,6 @@ impl Choice {
                 self.follow_cursor = true;
                 self.activate_cursor()
             }
-            InteractionInput::Pointer {
-                pointer: crate::PointerKind::Wheel { y, .. },
-                ..
-            } if self.kind != ChoiceKind::Select || self.expanded => {
-                let limit = self.items.len().saturating_sub(usize::from(rows));
-                self.follow_cursor = false;
-                self.scroll = self
-                    .scroll
-                    .saturating_add_signed(isize::from(*y))
-                    .min(limit);
-                Some(WidgetOutcome::Scrolled {
-                    x: 0,
-                    y: u16::try_from(self.scroll).unwrap_or(u16::MAX),
-                })
-            }
             InteractionInput::Key {
                 key,
                 phase: KeyPhase::Press | KeyPhase::Repeat,
@@ -286,6 +271,26 @@ impl Choice {
 
     fn reveal_cursor(&mut self) {
         self.scroll = self.revealed_offset(self.rows);
+    }
+
+    pub(crate) fn wheel(&mut self, distance: i8, allocated_rows: u16) -> Option<ScrollMovement> {
+        if self.kind == ChoiceKind::Select && !self.expanded {
+            return None;
+        }
+        let rows = self.viewport_rows(allocated_rows);
+        let before = self.displayed_offset(rows);
+        let limit = self.items.len().saturating_sub(usize::from(rows));
+        let after = before
+            .saturating_add_signed(isize::from(distance))
+            .min(limit);
+        if before != after {
+            self.follow_cursor = false;
+            self.scroll = after;
+        }
+        Some(ScrollMovement {
+            before: (0, before),
+            after: (0, after),
+        })
     }
 
     fn viewport_rows(&self, allocated_rows: u16) -> u16 {

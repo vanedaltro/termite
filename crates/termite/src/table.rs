@@ -14,6 +14,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, Key, KeySymbol, Rect, RichText, TextAlign,
     TextFlow, TextOverflow, TextSpan, TextStyle, ThemeAppearance, WidgetOutcome,
+    widget::ScrollMovement,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -938,7 +939,7 @@ impl Table {
             _ => None,
         };
         if let Some((x, y)) = scroll {
-            return Some(self.scroll_by(x, y, bounds));
+            return Some(self.scroll_by(x, y, bounds).outcome());
         }
         let (mut row, mut column) = self.indices(self.cursor);
         match key {
@@ -1049,24 +1050,21 @@ impl Table {
         }
     }
 
-    pub(crate) fn wheel(&mut self, x: i8, y: i8, bounds: Rect) -> WidgetOutcome {
+    pub(crate) fn wheel(&mut self, x: i8, y: i8, bounds: Rect) -> ScrollMovement {
         self.scroll_by(x.into(), y.into(), bounds)
     }
 
-    fn scroll_by(&mut self, x: isize, y: isize, bounds: Rect) -> WidgetOutcome {
+    fn scroll_by(&mut self, x: isize, y: isize, bounds: Rect) -> ScrollMovement {
         if self.has_reveal() {
             self.stop_reveal(Some(bounds));
         }
         let (max_left, max_top) = self.scroll_limits(bounds);
-        self.left = self
-            .left
-            .min(max_left)
-            .saturating_add_signed(x)
-            .min(max_left);
-        self.top = self.top.min(max_top).saturating_add_signed(y).min(max_top);
-        WidgetOutcome::Scrolled {
-            x: u16::try_from(self.left).unwrap_or(u16::MAX),
-            y: u16::try_from(self.top).unwrap_or(u16::MAX),
+        let before = (self.left.min(max_left), self.top.min(max_top));
+        self.left = before.0.saturating_add_signed(x).min(max_left);
+        self.top = before.1.saturating_add_signed(y).min(max_top);
+        ScrollMovement {
+            before,
+            after: self.offsets(),
         }
     }
 

@@ -4,7 +4,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, RichText, TextAttributeOverrides, TextFlow,
-    TextSpan, TextStyle, TextTarget,
+    TextSpan, TextStyle, TextTarget, widget::ScrollMovement,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -369,10 +369,6 @@ impl MarkdownView {
             {
                 self.key(key, viewport, links)
             }
-            crate::InteractionInput::Pointer {
-                pointer: crate::PointerKind::Wheel { y, .. },
-                ..
-            } => Some(self.step(i32::from(*y), viewport)),
             _ => None,
         }
     }
@@ -405,17 +401,31 @@ impl MarkdownView {
             }
             _ => return None,
         };
-        Some(self.step(scroll, viewport))
+        Some(self.step(scroll, viewport, true).outcome())
     }
 
-    fn step(&mut self, delta: i32, viewport: MarkdownViewport) -> crate::WidgetOutcome {
+    pub(crate) fn wheel(&mut self, delta: i8, viewport: MarkdownViewport) -> ScrollMovement {
+        self.step(i32::from(delta), viewport, false)
+    }
+
+    fn step(
+        &mut self,
+        delta: i32,
+        viewport: MarkdownViewport,
+        update_on_noop: bool,
+    ) -> ScrollMovement {
         let scroll = i32::from(viewport.scroll)
             .saturating_add(delta)
             .clamp(0, i32::from(viewport.max_scroll)) as u16;
-        self.document.text.set_scroll_y(scroll);
-        self.heading_anchor = None;
-        self.selected_link = None;
-        crate::WidgetOutcome::Scrolled { x: 0, y: scroll }
+        if scroll != viewport.scroll || update_on_noop {
+            self.document.text.set_scroll_y(scroll);
+            self.heading_anchor = None;
+            self.selected_link = None;
+        }
+        ScrollMovement {
+            before: (0, usize::from(viewport.scroll)),
+            after: (0, usize::from(scroll)),
+        }
     }
 
     fn select_link(

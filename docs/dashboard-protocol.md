@@ -330,7 +330,7 @@ Update records have `key` and `property`. Use a `value` for text or style change
 
 ## Scroll regions
 
-ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its child against the configured content extent and clips it to the allocated viewport. Wheel input and arrows reach the nearest enclosing region that can move after the target widget has handled its own input. For a wheel event over an editor, either axis that leaves the editor's offset unchanged can reach its enclosing regions. Page Up and Page Down move by one viewport height. Home and End move to the vertical limits. Focus on a descendant reveals it through nested regions. A caller can also explicitly focus the scroll node to scroll content that contains no controls. Scroll nodes leave ordinary Tab traversal to their descendants.
+ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its child against the configured content extent and clips it to the allocated viewport. Wheel input and arrows reach the nearest enclosing region that can move after the target widget has handled its own input. Editors, choice lists, trees, tables, Markdown views, and logs forward each wheel axis that leaves their own offset unchanged. Page Up and Page Down move by one viewport height. Home and End move to the vertical limits. Focus on a descendant reveals it through nested regions. A caller can also explicitly focus the scroll node to scroll content that contains no controls. Scroll nodes leave ordinary Tab traversal to their descendants.
 
 | Operation | Fields besides `op` | Reply |
 | --- | --- | --- |

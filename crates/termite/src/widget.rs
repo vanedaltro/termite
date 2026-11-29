@@ -21,6 +21,20 @@ use crate::{
     Tree, TreeEntry, ViewError, editor::EditorLayout, log_view::LogWrite, view::Kind,
 };
 
+pub(crate) struct ScrollMovement {
+    pub before: (usize, usize),
+    pub after: (usize, usize),
+}
+
+impl ScrollMovement {
+    pub(crate) fn outcome(&self) -> WidgetOutcome {
+        WidgetOutcome::Scrolled {
+            x: u16::try_from(self.after.0).unwrap_or(u16::MAX),
+            y: u16::try_from(self.after.1).unwrap_or(u16::MAX),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorWidget {
     pub editor: Editor,
@@ -66,7 +80,7 @@ impl EditorWidget {
         y: i8,
         bounds: Rect,
         wrapped: Option<WrappedEditor>,
-    ) -> (Option<WidgetOutcome>, i8, i8) {
+    ) -> ScrollMovement {
         let ((before_x, before_y), (max_x, max_y)) = if let Some(viewport) = wrapped {
             let layout = EditorLayout::new(&self.editor, bounds.width);
             let max_y = layout.row_count().saturating_sub(viewport.rows);
@@ -79,22 +93,17 @@ impl EditorWidget {
         };
         let next_x = before_x.saturating_add_signed(i16::from(x)).min(max_x);
         let next_y = before_y.saturating_add_signed(i16::from(y)).min(max_y);
-        if (next_x, next_y) == (before_x, before_y) {
-            return (None, x, y);
+        if (next_x, next_y) != (before_x, before_y) {
+            self.scroll_x = next_x;
+            self.scroll_y = next_y;
+            if wrapped.is_some() {
+                self.editor.follow_wrapped_caret = false;
+            }
         }
-        self.scroll_x = next_x;
-        self.scroll_y = next_y;
-        if wrapped.is_some() {
-            self.editor.follow_wrapped_caret = false;
+        ScrollMovement {
+            before: (usize::from(before_x), usize::from(before_y)),
+            after: (usize::from(next_x), usize::from(next_y)),
         }
-        (
-            Some(WidgetOutcome::Scrolled {
-                x: next_x,
-                y: next_y,
-            }),
-            if next_x == before_x { x } else { 0 },
-            if next_y == before_y { y } else { 0 },
-        )
     }
 
     fn wrapped_input(
@@ -354,6 +363,37 @@ impl Widget {
         }
     }
 
+    fn wheel(
+        &mut self,
+        x: i8,
+        y: i8,
+        bounds: Rect,
+        wrapped: Option<WrappedEditor>,
+        markdown: Option<crate::markdown::MarkdownViewport>,
+    ) -> Option<ScrollMovement> {
+        Some(match self {
+            Self::Editor(editor) => editor.scroll_wheel(x, y, bounds, wrapped),
+            Self::Choice(choice) => choice.wheel(y, bounds.height)?,
+            Self::Tree(tree) => tree.wheel(y),
+            Self::Table(table) => table.wheel(x, y, bounds),
+            Self::Markdown(view) => view.wheel(y, markdown?),
+            Self::Log { view, rows } => {
+                let (before_x, before_y) = view.offset(*rows);
+                view.scroll_to(
+                    before_x.saturating_add_signed(i16::from(x)),
+                    before_y.saturating_add_signed(isize::from(y)),
+                    *rows,
+                );
+                let (after_x, after_y) = view.offset(*rows);
+                ScrollMovement {
+                    before: (usize::from(before_x), before_y),
+                    after: (usize::from(after_x), after_y),
+                }
+            }
+            _ => return None,
+        })
+    }
+
     fn input(
         &mut self,
         input: &InteractionInput,
@@ -405,10 +445,6 @@ impl Widget {
                     table.key(key, bounds)
                 }
                 InteractionInput::Pointer {
-                    pointer: PointerKind::Wheel { x, y },
-                    ..
-                } => Some(table.wheel(*x, *y, bounds)),
-                InteractionInput::Pointer {
                     column,
                     row,
                     pointer: PointerKind::Down(PointerButton::Left),
@@ -427,36 +463,13 @@ impl Widget {
                     tree.key(key, ticket)
                 }
                 InteractionInput::Pointer {
-                    pointer: PointerKind::Wheel { y, .. },
-                    ..
-                } => Some(tree.wheel(*y)),
-                InteractionInput::Pointer {
                     row,
                     pointer: PointerKind::Down(PointerButton::Left),
                     ..
                 } => tree.click(u16::try_from(i32::from(*row) - bounds.y).ok()?),
                 _ => None,
             },
-            Self::Log { view, rows } => {
-                let InteractionInput::Pointer {
-                    pointer: PointerKind::Wheel { x, y },
-                    ..
-                } = input
-                else {
-                    return None;
-                };
-                let (column, row) = view.offset(*rows);
-                view.scroll_to(
-                    column.saturating_add_signed(i16::from(*x)),
-                    row.saturating_add_signed(isize::from(*y)),
-                    *rows,
-                );
-                let (x, y) = view.offset(*rows);
-                Some(WidgetOutcome::Scrolled {
-                    x,
-                    y: u16::try_from(y).unwrap_or(u16::MAX),
-                })
-            }
+            Self::Log { .. } => None,
             Self::Choice(widget) => {
                 let hit_row = match input {
                     InteractionInput::Pointer { row, .. } => {
@@ -1444,13 +1457,30 @@ impl Session {
             pointer: PointerKind::Wheel { x, y },
             modifiers,
         } = *input
-            && let Some(Widget::Editor(editor)) = self.widget_mut(key)
+            && let Some(movement) = self.widget_mut(key).and_then(|widget| {
+                widget.wheel(
+                    x,
+                    y,
+                    bounds,
+                    wrapped_editor,
+                    markdown.as_ref().map(|(viewport, _)| *viewport),
+                )
+            })
         {
-            let (outcome, x, y) = editor.scroll_wheel(x, y, bounds, wrapped_editor);
-            if let Some(outcome) = outcome {
-                self.queue_widget(key, outcome);
-                self.invalidate(Invalidation::Paint);
+            if movement.before != movement.after {
+                self.queue_widget(key, movement.outcome());
             }
+            self.invalidate(Invalidation::Paint);
+            let x = if movement.before.0 == movement.after.0 {
+                x
+            } else {
+                0
+            };
+            let y = if movement.before.1 == movement.after.1 {
+                y
+            } else {
+                0
+            };
             if (x, y) != (0, 0) {
                 self.route_scroll(
                     key,

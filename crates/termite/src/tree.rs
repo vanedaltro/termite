@@ -4,7 +4,10 @@ use std::collections::{BTreeSet, HashSet};
 
 use serde::Deserialize;
 
-use crate::{Color, Key, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle, WidgetOutcome};
+use crate::{
+    Color, Key, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle, WidgetOutcome,
+    widget::ScrollMovement,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -241,15 +244,13 @@ impl Tree {
         self.select(key)
     }
 
-    pub(crate) fn wheel(&mut self, distance: i8) -> WidgetOutcome {
+    pub(crate) fn wheel(&mut self, distance: i8) -> ScrollMovement {
         let max = self.visible().len().saturating_sub(usize::from(self.rows));
-        self.scroll = self
-            .scroll
-            .saturating_add_signed(isize::from(distance))
-            .min(max);
-        WidgetOutcome::Scrolled {
-            x: 0,
-            y: u16::try_from(self.scroll).unwrap_or(u16::MAX),
+        let before = self.scroll.min(max);
+        self.scroll = before.saturating_add_signed(isize::from(distance)).min(max);
+        ScrollMovement {
+            before: (0, before),
+            after: (0, self.scroll),
         }
     }
 
