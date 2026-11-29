@@ -443,6 +443,13 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `8ab0c55`, the installed Python, Go and Lua packages matched
+all 63 names and bit values in the installed C header, including
+dashboard and interaction documents. Each loaded mask matched the
+same header. The archive-mode suite passed all 5,281 replies across
+124 replays in six APIs and rebuilt all five legacy clients.
+[Capability verifier](../../../tests/verify_capabilities.py)
+
 At `5ec8515`, all six installed APIs matched 5,281 replies across
 124 replays. The attributed SVG case checks the wide continuation,
 the concealed cell's logical attributes, and the exported document.

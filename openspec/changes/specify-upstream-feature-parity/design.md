@@ -63,6 +63,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
 | Tooltips, notifications, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [timed notifications](#proposed-timed-notifications), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer routing, expiry and dismissal, cover blocking, wall-time replay, and rule and digit layout and selection. |
 | Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
+| Capability discovery | [Named document features](#proposed-named-document-features) | Agree on a discovery path for features beyond the legacy mask and how older libraries report its availability. |
 
 The proposed delivery order starts with layout and text geometry.
 Overlay placement supports floating Select, rendered tab geometry
@@ -78,6 +79,30 @@ macOS 15, with Chromium on Ubuntu and a dedicated
 records local checks separately from hosted results. Release and
 archive depend on implemented acceptance cases, hosted verification,
 and confirmation of the archived change on remote `main`.
+
+## Proposed named document features
+
+The ABI 1 mask assigns bits 0 through 62. At most one bit remains in
+the fixed-width result. Several outstanding additions need independent
+feature discovery through the same API in all six languages.
+
+- Add a read-only document operation, provisionally named
+  `feature_capabilities`, that returns a sorted list of stable
+  lowercase feature names. The shared Rust runtime owns the list,
+  and the existing document request and reply functions expose it
+  through all foreign bindings. Use the same catalog for document
+  and browser clients.
+- Publish the operation's first supported ABI minor so clients
+  can probe safely. Keep all existing numeric mask values. Older
+  consumers can continue to negotiate those bits, and newer
+  consumers can use them when the loaded ABI predates the named
+  operation.
+- Advertise available document operations separately from live
+  terminal and backend capabilities. Keep the existing per-session
+  transport queries for options that depend on the active backend.
+- Verify deterministic names, older-library fallback, independent
+  installed consumers, and change detection for one feature with
+  no legacy bit assignment.
 
 ## Proposed text attribute compatibility
 
