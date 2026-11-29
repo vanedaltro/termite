@@ -11,13 +11,16 @@ function headlessFrame(replay) {
         {key: 2, kind: "header", id: "heading", options: {expand_on_click: true}},
         {key: 3, kind: "editor", mode: "field"},
         {key: 4, kind: "button", text: "Action", action: 42},
-        {key: 5, kind: "footer", options: {animated_scroll: true}},
+        {key: 5, kind: "footer", options: {animated_scroll: true, compact: true, deduplicate_actions: true}},
     ]};
     const requests = [
         {op: "submit", root: scene},
         {op: "set_title", title: "Termite browser · A界"},
         {op: "bind_key", scope: "screen", binding: {
             shortcut: {key: {character: "k"}}, action: 43, label: "Open",
+        }},
+        {op: "bind_key", scope: "screen", binding: {
+            shortcut: {key: {character: "j"}}, action: 43, label: "Alias",
         }},
         {op: "stylesheet", css: "#heading { text-style: italic uu overline; underline-color: cyan; }"},
     ];
@@ -124,6 +127,10 @@ async function verify() {
         });
         await page.goto(url);
         await page.waitForFunction(() => window.lastTermiteFrame?.columns === 80);
+        assert.deepEqual(await page.evaluate(() => {
+            const footer = window.lastTermiteFrame.cells.slice(240, 320);
+            return [footer.map((cell) => cell.symbol).join("").trimEnd(), footer[0].bold];
+        }), ["k Open", true]);
         assert.equal(await page.locator("#screen span").evaluateAll((cells) =>
             cells.find((cell) => cell.textContent === "界").style.width), "16px");
         const glyph = page.locator("#screen .cell-glyph").filter({hasText: "界"});

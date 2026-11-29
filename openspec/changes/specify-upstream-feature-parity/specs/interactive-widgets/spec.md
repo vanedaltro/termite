@@ -28,6 +28,13 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - AND resize clamps the destination and continues from the clamped displayed offset
 - AND a programmatic move cancels the animation and reduced motion resolves it immediately
 
+#### Scenario: Compact footer hints can show one shortcut per action
+- GIVEN a footer enables compact presentation and alias deduplication
+- WHEN two visible shortcuts share an action and the active binding scope changes
+- THEN the first visible shortcut represents that action and the shortcut is bold
+- AND the aliases still work by keyboard
+- AND intrinsic width, scroll limits and pointer dispatch follow the visible hints
+
 #### Scenario: Headers display screen title overrides
 - GIVEN a session has application-wide titles and multiple screens
 - WHEN a screen overrides either title and the active screen or mode changes

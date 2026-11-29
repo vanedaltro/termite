@@ -1,8 +1,9 @@
 use std::io::{self, Write};
 
 use termite::{
-    BindingScope, EditMode, Editor, Event, FooterOptions, HeaderOptions, KeyBinding, KeySymbol,
-    Modifiers, Node, Session, Shortcut, Size, Theme, Widget, browser::BrowserHost,
+    BindingScope, EditMode, Editor, Event, FooterOptions, FooterPresentation, HeaderOptions,
+    KeyBinding, KeySymbol, Modifiers, Node, Session, Shortcut, Size, Theme, Widget,
+    browser::BrowserHost,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -22,27 +23,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .identified("heading"),
             Node::widget(3, Widget::editor(editor, 1)),
             Node::button(4, "Action", 42),
-            Node::footer(
+            Node::footer_with_presentation(
                 5,
                 FooterOptions {
                     animated_scroll: true,
                 },
+                FooterPresentation {
+                    compact: true,
+                    deduplicate_actions: true,
+                },
             ),
         ],
     ))?;
-    session.bind_key(
-        BindingScope::Screen,
-        KeyBinding {
-            shortcut: Shortcut {
-                key: KeySymbol::Character('k'),
-                modifiers: Modifiers::default(),
+    for (key, label) in [('k', "Open"), ('j', "Alias")] {
+        session.bind_key(
+            BindingScope::Screen,
+            KeyBinding {
+                shortcut: Shortcut {
+                    key: KeySymbol::Character(key),
+                    modifiers: Modifiers::default(),
+                },
+                action: 43,
+                label: label.into(),
+                priority: 0,
+                repeat: false,
             },
-            action: 43,
-            label: "Open".into(),
-            priority: 0,
-            repeat: false,
-        },
-    )?;
+        )?;
+    }
     session
         .set_stylesheet("#heading { text-style: italic uu overline; underline-color: cyan; }")?;
     let host = BrowserHost::bind()?;

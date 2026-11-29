@@ -1,6 +1,6 @@
 //! Structural widgets shared by application shells.
 
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 use crate::{
     ActionId, Error, Invalidation, Key, KeyBinding, KeySymbol, RichText, Session, TextOverflow,
@@ -22,6 +22,13 @@ pub struct FooterOptions {
     pub animated_scroll: bool,
 }
 
+/// Density and alias options for footer hints.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FooterPresentation {
+    pub compact: bool,
+    pub deduplicate_actions: bool,
+}
+
 const FOOTER_SCROLL_DURATION: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,10 +41,15 @@ pub(crate) struct FooterMotion {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Footer {
     pub options: FooterOptions,
+    pub presentation: FooterPresentation,
     pub motion: Option<FooterMotion>,
 }
 
 impl Footer {
+    pub(crate) fn display(&self, hints: &[KeyHint]) -> RichText {
+        footer_text(hints, self.presentation)
+    }
+
     pub(crate) fn advance(&mut self, current: &mut u16, now: Duration, reduced: bool) -> bool {
         let Some(motion) = self.motion else {
             return false;
@@ -119,6 +131,7 @@ impl Session {
 
 pub(crate) struct KeyHint {
     text: String,
+    chord_len: usize,
     action: ActionId,
 }
 
@@ -166,18 +179,7 @@ impl Chrome {
                 }
                 spans
             }
-            Self::Footer => {
-                let mut spans = Vec::new();
-                for hint in hints {
-                    if !spans.is_empty() {
-                        spans.push(TextSpan::plain("  "));
-                    }
-                    spans.push(
-                        TextSpan::plain(&hint.text).targeted(TextTarget::Action(hint.action)),
-                    );
-                }
-                spans
-            }
+            Self::Footer => return footer_text(hints, FooterPresentation::default()),
             Self::KeyPanel { .. } | Self::HelpPanel { .. } => {
                 let lines: Vec<_> = hints.iter().map(|hint| hint.text.as_str()).collect();
                 vec![TextSpan::plain(lines.join("\n"))]
@@ -229,10 +231,43 @@ pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<KeyHint> {
         chord.push_str(&key);
         output.push(KeyHint {
             text: format!("{chord} {}", binding.label),
+            chord_len: chord.len(),
             action: binding.action,
         });
     }
     output
+}
+
+fn footer_text(hints: &[KeyHint], presentation: FooterPresentation) -> RichText {
+    let mut spans = Vec::new();
+    let mut seen = HashSet::new();
+    let gap = if presentation.compact { " " } else { "  " };
+    for hint in hints {
+        if presentation.deduplicate_actions && !seen.insert(hint.action) {
+            continue;
+        }
+        if !spans.is_empty() {
+            spans.push(TextSpan::plain(gap));
+        }
+        let target = TextTarget::Action(hint.action);
+        if presentation.compact {
+            let (chord, label) = hint.text.split_at(hint.chord_len);
+            let bold = TextStyle {
+                bold: Some(true),
+                ..TextStyle::default()
+            };
+            spans.push(TextSpan::plain(chord).styled(bold).targeted(target.clone()));
+            spans.push(TextSpan::plain(label).targeted(target));
+        } else {
+            spans.push(TextSpan::plain(&hint.text).targeted(target));
+        }
+    }
+    RichText {
+        spans,
+        overflow: TextOverflow::Clip,
+        rows: Some(1),
+        ..RichText::default()
+    }
 }
 
 fn digits(value: i64) -> String {

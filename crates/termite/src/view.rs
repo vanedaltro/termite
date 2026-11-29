@@ -187,10 +187,19 @@ impl Node {
     }
 
     pub fn footer(key: Key, options: crate::FooterOptions) -> Self {
+        Self::footer_with_presentation(key, options, crate::FooterPresentation::default())
+    }
+
+    pub fn footer_with_presentation(
+        key: Key,
+        options: crate::FooterOptions,
+        presentation: crate::FooterPresentation,
+    ) -> Self {
         Self::new(
             key,
             Kind::Footer(crate::chrome::Footer {
                 options,
+                presentation,
                 motion: None,
             }),
         )
@@ -611,7 +620,7 @@ impl Node {
                 }
                 (Kind::Footer(new), Some(Kind::Footer(old))) => {
                     root.flow_scroll = previous.map_or((0, 0), |node| node.flow_scroll);
-                    if new.options == old.options {
+                    if new.options == old.options && new.presentation == old.presentation {
                         new.motion = old.motion;
                     }
                 }

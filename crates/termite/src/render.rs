@@ -2397,7 +2397,10 @@ impl<'view> Painter<'_, 'view> {
             Kind::Widget(widget) => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Header(_) => self.intrinsic_chrome_columns(&crate::Chrome::Header),
-            Kind::Footer(_) => self.intrinsic_chrome_columns(&crate::Chrome::Footer),
+            Kind::Footer(footer) => {
+                self.frame.chrome_measurements.hints = true;
+                span_columns(&footer.display(self.details.hints).spans)
+            }
             Kind::Row(children) => {
                 let mut count = 0u16;
                 let mut widest = 0;
@@ -3417,13 +3420,8 @@ impl<'view> Painter<'_, 'view> {
                 );
                 self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
             }
-            Kind::Footer(_) => {
-                let mut text = crate::Chrome::Footer.display(
-                    bounds.width,
-                    self.details.title,
-                    self.details.subtitle,
-                    self.details.hints,
-                );
+            Kind::Footer(footer) => {
+                let mut text = footer.display(self.details.hints);
                 let layout = crate::scroll::ScrollLayout::horizontal_only(
                     bounds,
                     span_columns(&text.spans),

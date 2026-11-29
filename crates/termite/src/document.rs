@@ -1048,6 +1048,14 @@ impl SceneSparklinePresentation {
     }
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneFooterOptions {
+    animated_scroll: bool,
+    compact: bool,
+    deduplicate_actions: bool,
+}
+
 #[derive(Deserialize)]
 struct SceneNode {
     key: Key,
@@ -1112,7 +1120,7 @@ enum SceneLayout {
     },
     Footer {
         #[serde(default)]
-        options: crate::FooterOptions,
+        options: SceneFooterOptions,
     },
     KeyPanel {
         rows: u16,
@@ -1567,7 +1575,16 @@ impl SceneLayout {
                 child,
             } => Node::animated(key, transition, property, child.build()?),
             Self::Header { options } => Node::header(key, options),
-            Self::Footer { options } => Node::footer(key, options),
+            Self::Footer { options } => Node::footer_with_presentation(
+                key,
+                crate::FooterOptions {
+                    animated_scroll: options.animated_scroll,
+                },
+                crate::FooterPresentation {
+                    compact: options.compact,
+                    deduplicate_actions: options.deduplicate_actions,
+                },
+            ),
             Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
             Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
             Self::Separator => Node::chrome(key, Chrome::Separator),

@@ -851,6 +851,13 @@ the displayed offset. Reduced motion moves directly to the destination.
 A programmatic `scroll_to` cancels the animation, and a new extent clamps
 the pending destination. Rust exposes `FooterOptions` and `Node::footer`.
 
+ABI 1.68 adds two independent footer options. `compact` uses one
+separator cell between hints and draws the shortcut in bold.
+`deduplicate_actions` displays the first visible hint for each action
+while every registered shortcut retains its keyboard behavior. Hint
+widths, scroll limits and pointer targets use the resulting layout.
+Rust exposes `FooterPresentation` and `Node::footer_with_presentation`.
+
 ABI 1.19 advertises `TERMITE_CAP_SESSION_SUBTITLE`. Send `set_subtitle`
 with a `subtitle` string to update it and `subtitle` to read it back.
 The subtitle is shared by session headers across screens. Headers display
