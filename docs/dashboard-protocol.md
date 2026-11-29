@@ -625,6 +625,11 @@ the column width at grapheme boundaries. Selection applies the table's highlight
 foreground and bold while preserving explicit span backgrounds. Use
 `Table::with_styled_cells` in native Rust.
 
+With `TERMITE_CAP_ATTRIBUTED_TEXT`, styled cell spans also accept the
+optional `attributes` object from the [attribute contract](transport-protocol.md#attributed-snapshots-and-stylesheet-flags).
+Those attributes follow the keyed cell through row wrapping, selection,
+and sorting. Use `Table::with_attributed_cells` in Rust.
+
 ABI 1.27 advertises `TERMITE_CAP_TABLE_ROW_HEIGHTS`. Each entry in
 `row_heights` names a `row` key and optionally a positive `lines` count.
 Omit `lines` to fit the tallest wrapped cell or row label. Unspecified

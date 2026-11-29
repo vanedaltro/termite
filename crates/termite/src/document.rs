@@ -685,7 +685,6 @@ struct SceneTextAttributes {
 
 impl SceneAttributedSpan {
     fn build(self) -> Result<AttributedTextSpan, DocumentError> {
-        let attributes = self.attributes;
         Ok(AttributedTextSpan {
             span: SceneTextSpan {
                 text: self.text,
@@ -693,17 +692,23 @@ impl SceneAttributedSpan {
                 target: self.target,
             }
             .build()?,
-            attributes: TextAttributeOverrides {
-                dim: attributes.dim,
-                italic: attributes.italic,
-                overline: attributes.overline,
-                underline: attributes.underline,
-                underline_color: attributes.underline_color.map(color).transpose()?,
-                blink: attributes.blink,
-                reverse: attributes.reverse,
-                hidden: attributes.hidden,
-                strike: attributes.strike,
-            },
+            attributes: self.attributes.build()?,
+        })
+    }
+}
+
+impl SceneTextAttributes {
+    fn build(self) -> Result<TextAttributeOverrides, DocumentError> {
+        Ok(TextAttributeOverrides {
+            dim: self.dim,
+            italic: self.italic,
+            overline: self.overline,
+            underline: self.underline,
+            underline_color: self.underline_color.map(color).transpose()?,
+            blink: self.blink,
+            reverse: self.reverse,
+            hidden: self.hidden,
+            strike: self.strike,
         })
     }
 }
@@ -723,6 +728,17 @@ struct SceneTableSpan {
     text: String,
     #[serde(default)]
     style: SceneTextStyle,
+    #[serde(default)]
+    attributes: SceneTextAttributes,
+}
+
+impl SceneTableSpan {
+    fn build(self) -> Result<AttributedTextSpan, DocumentError> {
+        Ok(AttributedTextSpan {
+            span: TextSpan::plain(self.text).styled(self.style.build()?),
+            attributes: self.attributes.build()?,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -1413,7 +1429,7 @@ impl SceneLayout {
                     let spans = cell
                         .spans
                         .into_iter()
-                        .map(|span| Ok(TextSpan::plain(span.text).styled(span.style.build()?)))
+                        .map(SceneTableSpan::build)
                         .collect::<Result<Vec<_>, DocumentError>>()?;
                     if cells.insert((cell.row, cell.column), spans).is_some() {
                         return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
@@ -1448,7 +1464,7 @@ impl SceneLayout {
                     .with_cursor_visible(show_cursor.unwrap_or(true))
                     .with_cursor_click_activation(activate_on_cursor_click)
                     .with_cursor_style(cursor_style.build()?)
-                    .with_styled_cells(cells)
+                    .with_attributed_cells(cells)
                     .with_auto_columns(auto)
                     .with_row_heights(heights)
                     .with_row_styles(row_styles.build()?);

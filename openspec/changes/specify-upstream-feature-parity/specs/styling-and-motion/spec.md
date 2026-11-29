@@ -89,6 +89,13 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - THEN visible graphemes retain their attributes and targets
 - AND deferred writes keep those attributes when the viewport becomes available
 
+#### Scenario: Table inline attributes follow keyed cells
+- GIVEN a styled table cell contains attributed spans and a wide glyph
+- WHEN the table wraps its row, changes selection, sorts, or narrows its viewport
+- THEN the attributes stay with the visible glyphs of the keyed cell
+- AND selection continues to use the table's color and bold priorities
+- AND clipping a wide glyph clears its complete footprint and attributes
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

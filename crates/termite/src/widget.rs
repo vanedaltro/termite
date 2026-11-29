@@ -312,7 +312,7 @@ impl Widget {
             ),
             Self::Choice(widget) => widget.display(focused),
             Self::Tree(tree) => tree.display(focused),
-            Self::Table(table) => table.display(focused, bounds, None, None),
+            Self::Table(table) => table.display(focused, bounds, None, None).into_text(),
             Self::Calendar(calendar) => calendar.display(focused),
             Self::Chart(chart) => chart.display(bounds.width, bounds.height),
             Self::Markdown(view) => view.display(focused, view.scroll()).into_text(),

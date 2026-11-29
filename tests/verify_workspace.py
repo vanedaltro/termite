@@ -334,6 +334,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "data-table-animated-reveal")
     verify_replay(stage, sys.argv[2], "data-table-labels")
     verify_replay(stage, sys.argv[2], "data-table-styles")
+    verify_replay(stage, sys.argv[2], "data-table-text-attributes")
     verify_replay(stage, sys.argv[2], "data-table-heights")
     verify_replay(stage, sys.argv[2], "data-table-header-and-stripes")
     verify_replay(stage, sys.argv[2], "data-table-sort")

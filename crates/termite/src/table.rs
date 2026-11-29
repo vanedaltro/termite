@@ -12,8 +12,8 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Color, Key, KeySymbol, Rect, RichText, TextAlign, TextFlow, TextOverflow, TextSpan, TextStyle,
-    ThemeAppearance, WidgetOutcome,
+    AttributedRichText, AttributedTextSpan, Color, Key, KeySymbol, Rect, RichText, TextAlign,
+    TextFlow, TextOverflow, TextSpan, TextStyle, ThemeAppearance, WidgetOutcome,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -300,7 +300,7 @@ pub struct Table {
     columns: Vec<TableColumn>,
     auto_columns: HashSet<Key>,
     rows: Vec<TableRow>,
-    styled_cells: BTreeMap<(Key, Key), RichText>,
+    styled_cells: BTreeMap<(Key, Key), AttributedRichText>,
     row_heights: BTreeMap<Key, TableRowHeight>,
     row_styles: TableRowStyles,
     row_ends: Vec<usize>,
@@ -350,21 +350,30 @@ impl Table {
 
     /// Set styled cell content keyed by `(row, column)`.
     /// It takes precedence over the plain text at those positions.
-    pub fn with_styled_cells(mut self, cells: BTreeMap<(Key, Key), Vec<TextSpan>>) -> Self {
+    pub fn with_styled_cells(self, cells: BTreeMap<(Key, Key), Vec<TextSpan>>) -> Self {
+        self.with_attributed_cells(
+            cells
+                .into_iter()
+                .map(|(position, spans)| (position, spans.into_iter().map(Into::into).collect()))
+                .collect(),
+        )
+    }
+
+    /// Set cell content and inline attributes keyed by `(row, column)`.
+    pub fn with_attributed_cells(
+        mut self,
+        cells: BTreeMap<(Key, Key), Vec<AttributedTextSpan>>,
+    ) -> Self {
         self.styled_cells = cells
             .into_iter()
             .map(|(position, mut spans)| {
                 // Selection and activation belong to the table cell.
                 for span in &mut spans {
-                    span.target = None;
+                    span.span.target = None;
                 }
                 (
                     position,
-                    RichText {
-                        spans,
-                        overflow: TextOverflow::Clip,
-                        ..RichText::default()
-                    },
+                    AttributedRichText::new(spans).with_flow(TextAlign::Start, TextOverflow::Clip),
                 )
             })
             .collect();
@@ -396,7 +405,7 @@ impl Table {
                 text_columns(&column.header).max(column.footer.as_deref().map_or(0, text_columns));
             for row in &self.rows {
                 let cell = if let Some(text) = self.styled_cells.get(&(row.key, column.key)) {
-                    span_columns(&text.spans)
+                    span_columns(&text.as_text().spans)
                 } else {
                     row.cells
                         .get(&column.key)
@@ -483,7 +492,7 @@ impl Table {
         });
         self.columns.iter().fold(lines, |lines, column| {
             let height = if let Some(text) = self.styled_cells.get(&(row.key, column.key)) {
-                text.total_rows(column.width, Some(WRAPPED_CELL))
+                text.as_text().total_rows(column.width, Some(WRAPPED_CELL))
             } else if let Some(text) = row.cells.get(&column.key) {
                 RichText::plain(text).total_rows(column.width, Some(WRAPPED_CELL))
             } else {
@@ -641,7 +650,11 @@ impl Table {
                             .get(&(row.key, sort.column))
                             .map(|text| {
                                 Cow::Owned(
-                                    text.spans.iter().map(|span| span.text.as_str()).collect(),
+                                    text.as_text()
+                                        .spans
+                                        .iter()
+                                        .map(|span| span.text.as_str())
+                                        .collect(),
                                 )
                             })
                             .or_else(|| {
@@ -1124,7 +1137,7 @@ impl Table {
         bounds: Rect,
         pointer: Option<(u16, u16)>,
         appearance: Option<ThemeAppearance>,
-    ) -> RichText {
+    ) -> AttributedRichText {
         let (left, top) = self.offsets_in(bounds);
         let hover = pointer
             .filter(|_| self.show_cursor)
@@ -1217,7 +1230,7 @@ impl Table {
             }
             for line in lines {
                 if !spans.is_empty() {
-                    spans.push(TextSpan::plain("\n"));
+                    spans.push(TextSpan::plain("\n").into());
                 }
                 spans.extend(line);
             }
@@ -1238,12 +1251,9 @@ impl Table {
         if self.options.footer && header_rows < bounds.height {
             paint(None, true, 0..1);
         }
-        RichText {
-            spans,
-            overflow: TextOverflow::Clip,
-            rows: Some(self.height()),
-            ..RichText::default()
-        }
+        AttributedRichText::new(spans)
+            .with_flow(TextAlign::Start, TextOverflow::Clip)
+            .with_viewport(0, 0, Some(self.height()))
     }
 
     fn highlighted(&self, row: Option<&TableRow>, column: Key) -> bool {
@@ -1259,7 +1269,7 @@ impl Table {
 }
 
 fn append_plain_cell(
-    lines: &mut [Vec<TextSpan>],
+    lines: &mut [Vec<AttributedTextSpan>],
     text: &str,
     width: u16,
     first: u16,
@@ -1267,47 +1277,64 @@ fn append_plain_cell(
     style: CellStyle,
 ) {
     if wrap {
-        append_styled_cell(lines, &RichText::plain(text), width, first, true, style);
+        append_styled_cell(
+            lines,
+            &RichText::plain(text).into(),
+            width,
+            first,
+            true,
+            style,
+        );
     } else {
         lines[0].push(
             TextSpan::plain(pad(text, width, style.padding))
-                .styled(style.apply(TextStyle::default())),
+                .styled(style.apply(TextStyle::default()))
+                .into(),
         );
     }
 }
 
 fn append_styled_cell(
-    lines: &mut [Vec<TextSpan>],
-    text: &RichText,
+    lines: &mut [Vec<AttributedTextSpan>],
+    text: &AttributedRichText,
     width: u16,
     first: u16,
     wrap: bool,
     style: CellStyle,
 ) {
     let height = first + lines.len() as u16;
-    let glyphs = if wrap {
-        text.layout_with_flow(width, height, WRAPPED_CELL)
-    } else {
-        text.layout(width, height)
-    };
+    let glyphs = text.layout(width, height, wrap.then_some(WRAPPED_CELL));
     let mut glyphs = glyphs
         .into_iter()
-        .skip_while(|glyph| glyph.row < first)
+        .skip_while(|(glyph, _)| glyph.row < first)
         .peekable();
     let [left, right] = style.padding.map(usize::from);
     let padding_style = style.apply(TextStyle::default());
     for (offset, line) in lines.iter_mut().enumerate() {
         if left > 0 {
-            line.push(TextSpan::plain(" ".repeat(left)).styled(padding_style));
+            line.push(
+                TextSpan::plain(" ".repeat(left))
+                    .styled(padding_style)
+                    .into(),
+            );
         }
         let mut used = 0;
-        while let Some(glyph) = glyphs.next_if(|glyph| glyph.row == first + offset as u16) {
-            line.push(TextSpan::plain(glyph.text).styled(style.apply(glyph.style)));
+        while let Some((glyph, attributes)) =
+            glyphs.next_if(|(glyph, _)| glyph.row == first + offset as u16)
+        {
+            line.push(AttributedTextSpan {
+                span: TextSpan::plain(glyph.text).styled(style.apply(glyph.style)),
+                attributes,
+            });
             used = glyph.column + glyph.width;
         }
         let padding = usize::from(width.saturating_sub(used)) + right;
         if padding > 0 {
-            line.push(TextSpan::plain(" ".repeat(padding)).styled(padding_style));
+            line.push(
+                TextSpan::plain(" ".repeat(padding))
+                    .styled(padding_style)
+                    .into(),
+            );
         }
     }
 }

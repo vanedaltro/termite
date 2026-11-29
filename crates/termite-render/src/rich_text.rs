@@ -139,16 +139,16 @@ impl From<RichText> for AttributedRichText {
 
 impl AttributedRichText {
     pub fn new(spans: Vec<AttributedTextSpan>) -> Self {
-        let (spans, mut attributes): (Vec<_>, Vec<_>) = spans
+        if spans
+            .iter()
+            .all(|span| span.attributes == TextAttributeOverrides::default())
+        {
+            return RichText::new(spans.into_iter().map(|span| span.span).collect()).into();
+        }
+        let (spans, attributes): (Vec<_>, Vec<_>) = spans
             .into_iter()
             .map(|span| (span.span, span.attributes))
             .unzip();
-        if attributes
-            .iter()
-            .all(|overrides| *overrides == TextAttributeOverrides::default())
-        {
-            attributes = Vec::new();
-        }
         Self {
             text: RichText::new(spans),
             attributes,

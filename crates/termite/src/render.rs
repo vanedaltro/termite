@@ -3263,7 +3263,8 @@ impl<'view> Painter<'_, 'view> {
                 (0, 0)
             } else {
                 let text = table.display(focused, bounds, None, None);
-                self.aligned_glyphs(&text, bounds, None, bounds.height, 0).1
+                self.aligned_glyphs(text.as_text(), bounds, None, bounds.height, 0)
+                    .1
             };
             let x = u16::try_from(i32::from(x) - bounds.x)
                 .ok()?
@@ -3279,7 +3280,8 @@ impl<'view> Painter<'_, 'view> {
             local_pointer,
             self.details.selectors.appearance,
         );
-        self.paint_widget_text(key, bounds, clip, &text, (bounds.height, 0));
+        let offset = self.paint_attributed_text(key, bounds, clip, &text, None, bounds.height);
+        self.record_widget_viewport(key, bounds, bounds.height, offset);
     }
 
     fn paint_glyphs(
