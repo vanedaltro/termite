@@ -75,6 +75,28 @@ measured 18 and 6 cells. Adding `max-width: 1fr` to the first child
 produced two 23-cell bounds. Termite rejects those extrema forms.
 Review the intended fractional limit semantics and runtime error handling. [Pinned horizontal layout](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/layouts/horizontal.py) · [Pinned vertical layout](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/layouts/vertical.py)
 
+### Stylesheet flow rounding cases
+
+At `38f0a6c`, the pinned Textual headless app and Termite's Rust replay
+ran the same six layouts on both main axes. The table lists the cell
+extents in authored order. In the 31-cell margin case, both children
+have one leading and one trailing cell of margin. Their starts were
+1 and 16 in both renderers. [Pinned horizontal placement](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/layouts/horizontal.py#L69) · [Pinned vertical placement](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/layouts/vertical.py#L74)
+
+| Parent and children | Textual | Termite |
+| --- | --- | --- |
+| 31 cells, two 50% children | 15, 16 | 16, 16 |
+| 17 cells, three `1fr` children | 5, 6, 6 | 6, 6, 5 |
+| 31 cells, 25%, `1fr`, `2fr` | 7, 8, 16 | 8, 8, 15 |
+| 28 cells, 25%, `1fr` capped at 5, `2fr` | 7, 5, 16 | 7, 5, 16 |
+| 31 cells, two 50% children with margins | 14, 15 | 14, 14 |
+| 31 cells, two 75% children | 23, 23 | 23, 23 |
+
+Termite converts relative box lengths before the flow solver and passes
+spare fractional cells to the first eligible children. Textual places
+using accumulated boundaries. Its matching and differing outcomes form
+the regression cases for the [cumulative rounding design](design.md#proposed-cumulative-rounding-for-stylesheet-flow).
+
 ## Style cases
 
 | Pinned style names or behavior | Evidence or implementation surface | Remaining checks |

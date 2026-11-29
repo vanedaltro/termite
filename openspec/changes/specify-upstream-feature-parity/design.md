@@ -171,6 +171,39 @@ caret without changing document offsets or undo history. Expose the same
 settings through Rust and the versioned document API for C, C++, Python,
 Go and Lua.
 
+## Proposed cumulative rounding for stylesheet flow
+
+Keep stylesheet lengths fractional while solving the main axis of a row
+or column. Resolve percentages, parent and viewport units, and existing
+fixed min/max limits before conversion to cells. Preserve the current
+measurement of intrinsic lengths, the reservation of collapsed margins
+and content-box insets, and the redistribution of space among bounded
+`fr` siblings. Feed the same resolved lengths to flow measurement and
+placement. [Measured main-axis cases](catalog-evidence.md#stylesheet-flow-rounding-cases)
+
+Walk the children in authored order and convert each accumulated leading
+and trailing edge to cells using floor. Derive a child's extent from the
+two edges. Integer gaps participate in the same positions, and the final
+edge determines the occupied extent for alignment and scrolling. Use
+bounded finite arithmetic and stabilize results that differ from an
+integer only by floating-point roundoff. Preserve deliberate overflow
+when the declared sizes exceed the container. Apply clipping and map
+pointer hits from the final arranged rectangles.
+
+Keep authored integer geometry in typed scenes and the existing rounding
+for signed visual offsets. The change covers the main axis of stylesheet
+rows and columns. Independent cross-axis lengths and existing CSS grid
+track placement keep their current rules. Review fractional and `auto`
+extrema as a separate behavior contract. The pinned runtime probe found
+layout overflow for one fractional maximum and a style error for one
+`auto` maximum. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
+
+Verify horizontal and vertical layouts, odd halves, equal fractions,
+mixed relative and flexible sizes, fixed bounds, collapsed margins,
+deliberate overflow, resize, clipping and hit order across all six
+installed APIs. Compare changes to existing fixture geometry against
+the pinned implementation before updating expected values.
+
 ## Proposed floating Select menu
 
 Add an opt-in floating presentation to the existing single-select

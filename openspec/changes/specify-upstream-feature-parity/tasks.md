@@ -38,7 +38,9 @@
   - [x] Align structural widgets and route pane captions through their rendered header geometry. [Shared structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson)
   - [x] Measure structural text and update intrinsic layout when the title, shortcuts, or contextual help change. [Shared structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson)
   - [x] Verify nested parent and viewport units, min/max dimensions and resized hit targets. [Relative sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L33)
-  - [ ] Verify fractional and auto extrema and reconcile cumulative cell rounding for odd-sized parent axes. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
+  - [x] Compare fixed caps, deliberate overflow, equal fractions, mixed sizing and margins on both stylesheet flow axes. [Rounding cases](catalog-evidence.md#stylesheet-flow-rounding-cases)
+  - [ ] Review the [cumulative cell-edge design](design.md#proposed-cumulative-rounding-for-stylesheet-flow) and implement and verify it across all six installed APIs.
+  - [ ] Review fractional and auto extrema independently of cell-edge rounding. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
   - [x] Measure multi-track children with fixed contributions, gutters, automatic tracks and intrinsic fractional sizing. [Shared span-sizing replay](../../../tests/fixtures/grid-span-sizing.ndjson)
   - [x] Size automatic grid tracks from definite child boxes and fit styled children within explicit track and dock reservations. [Shared slot-sizing replay](../../../tests/fixtures/grid-slot-sizing.ndjson)
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)

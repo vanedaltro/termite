@@ -56,6 +56,13 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - AND group alignment shifts paint and hit boxes together
 - AND a percentage size retains the scroll viewport as its reference while the content moves
 
+#### Scenario: Fractional stylesheet flow uses adjacent cell edges
+- GIVEN a stylesheet row or column computes non-integer child lengths after reserving margins and applying size limits
+- WHEN Termite places the children on the main axis
+- THEN each child's cell extent comes from flooring its accumulated start and end positions
+- AND a fitting sequence keeps its intended total extent without adding or losing cells to independent rounding
+- AND paint, clipping, hit testing and scroll limits use the same arranged edges
+
 #### Scenario: Stylesheet reload changes a mounted container's layout
 - GIVEN a mounted row or column contains a focused editor with an existing value
 - WHEN the stylesheet selects horizontal, vertical, or grid layout
