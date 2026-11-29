@@ -13,7 +13,8 @@ use crate::{
     decoration::{EdgeInsets, KeylineGrid, extent},
     editor::EditorLayout,
     layout::{
-        FlowLength, GridCursor, GridLength, GridSlot, Tracks, resolve_flow_lengths, take_dock,
+        FlowLength, GridCursor, GridLength, GridSlot, GridSpanMeasurement, Tracks,
+        resolve_flow_lengths, take_dock,
     },
     markdown::MarkdownViewport,
     motion::Timeline,
@@ -1122,25 +1123,37 @@ fn repeating_track(tracks: &[GridTrack], index: u16, default: GridTrack) -> Grid
     }
 }
 
-fn needs_grid_measurement(track: GridTrack, available: Option<u16>) -> bool {
-    matches!(track, GridTrack::Auto)
-        || available.is_none() && matches!(track, GridTrack::Fraction(weight) if weight > 0.0)
+fn grid_length(track: GridTrack, axis: u16, parent: Rect, viewport: Size) -> GridLength {
+    match track {
+        GridTrack::Auto => GridLength::Auto(0),
+        GridTrack::Fraction(weight) => GridLength::Fraction { weight, minimum: 0 },
+        GridTrack::Length(_) => GridLength::Fixed(track.resolve(axis, parent, viewport)),
+    }
 }
 
-fn measured_grid_length(
-    track: GridTrack,
-    measured: u16,
-    axis: u16,
-    parent: Rect,
-    viewport: Size,
-) -> GridLength {
-    match track {
-        GridTrack::Auto => GridLength::Fixed(f64::from(measured)),
-        GridTrack::Fraction(weight) => GridLength::Fraction {
-            weight,
-            minimum: measured,
-        },
-        GridTrack::Length(_) => GridLength::Fixed(track.resolve(axis, parent, viewport)),
+fn measure_grid_child(
+    lengths: &mut [GridLength],
+    spans: &mut Vec<GridSpanMeasurement>,
+    start: u16,
+    count: u16,
+    available: Option<u16>,
+    measure: impl FnOnce() -> u16,
+) {
+    let start = usize::from(start);
+    let count = usize::from(count);
+    let tracks = &mut lengths[start..start + count];
+    if !GridLength::needs_measurement(tracks, available) {
+        return;
+    }
+    let cells = measure();
+    if count == 1 {
+        tracks[0].raise_minimum(cells);
+    } else {
+        spans.push(GridSpanMeasurement {
+            start,
+            count,
+            cells,
+        });
     }
 }
 
@@ -2706,30 +2719,33 @@ impl<'view> Painter<'_, 'view> {
         bounds: Rect,
         available: Option<u16>,
     ) -> Tracks {
-        let mut minima = vec![0; usize::from(grid.style.columns)];
-        for &(child, slot) in &grid.slots {
-            let track = grid.column_track(slot.column);
-            if slot.columns == 1 && needs_grid_measurement(track, available) {
-                let minimum = &mut minima[usize::from(slot.column)];
-                let margin = self.node_margin(child);
-                let [width, _] = self.box_axes(child, margin.content_bounds(bounds));
-                let width = width.measure_track(|| self.intrinsic_box_columns(child));
-                *minimum = (*minimum).max(extent(i32::from(width) + margin.left + margin.right));
-            }
-        }
-        let lengths: Vec<_> = (0..grid.style.columns)
-            .zip(minima)
-            .map(|(column, minimum)| {
-                measured_grid_length(
+        let mut lengths: Vec<_> = (0..grid.style.columns)
+            .map(|column| {
+                grid_length(
                     grid.column_track(column),
-                    minimum,
                     bounds.width,
                     bounds,
                     self.frame.size,
                 )
             })
             .collect();
-        Tracks::stylesheet(&lengths, available, grid.style.column_gap)
+        let mut spans = Vec::new();
+        for &(child, slot) in &grid.slots {
+            measure_grid_child(
+                &mut lengths,
+                &mut spans,
+                slot.column,
+                slot.columns,
+                available,
+                || {
+                    let margin = self.node_margin(child);
+                    let [width, _] = self.box_axes(child, margin.content_bounds(bounds));
+                    let width = width.measure_track(|| self.intrinsic_box_columns(child));
+                    extent(i32::from(width) + margin.left + margin.right)
+                },
+            );
+        }
+        Tracks::stylesheet(&mut lengths, &mut spans, available, grid.style.column_gap)
     }
 
     fn grid_rows(
@@ -2740,13 +2756,21 @@ impl<'view> Painter<'_, 'view> {
         available: Option<u16>,
     ) -> Tracks {
         let auto_height = available.is_none();
-        let mut minima = vec![0; usize::from(grid.rows)];
+        let mut lengths: Vec<_> = (0..grid.rows)
+            .map(|row| {
+                grid_length(
+                    grid.row_track(row, auto_height),
+                    bounds.height,
+                    bounds,
+                    self.frame.size,
+                )
+            })
+            .collect();
+        let mut spans = Vec::new();
         for &(child, slot) in &grid.slots {
-            let track = grid.row_track(slot.row, auto_height);
-            if slot.rows.min(grid.rows - slot.row) == 1 && needs_grid_measurement(track, available)
-            {
+            let count = slot.rows.min(grid.rows - slot.row);
+            measure_grid_child(&mut lengths, &mut spans, slot.row, count, available, || {
                 let (_, width) = columns.span(slot.column, slot.columns);
-                let minimum = &mut minima[usize::from(slot.row)];
                 let margin = self.node_margin(child);
                 let available = margin.content_bounds(Rect { width, ..bounds });
                 let [width, height] = self.box_axes(child, available);
@@ -2754,22 +2778,10 @@ impl<'view> Painter<'_, 'view> {
                     .resolve(Some(available.width), || self.intrinsic_box_columns(child))
                     .min(available.width);
                 let height = height.measure_track(|| self.desired_box_rows(child, width));
-                *minimum = (*minimum).max(extent(i32::from(height) + margin.vertical()));
-            }
+                extent(i32::from(height) + margin.vertical())
+            });
         }
-        let lengths: Vec<_> = (0..grid.rows)
-            .zip(minima)
-            .map(|(row, minimum)| {
-                measured_grid_length(
-                    grid.row_track(row, auto_height),
-                    minimum,
-                    bounds.height,
-                    bounds,
-                    self.frame.size,
-                )
-            })
-            .collect();
-        Tracks::stylesheet(&lengths, available, grid.style.row_gap)
+        Tracks::stylesheet(&mut lengths, &mut spans, available, grid.style.row_gap)
     }
 
     fn paint_stylesheet_grid(

@@ -68,7 +68,98 @@ pub(crate) struct Tracks {
 
 pub(crate) enum GridLength {
     Fixed(f64),
+    Auto(u16),
     Fraction { weight: f64, minimum: u16 },
+}
+
+impl GridLength {
+    pub(crate) fn needs_measurement(tracks: &[Self], available: Option<u16>) -> bool {
+        // A bounded fractional span is sized by the remaining space on its axis.
+        let has_fraction = tracks.iter().any(|track| track.weight() > 0.0);
+        if has_fraction {
+            available.is_none()
+        } else {
+            tracks.iter().any(|track| matches!(track, Self::Auto(_)))
+        }
+    }
+
+    pub(crate) fn raise_minimum(&mut self, measured: u16) {
+        if let Self::Auto(minimum) | Self::Fraction { minimum, .. } = self {
+            *minimum = (*minimum).max(measured);
+        }
+    }
+
+    fn weight(&self) -> f64 {
+        match *self {
+            Self::Fraction { weight, .. } => weight.max(0.0),
+            _ => 0.0,
+        }
+    }
+
+    fn fixed_cells(&self) -> f64 {
+        match *self {
+            Self::Fixed(cells) => cells,
+            Self::Auto(cells) => f64::from(cells),
+            Self::Fraction { .. } => 0.0,
+        }
+    }
+}
+
+pub(crate) struct GridSpanMeasurement {
+    pub(crate) start: usize,
+    pub(crate) count: usize,
+    pub(crate) cells: u16,
+}
+
+impl GridSpanMeasurement {
+    fn remaining(&self, tracks: &[GridLength], gap: u16) -> f64 {
+        let fixed: f64 = tracks.iter().map(GridLength::fixed_cells).sum();
+        let gutters = f64::from(gap) * (self.count - 1) as f64;
+        (f64::from(self.cells) - fixed - gutters).max(0.0)
+    }
+}
+
+fn measure_grid_spans(
+    lengths: &mut [GridLength],
+    spans: &mut [GridSpanMeasurement],
+    gap: u16,
+) -> f64 {
+    // Resolve shorter spans first so larger spans can reuse their measured track sizes.
+    spans.sort_by_key(|span| span.count);
+    let mut fractional_spans = Vec::new();
+    for span in spans {
+        let tracks = &mut lengths[span.start..span.start + span.count];
+        let weight: f64 = tracks.iter().map(GridLength::weight).sum();
+        if weight > 0.0 {
+            fractional_spans.push((span, weight));
+            continue;
+        }
+
+        let extra = (span.remaining(tracks, gap) - 1e-9).ceil() as usize;
+        let auto_count = tracks
+            .iter()
+            .filter(|track| matches!(track, GridLength::Auto(_)))
+            .count();
+        let autos = tracks.iter_mut().filter_map(|track| match track {
+            GridLength::Auto(cells) => Some(cells),
+            _ => None,
+        });
+        if extra > 0 && auto_count > 0 {
+            let cells_per_track = extra / auto_count;
+            let remainder = extra % auto_count;
+            for (index, cells) in autos.enumerate() {
+                *cells =
+                    cells.saturating_add((cells_per_track + usize::from(index < remainder)) as u16);
+            }
+        }
+    }
+
+    fractional_spans
+        .into_iter()
+        .fold(0.0_f64, |unit, (span, weight)| {
+            let tracks = &lengths[span.start..span.start + span.count];
+            unit.max(span.remaining(tracks, gap) / weight)
+        })
 }
 
 #[derive(Clone, Copy)]
@@ -221,19 +312,23 @@ impl Tracks {
         (i32::from(left), right.saturating_add(width) - left)
     }
 
-    pub(crate) fn stylesheet(lengths: &[GridLength], available: Option<u16>, gap: u16) -> Self {
+    pub(crate) fn stylesheet(
+        lengths: &mut [GridLength],
+        spans: &mut [GridSpanMeasurement],
+        available: Option<u16>,
+        gap: u16,
+    ) -> Self {
         let gutters = f64::from(gap) * lengths.len().saturating_sub(1) as f64;
         let mut fixed = 0.0;
         let mut total_weight = 0.0;
-        let mut minimum_unit: f64 = 0.0;
-        for length in lengths {
+        let mut minimum_unit = measure_grid_spans(lengths, spans, gap);
+        for length in lengths.iter() {
             match *length {
-                GridLength::Fixed(cells) => fixed += cells,
                 GridLength::Fraction { weight, minimum } if weight > 0.0 => {
                     total_weight += weight;
                     minimum_unit = minimum_unit.max(f64::from(minimum) / weight);
                 }
-                GridLength::Fraction { .. } => {}
+                _ => fixed += length.fixed_cells(),
             }
         }
         let unit = match available {
@@ -248,9 +343,8 @@ impl Tracks {
             .iter()
             .map(|length| {
                 let cells = match *length {
-                    GridLength::Fixed(cells) => cells,
                     GridLength::Fraction { weight, .. } if weight > 0.0 => weight * unit,
-                    GridLength::Fraction { .. } => 0.0,
+                    _ => length.fixed_cells(),
                 };
                 let start = (offset + 1e-9_f64).floor() as u16;
                 offset += cells;

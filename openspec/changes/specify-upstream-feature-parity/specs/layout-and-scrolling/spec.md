@@ -80,6 +80,14 @@ Grid SHALL support explicit rows and columns, track sizing, gutters and cell spa
 - THEN placement follows authored order and skips cells occupied by earlier spans
 - AND the resolved track sizes and gutters determine the visible rectangles and pointer targets
 
+#### Scenario: Measured grid spans account for existing tracks and gutters
+- GIVEN a stylesheet grid contains a child spanning multiple tracks
+- WHEN the axis is measured for layout
+- THEN fixed tracks, single-track measurements and internal gutters contribute to the required size
+- AND, for a span without positive fractional tracks, automatic tracks share any remaining requirement and earlier tracks receive leftover cells
+- AND, for a span with positive fractional tracks, intrinsic measurement preserves the authored weights and bounded layout allocates fractional space from the available extent
+- AND painting and input use the resolved rectangles and clip to the visible viewport
+
 #### Scenario: Stylesheet splits reserve space before docks
 - GIVEN a layout contains a stylesheet split and two stylesheet docks on the same edge
 - WHEN the viewport is arranged
