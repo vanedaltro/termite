@@ -60,6 +60,43 @@ impl EditorWidget {
         }
     }
 
+    fn scroll_wheel(
+        &mut self,
+        x: i8,
+        y: i8,
+        bounds: Rect,
+        wrapped: Option<WrappedEditor>,
+    ) -> (Option<WidgetOutcome>, i8, i8) {
+        let ((before_x, before_y), (max_x, max_y)) = if let Some(viewport) = wrapped {
+            let layout = EditorLayout::new(&self.editor, bounds.width);
+            let max_y = layout.row_count().saturating_sub(viewport.rows);
+            ((0, viewport.scroll), (0, max_y))
+        } else {
+            (
+                (self.scroll_x, self.scroll_y),
+                self.editor.scroll_limits(bounds.width, bounds.height),
+            )
+        };
+        let next_x = before_x.saturating_add_signed(i16::from(x)).min(max_x);
+        let next_y = before_y.saturating_add_signed(i16::from(y)).min(max_y);
+        if (next_x, next_y) == (before_x, before_y) {
+            return (None, x, y);
+        }
+        self.scroll_x = next_x;
+        self.scroll_y = next_y;
+        if wrapped.is_some() {
+            self.editor.follow_wrapped_caret = false;
+        }
+        (
+            Some(WidgetOutcome::Scrolled {
+                x: next_x,
+                y: next_y,
+            }),
+            if next_x == before_x { x } else { 0 },
+            if next_y == before_y { y } else { 0 },
+        )
+    }
+
     fn wrapped_input(
         &mut self,
         input: &InteractionInput,
@@ -72,21 +109,6 @@ impl EditorWidget {
         }
         let layout = EditorLayout::new(&self.editor, bounds.width);
         let event = match input {
-            InteractionInput::Pointer {
-                pointer: PointerKind::Wheel { y, .. },
-                ..
-            } => {
-                self.editor.follow_wrapped_caret = false;
-                self.scroll_x = 0;
-                self.scroll_y = viewport
-                    .scroll
-                    .saturating_add_signed(i16::from(*y))
-                    .min(layout.row_count().saturating_sub(viewport.rows));
-                return Some(WidgetOutcome::Scrolled {
-                    x: 0,
-                    y: self.scroll_y,
-                });
-            }
             InteractionInput::Key {
                 key:
                     key @ (KeySymbol::Up
@@ -340,25 +362,6 @@ impl Widget {
     ) -> Option<WidgetOutcome> {
         match self {
             Self::Editor(widget) => {
-                if let InteractionInput::Pointer {
-                    pointer: PointerKind::Wheel { x, y },
-                    ..
-                } = input
-                {
-                    let (max_x, max_y) = widget.editor.scroll_limits(bounds.width, bounds.height);
-                    widget.scroll_x = widget
-                        .scroll_x
-                        .saturating_add_signed(i16::from(*x))
-                        .min(max_x);
-                    widget.scroll_y = widget
-                        .scroll_y
-                        .saturating_add_signed(i16::from(*y))
-                        .min(max_y);
-                    return Some(WidgetOutcome::Scrolled {
-                        x: widget.scroll_x,
-                        y: widget.scroll_y,
-                    });
-                }
                 if matches!(input, InteractionInput::Key { key: KeySymbol::Tab, modifiers, .. } if modifiers.shift)
                 {
                     return None;
@@ -1435,6 +1438,32 @@ impl Session {
             (*viewport, links)
         });
         let wrapped_editor = frame.wrapped_editors.get(&key).copied();
+        if let InteractionInput::Pointer {
+            column,
+            row,
+            pointer: PointerKind::Wheel { x, y },
+            modifiers,
+        } = *input
+            && let Some(Widget::Editor(editor)) = self.widget_mut(key)
+        {
+            let (outcome, x, y) = editor.scroll_wheel(x, y, bounds, wrapped_editor);
+            if let Some(outcome) = outcome {
+                self.queue_widget(key, outcome);
+                self.invalidate(Invalidation::Paint);
+            }
+            if (x, y) != (0, 0) {
+                self.route_scroll(
+                    key,
+                    &InteractionInput::Pointer {
+                        column,
+                        row,
+                        pointer: PointerKind::Wheel { x, y },
+                        modifiers,
+                    },
+                )?;
+            }
+            return Ok(true);
+        }
         if let Some(geometry) = geometry
             && let Some(handled) = self.route_editor_pointer(key, input, geometry, wrapped_editor)
         {

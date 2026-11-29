@@ -56,6 +56,7 @@
   - [ ] Review the [stream layout design](design.md#proposed-stylesheet-stream-layout), then implement retained placements and verify geometry and routing across installed APIs.
   - [x] Route wheel and keyboard scrolling, reveal descendants through nested viewports, and persist resize-clamped offsets. [Shared scroll replay](../../../tests/fixtures/scroll-regions.ndjson)
   - [x] Support forced programmatic offsets and reveal across locked overflow axes, and route diagonal wheel axes independently through nested viewports. [Shared scroll policy replay](../../../tests/fixtures/scroll-policy.ndjson)
+  - [x] Route unused wheel axes from fields and wrapped or unwrapped editors to their enclosing scroll regions. [Editor wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L34)
   - [x] Measure collection controls, tab headers and document content for horizontal overflow, and reflow after tree or log updates. [Shared widget overflow replay](../../../tests/fixtures/stylesheet-widget-overflow.ndjson)
   - [x] Verify typed grid spans, weighted tracks, gaps, and dock reservations on resize through every consumer API. [Shared grid and docking replay](../../../tests/fixtures/grid-and-docking.ndjson)
   - [x] Place stylesheet splits and docks in rows and columns, keeping them fixed during automatic scrolling. [Shared edge placement replay](../../../tests/fixtures/stylesheet-flow-edges.ndjson)

@@ -208,6 +208,12 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 ### Requirement: Scrollable regions
 Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scrollbar position and size, gutter reservation and visibility, programmatic reveal, and clamped offsets after resize or content changes.
 
+#### Scenario: Hand unused editor wheel axes to enclosing regions
+- GIVEN a field or document editor is mounted inside a scroll region
+- WHEN pointer wheel input reaches the editor and an axis cannot move its viewport
+- THEN that axis SHALL reach the nearest enclosing scroll region that can move
+- AND the editor SHALL emit a scroll outcome only if at least one of its offsets changes
+
 #### Scenario: Scrollable regions conformance
 - GIVEN a child is focused beyond the lower edge of a scrolling container
 - WHEN the runtime reveals the focused child and the container then grows
