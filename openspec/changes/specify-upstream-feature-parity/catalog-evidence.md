@@ -159,6 +159,22 @@ first-line measurement, paint, and row targeting agree across two
 items, including a click on the wide glyph's continuation cell.
 [Pinned Selection prompt](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_selection_list.py#L57) · [Termite replay](../../../tests/fixtures/choice-viewport.ndjson#L80)
 
+### Masked input placeholders
+
+The pinned Textual field used template `99-99;_`, value `12-`, and
+placeholder `ab-cd`. It displayed `12-cd`. Clicking the last unfilled
+slot or pressing Right kept the cursor at the end of `12-`.
+Typing `8` produced the value `12-8` and displayed `12-8d`.
+Changing the placeholder to the shorter `XY` repainted the field as
+`12-8_` while keeping the value and cursor.
+
+Termite displays its template blank marker at those empty positions.
+Its [shared replay](../../../tests/fixtures/input-template.ndjson#L88)
+checks the same trailing-slot edit behavior. It also checks that
+an enabled line-number setting does not offset clicks in a template
+field, whose painted bounds start at the first text cell.
+[Pinned placeholder update](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_masked_input.py#L520) · [Proposed mapping](design.md#proposed-template-placeholders)
+
 ### Chart axes, legends and datasets
 
 A standalone Rust probe rendered Ratatui 0.30.2 into cell buffers with

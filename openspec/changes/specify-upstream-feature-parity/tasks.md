@@ -128,7 +128,7 @@
   - [x] Report ordered component and descendant focus changes, including retained reparenting and screen restoration. [Shared focus replay](../../../tests/fixtures/focus.ndjson)
   - [x] Add independent named screen modes with saved stacks and focus, including modal restoration and inactive-mode cleanup. [Shared screen mode replay](../../../tests/fixtures/screen-modes.ndjson)
   - [x] Render reusable key and contextual help panels from the active shortcut scope. [Shared help panel replay](../../../tests/fixtures/help-panels.ndjson)
-- [x] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
+- [ ] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
   - [x] Keep the display column across short unwrapped rows and wide graphemes, with the same mapping for Shift selection and a reset on Home. [Editor replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L82)
   - [x] Verify that a soft-wrapped editor hides a gutter that cannot fit, restores complete line numbers after resizing, and keeps pointer offsets aligned. Verify JSON colors during editing and selection recovery on undo. [Editor soft-wrap replay](../../../tests/fixtures/editor-soft-wrap.ndjson)
   - [x] Append structured and batched entries, clear history, and render log offsets beyond 65,535 lines. [Shared log replay](../../../tests/fixtures/log-operations.ndjson)
@@ -145,6 +145,8 @@
   - [x] Support ordered field validators, numeric bounds and structured validation failures. [Shared validation replay](../../../tests/fixtures/field-validation.ndjson)
   - [x] Accept raw and formatted edits in template-based fields with required and optional slots. [Shared input template replay](../../../tests/fixtures/input-template.ndjson)
   - [x] Compare masked-field pointer placement over separators and verify byte offsets and visible caret placement across wide input. [Pointer case](../../../tests/fixtures/input-template.ndjson#L71)
+  - [x] Compare trailing unfilled-slot input and positional placeholders in pinned Textual. Verify that the Termite template's painted origin governs pointer hits with line numbers enabled. [Template evidence](catalog-evidence.md#masked-input-placeholders)
+  - [ ] Review the [template placeholder design](design.md#proposed-template-placeholders), then implement and verify positional placeholders across installed APIs.
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)
   - [x] Validate whole-field regular expressions and absolute URL syntax. [Shared pattern validation replay](../../../tests/fixtures/field-patterns.ndjson)
   - [x] Accept application-defined field validation results for the current mounted value. [Shared custom validation replay](../../../tests/fixtures/host-field-validation.ndjson)

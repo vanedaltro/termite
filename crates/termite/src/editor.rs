@@ -985,7 +985,7 @@ impl Editor {
         let mut base = 0;
         for (index, line) in self.value().split('\n').enumerate() {
             if index == row {
-                let gutter = if self.line_numbers {
+                let gutter = if self.line_numbers && self.template.is_none() {
                     (index + 1).to_string().len() + 3
                 } else {
                     0

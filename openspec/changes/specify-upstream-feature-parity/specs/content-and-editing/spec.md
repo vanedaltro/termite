@@ -107,6 +107,14 @@ literal separators, case conversion, and validation of formatted input.
 - WHEN the user clicks a separator that precedes an editable value
 - THEN the reported cursor and the visible caret SHALL point to the next editable slot
 - AND a click on the continuation of a wide editable glyph SHALL address that glyph's starting byte
+- AND template fields SHALL use the painted text origin even when the editor's line-number option is enabled
+
+#### Scenario: Display positional placeholders in a template field
+- GIVEN a partially filled template has placeholder text for some slot positions
+- WHEN the field paints or replaces its placeholder
+- THEN the empty slots SHALL show the applicable placeholder graphemes and use the template blank marker for uncovered slots
+- AND the placeholder SHALL leave the value, validation, and undo history unchanged
+- AND pointer placement after the stored value SHALL address its current end
 
 ### Requirement: Log operations and structured entries
 Logs SHALL support appending batches of plain entries, appending styled
