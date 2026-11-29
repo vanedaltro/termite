@@ -35,6 +35,21 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - AND registering or unregistering the plain node as a text recipient updates its match and layout
 - AND a replacement mount cannot inherit the previous owner's registration
 
+#### Scenario: Query color policy and resolve final frame colors
+- GIVEN rules use `:ansi` and `:nocolor` to select styles and visibility
+- WHEN a caller switches between native and RGB palette handling and toggles the no-color preference
+- THEN the query and cascade match the two states independently, with monochrome depth also activating `:nocolor`
+- AND affected geometry and focus reconcile before the next frame is inspected
+- AND native no-color uses terminal defaults, while RGB no-color projects explicit foreground, background and underline colors to grayscale within the configured depth
+- AND a malformed policy request preserves the previous matches, geometry and snapshot bytes
+
+#### Scenario: Sample host no-color preference explicitly
+- GIVEN the caller requests a host environment sample and `NO_COLOR` is present with an empty value
+- WHEN the policy is applied
+- THEN `:nocolor` matches and the selected palette handling controls the color projection
+- AND the sampled preference remains in effect until the next explicit policy update
+- AND headless requests with explicit policy values yield the same snapshots across installed consumers
+
 #### Scenario: Structural selectors follow displayed siblings
 - GIVEN a view contains siblings of different component types and a pane switcher
 - WHEN a caller reorders the siblings or selects another pane

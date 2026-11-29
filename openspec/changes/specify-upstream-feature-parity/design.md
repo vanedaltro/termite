@@ -83,6 +83,46 @@ The maintainer approved this compatibility design for implementation. The
 implementation will document the public Rust types, extended snapshot
 encoding and backend support table alongside the verified behavior.
 
+## Proposed terminal color policies
+
+Termite already preserves indexed colors at truecolor and indexed depths.
+Its monochrome depth maps all colors to terminal defaults. The pinned
+Textual app makes ANSI palette handling and no-color preference separately
+observable. The [selector and filter probe](catalog-evidence.md#pseudo-class-reconciliation)
+records the four combinations.
+
+- Add a typed Rust session policy and an additive, capability-gated shared
+  document operation. Set palette handling to native or resolved RGB, and
+  set the no-color preference explicitly or sample `NO_COLOR` on request
+  from the host environment. An empty value counts as present. Sample once
+  per policy update and leave the process environment untouched. Existing
+  callers start with native palette handling and no explicit no-color
+  preference. Explicit monochrome depth also activates `:nocolor`.
+- Match `:ansi` when native palette handling is selected, independently of
+  the depth and `:nocolor` match. Match `:nocolor` when the explicit or
+  sampled preference is active or depth is monochrome. Use those states
+  for queries, cascade, and suspended screens. Apply the policy atomically
+  and recompute affected layout, focus, and paint before exposing the frame.
+  Reject invalid shared requests before changing policy or frame state.
+- Convert colors after layout, blending, and compositing, using the
+  completed-frame color projection. In RGB mode, resolve explicit indexed
+  colors through Termite's export palette, with an optional 16-entry RGB
+  override for the first 16 slots. Keep terminal-default colors implicit.
+  With no-color enabled, native mode uses terminal defaults and RGB mode
+  uses luminance grayscale (0.2126 red, 0.7152 green, 0.0722 blue, rounded
+  to the nearest integer). Apply the same policy to foreground, background,
+  and underline color. Preserve glyphs, text attributes, and hit regions.
+- Apply the configured depth to the resulting colors. At indexed depth,
+  map grayscale to the closest supported neutral xterm entry, including
+  black and white. Explicit monochrome depth always uses terminal
+  defaults. The legacy snapshot encoding and the existing color-depth
+  operation remain available with their original behavior.
+- Compare both snapshot encodings, browser cells, SVG, and terminal draws
+  against the same staged policy. Verify consecutive transitions to catch
+  stale foreground, background, and underline colors. Include explicit
+  policy and opt-in environment cases in native terminal PTYs, and report
+  any backend-level suppression separately from logical frame results.
+
 ## Proposed TextArea syntax profiles
 
 The pinned TextArea offers an optional language catalog, caller-provided

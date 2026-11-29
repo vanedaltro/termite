@@ -112,11 +112,24 @@ The Termite [focus capability replay](../../../tests/fixtures/stylesheet-states.
 checks the same distinction and adds registration, removal and keyed
 replacement of a text recipient without transferring focus.
 
-The two remaining names describe independent upstream states.
-`:ansi` followed the explicit ANSI setting. Under `NO_COLOR=1`,
-`:nocolor` matched with either ANSI setting. Termite currently exposes
-color-depth configuration. Define how both independent states map to its
-color policies before implementing those selectors.
+The two remaining names describe independent upstream states. The pinned
+headless app queried `#target:ansi` and `#target:nocolor`, then applied
+the app's active filters to a bold Rich segment with native ANSI red
+foreground and `#00ff00` background. The app used its default dark
+theme. The segment remained bold in every case.
+
+| Explicit ANSI setting | `NO_COLOR` | Selector matches | Filtered foreground and background |
+| --- | --- | --- | --- |
+| Disabled | Absent | Neither | RGB `#f4005f` and `#00ff00` |
+| Enabled | Absent | `:ansi` | Native ANSI red and RGB `#00ff00` |
+| Disabled | Empty or `1` | `:nocolor` | RGB `#3b3b3b` and `#b6b6b6` |
+| Enabled | Empty or `1` | Both | Terminal default for both |
+
+Termite's existing truecolor depth retains indexed colors, and its
+monochrome depth resets colors to terminal defaults. The
+[terminal color policy design](design.md#proposed-terminal-color-policies)
+specifies how the two selectors and final color conversion fit those
+settings. [Pinned Textual app](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L604) · [Pinned Textual filters](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/filter.py#L77)
 
 ## Style cases
 
