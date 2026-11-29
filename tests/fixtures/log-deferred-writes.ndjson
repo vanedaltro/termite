@@ -1,0 +1,31 @@
+{"request":{"op":"stylesheet","css":"#log { display: none; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"log","key":6,"id":"log","markup":true,"rows":5}]}},"expect":{}}
+{"request":{"op":"write_log","key":6,"text":"[bold]first second[/]","wrap":true},"expect":null}
+{"request":{"op":"append_log_lines","key":6,"lines":["third"]},"expect":null}
+{"request":{"op":"append_log_node","key":6,"rows":1,"width":5,"node":{"kind":"label","key":7,"text":"four"}},"expect":null}
+{"request":{"op":"append_log_value","key":6,"value":5},"expect":null}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":0}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"     "]]}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"log","key":6,"id":"log","rows":5}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#log { width: 7; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"first"],[0,1,"second"],[0,2,"third"],[0,3,"four"],[0,4,"5"]],"cell_styles":[[0,0,{"bold":true}],[0,1,{"bold":true}],[0,2,{"bold":false}]]}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":4}}
+{"request":{"op":"stylesheet","css":"#log { display: none; }"},"expect":null}
+{"request":{"op":"append_log_node","key":6,"rows":1,"node":{"kind":"label","key":7,"text":"cancelled"}},"expect":null}
+{"request":{"op":"clear_log","key":6},"expect":null}
+{"request":{"op":"stylesheet","css":""},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"         "]]}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":0}}
+{"request":{"op":"stylesheet","css":"#log { display: none; }"},"expect":null}
+{"request":{"op":"append_log_node","key":6,"rows":65535,"node":{"kind":"label","key":7,"text":"oversized"}},"expect":null}
+{"request":{"op":"append_log_lines","key":6,"lines":["next"]},"expect":null}
+{"request":{"op":"stylesheet","css":""},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"next"]]}
+{"request":{"op":"poll_widget"},"expect":{"key":6,"outcome":{"kind":"log_write_failed","message":"invalid viewport dimensions"}}}
+{"request":{"op":"stylesheet","css":"#log { display: none; }"},"expect":null}
+{"request":{"op":"write_log","key":6,"text":"old mount","wrap":true},"expect":null}
+{"request":{"op":"submit","root":{"kind":"label","key":1,"text":"new screen"}},"expect":{}}
+{"request":{"op":"stylesheet","css":""},"expect":null}
+{"request":{"op":"submit","root":{"kind":"log","key":6,"id":"log","rows":2}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"         "]]}
+{"request":{"op":"widget_state","key":6},"expect":{"entries":0}}

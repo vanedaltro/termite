@@ -257,5 +257,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_LOG_WRITE_SCROLL");
     lua_pushinteger(lua, TERMITE_CAP_LOG_WIDTH_OPTIONS);
     lua_setfield(lua, -2, "CAP_LOG_WIDTH_OPTIONS");
+    lua_pushinteger(lua, TERMITE_CAP_LOG_DEFERRED_WRITES);
+    lua_setfield(lua, -2, "CAP_LOG_DEFERRED_WRITES");
     return 1;
 }

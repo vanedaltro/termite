@@ -68,6 +68,7 @@
   - [x] Append styled snapshots of renderable nodes with retained targets and no changes to the mounted component tree. [Shared renderable replay](../../../tests/fixtures/log-renderable.ndjson)
   - [x] Override tail scrolling per write while preserving horizontal offset and the following policy. [Shared scroll-override replay](../../../tests/fixtures/log-write-scroll.ndjson)
   - [x] Negotiate write widths for wrapped text and rendered nodes using expand, shrink, minimum, and explicit-width controls. [Shared width replay](../../../tests/fixtures/log-width-options.ndjson)
+  - [x] Defer width-dependent writes in order and clear them with log history or unmount. [Shared deferred-write replay](../../../tests/fixtures/log-deferred-writes.ndjson)
   - [x] Support ordered field validators, numeric bounds and structured validation failures. [Shared validation replay](../../../tests/fixtures/field-validation.ndjson)
   - [x] Accept raw and formatted edits in template-based fields with required and optional slots. [Shared input template replay](../../../tests/fixtures/input-template.ndjson)
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)

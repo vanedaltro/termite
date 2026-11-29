@@ -452,7 +452,11 @@ impl Session {
             return Err(Error::InvalidView(ViewError::UnknownComponent(key)));
         }
         self.refresh_frame()?;
-        self.reveal_arranged_component(key, force)
+        let changed = self.reveal_arranged_component(key, force)?;
+        if changed {
+            self.flush_log_writes()?;
+        }
+        Ok(changed)
     }
 
     pub(crate) fn route_scroll(

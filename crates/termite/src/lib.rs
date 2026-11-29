@@ -762,16 +762,19 @@ impl Session {
     }
 
     fn refresh_frame(&mut self) -> Result<&Frame, Error> {
-        self.paint_frame_cache()?;
+        let mut painted = self.paint_frame_cache()?;
         if std::mem::take(&mut self.focus_reveal)
             && let Some(key) = self.focus
         {
-            self.reveal_arranged_component(key, false)?;
+            painted |= self.reveal_arranged_component(key, false)?;
+        }
+        if painted {
+            self.flush_log_writes()?;
         }
         Ok(self.frame.as_ref().expect("frame refreshed"))
     }
 
-    fn paint_frame_cache(&mut self) -> Result<(), Error> {
+    fn paint_frame_cache(&mut self) -> Result<bool, Error> {
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
         let now = self.scheduler.now();
@@ -827,8 +830,9 @@ impl Session {
             self.sync_wrapped_editors();
             self.motion_frame_time = Some(now);
             self.dirty = Invalidation::None;
+            return Ok(true);
         }
-        Ok(())
+        Ok(false)
     }
 
     /// Opt into OSC 8 output when the application knows its terminal supports it.

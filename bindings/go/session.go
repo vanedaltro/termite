@@ -77,6 +77,7 @@ const CapabilityLogHighlightRules = C.TERMITE_CAP_LOG_HIGHLIGHT_RULES
 const CapabilityLogRenderable = C.TERMITE_CAP_LOG_RENDERABLE
 const CapabilityLogWriteScroll = C.TERMITE_CAP_LOG_WRITE_SCROLL
 const CapabilityLogWidthOptions = C.TERMITE_CAP_LOG_WIDTH_OPTIONS
+const CapabilityLogDeferredWrites = C.TERMITE_CAP_LOG_DEFERRED_WRITES
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

@@ -105,3 +105,10 @@ structured values, and clearing retained history.
 - THEN the entry is measured in terminal cells and expands or shrinks against the content viewport as requested
 - AND a configured minimum applies after expansion or shrinking
 - AND an explicit width takes precedence over negotiation
+
+#### Scenario: Defer writes until a log has a layout
+- GIVEN a mounted log has no usable width
+- WHEN a width-dependent write arrives before subsequent writes
+- THEN the writes are committed in arrival order when a width becomes available
+- AND clearing or unmounting discards pending entries
+- AND a deferred size error reports a widget outcome and later writes still commit

@@ -354,6 +354,15 @@ resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
 
+ABI 1.44 advertises `TERMITE_CAP_LOG_DEFERRED_WRITES`. If a mounted
+log has no usable content width, a width-dependent write waits for
+layout. Subsequent writes to that log wait in arrival order. Layout
+refresh applies the queued writes, including their scroll overrides.
+`widget_state` counts retained entries. Clearing or unmounting a log
+discards its pending writes. If a deferred snapshot exceeds the
+renderer's size limit once its width is known, `poll_widget` reports
+`log_write_failed` with a message and later queued writes proceed.
+
 ABI 1.43 advertises `TERMITE_CAP_LOG_WIDTH_OPTIONS`. A log may set a
 positive `min_width`. Wrapped text and node snapshots may supply
 `expand` and `shrink`. When any of these controls is present, the

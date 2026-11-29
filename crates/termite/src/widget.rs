@@ -18,7 +18,8 @@ pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
 use crate::{
     Choice, EditEvent, Editor, Error, Frame, InteractionInput, Invalidation, Key, KeyPhase,
     KeySymbol, LogView, LogWidth, Node, PointerButton, PointerKind, Rect, RichText, Session, Size,
-    TextSpan, TextStyle, TextTarget, Tree, TreeEntry, ViewError, editor::EditorLayout, view::Kind,
+    TextSpan, TextStyle, TextTarget, Tree, TreeEntry, ViewError, editor::EditorLayout,
+    log_view::LogWrite, view::Kind,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -469,6 +470,9 @@ pub enum WidgetOutcome {
         x: u16,
         y: u16,
     },
+    LogWriteFailed {
+        message: String,
+    },
     Cursor {
         item: Option<Key>,
     },
@@ -524,6 +528,12 @@ pub struct WidgetEvent {
     pub key: Key,
     pub generation: u64,
     pub outcome: WidgetOutcome,
+}
+
+fn frame_log_width(frame: &Frame, key: Key) -> Option<NonZeroU16> {
+    frame
+        .widget_geometry(key)
+        .and_then(|geometry| NonZeroU16::new(geometry.bounds.width))
 }
 
 impl Session {
@@ -675,6 +685,27 @@ impl Session {
         entries: impl IntoIterator<Item = Vec<TextSpan>>,
         scroll_end: Option<bool>,
     ) -> Result<(), Error> {
+        let log = self.log_mut(key)?;
+        if !log.retains_writes() {
+            return Ok(());
+        }
+        if !log.pending.is_empty() {
+            let entries: Vec<_> = entries.into_iter().collect();
+            if !entries.is_empty() {
+                log.pending
+                    .push_back((LogWrite::Entries(entries), scroll_end));
+            }
+            return Ok(());
+        }
+        self.commit_log_entries(key, entries, scroll_end)
+    }
+
+    fn commit_log_entries(
+        &mut self,
+        key: Key,
+        entries: impl IntoIterator<Item = Vec<TextSpan>>,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
         self.ensure_open()?;
         let Some(Widget::Log { view, rows }) = self.widget_mut(key) else {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
@@ -775,14 +806,7 @@ impl Session {
         scroll_end: Option<bool>,
     ) -> Result<(), Error> {
         let minimum = self.log_mut(key)?.min_width();
-        let viewport = self.log_width(key, options.width)?;
-        let width = if options.width.is_none() && options.negotiates(minimum) {
-            options.resolve(viewport, crate::render::span_columns(&spans), minimum)
-        } else {
-            viewport
-        };
-        let spans = RichText::new(spans).word_wrapped_spans(width);
-        self.append_log_entries(key, [spans], scroll_end)
+        self.submit_log_write(key, LogWrite::Wrapped(spans, options, minimum), scroll_end)
     }
 
     /// Append a rendered frame as one log entry.
@@ -833,7 +857,80 @@ impl Session {
         scroll_end: Option<bool>,
     ) -> Result<(), Error> {
         let minimum = self.log_mut(key)?.min_width();
-        let viewport = self.log_width(key, options.width)?;
+        if let Some(width) = options.width {
+            crate::cell_count(Size::new(width.get(), rows.get()))?;
+        }
+        self.submit_log_write(
+            key,
+            LogWrite::Node(node, options, minimum, rows),
+            scroll_end,
+        )
+    }
+
+    fn submit_log_write(
+        &mut self,
+        key: Key,
+        write: LogWrite,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
+        let viewport = if write.needs_viewport() {
+            frame_log_width(self.inspect_frame()?, key)
+        } else {
+            None
+        };
+        let log = self.log_mut(key)?;
+        if !log.pending.is_empty() || (viewport.is_none() && write.needs_viewport()) {
+            if let LogWrite::Node(node, ..) = &write {
+                node.validate().map_err(Error::InvalidView)?;
+            }
+            if log.retains_writes() {
+                log.pending.push_back((write, scroll_end));
+            }
+            return Ok(());
+        }
+        self.finish_log_write(key, write, viewport, scroll_end)
+    }
+
+    fn finish_log_write(
+        &mut self,
+        key: Key,
+        write: LogWrite,
+        viewport: Option<NonZeroU16>,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
+        match write {
+            LogWrite::Entries(entries) => self.commit_log_entries(key, entries, scroll_end),
+            LogWrite::Wrapped(spans, options, minimum) => {
+                let width = options.width.unwrap_or_else(|| {
+                    let viewport = viewport.expect("ready log write has a viewport");
+                    if options.negotiates(minimum) {
+                        options.resolve(viewport, crate::render::span_columns(&spans), minimum)
+                    } else {
+                        viewport
+                    }
+                });
+                let spans = RichText::new(spans).word_wrapped_spans(width);
+                self.commit_log_entries(key, [spans], scroll_end)
+            }
+            LogWrite::Node(node, options, minimum, rows) => {
+                let width = options
+                    .width
+                    .or(viewport)
+                    .expect("ready log write has a width");
+                let frame = self.render_log_node(node, options, minimum, rows, width)?;
+                self.commit_log_entries(key, crate::log_view::frame_spans(&frame), scroll_end)
+            }
+        }
+    }
+
+    fn render_log_node(
+        &mut self,
+        node: Node,
+        options: LogWidth,
+        minimum: Option<NonZeroU16>,
+        rows: NonZeroU16,
+        viewport: NonZeroU16,
+    ) -> Result<Frame, Error> {
         self.refresh_stylesheet();
         let mut snapshot = Session::headless(Size::new(viewport.get(), 1), self.theme)?;
         snapshot.styles = self.styles.clone();
@@ -864,22 +961,42 @@ impl Session {
         crate::cell_count(size)?;
         snapshot.size = size;
         snapshot.invalidate(Invalidation::Layout);
-        self.append_log_entries(
-            key,
-            crate::log_view::frame_spans(&snapshot.draw()?),
-            scroll_end,
-        )
+        snapshot.draw()
     }
 
-    fn log_width(&mut self, key: Key, width: Option<NonZeroU16>) -> Result<NonZeroU16, Error> {
-        self.log_mut(key)?;
-        match width {
-            Some(width) => Ok(width),
-            None => self
-                .inspect_frame()?
-                .widget_geometry(key)
-                .and_then(|geometry| NonZeroU16::new(geometry.bounds.width))
-                .ok_or(Error::InvalidView(ViewError::InvalidWidget(key))),
+    pub(crate) fn flush_log_writes(&mut self) -> Result<(), Error> {
+        fn collect(node: &Node, frame: &Frame, ready: &mut Vec<(Key, NonZeroU16)>) {
+            if let Kind::Widget(Widget::Log { view, .. }) = &node.kind
+                && !view.pending.is_empty()
+                && let Some(width) = frame_log_width(frame, node.key)
+            {
+                ready.push((node.key, width));
+            }
+            node.visit_displayed_children(|child| collect(child, frame, ready));
+        }
+
+        loop {
+            let mut ready = Vec::new();
+            if let (Some(root), Some(frame)) = (&self.root, &self.frame) {
+                collect(root, frame, &mut ready);
+            }
+            if ready.is_empty() {
+                return Ok(());
+            }
+            for (key, width) in ready {
+                let pending = std::mem::take(&mut self.log_mut(key)?.pending);
+                for (write, scroll_end) in pending {
+                    if let Err(error) = self.finish_log_write(key, write, Some(width), scroll_end) {
+                        self.queue_widget(
+                            key,
+                            WidgetOutcome::LogWriteFailed {
+                                message: error.to_string(),
+                            },
+                        );
+                    }
+                }
+            }
+            self.paint_frame_cache()?;
         }
     }
 

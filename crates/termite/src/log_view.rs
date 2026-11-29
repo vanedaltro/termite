@@ -5,7 +5,7 @@ use std::{collections::VecDeque, num::NonZeroU16, ops::Range};
 use serde_json::Value;
 
 use crate::{
-    Color, EditorSyntax, Frame, LogHighlight, LogHighlightRule, MarkupError, RichText,
+    Color, EditorSyntax, Frame, LogHighlight, LogHighlightRule, MarkupError, Node, RichText,
     TextOverflow, TextSpan, TextStyle,
     syntax::{highlight_spans, rule_highlights},
 };
@@ -39,6 +39,22 @@ impl LogWidth {
         NonZeroU16::new(columns)
             .unwrap_or(NonZeroU16::MIN)
             .max(minimum.unwrap_or(NonZeroU16::MIN))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum LogWrite {
+    Entries(Vec<Vec<TextSpan>>),
+    Wrapped(Vec<TextSpan>, LogWidth, Option<NonZeroU16>),
+    Node(Node, LogWidth, Option<NonZeroU16>, NonZeroU16),
+}
+
+impl LogWrite {
+    pub(crate) fn needs_viewport(&self) -> bool {
+        match self {
+            Self::Entries(_) => false,
+            Self::Wrapped(_, options, _) | Self::Node(_, options, _, _) => options.width.is_none(),
+        }
     }
 }
 
@@ -77,6 +93,7 @@ impl Entry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogView {
     entries: VecDeque<Entry>,
+    pub(crate) pending: VecDeque<(LogWrite, Option<bool>)>,
     limit: usize,
     max_lines: Option<usize>,
     min_width: Option<NonZeroU16>,
@@ -95,6 +112,7 @@ impl LogView {
     pub fn new(limit: usize, follow_tail: bool) -> Self {
         Self {
             entries: VecDeque::new(),
+            pending: VecDeque::new(),
             limit,
             max_lines: None,
             min_width: None,
@@ -127,6 +145,10 @@ impl LogView {
 
     pub(crate) fn min_width(&self) -> Option<NonZeroU16> {
         self.min_width
+    }
+
+    pub(crate) fn retains_writes(&self) -> bool {
+        self.limit != 0 && self.max_lines != Some(0)
     }
 
     /// Configure markup and syntax highlighting for formatted text writes.
@@ -174,6 +196,11 @@ impl LogView {
             .map(|entry| entry.rows)
             .fold(0usize, usize::saturating_add);
         self.entries = old.entries.iter().skip(skip).cloned().collect();
+        if self.retains_writes() {
+            self.pending.clone_from(&old.pending);
+        } else {
+            self.pending.clear();
+        }
         self.rows = old.rows.saturating_sub(removed_rows);
         self.scroll_y = old.scroll_y.saturating_sub(removed_rows);
         self.scroll_x = old.scroll_x;
@@ -194,7 +221,7 @@ impl LogView {
         viewport_rows: u16,
     ) {
         let mut entries = entries.into_iter().peekable();
-        if self.limit == 0 || self.max_lines == Some(0) || entries.peek().is_none() {
+        if !self.retains_writes() || entries.peek().is_none() {
             return;
         }
         if scroll_end == Some(false) {
@@ -282,6 +309,7 @@ impl LogView {
     /// Remove all entries and restore the configured initial scroll behavior.
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.pending.clear();
         self.rows = 0;
         self.scroll_x = 0;
         self.scroll_y = 0;
