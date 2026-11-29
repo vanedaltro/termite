@@ -32,7 +32,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Lists and trees | Rust tree tests and staged gallery replay | Index list, tree and directory cases, including retained selection |
 | Data tables | [Data table case index](catalog-evidence.md#widget-cases), [sort and width replay](../../../tests/fixtures/data-table-sort.ndjson), and [Rust table tests](../../../crates/termite/tests/table.rs) | Covers navigation, pinned bands, resize, labels, hidden cursor scrolling, styled cells, multiline rows, keyed header clicks, alternating row styles, stable sorting and measured widths. [Cursor navigation replay](../../../tests/fixtures/data-table-cursor-navigation.ndjson) verifies axis-specific keyboard behavior. [Cell geometry replay](../../../tests/fixtures/data-table-cell-geometry.ndjson) verifies configurable header height and cell padding. [Table hover](../../../tests/fixtures/data-table-hover.ndjson) verifies cell, row and column highlights and keyboard suppression. [Cursor styling](../../../tests/fixtures/data-table-cursor-style.ndjson) verifies custom color priorities. [Programmatic movement](../../../tests/fixtures/data-table-cursor-movement.ndjson) verifies keyed cursor changes, immediate reveal, and event rules. [Click activation](../../../tests/fixtures/data-table-click-activation.ndjson) checks supported cursor modes, pinned bands, hidden cursors and default behavior. [Animated reveal](../../../tests/fixtures/data-table-animated-reveal.ndjson) verifies sampled scroll offsets, resize, replacement, interruption, and reduced motion. Audit remaining custom rendering equivalents |
 | Tabs and content containers | Rust pane tests and staged gallery replay | Index tabs, tab panes, collapsible regions and content switching separately |
-| Labels and structural widgets | Rust chrome tests, staged gallery, [structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson), [structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson), and [footer actions](../../../tests/fixtures/footer-actions.ndjson) | Verify hosted installs. Audit pinned header clock, title overrides, and footer scrolling and grouping options |
+| Labels and structural widgets | Rust chrome tests, staged gallery, [structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson), [structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson), [screen titles](../../../tests/fixtures/screen-titles.ndjson), and [footer actions](../../../tests/fixtures/footer-actions.ndjson) | Verify hosted installs. Audit the pinned header clock and tall state, and footer scrolling and grouping |
 | Progress and indicators | Rust visual tests, staged gallery replay and the [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) | The thin gauge reflows with viewport width and independently styles each segment. Audit Textual's loading cover lifecycle, input suppression and reduced-motion fallback |
 | Charts and sparklines | Rust visual tests, staged gallery replay, the [named axes and dataset replay](../../../tests/fixtures/chart-and-gauge.ndjson) and [sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson) | The replays cover chart labels, legends and clipping, plus styled, missing and directional sparkline data. Audit the remaining chart configuration options and verify release installs on the declared hosts |
 | Canvas and drawing primitives | Rust drawing tests, staged gallery and [marker replay](../../../tests/fixtures/drawing-markers.ndjson) | Dot and custom single-cell glyphs and explicit Braille dots have replay evidence. The proposed shared raster covers additional visual modes and overlapping subcell colors |
@@ -86,6 +86,13 @@ Textual activates an enabled footer item on a pointer press through the
 active key binding. Termite uses the same winning binding for the hint
 and its pointer action, and updates it when focus or the active screen
 changes. [Pinned Textual footer](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_footer.py)
+
+Textual resolves each header field from the screen override when present
+and otherwise uses the corresponding application value. Termite applies
+the same lookup to each visible screen, including a modal's backdrop,
+and retains the overrides when switching modes. Consumers discover this
+document support by checking ABI 1.64. The capability mask stays within
+the positive range of Lua's signed integer type. [Pinned Textual header](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_header.py)
 
 ## Local Chromium verification
 
@@ -170,6 +177,16 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
 ## Isolated consumer installation
+
+At `e1d2c4b`, six independently installed consumers each matched 4,028
+expected replies across 114 replays on macOS 26.7 arm64 with Rust 1.88.
+All 53 [screen title checkpoints](../../../tests/fixtures/screen-titles.ndjson)
+passed. The Python and Lua version accessors reported support for ABI
+1.64, and all five ABI 1.0 clients passed against the candidate.
+The locked workspace all-target suite passed 94 tests. Both PTY probes
+passed separately in the installed suite. Browser host and single-process
+Chromium, Crossterm and optional terminal adapters, all features, the
+embedded build and all 11 Ratatui-free dependency profiles passed.
 
 At `729509c`, six independently installed consumers each matched 3,975
 expected replies across 113 replays on macOS 26.7 arm64 with Rust 1.88.
