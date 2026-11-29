@@ -721,3 +721,16 @@ with three spaces before `X` on the second row.
 | `pointer` | [Pointer shape replay](../../../tests/fixtures/stylesheet-pointer.ndjson) tests ancestor fallback, capture, focus, selector priority, validation and reset in all six APIs. [Default pointer replay](../../../tests/fixtures/pointer-defaults.ndjson) tests buttons, editors, radio items, inline targets, tabs, stylesheet overrides and scrollbar drag release. [Viewport and modal cases](../../../tests/fixtures/pointer-defaults.ndjson#L73) verify that hit targets and hints agree when popovers are clipped or resized. [PTY checks](../../../tests/verify_transport.py) assert OSC 22 output and cleanup. [Chromium checks](../../../tests/verify_browser.cjs) assert applied CSS cursor styles | Verify final release installs and revisit loading and selection hints with the associated widget capabilities |
 | `link_background`, `link_background_hover`, `link_color`, `link_color_hover`, `link_style`, `link_style_hover` | [Link steps 3–22](../../../tests/fixtures/stylesheet-links.ndjson#L3) assert action-only styling, independent hover runs, wide glyphs, keyboard and pointer activation, and unchanged external URLs. [Steps 23–53](../../../tests/fixtures/stylesheet-links.ndjson#L23) assert capture, live tokens, wrapping, focus loss, mouse disablement, initial reset and monochrome fallback. The [stylesheet tests](../../../crates/termite/tests/stylesheet.rs) assert link double underline, blink, hover changes and preservation of the action target | Verify final release installs |
 | `scrollbar_background`, `scrollbar_background_active`, `scrollbar_background_hover`, `scrollbar_color`, `scrollbar_color_active`, `scrollbar_color_hover`, `scrollbar_corner_color` | [Scrollbar style steps 4–16](../../../tests/fixtures/scrollbar-styles.ndjson#L4) assert base, active, hover and corner colors through pointer moves and a drag | Verify the same rules from final release installs |
+
+### SVG decoration rasterization
+
+Chromium rasterized the old one-pixel strokes across two rows,
+reducing green and cyan channels from 255 to 128 on a black
+background. The export now paints single-row bands at native
+resolution. The raster fixture checks every pixel of the underlined
+space and both rows of the double underline across a wide glyph.
+It also checks the full concealed background and the neighboring
+blank cell. The shared replay checks that continuation cells retain
+attributes and that neither concealed text nor spaces become SVG
+text elements.
+[Chromium raster harness](../../../tests/verify_browser.cjs) · [Attributed SVG replay](../../../tests/fixtures/transport.ndjson#L23)

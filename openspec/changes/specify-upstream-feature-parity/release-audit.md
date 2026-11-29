@@ -443,6 +443,15 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `5ec8515`, all six installed APIs matched 5,281 replies across
+124 replays. The attributed SVG case checks the wide continuation,
+the concealed cell's logical attributes, and the exported document.
+Chromium verified exact decoration colors and concealed backgrounds at
+native resolution. The focused Rust tests, all-feature check, 11
+Ratatui-free dependency graphs, local terminal profiles, and five
+rebuilt ABI 1.0 clients passed.
+[SVG evidence](catalog-evidence.md#svg-decoration-rasterization)
+
 At `1d1d215`, all six installed APIs matched 5,277 replies across
 124 replays. The 13 added alignment checkpoints show a mounted
 multiline label grow on stylesheet reload, shrink after removal,
