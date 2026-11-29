@@ -171,6 +171,46 @@ caret without changing document offsets or undo history. Expose the same
 settings through Rust and the versioned document API for C, C++, Python,
 Go and Lua.
 
+## Proposed floating Select menu
+
+Add an opt-in floating presentation to the existing single-select
+control. Keep the current inline presentation as the default for
+existing Rust and scene callers. Floating mode keeps its anchor at one
+normal flow row and draws an option surface over the active screen.
+Reuse the choice model for selected keys, disabled options, cursor,
+scrolling and typed outcomes. [Pinned Select overlay](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L324)
+
+Use the arranged anchor width and its bottom edge as the desired
+placement. Constrain the surface vertically to the active viewport by
+shifting it upward when needed, including across the anchor if required.
+Clip the visible width to the viewport. Limit its height to the
+configured row budget and available viewport, using a 12-row surface
+by default in floating mode. The neighboring controls keep their
+arranged bounds. Recompute from the visible anchor after resize or
+scroll and clamp the popup offset to its actual visible rows. If the
+anchor leaves the visible view, dismiss its popup with the committed
+selection intact. [Pinned geometry probe](release-audit.md#pinned-select-overlay-geometry)
+
+The existing public popover stores absolute bounds and a plain text
+body. Use an internal transient surface for the choice popup so each
+row retains its style, selected state and stable option key. Draw and
+route input from the same clipped rectangle in the composed frame.
+Resolve ownership with the mounted component generation. Only the
+visible popup intercepts option input, and a click on a disabled row
+or on unoccupied padding cannot commit a value. Use the existing
+screen and modal ordering for transient surfaces. Keep public
+tooltips and notifications input-transparent.
+
+Keep keyboard focus on the logical Select while open. Arrow keys
+move and reveal the eligible cursor. Wheel scrolling stays within
+the popup while its offset can advance. Enter or a visible enabled
+row commits through the current choice outcome. Escape, focus loss,
+screen suspension and unmount remove the surface. Preserve the
+committed item and restore its highlight after cancellation.
+Verify narrow and short viewports, overlapping siblings, nested
+scrolling, resize with a pending cursor, modal isolation and both
+presentations through six installed APIs and the live profiles.
+
 ## Proposed animated tab track and active-tab reveal
 
 Add an optional indicator row beneath the existing tab labels. An active

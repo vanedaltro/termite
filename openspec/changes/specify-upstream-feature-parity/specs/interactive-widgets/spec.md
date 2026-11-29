@@ -15,6 +15,20 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - AND reopening shows the committed option as the cursor
 - AND dismissing the menu does not emit a selection action
 
+#### Scenario: Show a floating select within the active viewport
+- GIVEN a mounted select requests the floating presentation
+- WHEN the user opens it near an edge or resizes the viewport while it is open
+- THEN its menu shifts or clips to fit the active viewport while its neighboring controls keep their layout
+- AND keyboard reveal and pointer hits use the same visible option rows
+- AND a disabled or fully clipped option cannot be committed by pointer
+- AND closing the menu restores access to the controls beneath it
+
+#### Scenario: Isolate an active floating select
+- GIVEN a floating select overlaps ordinary controls
+- WHEN focus leaves the select, its anchor leaves view, its screen is suspended, or the select is unmounted
+- THEN the popup stops intercepting input and an uncommitted choice is discarded
+- AND a reused component key cannot inherit a previous mount's popup
+
 ### Requirement: Labels and structural widgets
 Termite SHALL provide labels, static content, clickable links, placeholders, headers, footers, separators, numeric display and a welcome view. Headers and footers SHALL expose relevant application title and binding information.
 

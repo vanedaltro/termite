@@ -190,3 +190,10 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [ ] Review the [tab stop, wrap and input design](design.md#proposed-textarea-tab-stops-and-tab-key-modes).
 - [ ] Reuse common tab geometry for paint, scrolling, wrap, navigation and hits. Expose the width and input modes through Rust and the versioned document API.
 - [ ] Verify wide graphemes, tabs wider than the viewport, tab selection and clipboard, focus routing, undo and retained state across all six installed APIs.
+
+### Proposed floating Select menu
+
+- [x] Verify the pinned Select overlay's anchor geometry, vertical clamping, width clipping and resize while open. [Upstream popup evidence](release-audit.md#pinned-select-overlay-geometry)
+- [ ] Review the [floating Select specification and input design](design.md#proposed-floating-select-menu).
+- [ ] Share popup rows and owner generations across composition, anchor tracking, keyboard reveal, scrolling and pointer routing.
+- [ ] Expose floating select mode through Rust and the versioned scene API. Verify inline compatibility and floating geometry across installed clients, Chromium and PTYs.

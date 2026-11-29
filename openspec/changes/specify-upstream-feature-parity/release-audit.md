@@ -285,6 +285,32 @@ retaining the original tabs in editor state.
 | Wrapping | With six text columns, `界\tA\tBC` wrapped after the first tab. The next row retained the three-space width of its tab, which had been calculated from the hard line. | Use the same tab widths for wrap and paint. Check the clipped-padding boundary separately when a single tab exceeds a row. |
 | Tab key modes | At the end of `界`, spaces mode inserted two spaces for a four-cell stop. Literal mode then inserted one tab. Switching to focus mode moved focus to the next button. | Verify insertion, one-step undo, and focus routing through the document and installed bindings. |
 
+### Pinned Select overlay geometry
+
+The pinned Textual headless app mounted 16 options in a 14-column
+Select. Opening and dismissing the menu preserved the arranged Select
+and sibling regions in six viewport and anchor combinations. The probe
+measured the visible menu below. Coordinates are zero-based screen
+cells. [Pinned overlay styling](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L324)
+
+| Screen | Anchor top | Visible menu top | Visible width × height |
+| --- | --- | --- | --- |
+| 30 × 24 | 1 | 5 | 14 × 12 |
+| 30 × 24 | 12 | 12 | 14 × 12 |
+| 30 × 24 | 19 | 12 | 14 × 12 |
+| 30 × 10 | 6 | 0 | 14 × 10 |
+| 16 × 10 | 6 | 0 | 14 × 10 |
+| 10 × 7 | 3 | 0 | 10 × 7 |
+
+In a separate run, Down skipped a disabled item and highlighted option
+4 while the committed value remained 2. Resizing from 30 × 20 to
+10 × 9 kept the menu open and the highlighted and committed values
+intact. Clicking the visible first option committed value 1 and closed
+the menu. Termite's current Select uses inline reflow, as exercised by
+the [dismissal replay](../../../tests/fixtures/select-dismissal.ndjson).
+The [floating design](design.md#proposed-floating-select-menu) adds a
+separate presentation using the measured clamp and clipping behavior.
+
 ## Isolated consumer installation
 
 At `0ff37ec`, all six installed consumers matched 4,582 replies each
