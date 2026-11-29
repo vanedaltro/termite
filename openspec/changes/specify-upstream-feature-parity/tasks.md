@@ -7,7 +7,7 @@
   - [x] Cross-check all 42 pinned public widget exports against the named evidence table. [Widget cases](catalog-evidence.md#widget-cases)
   - [x] Measure automatic tooltip delay, inherited content, live updates and edge placement. [Tooltip probe](catalog-evidence.md#tooltip-hover-behavior)
   - [ ] Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips), then implement and verify the lifecycle across installed APIs and displays.
-  - [ ] Preserve underlying inline hit targets under explicit transparent overlays without exporting hyperlinks on overlay glyphs. [Tooltip routing audit](catalog-evidence.md#tooltip-hover-behavior)
+  - [x] Preserve underlying inline hit targets under explicit transparent overlays without exporting hyperlinks on overlay glyphs. [Tooltip routing audit](catalog-evidence.md#tooltip-hover-behavior)
   - [x] Measure pinned Toast stacking, expiry, action handling, clear-all, and modal behavior. [Notification probe](catalog-evidence.md#application-notification-lifecycle)
   - [ ] Review the [timed notification design](design.md#proposed-timed-notifications), then implement and verify it across installed APIs and display profiles.
   - [x] Compare namespace headings, aliases, inline binding help, and panel scroll behavior against mounted KeyPanel and HelpPanel. [Binding table probe](catalog-evidence.md#key-panel-binding-tables)

@@ -77,11 +77,11 @@ observed the tooltip disappear when its owner unmounted. The
 [automatic design](design.md#proposed-automatic-hover-tooltips)
 keeps that input policy and adds the hover lifecycle.
 
-A Termite replay also showed that an explicit tooltip preserves the
-component hit but erases a covered inline action cell. A click on a
-covered header action then reaches the header's generic expansion
-path. Preserve semantic hit cells through transparent overlays and
-keep terminal hyperlink output confined to visible source glyphs.
+An explicit tooltip covering a header action preserves the action hit.
+A notification covering a wide link preserves the hit at both cells.
+A popover painted over the same link removes the covered targets until
+it is dismissed. The terminal check confines OSC 8 output to the
+uncovered link glyph. [Header action replay](../../../tests/fixtures/header-action.ndjson#L74) · [Wide link replay](../../../tests/fixtures/standalone-link.ndjson#L29) · [Terminal verifier](../../../tests/verify_transport.py)
 [Pinned tooltip handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L1564) · [Pinned tooltip widget](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tooltip.py)
 
 ### Rules and formatted digits

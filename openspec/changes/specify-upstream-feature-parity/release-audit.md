@@ -357,6 +357,14 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `58865f4`, all six installed APIs matched 4,989 replies across 124
+replays. The 24 added checkpoints cover actions beneath explicit tooltips,
+wide links beneath notifications, and popover stacking over the same cells.
+The installed and optional fullscreen PTYs verified that OSC 8 output covers
+only visible link glyphs. All-feature compilation, 18 focused Rust tests,
+Chromium and browser-host checks, 11 Ratatui-free dependency graphs, and five
+rebuilt ABI 1.0 clients passed locally. [Header fixture](../../../tests/fixtures/header-action.ndjson#L74) · [Link fixture](../../../tests/fixtures/standalone-link.ndjson#L29) · [PTY verifier](../../../tests/verify_transport.py)
+
 At `36aad7c`, all six installed APIs matched 4,965 replies across 124
 replays. The 23 new [header overlay checkpoints](../../../tests/fixtures/header-expansion.ndjson#L67)
 verify that a popover can route a pointer event to its header owner
