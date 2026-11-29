@@ -1,3 +1,8 @@
+## Purpose
+
+Define the mounted application model for keyed components, lifecycle and
+message routing, reactive state, background work, and session services.
+
 ## ADDED Requirements
 
 ### Requirement: Component lifecycle and queries

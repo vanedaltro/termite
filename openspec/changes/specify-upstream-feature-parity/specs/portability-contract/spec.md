@@ -1,3 +1,9 @@
+## Purpose
+
+Define the evidence required for shared behavior across Rust, C, C++,
+Python, Go and Lua, including compatible installs and declared runtime
+profiles.
+
 ## ADDED Requirements
 
 ### Requirement: Feature and API coverage

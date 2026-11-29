@@ -1,3 +1,8 @@
+## Purpose
+
+Define how Termite arranges, clips and scrolls views in terminal cells,
+including the geometry shared by painting and input routing.
+
 ## ADDED Requirements
 
 ### Requirement: Cell geometry and nested layouts
