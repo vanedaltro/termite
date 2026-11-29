@@ -30,3 +30,17 @@
 {"request":{"op":"scroll_to","key":30,"x":0,"y":1},"expect":null}
 {"request":{"op":"inspect","selector":"#two"},"expect":{"geometry":[{"key":32,"bounds":[0,2,12,2]}]}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,2,"Second"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":60,"rows":32}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":60,"rows":32}}}
+{"request":{"op":"submit","root":{"kind":"column","key":101,"children":[{"kind":"column","id":"fixed","key":102,"children":[{"kind":"label","id":"one","text":"one","key":103},{"kind":"label","id":"two","text":"two","key":104},{"kind":"label","id":"three","text":"three","key":105},{"kind":"label","id":"four","text":"four","key":106}]}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#fixed { width: 24; height: 24; } #one { width: 50%; height: 25vh; } #two { width: 20vw; height: 25h; max-width: 10; } #three { width: 25h; height: 50w; max-height: 25vh; } #four { width: auto; height: 2; min-width: 25vw; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#one, #two, #three, #four"},"expect":{"geometry":[{"key":103,"bounds":[0,0,12,8]},{"key":104,"bounds":[0,8,10,6]},{"key":105,"bounds":[0,14,6,8]},{"key":106,"bounds":[0,22,15,2]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"one"],[0,8,"two"],[0,14,"three"],[0,22,"four"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":40,"rows":24}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":40,"rows":24}}}
+{"request":{"op":"inspect","selector":"#one, #two, #three, #four"},"expect":{"geometry":[{"key":103,"bounds":[0,0,12,6]},{"key":104,"bounds":[0,6,8,6]},{"key":105,"bounds":[0,12,6,6]},{"key":106,"bounds":[0,18,10,2]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"one"],[0,6,"two"],[0,12,"three"],[0,18,"four"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":7,"row":6,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":104}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":8,"row":6,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":102}}
