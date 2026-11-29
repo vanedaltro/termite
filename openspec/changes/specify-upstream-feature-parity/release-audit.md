@@ -95,7 +95,22 @@ On the joined-keyline build, the Termina, Termion and Termwiz fullscreen PTY che
 
 The replacement uses Termite cell frames for fullscreen, fixed and inline drawing. Unit checks cover wide-glyph replacement and clipping at a fixed edge. The staged consumer suite checks exact actions and styled cells across the six APIs and verifies terminal restoration and viewport behavior. The fullscreen PTY checks exercise Crossterm, Termina, Termion and Termwiz, including repainting the cells released by a wide glyph.
 
-The workspace lockfile and the all-feature, all-target Cargo dependency graph exclude Ratatui packages. The [consumer CI workflow](../../../.github/workflows/foundation.yml) now enforces both checks. The replacement branch still needs the hosted Ubuntu and macOS CI results before completing the rendering release gate.
+The [dependency profile verifier](../../../tests/verify_dependency_profiles.py)
+checks Cargo's workspace declarations for direct and optional dependencies,
+including renamed declarations, and rejects Ratatui packages in the lockfile.
+It also checks 11 locked graphs covering default Rust and FFI, each optional
+backend through both interfaces, the browser, the embedded renderer, and the
+all-feature, all-target workspace. The Rust 1.88 local run passed all 11.
+The embedded graph includes Termite's portable renderer and Serde's alloc
+support. The [consumer CI workflow](../../../.github/workflows/foundation.yml)
+runs the same gate on Ubuntu and macOS.
+
+The ABI 1.45 runtime at `ce147b0` passed the Rust 1.88 optional-backend
+PTY verifier on macOS 26.7 arm64. The browser host verifier and
+`thumbv7em-none-eabihf` build also passed. Playwright 1.58.2's local
+Chromium process exited during Mach port registration before loading the
+page. The final candidate still needs hosted Ubuntu and macOS evidence,
+including the Ubuntu Chromium run.
 
 ### Local verification at `762db41`
 

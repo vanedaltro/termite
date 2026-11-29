@@ -22,10 +22,10 @@ sources and passed against the candidate's ABI 1.45 library.
 | In-memory headless | Six independently installed language consumers on macOS arm64 | Deterministic clock, injected input, and styled logical frames. Live terminal operations require a live profile. [Transport replay](../tests/fixtures/transport.ndjson) |
 | Crossterm fullscreen | Six installed language consumers in a macOS PTY | Raw mode, alternate screen, resize, input, rendering, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
 | Crossterm fixed and inline | Native Rust macOS PTY | Primary screen, viewport-local geometry, scrollback insertion above inline content, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
-| Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `74522f4` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, and suspension passed. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
-| Browser server | Local macOS protocol verification with Rust 1.88 at `74522f4` | Origin handling, pointer hints and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
+| Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `ce147b0` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, and suspension passed. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
+| Browser server | Local macOS protocol verification with Rust 1.88 at `ce147b0` | Origin handling, pointer hints and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
 | Chromium client on Ubuntu 24.04 | Hosted candidate run pending | The archived Milestone 5 run verified browser input and frame equivalence. The candidate requires a new hosted run. [Chromium verifier](../tests/verify_browser.cjs) · [Baseline CI](https://github.com/vanedaltro/termite/actions/runs/46092292110) |
-| Alloc-only Rust | Local `thumbv7em-none-eabihf` build with Rust 1.88 at `694aebe` and earlier hosted equivalence tests | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
+| Alloc-only Rust | Local `thumbv7em-none-eabihf` build and three host equivalence tests with Rust 1.88 at `ce147b0` | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
 | Hosted Ubuntu 24.04 and macOS 15 | Candidate runs pending | CI defines both source-archive consumer runs and the legacy ABI checks. [Consumer workflow](../.github/workflows/foundation.yml) |
 | Windows terminal drivers | Outside the declared candidate hosts | The pinned inventory records upstream Windows drivers. The current release targets are Ubuntu 24.04 and macOS 15. [Inventory](../openspec/changes/specify-upstream-feature-parity/feature-inventory.md#upstream-coverage-inventory) |
 
@@ -92,7 +92,9 @@ so every requirement has an entry.
 | Compatibility and installed artifacts | Original clients exercising ABI 1.29, unsupported status, and isolated installs | Five legacy foreign APIs in [foundation compatibility](../tests/verify_foundation.py). Six current APIs in [installed verification](../tests/verify-consumers.sh) |
 | Upstream integrations and assets | Language helpers, native drawing composition and original example gallery | See [authoring equivalents](transport-protocol.md#compose-a-view) and [gallery](../README.md#screenshot-gallery). Upstream-specific integration mapping remains open in the [release audit](../openspec/changes/specify-upstream-feature-parity/release-audit.md) |
 
-The candidate's Cargo manifests, lockfile, and locked all-feature,
-all-target dependency graph contained zero Ratatui packages. The
-[consumer workflow](../.github/workflows/foundation.yml) checks the
-lockfile and resolved graph on both hosted targets.
+The workspace manifests, lockfile, and 11 locked Cargo graphs passed the
+Ratatui exclusion check with Rust 1.88. The graphs cover default Rust and FFI,
+each optional backend through both interfaces, browser, alloc-only, and the
+all-feature workspace across all targets. The same verifier runs in the Ubuntu
+and macOS jobs. [Dependency profile verifier](../tests/verify_dependency_profiles.py)
+· [Consumer workflow](../.github/workflows/foundation.yml)

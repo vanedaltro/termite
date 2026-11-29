@@ -1,0 +1,91 @@
+"""Verify the Cargo dependency boundary for every declared release profile."""
+
+import json
+from pathlib import Path
+import re
+import subprocess
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BACKENDS = ("termina", "termion", "termwiz")
+
+
+def cargo(*args):
+    return subprocess.check_output(["cargo", *args], cwd=ROOT, text=True)
+
+
+def reject_ratatui(names, source):
+    forbidden = sorted(
+        name for name in set(names) if name == "ratatui" or name.startswith("ratatui-")
+    )
+    if forbidden:
+        raise SystemExit(f"{source} includes {', '.join(forbidden)}")
+
+
+def verify_tree(profile, args, required):
+    graph = cargo(
+        "tree", "--locked", "--prefix", "none", "--format", "{p} | {f}", *args
+    )
+    packages = {}
+    for line in graph.splitlines():
+        if not line.strip():
+            continue
+        package, features = line.split(" | ", 1)
+        name = package.split()[0]
+        resolved_features = features.removesuffix(" (*)").strip().split(",")
+        packages.setdefault(name, set()).update(resolved_features)
+    reject_ratatui(packages, profile)
+    missing = set(required) - packages.keys()
+    if missing:
+        raise SystemExit(f"{profile} is missing {', '.join(sorted(missing))}")
+    print(f"{profile}: checked {len(packages)} packages")
+    return packages
+
+
+def main():
+    manifest = json.loads(cargo("metadata", "--locked", "--no-deps", "--format-version", "1"))
+    for package in manifest["packages"]:
+        reject_ratatui(
+            (dependency["name"] for dependency in package["dependencies"]),
+            package["manifest_path"],
+        )
+    names = re.findall(r'^name = "([^"]+)"$', (ROOT / "Cargo.lock").read_text(), re.MULTILINE)
+    if not names:
+        raise SystemExit("Cargo.lock has no package names")
+    reject_ratatui(names, "Cargo.lock")
+    print("Workspace manifests and Cargo.lock: no Ratatui declarations or packages")
+
+    for package in ("termite-tui", "termite-tui-ffi"):
+        verify_tree(
+            f"{package} default",
+            ("-p", package, "--target", "all"),
+            (package, "crossterm", "termite-render"),
+        )
+        for backend in BACKENDS:
+            verify_tree(
+                f"{package} with {backend}",
+                ("-p", package, "--target", "all", "--features", f"backend-{backend}"),
+                (package, backend, "termite-render"),
+            )
+    verify_tree(
+        "Browser runtime",
+        ("-p", "termite-tui", "--target", "all", "--features", "browser"),
+        ("termite-tui", "tiny_http", "termite-render"),
+    )
+    embedded = verify_tree(
+        "Alloc-only renderer",
+        ("-p", "termite-embedded-example", "--target", "thumbv7em-none-eabihf"),
+        ("termite-embedded-example", "termite-render", "serde"),
+    )
+    hosted = embedded.keys() & {"termite-tui", "termite-tui-ffi", "crossterm", "tiny_http", *BACKENDS}
+    if hosted or "std" in embedded["serde"] or "std" in embedded.get("serde_core", ()):
+        raise SystemExit("Alloc-only renderer resolves a hosted runtime or Serde std")
+    verify_tree(
+        "Workspace with all features",
+        ("--workspace", "--all-features", "--target", "all"),
+        ("termite-tui", "termite-tui-ffi", "termite-embedded-example", "tiny_http", *BACKENDS),
+    )
+
+
+if __name__ == "__main__":
+    main()

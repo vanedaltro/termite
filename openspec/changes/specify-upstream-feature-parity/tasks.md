@@ -94,6 +94,8 @@ records staged gallery and terminal results for the widget families.
 - [x] 4.3 Implement deterministic replay, snapshot export, inspection, live stylesheet reload and language-specific authoring helpers.
 - [x] 4.4 Replace Ratatui cell conversion, diffs and backend adapters with Termite-owned terminal output. Preserve fullscreen, fixed and inline modes and the supported Crossterm, Termina, Termion and Termwiz profiles.
 - [ ] 4.5 Run comparable output and lifecycle checks for the replacement adapters. Remove Ratatui dependencies and enforce zero Ratatui packages in manifests, the lockfile and the resolved graphs for all declared release profiles.
+  - [x] Verify workspace declarations, lockfile, and 11 resolved dependency profiles. Run the replacement adapter PTYs and bare-metal build on the local candidate. [Rendering profile evidence](release-audit.md#termite-owned-terminal-output)
+  - [ ] Verify the final candidate on the hosted Ubuntu and macOS runners.
 
 The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md) describe the tested and unsupported combinations.
 
