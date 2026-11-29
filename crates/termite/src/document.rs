@@ -960,6 +960,79 @@ impl SceneGaugeSegment {
 }
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneSparklineSamples {
+    Integers(Vec<i64>),
+    Mixed(Vec<Option<SceneSparklineSample>>),
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneSparklineSample {
+    Number(i64),
+    Styled(SceneStyledSparklineSample),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneStyledSparklineSample {
+    value: i64,
+    #[serde(default)]
+    style: SceneTextStyle,
+    #[serde(default)]
+    attributes: SceneTextAttributes,
+}
+
+impl SceneSparklineSample {
+    fn build(self) -> Result<crate::SparklineSample, DocumentError> {
+        Ok(match self {
+            Self::Number(value) => value.into(),
+            Self::Styled(sample) => crate::SparklineSample {
+                value: Some(sample.value),
+                style: sample.style.build()?,
+                attributes: sample.attributes.build()?,
+            },
+        })
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneSparklinePresentation {
+    rows: Option<u16>,
+    #[serde(default)]
+    direction: crate::SparklineDirection,
+    symbols: Option<[char; 9]>,
+    absent_symbol: Option<char>,
+    #[serde(default)]
+    absent_style: SceneTextStyle,
+    #[serde(default)]
+    absent_attributes: SceneTextAttributes,
+}
+
+impl SceneSparklinePresentation {
+    fn build(
+        self,
+        columns: u16,
+        bounds: Option<(i64, i64)>,
+        samples: Vec<crate::SparklineSample>,
+    ) -> Result<crate::Sparkline, DocumentError> {
+        let default = crate::Sparkline::default();
+        Ok(crate::Sparkline {
+            samples,
+            columns,
+            bounds,
+            rows: self.rows.unwrap_or(default.rows),
+            direction: self.direction,
+            symbols: self.symbols.unwrap_or(default.symbols),
+            absent_symbol: self.absent_symbol.unwrap_or(default.absent_symbol),
+            absent_style: self.absent_style.build()?,
+            absent_attributes: self.absent_attributes.build()?,
+        })
+    }
+}
+
+#[derive(Deserialize)]
 struct SceneNode {
     key: Key,
     id: Option<String>,
@@ -1063,9 +1136,10 @@ enum SceneLayout {
         unfilled: Option<SceneGaugeSegment>,
     },
     Sparkline {
-        samples: Vec<i64>,
+        samples: SceneSparklineSamples,
         columns: u16,
         bounds: Option<(i64, i64)>,
+        presentation: Option<Box<SceneSparklinePresentation>>,
     },
     Chart {
         chart: Chart,
@@ -1552,7 +1626,37 @@ impl SceneLayout {
                 samples,
                 columns,
                 bounds,
-            } => Node::rich_text(key, sparkline(&samples, columns, bounds)),
+                presentation,
+            } => match (samples, presentation) {
+                (SceneSparklineSamples::Integers(samples), None) => {
+                    Node::rich_text(key, sparkline(&samples, columns, bounds))
+                }
+                (SceneSparklineSamples::Integers(samples), Some(presentation)) => Node::sparkline(
+                    key,
+                    presentation.build(
+                        columns,
+                        bounds,
+                        samples.into_iter().map(Into::into).collect(),
+                    )?,
+                ),
+                (SceneSparklineSamples::Mixed(samples), presentation) => {
+                    let samples = samples
+                        .into_iter()
+                        .map(|sample| {
+                            sample
+                                .map(SceneSparklineSample::build)
+                                .transpose()
+                                .map(Option::unwrap_or_default)
+                        })
+                        .collect::<Result<_, _>>()?;
+                    Node::sparkline(
+                        key,
+                        presentation
+                            .unwrap_or_default()
+                            .build(columns, bounds, samples)?,
+                    )
+                }
+            },
             Self::Chart { chart } => Node::widget(key, Widget::chart(chart)),
             Self::Calendar {
                 date,

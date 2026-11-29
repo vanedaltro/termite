@@ -255,3 +255,29 @@ fn invalid_line_gauge_glyph_leaves_the_mounted_scene_intact() {
     ));
     assert_eq!(line(&mut session, 0), " 50% ━━───");
 }
+
+#[test]
+fn invalid_sparkline_options_preserve_the_mounted_plot() {
+    use termite::{Sparkline, ViewError};
+
+    let mut session = Session::headless(Size::new(3, 1), Theme::default()).unwrap();
+    let mut plot = Sparkline {
+        samples: vec![i64::MIN.into(), 0.into(), i64::MAX.into()],
+        ..Sparkline::default()
+    };
+    session.submit(Node::sparkline(1, plot.clone())).unwrap();
+    assert_eq!(line(&mut session, 0), " ▄█");
+
+    plot.bounds = Some((1, 0));
+    assert!(matches!(
+        session.submit(Node::sparkline(1, plot.clone())),
+        Err(termite::Error::InvalidView(ViewError::InvalidWidget(1)))
+    ));
+    plot.bounds = None;
+    plot.symbols[4] = '界';
+    assert!(matches!(
+        session.submit(Node::sparkline(1, plot)),
+        Err(termite::Error::InvalidView(ViewError::InvalidWidget(1)))
+    ));
+    assert_eq!(line(&mut session, 0), " ▄█");
+}

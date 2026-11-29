@@ -751,6 +751,19 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   Rust exposes `LineGauge`, `LineGaugeSegment`, and `Node::line_gauge`.
 - `sparkline` takes integer `samples`, `columns`, and optional `bounds` as
   an inclusive minimum-maximum pair. Samples outside the bounds are clamped.
+  Numeric samples without a `presentation` object keep the original one-row
+  display of the newest samples. ABI 1.62 advertises
+  `TERMITE_CAP_SPARKLINE_PRESENTATION`. The enhanced plot is selected by
+  providing `presentation`, a null sample, or a sample object with `value`
+  and optional `style` and `attributes`. It places the first samples from
+  the left or right edge of the plot. `presentation` accepts `rows` (default
+  one), `direction` (`left_to_right` or `right_to_left`), and `symbols`
+  (nine single-cell glyphs from empty to full). Missing samples fill their
+  column with `absent_symbol` (default `░`), `absent_style` and
+  `absent_attributes`. Without explicit bounds, the range includes zero
+  and the extremes of the full sample list. The plot scales to its visible
+  height. Rust exposes `Sparkline`, `SparklineSample`,
+  `SparklineDirection`, and `Node::sparkline`.
 - `chart` takes a `chart` object with integer `x` and `y` ranges as objects
   with `min` and `max`, `rows`, optional `x_label`, `y_label`, and `legend`,
   and `series`. Each series contains `name`, `kind` (`bar`, `line`, or

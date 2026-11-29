@@ -1,0 +1,26 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":8,"rows":4}}}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[0,6,8,12],"columns":3,"bounds":[0,12]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"▄▅█"]]}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"sparkline","key":2,"samples":[0,null,{"value":3,"style":{"foreground":264,"bold":true},"attributes":{"italic":true}},8],"columns":6,"bounds":[0,8],"presentation":{"rows":2,"direction":"right_to_left","absent_symbol":"~","absent_style":{"foreground":261,"background":259},"absent_attributes":{"dim":true}}},{"kind":"label","key":3,"text":"After plots"}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"  █ ~ "],[0,1,"  █▆~ "],[0,2,"After pl"]]}
+{"request":{"op":"inspect_cell","column":3,"row":1,"attributes":true},"expect":{"symbol":"▆","foreground":264,"bold":true,"attributes":{"italic":true,"dim":false}}}
+{"request":{"op":"inspect_cell","column":4,"row":0,"attributes":true},"expect":{"symbol":"~","foreground":261,"background":259,"attributes":{"dim":true,"italic":false}}}
+{"request":{"op":"inspect_cell","column":4,"row":1,"attributes":true},"expect":{"symbol":"~","foreground":261,"background":259,"attributes":{"dim":true,"italic":false}}}
+{"request":{"op":"inspect_cell","column":5,"row":1,"attributes":true},"expect":{"symbol":" ","attributes":{"dim":false}}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":3,"rows":2}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":3,"rows":2}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0," ~ "],[0,1,"▆~ "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":3,"rows":1}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":3,"rows":1}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"▃~ "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":5,"rows":3}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":5,"rows":3}}}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[-9,0,15],"columns":3,"bounds":[-4,4],"presentation":{"symbols":["0","1","2","3","4","5","6","7","8"]}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"048  "]]}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[2,8,16],"columns":2,"presentation":{}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"▁▄   "]]}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[0,null,8],"columns":3}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0," ░█  "]]}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[0,0],"columns":2,"presentation":{"rows":2}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"     "],[0,1,"     "]]}

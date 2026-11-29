@@ -34,6 +34,7 @@ pub(crate) enum Kind {
     Label(String),
     RichText(AttributedRichText),
     LineGauge(Box<crate::LineGauge>),
+    Sparkline(Box<crate::Sparkline>),
     Widget(Widget),
     Panes(Panes),
     Chrome(Chrome),
@@ -148,6 +149,10 @@ impl Node {
 
     pub fn line_gauge(key: Key, gauge: crate::LineGauge) -> Self {
         Self::new(key, Kind::LineGauge(Box::new(gauge)))
+    }
+
+    pub fn sparkline(key: Key, plot: crate::Sparkline) -> Self {
+        Self::new(key, Kind::Sparkline(Box::new(plot)))
     }
 
     pub fn animated(key: Key, id: TransitionId, property: MotionProperty, child: Node) -> Self {
@@ -417,6 +422,9 @@ impl Node {
                 Kind::LineGauge(gauge) if !gauge.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
+                Kind::Sparkline(plot) if !plot.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
                 Kind::Button {
                     action,
                     enabled: true,
@@ -642,7 +650,7 @@ impl Node {
             Kind::Row(_) => ComponentKind::Row,
             Kind::Column(_) => ComponentKind::Column,
             Kind::Label(_) => ComponentKind::Label,
-            Kind::RichText(_) | Kind::LineGauge(_) => ComponentKind::RichText,
+            Kind::RichText(_) | Kind::LineGauge(_) | Kind::Sparkline(_) => ComponentKind::RichText,
             Kind::Widget(Widget::Editor(_)) => ComponentKind::Editor,
             Kind::Widget(Widget::Choice(_)) => ComponentKind::Choice,
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,
@@ -702,6 +710,7 @@ impl Node {
                 .map(|child| measure(child, width))
                 .fold(0, u16::saturating_add),
             Kind::RichText(text) => text.as_text().desired_rows(width),
+            Kind::Sparkline(plot) => plot.rows,
             Kind::Widget(widget) => widget.rows(),
             Kind::Panes(panes) => {
                 let header = u16::from(panes.has_header());

@@ -114,7 +114,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_TABLE_CELL_GEOMETRY, CAP_TABLE_CURSOR_STYLE, CAP_TABLE_CURSOR_MOVEMENT,
         CAP_TABLE_CLICK_ACTIVATION, CAP_TABLE_ANIMATED_REVEAL, CAP_ATTRIBUTED_SNAPSHOT,
         CAP_ATTRIBUTED_TEXT, CAP_TAB_STRIP, CAP_CALENDAR_EVENTS, _load,
-        CAP_CALENDAR_PRESENTATION, CAP_LINE_GAUGE,
+        CAP_CALENDAR_PRESENTATION, CAP_LINE_GAUGE, CAP_SPARKLINE_PRESENTATION,
     )
 
     api = _load()
@@ -179,6 +179,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_CALENDAR_EVENTS
     assert capabilities & CAP_CALENDAR_PRESENTATION
     assert capabilities & CAP_LINE_GAUGE
+    assert capabilities & CAP_SPARKLINE_PRESENTATION
 
 
 def verify_terminal(stage, enhanced):
@@ -300,6 +301,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "calendar-presentation")
     verify_replay(stage, sys.argv[2], "chart-and-gauge")
     verify_replay(stage, sys.argv[2], "drawing-markers")
+    verify_replay(stage, sys.argv[2], "sparkline-presentation")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-attributes")

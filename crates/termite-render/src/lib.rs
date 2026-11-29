@@ -7,6 +7,7 @@ mod buffer;
 mod geometry;
 mod markup;
 mod rich_text;
+mod sparkline;
 mod style;
 mod visual;
 
@@ -17,6 +18,7 @@ pub use rich_text::{
     AttributedRichText, AttributedTextSpan, RichText, TextAlign, TextFlow, TextGlyph, TextOverflow,
     TextSpan, TextStyle, TextTarget, display_symbol,
 };
+pub use sparkline::{Sparkline, SparklineDirection, SparklineSample};
 pub use style::{
     AttributedStyle, Blink, Cell, Color, Style, TextAttributeOverrides, TextAttributes, Underline,
 };
