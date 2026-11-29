@@ -5,7 +5,7 @@
 - [ ] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures.
 - [ ] 1.4 Reconcile the inventory against Textual 8.2.8's terminal UI documentation and built-in exports. Add any omitted observable behaviors and link each to an implementation task and release case.
   - [x] Compare the 65 documented style properties and all 103 pinned declaration handlers against the Termite parser. Record supported names separately from verified behavior. [Declaration reconciliation](catalog-evidence.md#stylesheet-declaration-reconciliation)
-  - [ ] Review implementation scope for per-axis constraints, generic screen overlays, optimal expansion and stylesheet-triggered transitions.
+  - [ ] Review implementation scope for optimal expansion and stylesheet-triggered transitions.
   - [x] Compare pinned line padding behavior across width, alignment, nowrap, and intrinsic measurement. [Mounted probes](catalog-evidence.md#stylesheet-line-padding)
   - [ ] Review the [line padding design](design.md#proposed-stylesheet-line-padding), then implement and verify line padding across installed APIs.
   - [x] Reconcile the 19 pinned pseudo-class names and verify inline query and paint behavior in terminal PTYs and headless replays. [Selector reconciliation](catalog-evidence.md#pseudo-class-reconciliation)
@@ -33,6 +33,8 @@
   - [x] Route structured application messages through active mounted components and expose scoped default actions with explicit propagation control. [Shared message replay](../../../tests/fixtures/messages.ndjson)
   - [x] Add atomic validated state transactions, computed values, and mounted watcher actions. [Shared reactive replay](../../../tests/fixtures/reactive-state.ndjson)
 - [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior.
+  - [x] Observe generic screen promotion, overlap routing, scroll translation, and per-axis constraints in pinned Textual. [Mounted overlay and constraint probes](catalog-evidence.md#screen-overlays-and-placement-constraints)
+  - [ ] Review the [overlay placement design](design.md#proposed-screen-overlays-and-placement-constraints), then implement and verify geometry and hit routing across installed APIs and display profiles.
   - [x] Observe stream sizing, layer reservations, resize and append in pinned Textual. [Mounted stream probes](catalog-evidence.md#stylesheet-stream-layout)
   - [ ] Review the [stream layout design](design.md#proposed-stylesheet-stream-layout), then implement retained placements and verify geometry and routing across installed APIs.
   - [x] Route wheel and keyboard scrolling, reveal descendants through nested viewports, and persist resize-clamped offsets. [Shared scroll replay](../../../tests/fixtures/scroll-regions.ndjson)

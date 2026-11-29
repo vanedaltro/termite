@@ -84,12 +84,37 @@ replay returned an invalid-declaration diagnostic for each.
 
 | Declaration or value | Observed upstream behavior | Termite evidence and remaining release work |
 | --- | --- | --- |
-| `constrain: inside inflect`, `constrain-x: inside`, `constrain-y: inflect` | In a 20 × 15 view, a 6 × 2 widget at (17, 14) moved to (14, 13) with both axes set to `inside`, or (11, 12) with both set to `inflect`. The shorthand resolved both axes. The pinned declaration parser stored the hyphenated longhands under literal keys, and their resolved axes stayed at `none` in the direct parser probe. | [Absolute placement](../../../tests/fixtures/stylesheet-position.ndjson) covers explicit offsets and clipping. Verify generic per-axis constraint semantics, including margins and pointer coordinates. |
+| `constrain: inside inflect`, `constrain-x: inside`, `constrain-y: inflect` | The [constraint cases](#screen-overlays-and-placement-constraints) cover mixed axes, margins, negative offsets and oversized boxes. The shorthand resolved both axes. The pinned parser stored the longhands under literal keys while resolved axes stayed at `none`. | [Absolute placement](../../../tests/fixtures/stylesheet-position.ndjson) covers explicit offsets and clipping. Review the [constraint design](design.md#proposed-screen-overlays-and-placement-constraints). |
 | `expand: optimal` | Under an auto-width parent, a fractional-width child and its parent fit the three-cell content after changing the child from greedy to optimal and relaying out the view. Greedy expanded both to 20 cells. | [Flow sizing](../../../tests/fixtures/stylesheet-flow-sizing.ndjson) covers related intrinsic and fractional allocation. Verify the fractional child's participation in auto-width measurement. |
 | `line-pad: 2` | The [mounted probe](#stylesheet-line-padding) verifies wrapping, intrinsic width, alignment and differences between measurement and paint. | [Spacing](../../../tests/fixtures/stylesheet-spacing.ndjson) reserves box padding. Review the [per-line padding design](design.md#proposed-stylesheet-line-padding). |
-| `overlay: screen` | The Select option surface stayed out of sibling flow and moved into the viewport as space ran out. [Pinned geometry](release-audit.md#pinned-select-overlay-geometry) | Public popovers use explicit rectangles. The [floating Select design](design.md#proposed-floating-select-menu) covers one widget. Verify stylesheet-driven screen overlays for arbitrary nodes, including scrolling and hit order. |
+| `overlay: screen` | An [ordinary button](#screen-overlays-and-placement-constraints) escaped its scroll clip, tracked its parent while scrolling and received pointer hits outside the parent. [Select geometry](release-audit.md#pinned-select-overlay-geometry) covers a separate menu case. | Public popovers use explicit rectangles. Review the [generic overlay design](design.md#proposed-screen-overlays-and-placement-constraints). |
 | `transition: opacity 200ms linear 50ms` | The parser captured the duration, easing and delay. In a mounted probe with a 500 ms transition, a class change animated opacity from 1 to 0.2 without an explicit animation call. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Verify transitions triggered by stylesheet state changes and handle interruption and reduced motion. |
 | `layout: stream` | [Mounted probes](#stylesheet-stream-layout) verify full-width content-sized rows, fixed height bounds, layers, resizing and append. | [Layout switching](../../../tests/fixtures/stylesheet-layout-switch.ndjson) covers horizontal, vertical and grid. Review the [stream layout design](design.md#proposed-stylesheet-stream-layout). |
+
+### Screen overlays and placement constraints
+
+In a 24 × 12 pinned Textual viewport, a button with `overlay: screen`
+inside an 8 × 3 scroll owner painted at `(6, 4)`. The following ordinary
+sibling started at row 3 and the maximum scroll offset was 4. Clicking
+`(12, 4)` outside the scroll owner activated the overlay. Scrolling down
+one row moved its hit area to `(12, 3)`. Hiding it exposed the underlying
+screen label at `(12, 4)`. In a second probe, the last of two overlapping
+overlays painted above the first and owned the hit.
+
+The pinned region solver used a 20 × 15 viewport for these cases. Mounted
+shorthand `constrain: inside inflect` moved an ordinary 6 × 2 label from
+`(17, 14)` to `(14, 12)`, where it owned the visible hit.
+
+| Requested box | Margins top, right, bottom, left | X and Y constraints | Resulting box |
+| --- | --- | --- | --- |
+| `(17, 14, 6, 2)` | `0, 0, 0, 0` | `inside none` | `(14, 14, 6, 2)` |
+| `(17, 14, 6, 2)` | `0, 0, 0, 0` | `inflect inside` | `(11, 13, 6, 2)` |
+| `(17, 14, 6, 2)` | `1, 2, 1, 3` | `inside inflect` | `(12, 11, 6, 2)` |
+| `(-2, -1, 6, 2)` | `1, 2, 1, 3` | `inflect inside` | `(7, 1, 6, 2)` |
+| `(17, 14, 24, 18)` | `1, 2, 1, 3` | `inside inside` | `(3, 1, 24, 18)` |
+
+The local Termite replay rejected the overlay and constrain declarations
+at their source offsets. [Pinned compositor](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_compositor.py#L620) · [Pinned region solver](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/geometry.py#L1043)
 
 ### Stylesheet stream layout
 

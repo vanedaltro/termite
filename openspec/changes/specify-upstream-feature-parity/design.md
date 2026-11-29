@@ -417,6 +417,48 @@ deliberate overflow, resize, clipping and hit order across all six
 installed APIs. Compare changes to existing fixture geometry against
 the pinned implementation before updating expected values.
 
+## Proposed screen overlays and placement constraints
+
+The [pinned overlay and constraint probes](catalog-evidence.md#screen-overlays-and-placement-constraints)
+exercise ordinary mounted children. Add the stylesheet equivalents to
+the existing placement and render pipeline.
+
+- Resolve `overlay: screen` as a raised surface owned by its mounted
+  node. Keep its size and anchor in the containing layout's coordinates.
+  Use its candidate position in the layout and omit its footprint from
+  sibling flow, track sizing and scroll extent. Translate the anchor with
+  its scrolling ancestors. Clip raised content to the active screen or
+  modal viewport so it can extend beyond the original parent clip.
+- Paint raised subtrees after ordinary content in the active scope.
+  Use authored paint order to break ties, with later overlays on top.
+  Route input to the same visible cells and keep component, focus and
+  event ancestry intact. Preserve the existing order of application
+  popovers and commands above scene content. Teardown and screen
+  suspension remove hit regions and pointer capture for inactive
+  overlays. Reset `overlay` to `none` or `initial` to restore normal
+  layout and clipping.
+- Resolve `constrain` as one value for both axes or two values in x,
+  y order. Independent `constrain-x` and `constrain-y` declarations
+  participate in the same cascade and perform their named operations.
+  The pinned parser stored the hyphenated longhands without applying
+  them to the resolved axes. Use `none` as the initial axis value.
+- Apply screen-coordinate constraints after positioning, offsets and
+  scroll translation. `inside` translates the margin box into the
+  active viewport. `inflect` first shifts an overflowing axis toward
+  the interior by the widget extent plus the larger margin on that
+  axis, then applies the inside clamp. A too-large box starts at the
+  leading interior margin and clips in paint. The constraint preserves
+  box size and the original sibling footprint. Normal components keep
+  their ancestor clip. A raised overlay uses the active viewport clip.
+- Verify per-axis cascade and reset, signed offsets, margins, oversized
+  boxes, overlap order, visibility changes, nested scrolling and active
+  screen boundaries. Compare geometry, focus, styled cells, and pointer
+  routing across the installed APIs and terminal and browser profiles.
+
+The [floating Select design](#proposed-floating-select-menu) owns
+menu-specific anchoring, highlighting, dismissal and value commitment.
+Its placement may reuse the screen projection and clipping primitives.
+
 ## Proposed floating Select menu
 
 Add an opt-in floating presentation to the existing single-select

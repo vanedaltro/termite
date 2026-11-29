@@ -159,6 +159,22 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - AND paint and hit geometry SHALL remain clipped to the parent and ordered by the applicable layers
 - AND resetting position restores the child's normal flow placement
 
+#### Scenario: Raise a child beyond its parent clip
+- GIVEN two ordinary children in a scroll viewport are raised with `overlay: screen`
+- WHEN the overlays overlap outside the parent and the viewport scrolls
+- THEN the overlays retain their layout anchors and move with the scroll
+- AND the normal siblings and scroll extent exclude the raised footprints
+- AND the later visible overlay paints and owns hits above the earlier overlay
+- AND hiding or suspending it removes its hit regions without changing its mounted identity
+
+#### Scenario: Resolve per-axis viewport constraints
+- GIVEN a widget with margins and a positioned offset crosses two viewport edges
+- WHEN the stylesheet selects `inside` on one axis and `inflect` on the other
+- THEN the box translates independently on each axis, retaining its size
+- AND a longhand overrides the corresponding shorthand axis under the normal cascade
+- AND an oversized widget clips at the viewport and paint and hit testing use the same resulting box
+- AND ordinary layout keeps its authored flow footprint and ancestor clip
+
 #### Scenario: Shadows composite without adding hit regions
 - GIVEN a widget declares a tinted or symbol shadow
 - WHEN it paints above existing cells in a clipped viewport
