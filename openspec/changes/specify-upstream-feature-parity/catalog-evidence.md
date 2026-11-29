@@ -30,7 +30,7 @@ equivalent, a narrower existing behavior, or a proposed capability.
 | Label, Static and Paragraph | Gallery 115–116 checks a static label following wrapped styled text. Gallery 194–195 checks end alignment and ellipsis at the cell boundary | Document the reusable static-content equivalent |
 | Link | Gallery 2–6 checks styled text link activation. The [standalone-link replay](../../../tests/fixtures/standalone-link.ndjson) checks focus, hover, underline, wide-cell link hits, and the URL returned on keyboard and pointer activation. The [transport PTY verifier](../../../tests/verify_transport.py) checks styled OSC 8 runs and repainting after opt-out | Verify release fixtures on the declared hosts |
 | Header and Footer | Gallery 72–84 checks the title and active footer hint. [Screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), and [header actions](../../../tests/fixtures/header-action.ndjson) check modes, gestures, reflow and a command palette action. [Footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [animation](../../../tests/fixtures/footer-animation.ndjson), [presentation](../../../tests/fixtures/footer-presentation.ndjson), and [groups](../../../tests/fixtures/footer-groups.ndjson) cover wheel routing, resize, reduced motion, compact density, aliases, group labels and individual action targets. [Pinned palette](../../../tests/fixtures/footer-palette.ndjson) covers hidden bindings, scope changes, alias handling, narrow widths and stable click targets while ordinary hints scroll | Audit the pinned header clock |
-| HelpPanel and KeyPanel | [Help panels](../../../tests/fixtures/help-panels.ndjson) verify active scoped bindings and ancestor Markdown as focus changes, including modal suspension. [Intrinsic chrome](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) verifies the width of the help content. | Audit KeyPanel namespace headings, grouped aliases and binding descriptions with tooltips. |
+| HelpPanel and KeyPanel | [Help panels](../../../tests/fixtures/help-panels.ndjson) verify active scoped bindings and ancestor Markdown as focus changes, including modal suspension. [Intrinsic chrome](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) verifies the width of the help content. | The [mounted KeyPanel probe](#key-panel-binding-tables) confirms namespace headings, grouped aliases, styled inline descriptions, and scrolling gaps. Review the [binding table design](design.md#proposed-key-and-help-binding-tables). |
 | Tooltip | [Workspace overlay cases](../../../tests/fixtures/workspace.ndjson#L38) verify explicit tooltip paint and screen-stack retention. The [tooltip hover probe](#tooltip-hover-behavior) covers the automatic lifecycle. | Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips). |
 | Placeholder, Rule, Digits and Welcome | Gallery 192–193 checks muted placeholder, separator width, large digits and a title/subtitle pair | Document the public Termite names for the equivalents |
 | ProgressBar, LoadingIndicator, Gauge and LineGauge | Gallery 66–69 and 174–175 checks determinate, phased, gauge and busy output. The [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) checks an adaptive track, formatted labels, segment symbols and styles, clamping and narrow widths | Review [automatic loading and cover behavior](#loading-indicator-and-component-cover) and verify hosted installs |
@@ -76,6 +76,31 @@ observed the tooltip disappear when its owner unmounted. The
 [automatic design](design.md#proposed-automatic-hover-tooltips)
 keeps that input policy and adds the hover lifecycle.
 [Pinned tooltip handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L1564) · [Pinned tooltip widget](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tooltip.py)
+
+### Key panel binding tables
+
+Mounted probes ran Textual 8.2.8 with Rich 14.2.0. The generated binding
+table was inspected in both the standalone KeyPanel and the one nested in
+HelpPanel.
+
+| Case | Observed behavior |
+| --- | --- |
+| Focus the editor, with named ancestor and app namespaces | Both panels showed the editor, ancestor and app headings in context order. The same action name registered in those three namespaces produced separate rows. |
+| Register three editor aliases for one action, with displays `X`, `X`, `Y` | Both panels showed one `X Y` row. The first alias supplied its bold description and dim inline tooltip. Later aliases' descriptions and tooltips were absent. |
+| Register an ordinary tooltip-only binding with `show=False`, a system binding, and actions checked as `None` and `False` | The tooltip-only row appeared. The system row and the `False` action were absent. The `None` action remained listed with its tooltip. A key shadowed by the editor became visible from the app after focus moved to the viewer. |
+| Give a focused widget and the app the same key, then change the focused action's availability | With `None`, discovery kept the focused binding while a key press invoked the app fallback. With `False`, both discovery and dispatch chose the fallback. With `True`, the focused binding won both. |
+| Put a screen-priority binding between two winning bindings from the focused namespace | The order was `Focus`, first row, `Screen`, priority row, `Focus`, third row. The heading followed consecutive namespace runs. |
+| Wheel over a panel with 28 rows of available scroll in an eight-row terminal | One down event moved the offset from zero to two while focus remained on the active widget. |
+
+At `15cc96b`, Termite's native help replay showed one line per labeled
+winning shortcut in both panels. It switched from `k Edit` to `k General`
+as focus moved and kept the suspended screen's help visible beneath the
+modal. The current renderer takes flat hints without owner identity or
+binding tooltip metadata and clips at the allotted height.
+[Pinned table rendering](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_key_panel.py) ·
+[Active binding resolution](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L458) ·
+[Termite panel renderer](../../../crates/termite/src/chrome.rs) ·
+[Native replay](../../../tests/fixtures/help-panels.ndjson)
 
 ### Loading indicator and component cover
 

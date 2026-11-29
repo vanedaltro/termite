@@ -77,3 +77,25 @@ Termite SHALL expose searchable command providers with labels, descriptions, ava
 - GIVEN the focused component or one of its ancestors provides contextual help
 - WHEN the help panel renders or focus changes
 - THEN the panel SHALL show the nearest available help and the winning labeled shortcuts for that screen
+
+#### Scenario: Group aliases and show inline binding help
+
+- GIVEN a key panel or help panel uses the binding-table presentation
+- AND the winning bindings contain a named namespace with aliases for one action
+- WHEN the panel renders the active bindings
+- THEN each consecutive namespace run SHALL show its configured heading
+- AND one row per action within that run SHALL show distinct chord labels in winner order, the first alias's attributed description, and its dim inline tooltip text
+- AND system bindings SHALL be omitted from the table
+
+#### Scenario: Discover an unavailable binding and dispatch an enabled fallback
+
+- GIVEN a high-precedence binding is listed unavailable and a lower-precedence binding on the same key is enabled
+- WHEN the panel renders and the user presses that key
+- THEN the panel SHALL show the listed binding and the key press SHALL invoke the enabled binding
+- AND changing the high-precedence binding to hidden unavailable SHALL expose the lower-precedence row
+
+#### Scenario: Scroll the bindings while preserving control focus
+
+- GIVEN the active bindings exceed a binding table's allocated height
+- WHEN the user wheels over the table and the terminal is then resized
+- THEN the table SHALL reveal further rows, keep keyboard focus on the current control, and clamp its offset to the resized range

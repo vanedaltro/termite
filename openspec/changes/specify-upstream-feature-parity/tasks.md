@@ -7,7 +7,8 @@
   - [x] Cross-check all 42 pinned public widget exports against the named evidence table. [Widget cases](catalog-evidence.md#widget-cases)
   - [x] Measure automatic tooltip delay, inherited content, live updates and edge placement. [Tooltip probe](catalog-evidence.md#tooltip-hover-behavior)
   - [ ] Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips), then implement and verify the lifecycle across installed APIs and displays.
-  - [ ] Audit KeyPanel namespace headings, alias grouping and binding tooltip text against Termite's active binding panels.
+  - [x] Compare namespace headings, aliases, inline binding help, and panel scroll behavior against mounted KeyPanel and HelpPanel. [Binding table probe](catalog-evidence.md#key-panel-binding-tables)
+  - [ ] Review the [binding table design](design.md#proposed-key-and-help-binding-tables), then implement and verify panel rendering, scoped registration metadata, availability, and scrolling across installed APIs.
   - [x] Verify that ordinary Button clicks use the keyboard action and that cancelled gestures do not activate the button. [Button replay](../../../tests/fixtures/button-pointer.ndjson) · [Chromium verifier](../../../tests/verify_browser.cjs)
   - [x] Compare the 65 documented style properties and all 103 pinned declaration handlers against the Termite parser. Record supported names separately from verified behavior. [Declaration reconciliation](catalog-evidence.md#stylesheet-declaration-reconciliation)
   - [x] Observe pinned stylesheet transition sampling, delay, reversal, reduced motion and discrete declarations. [Mounted transition probes](catalog-evidence.md#stylesheet-triggered-transitions)

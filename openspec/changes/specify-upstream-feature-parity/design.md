@@ -153,6 +153,46 @@ checks delay, ancestor fallback, live updates and edge placement.
   transparency and teardown through all six APIs. Include live terminal
   and Chromium checks for input and paint.
 
+## Proposed key and help binding tables
+
+Add a binding-table presentation to both panels. Keep existing panel
+constructors, flat rendering, and the legacy key-hints reply as the
+default. The [mounted probe](catalog-evidence.md#key-panel-binding-tables)
+captures the table behavior and distinguishes inline binding help from
+the automatic hover tooltip.
+
+- Add optional presentation metadata through a typed Rust registration
+  and a shared document operation. Keep the existing `KeyBinding` shape.
+  Support a custom chord label, an attributed description defaulting to
+  the existing label, plain inline tooltip text, and a system flag.
+  Supply an optional heading for a global, screen or component binding
+  namespace. Scope screen and component metadata to their mount
+  generations. Drop it with the corresponding bindings on teardown.
+- Reuse Termite's shortcut precedence and stable winner order. Keep the
+  registration owner with each winner. Within each consecutive run of
+  one namespace, render its heading and combine equal action IDs in one
+  row. Display each chord label once, in order, and use the first alias's
+  description and tooltip. System rows are excluded from the table.
+  Optional application-controlled binding availability supports enabled,
+  listed unavailable, and hidden unavailable. Skip unavailable
+  registrations when dispatching. Skip hidden registrations when looking
+  for a display winner. A listed unavailable registration remains visible
+  if it wins discovery precedence. Update availability on the registered
+  owner and chord without discarding its presentation or changing its
+  registration order.
+- Lay out the attributed descriptions and dim inline tooltip text
+  within the allotted terminal cells. Keep the chord column distinct from
+  wrapped descriptions and measure with the shared grapheme-aware layout.
+  Use the same measured layout for both panels, retaining HelpPanel's
+  contextual Markdown. Give the table a bounded vertical scroll region
+  with pointer-wheel and scrollbar routing. Clamp the offset on resize
+  or list shrink, and keep focus on the active control while scrolling.
+- Verify winning priority, interleaved namespaces, duplicate display
+  labels, separate same-action namespaces, attributed cells, tooltip-only
+  rows, binding availability and keyboard fallback, focus changes and
+  modal restoration. Include narrow layout and wheel overflow in the
+  shared replay across the six installed APIs, plus a live pointer check.
+
 ## Proposed loading indicators and component covers
 
 Termite's busy progress display takes a caller-supplied phase. The
