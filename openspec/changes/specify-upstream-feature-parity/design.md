@@ -970,9 +970,23 @@ the popup while its offset can advance. Enter or a visible enabled
 row commits through the current choice outcome. Escape, focus loss,
 screen suspension and unmount remove the surface. Preserve the
 committed item and restore its highlight after cancellation.
+Offer opt-in type-to-search in both select presentations. While the
+menu is open, append printable character input without command
+modifiers to a case-insensitive substring query over displayed
+option labels. Skip disabled options and rank matches by their
+character offset, then by menu order. Reveal the matching cursor
+using the existing scroll range and keep the committed value until
+ordinary activation. A query with no match leaves the cursor in
+place. Reset the query after 700 ms on the session clock or when the
+menu closes. Search starts fresh on reopen and shares the choice's
+mounted generation. Use resolved text from attributed labels when
+available. [Pinned keyboard search probe](release-audit.md#pinned-select-type-to-search)
+
 Verify narrow and short viewports, overlapping siblings, nested
 scrolling, resize with a pending cursor, modal isolation and both
 presentations through six installed APIs and the live profiles.
+Include ranked matches, accented text, disabled and missing matches,
+timeout boundaries, reopen, and explicit commit in keyboard replays.
 
 ## Proposed animated tab track and active-tab reveal
 

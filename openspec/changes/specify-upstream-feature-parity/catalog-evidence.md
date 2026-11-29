@@ -109,7 +109,7 @@ integer value. Placeholder and Welcome are documented equivalents
 for the muted panel and title/subtitle tile.
 [Pinned Rule](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_rule.py) ·
 [Pinned Digits](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_digits.py) ·
-[Termite structural widgets](../../../docs/dashboard-protocol.md#L838)
+[Termite structural widgets](../../../docs/dashboard-protocol.md#L839)
 
 ### Widget label markup
 

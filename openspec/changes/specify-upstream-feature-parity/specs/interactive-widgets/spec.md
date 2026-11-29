@@ -71,6 +71,14 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - THEN the popup stops intercepting input and an uncommitted choice is discarded
 - AND a reused component key cannot inherit a previous mount's popup
 
+#### Scenario: Search open Select options without committing the cursor
+- GIVEN a Select with type-to-search enabled is open with a committed value
+- WHEN the user types a case-insensitive substring matching several option labels
+- THEN the cursor SHALL reveal the enabled option with the earliest occurrence, breaking ties by menu order
+- AND the committed value SHALL remain until ordinary activation
+- AND a nonmatching query SHALL leave the current cursor in place
+- AND a 700 ms idle period or closing the menu SHALL clear the query
+
 ### Requirement: Labels and structural widgets
 Termite SHALL provide labels, static content, clickable links, placeholders, headers, footers, separators, numeric display and a welcome view. Headers and footers SHALL expose relevant application title and binding information.
 

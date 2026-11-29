@@ -21,6 +21,12 @@ and in the native fixed and inline viewports. Native PTYs verified one button
 action on pointer release across all four fullscreen adapters and
 Crossterm’s fixed and inline viewports.
 
+On the same runtime sources at `c1065b2`, the locked Rust 1.88
+workspace suite passed 97 tests across all targets. The two tests
+marked for a live PTY ran through the installed suite. The bare-metal
+consumer build and all three alloc-only frame equivalence tests also
+passed. [Local release audit](../openspec/changes/specify-upstream-feature-parity/release-audit.md#isolated-consumer-installation)
+
 The Go binding also passed the staged consumer suite with Go 1.22.12,
 the minimum version series declared in its module. The source-archive
 run at `03200ae` used Go 1.27.4.
@@ -35,7 +41,7 @@ run at `03200ae` used Go 1.27.4.
 | Browser server | Local macOS protocol verification with Rust 1.88 at `4cb5e00` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
 | Chromium client on macOS 26.7 arm64 | Playwright 1.58.2 and Chromium 145.0.7632.6 in single-process mode at `4cb5e00` | Keyboard, clipboard, pointer routing, a single button action per click, header expansion, grouped footer actions after animated scrolling, resize, styled wide cells, full attributed frame equality with headless Rust, conceal, blink, reduced motion, and disconnect passed. [Browser verifier](../tests/verify_browser.cjs) |
 | Chromium client on Ubuntu 24.04 | Hosted candidate run pending | The archived Milestone 5 run verified browser input and frame equivalence. The candidate requires a new hosted run. [Chromium verifier](../tests/verify_browser.cjs) · [Baseline CI](https://github.com/vanedaltro/termite/actions/runs/46092292110) |
-| Alloc-only Rust | Local `thumbv7em-none-eabihf` build and three host equivalence tests at `03200ae`, with Rust 1.88 | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
+| Alloc-only Rust | Local `thumbv7em-none-eabihf` build and three host equivalence tests at `c1065b2`, with Rust 1.88 | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
 | Hosted Ubuntu 24.04 and macOS 15 | Candidate runs pending | CI defines both source-archive consumer runs, legacy ABI checks and all-feature compilation. A separate job runs strict OpenSpec validation. [Consumer workflow](../.github/workflows/foundation.yml) |
 | Windows terminal drivers | Outside the declared candidate hosts | The pinned inventory records upstream Windows drivers. The current release targets are Ubuntu 24.04 and macOS 15. [Inventory](../openspec/changes/specify-upstream-feature-parity/feature-inventory.md#upstream-coverage-inventory) |
 

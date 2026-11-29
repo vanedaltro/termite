@@ -168,7 +168,7 @@ paste input. The shared API does not currently export the clipboard
 to a terminal or request a bell. The [terminal effects design](design.md#proposed-clipboard-export-and-terminal-bell)
 keeps the session clipboard usable on every profile and adds explicit
 transport operations.
-[Session clipboard](../../../docs/dashboard-protocol.md#L969) ·
+[Session clipboard](../../../docs/dashboard-protocol.md#L972) ·
 [Transport verifier](../../../tests/verify_transport.py)
 
 ### Captured print and stream routing
@@ -191,7 +191,7 @@ retention, route replacement, and generation cleanup. Independent
 widget subscriptions and scoped host-level stream capture remain
 open. The [stream capture design](design.md#proposed-application-output-subscriptions)
 preserves the existing log route and adds widget subscriptions.
-[Output routing and limits](../../../docs/dashboard-protocol.md#L939) ·
+[Output routing and limits](../../../docs/dashboard-protocol.md#L941) ·
 [Shared output replay](../../../tests/fixtures/application-output.ndjson)
 
 ### Backward compatibility
@@ -355,7 +355,35 @@ the [dismissal replay](../../../tests/fixtures/select-dismissal.ndjson).
 The [floating design](design.md#proposed-floating-select-menu) adds a
 separate presentation using the measured clamp and clipping behavior.
 
+### Pinned Select type-to-search
+
+A mounted Textual 8.2.8 Select started with `Zulu` committed. Typing
+`Alp` highlighted `ALPine` ahead of a later prefix match and an
+earlier row whose match began farther into its label. Completing
+`Alpha` highlighted the option supplied as styled Rich text. A
+nonmatching suffix left the highlight and value in place. The query
+cleared after idle time, and typing `é` then highlighted `Éclair`.
+Escape closed the menu with `Zulu` still committed. Reopening and
+typing `b` highlighted `Beta`, which Enter committed. Disabling
+type-to-search left the original cursor in place.
+
+The pinned timer's configured interval is 700 ms. One mounted run
+cleared the query about 930 ms after its last search key. Timer reset
+is processed at the next tick. A native Termite replay opened an
+inline Select and confirmed that typing `b` left both cursor and
+selection on `Zulu`. The proposed Termite timeout is measured from
+the last search key on the session clock, with a deterministic boundary.
+[Pinned Select search](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L69) · [Pinned timer reset](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/timer.py#L136)
+
 ## Isolated consumer installation
+
+At `c1065b2`, the locked Rust 1.88 workspace suite across all targets
+passed 97 tests on macOS 26.7 arm64. Two live-only PTY tests were
+skipped by Cargo's test runner and passed through the separate
+installed consumer verifier at `4cb5e00`. The commits have identical
+runtime and test sources. The embedded consumer built for
+`thumbv7em-none-eabihf`, and all three native alloc-only frame tests
+passed in the workspace run. [Native frame tests](../../../crates/termite/tests/alloc_profile.rs) · [Embedded example](../../../examples/embedded) · [PTY runner](../../../tests/verify-consumers.sh)
 
 At `4cb5e00`, all six installed APIs matched 5,001 replies across 124
 replays. The 12 added checkpoints verify that multi-select measures and
