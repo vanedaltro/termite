@@ -158,5 +158,5 @@ done
 if [[ "$source" != "$root" ]]; then
     printf 'Testing ABI 1.0 clients from source archive %s\n' "$legacy_commit"
     LUA_CPATH="$legacy_prefix/lib/lua/5.4/?.so" "$legacy_prefix/venv/bin/python" \
-        "$root/tests/verify_foundation.py" "$legacy_stage" "$lua_cmd" --legacy
+        "$source/tests/verify_foundation.py" "$legacy_stage" "$lua_cmd" --legacy
 fi
