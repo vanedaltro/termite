@@ -336,6 +336,17 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `1a222cc`, the macOS arm64 source-archive suite passed with Go
+1.24.13, a patch release in the version series configured in hosted CI.
+All six consumers matched 4,889 replies each across 124 replays. The
+live terminal checks and rebuilt ABI 1.0 clients also passed. A staged
+workspace rerun at the same revision used Go 1.22.12 with automatic
+toolchain upgrades disabled. It matched the same current-client replies
+and passed the Go PTY checks. The staged run uses the working tree and
+does not rebuild the legacy clients.
+[Go version declaration](../../../bindings/go/go.mod) ·
+[Hosted toolchain configuration](../../../.github/workflows/foundation.yml)
+
 At `03200ae`, each of the six installed consumers matched 4,889
 replies across 124 replays. The 22 added [modal boundary checks](../../../tests/fixtures/stylesheet-opacity.ndjson#L25)
 cover wide glyphs on both sides of a transparent modal, attribute and
