@@ -443,6 +443,14 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `cf76016`, all six installed APIs matched 5,264 replies across
+124 replays. The 25 added text cases cover keyed static reflow, auto
+width, paint-only and unchanged edits, and paragraph clipping and
+wrapped offsets. Focused Rust tests, all-feature compilation, the
+11 Ratatui-free dependency graphs, local terminal and Chromium
+profiles, and the five rebuilt ABI 1.0 consumers passed.
+[Static content and paragraph replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L47)
+
 At `bebd0fe`, all six installed APIs matched 5,239 replies across
 124 replays. The 39 new checkpoints exercise a log with fitting text
 and with wide content, diagonal wheel handoff, preservation of a

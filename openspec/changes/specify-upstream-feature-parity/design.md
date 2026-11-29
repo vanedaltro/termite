@@ -59,7 +59,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | Group | Designs | Decisions to review |
 | --- | --- | --- |
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
-| Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [field completions](#proposed-field-completion-providers), [template placeholders](#proposed-template-placeholders), [template group commands](#proposed-template-group-commands), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
+| Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [paragraph trimming](#proposed-paragraph-wrap-trimming), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [field completions](#proposed-field-completion-providers), [template placeholders](#proposed-template-placeholders), [template group commands](#proposed-template-group-commands), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
 | Tooltips, notifications, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [timed notifications](#proposed-timed-notifications), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer routing, expiry and dismissal, cover blocking, wall-time replay, and rule and digit layout and selection. |
 | Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
@@ -687,6 +687,21 @@ stylesheet rules used for rich-text layout.
 The proposed nowrap and narrow-width behavior is explicit. The pinned
 nowrap fold probe reserved an unused row, and the narrow clip probe
 painted the full left pad even when the right pad did not fit.
+
+## Proposed paragraph wrap trimming
+
+Offer an opt-in wrap-trimming policy for paragraph content in Rust and
+the shared scene API. Keep the default indentation-preserving behavior.
+Resolve trimming during line composition so measurement, visual row
+offsets, styled snapshots, and inline hit targets use the same lines.
+Preserve the authored spans and apply the policy only when word wrapping
+is enabled.
+
+Verify the [pinned Paragraph case](catalog-evidence.md#static-content-and-paragraph-viewports)
+in all six installed APIs. Compare leading spaces, continuation
+whitespace, whitespace-only lines, and nonbreaking spaces against the
+pinned wrapper. Include a wide grapheme, a linked span, and a resize
+that changes which visual lines the viewport shows.
 
 ## Proposed tab stops in rendered text
 

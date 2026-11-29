@@ -105,6 +105,7 @@
   - [ ] Review the [styled widget label design](design.md#proposed-styled-widget-labels), then implement and verify measurement, state, and inline and enclosing actions across all six installed APIs.
   - [ ] Continue auditing widget-specific inline styles outside the covered markup, table, log, caption and label cases.
   - [x] Verify keyed static-text reflow under wrapping and automatic sizing, and document styled paragraph viewports. [Static content and paragraph replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L47)
+  - [ ] Review the [paragraph wrap-trimming design](design.md#proposed-paragraph-wrap-trimming), then verify it against the [pinned comparison](catalog-evidence.md#static-content-and-paragraph-viewports).
   - [x] Add selectable light, dark and custom palettes, appearance selectors and theme state serialization. [Shared theme palette replay](../../../tests/fixtures/theme-palettes.ndjson)
   - [x] Resolve opaque CSS, ANSI and indexed color forms and automatic foreground contrast. [Shared stylesheet color replay](../../../tests/fixtures/stylesheet-colors.ndjson)
   - [x] Composite stylesheet alpha colors on painted cells across layers, modal backdrops and scrollbar interaction states. [Shared stylesheet alpha replay](../../../tests/fixtures/stylesheet-alpha.ndjson)

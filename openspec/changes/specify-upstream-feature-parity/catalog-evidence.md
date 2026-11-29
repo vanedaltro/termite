@@ -50,11 +50,13 @@ replay also verifies horizontal sibling placement with automatic
 width and preserves paint invalidation for a color-only stylesheet.
 [Pinned Static update](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_static.py#L85) · [Static content replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L47)
 
-A Termite `rich_text` viewport expresses the pinned Paragraph's
-styled spans, alignment, clipping and row offsets, including offsets
-into wrapped output. Ratatui's optional wrapped-line whitespace
-trimming is separate from the leading-space behavior exercised by
-Termite's text flow tests.
+A native probe of the pinned Paragraph and the shared Termite fixture
+matched the visible rows for horizontal clipping, vertical offsets
+and right-aligned wrapped text. In both engines, a seven-cell
+paragraph containing two leading spaces followed by `abc def` took
+two rows with indentation preserved. Ratatui's explicit
+`Wrap { trim: true }` instead fit `abc def` on one row. The opt-in
+whitespace-trimming equivalent remains open.
 [Pinned Paragraph](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/paragraph.rs) · [Paragraph viewport replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L64)
 
 ### Radio buttons and radio sets
