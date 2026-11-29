@@ -191,6 +191,16 @@ ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark`
 
 Custom names and token names use ASCII letters, digits, underscores, or hyphens. A custom palette supplies its own token map. The `token` operation defines a session override that takes precedence across palette switches. The `theme` operation still replaces the four widget styles and preserves the selected palette's name, appearance, and tokens. Registering a custom palette again replaces it and refreshes the active frame if selected. The built-in names are reserved.
 
+Semantic palette colors generate `-darken-1` through `-darken-3` and
+`-lighten-1` through `-lighten-3` shades. The runtime also derives
+`primary-background`, `secondary-background` and muted variants of
+`primary`, `secondary`, `accent`, `success`, `warning` and `error`
+from the effective palette. For example, `color: $primary-darken-2`
+and `background: var(--accent-muted)` update when the theme or a base
+token changes. Explicit derivative tokens take precedence over generated
+values. Indexed and terminal default shades keep their terminal colors.
+`theme_state` includes these values before color-depth quantization.
+
 `theme_state` returns colors before terminal quantization. To register a saved state with a non-null appearance, pass its `appearance`, `styles`, and `tokens` to `register_theme` under a name. The saved token map includes any session overrides. Rust exposes the same operations through `Session` and uses `ThemePalette` for custom definitions.
 
 Stylesheet colors accept CSS names, RGB and RGBA hex, `rgb()`, `rgba()`, `hsl()`, `hsla()`, and `transparent`. A trailing percentage multiplies the color's opacity. Named ANSI colors such as `ansi_bright_blue` and `indexed(0)` through `indexed(255)` retain their index when opaque. `default` and `ansi_default` use the terminal default.

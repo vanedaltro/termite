@@ -46,3 +46,27 @@ Start after the reviewed foundation. Establish geometry, compositing and style b
 4. For each shared behavior, implement it once in Rust and expose it through the versioned ABI and the five foreign APIs. Preserve existing symbols and semantics and use capability discovery for additive features. Rerun earlier replays with compatible consumers.
 5. Reconcile the inventory with the pinned Textual documentation and built-in exports, then keep an evidence index keyed by individual upstream behavior. Each case records its public entry point, fixture or test, assertion, applicable languages and profiles, and verification result at a named revision. Use action and state assertions alongside styled cells where an interaction is involved. A single case may cover multiple catalog names when its assertions identify each one. A grouped passing suite without case references cannot satisfy the release check.
 6. Stage clean consumers for Rust, C, C++, Python, Go and Lua on Ubuntu 24.04 and macOS 15. Check Rust through an isolated Cargo consumer and test bindings with the distribution artifacts and install instructions declared for each language. Retest the Milestone 5 PTY, Chromium and bare-metal profiles. Record capabilities, fallbacks and unsupported combinations in the public matrix. Use tagged upstream interface names to document behavioral equivalents.
+
+
+## Proposed text attribute compatibility
+
+The current Rust cell and span styles expose foreground, background and
+bold. The ABI 1 snapshot encodes bold in a single byte that existing
+clients interpret as a boolean. Additional attributes need a separate
+representation at the renderer and export boundary.
+
+- Preserve the existing Rust style struct literals. Add opt-in attributed
+  styles and spans, with conversions from the existing color and bold
+  types. Resolve attribute values and clears through the same cascade as
+  existing text colors across markup, links, captions and selected widgets.
+- Keep ABI 1 snapshot bytes intact and add a discoverable extended
+  snapshot and inspection path. Carry attributes together with each
+  grapheme, including continuation cells, clipping, hit targets and diffs.
+- Define the terminal backend and browser behavior for dim, italic,
+  underline, strike and reverse, including underline color where
+  supported. Include SVG output and specify fallbacks by profile.
+- Verify the shared style scenarios with the six installed APIs and
+  rebuild the pinned ABI 1 callers against the same candidate.
+
+The public Rust shape, extended snapshot encoding, and backend support
+table are pending maintainer review before implementation.

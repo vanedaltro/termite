@@ -115,6 +115,162 @@ impl ThemePalette {
     }
 }
 
+const SHADE_BASES: [&str; 13] = [
+    "primary",
+    "secondary",
+    "foreground",
+    "background",
+    "primary-background",
+    "secondary-background",
+    "surface",
+    "panel",
+    "boost",
+    "accent",
+    "success",
+    "warning",
+    "error",
+];
+const MUTED_BASES: [&str; 6] = [
+    "primary",
+    "secondary",
+    "accent",
+    "success",
+    "warning",
+    "error",
+];
+const LIGHTNESS_STEP: f64 = 7.5;
+
+pub(crate) fn derive_tokens(
+    tokens: &mut BTreeMap<String, Color>,
+    appearance: Option<ThemeAppearance>,
+) {
+    let background = tokens.get("background").copied();
+    let dark = appearance == Some(ThemeAppearance::Dark);
+    let mut dark_backgrounds = [None; 2];
+    for (index, name) in ["primary", "secondary"].into_iter().enumerate() {
+        let Some(&color) = tokens.get(name) else {
+            continue;
+        };
+        let key = format!("{name}-background");
+        if tokens.contains_key(&key) {
+            continue;
+        }
+        let dark_background = background
+            .filter(|_| dark)
+            .map(|background| blend(background, color, 0.15));
+        let base = dark_background.map_or(color, |color| blend(color, Color::White, 0.15));
+        tokens.insert(key, base);
+        dark_backgrounds[index] = dark_background;
+    }
+
+    for name in SHADE_BASES {
+        let Some(&base) = tokens.get(name) else {
+            continue;
+        };
+        let dark_base = match name {
+            "primary-background" => dark_backgrounds[0],
+            "secondary-background" => dark_backgrounds[1],
+            _ => None,
+        };
+        for (direction, sign) in [("darken", -1.0), ("lighten", 1.0)] {
+            for step in 1..=3 {
+                let delta = sign * f64::from(step) * LIGHTNESS_STEP;
+                tokens
+                    .entry(format!("{name}-{direction}-{step}"))
+                    .or_insert_with(|| {
+                        dark_base.map_or_else(
+                            || change_lightness(base, delta),
+                            |color| blend(color, Color::White, 0.15 + delta / 100.0),
+                        )
+                    });
+            }
+        }
+    }
+
+    if let Some(background) = background {
+        for name in MUTED_BASES {
+            if let Some(&base) = tokens.get(name) {
+                tokens
+                    .entry(format!("{name}-muted"))
+                    .or_insert_with(|| blend(base, background, 0.7));
+            }
+        }
+    }
+}
+
+fn blend(from: Color, to: Color, amount: f64) -> Color {
+    if matches!(from, Color::Indexed(_)) {
+        return from;
+    }
+    let Some(from_rgb) = from.rgb() else {
+        return from;
+    };
+    if matches!(to, Color::Indexed(_)) {
+        return to;
+    }
+    let Some(to_rgb) = to.rgb() else {
+        return to;
+    };
+    let amount = amount.clamp(0.0, 1.0);
+    let channel = |index| {
+        let start = f64::from(from_rgb[index]);
+        (start + (f64::from(to_rgb[index]) - start) * amount) as u8
+    };
+    Color::Rgb(channel(0), channel(1), channel(2))
+}
+
+fn change_lightness(color: Color, delta: f64) -> Color {
+    if matches!(color, Color::Indexed(_)) {
+        return color;
+    }
+    let Some(rgb) = color.rgb() else {
+        return color;
+    };
+
+    // Convert sRGB through XYZ with a D65 white point. A change to L* shifts
+    // the three transformed XYZ components equally and preserves a* and b*.
+    let [r, g, b] = rgb.map(|value| {
+        let value = f64::from(value) / 255.0;
+        if value > 0.04045 {
+            ((value + 0.055) / 1.055).powf(2.4)
+        } else {
+            value / 12.92
+        }
+    });
+    let transform = |value: f64| {
+        if value > 0.008856 {
+            value.cbrt()
+        } else {
+            7.787 * value + 16.0 / 116.0
+        }
+    };
+    let shift = delta / 116.0;
+    let x = transform((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047) + shift;
+    let y = transform(r * 0.2126 + g * 0.7152 + b * 0.0722) + shift;
+    let z = transform((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883) + shift;
+    let inverse = |value: f64| {
+        if value > 0.2068930344 {
+            value.powi(3)
+        } else {
+            (value - 16.0 / 116.0) / 7.787
+        }
+    };
+    let [x, y, z] = [0.95047 * inverse(x), inverse(y), 1.08883 * inverse(z)];
+    let channel = |value: f64| {
+        let srgb = if value > 0.0031308 {
+            1.055 * value.powf(1.0 / 2.4) - 0.055
+        } else {
+            12.92 * value
+        };
+        (srgb * 255.0) as u8
+    };
+    Color::Rgb(
+        channel(3.2406 * x - 1.5372 * y - 0.4986 * z),
+        channel(-0.9689 * x + 1.8758 * y + 0.0415 * z),
+        channel(0.0557 * x - 0.2040 * y + 1.0570 * z),
+    )
+}
+
 /// Current styles and resolved tokens, before terminal color quantization.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThemeState {
@@ -185,6 +341,7 @@ impl Session {
         self.theme = palette.styles;
         self.styles.appearance = Some(palette.appearance);
         self.styles.palette_tokens.clone_from(&palette.tokens);
+        self.styles.refresh_tokens();
         self.invalidate(self.styles.state_invalidation());
     }
 }

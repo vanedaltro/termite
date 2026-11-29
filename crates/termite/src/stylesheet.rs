@@ -57,6 +57,7 @@ pub(crate) struct Styles {
     rules: Vec<Rule>,
     pub(crate) tokens: BTreeMap<String, Color>,
     pub(crate) palette_tokens: BTreeMap<String, Color>,
+    resolved_tokens: BTreeMap<String, Color>,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) depth: ColorDepth,
     uses_layout_styles: bool,
@@ -2006,20 +2007,21 @@ impl Styles {
     }
 
     fn token(&self, name: &str) -> Option<Color> {
-        self.tokens
-            .get(name)
-            .or_else(|| self.palette_tokens.get(name))
-            .copied()
+        self.resolved_tokens.get(name).copied()
     }
 
-    pub(crate) fn effective_tokens(&self) -> BTreeMap<String, Color> {
-        let mut tokens = self.palette_tokens.clone();
-        tokens.extend(
+    pub(crate) fn refresh_tokens(&mut self) {
+        self.resolved_tokens.clone_from(&self.palette_tokens);
+        self.resolved_tokens.extend(
             self.tokens
                 .iter()
                 .map(|(name, &color)| (name.clone(), color)),
         );
-        tokens
+        crate::theme::derive_tokens(&mut self.resolved_tokens, self.appearance);
+    }
+
+    pub(crate) fn effective_tokens(&self) -> BTreeMap<String, Color> {
+        self.resolved_tokens.clone()
     }
 
     fn color(&self, value: &Value, default: PaintColor) -> PaintColor {

@@ -46,6 +46,8 @@
   - [x] Resolve focus-within, blur, hover, enabled, and empty in styling and queries, including hover and focus changes that resize scrollbar gutters. [Shared selector state replay](../../../tests/fixtures/stylesheet-states.ndjson)
   - [x] Resolve structural sibling selectors after keyed reordering and pane switches. [Shared sibling selector replay](../../../tests/fixtures/stylesheet-siblings.ndjson)
   - [x] Resolve top-level stylesheet variables, aliases and live theme token references with atomic reload diagnostics. [Shared stylesheet variable replay](../../../tests/fixtures/stylesheet-variables.ndjson)
+  - [x] Derive lightness shades, themed background shades, and muted accents from the resolved palette. [Shared theme derivative replay](../../../tests/fixtures/theme-derivatives.ndjson)
+  - [ ] Review the attributed-text source and wire compatibility design before implementation.
   - [x] Add selectable light, dark and custom palettes, appearance selectors and theme state serialization. [Shared theme palette replay](../../../tests/fixtures/theme-palettes.ndjson)
   - [x] Resolve opaque CSS, ANSI and indexed color forms and automatic foreground contrast. [Shared stylesheet color replay](../../../tests/fixtures/stylesheet-colors.ndjson)
   - [x] Composite stylesheet alpha colors on painted cells across layers, modal backdrops and scrollbar interaction states. [Shared stylesheet alpha replay](../../../tests/fixtures/stylesheet-alpha.ndjson)

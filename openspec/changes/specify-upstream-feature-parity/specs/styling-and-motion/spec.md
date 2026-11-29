@@ -41,6 +41,13 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - WHEN the user switches theme
 - THEN token users change together and the frame uses the documented indexed fallback
 
+#### Scenario: Derived tokens follow the effective palette
+- GIVEN a stylesheet uses shade and muted tokens with a selected palette
+- WHEN the palette changes or a runtime override replaces a base color
+- THEN derived values are recomputed from the effective colors and the active appearance
+- AND an explicit derivative in the palette or session takes precedence over the generated value
+- AND indexed and terminal default shades retain their terminal color before export and quantization
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

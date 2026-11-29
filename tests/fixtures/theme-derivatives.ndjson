@@ -1,0 +1,27 @@
+{"request":{"op":"submit","root":{"kind":"label","key":1,"id":"tone","text":"A"}},"expect":{}}
+{"request":{"op":"switch_theme","name":"dark"},"expect":null}
+{"request":{"op":"stylesheet","css":"#tone { color: $primary-darken-2; background: var(--accent-muted); }"},"expect":null}
+{"request":{"op":"theme_state"},"expect":{"name":"dark","appearance":"dark","tokens":{"primary":25278207,"primary-darken-1":23831017,"primary-darken-2":22318803,"primary-darken-3":20741054,"primary-lighten-1":26659583,"primary-lighten-2":28106751,"primary-lighten-3":29553919,"primary-background":21319519,"primary-background-darken-2":19214659,"primary-background-lighten-2":23490171,"accent-muted":19616341}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"A","foreground":22318803,"background":19616341}]]}
+{"request":{"op":"switch_theme","name":"light"},"expect":null}
+{"request":{"op":"theme_state"},"expect":{"name":"light","appearance":"light","tokens":{"primary-darken-2":16789107,"primary-background":18304923,"primary-lighten-3":23299545,"accent-muted":28037583}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"A","foreground":16789107,"background":28037583}]]}
+{"request":{"op":"token","name":"primary","color":21259912},"expect":null}
+{"request":{"op":"theme_state"},"expect":{"name":"light","appearance":"light","tokens":{"primary":21259912,"primary-darken-2":18629218,"primary-background":21259912}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"A","foreground":18629218,"background":28037583}]]}
+{"request":{"op":"token","name":"primary-darken-2","color":298},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"A","foreground":298,"background":28037583}]]}
+{"request":{"op":"switch_theme","name":"dark"},"expect":null}
+{"request":{"op":"theme_state"},"expect":{"name":"dark","appearance":"dark","tokens":{"primary-darken-2":298,"primary-darken-3":16855376,"primary-lighten-1":22509723}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"A","foreground":298,"background":19616341}]]}
+{"request":{"op":"register_theme","name":"custom","appearance":"light","tokens":{"background":21054794,"secondary":27543584,"secondary-lighten-2":31515106},"styles":{"text":{"foreground":1,"background":21054794,"bold":false},"button":{"foreground":0,"background":0,"bold":false},"focused_button":{"foreground":2,"background":0,"bold":true},"disabled_button":{"foreground":0,"background":0,"bold":false}}},"expect":null}
+{"request":{"op":"switch_theme","name":"custom"},"expect":null}
+{"request":{"op":"theme_state"},"expect":{"name":"custom","appearance":"light","tokens":{"secondary":27543584,"secondary-darken-1":26031374,"secondary-lighten-2":31515106,"secondary-lighten-3":32014677,"secondary-muted":22955325,"background-darken-3":17896729,"primary-darken-2":298}}}
+{"request":{"op":"stylesheet","css":"#tone { color: var(--secondary-darken-1); background: var(--secondary-muted); }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"A","foreground":26031374,"background":22955325}]]}
+{"request":{"op":"token","name":"secondary","color":271},"expect":null}
+{"request":{"op":"theme_state"},"expect":{"name":"custom","appearance":"light","tokens":{"secondary":271,"secondary-darken-1":271,"secondary-lighten-2":31515106,"secondary-muted":271}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"A","foreground":271,"background":271}]]}
+{"request":{"op":"color_depth","depth":"monochrome"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"A","foreground":0,"background":0}]]}
+{"request":{"op":"theme_state"},"expect":{"name":"custom","appearance":"light","tokens":{"secondary-darken-1":271,"secondary-lighten-2":31515106}}}
