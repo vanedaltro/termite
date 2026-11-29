@@ -444,6 +444,8 @@ impl Property {
                     | Self::BoxSizing
                     | Self::AlignX
                     | Self::AlignY
+                    | Self::ContentAlignX
+                    | Self::ContentAlignY
                     | Self::Layout
                     | Self::GridColumnCount
                     | Self::GridRowCount
@@ -1325,14 +1327,6 @@ impl Styles {
             Invalidation::Layout
         } else {
             Invalidation::Paint
-        }
-    }
-
-    pub(crate) fn text_update_invalidation(&self) -> Invalidation {
-        if self.uses_alignment {
-            Invalidation::Layout
-        } else {
-            self.state_invalidation()
         }
     }
 

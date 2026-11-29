@@ -18,7 +18,7 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - GIVEN rules use focus-within and hover to style a scroll region and its controls
 - WHEN focus moves to an outside widget and the pointer moves between the scroll region and controls
 - THEN queries and styles use the current focus path and routed hover target
-- AND layout is recomputed if the state changes a scrollbar gutter
+- AND layout is recomputed if the state changes a scrollbar gutter or content alignment affects measurement
 - AND terminal blur or disabling mouse reports clears hover
 
 #### Scenario: Scope a rule to the inline viewport

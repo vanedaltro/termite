@@ -523,7 +523,7 @@ impl Session {
             ))))?;
         let mut changes = Changes::default();
         let mut seen = std::collections::HashSet::new();
-        let text_invalidation = self.styles.text_update_invalidation();
+        let text_invalidation = self.styles.state_invalidation();
         for update in updates {
             let invalidation =
                 apply(&mut root, update, text_invalidation).map_err(Error::InvalidView)?;

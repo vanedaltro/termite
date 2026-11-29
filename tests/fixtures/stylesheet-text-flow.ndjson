@@ -69,3 +69,16 @@
 {"request":{"op":"submit","root":{"kind":"rich_text","key":80,"id":"paragraph","scroll_y":1,"rows":2,"spans":[{"text":"One two\nabc def ghi","style":{"foreground":2}}]}},"expect":{"lifecycle":[]}}
 {"request":{"op":"stylesheet","css":"#paragraph { text-wrap: wrap; text-align: right; }"},"expect":null}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,0,"abc def"],[0,1,"    ghi"],[0,2,"       "]],"cell_styles":[[4,1,{"foreground":2}]]}
+{"request":{"op":"stylesheet","css":""},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":90,"children":[{"kind":"label","key":91,"id":"alignment","text":"Hi\nBye"},{"kind":"label","key":92,"text":"End"}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{"geometry":[{"key":90},{"key":91,"bounds":[0,0,7,1]},{"key":92,"bounds":[0,1,7,1]}]},"cells":[[0,0,"Hi"],[0,1,"End"],[0,2,"   "]]}
+{"request":{"op":"stylesheet","css":"#alignment { content-align: center middle; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{"geometry":[{"key":90},{"key":91,"bounds":[0,0,7,2]},{"key":92,"bounds":[0,2,7,1]}]},"cells":[[2,0,"Hi"],[2,1,"Bye"],[0,2,"End"]]}
+{"request":{"op":"stylesheet","css":"#alignment:hover { content-align: center middle; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{"geometry":[{"key":90},{"key":91,"bounds":[0,0,7,1]},{"key":92,"bounds":[0,1,7,1]}]},"cells":[[0,0,"Hi"],[0,1,"End"],[0,2,"   "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":91}}
+{"request":{"op":"draw"},"expect":{"geometry":[{"key":90},{"key":91,"bounds":[0,0,7,2]},{"key":92,"bounds":[0,2,7,1]}]},"cells":[[2,0,"Hi"],[2,1,"Bye"],[0,2,"End"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":2,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":92}}
+{"request":{"op":"draw"},"expect":{"geometry":[{"key":90},{"key":91,"bounds":[0,0,7,1]},{"key":92,"bounds":[0,1,7,1]}]},"cells":[[0,0,"Hi"],[0,1,"End"],[0,2,"   "]]}

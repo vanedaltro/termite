@@ -50,6 +50,13 @@ replay also verifies horizontal sibling placement with automatic
 width and preserves paint invalidation for a color-only stylesheet.
 [Pinned Static update](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_static.py#L85) · [Static content replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L47)
 
+Reloading `content-align` for a mounted two-line label formerly
+painted into the original one-row allocation. The replay now verifies
+remeasurement on reload and on entering and leaving a hover rule.
+The second line and following sibling move together, and the pointer
+hits the sibling at its new row.
+[Content alignment replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L72)
+
 A native probe of the pinned Paragraph and the shared Termite fixture
 matched the visible rows for horizontal clipping, vertical offsets
 and right-aligned wrapped text. In both engines, a seven-cell

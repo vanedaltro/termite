@@ -337,6 +337,9 @@ wrapped text and automatic sizes reposition siblings before the
 next frame. To replace styled content, submit the new `markup` or
 `rich_text` at the same key and node kind.
 
+Changing `content-align` through a stylesheet reload or state selector
+recomputes measured text bounds before painting and hit testing.
+
 A `rich_text` node can act as a paragraph viewport. Set `rows` to
 reserve its height. `scroll_y` skips rendered lines after wrapping,
 and `scroll_x` crops display columns. Use stylesheet padding, border
