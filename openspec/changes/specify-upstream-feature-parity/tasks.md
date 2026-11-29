@@ -174,6 +174,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
   - [x] Configure strict OpenSpec validation and an all-feature workspace compilation check in the [consumer workflow](../../../.github/workflows/foundation.yml). Run the workflow linter and both commands locally.
   - [ ] Confirm strict OpenSpec and all-feature checks on the hosted release revision and verify the archived change on remote main.
   - [x] Link each inventory requirement to available cases and record the candidate profile results. [Support matrix](../../../docs/support-matrix.md)
+  - [x] Map upstream-specific interfaces and assets to documented Termite profiles and applicable acceptance cases. [Integration profiles](../../../docs/support-matrix.md#upstream-integration-profiles)
 
 ## Milestone 6 execution order
 

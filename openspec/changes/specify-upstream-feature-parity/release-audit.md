@@ -47,7 +47,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Authoring and integration helpers | Staged authoring replay across all six APIs | Index public construction helpers and document host-specific macro and tooling equivalents |
 | Feature and API coverage | Six-language staged counter, dashboard, workspace, gallery and authoring suites | Link every named widget and style property to applicable assertions and public APIs |
 | Compatibility and installed artifacts | [Source-archive conformance](#isolated-consumer-installation), [ABI 1.0 clients](#backward-compatibility), and the transport ABI probe | Verify the final candidate and the legacy client path on both hosted targets |
-| Upstream integrations and assets | Inventory notes and Milestone 5 profile documentation | Publish a case-level mapping for each host-specific interface or branded equivalent |
+| Upstream integrations and assets | [Public integration profiles](../../../docs/support-matrix.md#upstream-integration-profiles) link authoring, messages, styled log rendering, diagnostics, custom painting, cursor, terminal lifecycle, embedded rendering and original gallery cases | Verify the final release revision and carry the same profile mapping into the archived change |
 
 The [consumer runner](../../../tests/verify-consumers.sh) can test a working tree or extract a committed source archive and build independent consumers. CI runs the archive mode. Release evidence must come from the final candidate and declared host profiles.
 
