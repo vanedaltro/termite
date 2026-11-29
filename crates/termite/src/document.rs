@@ -395,14 +395,14 @@ enum Request {
     },
     AppendLog {
         key: Key,
-        spans: Vec<SceneTextSpan>,
+        spans: Vec<SceneAttributedSpan>,
         scroll_end: Option<bool>,
         #[serde(default)]
         animate: bool,
     },
     AppendWrappedLog {
         key: Key,
-        spans: Vec<SceneTextSpan>,
+        spans: Vec<SceneAttributedSpan>,
         width: Option<NonZeroU16>,
         expand: Option<bool>,
         shrink: Option<bool>,
@@ -2167,17 +2167,17 @@ impl Request {
             Self::AppendLog { key, spans, scroll_end, animate } => {
                 let spans = spans
                     .into_iter()
-                    .map(SceneTextSpan::build)
+                    .map(SceneAttributedSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
-                session.append_log_entries(key, [spans], LogScroll { scroll_end, animate })?;
+                session.append_attributed_log_entries(key, [spans], LogScroll { scroll_end, animate })?;
                 Value::Null
             }
             Self::AppendWrappedLog { key, spans, width, expand, shrink, scroll_end, animate } => {
                 let spans = spans
                     .into_iter()
-                    .map(SceneTextSpan::build)
+                    .map(SceneAttributedSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
-                session.append_wrapped_log_with_options(key, spans, LogWidth { width, expand, shrink }, LogScroll { scroll_end, animate })?;
+                session.append_wrapped_attributed_log(key, spans, LogWidth { width, expand, shrink }, LogScroll { scroll_end, animate })?;
                 Value::Null
             }
             Self::AppendLogNode { key, node, width, expand, shrink, rows, scroll_end, animate } => {

@@ -112,6 +112,15 @@ pub struct AttributedTextSpan {
     pub attributes: TextAttributeOverrides,
 }
 
+impl From<TextSpan> for AttributedTextSpan {
+    fn from(span: TextSpan) -> Self {
+        Self {
+            span,
+            attributes: TextAttributeOverrides::default(),
+        }
+    }
+}
+
 /// Rich text with inline attributes aligned to its spans.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct AttributedRichText {
@@ -176,6 +185,24 @@ impl AttributedRichText {
 
     pub fn into_text(self) -> RichText {
         self.text
+    }
+
+    pub fn into_spans(self) -> Vec<AttributedTextSpan> {
+        self.text
+            .spans
+            .into_iter()
+            .enumerate()
+            .map(|(index, span)| AttributedTextSpan {
+                span,
+                attributes: self.attributes.get(index).copied().unwrap_or_default(),
+            })
+            .collect()
+    }
+
+    pub fn word_wrapped_spans(&self, width: NonZeroU16) -> Vec<AttributedTextSpan> {
+        self.text.wrap_spans(width, |index| {
+            self.attributes.get(index).copied().unwrap_or_default()
+        })
     }
 
     pub fn has_attributes(&self) -> bool {
@@ -322,31 +349,47 @@ impl RichText {
 
     /// Insert hard line breaks at word-wrap boundaries, retaining styles and targets.
     pub fn word_wrapped_spans(&self, width: NonZeroU16) -> Vec<TextSpan> {
+        self.wrap_spans(width, |_| TextAttributeOverrides::default())
+            .into_iter()
+            .map(|span| span.span)
+            .collect()
+    }
+
+    fn wrap_spans(
+        &self,
+        width: NonZeroU16,
+        attributes: impl Fn(usize) -> TextAttributeOverrides,
+    ) -> Vec<AttributedTextSpan> {
         let flow = TextFlow {
             align: TextAlign::Start,
             overflow: TextOverflow::Wrap,
             word_wrap: true,
         };
-        let mut spans = Vec::<TextSpan>::new();
+        let mut spans = Vec::<AttributedTextSpan>::new();
         let mut first = true;
         self.lines(usize::from(width.get()), flow, |line, _| {
             if !first {
-                spans.push(TextSpan::plain("\n"));
+                spans.push(TextSpan::plain("\n").into());
             }
             first = false;
             let start = spans.len();
-            for &(symbol, _, style, target, _) in line {
+            for &(symbol, _, style, target, index) in line {
+                let attributes = attributes(index);
                 if spans.len() > start
                     && let Some(previous) = spans.last_mut()
-                    && previous.style == style
-                    && previous.target.as_ref() == target
+                    && previous.span.style == style
+                    && previous.span.target.as_ref() == target
+                    && previous.attributes == attributes
                 {
-                    previous.text.push_str(symbol);
+                    previous.span.text.push_str(symbol);
                 } else {
-                    spans.push(TextSpan {
-                        text: symbol.into(),
-                        style,
-                        target: target.cloned(),
+                    spans.push(AttributedTextSpan {
+                        span: TextSpan {
+                            text: symbol.into(),
+                            style,
+                            target: target.cloned(),
+                        },
+                        attributes,
                     });
                 }
             }

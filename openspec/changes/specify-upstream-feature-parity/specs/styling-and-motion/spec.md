@@ -83,6 +83,12 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - THEN flags and underline color resolve from ancestors to the current widget
 - AND the descendant's local inline style still controls its legacy bold value unless a local important rule overrides it
 
+#### Scenario: Log text retains attributes through formatting and history changes
+- GIVEN a log receives attributed markup, spans and rendered cells
+- WHEN it applies highlighting, wraps text, trims history or scrolls across a wide glyph
+- THEN visible graphemes retain their attributes and targets
+- AND deferred writes keep those attributes when the viewport becomes available
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

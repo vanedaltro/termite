@@ -523,6 +523,12 @@ its retained history.
 
 ABI 1.38 advertises `TERMITE_CAP_LOG_TEXT_FORMAT`. Set `markup: true`
 on a log to parse trusted Termite markup for `write_log` requests.
+Formatted writes recognize inline attributes such as `[italic]` and
+`[uu]`. `append_log` and `append_wrapped_log` spans accept the same
+`attributes` object as rich-text spans. Highlighting, write-time
+wrapping and retained-history clipping preserve those attributes and
+their targets. `append_log_node` preserves the resolved attributes of
+the rendered cells. See the [attribute contract](transport-protocol.md#attributed-snapshots-and-stylesheet-flags).
 Set `highlight` to `"rust"` or `"json"` to apply lexical highlighting
 while preserving explicit markup colors. Send `write_log` with `key`
 and `text`. Optional `wrap: true` uses the current content width, and a

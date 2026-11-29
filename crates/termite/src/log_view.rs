@@ -5,8 +5,8 @@ use std::{collections::VecDeque, num::NonZeroU16, ops::Range, time::Duration};
 use serde_json::Value;
 
 use crate::{
-    Color, EditorSyntax, Frame, LogHighlight, LogHighlightRule, MarkupError, Node, RichText,
-    TextOverflow, TextSpan, TextStyle,
+    AttributedRichText, AttributedTextSpan, Color, EditorSyntax, Frame, LogHighlight,
+    LogHighlightRule, MarkupError, Node, RichText, TextOverflow, TextSpan, TextStyle,
     syntax::{highlight_spans, rule_highlights},
 };
 
@@ -44,8 +44,8 @@ impl LogWidth {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LogWrite {
-    Entries(Vec<Vec<TextSpan>>),
-    Wrapped(Vec<TextSpan>, LogWidth, Option<NonZeroU16>),
+    Entries(Vec<Vec<AttributedTextSpan>>),
+    Wrapped(Vec<AttributedTextSpan>, LogWidth, Option<NonZeroU16>),
     Node(Node, LogWidth, Option<NonZeroU16>, NonZeroU16),
 }
 
@@ -84,7 +84,7 @@ impl LogWrite {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
-    spans: Vec<TextSpan>,
+    spans: Vec<AttributedTextSpan>,
     rows: usize,
     columns: u16,
 }
@@ -97,7 +97,7 @@ impl Entry {
             .iter()
             .enumerate()
             .find_map(|(index, span)| {
-                for (offset, _) in span.text.match_indices('\n') {
+                for (offset, _) in span.span.text.match_indices('\n') {
                     rows -= 1;
                     if rows == 0 {
                         return Some((index, offset + 1));
@@ -108,9 +108,9 @@ impl Entry {
             .expect("the entry contains the rows being trimmed");
 
         self.spans.drain(..index);
-        let first = &mut self.spans[0].text;
+        let first = &mut self.spans[0].span.text;
         *first = first.split_off(offset);
-        self.columns = crate::render::span_columns(&self.spans);
+        self.columns = attributed_span_columns(&self.spans);
     }
 }
 
@@ -197,10 +197,22 @@ impl LogView {
 
     /// Prepare text for a formatted write. Markup is for trusted templates.
     pub fn format_text(&self, source: &str) -> Result<Vec<TextSpan>, MarkupError> {
+        Ok(self
+            .format_attributed_text(source)?
+            .into_iter()
+            .map(|span| span.span)
+            .collect())
+    }
+
+    /// Prepare text while retaining inline attribute overrides.
+    pub fn format_attributed_text(
+        &self,
+        source: &str,
+    ) -> Result<Vec<AttributedTextSpan>, MarkupError> {
         let spans = if self.markup {
-            RichText::from_markup(source)?.spans
+            AttributedRichText::from_markup(source)?.into_spans()
         } else {
-            vec![TextSpan::plain(source)]
+            vec![TextSpan::plain(source).into()]
         };
         if !self.highlight_rules.is_empty() {
             return Ok(highlight_spans(spans, |text| {
@@ -251,7 +263,9 @@ impl LogView {
         viewport_rows: u16,
     ) {
         self.append_entries_at(
-            entries,
+            entries
+                .into_iter()
+                .map(|entry| entry.into_iter().map(Into::into).collect()),
             scroll_end.into(),
             viewport_rows,
             Duration::ZERO,
@@ -261,7 +275,7 @@ impl LogView {
 
     pub(crate) fn append_entries_at(
         &mut self,
-        entries: impl IntoIterator<Item = Vec<TextSpan>>,
+        entries: impl IntoIterator<Item = Vec<AttributedTextSpan>>,
         scroll: LogScroll,
         viewport_rows: u16,
         now: Duration,
@@ -319,10 +333,10 @@ impl LogView {
         self.tail_motion.is_some()
     }
 
-    fn push_entry(&mut self, spans: Vec<TextSpan>) {
+    fn push_entry(&mut self, spans: Vec<AttributedTextSpan>) {
         let rows = spans
             .iter()
-            .map(|span| span.text.bytes().filter(|&byte| byte == b'\n').count())
+            .map(|span| span.span.text.bytes().filter(|&byte| byte == b'\n').count())
             .fold(1usize, usize::saturating_add);
         if self.entries.len() == self.limit
             && let Some(removed) = self.entries.pop_front()
@@ -331,7 +345,7 @@ impl LogView {
             self.scroll_y = self.scroll_y.saturating_sub(removed.rows);
         }
         self.rows = self.rows.saturating_add(rows);
-        let columns = crate::render::span_columns(&spans);
+        let columns = attributed_span_columns(&spans);
         self.entries.push_back(Entry {
             spans,
             rows,
@@ -377,6 +391,11 @@ impl LogView {
         self.append(vec![TextSpan::plain(text)]);
     }
 
+    /// Append an entry with inline attribute overrides.
+    pub fn append_attributed(&mut self, spans: Vec<AttributedTextSpan>) {
+        self.append_entries_at([spans], LogScroll::default(), 0, Duration::ZERO, false);
+    }
+
     /// Wrap at the given width before retaining the entry.
     pub fn append_wrapped(&mut self, spans: Vec<TextSpan>, width: NonZeroU16) {
         self.append(RichText::new(spans).word_wrapped_spans(width));
@@ -389,7 +408,13 @@ impl LogView {
 
     /// Retain the styled cells and inline targets of a rendered frame.
     pub fn append_frame(&mut self, frame: &Frame) {
-        self.append_entries(frame_spans(frame), None, 0);
+        self.append_entries_at(
+            frame_spans(frame),
+            LogScroll::default(),
+            0,
+            Duration::ZERO,
+            false,
+        );
     }
 
     /// Remove all entries and restore the configured initial scroll behavior.
@@ -437,6 +462,10 @@ impl LogView {
     }
 
     pub fn display(&self, viewport_rows: u16) -> RichText {
+        self.display_attributed(viewport_rows).into_text()
+    }
+
+    pub fn display_attributed(&self, viewport_rows: u16) -> AttributedRichText {
         let mut spans = Vec::new();
         let (column, mut skip) = self.offset(viewport_rows);
         let mut available = usize::from(viewport_rows);
@@ -450,7 +479,7 @@ impl LogView {
                 continue;
             }
             if !first {
-                spans.push(TextSpan::plain("\n"));
+                spans.push(TextSpan::plain("\n").into());
             }
             first = false;
             let rows = available.min(entry.rows - skip);
@@ -458,25 +487,21 @@ impl LogView {
             available -= rows;
             skip = 0;
         }
-        RichText {
-            spans,
-            overflow: TextOverflow::Clip,
-            scroll_x: column,
-            rows: Some(viewport_rows),
-            ..RichText::default()
-        }
+        AttributedRichText::new(spans)
+            .with_flow(crate::TextAlign::Start, TextOverflow::Clip)
+            .with_viewport(column, 0, Some(viewport_rows))
     }
 }
 
-pub(crate) fn frame_spans(frame: &Frame) -> Option<Vec<TextSpan>> {
+pub(crate) fn frame_spans(frame: &Frame) -> Option<Vec<AttributedTextSpan>> {
     let size = frame.size();
     if frame.cells().is_empty() {
         return None;
     }
-    let mut spans: Vec<TextSpan> = Vec::new();
+    let mut spans: Vec<AttributedTextSpan> = Vec::new();
     for row in 0..size.rows {
         if row != 0 {
-            spans.push(TextSpan::plain("\n"));
+            spans.push(TextSpan::plain("\n").into());
         }
         let start = spans.len();
         for column in 0..size.columns {
@@ -489,35 +514,48 @@ pub(crate) fn frame_spans(frame: &Frame) -> Option<Vec<TextSpan>> {
                 background: Some(cell.style.background),
                 bold: Some(cell.style.bold),
             };
+            let attributes = frame
+                .text_attributes(column, row)
+                .expect("within frame bounds")
+                .into();
             let target = frame.text_target(column, row).map(|(_, target)| target);
             if spans.len() == start
-                || spans
-                    .last()
-                    .is_none_or(|span| span.style != style || span.target.as_ref() != target)
+                || spans.last().is_none_or(|span| {
+                    span.span.style != style
+                        || span.span.target.as_ref() != target
+                        || span.attributes != attributes
+                })
             {
-                spans.push(TextSpan {
-                    text: String::new(),
-                    style,
-                    target: target.cloned(),
+                spans.push(AttributedTextSpan {
+                    span: TextSpan {
+                        text: String::new(),
+                        style,
+                        target: target.cloned(),
+                    },
+                    attributes,
                 });
             }
             let span = spans.last_mut().expect("a span exists for this cell");
             // Prevent adjacent rendered cells from joining into a new grapheme.
             if column != 0 {
-                span.text.push('\u{200b}');
+                span.span.text.push('\u{200b}');
             }
-            span.text.push_str(&cell.symbol);
+            span.span.text.push_str(&cell.symbol);
         }
     }
     Some(spans)
 }
 
-fn append_visible_lines(output: &mut Vec<TextSpan>, spans: &[TextSpan], window: Range<usize>) {
+fn append_visible_lines(
+    output: &mut Vec<AttributedTextSpan>,
+    spans: &[AttributedTextSpan],
+    window: Range<usize>,
+) {
     let mut row = 0;
     for span in spans {
         let mut start = 0;
-        let mut end = span.text.len();
-        for (line_end, _) in span.text.match_indices('\n') {
+        let mut end = span.span.text.len();
+        for (line_end, _) in span.span.text.match_indices('\n') {
             if row < window.start {
                 start = line_end + 1;
             }
@@ -528,16 +566,24 @@ fn append_visible_lines(output: &mut Vec<TextSpan>, spans: &[TextSpan], window: 
             }
         }
         if row >= window.start && start < end {
-            output.push(TextSpan {
-                text: span.text[start..end].into(),
-                style: span.style,
-                target: span.target.clone(),
+            output.push(AttributedTextSpan {
+                span: TextSpan {
+                    text: span.span.text[start..end].into(),
+                    style: span.span.style,
+                    target: span.span.target.clone(),
+                },
+                attributes: span.attributes,
             });
         }
         if row >= window.end {
             break;
         }
     }
+}
+
+pub(crate) fn attributed_span_columns(spans: &[AttributedTextSpan]) -> u16 {
+    let text: String = spans.iter().map(|span| span.span.text.as_str()).collect();
+    crate::render::text_columns(&text)
 }
 
 /// Display data with explicit quotes for strings and a stable JSON key order.

@@ -16,10 +16,10 @@ pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
 };
 
 use crate::{
-    Choice, EditEvent, Editor, Error, Frame, InteractionInput, Invalidation, Key, KeyPhase,
-    KeySymbol, LogScroll, LogView, LogWidth, Node, PointerButton, PointerKind, Rect, RichText,
-    Session, Size, TextSpan, TextStyle, TextTarget, Tree, TreeEntry, ViewError,
-    editor::EditorLayout, log_view::LogWrite, view::Kind,
+    AttributedRichText, AttributedTextSpan, Choice, EditEvent, Editor, Error, Frame,
+    InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, LogScroll, LogView, LogWidth, Node,
+    PointerButton, PointerKind, Rect, RichText, Session, Size, TextSpan, TextStyle, TextTarget,
+    Tree, TreeEntry, ViewError, editor::EditorLayout, log_view::LogWrite, view::Kind,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -685,6 +685,22 @@ impl Session {
         entries: impl IntoIterator<Item = Vec<TextSpan>>,
         scroll_end: impl Into<LogScroll>,
     ) -> Result<(), Error> {
+        self.append_attributed_log_entries(
+            key,
+            entries
+                .into_iter()
+                .map(|entry| entry.into_iter().map(Into::into).collect()),
+            scroll_end,
+        )
+    }
+
+    /// Append entries with inline attribute overrides and optional scroll behavior.
+    pub fn append_attributed_log_entries(
+        &mut self,
+        key: Key,
+        entries: impl IntoIterator<Item = Vec<AttributedTextSpan>>,
+        scroll_end: impl Into<LogScroll>,
+    ) -> Result<(), Error> {
         let scroll_end = scroll_end.into();
         let log = self.log_mut(key)?;
         if !log.retains_writes() {
@@ -704,7 +720,7 @@ impl Session {
     fn commit_log_entries(
         &mut self,
         key: Key,
-        entries: impl IntoIterator<Item = Vec<TextSpan>>,
+        entries: impl IntoIterator<Item = Vec<AttributedTextSpan>>,
         scroll_end: LogScroll,
     ) -> Result<(), Error> {
         self.ensure_open()?;
@@ -802,12 +818,12 @@ impl Session {
     ) -> Result<(), Error> {
         let spans = self
             .log_mut(key)?
-            .format_text(source)
+            .format_attributed_text(source)
             .map_err(Error::InvalidMarkup)?;
         if wrap || width.negotiates(None) || width.width.is_some() {
-            self.append_wrapped_log_with_options(key, spans, width, scroll_end)
+            self.append_wrapped_attributed_log(key, spans, width, scroll_end)
         } else {
-            self.append_log_entries(key, [spans], scroll_end)
+            self.append_attributed_log_entries(key, [spans], scroll_end)
         }
     }
 
@@ -848,6 +864,22 @@ impl Session {
         options: LogWidth,
         scroll_end: impl Into<LogScroll>,
     ) -> Result<(), Error> {
+        self.append_wrapped_attributed_log(
+            key,
+            spans.into_iter().map(Into::into).collect(),
+            options,
+            scroll_end,
+        )
+    }
+
+    /// Wrap an attributed entry at a negotiated width before retention.
+    pub fn append_wrapped_attributed_log(
+        &mut self,
+        key: Key,
+        spans: Vec<AttributedTextSpan>,
+        options: LogWidth,
+        scroll_end: impl Into<LogScroll>,
+    ) -> Result<(), Error> {
         let minimum = self.log_mut(key)?.min_width();
         self.submit_log_write(
             key,
@@ -858,7 +890,7 @@ impl Session {
 
     /// Append a rendered frame as one log entry.
     pub fn append_log_frame(&mut self, key: Key, frame: &Frame) -> Result<(), Error> {
-        self.append_log_entries(key, crate::log_view::frame_spans(frame), None)
+        self.append_attributed_log_entries(key, crate::log_view::frame_spans(frame), None)
     }
 
     /// Render a standalone view at the given size and append its styled snapshot.
@@ -951,12 +983,16 @@ impl Session {
                 let width = options.width.unwrap_or_else(|| {
                     let viewport = viewport.expect("ready log write has a viewport");
                     if options.negotiates(minimum) {
-                        options.resolve(viewport, crate::render::span_columns(&spans), minimum)
+                        options.resolve(
+                            viewport,
+                            crate::log_view::attributed_span_columns(&spans),
+                            minimum,
+                        )
                     } else {
                         viewport
                     }
                 });
-                let spans = RichText::new(spans).word_wrapped_spans(width);
+                let spans = AttributedRichText::new(spans).word_wrapped_spans(width);
                 self.commit_log_entries(key, [spans], scroll_end)
             }
             LogWrite::Node(node, options, minimum, rows) => {

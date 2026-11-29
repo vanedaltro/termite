@@ -346,6 +346,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "log-wrap")
     verify_replay(stage, sys.argv[2], "log-line-limit")
     verify_replay(stage, sys.argv[2], "log-text-format")
+    verify_replay(stage, sys.argv[2], "log-attributes")
     verify_replay(stage, sys.argv[2], "log-repr-highlight")
     verify_replay(stage, sys.argv[2], "log-highlight-rules")
     verify_replay(stage, sys.argv[2], "log-renderable")

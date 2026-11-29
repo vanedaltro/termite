@@ -103,10 +103,10 @@ pub(crate) fn rule_highlights(
 }
 
 pub(crate) fn highlight_spans(
-    spans: Vec<TextSpan>,
+    spans: Vec<crate::AttributedTextSpan>,
     find: impl FnOnce(&str) -> Vec<(Range<usize>, TextStyle)>,
-) -> Vec<TextSpan> {
-    let text: String = spans.iter().map(|span| span.text.as_str()).collect();
+) -> Vec<crate::AttributedTextSpan> {
+    let text: String = spans.iter().map(|span| span.span.text.as_str()).collect();
     let highlights = find(&text);
     if highlights.is_empty() {
         return spans;
@@ -115,18 +115,21 @@ pub(crate) fn highlight_spans(
     let mut output = Vec::new();
     let mut start = 0;
     for span in spans {
-        let end = start + span.text.len();
+        let end = start + span.span.text.len();
         let mut cursor = start;
         let mut push = |from, to, style: TextStyle| {
             if from < to {
-                output.push(TextSpan {
-                    text: text[from..to].into(),
-                    style: TextStyle {
-                        foreground: span.style.foreground.or(style.foreground),
-                        background: span.style.background.or(style.background),
-                        bold: span.style.bold.or(style.bold),
+                output.push(crate::AttributedTextSpan {
+                    attributes: span.attributes,
+                    span: TextSpan {
+                        text: text[from..to].into(),
+                        style: TextStyle {
+                            foreground: span.span.style.foreground.or(style.foreground),
+                            background: span.span.style.background.or(style.background),
+                            bold: span.span.style.bold.or(style.bold),
+                        },
+                        target: span.span.target.clone(),
                     },
-                    target: span.target.clone(),
                 });
             }
         };

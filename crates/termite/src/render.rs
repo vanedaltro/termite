@@ -3134,14 +3134,14 @@ impl<'view> Painter<'_, 'view> {
         text: &crate::AttributedRichText,
         flow: Option<crate::TextFlow>,
         viewport_rows: u16,
-    ) {
+    ) -> (u16, u16) {
         let plain = text.as_text();
         if text.has_attributes() {
             let (mut glyphs, attributes): (Vec<_>, Vec<_>) = text
                 .layout(bounds.width, viewport_rows, flow)
                 .into_iter()
                 .unzip();
-            self.align_text_glyphs(plain, bounds, flow, viewport_rows, 0, &mut glyphs);
+            let offset = self.align_text_glyphs(plain, bounds, flow, viewport_rows, 0, &mut glyphs);
             self.paint_glyphs_with_attributes(
                 key,
                 bounds,
@@ -3150,9 +3150,11 @@ impl<'view> Painter<'_, 'view> {
                 glyphs,
                 &attributes,
             );
+            offset
         } else {
-            let (glyphs, _) = self.aligned_glyphs(plain, bounds, flow, viewport_rows, 0);
+            let (glyphs, offset) = self.aligned_glyphs(plain, bounds, flow, viewport_rows, 0);
             self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
+            offset
         }
     }
 
@@ -3230,6 +3232,11 @@ impl<'view> Painter<'_, 'view> {
         (rows, min_columns): (u16, u16),
     ) {
         let (glyphs, offset) = self.aligned_glyphs(text, bounds, None, rows, min_columns);
+        self.record_widget_viewport(key, bounds, rows, offset);
+        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
+    }
+
+    fn record_widget_viewport(&mut self, key: Key, bounds: Rect, rows: u16, offset: (u16, u16)) {
         if offset != (0, 0) || rows != bounds.height {
             Arc::make_mut(&mut self.frame.widget_viewports).insert(
                 key,
@@ -3241,7 +3248,6 @@ impl<'view> Painter<'_, 'view> {
                 ),
             );
         }
-        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
     }
 
     fn paint_table(&mut self, key: Key, bounds: Rect, clip: Rect, table: &crate::Table) {
@@ -3504,6 +3510,17 @@ impl<'view> Painter<'_, 'view> {
             Kind::Widget(crate::Widget::Table(table)) => {
                 self.paint_table(node.key, bounds, clip, table);
             }
+            Kind::Widget(crate::Widget::Log { view, rows }) => {
+                let text = view.display_attributed(*rows);
+                let viewport_rows = if self.content_alignment() == [AxisAlignment::Start; 2] {
+                    bounds.height
+                } else {
+                    bounds.height.min(*rows)
+                };
+                let offset =
+                    self.paint_attributed_text(node.key, bounds, clip, &text, None, viewport_rows);
+                self.record_widget_viewport(node.key, bounds, viewport_rows, offset);
+            }
             Kind::Widget(widget) => {
                 let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);
                 let alignment = self.content_alignment();
@@ -3517,9 +3534,6 @@ impl<'view> Painter<'_, 'view> {
                             bounds.width
                         };
                         (bounds.height.min(editor.rows), columns)
-                    }
-                    crate::Widget::Log { rows, .. } if alignment != [AxisAlignment::Start; 2] => {
-                        (bounds.height.min(*rows), 0)
                     }
                     _ => (bounds.height, 0),
                 };

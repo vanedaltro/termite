@@ -63,6 +63,22 @@ pub struct TextAttributeOverrides {
     pub strike: Option<bool>,
 }
 
+impl From<TextAttributes> for TextAttributeOverrides {
+    fn from(attributes: TextAttributes) -> Self {
+        Self {
+            dim: Some(attributes.dim),
+            italic: Some(attributes.italic),
+            overline: Some(attributes.overline),
+            underline: Some(attributes.underline),
+            underline_color: Some(attributes.underline_color),
+            blink: Some(attributes.blink),
+            reverse: Some(attributes.reverse),
+            hidden: Some(attributes.hidden),
+            strike: Some(attributes.strike),
+        }
+    }
+}
+
 impl TextAttributeOverrides {
     pub const CLEAR: Self = Self {
         dim: Some(false),
