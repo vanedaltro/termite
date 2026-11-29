@@ -34,7 +34,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Tabs and content containers | Rust pane tests and staged gallery replay | Index tabs, tab panes, collapsible regions and content switching separately |
 | Labels and structural widgets | Rust chrome tests, staged gallery, [structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson), and [structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) | Verify installed artifacts for headings, footers, welcome text, digits, separators, contextual help, key panels, and pane header input |
 | Progress and indicators | Rust visual tests, staged gallery replay and the [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) | The thin gauge reflows with viewport width and independently styles each segment. Audit Textual's loading cover lifecycle, input suppression and reduced-motion fallback |
-| Charts and sparklines | Rust visual tests, staged gallery replay and the [named axes and dataset replay](../../../tests/fixtures/chart-and-gauge.ndjson) | The shared replay covers labels, legends, clipping and resize. Audit the remaining chart configuration options and verify release installs on the declared hosts |
+| Charts and sparklines | Rust visual tests, staged gallery replay, the [named axes and dataset replay](../../../tests/fixtures/chart-and-gauge.ndjson) and [sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson) | The replays cover chart labels, legends and clipping, plus styled, missing and directional sparkline data. Audit the remaining chart configuration options and verify release installs on the declared hosts |
 | Canvas and drawing primitives | Rust drawing tests, staged gallery and [marker replay](../../../tests/fixtures/drawing-markers.ndjson) | Dot and custom single-cell glyphs and explicit Braille dots have replay evidence. The proposed shared raster covers additional visual modes and overlapping subcell colors |
 | Calendar and decorative rendering | [Calendar catalog cases](catalog-evidence.md#widget-cases), Rust visual tests, and staged gallery replay | Verify calendar presentation and date styles on the declared hosts and document original decorative equivalents |
 | Frame buffers and custom widgets | Staged authoring replay mounts keyed cell buffers and reads styled cells | Index cursor, stateful drawing, cell occupancy and integration equivalents |
@@ -76,6 +76,11 @@ exposes styled tick labels and their alignment, legend positions and
 space constraints, and dataset styles and subcell marker modes. Keep
 these configurable chart behaviors open until they have case-level
 evidence. [Pinned Ratatui chart](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/chart.rs)
+
+The enhanced sparkline applies the pinned direction, absent-value,
+per-sample style, and custom bar-level behaviors to the visible plot.
+The existing integer-only document path keeps its one-row tail window.
+[Pinned Ratatui sparkline](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/sparkline.rs)
 
 ## Local Chromium verification
 
@@ -160,6 +165,17 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
 ## Isolated consumer installation
+
+At `3226586`, six independently installed consumers each matched 3,922
+expected replies across 112 replays on macOS 26.7 arm64 with Rust 1.88.
+The archive build disabled debug information and incremental compilation.
+All 26 [sparkline checkpoints](../../../tests/fixtures/sparkline-presentation.ndjson)
+passed. Five ABI 1.0 clients passed against ABI 1.62. The local Chromium
+single-process replay, browser host, Crossterm and optional-adapter PTYs,
+embedded build, all-features check, and all 11 Ratatui-free dependency
+profiles passed.
+The locked workspace all-target suite passed 93 tests. Its two PTY
+probes passed separately through the installed suite.
 
 At `e91476a`, six independently installed consumers each matched 3,896
 expected replies across 111 replays on macOS 26.7 arm64 with Rust 1.88.

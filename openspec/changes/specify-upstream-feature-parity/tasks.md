@@ -117,6 +117,7 @@
   - [x] Verify optional calendar headers, adjacent-month dates and compact sizing. [Calendar presentation](../../../tests/fixtures/calendar-presentation.ndjson)
   - [x] Verify the responsive thin gauge and named chart axes and legend. [Chart and gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson)
   - [x] Verify cell markers and explicit Braille occupancy through all six installed consumers. [Drawing marker replay](../../../tests/fixtures/drawing-markers.ndjson)
+  - [x] Verify multi-row sparkline scaling, direction, styled and absent samples, custom glyphs, and the legacy one-row path. [Sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson)
 
 The [Milestone 4 verification](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)
 records staged gallery and terminal results for the widget families.

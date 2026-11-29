@@ -24,7 +24,7 @@ Termite SHALL provide bar and grouped bar charts, sparklines, and line and scatt
 - THEN visible points remain clipped to the plot and axis and legend handling follow documented space rules
 
 #### Scenario: A sparkline distinguishes missing and zero samples
-- GIVEN an enhanced sparkline has missing, zero and styled numeric samples, and configurable fill symbols
+- GIVEN an enhanced sparkline has a zero lower bound, missing, zero and styled numeric samples, and configurable fill symbols
 - WHEN it is drawn right to left and resized in both dimensions
 - THEN missing samples display the missing-data symbol across the available rows
 - AND numeric samples keep their style and scale to the available height
