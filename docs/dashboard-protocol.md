@@ -640,6 +640,21 @@ priority applies when both the cursor and a cell span supply that color.
 Rust exposes `Table::with_cursor_style`, `TableCursorStyle`, and
 `TableCursorPriority`.
 
+ABI 1.53 advertises `TERMITE_CAP_TABLE_CURSOR_MOVEMENT`. Send
+`move_table_cursor` with the table's `key` and optional `row` and
+`column` keys. Omitted coordinates keep their current keys. Both
+coordinates are validated before either changes. The default
+`reveal: true` scrolls the selected region into view immediately,
+respecting the active cursor axes and pinned bands. Use
+`reveal: false` to preserve the viewport or omit both coordinates
+to reveal the current selection.
+
+The reply is `{"changed": true}` when a retained key or visible scroll
+offset changes. Changes to the visible selection emit
+`table_selected` with `activated: false`. Moving a hidden cursor
+updates its retained keys without scrolling. Rust exposes
+`Session::move_table_cursor` with a `TablePosition`.
+
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.

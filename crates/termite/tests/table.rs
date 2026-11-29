@@ -209,3 +209,26 @@ fn invalid_sort_keys_preserve_order_and_a_valid_sort_reveals_the_retained_select
         }
     );
 }
+
+#[test]
+fn programmatic_move_rejects_invalid_table_coordinates_atomically() {
+    let mut session = Session::headless(Size::new(15, 4), Theme::default()).unwrap();
+    session
+        .submit(view(&[10, 11, 12, 13], TableSelection::Cell))
+        .unwrap();
+    let initial = session.draw().unwrap().snapshot_bytes();
+    for position in [
+        TablePosition {
+            row: Some(11),
+            column: Some(99),
+        },
+        TablePosition {
+            row: Some(99),
+            column: Some(1),
+        },
+    ] {
+        assert!(session.move_table_cursor(1, position, true).is_err());
+        assert!(session.poll_widget().unwrap().is_none());
+        assert_eq!(session.draw().unwrap().snapshot_bytes(), initial);
+    }
+}

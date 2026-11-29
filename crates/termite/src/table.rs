@@ -736,22 +736,44 @@ impl Table {
         (0..pinned).chain(pinned.saturating_add(left)..self.columns.len())
     }
 
-    fn position(&self) -> (Option<usize>, Option<usize>) {
+    fn indices(&self, position: TablePosition) -> (Option<usize>, Option<usize>) {
         (
-            self.rows
-                .iter()
-                .position(|row| Some(row.key) == self.cursor.row),
-            self.columns
-                .iter()
-                .position(|column| Some(column.key) == self.cursor.column),
+            position
+                .row
+                .and_then(|key| self.rows.iter().position(|row| row.key == key)),
+            position
+                .column
+                .and_then(|key| self.columns.iter().position(|column| column.key == key)),
         )
     }
 
     pub(crate) fn reveal_selection(&mut self, bounds: Rect) {
         if self.show_cursor {
-            let (row, column) = self.position();
+            let (row, column) = self.indices(self.cursor);
             self.select(row, column, bounds);
         }
+    }
+
+    pub(crate) fn move_cursor(
+        &mut self,
+        position: TablePosition,
+        bounds: Option<Rect>,
+    ) -> Option<bool> {
+        let next = TablePosition {
+            row: position.row.or(self.cursor.row),
+            column: position.column.or(self.cursor.column),
+        };
+        let (row, column) = self.indices(next);
+        if (next.row.is_some() && row.is_none()) || (next.column.is_some() && column.is_none()) {
+            return None;
+        }
+        let before = (self.cursor, bounds.map(|bounds| self.offsets_in(bounds)));
+        if let Some(bounds) = bounds.filter(|_| self.show_cursor) {
+            self.select(row, column, bounds);
+        } else {
+            self.cursor = next;
+        }
+        Some(before != (self.cursor, bounds.map(|bounds| self.offsets_in(bounds))))
     }
 
     pub(crate) fn key(&mut self, key: &KeySymbol, bounds: Rect) -> Option<WidgetOutcome> {
@@ -777,7 +799,7 @@ impl Table {
         if let Some((x, y)) = scroll {
             return Some(self.scroll_by(x, y, bounds));
         }
-        let (mut row, mut column) = self.position();
+        let (mut row, mut column) = self.indices(self.cursor);
         match key {
             KeySymbol::Up => row = row.map(|r| r.saturating_sub(1)),
             KeySymbol::Down => row = row.map(|r| (r + 1).min(self.rows.len() - 1)),

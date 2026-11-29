@@ -86,6 +86,7 @@ const CapabilityWorkerStates = C.TERMITE_CAP_WORKER_STATES
 const CapabilityReactiveRefresh = C.TERMITE_CAP_REACTIVE_REFRESH
 const CapabilityTableCellGeometry = C.TERMITE_CAP_TABLE_CELL_GEOMETRY
 const CapabilityTableCursorStyle = C.TERMITE_CAP_TABLE_CURSOR_STYLE
+const CapabilityTableCursorMovement = C.TERMITE_CAP_TABLE_CURSOR_MOVEMENT
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

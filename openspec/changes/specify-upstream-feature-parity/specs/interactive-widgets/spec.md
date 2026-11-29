@@ -23,6 +23,14 @@ applications to hide the selection cursor without disabling scrolling.
 - AND keys on the other axis scroll without changing the selected key
 - AND Enter activates the selected row or column
 
+#### Scenario: Applications move and reveal table selections by key
+- GIVEN a table has a selected cell and a viewport with pinned bands
+- WHEN the application supplies one or both cursor keys
+- THEN omitted coordinates retain their keys and an unknown key rejects the whole move
+- AND the viewport follows the active cursor axes when immediate reveal is enabled
+- AND a visible selection change emits a non-activating selection event
+- AND hidden cursors retain the new keys without moving the viewport
+
 #### Scenario: Pointer hover follows the displayed table
 - GIVEN a table has a visible cursor, pinned bands, and cells styled by the application
 - WHEN the pointer moves over table content and the user scrolls

@@ -481,6 +481,12 @@ enum Request {
         key: Key,
         columns: Vec<crate::TableSort>,
     },
+    MoveTableCursor {
+        key: Key,
+        row: Option<Key>,
+        column: Option<Key>,
+        reveal: Option<bool>,
+    },
     ApplyEditorSuggestion {
         key: Key,
         index: usize,
@@ -2168,6 +2174,13 @@ impl Request {
                 }
             }
             Self::SortTable { key, columns } => json!({"changed": session.sort_table(key, &columns)?}),
+            Self::MoveTableCursor { key, row, column, reveal } => json!({
+                "changed": session.move_table_cursor(
+                    key,
+                    crate::TablePosition { row, column },
+                    reveal.unwrap_or(true),
+                )?,
+            }),
             Self::ValidateField { key } => {
                 let failures = session.validate_field(key)?;
                 json!({"valid": failures.is_empty(), "failures": failures})

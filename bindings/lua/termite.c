@@ -275,5 +275,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_TABLE_CELL_GEOMETRY");
     lua_pushinteger(lua, TERMITE_CAP_TABLE_CURSOR_STYLE);
     lua_setfield(lua, -2, "CAP_TABLE_CURSOR_STYLE");
+    lua_pushinteger(lua, TERMITE_CAP_TABLE_CURSOR_MOVEMENT);
+    lua_setfield(lua, -2, "CAP_TABLE_CURSOR_MOVEMENT");
     return 1;
 }

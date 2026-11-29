@@ -1098,6 +1098,48 @@ impl Session {
         Ok(changed)
     }
 
+    /// Move a mounted table cursor by row and column keys. An omitted key
+    /// preserves that coordinate. Reveal scrolls the visible selection into view.
+    pub fn move_table_cursor(
+        &mut self,
+        key: Key,
+        position: crate::TablePosition,
+        reveal: bool,
+    ) -> Result<bool, Error> {
+        self.ensure_open()?;
+        if !matches!(self.widget(key), Some(Widget::Table(_))) {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        }
+        let bounds = if reveal {
+            self.inspect_frame()?
+                .widget_geometry(key)
+                .map(|geometry| geometry.bounds)
+        } else {
+            None
+        };
+        let Some(Widget::Table(table)) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        let before = table.selection();
+        let changed = table
+            .move_cursor(position, bounds)
+            .ok_or(Error::InvalidView(ViewError::InvalidWidget(key)))?;
+        let position = table.selection();
+        if changed {
+            self.invalidate(Invalidation::Paint);
+        }
+        if before != position {
+            self.queue_widget(
+                key,
+                WidgetOutcome::TableSelected {
+                    position,
+                    activated: false,
+                },
+            );
+        }
+        Ok(changed)
+    }
+
     fn invalidate_widget_width(&mut self) {
         self.invalidate(if self.styles.uses_overflow {
             Invalidation::Layout
