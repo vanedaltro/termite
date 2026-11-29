@@ -102,6 +102,12 @@ literal separators, case conversion, and validation of formatted input.
 - AND invalid input leaves the value intact
 - AND submission requires every required slot to be filled
 
+#### Scenario: Keep the template cursor off separators during pointer placement
+- GIVEN an input template displays literal separators beside editable slots
+- WHEN the user clicks a separator that precedes an editable value
+- THEN the reported cursor and the visible caret SHALL point to the next editable slot
+- AND a click on the continuation of a wide editable glyph SHALL address that glyph's starting byte
+
 ### Requirement: Log operations and structured entries
 Logs SHALL support appending batches of plain entries, appending styled
 structured values, and clearing retained history.

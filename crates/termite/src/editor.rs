@@ -547,12 +547,9 @@ impl Editor {
             KeySymbol::Left => self.delete_range(true).start,
             KeySymbol::Right => {
                 let next = self.delete_range(false).end;
-                self.template.as_ref().map_or(next, |template| {
-                    let index = text[..next].graphemes(true).count();
-                    text.grapheme_indices(true)
-                        .nth(template.next_editable(index))
-                        .map_or(text.len(), |(offset, _)| offset)
-                })
+                self.template
+                    .as_ref()
+                    .map_or(next, |template| template.next_editable_offset(text, next))
             }
             KeySymbol::Home => line_bounds(text, cursor).0,
             KeySymbol::End => line_bounds(text, cursor).1,
@@ -993,7 +990,10 @@ impl Editor {
                 } else {
                     0
                 };
-                return base + self.offset_at_column(line, column.saturating_sub(gutter));
+                let offset = base + self.offset_at_column(line, column.saturating_sub(gutter));
+                return self.template.as_ref().map_or(offset, |template| {
+                    template.next_editable_offset(self.value(), offset)
+                });
             }
             base += line.len() + 1;
         }

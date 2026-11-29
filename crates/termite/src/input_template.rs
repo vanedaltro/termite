@@ -179,6 +179,14 @@ impl InputTemplate {
         }
         index
     }
+
+    pub(crate) fn next_editable_offset(&self, value: &str, offset: usize) -> usize {
+        let index = value[..offset].graphemes(true).count();
+        value
+            .grapheme_indices(true)
+            .nth(self.next_editable(index))
+            .map_or(value.len(), |(offset, _)| offset)
+    }
 }
 
 fn matches_slot(kind: char, grapheme: &str) -> bool {

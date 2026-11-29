@@ -403,11 +403,11 @@ outcome includes the selected keys in view order.
   marker. Unfilled trailing slots appear on screen as blanks without
   being added to the submitted value.
 
-  The field accepts raw or formatted paste. Typing skips separators,
-  and invalid edits leave text and history intact. Enter checks required
-  slots before running the configured validators. Use either a template
-  or the password `mask` option. Rust exposes `InputTemplate::parse` and
-  `Editor::set_template`.
+  The field accepts raw or formatted paste. Typing and pointer caret
+  placement skip separators. Invalid edits preserve text and history.
+  Enter checks required slots before other validators. Use either a
+  template or the password `mask` option. Rust exposes
+  `InputTemplate::parse` and `Editor::set_template`.
 - ABI 1.32 advertises `TERMITE_CAP_VALIDATION_EVENTS`. Set a field's
   `validate_on` to any combination of `changed`, `blur`, and
   `submitted`. The next `poll_widget` events include

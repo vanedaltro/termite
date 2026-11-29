@@ -144,6 +144,7 @@
   - [x] Animate tail scrolling on the session clock and honor cancellation and reduced motion. [Shared animated-scroll replay](../../../tests/fixtures/log-animated-scroll.ndjson)
   - [x] Support ordered field validators, numeric bounds and structured validation failures. [Shared validation replay](../../../tests/fixtures/field-validation.ndjson)
   - [x] Accept raw and formatted edits in template-based fields with required and optional slots. [Shared input template replay](../../../tests/fixtures/input-template.ndjson)
+  - [x] Compare masked-field pointer placement over separators and verify byte offsets and visible caret placement across wide input. [Pointer case](../../../tests/fixtures/input-template.ndjson#L71)
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)
   - [x] Validate whole-field regular expressions and absolute URL syntax. [Shared pattern validation replay](../../../tests/fixtures/field-patterns.ndjson)
   - [x] Accept application-defined field validation results for the current mounted value. [Shared custom validation replay](../../../tests/fixtures/host-field-validation.ndjson)
