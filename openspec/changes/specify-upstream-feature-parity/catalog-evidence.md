@@ -29,7 +29,7 @@ All six staged APIs passed the 204-step gallery locally on macOS 26.7 arm64, inc
 | ProgressBar, LoadingIndicator and Gauge | Gallery 66–69 and 174–175 checks determinate, phased, gauge and busy output | Index the inline indicator and determine whether it meets the LineGauge bar behavior |
 | BarChart, Bar, BarGroup, Sparkline, Chart, Axis and Dataset | Gallery 66–71 and 176–177 checks samples, clipped line plotting, axes, grouped bars and series colors | Add a named axis or dataset label case |
 | Canvas, Shape, Points, Line, Rectangle, Circle, Map, Clear and Fill | Gallery 66–67 and 172–179 checks clipping and layering, clear and fill, rectangle, circle, mapped coordinates and braille markers. Gallery 194–195 checks single and multiple points and clips an out-of-bounds point | Enumerate applicable marker modes |
-| Monthly and CalendarEventStore | Gallery 61–65 checks leap-day selection and featured-date styling | Test event updates and the declared event-store equivalent |
+| Monthly and CalendarEventStore | Gallery 61–65 checks leap-day selection and featured-date styling. [Calendar events](../../../tests/fixtures/calendar-events.ndjson) checks per-date styles, replacement and removal, retained selection, and events on another month. [Native calendar tests](../../../crates/termite/tests/visuals.rs) check invalid-date rollback | Review the configurable header and surrounding-date equivalents against the pinned Monthly API |
 | Logo, Mascot and Block | Custom drawing and cell-buffer paths provide building blocks for original artwork and framed content | Document the branded equivalents and verify the remaining titled border cases |
 
 ## Style cases

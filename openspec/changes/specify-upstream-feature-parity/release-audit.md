@@ -128,6 +128,15 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `c256e98`, six independently installed consumers each matched 3,819
+expected replies across 108 replays on macOS 26.7 arm64 with Rust 1.88.
+All 20 [calendar event checkpoints](../../../tests/fixtures/calendar-events.ndjson)
+passed. Five ABI 1.0 clients passed against ABI 1.59. The local Crossterm and
+optional-adapter PTYs, browser-host protocol, embedded build, all-features
+check, and all 11 Ratatui-free dependency profiles passed. The locked workspace
+all-target suite passed 91 tests. Its two PTY probes passed through the
+installed suite.
+
 At `1c9d6c2`, six independently installed consumers each matched 3,799
 expected replies across 107 replays on macOS 26.7 arm64 with Rust 1.88.
 All 28 [standalone link checkpoints](../../../tests/fixtures/standalone-link.ndjson)

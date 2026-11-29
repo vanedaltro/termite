@@ -113,6 +113,7 @@
   - [x] Style alternating and pinned rows and report keyed header clicks. [Shared header and stripe replay](../../../tests/fixtures/data-table-header-and-stripes.ndjson)
   - [x] Measure table columns and sort rows stably while preserving selection by key. [Shared table sort replay](../../../tests/fixtures/data-table-sort.ndjson)
 - [x] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
+  - [x] Verify keyed calendar event styling, updates and rollback of invalid dates. [Calendar events](../../../tests/fixtures/calendar-events.ndjson)
 
 The [Milestone 4 verification](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)
 records staged gallery and terminal results for the widget families.
