@@ -172,6 +172,13 @@ For stylesheet grid and edge children, `width` and `height` also accept `auto` t
 
 Ordinary row and column children accept the same sizing declarations. Fractions such as `1fr` and `2fr` share remaining space along the flow direction after fixed and intrinsic sizes and collapsed margins. Min and max limits redistribute that space among other fractional children, and leftover cells follow authored order. Row children without an explicit width share the remainder equally. Column children without an explicit height use their measured height. Set `align` on the container to position the group. In a scrolling row or column, percentage sizes use the scroll viewport as their reference.
 
+Automatic stylesheet grid tracks measure a single-track child's definite width
+or height with its sizing limits and box model. Explicit grid tracks and dock
+lengths reserve space first. A child can size itself inside that slot with
+`width`, `height`, and their limits. Hit testing follows the child's fitted box.
+The units `w` and `h` reference the available parent dimensions. The units
+`vw` and `vh` reference the viewport dimensions.
+
 `content-align` also positions the rendered content of editors, choice controls, trees, tables, calendars, Markdown viewers, and logs. Pointer selection follows the aligned rows and columns. Editors keep a cell for the caret so moving focus leaves the text in place. Aligned editors, Markdown viewers, and logs keep their configured visible row limits.
 
 Headers, footers, key panels, help panels, welcome text, digits, placeholders, and separators also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.

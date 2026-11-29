@@ -1777,6 +1777,22 @@ impl<'view> Painter<'_, 'view> {
         axes
     }
 
+    fn fit_grid_or_dock_slot(&mut self, node: &'view Node, slot: Rect) -> Rect {
+        let mut content = self.node_margin(node).content_bounds(slot);
+        if self.styles.uses_box_dimensions {
+            let [width, height] = self.box_axes(node, content);
+            content.width = width
+                .resolve(Some(content.width), || self.intrinsic_box_columns(node))
+                .min(content.width);
+            content.height = height
+                .resolve(Some(content.height), || {
+                    self.desired_box_rows(node, content.width)
+                })
+                .min(content.height);
+        }
+        content
+    }
+
     fn absolute_flow_box(&mut self, node: &'view Node, parent: Rect) -> Rect {
         let mut bounds = self.node_margin(node).content_bounds(parent);
         if self.styles.uses_box_dimensions {
@@ -2477,7 +2493,7 @@ impl<'view> Painter<'_, 'view> {
                         (x, y)
                     };
                     let slot = Rect::new(bounds.x + x, bounds.y + y, width, height);
-                    let slot = self.node_margin(&item.node).content_bounds(slot);
+                    let slot = self.fit_grid_or_dock_slot(&item.node, slot);
                     self.paint_child(&item.node, slot, clip, &mut ordered);
                 }
             }
@@ -2498,7 +2514,7 @@ impl<'view> Painter<'_, 'view> {
                     } else {
                         take_dock(&mut remaining, dock.edge, dock.length)
                     };
-                    let slot = self.node_margin(&dock.node).content_bounds(dock_bounds);
+                    let slot = self.fit_grid_or_dock_slot(&dock.node, dock_bounds);
                     self.paint_child(&dock.node, slot, clip, &mut ordered);
                 }
                 let body = if self.node_absolute(content) {
@@ -2506,7 +2522,7 @@ impl<'view> Painter<'_, 'view> {
                 } else {
                     remaining
                 };
-                let slot = self.node_margin(content).content_bounds(body);
+                let slot = self.fit_grid_or_dock_slot(content, body);
                 self.paint_child(content, slot, clip, &mut ordered);
             }
             Kind::Layers { base, overlays } => {
@@ -2697,7 +2713,7 @@ impl<'view> Painter<'_, 'view> {
                 let minimum = &mut minima[usize::from(slot.column)];
                 let margin = self.node_margin(child);
                 let [width, _] = self.box_axes(child, margin.content_bounds(bounds));
-                let width = width.constrain(self.intrinsic_box_columns(child));
+                let width = width.measure_track(|| self.intrinsic_box_columns(child));
                 *minimum = (*minimum).max(extent(i32::from(width) + margin.left + margin.right));
             }
         }
@@ -2737,7 +2753,7 @@ impl<'view> Painter<'_, 'view> {
                 let width = width
                     .resolve(Some(available.width), || self.intrinsic_box_columns(child))
                     .min(available.width);
-                let height = height.constrain(self.desired_box_rows(child, width));
+                let height = height.measure_track(|| self.desired_box_rows(child, width));
                 *minimum = (*minimum).max(extent(i32::from(height) + margin.vertical()));
             }
         }
@@ -2777,17 +2793,7 @@ impl<'view> Painter<'_, 'view> {
                 let (x, width) = columns.span(slot.column, slot.columns);
                 let (y, height) = rows.span(slot.row, slot.rows.min(grid.rows - slot.row));
                 let cell = Rect::new(bounds.x + x, bounds.y + y, width, height);
-                let mut content = self.node_margin(child).content_bounds(cell);
-                let [width, height] = self.box_axes(child, content);
-                content.width = width
-                    .resolve(Some(content.width), || self.intrinsic_box_columns(child))
-                    .min(content.width);
-                content.height = height
-                    .resolve(Some(content.height), || {
-                        self.desired_box_rows(child, content.width)
-                    })
-                    .min(content.height);
-                content
+                self.fit_grid_or_dock_slot(child, cell)
             } else if self.node_displayed(child) && self.node_absolute(child) {
                 self.absolute_flow_box(child, absolute_bounds)
             } else {

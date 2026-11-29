@@ -1,0 +1,17 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":12}}}
+{"request":{"op":"stylesheet","css":"#auto { layout: grid; grid-size: 2; grid-columns: auto auto; grid-rows: auto; grid-gutter: 1; } #first { width: 6; height: 3; padding: 1; box-sizing: content-box; background: #123456; } #second { width: auto; min-width: 4; max-width: 8; max-height: 4; } #last { width: 50vw; max-width: 7; height: 2; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"id":"auto","children":[{"kind":"label","key":2,"id":"first","text":"A"},{"kind":"label","key":3,"id":"second","text":"B"},{"kind":"label","key":4,"id":"last","text":"C"}]}},"expect":{}}
+{"request":{"op":"inspect","selector":"label"},"expect":{"geometry":[{"key":2,"bounds":[0,0,8,5]},{"key":3,"bounds":[9,0,4,4]},{"key":4,"bounds":[0,6,7,2]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[1,1,"A"],[9,0,"B"],[0,6,"C"]],"cell_styles":[[7,4,{"background":17970262}],[8,4,{"background":0}]]}
+{"request":{"op":"stylesheet","css":"#head { width: 50w; max-width: 11; height: 4; background: #123456; } #card { width: 100h; min-width: 4; max-width: 5; height: 2; } #aside { max-height: 1; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"dock","key":10,"docks":[{"edge":"top","length":2,"node":{"kind":"label","key":11,"id":"head","text":"HEAD"}}],"content":{"kind":"grid","key":12,"columns":[{"cells":8},{"fraction":1}],"rows":[{"cells":3},{"fraction":1}],"column_gap":1,"row_gap":1,"children":[{"column":0,"row":0,"node":{"kind":"button","key":13,"id":"card","text":"Card key","action":13}},{"column":1,"row":0,"node":{"kind":"label","key":14,"id":"aside","text":"Aside"}},{"column":0,"row":1,"column_span":2,"node":{"kind":"label","key":15,"text":"Body"}}]}}},"expect":{}}
+{"request":{"op":"inspect","selector":"label, button"},"expect":{"geometry":[{"key":11,"bounds":[0,0,11,2]},{"key":13,"bounds":[0,2,4,2]},{"key":14,"bounds":[9,2,15,1]},{"key":15,"bounds":[0,6,24,6]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"HEAD"],[0,2,"Card     Aside"],[0,6,"Body"]],"cell_styles":[[10,1,{"background":17970262}],[11,1,{"background":0}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":3,"row":3,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":13}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":4,"row":3,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":12}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":20,"rows":9}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":20,"rows":9}}}
+{"request":{"op":"inspect","selector":"label, button"},"expect":{"geometry":[{"key":11,"bounds":[0,0,10,2]},{"key":13,"bounds":[0,2,4,2]},{"key":14,"bounds":[9,2,11,1]},{"key":15,"bounds":[0,6,20,3]}]}}

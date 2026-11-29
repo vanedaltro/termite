@@ -940,6 +940,14 @@ impl BoxAxis {
         size.max(self.min).min(self.max)
     }
 
+    /// Measure an automatic track before a fractional allocation is known.
+    pub(crate) fn measure_track(self, intrinsic: impl FnOnce() -> u16) -> u16 {
+        self.constrain(match self.length {
+            BoxLength::Cells(size) => size,
+            _ => intrinsic(),
+        })
+    }
+
     pub(crate) fn resolve(self, default: Option<u16>, intrinsic: impl FnOnce() -> u16) -> u16 {
         self.constrain(match self.length {
             BoxLength::Default => default.unwrap_or_else(intrinsic),

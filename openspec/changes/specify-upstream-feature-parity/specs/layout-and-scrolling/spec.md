@@ -22,6 +22,13 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - THEN the size limits apply to the declared box and the widget paints within the resulting content area
 - AND inline action targets follow their rendered cells when alignment changes
 
+#### Scenario: Measure automatic grid tracks and fit explicitly allocated slots
+- GIVEN stylesheet grid children supply definite dimensions and an explicit grid or dock allocates fixed slots
+- WHEN the view is arranged or resized
+- THEN automatic tracks measure the child's declared box and size limits
+- AND children in explicit slots apply stylesheet sizing without expanding the reservation
+- AND pointer hits follow the fitted child bounds
+
 #### Scenario: Pointer input follows aligned widget content
 - GIVEN an editor or data widget aligns its content within a larger box
 - WHEN a pointer selects a displayed grapheme, item, or cell

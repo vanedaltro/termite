@@ -36,6 +36,7 @@
   - [x] Align structural widgets and route pane captions through their rendered header geometry. [Shared structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson)
   - [x] Measure structural text and update intrinsic layout when the title, shortcuts, or contextual help change. [Shared structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson)
   - [ ] Verify remaining sizing constraints.
+  - [x] Size automatic grid tracks from definite child boxes and fit styled children within explicit track and dock reservations. [Shared slot-sizing replay](../../../tests/fixtures/grid-slot-sizing.ndjson)
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
   - [x] Support thumb dragging and separate hover and active track and thumb styles. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)
 - [ ] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md).
