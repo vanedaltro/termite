@@ -443,6 +443,16 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+The local Chromium run at `dbf0d5a` checks four browser pointer
+cases. Leaving the screen clears the resolved cursor, cancellation
+over a button emits no click, losing capture cancels the primary
+gesture, and releasing left of the viewport cannot target its first
+column. An ordinary click still dispatches the button action once.
+The installed suite matched 5,281 replies across 124 fixtures in
+all six APIs and passed the five rebuilt ABI 1.0 clients. The
+all-feature check and 11 Ratatui-free dependency checks passed.
+[Chromium verifier](../../../tests/verify_browser.cjs)
+
 At `04f5f0c`, the installed suite matched 5,281 replies across 124
 fixtures in all six APIs. Fixed and inline PTYs verified that real
 outside motion and release clear hover and that a later unmatched
