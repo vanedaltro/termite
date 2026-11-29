@@ -10,12 +10,12 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The runtime at `ce147b0` passed the [source-archive suite](../tests/verify-consumers.sh)
+The runtime at `bf2ffd4` passed the [source-archive suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 2,909 expected replies across 79
+C++, Python, Go, and Lua each matched 2,927 expected replies across 80
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
-sources and passed against the candidate's ABI 1.45 library.
+sources and passed against the candidate's ABI 1.46 library.
 
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ so every requirement has an entry.
 
 | Inventory requirement | Verified behavior | APIs and evidence |
 | --- | --- | --- |
-| Component lifecycle and queries | Keyed mounting, generation changes, query results, and removal | Six APIs in the [dashboard contract](../tests/verify_dashboard.py). Native [component cases](../crates/termite/tests/components.rs) |
+| Component lifecycle and queries | Keyed mounts, scoped selector lists, breadth-first lookup, removal and remount generations | Six APIs in [component queries](../tests/fixtures/component-queries.ndjson). Native [lifecycle and query errors](../crates/termite/tests/components.rs) |
 | Message routing and actions | Scoped handlers, bubbling, stopping propagation and suppressing defaults | Six APIs in [message replay](../tests/fixtures/messages.ndjson). Native [stale acknowledgement check](../crates/termite/tests/messages.rs) |
 | Reactive updates | Atomic validation, derived state, watchers and painted results | Six APIs in [reactive replay](../tests/fixtures/reactive-state.ndjson) |
 | Workers and timers | Exclusive groups, scoped cancellation, progress, finite intervals and timer controls | Six APIs in [groups](../tests/fixtures/worker-groups.ndjson), [progress](../tests/fixtures/worker-progress.ndjson), and [timer controls](../tests/fixtures/timer-control.ndjson). Native [thread and scheduler cases](../crates/termite/src/scheduler.rs) |
