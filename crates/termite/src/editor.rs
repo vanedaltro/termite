@@ -801,12 +801,14 @@ struct EditorRow {
 impl EditorLayout {
     pub(crate) fn new(editor: &Editor, columns: u16) -> Self {
         let text = editor.value();
-        let gutter = if editor.line_numbers && columns >= 5 {
-            ((text.bytes().filter(|&byte| byte == b'\n').count() + 1)
-                .to_string()
-                .len()
-                + 3)
-            .min(usize::from(columns - 1))
+        let gutter = if editor.line_numbers {
+            let last_line = text.bytes().filter(|&byte| byte == b'\n').count() + 1;
+            let width = last_line.to_string().len() + 3;
+            if width < usize::from(columns) {
+                width
+            } else {
+                0
+            }
         } else {
             0
         };
@@ -1009,11 +1011,7 @@ fn push_editor_row(spans: &mut Vec<TextSpan>, gutter: usize, row: &EditorRow) {
             || " ".repeat(gutter),
             |number| {
                 let digits = gutter - 3;
-                let number = number.to_string();
-                format!(
-                    "{:>digits$} │ ",
-                    &number[number.len().saturating_sub(digits)..]
-                )
+                format!("{number:>digits$} │ ")
             },
         );
         spans.push(TextSpan::plain(text));

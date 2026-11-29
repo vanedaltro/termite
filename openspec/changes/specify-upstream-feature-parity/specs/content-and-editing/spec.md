@@ -1,3 +1,20 @@
+## MODIFIED Requirements
+
+### Requirement: Multiline editor
+The editor SHALL support selection, editing, clipboard integration where available, undo/redo, indentation, line numbering, scroll, read-only state and optional syntax highlighting.
+
+#### Scenario: Multiline editor conformance
+- GIVEN a document with highlighting is edited across two lines
+- WHEN the user undoes then redoes the edit
+- THEN content, selection and visual highlighting match the expected checkpoints
+
+#### Scenario: Keep wrapped text available when the line number gutter cannot fit
+- GIVEN a soft-wrapped document displays line numbers
+- WHEN the viewport is narrower than the full gutter plus one text cell
+- THEN the gutter is hidden and pointer positions address the visible text
+- AND widening the viewport restores complete line numbers and updates pointer positions
+- AND resizing preserves the document and selection offsets
+
 ## ADDED Requirements
 
 ### Requirement: Field validation diagnostics

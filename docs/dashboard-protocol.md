@@ -263,7 +263,7 @@ Labels, rich text, markup, and button captions support `text-align` with `start`
 
 Markdown viewers use these rules for their viewport and scroll limits. A heading jump remains anchored through reflow until the user scrolls. Keyboard link navigation follows the visible links in reading order, so a clipped or hidden link cannot take focus.
 
-Multiline editors can enable soft wrapping with `options.soft_wrap: true` or a matching `text-wrap: wrap` declaration. A matching `nowrap` declaration overrides the option. Wrapping preserves the document's original newlines and byte offsets. Up, Down, Page Up and Page Down move through visual rows and keep the preferred column. Clicks and drags map visible cells back to grapheme boundaries. If line numbers are enabled, continuations leave the gutter blank. The option defaults to false for existing document configurations.
+Multiline editors can enable soft wrapping with `options.soft_wrap: true` or a matching `text-wrap: wrap` declaration. A matching `nowrap` declaration overrides the option. Wrapping preserves the document's original newlines and byte offsets. Up, Down, Page Up and Page Down move through visual rows and keep the preferred column. Clicks and drags map visible cells back to grapheme boundaries. If line numbers are enabled, continuations leave the gutter blank. When space is too narrow for complete line numbers and a text cell, the soft-wrapped editor hides the gutter. Widening the editor restores the gutter and updates pointer mapping. Soft wrapping defaults to false for existing document configurations.
 
 Field and document editors support click-to-position and Shift-click to extend selection. A left-button drag stays with the editor when the pointer leaves its visible area. Each drag report beyond an edge scrolls toward that edge while extending the selection. Releasing the button, losing terminal focus, or disabling mouse input ends the drag.
 
@@ -365,8 +365,9 @@ outcome includes the selected keys in view order.
 
 - An `editor` node takes `mode` (`field` or `document`), an optional
   `value` and `rows`, and an optional `options` object with `read_only`,
-  `validation`, `placeholder`, `mask`, `line_numbers`, `indent`, and
-  `suggestions`. Validation accepts `none`, `required`, `digits`, or
+  `validation`, `placeholder`, `mask`, `line_numbers`, `indent`,
+  `suggestions`, and the built-in lexical `syntax` profiles `rust` and
+  `json`. Validation accepts `none`, `required`, `digits`, or
   `{"length":{"min":1,"max":5}}`. `widget_state` takes `key` and returns
   the editor value, cursor and selection as UTF-8 byte offsets, scroll offsets
   and matching suggestions. Masking applies to rendered cells.

@@ -41,3 +41,41 @@
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
 {"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"changed"}}}
 {"request":{"op":"widget_state","key":2},"expect":{"value":"AB!CDEFG界\nend","cursor":3}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":5,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":5,"rows":12}}}
+{"request":{"op":"submit","root":{"kind":"editor","id":"gutter","key":3,"mode":"document","rows":12,"value":"a\nb\nc\nd\ne\nf\ng\nh\ni\nxy","options":{"soft_wrap":true,"line_numbers":true}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"a    "],[0,9,"xy   "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":9,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"widget_state","key":3},"expect":{"cursor":19,"selection":[19,19]}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":8,"rows":12}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0," 1 │ a  "],[0,9,"10 │ xy "]]}
+{"request":{"op":"widget_state","key":3},"expect":{"cursor":19,"selection":[19,19]}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":5,"row":9,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"widget_state","key":3},"expect":{"cursor":18,"selection":[18,18]}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":5,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":5,"rows":12}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,9,"xy   "]]}
+{"request":{"op":"widget_state","key":3},"expect":{"cursor":18,"selection":[18,18],"value":"a\nb\nc\nd\ne\nf\ng\nh\ni\nxy"}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":14,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":14,"rows":12}}}
+{"request":{"op":"submit","root":{"kind":"editor","key":4,"mode":"document","rows":2,"value":"{\"x\": true,\n\"n\": 2}","options":{"soft_wrap":true,"syntax":"json"}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[2,0,{"symbol":"x","foreground":258}],[6,0,{"symbol":"t","foreground":261}],[5,1,{"symbol":"2","foreground":259}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":4}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press","modifiers":{"shift":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":4}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"selection"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"paste","text":"42"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":4}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[5,1,{"symbol":"4","foreground":259}],[6,1,{"symbol":"2","foreground":259}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"z"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":4}}
+{"request":{"op":"poll_widget"},"expect":{"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"widget_state","key":4},"expect":{"value":"{\"x\": true,\n\"n\": 2}","cursor":17,"selection":[17,18]}}
