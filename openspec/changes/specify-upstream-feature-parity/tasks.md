@@ -7,6 +7,7 @@
   - [x] Cross-check all 42 pinned public widget exports against the named evidence table. [Widget cases](catalog-evidence.md#widget-cases)
   - [x] Measure automatic tooltip delay, inherited content, live updates and edge placement. [Tooltip probe](catalog-evidence.md#tooltip-hover-behavior)
   - [ ] Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips), then implement and verify the lifecycle across installed APIs and displays.
+  - [ ] Preserve underlying inline hit targets under explicit transparent overlays without exporting hyperlinks on overlay glyphs. [Tooltip routing audit](catalog-evidence.md#tooltip-hover-behavior)
   - [x] Measure pinned Toast stacking, expiry, action handling, clear-all, and modal behavior. [Notification probe](catalog-evidence.md#application-notification-lifecycle)
   - [ ] Review the [timed notification design](design.md#proposed-timed-notifications), then implement and verify it across installed APIs and display profiles.
   - [x] Compare namespace headings, aliases, inline binding help, and panel scroll behavior against mounted KeyPanel and HelpPanel. [Binding table probe](catalog-evidence.md#key-panel-binding-tables)
@@ -152,6 +153,7 @@
   - [x] Verify screen title inheritance, suspended and modal headers, and layout refresh on override. [Screen title replay](../../../tests/fixtures/screen-titles.ndjson)
   - [x] Verify wheel and programmatic footer scrolling, clipped action targets, and scroll propagation at the edge. [Footer scroll replay](../../../tests/fixtures/footer-scroll.ndjson)
   - [x] Verify compact and tall headers with keyed retention, click cancellation, modal isolation, and reflow. [Header expansion replay](../../../tests/fixtures/header-expansion.ndjson)
+  - [x] Keep header expansion separate from pointer routing on an owned popover. [Popover gesture replay](../../../tests/fixtures/header-expansion.ndjson#L67)
   - [x] Verify animated footer offsets, pointer targets, accumulated wheel input, resize, cancellation, and reduced motion. [Footer animation replay](../../../tests/fixtures/footer-animation.ndjson)
   - [x] Verify compact footer density, visible alias selection, keyboard behavior, intrinsic sizing, and scroll hit regions. [Footer presentation replay](../../../tests/fixtures/footer-presentation.ndjson)
   - [x] Verify the header command action, expansion isolation, wide and clipped hit targets, and live command palette invocation. [Header action replay](../../../tests/fixtures/header-action.ndjson)

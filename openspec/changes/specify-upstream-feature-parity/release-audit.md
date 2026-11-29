@@ -357,6 +357,14 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `36aad7c`, all six installed APIs matched 4,965 replies across 124
+replays. The 23 new [header overlay checkpoints](../../../tests/fixtures/header-expansion.ndjson#L67)
+verify that a popover can route a pointer event to its header owner
+without triggering expansion, that mixed gestures cancel, and that a
+transparent tooltip preserves ordinary title hits. Twelve focused Rust
+tests, Chromium and browser-host checks, the installed PTYs, and five
+ABI 1.0 clients passed locally.
+
 At `689326c`, all six installed APIs matched 4,942 replies across 124
 replays. The 29 added [pointer checks](../../../tests/fixtures/pointer-defaults.ndjson#L73)
 compare hit and cursor bounds after shrinking both viewport axes,
