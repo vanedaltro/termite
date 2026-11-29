@@ -12,6 +12,8 @@ build="$root/target"
 legacy_commit=8a1fe877226a322fd0f538199b5d2c310c087dcc
 if [[ ${1:-} == --installed && $# -le 2 ]]; then
     commit="$(git -C "$root" rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")"
+    # Exercise quoting in compiler, linker and runtime search paths.
+    prefix="$work/install prefix"
     source="$work/source"
     build="$work/build"
     mkdir -p "$source"
@@ -141,7 +143,7 @@ cp bindings/lua/termite_authoring.lua "$prefix/share/lua/5.4"
 build_foreign_clients "$source" "$prefix" "$stage" counter dashboard
 
 if [[ "$source" != "$root" ]]; then
-    legacy_prefix="$work/legacy-prefix"
+    legacy_prefix="$work/legacy install prefix"
     legacy_stage="$work/legacy-consumers"
     build_foreign_clients "$legacy_source" "$legacy_prefix" "$legacy_stage" counter
     # The shared library must load from the install, even if Cargo's copy is absent.

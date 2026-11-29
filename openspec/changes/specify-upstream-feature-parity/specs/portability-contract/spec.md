@@ -29,6 +29,12 @@ Termite SHALL expose version and capability discovery, additive feature negotiat
 - AND Escape and Ctrl+C each restore the terminal modes
 - AND the installed runner reads verification scripts from the selected candidate archive
 
+#### Scenario: Install from a selected source archive
+- GIVEN a committed source archive and an independent consumer workspace
+- WHEN each language follows the documented source install procedure
+- THEN Rust, C, C++, Python, Go and Lua SHALL produce the expected counter actions and styled frames
+- AND the installed conformance runner SHALL exercise the full shared fixture suite with a separate installation prefix
+
 ### Requirement: Upstream integrations and assets
 Termite SHALL provide equivalent public behavior for the pinned catalog, with opt-in native integrations where appropriate. Python subclasses and Rich objects, Rust trait and macro shapes, upstream devtool protocols and branded assets SHALL be documented as upstream-specific interfaces or assets with the Termite equivalent identified.
 

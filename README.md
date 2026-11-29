@@ -90,6 +90,9 @@ The optional `browser` feature runs the same session in Chromium, and
 
 ## Verify the language bindings
 
+The [source installation guide](docs/install.md) shows how to use a
+chosen Termite revision from a separate project in each language.
+
 ```sh
 cargo test --locked --workspace --all-targets
 tests/verify-consumers.sh
