@@ -129,6 +129,14 @@ icon, opens the modal, filters results, and selects one. [Pinned Textual header 
 
 ## Local Chromium verification
 
+At `d308561`, Chromium rasterized an exported frame with an italic
+`f` and an italic wide glyph beside blank cells. Both glyphs stayed
+inside their allocated cells. Before the change, the same probe
+detected paint in the neighboring blank cells. The native SVG test
+also verified that a wide glyph keeps a single text element and one
+clip spanning both columns.
+[Chromium verifier](../../../tests/verify_browser.cjs) · [Native SVG tests](../../../crates/termite/tests/authoring.rs)
+
 At `c50c9a5`, Chromium observed both the visible and invisible
 phases of slow and rapid text blink during 18 consecutive editor
 repaints. The regression originally reproduced slow glyphs staying
@@ -434,6 +442,12 @@ and publication remain gated on the acceptance checks and hosted
 verification in the task list.
 
 ## Isolated consumer installation
+
+At `d308561`, all six installed APIs matched 5,001 replies across
+124 replays, including the deterministic SVG export. The rebuilt
+ABI 1.0 clients, all-feature compilation, default and optional
+terminal PTYs, and the 11 Ratatui-free dependency profiles passed.
+[Shared SVG checks](../../../tests/fixtures/transport.ndjson#L17)
 
 At `c2b7380`, the live terminal verifier checked cyan on the same
 wide glyph before enabling OSC 8 and while linked. It also checked
