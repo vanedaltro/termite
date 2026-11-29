@@ -16,6 +16,13 @@ applications to hide the selection cursor without disabling scrolling.
 - THEN keyboard and wheel scrolling remain available and data cells cannot be selected or activated
 - AND restoring the cursor restores the retained selection keys that still exist
 
+#### Scenario: Table cursor mode determines keyboard movement
+- GIVEN a table is focused and can scroll in both axes
+- WHEN the user navigates in row or column selection mode
+- THEN keys on the cursor's axis move and reveal the selection
+- AND keys on the other axis scroll without changing the selected key
+- AND Enter activates the selected row or column
+
 ### Requirement: Styled table cells
 Tables SHALL support explicit text spans keyed by row and column and
 render their styles within the measured column.

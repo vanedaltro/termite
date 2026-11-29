@@ -660,19 +660,22 @@ impl Table {
             .body_lines(bounds.height)
             .saturating_sub(self.pinned_lines())
             .max(1);
-        if !self.show_cursor {
-            let page = page as isize;
-            let (x, y) = match key {
-                KeySymbol::Up => (0, -1),
-                KeySymbol::Down => (0, 1),
-                KeySymbol::PageUp => (0, -page),
-                KeySymbol::PageDown => (0, page),
-                KeySymbol::Left => (-1, 0),
-                KeySymbol::Right => (1, 0),
-                KeySymbol::Home => (0, isize::MIN),
-                KeySymbol::End => (0, isize::MAX),
-                _ => return None,
-            };
+        let [horizontal, vertical] = self.cursor_axes();
+        let scroll = match key {
+            KeySymbol::Up if !vertical => Some((0, -1)),
+            KeySymbol::Down if !vertical => Some((0, 1)),
+            KeySymbol::PageUp if !vertical => Some((0, -(page as isize))),
+            KeySymbol::PageDown if !vertical => Some((0, page as isize)),
+            KeySymbol::Left if !horizontal => Some((-1, 0)),
+            KeySymbol::Right if !horizontal => Some((1, 0)),
+            KeySymbol::Home if !self.show_cursor => Some((0, isize::MIN)),
+            KeySymbol::End if !self.show_cursor => Some((0, isize::MAX)),
+            KeySymbol::Home if !horizontal => Some((isize::MIN, 0)),
+            KeySymbol::End if !horizontal => Some((isize::MAX, 0)),
+            KeySymbol::Enter if !self.show_cursor => return None,
+            _ => None,
+        };
+        if let Some((x, y)) = scroll {
             return Some(self.scroll_by(x, y, bounds));
         }
         let (mut row, mut column) = self.position();
@@ -785,15 +788,24 @@ impl Table {
         }
     }
 
+    fn cursor_axes(&self) -> [bool; 2] {
+        [
+            self.show_cursor && self.options.selection != TableSelection::Row,
+            self.show_cursor && self.options.selection != TableSelection::Column,
+        ]
+    }
+
     fn select(&mut self, row: Option<usize>, column: Option<usize>, bounds: Rect) {
         (self.left, self.top) = self.offsets_in(bounds);
         self.cursor = TablePosition {
             row: row.map(|index| self.rows[index].key),
             column: column.map(|index| self.columns[index].key),
         };
+        let [horizontal, vertical] = self.cursor_axes();
         let pinned = self.pinned_lines();
         let visible = self.body_lines(bounds.height).saturating_sub(pinned);
-        if let Some(index) = row.filter(|&row| row >= self.pinned_rows() && visible > 0) {
+        if let Some(index) = row.filter(|&row| vertical && row >= self.pinned_rows() && visible > 0)
+        {
             let start = self.row_start(index) - pinned;
             let end = self.row_ends[index] - pinned;
             if end - start <= visible {
@@ -803,7 +815,10 @@ impl Table {
             }
         }
         let pins = self.pinned_columns();
-        if let Some(index) = column.and_then(|column| column.checked_sub(pins)) {
+        if let Some(index) = column
+            .filter(|_| horizontal)
+            .and_then(|column| column.checked_sub(pins))
+        {
             let extent = self.unpinned_width(bounds.width);
             self.left = self.left.min(index);
             let mut width: usize = self.columns[pins + self.left..=pins + index]

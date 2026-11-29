@@ -306,6 +306,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "worker-progress")
     verify_replay(stage, sys.argv[2], "worker-states")
     verify_replay(stage, sys.argv[2], "data-table")
+    verify_replay(stage, sys.argv[2], "data-table-cursor-navigation")
     verify_replay(stage, sys.argv[2], "data-table-labels")
     verify_replay(stage, sys.argv[2], "data-table-styles")
     verify_replay(stage, sys.argv[2], "data-table-heights")

@@ -533,13 +533,18 @@ To retry an error, collapse and expand the directory again.
 A `table` takes `columns` with `key`, `header`, `width`, and optional
 `footer`, plus `rows` with `key` and a `cells` object keyed by column ID.
 Table `options` include `height`, `pinned_rows`, `pinned_columns`, `header`,
-`footer`, and `selection` (`cell`, `row`, or `column`). Arrow keys move
-selection, Page Up and Page Down move by the visible unpinned body rows,
-and Enter activates the selection. These operations emit `table_selected`
-with the selected position and an activation flag. Scroll offsets count
-terminal lines and data columns after the pinned bands. `widget_state` reports the
-effective offsets for the current table viewport. Wheel scrolling, mouse
-selection, and drawing use those same bounds after resizing.
+`footer`, and `selection` (`cell`, `row`, or `column`). Left, Right, Home,
+and End move the cursor in cell and column modes and scroll horizontally
+in row mode. Up, Down, Page Up, and Page Down move the cursor in cell and
+row modes and scroll vertically in column mode. Page movement uses the
+visible unpinned body lines. Enter activates the selection.
+
+Cursor operations emit `table_selected` with the selected position and an
+activation flag. The cursor is revealed only along its active axes.
+Scrolling emits `scrolled` with offsets measured in terminal lines and
+data columns after the pinned bands. `widget_state` reports the effective
+offsets for the current table viewport. Wheel scrolling, mouse selection,
+and drawing use those same bounds after resizing.
 
 ABI 1.25 advertises `TERMITE_CAP_TABLE_LABELS`. A table can set
 `row_labels` with a `labels` object keyed by row ID and an optional
@@ -550,7 +555,8 @@ use the same row order as the data. Set `visible: false` inside
 `table_row_label_selected` with the row key.
 
 Set `show_cursor: false` on a table to hide the selection highlight and
-use arrows, Page Up, Page Down, Home, End, or the wheel to scroll. Data
+use arrows, Page Up, Page Down, or the wheel to scroll. Home and End jump
+to the top and bottom of the table while the cursor is hidden. Data
 cells do not select or activate while the cursor is hidden. An update that
 shows the cursor again restores its retained row and column keys when
 they still exist.
