@@ -10,9 +10,9 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The runtime at `349702b` passed the [source-archive suite](../tests/verify-consumers.sh)
+The runtime at `f91476f` passed the [source-archive suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 3,463 expected replies across 93
+C++, Python, Go, and Lua each matched 3,484 expected replies across 94
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
 sources and passed against the candidate's ABI 1.55 library.
@@ -60,7 +60,7 @@ so every requirement has an entry.
 | Scrollable regions | Nested scroll, forced reveal, per-axis locks, gutters, thumb dragging | Six APIs in [scroll policy](../tests/fixtures/scroll-policy.ndjson), [overflow](../tests/fixtures/stylesheet-overflow.ndjson), and [scrollbars](../tests/fixtures/scrollbars.ndjson) |
 | Stylesheet cascade | Combinators, nesting, specificity, state selectors, variables and reload | Six APIs in [nesting](../tests/fixtures/stylesheet-nesting.ndjson), [states](../tests/fixtures/stylesheet-states.ndjson), and [variables](../tests/fixtures/stylesheet-variables.ndjson) |
 | Theme tokens and switching | Light/dark palettes, named tokens, alpha compositing and color fallback | Six APIs in [theme palettes](../tests/fixtures/theme-palettes.ndjson), [color depth](../tests/fixtures/stylesheet-colors.ndjson), and [alpha colors](../tests/fixtures/stylesheet-alpha.ndjson) |
-| Decorations and state styling | Per-edge borders, titles, keylines, tint, opacity, hatches, pointers, links and scrollbar colors | Six APIs, with individual properties linked from the [style cases](../openspec/changes/specify-upstream-feature-parity/catalog-evidence.md#style-cases) |
+| Decorations and state styling | Per-edge border and outline shorthands, titles, keylines, tint, opacity, hatches, pointers, links and scrollbar colors | Six APIs, with individual properties linked from the [style cases](../openspec/changes/specify-upstream-feature-parity/catalog-evidence.md#style-cases) |
 | Animation and transitions | Timeline samples and painted animation states | Six APIs in [gallery steps 86–100](../tests/fixtures/gallery-content.ndjson#L86). Native [timing and cancellation](../crates/termite/tests/motion.rs) |
 | Input normalization | Keys, pointer targeting and boundaries, paste, resize and terminal focus | Six APIs in [workspace replay](../tests/fixtures/workspace.ndjson) and [transport replay](../tests/fixtures/transport.ndjson). [Native routing tests](../crates/termite/tests/input_routing.rs) |
 | Key bindings and focus | Shortcut precedence, focus and descendant notifications | Six APIs in [workspace replay](../tests/fixtures/workspace.ndjson) and [focus replay](../tests/fixtures/focus.ndjson) |
