@@ -96,6 +96,7 @@
   - [x] Validate whole-field regular expressions and absolute URL syntax. [Shared pattern validation replay](../../../tests/fixtures/field-patterns.ndjson)
   - [x] Accept application-defined field validation results for the current mounted value. [Shared custom validation replay](../../../tests/fixtures/host-field-validation.ndjson)
 - [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
+  - [x] Verify title and subtitle refresh and dispatch visible footer bindings without moving focus. [Footer action replay](../../../tests/fixtures/footer-actions.ndjson)
   - [x] Verify divider sizing, active underline, wraparound keys and pointer routing in the configurable single-row strip. [Tab strip replay](../../../tests/fixtures/tab-strip.ndjson)
   - [x] Keep long-list cursor reveal and wheel panning within the allocated viewport. Verify retained and removed selection keys after replacement. [List viewport replay](../../../tests/fixtures/list-viewport.ndjson)
   - [ ] Review the proposed animated indicator row and horizontal reveal design, then verify it across the release profiles.
