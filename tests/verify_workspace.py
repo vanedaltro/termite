@@ -120,7 +120,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 55
+    assert api.termite_abi_version() & 0xFFFF >= 64
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -262,6 +262,13 @@ def verify_terminal(stage, enhanced):
 
 if __name__ == "__main__":
     stage = Path(sys.argv[1]).resolve()
+    from termite_tui import Session
+
+    with Session(headless=True, columns=1, rows=1) as session:
+        assert session.abi_version >> 16 == 1 and session.abi_version & 0xFFFF >= 64
+    subprocess.run([sys.argv[2], "-e", 'local abi = require("termite").abi_version(); '
+                    'assert(abi >> 16 == 1 and abi & 0xffff >= 64)'],
+                   cwd=stage, timeout=15, check=True)
     verify_replay(stage, sys.argv[2])
     verify_replay(stage, sys.argv[2], "focus")
     verify_replay(stage, sys.argv[2], "screen-modes")
@@ -304,6 +311,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "drawing-markers")
     verify_replay(stage, sys.argv[2], "sparkline-presentation")
     verify_replay(stage, sys.argv[2], "footer-actions")
+    verify_replay(stage, sys.argv[2], "screen-titles")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-attributes")

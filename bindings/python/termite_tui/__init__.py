@@ -264,6 +264,11 @@ class Session:
         query = getattr(self._lib, "termite_capabilities", None)
         return query() if query is not None else 0
 
+    @property
+    def abi_version(self) -> int:
+        """Return the packed major and minor ABI version."""
+        return self._lib.termite_abi_version()
+
     def runtime(self, request: str) -> str:
         """Execute one dashboard document and return its JSON reply."""
         if not self.capabilities & 1:

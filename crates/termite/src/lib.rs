@@ -78,7 +78,7 @@ pub use motion::{
     Easing, Motion, MotionEvent, MotionProperty, MotionTiming, MotionValue, TransitionId,
 };
 use navigation::Navigation;
-pub use navigation::{NavigationEvent, ScreenKind};
+pub use navigation::{NavigationEvent, ScreenKind, ScreenTitles};
 pub use output::{OutputSender, OutputStream};
 use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
@@ -929,6 +929,22 @@ impl Session {
         Ok(&self.subtitle)
     }
 
+    /// Read the title overrides of the active screen.
+    pub fn screen_titles(&self) -> Result<&ScreenTitles, Error> {
+        self.ensure_open()?;
+        Ok(&self.navigation.titles)
+    }
+
+    /// Replace the active screen's title overrides. A missing value inherits the session value.
+    pub fn set_screen_titles(&mut self, titles: ScreenTitles) -> Result<(), Error> {
+        self.ensure_open()?;
+        if self.navigation.titles != titles {
+            self.navigation.titles = titles;
+            self.invalidate_header();
+        }
+        Ok(())
+    }
+
     fn refresh_frame(&mut self) -> Result<&Frame, Error> {
         let mut painted = self.paint_frame_cache()?;
         if std::mem::take(&mut self.focus_reveal)
@@ -954,9 +970,10 @@ impl Session {
         }
         if self.dirty != Invalidation::None || self.frame.is_none() {
             let hints = chrome::format_hints(&self.key_hints()?);
+            let (title, subtitle) = self.navigation.titles.resolve(&self.title, &self.subtitle);
             let details = render::Details {
-                title: &self.title,
-                subtitle: &self.subtitle,
+                title,
+                subtitle,
                 hints: &hints,
                 contextual_help: contextual_help(self.root.as_ref(), &self.components, self.focus),
                 selectors: self.selector_context(),

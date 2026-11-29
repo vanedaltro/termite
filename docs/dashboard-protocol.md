@@ -843,6 +843,18 @@ it in normal weight after an em dash. An empty value clears the subtitle
 and separator. Updates remeasure intrinsic header widths and scroll
 extents. Native Rust exposes `Session::set_subtitle` and `Session::subtitle`.
 
+ABI 1.64 adds per-screen overrides. `set_screen_titles` replaces the active
+screen's `titles` object with optional `title` and `subtitle` strings.
+`screen_titles` reads the overrides. A missing or null value inherits the
+corresponding session value, while an empty string suppresses it. Pass
+`titles` to `push_screen` or `add_screen_mode` to set overrides before the
+first frame. Each screen keeps its overrides when suspended, and a modal
+uses its own titles alongside the underlying screen's header.
+Native Rust exposes `ScreenTitles` and the corresponding session methods.
+C uses `termite_abi_version()`. C++, Python, Go, and Lua expose the same
+packed version through `Session::abi_version()`, `Session.abi_version`,
+`ABIVersion()`, and `termite.abi_version()`.
+
 ABI 1.20 advertises `TERMITE_CAP_TERMINAL_SUSPENSION`. On a live session,
 `suspend_terminal` releases terminal input and display modes so the host
 can run a command or interactive program. `resume_terminal` reapplies the

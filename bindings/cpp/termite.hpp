@@ -74,6 +74,7 @@ public:
     }
 
     static uint64_t capabilities() { return termite_capabilities(); }
+    static uint32_t abi_version() { return termite_abi_version(); }
 
     std::string runtime(std::string_view request) {
         if ((capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)

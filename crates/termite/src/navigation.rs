@@ -1,6 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     ActionId, Error, Frame, Invalidation, Key, Node, Rect, Session, component::Components,
@@ -29,11 +29,29 @@ pub enum ScreenKind {
     Modal { bounds: Rect },
 }
 
+/// Optional overrides for headers on one screen.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScreenTitles {
+    pub title: Option<String>,
+    pub subtitle: Option<String>,
+}
+
+impl ScreenTitles {
+    pub(crate) fn resolve<'a>(&'a self, title: &'a str, subtitle: &'a str) -> (&'a str, &'a str) {
+        (
+            self.title.as_deref().unwrap_or(title),
+            self.subtitle.as_deref().unwrap_or(subtitle),
+        )
+    }
+}
+
 pub(crate) struct Navigation {
     mode: String,
     inactive_modes: HashMap<String, ScreenMode>,
     active: String,
     kind: ScreenKind,
+    pub(crate) titles: ScreenTitles,
     stack: Vec<SuspendedScreen>,
     ready: VecDeque<NavigationEvent>,
 }
@@ -59,6 +77,7 @@ struct ScreenView {
     focus_reveal: bool,
     routing: Routing,
     overlays: Overlays,
+    titles: ScreenTitles,
 }
 
 impl Default for Navigation {
@@ -68,6 +87,7 @@ impl Default for Navigation {
             inactive_modes: HashMap::new(),
             active: "root".into(),
             kind: ScreenKind::Screen,
+            titles: ScreenTitles::default(),
             stack: Vec::new(),
             ready: VecDeque::new(),
         }
@@ -110,6 +130,16 @@ impl Session {
 
     /// Register an independent mode whose root screen has the same name.
     pub fn add_screen_mode(&mut self, name: impl Into<String>, root: Node) -> Result<(), Error> {
+        self.add_screen_mode_with_titles(name, root, ScreenTitles::default())
+    }
+
+    /// Register an independent mode with its own header title overrides.
+    pub fn add_screen_mode_with_titles(
+        &mut self,
+        name: impl Into<String>,
+        root: Node,
+        titles: ScreenTitles,
+    ) -> Result<(), Error> {
         self.ensure_open()?;
         let name = name.into();
         if name.trim().is_empty()
@@ -118,8 +148,9 @@ impl Session {
         {
             return Err(Error::InvalidScreen);
         }
-        let (view, result) = self.edit_inactive_view(None, root);
+        let (mut view, result) = self.edit_inactive_view(None, root);
         result?;
+        view.titles = titles;
         self.navigation.inactive_modes.insert(
             name.clone(),
             ScreenMode {
@@ -237,6 +268,17 @@ impl Session {
         kind: ScreenKind,
         view: Node,
     ) -> Result<(), Error> {
+        self.push_screen_with_titles(name, kind, view, ScreenTitles::default())
+    }
+
+    /// Push a screen with its own header title overrides.
+    pub fn push_screen_with_titles(
+        &mut self,
+        name: impl Into<String>,
+        kind: ScreenKind,
+        view: Node,
+        titles: ScreenTitles,
+    ) -> Result<(), Error> {
         self.ensure_open()?;
         let name = name.into();
         if name.trim().is_empty()
@@ -254,6 +296,7 @@ impl Session {
             self.restore_screen_view(previous);
             return Err(error);
         }
+        self.navigation.titles = titles;
         self.widget_events.extend(blur);
         previous.routing.release_pointer();
         self.palette.cancel();
@@ -369,6 +412,7 @@ impl Session {
             focus_reveal: std::mem::take(&mut self.focus_reveal),
             routing: std::mem::take(&mut self.routing),
             overlays: std::mem::take(&mut self.overlays),
+            titles: std::mem::take(&mut self.navigation.titles),
         }
     }
 
@@ -382,6 +426,7 @@ impl Session {
         self.focus_reveal = view.focus_reveal;
         self.routing = view.routing;
         self.overlays = view.overlays;
+        self.navigation.titles = view.titles;
         self.reconcile_focus();
         self.invalidate(Invalidation::Layout);
     }
@@ -398,7 +443,7 @@ impl Session {
                     screen.view.root.as_ref(),
                     screen.view.focus,
                     &screen.view.overlays,
-                    Some(&screen.view.components),
+                    Some(&screen.view),
                 )
             })
             .chain(std::iter::once((
@@ -410,9 +455,13 @@ impl Session {
             )));
         for (kind, root, focus, overlays, suspended) in views {
             let hints;
-            let details = if let Some(components) = suspended {
+            let details = if let Some(view) = suspended {
+                let components = &view.components;
+                let (title, subtitle) = view.titles.resolve(&self.title, &self.subtitle);
                 hints = crate::chrome::format_hints(&self.shortcuts.hints_for(components, focus));
                 render::Details {
+                    title,
+                    subtitle,
                     hints: &hints,
                     contextual_help: crate::contextual_help(root, components, focus),
                     selectors: crate::stylesheet::SelectorContext {

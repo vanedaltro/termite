@@ -14,6 +14,13 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - THEN the routed outcome is the current binding's action and focus stays on its current component
 - AND separators, clipped glyphs, and a footer behind a modal cannot dispatch an action
 
+#### Scenario: Headers display screen title overrides
+- GIVEN a session has application-wide titles and multiple screens
+- WHEN a screen overrides either title and the active screen or mode changes
+- THEN each header displays its own override or inherits the corresponding session value
+- AND an explicit empty string suppresses the inherited value
+- AND suspended screens retain their overrides and a modal displays its own header over the previous screen
+
 ## ADDED Requirements
 
 ### Requirement: Tab strip presentation and keyed navigation

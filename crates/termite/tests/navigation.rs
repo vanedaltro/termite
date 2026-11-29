@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use termite::{
     CommandEntry, Error, Event, FocusEvent, Input, InteractionInput, KeyPhase, KeySymbol,
-    Modifiers, NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind, Session,
-    Size, Style, Theme,
+    Modifiers, NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind,
+    ScreenTitles, Session, Size, Style, Theme, ViewError,
 };
 
 fn setup() -> Session {
@@ -32,6 +32,29 @@ fn modal() -> Node {
 
 fn nav(session: &mut Session) -> Vec<NavigationEvent> {
     std::iter::from_fn(|| session.poll_navigation().unwrap()).collect()
+}
+
+#[test]
+fn invalid_screen_push_preserves_active_title_overrides() {
+    let mut session = setup();
+    let titles = ScreenTitles {
+        title: Some("Workspace".into()),
+        subtitle: Some(String::new()),
+    };
+    session.set_screen_titles(titles.clone()).unwrap();
+    let invalid = Node::column(1, vec![Node::label(1, "duplicate")]);
+    assert!(matches!(
+        session.push_screen_with_titles(
+            "broken",
+            ScreenKind::Screen,
+            invalid,
+            ScreenTitles::default()
+        ),
+        Err(Error::InvalidView(ViewError::DuplicateKey(1)))
+    ));
+    assert_eq!(session.screen_titles().unwrap(), &titles);
+    assert_eq!(session.screen_stack().unwrap(), ["workspace"]);
+    assert_eq!(session.focused_key(), Some(2));
 }
 
 #[test]

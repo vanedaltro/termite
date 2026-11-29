@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 
 use crate::{
     Calendar, CalendarDate, Chart, Chrome, Drawing, DrawingCommand, DrawingShape, Pane, PaneMode,
-    Progress, ProgressKind, Table, TableColumn, TableOptions, TableRow, Tree, TreeEntry, sparkline,
+    Progress, ProgressKind, ScreenTitles, Table, TableColumn, TableOptions, TableRow, Tree,
+    TreeEntry, sparkline,
 };
 
 use crate::{
@@ -277,6 +278,8 @@ enum Request {
         name: String,
         screen: ScreenKind,
         root: SceneNode,
+        #[serde(default)]
+        titles: ScreenTitles,
     },
     ReplaceScreen {
         name: String,
@@ -289,6 +292,8 @@ enum Request {
     AddScreenMode {
         name: String,
         root: SceneNode,
+        #[serde(default)]
+        titles: ScreenTitles,
     },
     SwitchScreenMode {
         name: String,
@@ -380,6 +385,10 @@ enum Request {
     Subtitle,
     SetSubtitle {
         subtitle: String,
+    },
+    ScreenTitles,
+    SetScreenTitles {
+        titles: ScreenTitles,
     },
     SetPane {
         key: Key,
@@ -2315,8 +2324,8 @@ impl Request {
                 session.name_screen(name)?;
                 json!(null)
             }
-            Self::PushScreen { name, screen, root } => {
-                session.push_screen(name, screen, root.build()?)?;
+            Self::PushScreen { name, screen, root, titles } => {
+                session.push_screen_with_titles(name, screen, root.build()?, titles)?;
                 json!(null)
             }
             Self::ReplaceScreen { name, root } => {
@@ -2328,8 +2337,8 @@ impl Request {
                 json!(null)
             }
             Self::ScreenStack => json!(session.screen_stack()?),
-            Self::AddScreenMode { name, root } => {
-                session.add_screen_mode(name, root.build()?)?;
+            Self::AddScreenMode { name, root, titles } => {
+                session.add_screen_mode_with_titles(name, root.build()?, titles)?;
                 Value::Null
             }
             Self::SwitchScreenMode { name } => {
@@ -2446,6 +2455,11 @@ impl Request {
             Self::Subtitle => json!(session.subtitle()?),
             Self::SetSubtitle { subtitle } => {
                 session.set_subtitle(subtitle)?;
+                Value::Null
+            }
+            Self::ScreenTitles => json!(session.screen_titles()?),
+            Self::SetScreenTitles { titles } => {
+                session.set_screen_titles(titles)?;
                 Value::Null
             }
             Self::SetPane { key, pane } => json!({"changed":session.set_active_pane(key, pane)?}),

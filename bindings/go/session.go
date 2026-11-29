@@ -101,6 +101,9 @@ const CapabilityFooterActions = C.TERMITE_CAP_FOOTER_ACTIONS
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }
 
+// ABIVersion reports the loaded library version, with the major in the upper 16 bits.
+func ABIVersion() uint32 { return uint32(C.termite_abi_version()) }
+
 type Style struct {
 	Foreground, Background uint32
 	Bold                   bool
