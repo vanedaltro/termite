@@ -1054,6 +1054,7 @@ struct SceneFooterOptions {
     animated_scroll: bool,
     compact: bool,
     deduplicate_actions: bool,
+    groups: Vec<crate::FooterGroup>,
 }
 
 #[derive(Deserialize)]
@@ -1576,7 +1577,7 @@ impl SceneLayout {
                 child,
             } => Node::animated(key, transition, property, child.build()?),
             Self::Header { options, action } => Node::header_with_action(key, options, action),
-            Self::Footer { options } => Node::footer_with_presentation(
+            Self::Footer { options } => Node::footer_with_groups(
                 key,
                 crate::FooterOptions {
                     animated_scroll: options.animated_scroll,
@@ -1585,6 +1586,7 @@ impl SceneLayout {
                     compact: options.compact,
                     deduplicate_actions: options.deduplicate_actions,
                 },
+                options.groups,
             ),
             Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
             Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),

@@ -1,6 +1,9 @@
 //! Structural widgets shared by application shells.
 
-use std::{collections::HashSet, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    time::Duration,
+};
 
 use crate::{
     ActionId, Error, Invalidation, Key, KeyBinding, KeySymbol, RichText, Session, TextOverflow,
@@ -43,6 +46,16 @@ pub struct FooterPresentation {
     pub deduplicate_actions: bool,
 }
 
+/// A shared description for consecutive, visible footer actions.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FooterGroup {
+    pub label: String,
+    pub actions: Vec<ActionId>,
+    #[serde(default)]
+    pub compact: bool,
+}
+
 const FOOTER_SCROLL_DURATION: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,12 +69,23 @@ pub(crate) struct FooterMotion {
 pub(crate) struct Footer {
     pub options: FooterOptions,
     pub presentation: FooterPresentation,
+    pub groups: Vec<FooterGroup>,
     pub motion: Option<FooterMotion>,
 }
 
 impl Footer {
     pub(crate) fn display(&self, hints: &[KeyHint]) -> RichText {
-        footer_text(hints, self.presentation)
+        footer_text(hints, self.presentation, &self.groups)
+    }
+
+    pub(crate) fn valid(&self) -> bool {
+        let mut actions = HashSet::new();
+        self.groups.iter().all(|group| {
+            group.actions.len() >= 2
+                && !group.label.trim().is_empty()
+                && !group.label.chars().any(char::is_control)
+                && group.actions.iter().all(|&action| actions.insert(action))
+        })
     }
 
     pub(crate) fn advance(&mut self, current: &mut u16, now: Duration, reduced: bool) -> bool {
@@ -206,7 +230,7 @@ impl Chrome {
                 }
                 spans
             }
-            Self::Footer => return footer_text(hints, FooterPresentation::default()),
+            Self::Footer => return footer_text(hints, FooterPresentation::default(), &[]),
             Self::KeyPanel { .. } | Self::HelpPanel { .. } => {
                 let lines: Vec<_> = hints.iter().map(|hint| hint.text.as_str()).collect();
                 vec![TextSpan::plain(lines.join("\n"))]
@@ -265,24 +289,57 @@ pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<KeyHint> {
     output
 }
 
-fn footer_text(hints: &[KeyHint], presentation: FooterPresentation) -> RichText {
-    let mut spans = Vec::new();
+fn footer_text(
+    hints: &[KeyHint],
+    presentation: FooterPresentation,
+    groups: &[FooterGroup],
+) -> RichText {
+    let groups_by_action: HashMap<_, _> = groups
+        .iter()
+        .enumerate()
+        .flat_map(|(index, group)| group.actions.iter().map(move |&action| (action, index)))
+        .collect();
+    let group_index = |hint: &KeyHint| groups_by_action.get(&hint.action).copied();
     let mut seen = HashSet::new();
+    let hints: Vec<_> = hints
+        .iter()
+        .filter(|hint| {
+            let deduplicate = presentation.deduplicate_actions || group_index(hint).is_some();
+            !deduplicate || seen.insert(hint.action)
+        })
+        .collect();
+    let mut spans = Vec::new();
     let gap = if presentation.compact { " " } else { "  " };
-    for hint in hints {
-        if presentation.deduplicate_actions && !seen.insert(hint.action) {
-            continue;
-        }
+    let bold = TextStyle {
+        bold: Some(true),
+        ..TextStyle::default()
+    };
+    for run in hints.chunk_by(|left, right| {
+        group_index(left).is_some_and(|index| Some(index) == group_index(right))
+    }) {
         if !spans.is_empty() {
             spans.push(TextSpan::plain(gap));
+        }
+        let hint = run[0];
+        if let Some(index) = group_index(hint).filter(|_| run.len() > 1) {
+            let group = &groups[index];
+            let key_gap = if group.compact { " " } else { "  " };
+            for (index, hint) in run.iter().enumerate() {
+                if index > 0 {
+                    spans.push(TextSpan::plain(key_gap));
+                }
+                spans.push(
+                    TextSpan::plain(&hint.text[..hint.chord_len])
+                        .styled(bold)
+                        .targeted(TextTarget::Action(hint.action)),
+                );
+            }
+            spans.push(TextSpan::plain(format!(" {}", group.label)));
+            continue;
         }
         let target = TextTarget::Action(hint.action);
         if presentation.compact {
             let (chord, label) = hint.text.split_at(hint.chord_len);
-            let bold = TextStyle {
-                bold: Some(true),
-                ..TextStyle::default()
-            };
             spans.push(TextSpan::plain(chord).styled(bold).targeted(target.clone()));
             spans.push(TextSpan::plain(label).targeted(target));
         } else {

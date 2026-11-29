@@ -1,8 +1,8 @@
 use std::io::{self, Write};
 
 use termite::{
-    BindingScope, EditMode, Editor, Event, FooterOptions, FooterPresentation, HeaderOptions,
-    KeyBinding, KeySymbol, Modifiers, Node, Session, Shortcut, Size, Theme, Widget,
+    BindingScope, EditMode, Editor, Event, FooterGroup, FooterOptions, FooterPresentation,
+    HeaderOptions, KeyBinding, KeySymbol, Modifiers, Node, Session, Shortcut, Size, Theme, Widget,
     browser::BrowserHost,
 };
 
@@ -23,7 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .identified("heading"),
             Node::widget(3, Widget::editor(editor, 1)),
             Node::button(4, "Action", 42),
-            Node::footer_with_presentation(
+            Node::footer_with_groups(
                 5,
                 FooterOptions {
                     animated_scroll: true,
@@ -32,10 +32,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     compact: true,
                     deduplicate_actions: true,
                 },
+                vec![FooterGroup {
+                    label: "Commands".into(),
+                    actions: vec![43, 44],
+                    compact: true,
+                }],
             ),
         ],
     ))?;
-    for (key, label) in [('k', "Open"), ('j', "Alias")] {
+    for (key, label, action) in [('k', "Open", 43), ('j', "Alias", 43), ('v', "View", 44)] {
         session.bind_key(
             BindingScope::Screen,
             KeyBinding {
@@ -43,7 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     key: KeySymbol::Character(key),
                     modifiers: Modifiers::default(),
                 },
-                action: 43,
+                action,
                 label: label.into(),
                 priority: 0,
                 repeat: false,

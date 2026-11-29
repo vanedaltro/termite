@@ -204,11 +204,21 @@ impl Node {
         options: crate::FooterOptions,
         presentation: crate::FooterPresentation,
     ) -> Self {
+        Self::footer_with_groups(key, options, presentation, Vec::new())
+    }
+
+    pub fn footer_with_groups(
+        key: Key,
+        options: crate::FooterOptions,
+        presentation: crate::FooterPresentation,
+        groups: Vec<crate::FooterGroup>,
+    ) -> Self {
         Self::new(
             key,
             Kind::Footer(crate::chrome::Footer {
                 options,
                 presentation,
+                groups,
                 motion: None,
             }),
         )
@@ -463,6 +473,9 @@ impl Node {
                 Kind::Widget(widget) if !widget.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
+                Kind::Footer(footer) if !footer.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
                 Kind::LineGauge(gauge) if !gauge.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
@@ -637,7 +650,10 @@ impl Node {
                 }
                 (Kind::Footer(new), Some(Kind::Footer(old))) => {
                     root.flow_scroll = previous.map_or((0, 0), |node| node.flow_scroll);
-                    if new.options == old.options && new.presentation == old.presentation {
+                    if new.options == old.options
+                        && new.presentation == old.presentation
+                        && new.groups == old.groups
+                    {
                         new.motion = old.motion;
                     }
                 }

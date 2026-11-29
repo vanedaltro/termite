@@ -120,7 +120,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 69
+    assert api.termite_abi_version() & 0xFFFF >= 70
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -266,9 +266,9 @@ if __name__ == "__main__":
     from termite_tui import Session
 
     with Session(headless=True, columns=1, rows=1) as session:
-        assert session.abi_version >> 16 == 1 and session.abi_version & 0xFFFF >= 69
+        assert session.abi_version >> 16 == 1 and session.abi_version & 0xFFFF >= 70
     subprocess.run([sys.argv[2], "-e", 'local abi = require("termite").abi_version(); '
-                    'assert(abi >> 16 == 1 and abi & 0xffff >= 69)'],
+                    'assert(abi >> 16 == 1 and abi & 0xffff >= 70)'],
                    cwd=stage, timeout=15, check=True)
     verify_replay(stage, sys.argv[2])
     verify_replay(stage, sys.argv[2], "focus")
@@ -318,6 +318,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "footer-animation")
     verify_replay(stage, sys.argv[2], "footer-presentation")
     verify_replay(stage, sys.argv[2], "header-action")
+    verify_replay(stage, sys.argv[2], "footer-groups")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-attributes")

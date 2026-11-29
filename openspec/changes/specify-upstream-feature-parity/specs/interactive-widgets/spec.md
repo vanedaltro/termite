@@ -35,6 +35,13 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - AND the aliases still work by keyboard
 - AND intrinsic width, scroll limits and pointer dispatch follow the visible hints
 
+#### Scenario: Named footer groups keep their actions distinct
+- GIVEN a footer names a group of consecutive visible actions
+- WHEN the group is drawn, scrolled, or reduced to a single visible member
+- THEN each shown shortcut can dispatch its own action and the group label is inert
+- AND a single member uses its own description
+- AND invalid or overlapping group memberships leave the mounted view intact
+
 #### Scenario: Headers display screen title overrides
 - GIVEN a session has application-wide titles and multiple screens
 - WHEN a screen overrides either title and the active screen or mode changes

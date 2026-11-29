@@ -858,6 +858,14 @@ while every registered shortcut retains its keyboard behavior. Hint
 widths, scroll limits and pointer targets use the resulting layout.
 Rust exposes `FooterPresentation` and `Node::footer_with_presentation`.
 
+ABI 1.70 lets `footer.options.groups` contain objects with a single-line
+`label`, at least two distinct `actions`, and optional `compact` spacing.
+Each action can belong to one group. A group uses the first visible
+shortcut for each member and displays consecutive members together,
+followed by an unlinked group label. A member that appears alone uses
+its own hint. Each shortcut retains its own pointer action and keyboard
+aliases. Rust exposes `FooterGroup` and `Node::footer_with_groups`.
+
 ABI 1.19 advertises `TERMITE_CAP_SESSION_SUBTITLE`. Send `set_subtitle`
 with a `subtitle` string to update it and `subtitle` to read it back.
 The subtitle is shared by session headers across screens. Headers display

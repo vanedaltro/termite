@@ -11,7 +11,10 @@ function headlessFrame(replay) {
         {key: 2, kind: "header", id: "heading", options: {expand_on_click: true}},
         {key: 3, kind: "editor", mode: "field"},
         {key: 4, kind: "button", text: "Action", action: 42},
-        {key: 5, kind: "footer", options: {animated_scroll: true, compact: true, deduplicate_actions: true}},
+        {key: 5, kind: "footer", options: {
+            animated_scroll: true, compact: true, deduplicate_actions: true,
+            groups: [{label: "Commands", actions: [43, 44], compact: true}],
+        }},
     ]};
     const requests = [
         {op: "submit", root: scene},
@@ -21,6 +24,9 @@ function headlessFrame(replay) {
         }},
         {op: "bind_key", scope: "screen", binding: {
             shortcut: {key: {character: "j"}}, action: 43, label: "Alias",
+        }},
+        {op: "bind_key", scope: "screen", binding: {
+            shortcut: {key: {character: "v"}}, action: 44, label: "View",
         }},
         {op: "stylesheet", css: "#heading { text-style: italic uu overline; underline-color: cyan; }"},
     ];
@@ -130,7 +136,7 @@ async function verify() {
         assert.deepEqual(await page.evaluate(() => {
             const footer = window.lastTermiteFrame.cells.slice(240, 320);
             return [footer.map((cell) => cell.symbol).join("").trimEnd(), footer[0].bold];
-        }), ["k Open", true]);
+        }), ["k v Commands", true]);
         assert.equal(await page.locator("#screen span").evaluateAll((cells) =>
             cells.find((cell) => cell.textContent === "界").style.width), "16px");
         const glyph = page.locator("#screen .cell-glyph").filter({hasText: "界"});
@@ -185,11 +191,11 @@ async function verify() {
         await page.mouse.move(12, 51);
         await page.mouse.wheel(0, 80);
         await page.waitForFunction(() =>
-            window.lastTermiteFrame.cells[12].symbol === " " && window.lastTermiteFrame.cells[13].symbol === "O");
+            window.lastTermiteFrame.cells[12].symbol === " " && window.lastTermiteFrame.cells[13].symbol === "v");
         const previousFrames = await page.evaluate(() => window.termiteFrames.length);
         await page.mouse.click(12, 51);
         await page.waitForFunction((start) => window.termiteFrames.slice(start).some((frame) =>
-            frame.input.kind === "pointer" && frame.target === 5 && frame.outcome.action === 43),
+            frame.input.kind === "pointer" && frame.target === 5 && frame.outcome.action === 44),
         previousFrames);
 
         await page.setViewportSize({width: 160, height: 128});
