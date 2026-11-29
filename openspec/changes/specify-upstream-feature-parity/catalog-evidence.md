@@ -86,10 +86,28 @@ replay returned an invalid-declaration diagnostic for each.
 | --- | --- | --- |
 | `constrain: inside inflect`, `constrain-x: inside`, `constrain-y: inflect` | In a 20 × 15 view, a 6 × 2 widget at (17, 14) moved to (14, 13) with both axes set to `inside`, or (11, 12) with both set to `inflect`. The shorthand resolved both axes. The pinned declaration parser stored the hyphenated longhands under literal keys, and their resolved axes stayed at `none` in the direct parser probe. | [Absolute placement](../../../tests/fixtures/stylesheet-position.ndjson) covers explicit offsets and clipping. Verify generic per-axis constraint semantics, including margins and pointer coordinates. |
 | `expand: optimal` | Under an auto-width parent, a fractional-width child and its parent fit the three-cell content after changing the child from greedy to optimal and relaying out the view. Greedy expanded both to 20 cells. | [Flow sizing](../../../tests/fixtures/stylesheet-flow-sizing.ndjson) covers related intrinsic and fractional allocation. Verify the fractional child's participation in auto-width measurement. |
-| `line-pad: 2` | At width 8, a label changed from one line containing `ab cd ef` to three lines with two padding cells on each side of each word. The padding changed the text measure and wrap. | [Spacing](../../../tests/fixtures/stylesheet-spacing.ndjson) reserves box padding. Verify per-line padding through intrinsic measure, wrapping, styles and text hit targets. |
+| `line-pad: 2` | The [mounted probe](#stylesheet-line-padding) verifies wrapping, intrinsic width, alignment and differences between measurement and paint. | [Spacing](../../../tests/fixtures/stylesheet-spacing.ndjson) reserves box padding. Review the [per-line padding design](design.md#proposed-stylesheet-line-padding). |
 | `overlay: screen` | The Select option surface stayed out of sibling flow and moved into the viewport as space ran out. [Pinned geometry](release-audit.md#pinned-select-overlay-geometry) | Public popovers use explicit rectangles. The [floating Select design](design.md#proposed-floating-select-menu) covers one widget. Verify stylesheet-driven screen overlays for arbitrary nodes, including scrolling and hit order. |
 | `transition: opacity 200ms linear 50ms` | The parser captured the duration, easing and delay. In a mounted probe with a 500 ms transition, a class change animated opacity from 1 to 0.2 without an explicit animation call. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Verify transitions triggered by stylesheet state changes and handle interruption and reduced motion. |
 | `layout: stream` | This value belongs to the recognized `layout` property. An explicitly 3 × 4 child became a 10 × 1 content-sized row in a ten-column stream. The next child followed in flow. | [Layout switching](../../../tests/fixtures/stylesheet-layout-switch.ndjson) covers horizontal, vertical and grid. Verify stream sizing, row placement and append behavior. |
+
+### Stylesheet line padding
+
+Mounted pinned Textual labels used `line-pad: 2`. The native Termite
+document replay rejected the same declaration at its source offset.
+
+| Case | Pinned Textual result |
+| --- | --- |
+| `ab cd ef` at width 8 | Three rows. Each word starts at column 2. |
+| The same label right-aligned | Words start at column 4, leaving two right padding cells. |
+| `ab cd ef` with nowrap and clip at width 8 | One unpadded row. |
+| `ab cd ef gh` with nowrap and fold at width 8 | Two unpadded content rows and a third reserved blank row. |
+| `abcd` with automatic width | Width 8, with two cells on each side. |
+| `a` with clip at width 3 | The row is two spaces followed by `a`. |
+| `界界a` with ellipsis at width 8 | The width-8 row starts with two spaces and shows both wide glyphs and `a`. |
+
+The pinned parser accepted `2` and `initial` and rejected `0`, `-1`,
+`1.5`, and `auto`. [Pinned declaration handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/css/_styles_builder.py#L1064) · [Pinned measurement and paint](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/content.py#L558)
 
 ### Relative sizing and cell rounding
 

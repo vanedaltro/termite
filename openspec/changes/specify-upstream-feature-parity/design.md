@@ -248,6 +248,44 @@ cases. Verify equivalent syntax paint and preserve Termite's editing
 state on profile changes. Record remaining query behavior per language.
 [Tree-sitter highlighting](https://tree-sitter.github.io/tree-sitter/3-syntax-highlighting.html)
 
+## Proposed stylesheet line padding
+
+The [pinned line padding probe](catalog-evidence.md#stylesheet-line-padding)
+shows that wrapped content reserves space beside each line and expands
+its intrinsic width. Termite currently supports padding around the
+component box. Add the separate `line-pad` declaration to the shared
+stylesheet rules used for rich-text layout.
+
+- Accept a positive cell count in the renderer's supported coordinate
+  range and support `initial` to clear it. Use the existing cascade,
+  including importance and specificity, and report invalid declarations
+  with source offsets. The declaration applies to a matched text
+  surface and its own lines.
+- Wrap within the text width after reserving both pads. Align and
+  justify within that inner width, retaining separate box padding and
+  border geometry. When the declaration is present, use word wrapping
+  unless the resolved stylesheet explicitly selects `nowrap`.
+  In nowrap mode, measure and draw with zero line padding, including
+  when overflow folding produces additional rows.
+- Add both pads to intrinsic width in wrap mode. At a constrained
+  width, reduce the pads symmetrically, leaving at least one content
+  column when the viewport has cells. Use the same inner width for
+  row measurement, clipping and paint. Keep explicit rich-text row
+  reservations and avoid emitting part of a wide grapheme.
+- Paint the pad as surrounding text-surface background. Padding cells
+  carry the component's ordinary geometry and no inline action or
+  link. Apply the same origin to painted glyphs and their pointer
+  targets. Keep existing public Rust flow types and snapshot formats.
+- Verify left, center, right and justified lines, intrinsic size,
+  nested component padding, nowrap folding, wide and combining
+  glyphs, resize, clipped links, and stylesheet reload across the
+  common text surfaces. Exercise equivalent installed APIs and
+  compare their cells and interaction results.
+
+The proposed nowrap and narrow-width behavior is explicit. The pinned
+nowrap fold probe reserved an unused row, and the narrow clip probe
+painted the full left pad even when the right pad did not fit.
+
 ## Proposed tab stops in rendered text
 
 The [pinned rendered-text probe](catalog-evidence.md#literal-tabs-in-rendered-text)

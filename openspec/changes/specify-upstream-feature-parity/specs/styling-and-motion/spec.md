@@ -299,6 +299,15 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND styles do not change the stop, and intrinsic width and row measurement agree with paint
 - AND visible padding cells keep the tab's style and action target, while the source retains its tab bytes
 
+#### Scenario: Pad lines without changing the box model
+- GIVEN a text surface has component padding and a stylesheet declares `line-pad`
+- WHEN it measures intrinsic width and wraps at a constrained width
+- THEN the per-line pads contribute to intrinsic width and the remaining width determines wrapping and alignment
+- AND narrow columns reduce the pads symmetrically before clipping glyphs
+- AND only painted text cells can activate the inline targets
+- AND nowrap folding measures and paints the same number of unpadded rows
+- AND an invalid value preserves the previous stylesheet and `initial` resets the pads
+
 #### Scenario: Markdown navigation uses the styled viewport
 - GIVEN a Markdown viewer wraps its contents through stylesheet declarations
 - WHEN the user jumps to a heading, changes the text flow or resizes the viewport
