@@ -604,6 +604,21 @@ selection when the cursor is visible. To apply a custom sort key, submit
 the resulting row order. Rust exposes `Table::with_auto_columns`,
 `Table::sort_rows`, and `Session::sort_table`.
 
+ABI 1.51 advertises `TERMITE_CAP_TABLE_CELL_GEOMETRY`. Set a table's
+`header_height` to a positive line count to wrap its labels in a fixed
+header band. The band reduces the scrolling body height and every
+visible header line reports the same keyed column on click. A table
+with `options.header: false` uses the full space before the footer for
+its body.
+
+Set `cell_padding` to the number of terminal cells on each side of
+headers, footers, data cells, and row labels. Zero joins the cell
+content with no extra space. Column widths and row label widths measure
+content, with padding added to the painted and clickable area. Existing
+documents use one header line and a single trailing space when the new
+fields are omitted. Rust exposes `Table::with_header_height` and
+`Table::with_cell_padding`.
+
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.

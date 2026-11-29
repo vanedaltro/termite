@@ -54,6 +54,17 @@ styles, and keyed header click events.
 - AND the header event reports the visible column's key, label, and index without moving the data cursor
 - AND header events remain available when the selection cursor is hidden
 
+### Requirement: Table header height and cell padding
+Tables SHALL allow applications to reserve multiple lines for the header
+and customize horizontal padding for column cells and row labels.
+
+#### Scenario: Render and target padded cells under a multiline header
+- GIVEN a table has a wrapped header, padded cells, row labels, and pinned bands
+- WHEN the application scrolls or resizes the table
+- THEN the configured header stays above the scrolling body and all its visible lines use the same column keys
+- AND cell and label padding contributes to painted and clickable geometry
+- AND hiding the header releases its reserved lines without changing keyed selection
+
 ### Requirement: Table sorting and measured columns
 Tables SHALL support explicit and content-measured column widths and
 stable sorting by column keys.

@@ -121,12 +121,12 @@ fn map_error(error: Error) -> Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 50
+    (1 << 16) | 51
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_capabilities() -> u64 {
-    0x3ffffffffffff
+    (1 << 51) - 1
 }
 
 /// # Safety

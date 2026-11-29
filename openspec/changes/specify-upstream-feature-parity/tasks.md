@@ -88,6 +88,7 @@
   - [x] Provide keyed row labels and a selection cursor that can be hidden without disabling scrolling. [Shared table label replay](../../../tests/fixtures/data-table-labels.ndjson)
   - [x] Render styled table cells with grapheme clipping and keyed selection. [Shared table style replay](../../../tests/fixtures/data-table-styles.ndjson)
   - [x] Lay out fixed and content-measured table rows and page through wrapped content. [Shared row-height replay](../../../tests/fixtures/data-table-heights.ndjson)
+  - [x] Render configurable header height and cell padding with matched drawing and hit geometry. [Shared cell geometry replay](../../../tests/fixtures/data-table-cell-geometry.ndjson)
   - [x] Style alternating and pinned rows and report keyed header clicks. [Shared header and stripe replay](../../../tests/fixtures/data-table-header-and-stripes.ndjson)
   - [x] Measure table columns and sort rows stably while preserving selection by key. [Shared table sort replay](../../../tests/fixtures/data-table-sort.ndjson)
 - [x] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.

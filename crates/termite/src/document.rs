@@ -848,6 +848,8 @@ enum SceneLayout {
         rows: Vec<TableRow>,
         #[serde(default)]
         options: TableOptions,
+        header_height: Option<NonZeroU16>,
+        cell_padding: Option<u16>,
         #[serde(default)]
         row_labels: crate::TableRowLabels,
         show_cursor: Option<bool>,
@@ -1303,6 +1305,8 @@ impl SceneLayout {
                 columns,
                 rows,
                 options,
+                header_height,
+                cell_padding,
                 row_labels,
                 show_cursor,
                 styled_cells,
@@ -1343,18 +1347,18 @@ impl SceneLayout {
                         footer: column.footer,
                     })
                     .collect();
-                Node::widget(
-                    key,
-                    Widget::table(
-                        Table::new(columns, rows, options)
-                            .with_row_labels(row_labels)
-                            .with_cursor_visible(show_cursor.unwrap_or(true))
-                            .with_styled_cells(cells)
-                            .with_auto_columns(auto)
-                            .with_row_heights(heights)
-                            .with_row_styles(row_styles.build()?),
-                    ),
-                )
+                let mut table = Table::new(columns, rows, options)
+                    .with_header_height(header_height.unwrap_or(NonZeroU16::MIN))
+                    .with_row_labels(row_labels)
+                    .with_cursor_visible(show_cursor.unwrap_or(true))
+                    .with_styled_cells(cells)
+                    .with_auto_columns(auto)
+                    .with_row_heights(heights)
+                    .with_row_styles(row_styles.build()?);
+                if let Some(padding) = cell_padding {
+                    table = table.with_cell_padding(padding);
+                }
+                Node::widget(key, Widget::table(table))
             }
             Self::Tree { entries, rows } => {
                 Node::widget(key, Widget::tree(Tree::new(entries, rows)))

@@ -84,6 +84,7 @@ const CapabilityTimerMissedTicks = C.TERMITE_CAP_TIMER_MISSED_TICKS
 const CapabilityTimerDiagnostics = C.TERMITE_CAP_TIMER_DIAGNOSTICS
 const CapabilityWorkerStates = C.TERMITE_CAP_WORKER_STATES
 const CapabilityReactiveRefresh = C.TERMITE_CAP_REACTIVE_REFRESH
+const CapabilityTableCellGeometry = C.TERMITE_CAP_TABLE_CELL_GEOMETRY
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

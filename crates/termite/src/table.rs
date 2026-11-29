@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashSet};
+use std::num::NonZeroU16;
 use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
@@ -125,6 +126,7 @@ impl SortValue<'_> {
 struct CellStyle {
     row: TextStyle,
     selected: bool,
+    padding: [u16; 2],
 }
 
 impl CellStyle {
@@ -206,6 +208,8 @@ pub struct Table {
     row_styles: TableRowStyles,
     row_ends: Vec<usize>,
     options: TableOptions,
+    header_height: NonZeroU16,
+    cell_padding: [u16; 2],
     row_labels: TableRowLabels,
     label_width: u16,
     show_cursor: bool,
@@ -230,6 +234,8 @@ impl Table {
             row_styles: TableRowStyles::default(),
             row_ends,
             options,
+            header_height: NonZeroU16::MIN,
+            cell_padding: [0, 1],
             row_labels: TableRowLabels::default(),
             label_width: 0,
             show_cursor: true,
@@ -297,6 +303,18 @@ impl Table {
             }
             column.width = width.max(1);
         }
+    }
+
+    /// Reserve terminal lines for the visible header and wrap column labels within them.
+    pub fn with_header_height(mut self, lines: NonZeroU16) -> Self {
+        self.header_height = lines;
+        self
+    }
+
+    /// Set the number of cells on each side of data cells, headers, footers and row labels.
+    pub fn with_cell_padding(mut self, cells: u16) -> Self {
+        self.cell_padding = [cells; 2];
+        self
     }
 
     /// Configure the row-label band independently of the data columns.
@@ -562,34 +580,46 @@ impl Table {
 
     pub(crate) fn intrinsic_columns(&self) -> u16 {
         let labels = u16::try_from(self.label_band()).unwrap_or(u16::MAX);
-        self.columns.iter().map(size).fold(labels, |width, column| {
-            width.saturating_add(u16::try_from(column).unwrap_or(u16::MAX))
-        })
+        self.columns
+            .iter()
+            .map(|column| self.cell_width(column.width))
+            .fold(labels, |width, column| {
+                width.saturating_add(u16::try_from(column).unwrap_or(u16::MAX))
+            })
     }
 
     fn pinned_columns(&self) -> usize {
         self.options.pinned_columns.min(self.columns.len())
     }
 
+    fn cell_width(&self, content_width: u16) -> usize {
+        let [left, right] = self.cell_padding.map(usize::from);
+        usize::from(content_width) + left + right
+    }
+
     fn label_band(&self) -> usize {
         if self.label_width == 0 {
             0
         } else {
-            usize::from(self.label_width) + 1
+            self.cell_width(self.label_width)
         }
     }
 
     fn unpinned_width(&self, width: u16) -> usize {
         let fixed = self.columns[..self.pinned_columns()]
             .iter()
-            .map(size)
+            .map(|column| self.cell_width(column.width))
             .sum::<usize>();
         usize::from(width).saturating_sub(fixed + self.label_band())
     }
 
+    fn header_lines(&self) -> u16 {
+        self.header_height.get() * u16::from(self.options.header)
+    }
+
     fn body_lines(&self, height: u16) -> usize {
         usize::from(height)
-            .saturating_sub(usize::from(self.options.header) + usize::from(self.options.footer))
+            .saturating_sub(usize::from(self.header_lines()) + usize::from(self.options.footer))
     }
 
     fn scroll_limits(&self, bounds: Rect) -> (usize, usize) {
@@ -603,7 +633,7 @@ impl Table {
                 .iter()
                 .rev()
                 .take_while(|column| {
-                    width += size(column);
+                    width += self.cell_width(column.width);
                     width <= available
                 })
                 .count();
@@ -722,7 +752,7 @@ impl Table {
 
     pub(crate) fn click(&mut self, x: u16, y: u16, bounds: Rect) -> Option<WidgetOutcome> {
         let (left, top) = self.offsets_in(bounds);
-        let header_rows = u16::from(self.options.header);
+        let header_rows = self.header_lines();
         let row = y
             .checked_sub(header_rows)
             .map(usize::from)
@@ -744,10 +774,10 @@ impl Table {
         };
         let mut offset = 0usize;
         let column = self.column_indices(left).find(|&column| {
-            offset += size(&self.columns[column]);
+            offset += self.cell_width(self.columns[column].width);
             x < offset
         })?;
-        if self.options.header && y == 0 {
+        if y < header_rows {
             let header = &self.columns[column];
             return Some(WidgetOutcome::TableHeaderSelected {
                 column: header.key,
@@ -823,10 +853,10 @@ impl Table {
             self.left = self.left.min(index);
             let mut width: usize = self.columns[pins + self.left..=pins + index]
                 .iter()
-                .map(size)
+                .map(|column| self.cell_width(column.width))
                 .sum();
             while width > extent && self.left < index {
-                width -= size(&self.columns[pins + self.left]);
+                width -= self.cell_width(self.columns[pins + self.left].width);
                 self.left += 1;
             }
         }
@@ -846,7 +876,7 @@ impl Table {
                 Some(index) if index % 2 == 0 => self.row_styles.even,
                 Some(_) => self.row_styles.odd,
             };
-            let wrap = row.is_some_and(|row| {
+            let wrap = row.map_or(!footer && self.header_height.get() > 1, |row| {
                 matches!(
                     self.row_heights.get(&row.key),
                     Some(TableRowHeight::Auto | TableRowHeight::Fixed(2..))
@@ -875,6 +905,7 @@ impl Table {
                             ..row_style
                         },
                         selected,
+                        padding: self.cell_padding,
                     },
                 );
             }
@@ -887,6 +918,7 @@ impl Table {
                 let style = CellStyle {
                     row: row_style,
                     selected,
+                    padding: self.cell_padding,
                 };
                 if let Some(text) =
                     row.and_then(|row| self.styled_cells.get(&(row.key, column.key)))
@@ -900,7 +932,7 @@ impl Table {
                     };
                     append_plain_cell(&mut lines, text, column.width, first, wrap, style);
                 }
-                width += size(column);
+                width += self.cell_width(column.width);
             }
             for line in lines {
                 if !spans.is_empty() {
@@ -909,8 +941,9 @@ impl Table {
                 spans.extend(line);
             }
         };
-        if self.options.header {
-            paint(None, false, 0..1);
+        let header_rows = self.header_lines().min(bounds.height);
+        if header_rows > 0 {
+            paint(None, false, 0..usize::from(header_rows));
         }
         let body = self.body_lines(bounds.height);
         let pinned = self.pinned_lines().min(body);
@@ -921,7 +954,7 @@ impl Table {
         for (index, window) in rows {
             paint(Some(index), false, window);
         }
-        if self.options.footer {
+        if self.options.footer && header_rows < bounds.height {
             paint(None, true, 0..1);
         }
         RichText {
@@ -955,7 +988,10 @@ fn append_plain_cell(
     if wrap {
         append_styled_cell(lines, &RichText::plain(text), width, first, true, style);
     } else {
-        lines[0].push(TextSpan::plain(pad(text, width)).styled(style.apply(TextStyle::default())));
+        lines[0].push(
+            TextSpan::plain(pad(text, width, style.padding))
+                .styled(style.apply(TextStyle::default())),
+        );
     }
 }
 
@@ -977,25 +1013,29 @@ fn append_styled_cell(
         .into_iter()
         .skip_while(|glyph| glyph.row < first)
         .peekable();
+    let [left, right] = style.padding.map(usize::from);
+    let padding_style = style.apply(TextStyle::default());
     for (offset, line) in lines.iter_mut().enumerate() {
+        if left > 0 {
+            line.push(TextSpan::plain(" ".repeat(left)).styled(padding_style));
+        }
         let mut used = 0;
         while let Some(glyph) = glyphs.next_if(|glyph| glyph.row == first + offset as u16) {
             line.push(TextSpan::plain(glyph.text).styled(style.apply(glyph.style)));
             used = glyph.column + glyph.width;
         }
-        let padding = usize::from(width.saturating_sub(used)) + 1;
-        line.push(TextSpan::plain(" ".repeat(padding)).styled(style.apply(TextStyle::default())));
+        let padding = usize::from(width.saturating_sub(used)) + right;
+        if padding > 0 {
+            line.push(TextSpan::plain(" ".repeat(padding)).styled(padding_style));
+        }
     }
 }
 
-fn size(column: &TableColumn) -> usize {
-    usize::from(column.width) + 1
-}
-
-fn pad(text: &str, width: u16) -> String {
+fn pad(text: &str, width: u16, padding: [u16; 2]) -> String {
     let available = usize::from(width);
     let mut used = 0;
-    let mut value = String::new();
+    let [left, right] = padding.map(usize::from);
+    let mut value = " ".repeat(left);
     for glyph in text
         .graphemes(true)
         .take_while(|glyph| !glyph.contains(['\r', '\n']))
@@ -1007,6 +1047,6 @@ fn pad(text: &str, width: u16) -> String {
         used += width;
         value.push_str(glyph);
     }
-    value.push_str(&" ".repeat(available - used + 1));
+    value.push_str(&" ".repeat(available - used + right));
     value
 }
