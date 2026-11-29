@@ -178,6 +178,20 @@ viewport changes during an explicit animated tail reveal, and queued
 wrapped and plain writes applied to a two-row viewport.
 [Log viewport replay](../../../tests/fixtures/log-animated-scroll.ndjson#L43)
 
+### Horizontal log wheel routing
+
+A mounted five-cell Textual Log and RichLog inside a horizontal
+scroller handed Shift-wheel to the parent when the text fit. An
+eight-cell line moved each log to column 3, and the next Shift-wheel
+reached the parent. The pinned animated horizontal-wheel handler also
+stopped at column 3. At that edge it kept the event inside both logs.
+Termite applies its documented unused-axis handoff to normalized
+horizontal wheel input, including one axis of a diagonal event. The
+replay verifies the wide-glyph extent, the rendered suffix, the parent
+offset, preservation of the log's tail hold, and explicit horizontal
+cropping.
+[Pinned handlers](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L4777) · [Log wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L128)
+
 ### Field completion providers
 
 A mounted Textual input requested completions for `a` and then `ab`

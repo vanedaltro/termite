@@ -213,6 +213,8 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - WHEN pointer wheel input reaches the widget and an axis cannot move its viewport
 - THEN that axis SHALL reach the nearest enclosing scroll region that can move
 - AND the widget SHALL emit a scroll outcome only if at least one of its offsets changes
+- AND a log SHALL use its allocated width and retained cell width for horizontal wheel limits
+- AND horizontal wheel motion SHALL preserve the log's vertical tail state
 
 #### Scenario: Keep tree paint and pointer hits aligned after resize
 - GIVEN a tree has more configured rows than its allocated viewport

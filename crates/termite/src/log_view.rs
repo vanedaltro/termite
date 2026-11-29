@@ -447,6 +447,34 @@ impl LogView {
         self.tail_motion = None;
     }
 
+    pub(crate) fn scroll_wheel(
+        &mut self,
+        x: i8,
+        y: i8,
+        viewport_columns: u16,
+        viewport_rows: u16,
+    ) -> crate::widget::ScrollMovement {
+        let (before_x, before_y) = self.offset(viewport_rows);
+        let mut after_x = before_x.saturating_add_signed(i16::from(x));
+        if x > 0 {
+            let right_edge = self.intrinsic_columns().saturating_sub(viewport_columns);
+            // An explicit crop may already be past the right wheel limit.
+            after_x = after_x.min(right_edge.max(before_x));
+        }
+        let after_y = before_y
+            .saturating_add_signed(isize::from(y))
+            .min(self.rows.saturating_sub(usize::from(viewport_rows)));
+        if after_y != before_y {
+            self.scroll_to(after_x, after_y, viewport_rows);
+        } else {
+            self.scroll_x = after_x;
+        }
+        crate::widget::ScrollMovement {
+            before: (usize::from(before_x), before_y),
+            after: (usize::from(after_x), after_y),
+        }
+    }
+
     pub fn offset(&self, viewport_rows: u16) -> (u16, usize) {
         let tail = self.rows.saturating_sub(usize::from(viewport_rows));
         let row = if self.pinned_to_tail && !self.hold_tail {

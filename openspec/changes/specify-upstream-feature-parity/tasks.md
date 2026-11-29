@@ -58,6 +58,7 @@
   - [x] Support forced programmatic offsets and reveal across locked overflow axes, and route diagonal wheel axes independently through nested viewports. [Shared scroll policy replay](../../../tests/fixtures/scroll-policy.ndjson)
   - [x] Route unused wheel axes from fields and wrapped or unwrapped editors to their enclosing scroll regions. [Editor wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L34)
   - [x] Forward unused wheel axes from lists, trees, Markdown views, logs, and tables. Verify diagonal table input and preserve the selected Markdown link when its viewport stays put. [Collection and viewer wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L58)
+  - [x] Bound a log's horizontal wheel to the retained cell width. Verify parent handoff, independent diagonal axes, explicit horizontal crop, and persistence of the vertical tail state. [Log wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L128)
   - [x] Use the allocated viewport for tree cursor reveal, wheel offsets, keyed retention, and pointer hits across resize. [Collection viewport evidence](catalog-evidence.md#collection-viewport-height)
   - [x] Use the allocated viewport for log paint, scroll state, deferred writes, tail following and animation samples. [Collection viewport evidence](catalog-evidence.md#collection-viewport-height)
   - [x] Measure collection controls, tab headers and document content for horizontal overflow, and reflow after tree or log updates. [Shared widget overflow replay](../../../tests/fixtures/stylesheet-widget-overflow.ndjson)

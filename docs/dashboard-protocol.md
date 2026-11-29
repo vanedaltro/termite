@@ -491,7 +491,10 @@ A `log` takes an optional entry retention `limit`, optional `follow_tail`, and o
 resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. When layout allocates fewer
 rows than configured, the log uses the allocated rows for painting,
-scroll limits, and tail reveal. A `value` node takes structured
+scroll limits, and tail reveal. The horizontal wheel scrolls within the
+retained content width without changing vertical tail behavior. At a
+wheel limit the unused axis reaches the enclosing scroll region. Use
+`scroll_log` to set an explicit horizontal crop. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
 
 ABI 1.45 advertises `TERMITE_CAP_LOG_ANIMATED_SCROLL`. Set

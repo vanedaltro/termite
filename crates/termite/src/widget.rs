@@ -378,18 +378,7 @@ impl Widget {
             Self::Table(table) => table.wheel(x, y, bounds),
             Self::Markdown(view) => view.wheel(y, markdown?),
             Self::Log { view, rows } => {
-                let rows = (*rows).min(bounds.height);
-                let (before_x, before_y) = view.offset(rows);
-                view.scroll_to(
-                    before_x.saturating_add_signed(i16::from(x)),
-                    before_y.saturating_add_signed(isize::from(y)),
-                    rows,
-                );
-                let (after_x, after_y) = view.offset(rows);
-                ScrollMovement {
-                    before: (usize::from(before_x), before_y),
-                    after: (usize::from(after_x), after_y),
-                }
+                view.scroll_wheel(x, y, bounds.width, (*rows).min(bounds.height))
             }
             _ => return None,
         })
