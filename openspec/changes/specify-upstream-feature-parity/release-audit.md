@@ -269,6 +269,22 @@ seeds produced identical output.
 | Query replacement | Replacing the active JSON query recolored the mounted editor and reset its selection to the first position. | Recolor the mounted editor while retaining Termite's selection, caret, scroll and history. |
 | Multiline Python capture | Both rendered lines kept the string color and italic style. The second captured line ended at UTF-8 byte offset 11, including the multibyte character and closing quotes. | Map byte ranges to whole graphemes on both rows and verify wide-cell continuations and pointer positions. |
 
+### Pinned TextArea tab behavior
+
+The pinned Textual app was tested headlessly with a TextArea and a
+focusable button. The source document stayed intact throughout the
+paint and caret probes. The Termite reference replay still painted
+`a�X` and `界�Y` for the two lines `a\tX` and `界\tY`, while
+retaining the original tabs in editor state.
+[Pinned tab expansion](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/expand_tabs.py) · [Pinned Tab key dispatch](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1821)
+
+| Probe | Observed Textual behavior | Termite acceptance case |
+| --- | --- | --- |
+| Four- and eight-cell stops | In the lines `a\tX` and `界\tY`, the glyphs after the tabs started at display columns 4 and 8 respectively for the two configurations. | Check stop width after narrow and wide graphemes and preserve UTF-8 offsets. |
+| Tabs in pointer geometry | In `界\tA\tBC` with four-cell stops, clicks at content columns 1, 2, 3, 4, 5, 7, and 8 produced source columns 0, 1, 1, 2, 3, 3, and 4. Shift+Left from the final hit selected one literal tab. | All visible padding cells address the original tab. Selection and copying use the original source range. |
+| Wrapping | With six text columns, `界\tA\tBC` wrapped after the first tab. The next row retained the three-space width of its tab, which had been calculated from the hard line. | Use the same tab widths for wrap and paint. Check the clipped-padding boundary separately when a single tab exceeds a row. |
+| Tab key modes | At the end of `界`, spaces mode inserted two spaces for a four-cell stop. Literal mode then inserted one tab. Switching to focus mode moved focus to the next button. | Verify insertion, one-step undo, and focus routing through the document and installed bindings. |
+
 ## Isolated consumer installation
 
 At `0fd68d0`, six installed consumers each matched 4,527 replies across

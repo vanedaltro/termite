@@ -45,6 +45,21 @@ The editor SHALL support selection, editing, clipboard integration where availab
 - AND document and browser clients select registered names and native grammar registration uses a host API
 - AND an installation without the optional feature reports it unavailable
 
+#### Scenario: Render a tab at the same document boundary through resize
+- GIVEN a document contains a literal tab after a wide grapheme
+- WHEN the editor paints, wraps, scrolls or resizes
+- THEN its padding is based on the configured stop and the hard line's display columns
+- AND a tab wider than a wrapped row is clipped to the available cells without breaking source navigation
+- AND pointer hits and caret movement address the original tab and neighboring graphemes
+- AND selecting or copying the tab covers its visible padding and returns the original tab byte
+
+#### Scenario: Select how Tab behaves in a mounted document editor
+- GIVEN the application configures a tab width and a Tab key mode
+- WHEN the user presses Tab
+- THEN the editor inserts one literal tab, inserts enough spaces to reach the next stop, or moves focus according to the mode
+- AND insertion is a single undoable edit and focus mode preserves the document
+- AND an invalid width leaves the previous configuration intact
+
 ## ADDED Requirements
 
 ### Requirement: Field validation diagnostics

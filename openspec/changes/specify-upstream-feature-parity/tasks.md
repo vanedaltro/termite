@@ -182,3 +182,10 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [ ] Expose discovery, trusted host grammar registration and profile selection through Rust, C, C++, Python, Go and Lua. Verify grammar lifetime, failed updates, and clean feature discovery.
 - [ ] Replay packaged languages and a separately built caller-provided grammar. Verify syntax after Unicode edits and undo, during resize, and through browser and PTY frames.
 - [ ] Verify feature-enabled and feature-free installs on the declared hosts, ABI 1.0 compatibility, and the alloc-only and Ratatui-free graphs. Record the evidence in the support matrix.
+
+### Proposed document tab behavior
+
+- [x] Verify literal tab painting, pointer mapping and Tab key modes in pinned Textual. [Upstream tab evidence](release-audit.md#pinned-textarea-tab-behavior)
+- [ ] Review the [tab stop, wrap and input design](design.md#proposed-textarea-tab-stops-and-tab-key-modes).
+- [ ] Reuse common tab geometry for paint, scrolling, wrap, navigation and hits. Expose the width and input modes through Rust and the versioned document API.
+- [ ] Verify wide graphemes, tabs wider than the viewport, tab selection and clipboard, focus routing, undo and retained state across all six installed APIs.

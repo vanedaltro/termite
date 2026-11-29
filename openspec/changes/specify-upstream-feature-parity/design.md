@@ -139,6 +139,38 @@ cases. Verify equivalent syntax paint and preserve Termite's editing
 state on profile changes. Record remaining query behavior per language.
 [Tree-sitter highlighting](https://tree-sitter.github.io/tree-sitter/3-syntax-highlighting.html)
 
+## Proposed TextArea tab stops and Tab key modes
+
+Expand document tabs to configurable stops measured in terminal cells
+from the beginning of each hard line. Use four columns by default and
+take wide graphemes into account. Document values, UTF-8 offsets, undo,
+clipboard and syntax captures keep the original tab bytes. Keep the
+existing field, input template and masked display behavior. The
+[pinned Textual tab probe](release-audit.md#pinned-textarea-tab-behavior)
+records the observed source, paint and routing cases.
+
+Use the same display widths for measuring, wrapping, painting, caret
+reveal and pointer mapping. Compute each tab's width before wrapping so
+resize and soft breaks preserve its logical stop. Treat the tab as one
+source grapheme. Whole or clipped padding cells hit the tab's start,
+the next source glyph has its own offset, and a selection paints all
+visible cells of the tab. A tab wider than a visual row paints the
+available padding on one row and lets subsequent text start on the next
+row. Keep gutter cells outside the tab calculation. Limit padding work
+to visible cells so a document with many tabs stays practical at large
+configured widths.
+
+Add optional document settings for tab width and for what Tab does.
+Support inserting a literal tab, inserting spaces to the next stop, and
+moving focus. The default Tab action still inserts the existing
+`indent` string. A configured literal or spaces-to-stop action acts as
+one undoable edit. Focus mode routes Tab and Shift+Tab through the
+ordinary focus system. Validate the tab width before mounting or
+reconfiguring an editor. A width change reflows paint and remaps the
+caret without changing document offsets or undo history. Expose the same
+settings through Rust and the versioned document API for C, C++, Python,
+Go and Lua.
+
 ## Proposed animated tab track and active-tab reveal
 
 Add an optional indicator row beneath the existing tab labels. An active
