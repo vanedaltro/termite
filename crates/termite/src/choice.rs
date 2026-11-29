@@ -348,11 +348,19 @@ impl Choice {
         })
     }
 
+    fn row_label<'a>(&self, item: &'a ChoiceItem) -> &'a str {
+        if self.kind == ChoiceKind::MultiSelect {
+            item.label.lines().next().unwrap_or("")
+        } else {
+            &item.label
+        }
+    }
+
     pub(crate) fn intrinsic_columns(&self) -> u16 {
         let widest = self
             .items
             .iter()
-            .map(|item| crate::render::text_columns(&format!("    {}", item.label)))
+            .map(|item| crate::render::text_columns(&format!("    {}", self.row_label(item))))
             .max()
             .unwrap_or(0);
         if self.kind == ChoiceKind::Select {
@@ -403,7 +411,9 @@ impl Choice {
                     bold: cursor.then_some(true),
                     ..TextStyle::default()
                 };
-                spans.push(TextSpan::plain(format!("{prefix} {}", item.label)).styled(style));
+                spans.push(
+                    TextSpan::plain(format!("{prefix} {}", self.row_label(item))).styled(style),
+                );
             }
         }
         RichText {

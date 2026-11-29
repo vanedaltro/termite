@@ -452,6 +452,7 @@ outcome includes the selected keys in view order.
   `rows`. Arrow keys skip disabled items and reveal the cursor. The
   wheel pans without moving the cursor or changing selection. A click
   uses the displayed row and blank rows do not activate hidden items.
+  A multi-select prompt uses its first line for measurement and paint.
   Replacing a mounted choice retains enabled cursor and selection keys.
 
 | Motion operation | Request fields besides `op` | Reply |

@@ -21,7 +21,7 @@ equivalent, a narrower existing behavior, or a proposed capability.
 | Checkbox and Switch | [Installed gallery steps 145–154](../../../tests/fixtures/gallery-content.ndjson#L145) check independent toggle actions and selected state | Verify hosted release installs |
 | RadioButton and RadioSet | Gallery 155–159 checks exclusive selection of an enabled member | Review the [standalone and grouped interaction findings](#radio-buttons-and-radio-sets) and verify the proposed counterparts |
 | Select | [Installed gallery steps 160–171](../../../tests/fixtures/gallery-content.ndjson#L160) check open, disabled option traversal, selection and close. The [dismissal replay](../../../tests/fixtures/select-dismissal.ndjson) checks Escape, Tab, programmatic and pointer focus transfer, committed-value retention and reflow. The [choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson) covers constrained inline options and pointer selection | Review the [floating overlay design](design.md#proposed-floating-select-menu) and verify hosted release installs |
-| OptionList and SelectionList | The installed gallery checks [multi-selection](../../../tests/fixtures/gallery-content.ndjson#L15) and [option activation](../../../tests/fixtures/gallery-content.ndjson#L180). The [choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson) verifies keyboard reveal, two-row scrolling, click mapping and inert padding | Verify hosted release installs |
+| OptionList and SelectionList | The installed gallery checks [multi-selection](../../../tests/fixtures/gallery-content.ndjson#L15) and [option activation](../../../tests/fixtures/gallery-content.ndjson#L180). The [choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson) verifies keyboard reveal, two-row scrolling, click mapping, inert padding and first-line prompts | Implement attributed prompts and verify hosted release installs |
 | ListItem, ListView and Ratatui List | Gallery 185–191 checks a list pane and activation by item key. [List viewport replay](../../../tests/fixtures/list-viewport.ndjson) checks disabled items, keyboard reveal, resize, wheel panning, click mapping, reordered keys, and removal of a selected item | Verify the release install fixtures on the declared hosts |
 | Tree and DirectoryTree | The installed gallery checks [directory requests, child expansion and failed provider results](../../../tests/fixtures/gallery-content.ndjson#L38) and [plain-tree expansion, collapse and child visibility](../../../tests/fixtures/gallery-content.ndjson#L196) | Verify hosted release installs |
 | DataTable and Ratatui Table | Gallery 52–58 checks row selection and retained keys. [Data table replay](../../../tests/fixtures/data-table.ndjson) checks selection, activation, pinned bands and scrolling. [Table labels](../../../tests/fixtures/data-table-labels.ndjson) check labels and hidden cursor scrolling. [Styled cells](../../../tests/fixtures/data-table-styles.ndjson) check span colors, clipping and reordering. [Row heights](../../../tests/fixtures/data-table-heights.ndjson) check fixed and measured rows. [Header and stripes](../../../tests/fixtures/data-table-header-and-stripes.ndjson) check keyed header clicks and striped multiline rows. [Sort and widths](../../../tests/fixtures/data-table-sort.ndjson) checks stable numeric and text ordering, keyed selection, wide content, and shrinking columns. [Table text attributes](../../../tests/fixtures/data-table-text-attributes.ndjson) checks wide and combining glyphs, automatic measurement, wrapping, cursor precedence, key-preserving sort, and clipped columns. | [Cursor navigation](../../../tests/fixtures/data-table-cursor-navigation.ndjson) checks axis-specific movement, scrolling, and activation. [Cell geometry](../../../tests/fixtures/data-table-cell-geometry.ndjson) verifies multiline headers, symmetric padding, and matching pointer targets. [Table hover](../../../tests/fixtures/data-table-hover.ndjson) verifies cell, row and column highlights and keyboard suppression. [Cursor styling](../../../tests/fixtures/data-table-cursor-style.ndjson) verifies custom color priorities. [Programmatic movement](../../../tests/fixtures/data-table-cursor-movement.ndjson) verifies keyed cursor changes, immediate reveal, and event rules. [Click activation](../../../tests/fixtures/data-table-click-activation.ndjson) checks supported cursor modes, pinned bands, hidden cursors and default behavior. [Animated reveal](../../../tests/fixtures/data-table-animated-reveal.ndjson) verifies sampled scroll offsets, resize, replacement, interruption, and reduced motion. Audit remaining custom rendering equivalents |
@@ -142,6 +142,22 @@ adds attributed control labels with shared measurement and keeps
 inline and enclosing actions observable.
 [Termite scene structure](../../../crates/termite/src/document.rs) ·
 [Styled content replay](../../../tests/fixtures/inline-text-attributes.ndjson)
+
+The mounted Select kept the same italic wide glyph in its closed value
+and open option row. Moving to an underlined option and committing it
+replaced the preview's attributes and closed the menu. Clearing the value
+and replacing the prompt showed the new underlined prompt in the closed
+preview. The pinned popup displayed the blank option's prompt markup
+literally. Current Termite uses a fixed `Choose` prompt and displays
+bracketed option labels literally in both presentations.
+[Pinned Select value handling](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L600) · [Termite choice painter](../../../crates/termite/src/choice.rs)
+
+The mounted SelectionList displayed the first line of a multiline
+prompt. Clicking the continuation of its italic wide glyph toggled that
+item and preserved the italic run. The Termite replay now verifies that
+first-line measurement, paint, and row targeting agree across two
+items, including a click on the wide glyph's continuation cell.
+[Pinned Selection prompt](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_selection_list.py#L57) · [Termite replay](../../../tests/fixtures/choice-viewport.ndjson#L80)
 
 ### Chart axes, legends and datasets
 

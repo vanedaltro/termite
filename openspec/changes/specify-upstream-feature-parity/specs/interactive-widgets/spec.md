@@ -51,6 +51,12 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - AND hit testing and pointer hints follow the resolved visible row
 - AND disabled or unpainted items cannot activate by pointer
 
+#### Scenario: Keep multi-select prompt paint aligned with row activation
+- GIVEN a multi-select item has a multiline prompt and another item follows it
+- WHEN the control is measured and painted and a user clicks the next row
+- THEN only the first line of each prompt contributes to width and paint
+- AND the click toggles the item painted on that row
+
 #### Scenario: Show a floating select within the active viewport
 - GIVEN a mounted select requests the floating presentation
 - WHEN the user opens it near an edge or resizes the viewport while it is open
@@ -176,7 +182,8 @@ stroke, and a formatted three-row display that retains its source value.
 ### Requirement: Styled control and collection labels
 
 Termite SHALL support opt-in attributed labels in buttons, choice rows,
-tree entries and tab captions while preserving plain-string labels.
+selected value previews, tree entries and tab captions while preserving
+plain-string labels.
 
 #### Scenario: A styled label preserves keyed state and visible hit geometry
 
@@ -185,6 +192,19 @@ tree entries and tab captions while preserving plain-string labels.
 - THEN layout and painting SHALL use the same rendered label width and grapheme boundaries
 - AND selection, focus and the control's action SHALL stay associated with the existing key
 - AND only complete visible glyphs SHALL contribute label hit cells
+
+#### Scenario: Keep choice prompt attributes across presentation changes
+
+- GIVEN a select has options with different inline attributes and a multi-select item has a multiline attributed prompt
+- WHEN a user opens the select, commits another option and toggles the multi-select item
+- THEN the selected-value preview SHALL show the newly committed option with its inline attributes
+- AND the multi-select SHALL preserve the inline attributes of its first line across the toggle
+
+#### Scenario: Update the prompt for an empty Select
+
+- GIVEN a Select has a configurable attributed prompt
+- WHEN its value is cleared and the prompt changes
+- THEN its closed preview SHALL show the updated prompt with its inline attributes
 
 #### Scenario: Inline and enclosing click actions remain observable
 

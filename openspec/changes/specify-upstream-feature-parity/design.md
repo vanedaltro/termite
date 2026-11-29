@@ -201,6 +201,13 @@ style, wide glyph hits, runtime replacement and inline click behavior.
   and measurement in the selected value preview, open option row, or
   active tab as applicable. Preserve tab padding, tree branch marks,
   selection indicators and disabled visuals.
+- Accept an optional plain or attributed prompt for the Select preview
+  when there is no committed value. The existing default reads `Choose`.
+  Updating the prompt under the same key refreshes the closed preview.
+  Agree on the rendering and selection behavior of any blank row with
+  the floating Select design before implementing it. In a multi-select,
+  use the first line of the attributed prompt for width, paint and hit
+  cells, preserving its per-run attributes on selection changes.
 - Update label content under its existing component or item key. A
   content or width change can reflow and adjust the visible scroll
   range, while activation IDs, selection, focus and keyed state stay
@@ -220,7 +227,10 @@ style, wide glyph hits, runtime replacement and inline click behavior.
   state and span precedence, keys retained across replacement, resize,
   active and inactive tabs, wide and combining glyphs, and a click
   producing both its inline and enclosing outcomes. Verify all six
-  installs plus mounted Chromium and terminal input paths.
+  installs plus mounted Chromium and terminal input paths. Also verify
+  that a new Select commit replaces the preview's attributes, clearing
+  selects the configured prompt, and multi-select toggles retain the
+  first line's inline attributes.
 
 ## Proposed standalone radio buttons and radio sets
 
