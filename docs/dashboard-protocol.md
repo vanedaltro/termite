@@ -910,6 +910,7 @@ ABI 1.66 lets a `header` take `options` with `tall` and
 and centers the title vertically by default. A completed primary click
 on an expandable header toggles its height and leaves keyboard focus in
 place. The mounted state survives a keyed update with the same options.
+A click routed from a popover to its header owner leaves header height unchanged.
 `header_tall` reads the state, and `set_header_tall` sets it and reports
 `changed`. Rust exposes `HeaderOptions`, `Node::header`, and the two
 session methods.

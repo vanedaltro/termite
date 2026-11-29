@@ -127,6 +127,7 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - THEN the header switches between one and three rows and reflows the content below it
 - AND focus stays in place and equivalent keyed submissions preserve the current height
 - AND releasing outside the header or dragging does not toggle it
+- AND pointer events routed from an owned popover leave the header height unchanged
 
 #### Scenario: A header action shares the command palette binding
 - GIVEN an actionable label in a header uses the same action as the command palette keyboard binding and visible footer hint

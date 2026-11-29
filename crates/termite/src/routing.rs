@@ -463,21 +463,19 @@ impl Session {
             .filter(|_| {
                 self.routing.capture_owner().is_none()
                     && self.routing.scroll_pointer.capture().is_none()
+                    && self.overlays.pointer_target(column, row).is_none()
             })
             .and_then(|key| self.component(key))
             .map(|component| (component.id, component.kind));
         let hit = match component {
-            Some((owner, crate::ComponentKind::Button))
-                if self.overlays.pointer_target(column, row).is_none() =>
-            {
-                self.buttons
-                    .get(&owner.key)
-                    .copied()
-                    .map(|action| PointerPress {
-                        owner,
-                        action: Some(action),
-                    })
-            }
+            Some((owner, crate::ComponentKind::Button)) => self
+                .buttons
+                .get(&owner.key)
+                .copied()
+                .map(|action| PointerPress {
+                    owner,
+                    action: Some(action),
+                }),
             Some((owner, crate::ComponentKind::Header)) => {
                 let action = match self.refresh_frame()?.text_target(column, row) {
                     Some((key, crate::TextTarget::Action(action))) if key == owner.key => {
