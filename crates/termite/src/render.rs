@@ -3531,6 +3531,13 @@ impl<'view> Painter<'_, 'view> {
             Kind::Widget(crate::Widget::Table(table)) => {
                 self.paint_table(node.key, bounds, clip, table);
             }
+            Kind::Widget(crate::Widget::Calendar(calendar)) => {
+                let text =
+                    calendar.display_attributed(self.details.selectors.focus == Some(node.key));
+                let offset =
+                    self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+                self.record_widget_viewport(node.key, bounds, bounds.height, offset);
+            }
             Kind::Widget(crate::Widget::Log { view, rows }) => {
                 let text = view.display_attributed(*rows);
                 let viewport_rows = if self.content_alignment() == [AxisAlignment::Start; 2] {

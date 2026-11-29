@@ -15,6 +15,24 @@ fn line(session: &mut Session, row: u16) -> String {
 }
 
 #[test]
+fn an_invalid_calendar_event_leaves_the_mounted_calendar_intact() {
+    let mut session = Session::headless(Size::new(24, 8), Theme::default()).unwrap();
+    termite::document::execute(&mut session, r#"{"op":"submit","root":{"kind":"calendar","key":1,"date":{"year":2024,"month":2,"day":29},"events":[{"date":{"year":2024,"month":2,"day":2},"attributes":{"strike":true}}]}}"#).unwrap();
+    let before = session.draw().unwrap();
+    assert!(before.text_attributes(16, 2).unwrap().strike);
+    assert!(matches!(
+        termite::document::execute(
+            &mut session,
+            r#"{"op":"submit","root":{"kind":"calendar","key":1,"date":{"year":2024,"month":3,"day":1},"events":[{"date":{"year":2024,"month":2,"day":30},"attributes":{"italic":true}}]}}"#
+        ),
+        Err(termite::document::DocumentError::Runtime(
+            termite::Error::InvalidView(termite::ViewError::InvalidWidget(1))
+        ))
+    ));
+    assert_eq!(session.draw().unwrap(), before);
+}
+
+#[test]
 fn calendar_navigation_places_leap_day_and_keeps_it_highlighted_after_resize() {
     let start = CalendarDate {
         year: 2024,

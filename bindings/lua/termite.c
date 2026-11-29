@@ -287,5 +287,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_ATTRIBUTED_TEXT");
     lua_pushinteger(lua, TERMITE_CAP_TAB_STRIP);
     lua_setfield(lua, -2, "CAP_TAB_STRIP");
+    lua_pushinteger(lua, TERMITE_CAP_CALENDAR_EVENTS);
+    lua_setfield(lua, -2, "CAP_CALENDAR_EVENTS");
     return 1;
 }

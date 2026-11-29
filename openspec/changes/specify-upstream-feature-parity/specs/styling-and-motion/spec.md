@@ -103,6 +103,13 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - AND the unlinked and clipped cells remain outside its pointer region
 - AND opt-in OSC 8 output preserves each linked glyph's resolved attributes
 
+#### Scenario: Calendar event styles follow dates through an update
+- GIVEN a mounted calendar has featured dates and events with per-date styles
+- WHEN the application replaces its events or navigates to another month
+- THEN the styles change on their dates while the mounted selection is retained on replacement
+- AND the focused selection keeps its background and the event's remaining style
+- AND an invalid date leaves the current calendar and styles intact
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

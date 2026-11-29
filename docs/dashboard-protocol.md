@@ -753,6 +753,12 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   and `day`. Arrow keys move by day or week, Page Up and Page Down change
   month, and Enter activates the selected date. Date changes queue
   `date_selected`, and `widget_state` reports the selected date.
+  ABI 1.59 advertises `TERMITE_CAP_CALENDAR_EVENTS`. Each `events` entry
+  takes a `date`, optional `style`, and optional text `attributes`. The
+  last entry for a date takes precedence. A focused selection keeps its
+  selection background and uses the event's other style values. Resubmitting
+  a calendar at the same key replaces its events while retaining the current
+  date. In Rust, use `Calendar::with_event_styles` and `CalendarEventStyle`.
 - `drawing` takes `columns`, `rows`, and ordered `commands`, each with a
   `geometry` object, optional single-width `marker`, and optional `style`
   overrides. Geometry has a `shape` of `point`, `points`, `line`, `rectangle`,

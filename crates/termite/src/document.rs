@@ -732,6 +732,28 @@ struct SceneTableSpan {
     attributes: SceneTextAttributes,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneCalendarEvent {
+    date: CalendarDate,
+    #[serde(default)]
+    style: SceneTextStyle,
+    #[serde(default)]
+    attributes: SceneTextAttributes,
+}
+
+impl SceneCalendarEvent {
+    fn build(self) -> Result<(CalendarDate, crate::CalendarEventStyle), DocumentError> {
+        Ok((
+            self.date,
+            crate::CalendarEventStyle {
+                style: self.style.build()?,
+                attributes: self.attributes.build()?,
+            },
+        ))
+    }
+}
+
 impl SceneTableSpan {
     fn build(self) -> Result<AttributedTextSpan, DocumentError> {
         Ok(AttributedTextSpan {
@@ -947,6 +969,8 @@ enum SceneLayout {
         date: CalendarDate,
         #[serde(default)]
         featured: Vec<CalendarDate>,
+        #[serde(default)]
+        events: Vec<SceneCalendarEvent>,
     },
     Drawing {
         columns: u16,
@@ -1399,8 +1423,17 @@ impl SceneLayout {
                 bounds,
             } => Node::rich_text(key, sparkline(&samples, columns, bounds)),
             Self::Chart { chart } => Node::widget(key, Widget::chart(chart)),
-            Self::Calendar { date, featured } => {
+            Self::Calendar {
+                date,
+                featured,
+                events,
+            } => {
+                let events = events
+                    .into_iter()
+                    .map(SceneCalendarEvent::build)
+                    .collect::<Result<Vec<_>, _>>()?;
                 let calendar = Calendar::new(date, featured)
+                    .and_then(|calendar| calendar.with_event_styles(events))
                     .ok_or(Error::InvalidView(ViewError::InvalidWidget(key)))?;
                 Node::widget(key, Widget::Calendar(calendar))
             }

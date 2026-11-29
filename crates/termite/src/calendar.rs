@@ -1,10 +1,13 @@
 //! Gregorian month views with stable calendar navigation.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle};
+use crate::{
+    AttributedRichText, AttributedTextSpan, Color, KeySymbol, RichText, TextAlign,
+    TextAttributeOverrides, TextOverflow, TextSpan, TextStyle,
+};
 
 pub const CALENDAR_ROWS: u16 = 8;
 pub(crate) const CALENDAR_COLUMNS: u16 = 7 * 3;
@@ -27,6 +30,14 @@ impl CalendarDate {
 pub struct Calendar {
     date: CalendarDate,
     featured: BTreeSet<CalendarDate>,
+    events: BTreeMap<CalendarDate, CalendarEventStyle>,
+}
+
+/// Presentation overrides for a date in a calendar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CalendarEventStyle {
+    pub style: TextStyle,
+    pub attributes: TextAttributeOverrides,
 }
 
 impl Calendar {
@@ -35,12 +46,24 @@ impl Calendar {
         featured: impl IntoIterator<Item = CalendarDate>,
     ) -> Option<Self> {
         let featured: BTreeSet<_> = featured.into_iter().collect();
-        (date.valid() && featured.iter().all(|date| date.valid()))
-            .then_some(Self { date, featured })
+        (date.valid() && featured.iter().all(|date| date.valid())).then_some(Self {
+            date,
+            featured,
+            events: BTreeMap::new(),
+        })
     }
 
     pub fn date(&self) -> CalendarDate {
         self.date
+    }
+
+    /// Replace event styles. Later entries for the same date take precedence.
+    pub fn with_event_styles(
+        mut self,
+        events: impl IntoIterator<Item = (CalendarDate, CalendarEventStyle)>,
+    ) -> Option<Self> {
+        self.events = events.into_iter().collect();
+        self.events.keys().all(|date| date.valid()).then_some(self)
     }
 
     pub(crate) fn retain(&mut self, previous: &Self) {
@@ -113,6 +136,10 @@ impl Calendar {
     }
 
     pub fn display(&self, focused: bool) -> RichText {
+        self.display_attributed(focused).into_text()
+    }
+
+    pub fn display_attributed(&self, focused: bool) -> AttributedRichText {
         const MONTHS: [&str; 12] = [
             "January",
             "February",
@@ -137,18 +164,21 @@ impl Calendar {
                 MONTHS[usize::from(self.date.month) - 1],
                 self.date.year
             ))
-            .styled(style),
-            TextSpan::plain("\nSu Mo Tu We Th Fr Sa").styled(style),
+            .styled(style)
+            .into(),
+            TextSpan::plain("\nSu Mo Tu We Th Fr Sa")
+                .styled(style)
+                .into(),
         ];
         let start = i16::from(first_weekday(self.date));
         let last = i16::from(days(self.date.year, self.date.month));
         for slot in 0..42 {
             if slot % 7 == 0 {
-                spans.push(TextSpan::plain("\n"));
+                spans.push(TextSpan::plain("\n").into());
             }
             let day = slot - start + 1;
             if !(1..=last).contains(&day) {
-                spans.push(TextSpan::plain("   "));
+                spans.push(TextSpan::plain("   ").into());
                 continue;
             }
             let date = CalendarDate {
@@ -157,20 +187,26 @@ impl Calendar {
             };
             let selected = date == self.date;
             let featured = self.featured.contains(&date);
+            let event = self.events.get(&date).copied().unwrap_or_default();
             let style = TextStyle {
-                foreground: (featured || selected).then_some(Color::Cyan),
-                background: (focused && selected).then_some(Color::Indexed(4)),
-                bold: (featured || selected).then_some(true),
+                foreground: event
+                    .style
+                    .foreground
+                    .or((featured || selected).then_some(Color::Cyan)),
+                background: (focused && selected)
+                    .then_some(Color::Indexed(4))
+                    .or(event.style.background),
+                bold: event.style.bold.or((featured || selected).then_some(true)),
             };
-            spans.push(TextSpan::plain(format!("{day:>2}")).styled(style));
-            spans.push(TextSpan::plain(" "));
+            spans.push(AttributedTextSpan {
+                span: TextSpan::plain(format!("{day:>2}")).styled(style),
+                attributes: event.attributes,
+            });
+            spans.push(TextSpan::plain(" ").into());
         }
-        RichText {
-            spans,
-            rows: Some(CALENDAR_ROWS),
-            overflow: TextOverflow::Clip,
-            ..RichText::default()
-        }
+        AttributedRichText::new(spans)
+            .with_flow(TextAlign::Start, TextOverflow::Clip)
+            .with_viewport(0, 0, Some(CALENDAR_ROWS))
     }
 }
 
