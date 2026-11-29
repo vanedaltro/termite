@@ -49,7 +49,8 @@ pub struct EditorWidget {
 impl EditorWidget {
     pub fn new(editor: Editor, rows: u16) -> Self {
         let rows = rows.max(1);
-        let scroll_y = editor.caret_position().1.saturating_sub(rows - 1);
+        let (_, row, _) = editor.caret_cells();
+        let scroll_y = row.saturating_sub(rows - 1);
         Self {
             editor,
             rows,
@@ -74,8 +75,9 @@ impl EditorWidget {
     fn unwrapped_scroll(&self, columns: u16, rows: u16) -> (u16, u16) {
         let (mut x, mut y) = (self.scroll_x, self.scroll_y);
         if self.editor.scroll_anchor == ScrollAnchor::Caret {
-            let (column, row) = self.editor.caret_position();
-            x = reveal_axis(column, x, columns);
+            let (column, row, width) = self.editor.caret_cells();
+            let first = column.saturating_sub(columns.saturating_sub(width));
+            x = x.clamp(first, column);
             y = reveal_axis(row, y, rows);
         }
         if (x, y) != (0, 0) {

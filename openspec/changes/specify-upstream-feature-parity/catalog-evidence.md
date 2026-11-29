@@ -76,6 +76,11 @@ selection behavior, then pans the viewport, grows it to clamp the
 offsets, shrinks it again, and resumes caret following with Right.
 [Pinned TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py) · [Editor resize replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L120)
 
+A Termite replay also shrinks the viewport with the caret on a
+two-cell glyph. Both cells remain visible with the caret background,
+and the document and byte cursor retain their original values.
+[Wide caret replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L144)
+
 ### Radio buttons and radio sets
 
 Headless probes of pinned Textual 8.2.8 exercised each control and its

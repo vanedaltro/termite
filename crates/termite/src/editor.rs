@@ -596,13 +596,18 @@ impl Editor {
         }
     }
 
-    pub(crate) fn caret_position(&self) -> (u16, u16) {
+    pub(crate) fn caret_cells(&self) -> (u16, u16, u16) {
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
             let display = template.display(self.value());
             let offset = self.template_caret(template, &display);
+            let width = display[offset..]
+                .graphemes(true)
+                .next()
+                .map_or(1, |glyph| termite_render::display_symbol(glyph).width());
             return (
                 u16::try_from(display[..offset].width()).unwrap_or(u16::MAX),
                 0,
+                u16::try_from(width.max(1)).unwrap_or(u16::MAX),
             );
         }
         let prefix = &self.value()[..self.cursor()];
@@ -612,9 +617,15 @@ impl Editor {
         if self.line_numbers {
             column += (line + 1).to_string().len() + 3;
         }
+        let width = self.value()[self.cursor()..]
+            .graphemes(true)
+            .next()
+            .filter(|glyph| *glyph != "\n")
+            .map_or(1, |glyph| self.glyph_width(glyph));
         (
             u16::try_from(column).unwrap_or(u16::MAX),
             u16::try_from(line).unwrap_or(u16::MAX),
+            u16::try_from(width.max(1)).unwrap_or(u16::MAX),
         )
     }
 

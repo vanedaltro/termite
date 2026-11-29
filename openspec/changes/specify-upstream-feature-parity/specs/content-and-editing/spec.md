@@ -26,6 +26,7 @@ The editor SHALL support selection, editing, clipboard integration where availab
 - GIVEN an unwrapped editor has a keyboard-selected range
 - WHEN its viewport shrinks
 - THEN the caret SHALL remain visible and the source selection SHALL be preserved
+- AND a caret glyph that fits the viewport SHALL remain visible across all its cells, including the caret style on continuation cells
 - AND manual wheel panning SHALL persist within the new scroll limits
 - AND the next edit or keyboard caret movement SHALL resume caret following
 

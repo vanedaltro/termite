@@ -273,7 +273,8 @@ Markdown viewers use these rules for their viewport and scroll limits. A heading
 Multiline editors can enable soft wrapping with `options.soft_wrap: true` or a matching `text-wrap: wrap` declaration. A matching `nowrap` declaration overrides the option. Wrapping preserves the document's original newlines and byte offsets. Up and Down use display cells and keep the preferred column across short rows in either wrapping mode. With soft wrap, Page Up and Page Down also move through visual rows. Clicks and drags map visible cells back to grapheme boundaries. If line numbers are enabled, continuations leave the gutter blank. When space is too narrow for complete line numbers and a text cell, the soft-wrapped editor hides the gutter. Widening the editor restores the gutter and updates pointer mapping. Soft wrapping defaults to false for existing document configurations.
 
 After keyboard caret movement or an edit, an unwrapped editor keeps
-the caret visible when its viewport changes size. Wheel panning keeps
+the caret visible when its viewport changes size. Horizontal scrolling
+reveals every cell of the caret glyph when it fits. Wheel panning keeps
 the chosen view until the next edit or keyboard movement. Resizing
 clamps the panned offsets to the available content and leaves the
 document, caret, and selection intact.
