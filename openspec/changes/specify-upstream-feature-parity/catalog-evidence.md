@@ -99,21 +99,24 @@ the regression cases for the [cumulative rounding design](design.md#proposed-cum
 
 ### Pseudo-class reconciliation
 
-Termite accepts 16 of the 19 names in the pinned Textual selector
+Termite accepts 17 of the 19 names in the pinned Textual selector
 catalog. The [state replay](../../../tests/fixtures/stylesheet-states.ndjson)
 and [terminal verifier](../../../tests/verify_transport.py) exercise
 `:inline` through queries and styled cells. Inline mode matches while
 active or suspended. Fixed, fullscreen and memory headless modes use
 their ordinary styles. [Pinned pseudo-class catalog](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/css/constants.py#L65) · [Pinned widget state definitions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L392)
 
-The three remaining names require distinct state semantics. In the
-pinned app, `*:can-focus` matched both a normal button and a disabled
-button. `*:can-focus:disabled` matched only the disabled button.
+In the pinned app, `*:can-focus` matched both a normal button and a
+disabled button. `*:can-focus:disabled` matched only the disabled button.
+The Termite [focus capability replay](../../../tests/fixtures/stylesheet-states.ndjson#L49)
+checks the same distinction and adds registration, removal and keyed
+replacement of a text recipient without transferring focus.
+
+The two remaining names describe independent upstream states.
 `:ansi` followed the explicit ANSI setting. Under `NO_COLOR=1`,
-`:nocolor` matched with either ANSI setting. Termite currently has
-color-depth configuration, widget eligibility and focus queries.
-Define how the independent upstream states map to Termite before
-implementing those selectors.
+`:nocolor` matched with either ANSI setting. Termite currently exposes
+color-depth configuration. Define how both independent states map to its
+color policies before implementing those selectors.
 
 ## Style cases
 
