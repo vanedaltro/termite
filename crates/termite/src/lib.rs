@@ -84,7 +84,7 @@ use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandQuery};
-pub use panes::{Pane, PaneMode};
+pub use panes::{Pane, PaneMode, TabStrip};
 pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
     ReactiveExpression, ReactiveNotification, ReactiveRule, ReactiveTerm, Update,

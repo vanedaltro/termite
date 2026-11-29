@@ -1,0 +1,38 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":16,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":16,"rows":4}}}
+{"request":{"op":"submit","root":{"kind":"panes","key":10,"id":"tabs","mode":"tabs","tab_strip":{"divider":"界","active_underline":"single"},"items":[{"label":"A","node":{"kind":"label","key":11,"text":"Alpha"}},{"label":"表","node":{"kind":"label","key":12,"text":"Middle"}},{"label":"Z","node":{"kind":"label","key":13,"text":"Last"}}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{"focus":10},"cells":[[0,1,"Alpha"]]}
+{"request":{"op":"inspect_cell","column":1,"row":0,"attributes":true},"expect":{"symbol":"A","bold":true,"foreground":2,"background":260,"attributes":{"underline":"single"}}}
+{"request":{"op":"inspect_cell","column":2,"row":0,"attributes":true},"expect":{"symbol":" ","background":260,"attributes":{"underline":"none"}}}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"symbol":"界","width":2,"bold":false,"attributes":{"underline":"none"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":4,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":10}}
+{"request":{"op":"pointer_shape"},"expect":{"shape":null}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":4,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":10}}
+{"request":{"op":"active_pane","key":10},"expect":{"pane":11}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"key":10,"outcome":{"kind":"pane_changed","pane":13}}}
+{"request":{"op":"inspect_cell","column":12,"row":0,"attributes":true},"expect":{"symbol":"Z","bold":true,"attributes":{"underline":"single"}}}
+{"request":{"op":"inspect_cell","column":1,"row":0,"attributes":true},"expect":{"symbol":"A","bold":false,"attributes":{"underline":"none"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"home","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"key":10,"outcome":{"kind":"pane_changed","pane":11}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"end","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"key":10,"outcome":{"kind":"pane_changed","pane":13}}}
+{"request":{"op":"stylesheet","css":"#tabs { content-align: center middle; }"},"expect":null}
+{"request":{"op":"inspect_cell","column":7,"row":0,"attributes":true},"expect":{"symbol":"表","width":2}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":8,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":10}}
+{"request":{"op":"pointer_shape"},"expect":{"shape":"pointer"}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":8,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"key":10,"outcome":{"kind":"pane_changed","pane":12}}}
+{"request":{"op":"inspect_cell","column":8,"row":0,"attributes":true},"expect":{"symbol":"","width":0,"foreground":2,"attributes":{"underline":"single"}}}
+{"request":{"op":"draw"},"expect":{"focus":10},"cells":[[0,1,"Middle"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":4,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":4,"rows":4}}}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"symbol":" ","width":1,"attributes":{"underline":"none"}}}

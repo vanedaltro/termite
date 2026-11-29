@@ -164,6 +164,17 @@ impl Node {
         Self::new(key, Kind::Panes(Panes::new(mode, items, active)))
     }
 
+    pub fn tabs_with_strip(
+        key: Key,
+        items: Vec<Pane>,
+        active: Option<Key>,
+        strip: crate::TabStrip,
+    ) -> Self {
+        let mut panes = Panes::new(PaneMode::Tabs, items, active);
+        panes.tab_strip = strip;
+        Self::new(key, Kind::Panes(panes))
+    }
+
     pub fn widget(key: Key, widget: Widget) -> Self {
         Self::new(key, Kind::Widget(widget))
     }

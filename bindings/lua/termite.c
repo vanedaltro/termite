@@ -285,5 +285,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_ATTRIBUTED_SNAPSHOT");
     lua_pushinteger(lua, TERMITE_CAP_ATTRIBUTED_TEXT);
     lua_setfield(lua, -2, "CAP_ATTRIBUTED_TEXT");
+    lua_pushinteger(lua, TERMITE_CAP_TAB_STRIP);
+    lua_setfield(lua, -2, "CAP_TAB_STRIP");
     return 1;
 }

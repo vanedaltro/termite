@@ -3,9 +3,10 @@
 use serde::Deserialize;
 
 use crate::{
-    Color, Error, Frame, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers, Node,
-    PointerButton, PointerKind, RichText, Session, TextOverflow, TextSpan, TextStyle, ViewError,
-    WidgetOutcome, view::Kind,
+    AttributedRichText, AttributedTextSpan, Color, Error, Frame, InteractionInput, Invalidation,
+    Key, KeyPhase, KeySymbol, Modifiers, Node, PointerButton, PointerKind, Session, TextAlign,
+    TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, Underline, ViewError, WidgetOutcome,
+    view::Kind,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -22,11 +23,20 @@ pub struct Pane {
     pub node: Node,
 }
 
+/// Additional presentation for the single-row tab strip.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TabStrip {
+    pub divider: Option<String>,
+    pub active_underline: Underline,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Panes {
     pub mode: PaneMode,
     pub items: Vec<Pane>,
     pub active: Option<Key>,
+    pub(crate) tab_strip: TabStrip,
 }
 
 pub(crate) fn pane_header_column(frame: &Frame, key: Key, column: u16, row: u16) -> Option<u16> {
@@ -53,6 +63,7 @@ impl Panes {
             mode,
             items,
             active,
+            tab_strip: TabStrip::default(),
         }
     }
 
@@ -60,6 +71,9 @@ impl Panes {
         !self.items.is_empty()
             && (self.mode != PaneMode::Collapsible || self.items.len() == 1)
             && self.can_select(self.active)
+            && self.tab_strip.divider.as_ref().is_none_or(|divider| {
+                !divider.chars().any(char::is_control) && crate::render::text_columns(divider) > 0
+            })
     }
 
     pub fn can_select(&self, key: Option<Key>) -> bool {
@@ -115,7 +129,18 @@ impl Panes {
             return Some(self.toggle());
         }
         let mut end = 0;
-        for pane in &self.items {
+        let divider = self
+            .tab_strip
+            .divider
+            .as_deref()
+            .map_or(0, crate::render::text_columns);
+        for (index, pane) in self.items.iter().enumerate() {
+            if index != 0 {
+                end += usize::from(divider);
+                if usize::from(x) < end {
+                    return None;
+                }
+            }
             end += usize::from(crate::render::text_columns(&title(pane)));
             if usize::from(x) < end && self.mode == PaneMode::Tabs {
                 return Some(Some(pane.node.key));
@@ -132,44 +157,61 @@ impl Panes {
         }
     }
 
-    pub fn header(&self, focused: bool) -> RichText {
+    pub fn header(&self, focused: bool) -> AttributedRichText {
         let spans = match self.mode {
-            PaneMode::Tabs => self
-                .items
-                .iter()
-                .map(|pane| {
-                    let active = Some(pane.node.key) == self.active;
-                    TextSpan::plain(title(pane)).styled(TextStyle {
-                        foreground: active.then_some(Color::Cyan),
-                        background: (active && focused).then_some(Color::Indexed(4)),
-                        bold: active.then_some(true),
-                    })
-                })
-                .collect(),
+            PaneMode::Tabs => self.tab_spans(focused),
             PaneMode::Collapsible => self
                 .items
                 .first()
                 .map(|pane| {
                     let symbol = if self.active.is_some() { "▾" } else { "▸" };
                     vec![
-                        TextSpan::plain(format!("{symbol} {}", clean_label(pane))).styled(
-                            TextStyle {
+                        TextSpan::plain(format!("{symbol} {}", clean_label(pane)))
+                            .styled(TextStyle {
                                 foreground: focused.then_some(Color::Cyan),
                                 bold: focused.then_some(true),
                                 ..TextStyle::default()
-                            },
-                        ),
+                            })
+                            .into(),
                     ]
                 })
                 .unwrap_or_default(),
             PaneMode::Switcher => Vec::new(),
         };
-        RichText {
-            spans,
-            overflow: TextOverflow::Clip,
-            rows: Some(1),
-            ..RichText::default()
+        AttributedRichText::new(spans)
+            .with_flow(TextAlign::Start, TextOverflow::Clip)
+            .with_viewport(0, 0, Some(1))
+    }
+
+    fn tab_spans(&self, focused: bool) -> Vec<AttributedTextSpan> {
+        let mut spans = Vec::new();
+        for (index, pane) in self.items.iter().enumerate() {
+            if index != 0
+                && let Some(divider) = &self.tab_strip.divider
+            {
+                spans.push(TextSpan::plain(divider).into());
+            }
+            let active = Some(pane.node.key) == self.active;
+            let style = TextStyle {
+                foreground: active.then_some(Color::Cyan),
+                background: (active && focused).then_some(Color::Indexed(4)),
+                bold: active.then_some(true),
+            };
+            if active && self.tab_strip.active_underline != Underline::None {
+                spans.push(TextSpan::plain(" ").styled(style).into());
+                spans.push(AttributedTextSpan {
+                    span: TextSpan::plain(clean_label(pane)).styled(style),
+                    attributes: TextAttributeOverrides {
+                        underline: Some(self.tab_strip.active_underline),
+                        ..TextAttributeOverrides::default()
+                    },
+                });
+                spans.push(TextSpan::plain(" ").styled(style).into());
+            } else {
+                spans.push(TextSpan::plain(title(pane)).styled(style).into());
+            }
         }
+        spans
     }
 }
 

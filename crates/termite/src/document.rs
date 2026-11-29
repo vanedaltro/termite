@@ -921,6 +921,7 @@ enum SceneLayout {
         mode: PaneMode,
         active: Option<Key>,
         items: Vec<ScenePane>,
+        tab_strip: Option<crate::TabStrip>,
     },
     Progress {
         label: String,
@@ -1353,6 +1354,7 @@ impl SceneLayout {
                 mode,
                 active,
                 items,
+                tab_strip,
             } => {
                 let items = items
                     .into_iter()
@@ -1363,7 +1365,14 @@ impl SceneLayout {
                         })
                     })
                     .collect::<Result<_, DocumentError>>()?;
-                Node::panes(key, mode, items, active)
+                if let Some(strip) = tab_strip {
+                    if mode != PaneMode::Tabs {
+                        return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
+                    }
+                    Node::tabs_with_strip(key, items, active, strip)
+                } else {
+                    Node::panes(key, mode, items, active)
+                }
             }
             Self::Progress {
                 label,

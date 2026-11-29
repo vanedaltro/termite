@@ -1,5 +1,16 @@
 ## ADDED Requirements
 
+### Requirement: Tab strip presentation and keyed navigation
+Tabbed panes SHALL support an optional display-width divider and an active label underline in the existing header row.
+
+#### Scenario: Tab markers follow keyboard and pointer selection
+- GIVEN a tab strip includes a wide divider and a wide tab label
+- WHEN a user uses an arrow, Home, End, or clicks a visible tab label
+- THEN the active tab and child content follow the selected pane key
+- AND the active foreground, bold and underline move with the selection
+- AND divider columns leave selection unchanged
+- AND alignment and clipping preserve the displayed positions of complete glyphs
+
 ### Requirement: Table row labels and cursor visibility
 Tables SHALL support a pinned label band keyed by data row and allow
 applications to hide the selection cursor without disabling scrolling.

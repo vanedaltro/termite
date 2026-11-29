@@ -2439,7 +2439,7 @@ impl<'view> Painter<'_, 'view> {
                 .unwrap_or(0),
             Kind::Animated { child, .. } => self.intrinsic_columns(child),
             Kind::Panes(panes) => {
-                let header = span_columns(&panes.header(false).spans);
+                let header = span_columns(&panes.header(false).as_text().spans);
                 let child = panes
                     .child()
                     .map_or(0, |child| self.intrinsic_columns(child));
@@ -3135,26 +3135,43 @@ impl<'view> Painter<'_, 'view> {
         flow: Option<crate::TextFlow>,
         viewport_rows: u16,
     ) -> (u16, u16) {
+        let (glyphs, attributes, offset) =
+            self.aligned_attributed_glyphs(text, bounds, flow, viewport_rows, 0);
+        self.paint_glyphs_with_attributes(key, bounds, clip, self.theme.text, glyphs, &attributes);
+        offset
+    }
+
+    fn aligned_attributed_glyphs<'a>(
+        &self,
+        text: &'a crate::AttributedRichText,
+        bounds: Rect,
+        flow: Option<crate::TextFlow>,
+        viewport_rows: u16,
+        min_columns: u16,
+    ) -> (
+        Vec<TextGlyph<'a>>,
+        Vec<crate::TextAttributeOverrides>,
+        (u16, u16),
+    ) {
         let plain = text.as_text();
         if text.has_attributes() {
             let (mut glyphs, attributes): (Vec<_>, Vec<_>) = text
                 .layout(bounds.width, viewport_rows, flow)
                 .into_iter()
                 .unzip();
-            let offset = self.align_text_glyphs(plain, bounds, flow, viewport_rows, 0, &mut glyphs);
-            self.paint_glyphs_with_attributes(
-                key,
+            let offset = self.align_text_glyphs(
+                plain,
                 bounds,
-                clip,
-                self.theme.text,
-                glyphs,
-                &attributes,
+                flow,
+                viewport_rows,
+                min_columns,
+                &mut glyphs,
             );
-            offset
+            (glyphs, attributes, offset)
         } else {
-            let (glyphs, offset) = self.aligned_glyphs(plain, bounds, flow, viewport_rows, 0);
-            self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
-            offset
+            let (glyphs, offset) =
+                self.aligned_glyphs(plain, bounds, flow, viewport_rows, min_columns);
+            (glyphs, Vec::new(), offset)
         }
     }
 
@@ -3387,8 +3404,9 @@ impl<'view> Painter<'_, 'view> {
                     height: 1,
                     ..bounds
                 };
-                let columns = span_columns(&text.spans);
-                let (glyphs, (column, _)) = self.aligned_glyphs(&text, header, None, 1, columns);
+                let columns = span_columns(&text.as_text().spans);
+                let (glyphs, attributes, (column, _)) =
+                    self.aligned_attributed_glyphs(&text, header, None, 1, columns);
                 if self.content_alignment()[0] != AxisAlignment::Start {
                     Arc::make_mut(&mut self.frame.widget_viewports).insert(
                         node.key,
@@ -3400,12 +3418,13 @@ impl<'view> Painter<'_, 'view> {
                         ),
                     );
                 }
-                self.paint_glyphs(
+                self.paint_glyphs_with_attributes(
                     node.key,
                     header,
                     clip.intersection(header),
                     self.theme.text,
                     glyphs,
+                    &attributes,
                 );
             }
             Kind::Buffer(buffer) => {

@@ -763,6 +763,13 @@ Right select tabs. Enter or Space toggles the focused disclosure. Use
 and `active_pane` with `key` to inspect it. Changes queue `pane_changed`.
 Inactive content retains its state and leaves the focus traversal.
 
+ABI 1.58 advertises `TERMITE_CAP_TAB_STRIP`. For `mode: "tabs"`, set
+`tab_strip.divider` to place a printable separator between labels and
+`tab_strip.active_underline` to `single` or `double` to underline the active
+label. The divider occupies its display width and leaves selection untouched
+when clicked. Left and Right wrap between tabs. Home and End select the
+first and last tabs. Rust exposes `Node::tabs_with_strip` and `TabStrip`.
+
 Structural nodes include `header`, `footer`, `separator`,
 `placeholder` with `text`, `digits` with an integer `value`, and
 `welcome` with `title` and `subtitle`. `set_title` changes the title
