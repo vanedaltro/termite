@@ -66,6 +66,16 @@ two rows with indentation preserved. Ratatui's explicit
 whitespace-trimming equivalent remains open.
 [Pinned Paragraph](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/paragraph.rs) · [Paragraph viewport replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L64)
 
+### Unwrapped editor resize
+
+In the pinned Textual runtime, Shift+Left selected the final character
+of an unwrapped document. Resizing the terminal from 16 × 7 to
+5 × 3 preserved that selection and scrolled the caret into view.
+Termite's unwrapped replay verifies the same visible-caret and
+selection behavior, then pans the viewport, grows it to clamp the
+offsets, shrinks it again, and resumes caret following with Right.
+[Pinned TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py) · [Editor resize replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L120)
+
 ### Radio buttons and radio sets
 
 Headless probes of pinned Textual 8.2.8 exercised each control and its

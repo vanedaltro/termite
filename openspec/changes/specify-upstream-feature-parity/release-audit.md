@@ -443,6 +443,14 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `6c17a1c`, the six installed APIs matched 5,305 replies across 124
+fixtures. The 24 added checkpoints cover unwrapped caret reveal on
+resize, real selection preservation, wheel offset clamping, and
+resumption of caret following after keyboard input. The focused
+Rust tests, all-feature check, dependency graphs, terminal profiles,
+local Chromium, and five rebuilt ABI 1.0 consumers passed.
+[Editor resize replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L120) · [Upstream comparison](catalog-evidence.md#unwrapped-editor-resize)
+
 The local Chromium run at `dbf0d5a` checks four browser pointer
 cases. Leaving the screen clears the resolved cursor, cancellation
 over a button emits no click, losing capture cancels the primary
