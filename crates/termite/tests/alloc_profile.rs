@@ -1,6 +1,6 @@
 use termite::{
-    CellBuffer, Color, Node, Progress, Rect, RichText, Session, Size, TextSpan, TextStyle, Theme,
-    sparkline,
+    AttributedStyle, CellBuffer, Color, Node, Progress, Rect, RichText, Session, Size,
+    TextAttributes, TextSpan, TextStyle, Theme, sparkline,
 };
 
 #[test]
@@ -67,13 +67,19 @@ fn custom_drawables_match_batched_foreign_drawing_and_keep_app_state() {
     let mut state = String::from("界");
     let custom = |state: &str| {
         Node::custom(1, size, |buffer| {
-            buffer.paint(
+            buffer.paint_attributed(
                 &RichText::plain(state),
                 screen,
                 screen,
-                termite::Style {
-                    foreground: Color::Cyan,
-                    ..termite::Style::default()
+                AttributedStyle {
+                    style: termite::Style {
+                        foreground: Color::Cyan,
+                        ..termite::Style::default()
+                    },
+                    attributes: TextAttributes {
+                        italic: true,
+                        ..TextAttributes::default()
+                    },
                 },
             );
         })
@@ -82,9 +88,12 @@ fn custom_drawables_match_batched_foreign_drawing_and_keep_app_state() {
     let mut native = Session::headless(size, Theme::default()).unwrap();
     native.submit(custom(&state)).unwrap();
     let mut foreign = Session::headless(size, Theme::default()).unwrap();
+    foreign
+        .set_stylesheet("#custom { text-style: italic; }")
+        .unwrap();
     let compare = |native: &mut Session, foreign: &mut Session, state: &str| {
         let command = serde_json::json!({
-            "op": "submit", "root": { "kind": "drawing", "key":1, "columns":5, "rows":2, "commands":[
+            "op": "submit", "root": { "kind": "drawing", "id":"custom", "key":1, "columns":5, "rows":2, "commands":[
                 { "geometry":{"shape":"text", "at":{"x":0,"y":0},"text":state}, "style":{"foreground":2} }
             ]}
         });
@@ -92,9 +101,15 @@ fn custom_drawables_match_batched_foreign_drawing_and_keep_app_state() {
         let cursor = Some(termite::Cursor { column: 3, row: 1 });
         native.set_cursor(cursor).unwrap();
         foreign.set_cursor(cursor).unwrap();
+        let native_frame = native.draw().unwrap();
+        let foreign_frame = foreign.draw().unwrap();
         assert_eq!(
-            native.draw().unwrap().snapshot_bytes(),
-            foreign.draw().unwrap().snapshot_bytes()
+            native_frame.snapshot_bytes(),
+            foreign_frame.snapshot_bytes()
+        );
+        assert_eq!(
+            native_frame.snapshot_attributed_bytes(),
+            foreign_frame.snapshot_attributed_bytes()
         );
         assert_eq!(native.cursor().unwrap(), foreign.cursor().unwrap());
     };
