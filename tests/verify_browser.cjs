@@ -8,11 +8,14 @@ const path = require("node:path");
 
 function headlessFrame(replay) {
     const scene = {key: 1, kind: "column", children: [
-        {key: 2, kind: "label", text: "Termite browser · A界"},
+        {key: 2, kind: "label", id: "heading", text: "Termite browser · A界"},
         {key: 3, kind: "editor", mode: "field"},
         {key: 4, kind: "button", text: "Action", action: 42},
     ]};
-    const requests = [{op: "submit", root: scene}];
+    const requests = [
+        {op: "submit", root: scene},
+        {op: "stylesheet", css: "#heading { text-style: italic uu overline; underline-color: cyan; }"},
+    ];
     for (const input of [
         {kind: "resize", columns: 80, rows: 16},
         {kind: "key", key: {character: "x"}, phase: "press"},
@@ -24,7 +27,7 @@ function headlessFrame(replay) {
     ]) {
         requests.push({op: "inject_interaction", input}, {op: "poll_interaction", timeout_ms: 0});
     }
-    requests.push({op: "draw"});
+    requests.push({op: "snapshot_attributed"});
     const result = spawnSync(replay, [], {
         input: requests.map((step) => JSON.stringify(step)).join("\n") + "\n",
         encoding: "utf8",
@@ -32,20 +35,41 @@ function headlessFrame(replay) {
     assert.equal(result.status, 0, result.stderr);
     const outputs = result.stdout.trim().split("\n").map(JSON.parse);
     assert.ok(outputs.some((reply) => reply && reply.outcome && reply.outcome.action === 42));
-    const binary = Buffer.from(outputs.at(-1).snapshot, "hex");
+    const snapshot = outputs.at(-1);
+    assert.equal(snapshot.version, 1);
+    const binary = Buffer.from(snapshot.snapshot, "hex");
+    assert.equal(binary.subarray(0, 4).toString(), "TMAS");
+    assert.equal(binary.readUInt16LE(4), 1);
+    const columns = binary.readUInt16LE(6);
+    const rows = binary.readUInt16LE(8);
     const cells = [];
-    for (let offset = 4; offset < binary.length;) {
+    let offset = 10;
+    for (let index = 0; index < columns * rows; index++) {
         const width = binary.readUInt16LE(offset);
         const foreground = css(binary.readUInt32LE(offset + 2), "#ffffff");
         const background = css(binary.readUInt32LE(offset + 6), "#000000");
         const bold = Boolean(binary[offset + 10]);
-        const length = binary.readUInt32LE(offset + 11);
-        offset += 15;
+        const flags = binary.readUInt16LE(offset + 11);
+        const underlineColor = binary.readUInt32LE(offset + 13);
+        const length = binary.readUInt32LE(offset + 17);
+        offset += 21;
         const symbol = binary.subarray(offset, offset + length).toString();
         offset += length;
-        cells.push({width, foreground, background, bold, symbol});
+        const cell = {width, foreground, background, bold, symbol};
+        if (flags || underlineColor) {
+            const has = (bit) => Boolean(flags & (1 << bit));
+            cell.attributes = {
+                dim: has(0), italic: has(1), overline: has(2), reverse: has(3),
+                hidden: has(4), strike: has(5),
+                underline: has(7) ? "double" : has(6) ? "single" : "none",
+                underline_color: css(underlineColor, null),
+                blink: has(9) ? "rapid" : has(8) ? "slow" : "none",
+            };
+        }
+        cells.push(cell);
     }
-    return {columns: binary.readUInt16LE(0), rows: binary.readUInt16LE(2), cells, cursor: null};
+    assert.equal(offset, binary.length);
+    return {columns, rows, cells, cursor: null};
 }
 
 function css(code, fallback) {
@@ -81,7 +105,8 @@ async function verify() {
     let browser;
     try {
         const [url] = await once(output, "line");
-        browser = await chromium.launch();
+        const args = process.argv[4] === "--chromium-single-process" ? ["--single-process"] : [];
+        browser = await chromium.launch({args});
         const page = await browser.newPage({viewport: {width: 640, height: 256}});
         await page.addInitScript(() => {
             window.termiteFrames = [];
@@ -131,12 +156,11 @@ async function verify() {
         await page.setViewportSize({width: 400, height: 160});
         await page.waitForFunction(() => window.lastTermiteFrame?.columns === 50 && window.lastTermiteFrame.rows === 10);
         const rendered = await page.evaluate(() => window.lastTermiteFrame);
-        const projected = rendered.cells.map(({attributes, ...cell}) => cell);
-        assert.deepEqual({...rendered, cells: projected}, headlessFrame(path.resolve(process.argv[3])));
+        assert.deepEqual(rendered, headlessFrame(path.resolve(process.argv[3])));
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium input, wide-cell occupancy, resize, frame parity, and disconnect verified");
+        console.log("Chromium input, wide-cell occupancy, resize, attributed frame parity, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();
