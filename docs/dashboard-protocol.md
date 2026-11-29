@@ -378,8 +378,8 @@ outcome includes the selected keys in view order.
   `{"length":{"min":1,"max":5}}`. `widget_state` takes `key` and returns
   the editor value, cursor and selection as UTF-8 byte offsets, scroll offsets
   and matching suggestions. Masking applies to rendered cells.
-  `apply_editor_suggestion` takes the widget `key` and a zero-based `index`
-  into the current matching suggestions.
+  `apply_editor_suggestion` applies a current match by widget `key` and
+  zero-based `index`, then scrolls the field to reveal the caret.
 - ABI 1.30 advertises `TERMITE_CAP_FIELD_VALIDATORS`. A field can specify
   an ordered `validators` array. Rule kinds are `required`, `digits`,
   `length`, `integer`, and `number`. Length counts graphemes.

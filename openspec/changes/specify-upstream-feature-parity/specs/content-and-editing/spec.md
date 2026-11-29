@@ -91,6 +91,23 @@ failure codes and messages independently of submission.
 - THEN accepted results allow submission and rejections include the validator's detail
 - AND edits or remounting prevent earlier tickets from validating the current value
 
+### Requirement: Field completion providers
+Text fields SHALL support ordered static completions and opt-in
+asynchronous completion providers with revision-safe result delivery.
+
+#### Scenario: Reveal the caret after applying a static suggestion
+- GIVEN a narrow field has a matching suggestion wider than its viewport
+- WHEN the application applies that suggestion
+- THEN the field SHALL store the completion and scroll to its caret
+- AND one undo SHALL restore the previous value and selection
+
+#### Scenario: Apply only the current asynchronous completion
+- GIVEN two value revisions in one mounted field requested completions
+- WHEN a stale result arrives after the current result
+- THEN the stale result SHALL leave the current preview and stored value intact
+- AND accepting the current completion SHALL commit its canonical text in one edit
+- AND a newly mounted field SHALL reject results from the previous mount
+
 ### Requirement: Template-based text fields
 Text fields SHALL support required and optional character slots,
 literal separators, case conversion, and validation of formatted input.

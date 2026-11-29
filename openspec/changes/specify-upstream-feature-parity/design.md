@@ -59,7 +59,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | Group | Designs | Decisions to review |
 | --- | --- | --- |
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
-| Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [template placeholders](#proposed-template-placeholders), [template group commands](#proposed-template-group-commands), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
+| Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [field completions](#proposed-field-completion-providers), [template placeholders](#proposed-template-placeholders), [template group commands](#proposed-template-group-commands), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
 | Tooltips, notifications, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [timed notifications](#proposed-timed-notifications), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer routing, expiry and dismissal, cover blocking, wall-time replay, and rule and digit layout and selection. |
 | Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
@@ -933,6 +933,33 @@ the existing placement and render pipeline.
 The [floating Select design](#proposed-floating-select-menu) owns
 menu-specific anchoring, highlighting, dismissal and value commitment.
 Its placement may reuse the screen projection and clipping primitives.
+
+## Proposed field completion providers
+
+Preserve static suggestions and explicit index-based acceptance.
+Add an opt-in host provider for field completions. Offer an asynchronous
+request and result path across the six APIs using the same lifecycle
+model as custom field validation. Each request identifies the mounted
+field generation, provider and value revision. Queue at most one
+request per current revision and reject results after edit, provider
+replacement or remount. An empty match clears the current preview.
+
+When enabled, match with case-sensitive or case-folded comparison.
+Keep the canonical completion separate from the displayed suffix
+and derive that suffix at a grapheme boundary. An optional bounded
+cache scoped to provider identity and normalized value records hits
+and misses. In a focused field, paint the suffix as subdued preview
+text, leaving the underlying value and its validation intact.
+Keep password masking in preview, cursor mapping and inspection of
+rendered cells.
+
+Right at the end of the current value accepts a visible completion
+when ordinary routing leaves the key unclaimed. Treat it as one
+undoable edit and reveal the new caret. Explicit static acceptance
+continues through the existing operation. Verify rapid edits, a
+late result after returning to an earlier value, remount, cache
+hits and misses, Unicode case folding, resize, masking, and
+application shortcut precedence. [Pinned completion probe](catalog-evidence.md#field-completion-providers)
 
 ## Proposed template placeholders
 

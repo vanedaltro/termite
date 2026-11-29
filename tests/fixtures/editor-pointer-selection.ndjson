@@ -43,3 +43,14 @@
 {"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":3,"pointer":{"up":"left"}}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":10}}
 {"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":4,"rows":3}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":4,"rows":3}}}
+{"request":{"op":"submit","root":{"key":77,"kind":"editor","mode":"field","value":"a","options":{"suggestions":["a界βdone"]}}},"expect":{}}
+{"request":{"op":"apply_editor_suggestion","key":77,"index":0},"expect":"changed"}
+{"request":{"op":"poll_widget"},"expect":{"key":77,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"widget_state","key":77},"expect":{"value":"a界βdone","cursor":10,"selection":[10,10],"scroll":[5,0]}}
+{"request":{"op":"draw"},"expect":{"focus":77},"cells":[[0,0,"one "]],"cell_styles":[[3,0,{"symbol":" ","bold":true}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"z"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":77}}
+{"request":{"op":"widget_state","key":77},"expect":{"value":"a","cursor":1,"selection":[1,1],"scroll":[0,0]}}
+{"request":{"op":"draw"},"expect":{"focus":77},"cells":[[0,0,"a "]],"cell_styles":[[1,0,{"symbol":" ","bold":true}]]}

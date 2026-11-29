@@ -45,6 +45,11 @@ impl EditorWidget {
         let (column, row) = self.editor.caret_position();
         self.scroll_x = reveal_axis(column, self.scroll_x, columns);
         self.scroll_y = reveal_axis(row, self.scroll_y, rows);
+        if self.scroll_x > 0 && self.editor.mode() == crate::EditMode::Field {
+            self.scroll_x = self
+                .scroll_x
+                .min(self.editor.scroll_limits(columns, rows).0);
+        }
     }
 
     pub(crate) fn wrapped_scroll(&self, layout: &EditorLayout, rows: u16) -> u16 {
@@ -1235,10 +1240,16 @@ impl Session {
 
     pub fn apply_editor_suggestion(&mut self, key: Key, index: usize) -> Result<EditEvent, Error> {
         self.ensure_open()?;
+        let geometry = self.refresh_frame()?.widget_geometry(key);
         let Some(Widget::Editor(widget)) = self.widget_mut(key) else {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
         };
         let event = widget.editor.apply_suggestion(index);
+        if event == EditEvent::Changed
+            && let Some(geometry) = geometry
+        {
+            widget.reveal_caret(geometry.bounds.width, geometry.bounds.height);
+        }
         if event != EditEvent::Ignored {
             self.queue_widget(
                 key,

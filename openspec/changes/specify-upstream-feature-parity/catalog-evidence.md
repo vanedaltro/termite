@@ -159,6 +159,24 @@ first-line measurement, paint, and row targeting agree across two
 items, including a click on the wide glyph's continuation cell.
 [Pinned Selection prompt](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_selection_list.py#L57) · [Termite replay](../../../tests/fixtures/choice-viewport.ndjson#L80)
 
+### Field completion providers
+
+A mounted Textual input requested completions for `a` and then `ab`
+from a controlled asynchronous provider. The response for `ab`
+painted `out` as a suffix while the stored value stayed `ab`. The
+later response for `a` left that preview intact. Right accepted the
+current completion `about`. Repeating a positive lookup and repeating
+a cached miss reused their results. A case-insensitive list offered
+the first match, `Alpha`, for `al`, and acceptance used the canonical
+spelling.
+
+Termite exposes ordered static matches and applies a selected
+suggestion by index. The shared replay now checks that applying a
+wide suggestion in a four-column field reveals the caret and that
+undo restores the original value. The asynchronous provider and
+inline preview remain in the proposed design.
+[Pinned suggester](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/suggester.py#L26) · [Suggestion replay](../../../tests/fixtures/editor-pointer-selection.ndjson#L46) · [Proposed provider design](design.md#proposed-field-completion-providers)
+
 ### Masked input placeholders
 
 The pinned Textual field used template `99-99;_`, value `12-`, and

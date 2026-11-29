@@ -152,6 +152,8 @@
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)
   - [x] Validate whole-field regular expressions and absolute URL syntax. [Shared pattern validation replay](../../../tests/fixtures/field-patterns.ndjson)
   - [x] Accept application-defined field validation results for the current mounted value. [Shared custom validation replay](../../../tests/fixtures/host-field-validation.ndjson)
+  - [x] Compare asynchronous completion ordering, cache hits and misses, case folding, and explicit acceptance in pinned Textual. Verify static-suggestion caret reveal and undo. [Field completion evidence](catalog-evidence.md#field-completion-providers)
+  - [ ] Review the [field completion provider design](design.md#proposed-field-completion-providers), then implement and verify it across the installed APIs.
 - [ ] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
   - [x] Dismiss a select on Escape, Tab, programmatic focus or pointer focus transfer. Verify committed value, restored cursor, reflow and event routing. [Select dismissal replay](../../../tests/fixtures/select-dismissal.ndjson)
   - [x] Reveal the choices within allocated rows. Verify OptionList, multi-selection, expanded Select and radio hit testing, wheel panning and disabled cursor hints. [Choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson)
