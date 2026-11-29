@@ -114,10 +114,14 @@ enum Request {
         #[serde(default)]
         missed_ticks: crate::TimerMissedTicks,
         action: u64,
+        name: Option<String>,
     },
     ControlTimer {
         ticket: u64,
         control: crate::TimerControl,
+    },
+    TimerState {
+        ticket: u64,
     },
     BeginWorker {
         owner: Key,
@@ -145,7 +149,10 @@ enum Request {
     CancelTask {
         ticket: u64,
     },
-    PollRuntime,
+    PollRuntime {
+        #[serde(default)]
+        timer_details: bool,
+    },
     DefineReactive {
         name: String,
         value: Value,
@@ -1726,15 +1733,17 @@ impl Request {
                 paused,
                 missed_ticks,
                 action,
+                name,
             } => json!({
-                "ticket": session.schedule_timer_with_policy(owner, crate::TimerOptions {
+                "ticket": session.schedule_timer_named(owner, crate::TimerOptions {
                     delay: Duration::from_millis(delay_ms),
                     repeat: repeat_ms.map(Duration::from_millis),
                     ticks,
                     paused,
-                }, missed_ticks, action)?
+                }, missed_ticks, action, name)?
             }),
             Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(ticket, control)?}),
+            Self::TimerState { ticket } => json!(session.timer_info(ticket)?),
             Self::BeginWorker { owner, group, exclusive } => json!({
                 "ticket": session.begin_host_worker_with_options(owner, crate::WorkerOptions {
                     group,
@@ -1759,7 +1768,16 @@ impl Request {
                 json!({ "accepted": session.finish_host_worker(ticket, result)? })
             }
             Self::CancelTask { ticket } => json!({ "cancelled": session.cancel_task(ticket)? }),
-            Self::PollRuntime => session.poll_runtime()?.map_or(Value::Null, runtime_event),
+            Self::PollRuntime { timer_details: false } => session.poll_runtime()?.map_or(Value::Null, runtime_event),
+            Self::PollRuntime { timer_details: true } => {
+                session.poll_runtime_with_timer_tick()?.map_or(Value::Null, |(event, tick)| {
+                    let mut reply = runtime_event(event);
+                    if let Some(tick) = tick {
+                        reply["timer"] = json!(tick);
+                    }
+                    reply
+                })
+            }
             Self::DefineReactive { name, value, rule } => {
                 session.define_reactive(name, value, rule)?;
                 Value::Null

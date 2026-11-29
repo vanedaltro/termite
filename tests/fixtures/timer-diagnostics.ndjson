@@ -1,0 +1,25 @@
+{"request":{"op":"submit","root":{"kind":"label","key":1,"text":"Owner"}},"expect":{}}
+{"request":{"op":"timer","owner":1,"delay_ms":10,"repeat_ms":5,"ticks":4,"paused":true,"missed_ticks":"skip","action":50,"name":"Refresh 界"},"expect":{"ticket":1}}
+{"request":{"op":"timer_state","ticket":1},"expect":{"ticket":1,"owner":{"key":1,"generation":1},"name":"Refresh 界","paused":true,"deadline":null,"remaining":4,"delivered":0,"skipped":0,"missed_ticks":"skip"}}
+{"request":{"op":"advance_clock","millis":100},"expect":null}
+{"request":{"op":"control_timer","ticket":1,"control":"resume"},"expect":{"changed":true}}
+{"request":{"op":"timer_state","ticket":1},"expect":{"paused":false,"deadline":{"secs":0,"nanos":110000000},"remaining":4}}
+{"request":{"op":"advance_clock","millis":22},"expect":null}
+{"request":{"op":"timer_state","ticket":1},"expect":{"deadline":{"secs":0,"nanos":110000000},"remaining":4,"delivered":0,"skipped":0}}
+{"request":{"op":"poll_runtime","timer_details":true},"expect":{"kind":"timer","ticket":1,"owner":1,"generation":1,"action":50,"timer":{"name":"Refresh 界","deadline":{"secs":0,"nanos":120000000},"observed":{"secs":0,"nanos":122000000},"delivered":1,"skipped":2,"remaining":1}}}
+{"request":{"op":"control_timer","ticket":1,"control":"pause"},"expect":{"changed":true}}
+{"request":{"op":"timer_state","ticket":1},"expect":{"paused":true,"deadline":{"secs":0,"nanos":125000000},"remaining":1,"delivered":1,"skipped":2}}
+{"request":{"op":"control_timer","ticket":1,"control":"reset"},"expect":{"changed":true}}
+{"request":{"op":"timer_state","ticket":1},"expect":{"paused":false,"name":"Refresh 界","deadline":{"secs":0,"nanos":132000000},"remaining":4,"delivered":0,"skipped":0}}
+{"request":{"op":"advance_clock","millis":10},"expect":null}
+{"request":{"op":"poll_runtime"},"expect":{"kind":"timer","ticket":1,"action":50}}
+{"request":{"op":"timer_state","ticket":1},"expect":{"remaining":3,"delivered":1,"skipped":0,"deadline":{"secs":0,"nanos":137000000}}}
+{"request":{"op":"submit","root":{"kind":"header","key":1}},"expect":{}}
+{"request":{"op":"timer_state","ticket":1},"expect":null}
+{"request":{"op":"timer","owner":1,"delay_ms":0,"action":60},"expect":{"ticket":2}}
+{"request":{"op":"timer_state","ticket":2},"expect":{"owner":{"key":1,"generation":2},"name":null,"remaining":1}}
+{"request":{"op":"poll_runtime","timer_details":true},"expect":{"kind":"timer","ticket":2,"generation":2,"timer":{"name":null,"deadline":{"secs":0,"nanos":132000000},"observed":{"secs":0,"nanos":132000000},"delivered":1,"skipped":0,"remaining":0}}}
+{"request":{"op":"timer_state","ticket":2},"expect":null}
+{"request":{"op":"begin_worker","owner":1},"expect":{"ticket":3}}
+{"request":{"op":"finish_worker","ticket":3,"outcome":{"kind":"completed","value":7}},"expect":{"accepted":true}}
+{"request":{"op":"poll_runtime","timer_details":true},"expect":{"kind":"worker","ticket":3,"outcome":{"kind":"completed","value":7}}}

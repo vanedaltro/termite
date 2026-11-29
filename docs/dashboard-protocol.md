@@ -33,7 +33,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `token` | `name` without leading dashes, `color` | `null` |
 | `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
 | `advance_clock` | `millis` | `null`. Headless sessions only |
-| `timer` | `owner` node key, `delay_ms`, optional `repeat_ms`, `action`. ABI 1.22 also accepts optional `ticks` and `paused` | `ticket` |
+| `timer` | `owner` node key, `delay_ms`, `action`, optional `repeat_ms`, `ticks`, `paused`, `missed_ticks`, and `name` | `ticket` |
+| `timer_state` | `ticket` | Pending timer details or `null` |
 | `control_timer` | `ticket`, and `control` of `pause`, `resume`, or `reset` | `changed` |
 | `begin_worker` | `owner` node key, optional `group`. ABI 1.23 also accepts optional `exclusive` | `ticket` |
 | `workers` | None | Active `workers` in ticket order, each with `ticket`, `owner` identity, and `group` |
@@ -42,7 +43,7 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `cancel_workers` | `owner` node key and optional `group` | Cancelled `tickets` in ticket order |
 | `finish_worker` | `ticket`, and `outcome` of `{"kind":"completed","value":42}` or `{"kind":"failed","message":"reason"}` | `accepted`. False means that ticket can no longer publish |
 | `cancel_task` | `ticket` | `cancelled` |
-| `poll_runtime` | None | One timer or worker event, or `null` |
+| `poll_runtime` | Optional `timer_details` | One timer or worker event, or `null` |
 | `input` | `input` object with `kind` and its fields | `null`. Headless sessions only |
 | `poll` | `timeout_ms` | One input event |
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
@@ -82,6 +83,22 @@ request accepts an optional `missed_ticks` policy for repeating timers.
 One-shot timers deliver once when due. Pause and resume retain a
 scheduled deadline. Reset restores the initial delay and tick limit.
 Rust exposes these policies through `Session::schedule_timer_with_policy`.
+
+ABI 1.48 advertises `TERMITE_CAP_TIMER_DIAGNOSTICS`. A timer may have
+an optional `name`. Use `timer_state` to inspect its owner and generation,
+pause state, stored deadline, missed-tick policy, delivered count,
+skipped slots, and remaining budget. The query leaves scheduling alone.
+An initially paused timer has no deadline until its first resume.
+Unbounded intervals report `remaining: null`; finished, cancelled, and
+unmounted timers return `null`. Reset restarts the counters.
+
+Set `timer_details: true` when polling to include a `timer` object on
+timer events. It reports the scheduled `deadline`, the `observed` time
+at delivery, and the counters after that delivery. Both times are
+relative to the session clock and encoded as `{secs, nanos}`.
+The skipped counter covers slots discarded by the `skip` policy.
+Rust exposes these details with `Session::timer_info` and
+`Session::poll_runtime_with_timer_tick`.
 
 ABI 1.23 advertises `TERMITE_CAP_WORKER_GROUPS`. By default, supplying a
 group to `begin_worker` replaces pending work in that group for the same

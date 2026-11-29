@@ -93,8 +93,8 @@ pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{
-    Cancellation, RuntimeEvent, TaskId, TimerControl, TimerMissedTicks, TimerOptions, WorkResult,
-    WorkerContext, WorkerInfo, WorkerOptions, WorkerProgress, WorkerTotal,
+    Cancellation, RuntimeEvent, TaskId, TimerControl, TimerInfo, TimerMissedTicks, TimerOptions,
+    TimerTick, WorkResult, WorkerContext, WorkerInfo, WorkerOptions, WorkerProgress, WorkerTotal,
 };
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 use shortcuts::Shortcuts;
@@ -563,8 +563,27 @@ impl Session {
         missed_ticks: TimerMissedTicks,
         action: ActionId,
     ) -> Result<TaskId, Error> {
+        self.schedule_timer_named(owner, options, missed_ticks, action, None)
+    }
+
+    /// Schedule a timer with an optional name for diagnostics.
+    pub fn schedule_timer_named(
+        &mut self,
+        owner: Key,
+        options: TimerOptions,
+        missed_ticks: TimerMissedTicks,
+        action: ActionId,
+        name: Option<String>,
+    ) -> Result<TaskId, Error> {
         let owner = self.task_owner(owner)?;
-        self.scheduler.timer(owner, options, missed_ticks, action)
+        self.scheduler
+            .timer(owner, options, missed_ticks, action, name)
+    }
+
+    /// Inspect a pending timer without consuming a runtime event.
+    pub fn timer_info(&self, ticket: TaskId) -> Result<Option<TimerInfo>, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.timer_info(ticket))
     }
 
     /// Pause, resume, or reset a pending timer. An expired or cancelled ticket returns false.
@@ -681,6 +700,14 @@ impl Session {
     pub fn poll_runtime(&mut self) -> Result<Option<RuntimeEvent>, Error> {
         self.ensure_open()?;
         Ok(self.scheduler.poll())
+    }
+
+    /// Read the next runtime event with timing information for timer ticks.
+    pub fn poll_runtime_with_timer_tick(
+        &mut self,
+    ) -> Result<Option<(RuntimeEvent, Option<TimerTick>)>, Error> {
+        self.ensure_open()?;
+        Ok(self.scheduler.poll_detailed(true))
     }
 
     fn task_owner(&self, key: Key) -> Result<ComponentId, Error> {

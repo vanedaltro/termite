@@ -46,6 +46,13 @@ Applications SHALL schedule one-shot and repeating timers and background work, r
 - AND skipping delivers the newest due slot, counts older slots against a finite budget, and keeps the original schedule
 - AND catch-up delivers overdue ticks in deadline and ticket order
 
+#### Scenario: Inspect a timer and its delivered tick
+- GIVEN a named timer belongs to a mounted component
+- WHEN the application inspects the timer or requests details on a delivered tick
+- THEN it can read the owner generation, timer deadline and delivery counters
+- AND passive inspection leaves scheduling unchanged
+- AND reset clears the counters and unmount removes the pending timer
+
 #### Scenario: Control a finite timer on its mounted owner
 - GIVEN a mounted owner schedules a finite interval that starts paused
 - WHEN the application resumes it, pauses it again, and resets it

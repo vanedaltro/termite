@@ -109,13 +109,14 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_LOG_OPERATIONS, CAP_LOG_WRAP, CAP_LOG_LINE_LIMIT, CAP_LOG_TEXT_FORMAT,
         CAP_LOG_REPR_HIGHLIGHT, CAP_LOG_HIGHLIGHT_RULES, CAP_LOG_RENDERABLE,
         CAP_LOG_WRITE_SCROLL, CAP_LOG_WIDTH_OPTIONS, CAP_LOG_DEFERRED_WRITES,
-        CAP_LOG_ANIMATED_SCROLL, CAP_COMPONENT_QUERIES, CAP_TIMER_MISSED_TICKS, _load,
+        CAP_LOG_ANIMATED_SCROLL, CAP_COMPONENT_QUERIES, CAP_TIMER_MISSED_TICKS,
+        CAP_TIMER_DIAGNOSTICS, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 47
+    assert api.termite_abi_version() & 0xFFFF >= 48
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -160,6 +161,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_LOG_ANIMATED_SCROLL
     assert capabilities & CAP_COMPONENT_QUERIES
     assert capabilities & CAP_TIMER_MISSED_TICKS
+    assert capabilities & CAP_TIMER_DIAGNOSTICS
 
 
 def verify_terminal(stage, enhanced):
@@ -294,6 +296,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "application-output")
     verify_replay(stage, sys.argv[2], "timer-control")
     verify_replay(stage, sys.argv[2], "timer-missed-ticks")
+    verify_replay(stage, sys.argv[2], "timer-diagnostics")
     verify_replay(stage, sys.argv[2], "worker-groups")
     verify_replay(stage, sys.argv[2], "worker-progress")
     verify_replay(stage, sys.argv[2], "data-table")

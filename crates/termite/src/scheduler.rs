@@ -24,7 +24,7 @@ pub struct TimerOptions {
 }
 
 /// Determines how repeating timers handle deadlines that have already passed.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TimerMissedTicks {
     /// Deliver one overdue tick and restart the interval from the delivery time.
@@ -34,6 +34,31 @@ pub enum TimerMissedTicks {
     Skip,
     /// Keep overdue ticks available, one event per poll.
     CatchUp,
+}
+
+/// State of a pending timer on the session clock.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct TimerInfo {
+    pub ticket: TaskId,
+    pub owner: ComponentId,
+    pub name: Option<String>,
+    pub paused: bool,
+    pub deadline: Option<Duration>,
+    pub remaining: Option<u64>,
+    pub delivered: u64,
+    pub skipped: u64,
+    pub missed_ticks: TimerMissedTicks,
+}
+
+/// Timing details captured when a timer event is delivered.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct TimerTick {
+    pub name: Option<String>,
+    pub deadline: Duration,
+    pub observed: Duration,
+    pub delivered: u64,
+    pub skipped: u64,
+    pub remaining: Option<u64>,
 }
 
 /// Change the state of a scheduled timer.
@@ -200,6 +225,9 @@ struct Timer {
     remaining: Option<u64>,
     missed_ticks: TimerMissedTicks,
     action: u64,
+    name: Option<String>,
+    delivered: u64,
+    skipped: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -210,6 +238,12 @@ enum TimerState {
 }
 
 impl Timer {
+    fn remaining_for(options: TimerOptions) -> Option<u64> {
+        options
+            .ticks
+            .or_else(|| options.repeat.is_none().then_some(1))
+    }
+
     fn skip_overdue(&mut self, now: Duration) -> bool {
         let (TimerMissedTicks::Skip, TimerState::Scheduled(deadline), Some(interval)) =
             (self.missed_ticks, self.state, self.options.repeat)
@@ -221,13 +255,16 @@ impl Timer {
         }
         let late = (now - deadline).as_nanos();
         let interval = interval.as_nanos();
+        let skipped = late / interval;
         if let Some(remaining) = &mut self.remaining {
-            let skipped = late / interval;
             if skipped >= u128::from(*remaining) {
                 return false;
             }
             *remaining -= skipped as u64;
         }
+        self.skipped = self
+            .skipped
+            .saturating_add(u64::try_from(skipped).unwrap_or(u64::MAX));
         // Keep the phase and deliver the latest slot even when a live poll arrives late.
         let remainder = late % interval;
         let remainder = Duration::new(
@@ -316,6 +353,7 @@ impl Scheduler {
         options: TimerOptions,
         missed_ticks: TimerMissedTicks,
         action: u64,
+        name: Option<String>,
     ) -> Result<TaskId, Error> {
         if options.repeat == Some(Duration::ZERO)
             || options.ticks == Some(0)
@@ -339,12 +377,34 @@ impl Scheduler {
                 owner,
                 state,
                 options,
-                remaining: options.ticks,
+                remaining: Timer::remaining_for(options),
                 missed_ticks,
                 action,
+                name,
+                delivered: 0,
+                skipped: 0,
             },
         );
         Ok(id)
+    }
+
+    pub(crate) fn timer_info(&self, ticket: TaskId) -> Option<TimerInfo> {
+        let timer = self.timers.get(&ticket)?;
+        let (paused, deadline) = match timer.state {
+            TimerState::Scheduled(deadline) => (false, Some(deadline)),
+            TimerState::Paused(deadline) => (true, deadline),
+        };
+        Some(TimerInfo {
+            ticket,
+            owner: timer.owner,
+            name: timer.name.clone(),
+            paused,
+            deadline,
+            remaining: timer.remaining,
+            delivered: timer.delivered,
+            skipped: timer.skipped,
+            missed_ticks: timer.missed_ticks,
+        })
     }
 
     pub(crate) fn control_timer(
@@ -372,7 +432,9 @@ impl Scheduler {
             }
             (TimerControl::Reset, _) => {
                 let deadline = from_now()?;
-                timer.remaining = timer.options.ticks;
+                timer.remaining = Timer::remaining_for(timer.options);
+                timer.delivered = 0;
+                timer.skipped = 0;
                 TimerState::Scheduled(deadline)
             }
             _ => return Ok(false),
@@ -577,9 +639,16 @@ impl Scheduler {
     }
 
     pub(crate) fn poll(&mut self) -> Option<RuntimeEvent> {
+        self.poll_detailed(false).map(|(event, _)| event)
+    }
+
+    pub(crate) fn poll_detailed(
+        &mut self,
+        details: bool,
+    ) -> Option<(RuntimeEvent, Option<TimerTick>)> {
         self.collect_workers();
         if let Some(event) = self.ready.pop_front() {
-            return Some(event);
+            return Some((event, None));
         }
         let now = self.now();
         let mut due = None;
@@ -605,6 +674,15 @@ impl Scheduler {
         if let Some(remaining) = &mut timer.remaining {
             *remaining -= 1;
         }
+        timer.delivered = timer.delivered.saturating_add(1);
+        let tick = details.then(|| TimerTick {
+            name: timer.name.clone(),
+            deadline,
+            observed: now,
+            delivered: timer.delivered,
+            skipped: timer.skipped,
+            remaining: timer.remaining,
+        });
         let anchor = match timer.missed_ticks {
             TimerMissedTicks::Coalesce => now,
             TimerMissedTicks::Skip | TimerMissedTicks::CatchUp => deadline,
@@ -618,7 +696,7 @@ impl Scheduler {
         } else {
             self.timers.remove(&id);
         }
-        Some(event)
+        Some((event, tick))
     }
 
     pub(crate) fn close(&mut self) {
