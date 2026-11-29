@@ -8,6 +8,27 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - WHEN the user changes selection with the keyboard
 - THEN one enabled item remains selected and the action names the new item
 
+#### Scenario: Toggle a standalone radio button
+- GIVEN a standalone radio button starts unchecked and receives focus
+- WHEN the user presses Space and then Enter
+- THEN it emits one checked change and one unchecked change with the same item key
+- AND an arrow key leaves its value unchanged
+
+#### Scenario: Navigate a radio set before committing
+- GIVEN an initially unchecked radio set has a disabled row between two enabled rows
+- WHEN the user moves the cursor, presses Enter twice and clicks another enabled row
+- THEN the cursor skips the disabled row and changing the cursor leaves the selected keys empty
+- AND only the first Enter and the later click emit committed changes
+- AND the set exposes a single focus stop and displays the cursor independently of the checked marker
+
+#### Scenario: Keep committed state keyed during radio set updates
+- GIVEN multiple rows are initially checked and the first checked row is disabled
+- WHEN the set mounts and the caller checks an enabled row programmatically
+- THEN the first checked row is initially committed and the cursor begins on an enabled row
+- AND checking an enabled row replaces the committed key exactly once
+- AND reordering the mounted set retains the committed key
+- AND stale updates cannot change a replacement mount
+
 #### Scenario: Dismiss a select menu without committing its highlighted option
 - GIVEN the user has opened a select menu and highlighted another option
 - WHEN the user presses Escape or moves focus to a different control

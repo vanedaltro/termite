@@ -83,6 +83,41 @@ The maintainer approved this compatibility design for implementation. The
 implementation will document the public Rust types, extended snapshot
 encoding and backend support table alongside the verified behavior.
 
+## Proposed standalone radio buttons and radio sets
+
+The existing radio choice auto-selects an enabled item and commits on
+arrow movement. [Pinned probes](catalog-evidence.md#radio-buttons-and-radio-sets)
+found separate boolean and navigate-then-commit behavior in Textual.
+
+- Add an opt-in radio interaction option to the existing Rust choice
+  builder and shared document scene. Offer standalone and radio-set
+  modes with capability discovery. Keep the existing radio constructor
+  and document field defaults. Reuse keyed widget state and events to
+  report cursor movement and committed selections.
+- In standalone mode require one item. Default its value to false and
+  let Space, Enter, and pointer activation toggle it. Arrow keys leave
+  the value unchanged. Report a committed change with the item key and
+  the resulting empty or one-element selection.
+- In radio-set mode keep one focus stop with an enabled cursor and a
+  separate optional committed key. Arrow keys wrap and skip disabled
+  items on both axes. Space or Enter commits the cursor, and a click on
+  an enabled row moves the cursor and commits that row. Selecting the
+  committed row again keeps the value and emits no change. Use existing
+  scroll and hit geometry and give the cursor a visual treatment
+  independent of the checked marker. Allow compact presentation.
+- Resolve multiple initial checked keys by keeping the first in display
+  order, including a disabled checked member. On keyed replacement
+  retain the committed key while it still exists and reconcile the
+  cursor against enabled rows. Scope both to the component generation
+  and interaction mode. Provide a typed value update for standalone and
+  group members. In a group, checking a member replaces the committed key
+  and unchecking the committed member preserves it. Invalid or stale
+  updates leave the current state intact.
+- Exercise untouched legacy radio, both new modes, empty selections,
+  repeated commits, programmatic updates, preselected disabled members,
+  group navigation, clipped clicks and keyed updates. Verify decorated
+  cells, outcomes and focus across the six installed APIs.
+
 ## Proposed loading indicators and component covers
 
 Termite's busy progress display takes a caller-supplied phase. The

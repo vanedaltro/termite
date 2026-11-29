@@ -108,9 +108,12 @@
   - [x] Publish optional field validation diagnostics on edits, blur and submission attempts. [Shared validation event replay](../../../tests/fixtures/field-validation-events.ndjson)
   - [x] Validate whole-field regular expressions and absolute URL syntax. [Shared pattern validation replay](../../../tests/fixtures/field-patterns.ndjson)
   - [x] Accept application-defined field validation results for the current mounted value. [Shared custom validation replay](../../../tests/fixtures/host-field-validation.ndjson)
-- [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
+- [ ] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
   - [x] Dismiss a select on Escape, Tab, programmatic focus or pointer focus transfer. Verify committed value, restored cursor, reflow and event routing. [Select dismissal replay](../../../tests/fixtures/select-dismissal.ndjson)
   - [x] Reveal the choices within allocated rows. Verify OptionList, multi-selection, expanded Select and radio hit testing, wheel panning and disabled cursor hints. [Choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson)
+  - [x] Compare standalone radio and radio-set behavior against the existing radio choice. [Radio interaction evidence](catalog-evidence.md#radio-buttons-and-radio-sets)
+  - [ ] Review the [radio interaction design](design.md#proposed-standalone-radio-buttons-and-radio-sets) before implementing the opt-in modes.
+  - [ ] Verify both modes and the legacy radio contract through the six installed APIs with keyboard, pointer, programmatic and keyed updates.
   - [x] Verify title and subtitle refresh and dispatch visible footer bindings without moving focus. [Footer action replay](../../../tests/fixtures/footer-actions.ndjson)
   - [x] Verify screen title inheritance, suspended and modal headers, and layout refresh on override. [Screen title replay](../../../tests/fixtures/screen-titles.ndjson)
   - [x] Verify wheel and programmatic footer scrolling, clipped action targets, and scroll propagation at the edge. [Footer scroll replay](../../../tests/fixtures/footer-scroll.ndjson)
