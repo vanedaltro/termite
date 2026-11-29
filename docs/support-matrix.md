@@ -10,9 +10,9 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The source archive at `7f9e0f9` passed the [installed consumer suite](../tests/verify-consumers.sh)
+The source archive at `e9cb115` passed the [installed consumer suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 4,698 expected replies across 123
+C++, Python, Go, and Lua each matched 4,708 expected replies across 123
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
 sources and passed against the candidate's ABI 1.71 library. The
@@ -22,7 +22,7 @@ and in the native fixed and inline viewports.
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
 | In-memory headless | Six independently installed language consumers on macOS arm64 | Deterministic clock, injected input, and styled logical frames. Live terminal operations require a live profile. [Transport replay](../tests/fixtures/transport.ndjson) |
-| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `7f9e0f9` | Raw mode, alternate screen, resize, input, rendering, attribute transitions, styled OSC 8, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
+| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `e9cb115` | Raw mode, alternate screen, resize, input, rendering, attribute transitions, styled OSC 8, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
 | Crossterm fixed and inline | Native Rust macOS PTY | Primary screen, viewport-local geometry, scrollback insertion above inline content, viewport-aware styles, text effects, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
 | Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `4949415` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, text effects, styled OSC 8, and suspension passed. Termwiz uses the default underline color and omits overline. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
 | Browser server | Local macOS protocol verification with Rust 1.88 at `4949415` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
@@ -63,7 +63,7 @@ so every requirement has an entry.
 | Grid and docking | Track spans, gaps, weighted sizing, automatic track and span measurement, sized slots, docks and layers | Six APIs in [typed grid](../tests/fixtures/grid-and-docking.ndjson), [stylesheet grid](../tests/fixtures/stylesheet-grid.ndjson), [slot sizing](../tests/fixtures/grid-slot-sizing.ndjson), [span sizing](../tests/fixtures/grid-span-sizing.ndjson), and [layer layout](../tests/fixtures/stylesheet-layer-layout.ndjson) |
 | Positioning and layer composition | Absolute and relative positioning, visibility, layout exclusion, clipping, and shadows | Six APIs in [positions](../tests/fixtures/stylesheet-position.ndjson), [layers](../tests/fixtures/stylesheet-layers.ndjson), [display](../tests/fixtures/stylesheet-display.ndjson), and [shadows](../tests/fixtures/stylesheet-shadows.ndjson) |
 | Scrollable regions | Nested scroll, forced reveal, per-axis locks, gutters, thumb dragging | Six APIs in [scroll policy](../tests/fixtures/scroll-policy.ndjson), [overflow](../tests/fixtures/stylesheet-overflow.ndjson), and [scrollbars](../tests/fixtures/scrollbars.ndjson) |
-| Stylesheet cascade | Combinators, nesting, specificity, state, focus-capability and inline viewport selectors, variables and reload | Six APIs in [nesting](../tests/fixtures/stylesheet-nesting.ndjson), [states](../tests/fixtures/stylesheet-states.ndjson), [inline viewport PTY](../tests/verify_transport.py), and [variables](../tests/fixtures/stylesheet-variables.ndjson) |
+| Stylesheet cascade | Combinators, nesting, specificity, state, focus-capability and inline viewport selectors, visible sibling parity, variables and reload | Six APIs in [nesting](../tests/fixtures/stylesheet-nesting.ndjson), [states](../tests/fixtures/stylesheet-states.ndjson), [sibling parity](../tests/fixtures/stylesheet-siblings.ndjson), [inline viewport PTY](../tests/verify_transport.py), and [variables](../tests/fixtures/stylesheet-variables.ndjson) |
 | Theme tokens and switching | Light/dark palettes, named tokens, alpha compositing and color fallback | Six APIs in [theme palettes](../tests/fixtures/theme-palettes.ndjson), [derived tokens](../tests/fixtures/theme-derivatives.ndjson), [paint roles](../tests/fixtures/theme-paint-tokens.ndjson), [color depth](../tests/fixtures/stylesheet-colors.ndjson), and [alpha colors](../tests/fixtures/stylesheet-alpha.ndjson) |
 | Decorations and state styling | Per-edge borders, collapsed junctions, outline shorthands and backdrop colors, titles, keylines, tint, opacity, hatches, pointers, links, scrollbar colors, inherited text modifiers and underline color | Six APIs in [legacy and attributed snapshots](../tests/fixtures/stylesheet-text-attributes.ndjson) and the [style cases](../openspec/changes/specify-upstream-feature-parity/catalog-evidence.md#style-cases) |
 | Animation and transitions | Timeline samples and painted animation states | Six APIs in [gallery steps 86–100](../tests/fixtures/gallery-content.ndjson#L86). Native [timing and cancellation](../crates/termite/tests/motion.rs) |
@@ -98,7 +98,7 @@ so every requirement has an entry.
 | Upstream integrations and assets | Language bindings for composition and actions, native drawing, diagnostics, and original examples | See the [integration profiles and evidence](#upstream-integration-profiles) |
 
 The workspace manifests, lockfile, and 11 locked Cargo graphs passed the
-Ratatui exclusion check with Rust 1.88 at `7f9e0f9`. The graphs cover default Rust and FFI,
+Ratatui exclusion check with Rust 1.88 at `e9cb115`. The graphs cover default Rust and FFI,
 each optional backend through both interfaces, browser, alloc-only, and the
 all-feature workspace across all targets. The same verifier runs in the Ubuntu
 and macOS jobs. [Dependency profile verifier](../tests/verify_dependency_profiles.py)

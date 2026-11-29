@@ -313,6 +313,15 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `e9cb115`, each of the six installed APIs matched 4,708 replies
+across 123 replays on macOS 26.7 arm64 with Rust 1.88. The ten new
+[visible sibling checkpoints](../../../tests/fixtures/stylesheet-siblings.ndjson#L27)
+cover sibling order, paint and visibility declarations based on parity.
+The installed fullscreen, fixed and inline PTYs and five ABI 1.0
+clients passed. The locked workspace suite passed 97 tests, and its
+two PTY probes passed when run by the installed consumer suite. The
+all-feature workspace check and 11 Ratatui-free dependency graphs passed.
+
 At `7f9e0f9`, a fresh source archive passed the installed consumer suite
 on macOS 26.7 arm64 using Rust 1.88, Go 1.27.4 and Lua 5.4.9. Each API
 matched 4,698 expected replies across 123 shared replays. The installed
