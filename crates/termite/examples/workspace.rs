@@ -1,10 +1,10 @@
 use std::time::Duration;
 
 use termite::{
-    BindingScope, Chrome, CommandEntry, Error, Event, HeaderAction, HeaderOptions, InputModes,
-    InteractionInput, KeyBinding, KeyPhase, KeySymbol, Modifiers, NavigationEvent, Node, Overlay,
-    OverlayKind, PointerButton, PointerKind, Property, Rect, RoutedInput, ScreenKind, Session,
-    Shortcut, Style, Theme, Update,
+    BindingScope, Chrome, CommandEntry, Error, Event, FooterPalette, HeaderAction, HeaderOptions,
+    InputModes, InteractionInput, KeyBinding, KeyPhase, KeySymbol, Modifiers, NavigationEvent,
+    Node, Overlay, OverlayKind, PointerButton, PointerKind, Property, Rect, RoutedInput,
+    ScreenKind, Session, Shortcut, Style, Theme, Update,
 };
 
 const EDITOR: u64 = 2;
@@ -47,7 +47,17 @@ fn workspace_view() -> Node {
                 ],
             ),
             Node::label(STATUS, "Ctrl+K commands   Ctrl+G capture   Ctrl+H help"),
-            Node::chrome(8, Chrome::Footer),
+            Node::chrome(8, Chrome::Footer).with_footer_palette(FooterPalette {
+                shortcut: Shortcut {
+                    key: KeySymbol::Character('k'),
+                    modifiers: Modifiers {
+                        control: true,
+                        ..Modifiers::default()
+                    },
+                },
+                label: None,
+                key_display: None,
+            }),
         ],
     )
 }

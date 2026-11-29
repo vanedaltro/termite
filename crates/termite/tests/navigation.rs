@@ -1,10 +1,10 @@
 use std::time::Duration;
 
 use termite::{
-    CommandEntry, Error, Event, FocusEvent, FooterGroup, FooterOptions, FooterPresentation,
-    HeaderAction, HeaderOptions, Input, InteractionInput, KeyPhase, KeySymbol, Modifiers,
-    NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind, ScreenTitles,
-    Session, Size, Style, Theme, ViewError,
+    Chrome, CommandEntry, Error, Event, FocusEvent, FooterGroup, FooterOptions, FooterPalette,
+    FooterPresentation, HeaderAction, HeaderOptions, Input, InteractionInput, KeyPhase, KeySymbol,
+    Modifiers, NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind,
+    ScreenTitles, Session, Shortcut, Size, Style, Theme, ViewError,
 };
 
 fn setup() -> Session {
@@ -33,6 +33,25 @@ fn modal() -> Node {
 
 fn nav(session: &mut Session) -> Vec<NavigationEvent> {
     std::iter::from_fn(|| session.poll_navigation().unwrap()).collect()
+}
+
+#[test]
+fn invalid_palette_key_label_leaves_the_mounted_view_intact() {
+    let mut session = setup();
+    session.submit(Node::label(9, "Keep")).unwrap();
+    let footer = Node::chrome(9, Chrome::Footer).with_footer_palette(FooterPalette {
+        shortcut: Shortcut {
+            key: KeySymbol::Character('p'),
+            modifiers: Modifiers::default(),
+        },
+        label: None,
+        key_display: Some("two\nlines".into()),
+    });
+    assert!(matches!(
+        session.submit(footer),
+        Err(Error::InvalidView(ViewError::InvalidWidget(9)))
+    ));
+    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "K");
 }
 
 #[test]

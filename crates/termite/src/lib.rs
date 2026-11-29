@@ -56,7 +56,8 @@ pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentat
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use choice::{Choice, ChoiceItem, ChoiceKind};
 pub use chrome::{
-    Chrome, FooterGroup, FooterOptions, FooterPresentation, HeaderAction, HeaderOptions,
+    Chrome, FooterGroup, FooterOptions, FooterPalette, FooterPresentation, HeaderAction,
+    HeaderOptions,
 };
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};

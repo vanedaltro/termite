@@ -2406,7 +2406,11 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Footer(footer) => {
                 self.frame.chrome_measurements.hints = true;
-                span_columns(&footer.display(self.details.hints).spans)
+                let (text, palette) = footer.display(self.details.hints);
+                let columns = span_columns(&text.spans);
+                let pinned = palette.as_ref().map_or(0, |text| span_columns(&text.spans));
+                let separator = if columns > 0 && pinned > 0 { 2 } else { 0 };
+                columns.saturating_add(pinned).saturating_add(separator)
             }
             Kind::Row(children) => {
                 let mut count = 0u16;
@@ -3423,9 +3427,22 @@ impl<'view> Painter<'_, 'view> {
                 self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
             }
             Kind::Footer(footer) => {
-                let mut text = footer.display(self.details.hints);
+                let (mut text, palette) = footer.display(self.details.hints);
+                let pinned = palette
+                    .as_ref()
+                    .map_or(0, |line| span_columns(&line.spans))
+                    .min(bounds.width);
+                let gap = if pinned > 0 && !text.spans.is_empty() && bounds.width - pinned > 2 {
+                    2
+                } else {
+                    0
+                };
+                let viewport = Rect {
+                    width: bounds.width - pinned - gap,
+                    ..bounds
+                };
                 let layout = crate::scroll::ScrollLayout::horizontal_only(
-                    bounds,
+                    viewport,
                     span_columns(&text.spans),
                     node.flow_scroll.0,
                 );
@@ -3440,7 +3457,45 @@ impl<'view> Painter<'_, 'view> {
                         regions.push((node.key, layout));
                     }
                 }
-                self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
+                self.paint_static_text(
+                    node.key,
+                    viewport,
+                    clip.intersection(viewport),
+                    &text,
+                    None,
+                    self.theme.text,
+                );
+                if let Some(palette) = palette {
+                    if gap > 0 {
+                        let separator = crate::RichText::plain("│ ");
+                        let area = Rect {
+                            x: viewport.right(),
+                            width: gap,
+                            ..bounds
+                        };
+                        self.paint_static_text(
+                            node.key,
+                            area,
+                            clip.intersection(area),
+                            &separator,
+                            None,
+                            self.theme.text,
+                        );
+                    }
+                    let area = Rect {
+                        x: bounds.right() - i32::from(pinned),
+                        width: pinned,
+                        ..bounds
+                    };
+                    self.paint_static_text(
+                        node.key,
+                        area,
+                        clip.intersection(area),
+                        &palette,
+                        None,
+                        self.theme.text,
+                    );
+                }
             }
             Kind::Panes(panes) if panes.has_header() => {
                 let text = panes.header(self.details.selectors.focus == Some(node.key));
@@ -3664,7 +3719,12 @@ impl<'view> Painter<'_, 'view> {
         let (mut glyphs, attributes): (Vec<_>, Vec<_>) = help
             .as_ref()
             .map_or_else(Vec::new, |help| {
-                let help_limit = if self.details.hints.is_empty() {
+                let help_limit = if !self
+                    .details
+                    .hints
+                    .iter()
+                    .any(crate::chrome::KeyHint::visible)
+                {
                     bounds.height
                 } else {
                     bounds.height.saturating_sub(1).div_ceil(2)

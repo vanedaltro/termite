@@ -42,6 +42,13 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - AND a single member uses its own description
 - AND invalid or overlapping group memberships leave the mounted view intact
 
+#### Scenario: A command palette hint stays at the footer edge
+- GIVEN a footer pins the shortcut for the command palette
+- WHEN the other hints scroll or focus changes the winning binding
+- THEN the palette hint stays at the right edge and its visible cells dispatch the current action
+- AND the pinned entry can use an otherwise hidden binding
+- AND the separator is inert and the scrolling viewport excludes the pinned area
+
 #### Scenario: Headers display screen title overrides
 - GIVEN a session has application-wide titles and multiple screens
 - WHEN a screen overrides either title and the active screen or mode changes

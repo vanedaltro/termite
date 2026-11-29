@@ -1,0 +1,55 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":5}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"row","key":2,"children":[{"kind":"editor","mode":"field","key":3},{"kind":"editor","mode":"field","key":4}]},{"kind":"footer","key":5,"id":"keys","options":{"palette":{"shortcut":{"key":{"character":"p"},"modifiers":{"control":true}},"label":"Commands","key_display":"⌘"}}}]}},"expect":{}}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"a"},"modifiers":{"control":false}},"label":"Alpha","action":31}},"expect":null}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"b"},"modifiers":{"control":false}},"label":"Beta","action":32}},"expect":null}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"c"},"modifiers":{"control":false}},"label":"Gamma","action":33}},"expect":null}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"z"},"modifiers":{"control":false}},"label":"Palette alias","action":71}},"expect":null}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":0,"columns":24}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"a Alpha  b Beta"]]}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"p"},"modifiers":{"control":true}},"label":"","action":71}},"expect":null}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":0,"columns":12,"max_x":12}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"a Alpha  b B│ ⌘ Commands"]],"cell_styles":[[14,1,{"bold":true}],[16,1,{"bold":false}]]}
+{"request":{"op":"text_at","column":12,"row":1},"expect":null}
+{"request":{"op":"text_at","column":14,"row":1},"expect":{"key":5,"target":{"action":71}}}
+{"request":{"op":"text_at","column":23,"row":1},"expect":{"key":5,"target":{"action":71}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":12,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"targeted"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":14,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":71}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"p"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":71}}}
+{"request":{"op":"scroll_to","key":5,"x":12,"y":0},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"eta  c Gamma│ ⌘ Commands"]]}
+{"request":{"op":"text_at","column":14,"row":1},"expect":{"key":5,"target":{"action":71}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":23,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":71}}}
+{"request":{"op":"bind_key","scope":{"component":3},"binding":{"shortcut":{"key":{"character":"p"},"modifiers":{"control":true}},"label":"Scoped","action":76}},"expect":null}
+{"request":{"op":"text_at","column":14,"row":1},"expect":{"key":5,"target":{"action":76}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":14,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":76}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"p"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":76}}}
+{"request":{"op":"focus","key":4},"expect":null}
+{"request":{"op":"text_at","column":14,"row":1},"expect":{"key":5,"target":{"action":71}}}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":12,"max_x":12,"columns":12}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":4,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":4,"rows":5}}}
+{"request":{"op":"draw"},"expect":{"focus":4},"cells":[[0,1,"⌘ Co"]]}
+{"request":{"op":"scroll_state","key":5},"expect":{"columns":0}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":3,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":71}}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":48,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":48,"rows":5}}}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":0,"columns":36,"max_x":0}}
+{"request":{"op":"stylesheet","css":"#keys { width: auto; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"row","key":1,"children":[{"kind":"footer","key":5,"id":"keys","options":{"palette":{"shortcut":{"key":{"character":"p"},"modifiers":{"control":true}},"label":"Commands","key_display":"⌘"}}},{"kind":"label","key":8,"text":"Body","id":"body"}]}},"expect":{}}
+{"request":{"op":"inspect","selector":"#keys"},"expect":{"geometry":[{"key":5,"bounds":[0,0,36,5]}]}}
+{"request":{"op":"inspect","selector":"#body"},"expect":{"geometry":[{"key":8,"bounds":[36,0,12,5]}]}}
+{"request":{"op":"stylesheet","css":""},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"row","key":2,"children":[{"kind":"editor","mode":"field","key":3},{"kind":"editor","mode":"field","key":4}]},{"kind":"footer","key":5,"id":"keys","options":{"palette":{"shortcut":{"key":{"character":"p"},"modifiers":{"control":true}}}}}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[34,1,"Ctrl+p palette"]]}
+{"request":{"op":"text_at","column":34,"row":1},"expect":{"key":5,"target":{"action":71}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"row","key":2,"children":[{"kind":"editor","mode":"field","key":3},{"kind":"editor","mode":"field","key":4}]},{"kind":"footer","key":5,"id":"keys","options":{"palette":{"shortcut":{"key":{"character":"m"},"modifiers":{"control":true}},"label":"Commands"}}}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"a Alpha  b Beta  c Gamma  z Palette alias"]]}
+{"request":{"op":"text_at","column":47,"row":1},"expect":null}

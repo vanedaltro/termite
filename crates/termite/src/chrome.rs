@@ -6,8 +6,8 @@ use std::{
 };
 
 use crate::{
-    ActionId, Error, Invalidation, Key, KeyBinding, KeySymbol, RichText, Session, TextOverflow,
-    TextSpan, TextStyle, TextTarget, ViewError, view::Kind,
+    ActionId, Error, Invalidation, Key, KeyBinding, KeySymbol, RichText, Session, Shortcut,
+    TextOverflow, TextSpan, TextStyle, TextTarget, ViewError, view::Kind,
 };
 
 /// Initial height and pointer behavior for a session header.
@@ -56,6 +56,55 @@ pub struct FooterGroup {
     pub compact: bool,
 }
 
+/// A shortcut pinned to the footer as a command palette entry.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FooterPalette {
+    pub shortcut: Shortcut,
+    pub label: Option<String>,
+    pub key_display: Option<String>,
+}
+
+impl FooterPalette {
+    fn display(&self, hint: &KeyHint) -> RichText {
+        let chord = self
+            .key_display
+            .as_deref()
+            .unwrap_or(&hint.text[..hint.chord_len]);
+        let label = self.label.as_deref().unwrap_or_else(|| {
+            hint.text[hint.chord_len + 1..]
+                .lines()
+                .next()
+                .filter(|label| !label.is_empty())
+                .unwrap_or("palette")
+        });
+        let target = TextTarget::Action(hint.action);
+        let mut spans = vec![
+            TextSpan::plain(chord)
+                .styled(TextStyle {
+                    bold: Some(true),
+                    ..TextStyle::default()
+                })
+                .targeted(target.clone()),
+        ];
+        if !label.is_empty() {
+            spans.push(TextSpan::plain(format!(" {label}")).targeted(target));
+        }
+        one_line(spans)
+    }
+
+    fn valid(&self) -> bool {
+        self.label
+            .iter()
+            .chain(self.key_display.iter())
+            .all(|text| !text.chars().any(char::is_control))
+            && self
+                .key_display
+                .as_ref()
+                .is_none_or(|text| !text.trim().is_empty())
+    }
+}
+
 const FOOTER_SCROLL_DURATION: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,12 +119,25 @@ pub(crate) struct Footer {
     pub options: FooterOptions,
     pub presentation: FooterPresentation,
     pub groups: Vec<FooterGroup>,
+    pub palette: Option<FooterPalette>,
     pub motion: Option<FooterMotion>,
 }
 
 impl Footer {
-    pub(crate) fn display(&self, hints: &[KeyHint]) -> RichText {
-        footer_text(hints, self.presentation, &self.groups)
+    pub(crate) fn display(&self, hints: &[KeyHint]) -> (RichText, Option<RichText>) {
+        let pinned = self.palette.as_ref().and_then(|palette| {
+            hints
+                .iter()
+                .find(|hint| hint.shortcut == palette.shortcut)
+                .map(|hint| (palette, hint))
+        });
+        let text = footer_text(
+            hints,
+            self.presentation,
+            &self.groups,
+            pinned.map(|(_, hint)| hint.action),
+        );
+        (text, pinned.map(|(palette, hint)| palette.display(hint)))
     }
 
     pub(crate) fn valid(&self) -> bool {
@@ -85,7 +147,7 @@ impl Footer {
                 && !group.label.trim().is_empty()
                 && !group.label.chars().any(char::is_control)
                 && group.actions.iter().all(|&action| actions.insert(action))
-        })
+        }) && self.palette.as_ref().is_none_or(FooterPalette::valid)
     }
 
     pub(crate) fn advance(&mut self, current: &mut u16, now: Duration, reduced: bool) -> bool {
@@ -184,6 +246,13 @@ pub(crate) struct KeyHint {
     text: String,
     chord_len: usize,
     action: ActionId,
+    shortcut: Shortcut,
+}
+
+impl KeyHint {
+    pub(crate) fn visible(&self) -> bool {
+        self.text.len() > self.chord_len + 1
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -230,9 +299,13 @@ impl Chrome {
                 }
                 spans
             }
-            Self::Footer => return footer_text(hints, FooterPresentation::default(), &[]),
+            Self::Footer => return footer_text(hints, FooterPresentation::default(), &[], None),
             Self::KeyPanel { .. } | Self::HelpPanel { .. } => {
-                let lines: Vec<_> = hints.iter().map(|hint| hint.text.as_str()).collect();
+                let lines: Vec<_> = hints
+                    .iter()
+                    .filter(|hint| hint.visible())
+                    .map(|hint| hint.text.as_str())
+                    .collect();
                 vec![TextSpan::plain(lines.join("\n"))]
             }
             Self::Separator => vec![TextSpan::plain("─".repeat(usize::from(width)))],
@@ -258,7 +331,7 @@ impl Chrome {
 
 pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<KeyHint> {
     let mut output = Vec::new();
-    for binding in bindings.iter().filter(|binding| !binding.label.is_empty()) {
+    for binding in bindings {
         let modifiers = binding.shortcut.modifiers;
         let mut chord = String::new();
         for (enabled, prefix) in [
@@ -284,6 +357,7 @@ pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<KeyHint> {
             text: format!("{chord} {}", binding.label),
             chord_len: chord.len(),
             action: binding.action,
+            shortcut: binding.shortcut.clone(),
         });
     }
     output
@@ -293,6 +367,7 @@ fn footer_text(
     hints: &[KeyHint],
     presentation: FooterPresentation,
     groups: &[FooterGroup],
+    pinned_action: Option<ActionId>,
 ) -> RichText {
     let groups_by_action: HashMap<_, _> = groups
         .iter()
@@ -303,6 +378,7 @@ fn footer_text(
     let mut seen = HashSet::new();
     let hints: Vec<_> = hints
         .iter()
+        .filter(|hint| hint.visible() && Some(hint.action) != pinned_action)
         .filter(|hint| {
             let deduplicate = presentation.deduplicate_actions || group_index(hint).is_some();
             !deduplicate || seen.insert(hint.action)
@@ -346,6 +422,10 @@ fn footer_text(
             spans.push(TextSpan::plain(&hint.text).targeted(target));
         }
     }
+    one_line(spans)
+}
+
+fn one_line(spans: Vec<TextSpan>) -> RichText {
     RichText {
         spans,
         overflow: TextOverflow::Clip,

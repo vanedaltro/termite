@@ -1055,6 +1055,7 @@ struct SceneFooterOptions {
     compact: bool,
     deduplicate_actions: bool,
     groups: Vec<crate::FooterGroup>,
+    palette: Option<crate::FooterPalette>,
 }
 
 #[derive(Deserialize)]
@@ -1587,7 +1588,8 @@ impl SceneLayout {
                     deduplicate_actions: options.deduplicate_actions,
                 },
                 options.groups,
-            ),
+            )
+            .with_footer_palette(options.palette),
             Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
             Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
             Self::Separator => Node::chrome(key, Chrome::Separator),

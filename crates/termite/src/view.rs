@@ -219,9 +219,17 @@ impl Node {
                 options,
                 presentation,
                 groups,
+                palette: None,
                 motion: None,
             }),
         )
+    }
+
+    pub fn with_footer_palette(mut self, palette: impl Into<Option<crate::FooterPalette>>) -> Self {
+        if let Kind::Footer(footer) = &mut self.kind {
+            footer.palette = palette.into();
+        }
+        self
     }
 
     pub fn panes(key: Key, mode: PaneMode, items: Vec<Pane>, active: Option<Key>) -> Self {
@@ -653,6 +661,7 @@ impl Node {
                     if new.options == old.options
                         && new.presentation == old.presentation
                         && new.groups == old.groups
+                        && new.palette == old.palette
                     {
                         new.motion = old.motion;
                     }

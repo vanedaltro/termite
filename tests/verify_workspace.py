@@ -120,7 +120,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 70
+    assert api.termite_abi_version() & 0xFFFF >= 71
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -233,18 +233,27 @@ def verify_terminal(stage, enhanced):
             os.kill(process.pid, signal.SIGWINCH)
             report_contains(b"Resize { columns: 40, rows: 10 }")
 
+            trace.clear()
             os.write(master, b"\x1b[<0;1;1M\x1b[<0;1;1m")
             report_contains(b"target: Some(9), outcome: Action(10)")
             report_contains(b'Resumed { screen: "commands" }')
             draw_contains(b"Open secondary")
             os.write(master, b"notif\t\r")
             report_contains(b'ModalResult { screen: "commands", result: Some("Show notification") }')
+            report_contains(b'Resumed { screen: "workspace" }')
             draw_contains(b"Selected")
+
+            trace.clear()
+            os.write(master, b"\x1b[<0;19;5M\x1b[<0;19;5m")
+            report_contains(b"target: Some(8), outcome: Action(10)")
+            report_contains(b'Resumed { screen: "commands" }')
+            os.write(master, b"\x1b[27;1:1u")
+            report_contains(b'Resumed { screen: "workspace" }')
         else:
             os.write(master, b"\t")
             report_contains(b"key: Tab, phase: Press")
 
-        os.write(master, b"\x1b")
+        os.write(master, b"\x1b[27;1:1u" if enhanced else b"\x1b")
         draw_contains(b"\x1b[?1049l")
         assert process.wait(timeout=5) == 0
         for mode in (1000, 1004, 1006, 2004):
@@ -266,9 +275,9 @@ if __name__ == "__main__":
     from termite_tui import Session
 
     with Session(headless=True, columns=1, rows=1) as session:
-        assert session.abi_version >> 16 == 1 and session.abi_version & 0xFFFF >= 70
+        assert session.abi_version >> 16 == 1 and session.abi_version & 0xFFFF >= 71
     subprocess.run([sys.argv[2], "-e", 'local abi = require("termite").abi_version(); '
-                    'assert(abi >> 16 == 1 and abi & 0xffff >= 70)'],
+                    'assert(abi >> 16 == 1 and abi & 0xffff >= 71)'],
                    cwd=stage, timeout=15, check=True)
     verify_replay(stage, sys.argv[2])
     verify_replay(stage, sys.argv[2], "focus")
@@ -319,6 +328,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "footer-presentation")
     verify_replay(stage, sys.argv[2], "header-action")
     verify_replay(stage, sys.argv[2], "footer-groups")
+    verify_replay(stage, sys.argv[2], "footer-palette")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-attributes")

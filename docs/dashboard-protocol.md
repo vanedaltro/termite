@@ -866,6 +866,15 @@ followed by an unlinked group label. A member that appears alone uses
 its own hint. Each shortcut retains its own pointer action and keyboard
 aliases. Rust exposes `FooterGroup` and `Node::footer_with_groups`.
 
+ABI 1.71 adds `footer.options.palette`. Set `shortcut` to the command
+palette binding and optionally override its `label` or `key_display`.
+The footer pins the winning binding at the right edge, including when
+its normal label is empty. An empty binding label defaults to `palette`.
+Other hints scroll in the remaining space, while aliases of the pinned
+action remain available from the keyboard. The separator between the
+two regions is inert. Rust exposes `FooterPalette` and
+`Node::with_footer_palette`.
+
 ABI 1.19 advertises `TERMITE_CAP_SESSION_SUBTITLE`. Send `set_subtitle`
 with a `subtitle` string to update it and `subtitle` to read it back.
 The subtitle is shared by session headers across screens. Headers display
