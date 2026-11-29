@@ -90,7 +90,7 @@ impl FocusNotifications {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct HeaderPress {
+struct PointerPress {
     owner: ComponentId,
     action: Option<crate::ActionId>,
 }
@@ -99,7 +99,7 @@ struct HeaderPress {
 pub(crate) struct Routing {
     capture: Option<ComponentId>,
     pub(crate) editor_capture: Option<ComponentId>,
-    header_press: Option<HeaderPress>,
+    pointer_press: Option<PointerPress>,
     hovered: Option<ComponentId>,
     pub(crate) hover_cell: Option<(u16, u16)>,
     pub(crate) table_hover: bool,
@@ -120,7 +120,7 @@ impl Routing {
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.editor_capture = None;
-        self.header_press = None;
+        self.pointer_press = None;
         self.hovered = None;
         self.hover_cell = None;
         self.table_hover = false;
@@ -149,8 +149,8 @@ impl Routing {
         if self.editor_capture == Some(id) {
             self.editor_capture = None;
         }
-        if self.header_press.is_some_and(|press| press.owner == id) {
-            self.header_press = None;
+        if self.pointer_press.is_some_and(|press| press.owner == id) {
+            self.pointer_press = None;
         }
         if self.hovered == Some(id) {
             self.hovered = None;
@@ -227,6 +227,7 @@ impl Session {
     pub fn capture_pointer(&mut self, owner: Option<Key>) -> Result<(), Error> {
         self.ensure_open()?;
         self.routing.capture = owner.map(|key| self.task_owner(key)).transpose()?;
+        self.routing.pointer_press = None;
         self.clear_table_hover();
         self.routing.editor_capture = None;
         self.clear_scroll_pointer();
@@ -379,11 +380,11 @@ impl Session {
         } else {
             let scrollbar = self.routing.capture_owner().is_none()
                 && self.route_scroll_pointer(target, &input)?;
-            let header_action = self.route_header_click(target.filter(|_| !scrollbar), &input)?;
+            let click_action = self.route_click(target.filter(|_| !scrollbar), &input)?;
             let pointer_action = if scrollbar {
                 None
             } else {
-                header_action.or(self.footer_action(target, &input)?)
+                click_action.or(self.footer_action(target, &input)?)
             };
             let handled = scrollbar
                 || pointer_action.is_some()
@@ -434,7 +435,7 @@ impl Session {
         )))
     }
 
-    fn route_header_click(
+    fn route_click(
         &mut self,
         target: Option<Key>,
         input: &InteractionInput,
@@ -449,7 +450,7 @@ impl Session {
             return Ok(None);
         };
         if pointer == PointerKind::Drag(PointerButton::Left) {
-            self.routing.header_press = None;
+            self.routing.pointer_press = None;
             return Ok(None);
         }
         if !matches!(
@@ -458,33 +459,51 @@ impl Session {
         ) {
             return Ok(None);
         }
-        let header = target
+        let component = target
             .filter(|_| {
                 self.routing.capture_owner().is_none()
                     && self.routing.scroll_pointer.capture().is_none()
             })
             .and_then(|key| self.component(key))
-            .filter(|component| component.kind == crate::ComponentKind::Header)
-            .map(|component| component.id);
-        let hit = if let Some(owner) = header {
-            let action = match self.refresh_frame()?.text_target(column, row) {
-                Some((key, crate::TextTarget::Action(action))) if key == owner.key => Some(*action),
-                _ => None,
-            };
-            let expandable = self
-                .root
-                .as_ref()
-                .and_then(|root| root.find(owner.key))
-                .is_some_and(|node| matches!(&node.kind, Kind::Header(header) if header.options.expand_on_click));
-            (action.is_some() || expandable).then_some(HeaderPress { owner, action })
-        } else {
-            None
+            .map(|component| (component.id, component.kind));
+        let hit = match component {
+            Some((owner, crate::ComponentKind::Button))
+                if self.overlays.pointer_target(column, row).is_none() =>
+            {
+                self.buttons
+                    .get(&owner.key)
+                    .copied()
+                    .map(|action| PointerPress {
+                        owner,
+                        action: Some(action),
+                    })
+            }
+            Some((owner, crate::ComponentKind::Header)) => {
+                let action = match self.refresh_frame()?.text_target(column, row) {
+                    Some((key, crate::TextTarget::Action(action))) if key == owner.key => {
+                        Some(*action)
+                    }
+                    _ => None,
+                };
+                let expandable = self
+                    .root
+                    .as_ref()
+                    .and_then(|root| root.find(owner.key))
+                    .is_some_and(|node| matches!(&node.kind, Kind::Header(header) if header.options.expand_on_click));
+                (action.is_some() || expandable).then_some(PointerPress { owner, action })
+            }
+            _ => None,
         };
         if pointer == PointerKind::Down(PointerButton::Left) {
-            self.routing.header_press = hit;
+            self.routing.pointer_press = hit;
+            if let Some((owner, crate::ComponentKind::Button)) = component
+                && hit.is_some()
+            {
+                self.set_focus(Some(owner.key));
+            }
         } else if let Some(pressed) = self
             .routing
-            .header_press
+            .pointer_press
             .take()
             .filter(|&pressed| Some(pressed) == hit)
         {
@@ -649,6 +668,15 @@ impl Session {
     }
 
     pub(crate) fn reconcile_focus(&mut self) {
+        if let Some(press) = self.routing.pointer_press
+            && (!self.styled_visible(press.owner.key)
+                || self.component(press.owner.key).is_some_and(|component| {
+                    component.kind == crate::ComponentKind::Button
+                        && self.buttons.get(&press.owner.key).copied() != press.action
+                }))
+        {
+            self.routing.pointer_press = None;
+        }
         let key = self.focus.filter(|&key| self.focusable(key)).or_else(|| {
             self.components()
                 .iter()

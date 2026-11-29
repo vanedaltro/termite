@@ -38,6 +38,13 @@ Live sessions request mouse, bracketed paste, and focus reporting only when conf
 
 A shortcut binding has `shortcut` containing `key` and optional `modifiers`, plus `action`, `label`, optional `priority`, and optional `repeat`. Scopes are `"global"`, `"screen"`, and `{"component":2}`. Higher priority wins, and nearest scope breaks a tie. Only the winning binding can emit an action. Releases do not emit actions. Paste goes to the focused registered text recipient as one payload. Applications can use the same recipient for text editing.
 
+Pressing the primary pointer button on an enabled button moves focus
+to it. Releasing over the same mounted button emits its action once.
+Drag, capture, terminal blur, screen changes, and removal cancel the
+gesture. The release also checks that the button is visible and its
+action has stayed the same. Tooltips remain input-transparent and
+owner-routed popovers do not activate the button beneath them.
+
 ## Navigation and command discovery
 
 | Operation | Fields besides `op` | Reply |

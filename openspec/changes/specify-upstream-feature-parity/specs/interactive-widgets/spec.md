@@ -8,6 +8,13 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - WHEN the user changes selection with the keyboard
 - THEN one enabled item remains selected and the action names the new item
 
+#### Scenario: Activate a button by pointer
+- GIVEN ordinary enabled and disabled buttons are mounted
+- WHEN a primary pointer press and release occur on the same enabled button
+- THEN the press focuses the button and the release emits its ordinary action once
+- AND a drag, pointer capture, blur, hidden button, changed action, or screen replacement cancels a pending activation
+- AND a disabled button or a release over a different target produces no action
+
 #### Scenario: Toggle a standalone radio button
 - GIVEN a standalone radio button starts unchecked and receives focus
 - WHEN the user presses Space and then Enter

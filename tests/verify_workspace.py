@@ -329,6 +329,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "footer-animation")
     verify_replay(stage, sys.argv[2], "footer-presentation")
     verify_replay(stage, sys.argv[2], "header-action")
+    verify_replay(stage, sys.argv[2], "button-pointer")
     verify_replay(stage, sys.argv[2], "footer-groups")
     verify_replay(stage, sys.argv[2], "footer-palette")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")

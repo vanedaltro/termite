@@ -188,12 +188,15 @@ async function verify() {
         await page.waitForFunction(() => window.termiteFrames.some((frame) => frame.outcome.action === 42));
         await page.mouse.click(4, 35);
         await page.waitForFunction(() => window.termiteFrames.some((frame) =>
-            frame.input.kind === "pointer" && frame.target === 4));
+            frame.input.kind === "pointer" && frame.input.pointer.up === "left" &&
+            frame.target === 4 && frame.outcome.action === 42));
         await page.mouse.move(4, 51);
         await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "pointer");
         await page.mouse.click(4, 51);
         await page.waitForFunction(() => window.termiteFrames.some((frame) =>
             frame.input.kind === "pointer" && frame.target === 5 && frame.outcome.action === 43));
+        assert.equal(await page.evaluate(() => window.termiteFrames.filter((frame) =>
+            frame.input.kind === "pointer" && frame.outcome.action === 42).length), 1);
         await page.setViewportSize({width: 400, height: 160});
         await page.waitForFunction(() => window.lastTermiteFrame?.columns === 50 && window.lastTermiteFrame.rows === 10);
         const rendered = await page.evaluate(() => window.lastTermiteFrame);
@@ -224,7 +227,7 @@ async function verify() {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium input, header expansion, footer scrolling, attributed frames, conceal, blink, reduced motion, and disconnect verified");
+        console.log("Chromium input, button activation, header expansion, footer scrolling, attributed frames, conceal, blink, reduced motion, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();
