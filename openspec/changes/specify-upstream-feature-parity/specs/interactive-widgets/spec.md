@@ -31,6 +31,14 @@ applications to hide the selection cursor without disabling scrolling.
 - AND a visible selection change emits a non-activating selection event
 - AND hidden cursors retain the new keys without moving the viewport
 
+#### Scenario: Reveal a programmatic table selection on the session clock
+- GIVEN a table has pinned bands and an application selects an offscreen cell
+- WHEN the application requests animated reveal
+- THEN the keyed selection changes immediately and both scroll axes follow the session clock
+- AND resize recalculates the destination while preserving animation progress
+- AND manual scrolling, cursor navigation or replacing the table interrupts the animation
+- AND reduced motion shows the destination immediately
+
 #### Scenario: Pointer presses can activate the current cursor coordinate
 - GIVEN a table enables pointer activation and has a visible cell, row, or column cursor
 - WHEN a left press hits the current row and column keys

@@ -16,7 +16,7 @@ Use the existing Termite cell and frame types for diffs and route terminal outpu
 
 ### Resolve state, styles and motion before paint
 
-Resolve selectors against the active component tree and semantic theme tokens. Preserve the last valid stylesheet on reload and use explicit invalidation for layout, paint and composition. A session time source drives animations, debounce and timers. Headless tests control time and input. Background work delivers results through the owner thread and uses owner and group identity to make cancellation and late completions observable.
+Resolve selectors against the active component tree and semantic theme tokens. Preserve the last valid stylesheet on reload and use explicit invalidation for layout, paint and composition. A session time source drives animations, debounce and timers. Headless tests control time and input. Animated table reveals use the same clock as log scrolling, sample integer offsets from the last position, and resolve the destination from the selected keys and current viewport. Background work delivers results through the owner thread and uses owner and group identity to make cancellation and late completions observable.
 
 ### Arrange stylesheet grids and edge widgets
 

@@ -486,6 +486,8 @@ enum Request {
         row: Option<Key>,
         column: Option<Key>,
         reveal: Option<bool>,
+        #[serde(default)]
+        animate: bool,
     },
     ApplyEditorSuggestion {
         key: Key,
@@ -2130,8 +2132,8 @@ impl Request {
             }
             Self::PollWidget => json!(session.poll_widget()?),
             Self::WidgetState { key } => {
-                if session.has_log_motion {
-                    session.advance_log_motion();
+                if session.has_widget_motion {
+                    session.advance_widget_motion();
                 }
                 let table_bounds = if matches!(session.widget(key), Some(Widget::Table(_))) {
                     session.inspect_frame()?.widget_geometry(key).map(|geometry| geometry.bounds)
@@ -2178,13 +2180,16 @@ impl Request {
                 }
             }
             Self::SortTable { key, columns } => json!({"changed": session.sort_table(key, &columns)?}),
-            Self::MoveTableCursor { key, row, column, reveal } => json!({
-                "changed": session.move_table_cursor(
-                    key,
-                    crate::TablePosition { row, column },
-                    reveal.unwrap_or(true),
-                )?,
-            }),
+            Self::MoveTableCursor { key, row, column, reveal, animate } => {
+                let position = crate::TablePosition { row, column };
+                let reveal = reveal.unwrap_or(true);
+                let changed = if reveal && animate {
+                    session.move_table_cursor_animated(key, position)?
+                } else {
+                    session.move_table_cursor(key, position, reveal)?
+                };
+                json!({"changed": changed})
+            }
             Self::ValidateField { key } => {
                 let failures = session.validate_field(key)?;
                 json!({"valid": failures.is_empty(), "failures": failures})

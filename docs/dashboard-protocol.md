@@ -665,6 +665,15 @@ retain their own events. The option defaults to `false`, so existing
 tables activate through Enter. Rust exposes
 `Table::with_cursor_click_activation`.
 
+ABI 1.55 advertises `TERMITE_CAP_TABLE_ANIMATED_REVEAL`. Set
+`animate: true` on `move_table_cursor` to reveal the selection
+over 200 ms using the session clock. Selection changes immediately.
+The scroll destination follows viewport size and pinned bands.
+Wheel and cursor navigation interrupt the animation at the current
+offset, and a new animated move starts there. Reduced motion reveals
+the destination immediately. `reveal: false` preserves the current
+viewport. Rust exposes `Session::move_table_cursor_animated`.
+
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.

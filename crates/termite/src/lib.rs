@@ -252,7 +252,7 @@ pub struct Session {
     subtitle: String,
     timeline: Timeline,
     motion_frame_time: Option<Duration>,
-    has_log_motion: bool,
+    has_widget_motion: bool,
     buttons: HashMap<Key, ActionId>,
     widget_events: VecDeque<WidgetEvent>,
     clipboard: Option<String>,
@@ -329,7 +329,7 @@ impl Session {
             subtitle: String::new(),
             timeline: Timeline::default(),
             motion_frame_time: None,
-            has_log_motion: false,
+            has_widget_motion: false,
             mode,
             root: None,
             frame: None,
@@ -932,8 +932,8 @@ impl Session {
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
         let now = self.scheduler.now();
-        if self.has_log_motion || self.dirty == Invalidation::Layout {
-            self.advance_log_motion();
+        if self.has_widget_motion || self.dirty == Invalidation::Layout {
+            self.advance_widget_motion();
         }
         if self.timeline.active() && self.motion_frame_time != Some(now) {
             self.invalidate(Invalidation::Layout);

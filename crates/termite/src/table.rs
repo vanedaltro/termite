@@ -5,6 +5,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashSet};
 use std::num::NonZeroU16;
 use std::ops::Range;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
@@ -259,6 +260,41 @@ impl Default for TableOptions {
     }
 }
 
+const TABLE_REVEAL_DURATION: Duration = Duration::from_millis(200);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TableReveal {
+    from: (usize, usize),
+    initial_target: (usize, usize),
+    indices: (Option<usize>, Option<usize>),
+    started: Duration,
+    elapsed: Duration,
+    initial_bounds: Rect,
+}
+
+impl TableReveal {
+    fn offsets(self, table: &Table, bounds: Rect) -> (usize, usize) {
+        let (from, to) = if bounds.width == self.initial_bounds.width
+            && bounds.height == self.initial_bounds.height
+        {
+            (self.from, self.initial_target)
+        } else {
+            let from = table.clamp_offsets(self.from, bounds);
+            (from, table.reveal_offsets(self.indices, bounds, from))
+        };
+        let interpolate = |start: usize, end: usize| {
+            let step = start.abs_diff(end) as u128 * self.elapsed.as_nanos()
+                / TABLE_REVEAL_DURATION.as_nanos();
+            if end >= start {
+                start + step as usize
+            } else {
+                start - step as usize
+            }
+        };
+        (interpolate(from.0, to.0), interpolate(from.1, to.1))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Table {
     columns: Vec<TableColumn>,
@@ -277,6 +313,7 @@ pub struct Table {
     activate_on_cursor_click: bool,
     cursor_style: TableCursorStyle,
     cursor: TablePosition,
+    reveal: Option<TableReveal>,
     left: usize,
     top: usize,
 }
@@ -305,6 +342,7 @@ impl Table {
             activate_on_cursor_click: false,
             cursor_style: TableCursorStyle::default(),
             cursor,
+            reveal: None,
             left: 0,
             top: 0,
         }
@@ -504,8 +542,50 @@ impl Table {
 
     /// Effective offsets after clamping to the specified table viewport.
     pub fn offsets_in(&self, bounds: Rect) -> (usize, usize) {
+        self.reveal.map_or_else(
+            || self.clamp_offsets(self.offsets(), bounds),
+            |reveal| reveal.offsets(self, bounds),
+        )
+    }
+
+    fn clamp_offsets(&self, (left, top): (usize, usize), bounds: Rect) -> (usize, usize) {
         let (max_left, max_top) = self.scroll_limits(bounds);
-        (self.left.min(max_left), self.top.min(max_top))
+        (left.min(max_left), top.min(max_top))
+    }
+
+    pub(crate) fn has_reveal(&self) -> bool {
+        self.reveal.is_some()
+    }
+
+    pub(crate) fn is_animating(&self) -> bool {
+        self.reveal
+            .is_some_and(|reveal| reveal.elapsed < TABLE_REVEAL_DURATION)
+    }
+
+    pub(crate) fn advance_motion(&mut self, now: Duration, reduced: bool) -> bool {
+        let Some(mut reveal) = self.reveal else {
+            return false;
+        };
+        let elapsed = if reduced {
+            TABLE_REVEAL_DURATION
+        } else {
+            now.saturating_sub(reveal.started)
+                .min(TABLE_REVEAL_DURATION)
+        };
+        if elapsed <= reveal.elapsed {
+            return false;
+        }
+        reveal.elapsed = elapsed;
+        (self.left, self.top) = reveal.offsets(self, reveal.initial_bounds);
+        self.reveal = Some(reveal);
+        true
+    }
+
+    fn stop_reveal(&mut self, bounds: Option<Rect>) {
+        if let Some(bounds) = bounds {
+            (self.left, self.top) = self.offsets_in(bounds);
+        }
+        self.reveal = None;
     }
 
     pub(crate) fn height(&self) -> u16 {
@@ -596,6 +676,7 @@ impl Table {
         if order.iter().copied().eq(0..self.rows.len()) {
             return Some(false);
         }
+        self.reveal = None;
         let mut rows: Vec<_> = std::mem::take(&mut self.rows)
             .into_iter()
             .map(Some)
@@ -766,22 +847,46 @@ impl Table {
         &mut self,
         position: TablePosition,
         bounds: Option<Rect>,
+        reveal: bool,
+        animate_at: Option<Duration>,
     ) -> Option<bool> {
         let next = TablePosition {
             row: position.row.or(self.cursor.row),
             column: position.column.or(self.cursor.column),
         };
-        let (row, column) = self.indices(next);
-        if (next.row.is_some() && row.is_none()) || (next.column.is_some() && column.is_none()) {
+        let indices = self.indices(next);
+        if (next.row.is_some() && indices.0.is_none())
+            || (next.column.is_some() && indices.1.is_none())
+        {
             return None;
         }
-        let before = (self.cursor, bounds.map(|bounds| self.offsets_in(bounds)));
-        if let Some(bounds) = bounds.filter(|_| self.show_cursor) {
-            self.select(row, column, bounds);
-        } else {
-            self.cursor = next;
+        let previous = self.cursor;
+        let interrupted = self.is_animating();
+        if self.has_reveal() || reveal {
+            self.stop_reveal(bounds);
         }
-        Some(before != (self.cursor, bounds.map(|bounds| self.offsets_in(bounds))))
+        self.cursor = next;
+        let mut scroll_changed = false;
+        if let Some(bounds) = bounds.filter(|_| self.show_cursor && reveal) {
+            let from = self.offsets();
+            let to = self.reveal_offsets(indices, bounds, from);
+            if to != from {
+                scroll_changed = true;
+                if let Some(started) = animate_at {
+                    self.reveal = Some(TableReveal {
+                        from,
+                        initial_target: to,
+                        indices,
+                        started,
+                        elapsed: Duration::ZERO,
+                        initial_bounds: bounds,
+                    });
+                } else {
+                    (self.left, self.top) = to;
+                }
+            }
+        }
+        Some(previous != self.cursor || scroll_changed || interrupted)
     }
 
     pub(crate) fn key(&mut self, key: &KeySymbol, bounds: Rect) -> Option<WidgetOutcome> {
@@ -789,6 +894,21 @@ impl Table {
             .body_lines(bounds.height)
             .saturating_sub(self.pinned_lines())
             .max(1);
+        if self.has_reveal()
+            && matches!(
+                key,
+                KeySymbol::Up
+                    | KeySymbol::Down
+                    | KeySymbol::Left
+                    | KeySymbol::Right
+                    | KeySymbol::PageUp
+                    | KeySymbol::PageDown
+                    | KeySymbol::Home
+                    | KeySymbol::End
+            )
+        {
+            self.stop_reveal(Some(bounds));
+        }
         let [horizontal, vertical] = self.cursor_axes();
         let scroll = match key {
             KeySymbol::Up if !vertical => Some((0, -1)),
@@ -921,6 +1041,9 @@ impl Table {
     }
 
     fn scroll_by(&mut self, x: isize, y: isize, bounds: Rect) -> WidgetOutcome {
+        if self.has_reveal() {
+            self.stop_reveal(Some(bounds));
+        }
         let (max_left, max_top) = self.scroll_limits(bounds);
         self.left = self
             .left
@@ -949,11 +1072,20 @@ impl Table {
     }
 
     fn select(&mut self, row: Option<usize>, column: Option<usize>, bounds: Rect) {
-        (self.left, self.top) = self.offsets_in(bounds);
+        self.stop_reveal(Some(bounds));
         self.cursor = TablePosition {
             row: row.map(|index| self.rows[index].key),
             column: column.map(|index| self.columns[index].key),
         };
+        (self.left, self.top) = self.reveal_offsets((row, column), bounds, self.offsets());
+    }
+
+    fn reveal_offsets(
+        &self,
+        (row, column): (Option<usize>, Option<usize>),
+        bounds: Rect,
+        (mut left, mut top): (usize, usize),
+    ) -> (usize, usize) {
         let [horizontal, vertical] = self.cursor_axes();
         let pinned = self.pinned_lines();
         let visible = self.body_lines(bounds.height).saturating_sub(pinned);
@@ -962,9 +1094,9 @@ impl Table {
             let start = self.row_start(index) - pinned;
             let end = self.row_ends[index] - pinned;
             if end - start <= visible {
-                self.top = self.top.clamp(end.saturating_sub(visible), start);
-            } else if self.top >= end || self.top + visible <= start {
-                self.top = start;
+                top = top.clamp(end.saturating_sub(visible), start);
+            } else if top >= end || top + visible <= start {
+                top = start;
             }
         }
         let pins = self.pinned_columns();
@@ -973,16 +1105,17 @@ impl Table {
             .and_then(|column| column.checked_sub(pins))
         {
             let extent = self.unpinned_width(bounds.width);
-            self.left = self.left.min(index);
-            let mut width: usize = self.columns[pins + self.left..=pins + index]
+            left = left.min(index);
+            let mut width: usize = self.columns[pins + left..=pins + index]
                 .iter()
                 .map(|column| self.cell_width(column.width))
                 .sum();
-            while width > extent && self.left < index {
-                width -= self.cell_width(self.columns[pins + self.left].width);
-                self.left += 1;
+            while width > extent && left < index {
+                width -= self.cell_width(self.columns[pins + left].width);
+                left += 1;
             }
         }
+        self.clamp_offsets((left, top), bounds)
     }
 
     pub(crate) fn display(

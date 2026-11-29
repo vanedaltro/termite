@@ -715,12 +715,12 @@ impl Session {
         };
         view.append_entries_at(entries, scroll_end, *rows, now, reduced);
         let animating = view.is_animating();
-        self.has_log_motion |= animating;
+        self.has_widget_motion |= animating;
         self.invalidate_widget_width();
         Ok(())
     }
 
-    pub(crate) fn advance_log_motion(&mut self) {
+    pub(crate) fn advance_widget_motion(&mut self) {
         fn advance(
             node: &mut Node,
             now: std::time::Duration,
@@ -728,22 +728,29 @@ impl Session {
             changed: &mut bool,
             animating: &mut bool,
         ) {
-            if let Kind::Widget(Widget::Log { view, rows }) = &mut node.kind {
-                *changed |= view.advance_motion(now, *rows, reduced);
-                *animating |= view.is_animating();
+            match &mut node.kind {
+                Kind::Widget(Widget::Log { view, rows }) => {
+                    *changed |= view.advance_motion(now, *rows, reduced);
+                    *animating |= view.is_animating();
+                }
+                Kind::Widget(Widget::Table(table)) => {
+                    *changed |= table.advance_motion(now, reduced);
+                    *animating |= table.is_animating();
+                }
+                _ => {}
             }
             node.visit_children_mut(|child| advance(child, now, reduced, changed, animating));
         }
 
         let mut changed = false;
-        self.has_log_motion = false;
+        self.has_widget_motion = false;
         if let Some(root) = &mut self.root {
             advance(
                 root,
                 self.scheduler.now(),
                 self.timeline.reduced_motion,
                 &mut changed,
-                &mut self.has_log_motion,
+                &mut self.has_widget_motion,
             );
         }
         if changed {
@@ -1106,25 +1113,46 @@ impl Session {
         position: crate::TablePosition,
         reveal: bool,
     ) -> Result<bool, Error> {
+        self.move_table_cursor_with_reveal(key, position, reveal, false)
+    }
+
+    /// Move a mounted cursor and animate its reveal on the session clock.
+    pub fn move_table_cursor_animated(
+        &mut self,
+        key: Key,
+        position: crate::TablePosition,
+    ) -> Result<bool, Error> {
+        self.move_table_cursor_with_reveal(key, position, true, true)
+    }
+
+    fn move_table_cursor_with_reveal(
+        &mut self,
+        key: Key,
+        position: crate::TablePosition,
+        reveal: bool,
+        animate: bool,
+    ) -> Result<bool, Error> {
         self.ensure_open()?;
-        if !matches!(self.widget(key), Some(Widget::Table(_))) {
+        let Some(Widget::Table(table)) = self.widget(key) else {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
-        }
-        let bounds = if reveal {
+        };
+        let bounds = if reveal || table.has_reveal() {
             self.inspect_frame()?
                 .widget_geometry(key)
                 .map(|geometry| geometry.bounds)
         } else {
             None
         };
+        let animate_at = (animate && !self.timeline.reduced_motion).then(|| self.scheduler.now());
         let Some(Widget::Table(table)) = self.widget_mut(key) else {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
         };
         let before = table.selection();
         let changed = table
-            .move_cursor(position, bounds)
+            .move_cursor(position, bounds, reveal, animate_at)
             .ok_or(Error::InvalidView(ViewError::InvalidWidget(key)))?;
         let position = table.selection();
+        self.has_widget_motion |= table.is_animating();
         if changed {
             self.invalidate(Invalidation::Paint);
         }

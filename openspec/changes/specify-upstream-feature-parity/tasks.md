@@ -85,6 +85,7 @@
 - [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
   - [x] Activate the current table cursor coordinate by pointer when enabled. [Shared click activation replay](../../../tests/fixtures/data-table-click-activation.ndjson)
+  - [x] Animate table reveal on the shared clock with resize, interruption, and reduced motion. [Shared animated table replay](../../../tests/fixtures/data-table-animated-reveal.ndjson)
   - [x] Move and reveal keyed table selections programmatically. [Shared cursor movement replay](../../../tests/fixtures/data-table-cursor-movement.ndjson)
   - [x] Verify row and column cursor navigation, orthogonal scrolling, keyed activation, and resize. [Shared cursor navigation replay](../../../tests/fixtures/data-table-cursor-navigation.ndjson)
   - [x] Provide keyed row labels and a selection cursor that can be hidden without disabling scrolling. [Shared table label replay](../../../tests/fixtures/data-table-labels.ndjson)
