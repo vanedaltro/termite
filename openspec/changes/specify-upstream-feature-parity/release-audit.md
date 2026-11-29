@@ -443,6 +443,16 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `592eb2b`, all six installed APIs matched 5,128 replies across
+124 replays. The 40 added wheel checkpoints cover list, tree,
+Markdown, log and table handoff. They verify that an idle inner
+viewport hands wheel input to its parent, that a table consumes
+only the horizontal part of a diagonal event when its vertical
+offset cannot move, and that a Markdown link selection survives
+a wheel event consumed by the parent. The workspace and all-feature
+Rust checks, Chromium, terminal PTYs and five rebuilt ABI 1.0
+clients passed locally. [Collection wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L58)
+
 At `dc3b542`, all six installed APIs matched 5,088 replies across
 124 replays. The 24 added scroll checkpoints verify that a field
 and a wrapped editor forward wheel input at their edges. An
