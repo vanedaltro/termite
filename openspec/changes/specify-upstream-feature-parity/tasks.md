@@ -59,7 +59,7 @@
   - [x] Route unused wheel axes from fields and wrapped or unwrapped editors to their enclosing scroll regions. [Editor wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L34)
   - [x] Forward unused wheel axes from lists, trees, Markdown views, logs, and tables. Verify diagonal table input and preserve the selected Markdown link when its viewport stays put. [Collection and viewer wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L58)
   - [x] Use the allocated viewport for tree cursor reveal, wheel offsets, keyed retention, and pointer hits across resize. [Collection viewport evidence](catalog-evidence.md#collection-viewport-height)
-  - [ ] Use the allocated viewport for log paint, scroll state, deferred writes, tail following and animation samples. [Collection viewport evidence](catalog-evidence.md#collection-viewport-height)
+  - [x] Use the allocated viewport for log paint, scroll state, deferred writes, tail following and animation samples. [Collection viewport evidence](catalog-evidence.md#collection-viewport-height)
   - [x] Measure collection controls, tab headers and document content for horizontal overflow, and reflow after tree or log updates. [Shared widget overflow replay](../../../tests/fixtures/stylesheet-widget-overflow.ndjson)
   - [x] Verify typed grid spans, weighted tracks, gaps, and dock reservations on resize through every consumer API. [Shared grid and docking replay](../../../tests/fixtures/grid-and-docking.ndjson)
   - [x] Place stylesheet splits and docks in rows and columns, keeping them fixed during automatic scrolling. [Shared edge placement replay](../../../tests/fixtures/stylesheet-flow-edges.ndjson)

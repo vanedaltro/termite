@@ -170,15 +170,13 @@ height increases.
 [Pinned cursor movement](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L1471) · [Tree viewport replay](../../../tests/fixtures/scroll-policy.ndjson#L98)
 
 A separate two-row Textual Log showed its latest line after appending
-six lines with tail following enabled. A Termite log configured for
-six rows and allocated two painted lines 0 and 1 and reported scroll
-offset 0 under the same append pattern. Setting its offset to 2
-through `scroll_log` and sending a wheel step both left it at 0.
-Its paint and input still use configured rows for the history window.
-The log follow-up needs one
-allocated row count for paint, wheel and programmatic offsets,
-inspection, deferred writes and animation samples.
-[Log paint path](../../../crates/termite/src/render.rs) · [Mounted log operations](../../../crates/termite/src/widget.rs)
+six lines with tail following enabled. Termite formerly painted lines 0
+and 1 and reported offset 0 when a six-row log was allocated two rows.
+The replay now checks that it paints the final two lines. Additional
+steps exercise wheel movement, explicit offsets, a per-write hold,
+viewport changes during an explicit animated tail reveal, and queued
+wrapped and plain writes applied to a two-row viewport.
+[Log viewport replay](../../../tests/fixtures/log-animated-scroll.ndjson#L43)
 
 ### Field completion providers
 

@@ -489,7 +489,9 @@ A `log` takes an optional entry retention `limit`, optional `follow_tail`, and o
 `rows`. `append_log` takes the log's `key` and `spans` for one entry.
 `scroll_log` takes the `key` and offsets `x`, `y`. Returning to the tail
 resumes following when configured. `widget_state` reports entry count,
-tail-following state, and scroll offsets. A `value` node takes structured
+tail-following state, and scroll offsets. When layout allocates fewer
+rows than configured, the log uses the allocated rows for painting,
+scroll limits, and tail reveal. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
 
 ABI 1.45 advertises `TERMITE_CAP_LOG_ANIMATED_SCROLL`. Set
@@ -498,6 +500,8 @@ ABI 1.45 advertises `TERMITE_CAP_LOG_ANIMATED_SCROLL`. Set
 200 milliseconds on the session clock. Manual scrolling cancels
 the animation, and reduced motion uses an immediate jump. If a
 queued write requested animation, it starts when the write is applied.
+Resizing during the animation updates its destination to the tail in
+the new viewport.
 
 ABI 1.44 advertises `TERMITE_CAP_LOG_DEFERRED_WRITES`. If a mounted
 log has no usable content width, a width-dependent write waits for

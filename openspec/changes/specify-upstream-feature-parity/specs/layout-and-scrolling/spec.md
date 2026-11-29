@@ -221,6 +221,13 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - AND panning SHALL retain the cursor and survive keyed updates
 - AND resizing SHALL clamp the displayed offset to the new viewport
 
+#### Scenario: Follow log history within the allocated viewport
+- GIVEN a log is allocated fewer rows than its configured height
+- WHEN a write, wheel input, explicit scroll, or animated tail reveal changes its viewport
+- THEN painting and inspection SHALL agree on the offset within the allocated rows
+- AND queued writes SHALL start their scroll behavior when applied to the viewport
+- AND an animation completing after a resize SHALL reveal the tail in the resized viewport
+
 #### Scenario: Scrollable regions conformance
 - GIVEN a child is focused beyond the lower edge of a scrolling container
 - WHEN the runtime reveals the focused child and the container then grows

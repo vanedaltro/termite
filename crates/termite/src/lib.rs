@@ -970,14 +970,22 @@ impl Session {
     }
 
     fn paint_frame_cache(&mut self) -> Result<bool, Error> {
+        self.paint_frame_at(self.scheduler.now())
+    }
+
+    fn motion_layout_changed(&self, now: Duration) -> bool {
+        self.timeline.active() && self.motion_frame_time != Some(now)
+    }
+
+    fn paint_frame_at(&mut self, now: Duration) -> Result<bool, Error> {
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
-        let now = self.scheduler.now();
-        if self.has_widget_motion || self.dirty == Invalidation::Layout {
-            self.advance_widget_motion();
-        }
-        if self.timeline.active() && self.motion_frame_time != Some(now) {
+        if self.motion_layout_changed(now) {
             self.invalidate(Invalidation::Layout);
+        }
+        let layout_changed = self.dirty == Invalidation::Layout || self.frame.is_none();
+        if self.has_widget_motion || layout_changed {
+            self.advance_widget_motion(now, !layout_changed);
         }
         if self.dirty != Invalidation::None || self.frame.is_none() {
             let hints = chrome::format_hints(&self.key_hints()?);
@@ -1030,6 +1038,14 @@ impl Session {
             self.sync_wrapped_editors();
             self.motion_frame_time = Some(now);
             self.dirty = Invalidation::None;
+            if layout_changed && self.has_widget_motion {
+                // Resizing can change the destination of an in-flight log scroll.
+                // Sample against the newly arranged viewport before returning.
+                self.advance_widget_motion(now, true);
+                if self.dirty != Invalidation::None {
+                    self.paint_frame_at(now)?;
+                }
+            }
             return Ok(true);
         }
         Ok(false)

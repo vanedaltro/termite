@@ -2559,10 +2559,7 @@ impl Request {
             }
             Self::PollWidget => json!(session.poll_widget()?),
             Self::WidgetState { key } => {
-                if session.has_widget_motion {
-                    session.advance_widget_motion();
-                }
-                let table_bounds = if matches!(session.widget(key), Some(Widget::Table(_))) {
+                let widget_bounds = if matches!(session.widget(key), Some(Widget::Log { .. } | Widget::Table(_))) {
                     session.inspect_frame()?.widget_geometry(key).map(|geometry| geometry.bounds)
                 } else {
                     None
@@ -2593,7 +2590,7 @@ impl Request {
                 Some(Widget::Chart(_)) => json!({"kind":"chart"}),
                 Some(Widget::Table(table)) => json!({
                     "kind": "table", "selection": table.selection(),
-                    "scroll": table_bounds.map_or_else(|| table.offsets(), |bounds| table.offsets_in(bounds)),
+                    "scroll": widget_bounds.map_or_else(|| table.offsets(), |bounds| table.offsets_in(bounds)),
                     "column_widths": table.columns().iter().map(|column| column.width).collect::<Vec<_>>(),
                 }),
                 Some(Widget::Tree(tree)) => json!({
@@ -2601,7 +2598,7 @@ impl Request {
                 }),
                 Some(Widget::Log { view, rows }) => json!({
                     "kind": "log", "entries": view.len(), "following": view.following(),
-                    "scroll": view.offset(*rows),
+                    "scroll": view.offset(widget_bounds.map_or(*rows, |bounds| (*rows).min(bounds.height))),
                 }),
                 None => return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into()),
                 }

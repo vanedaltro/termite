@@ -309,10 +309,14 @@ impl Session {
     pub fn set_reduced_motion(&mut self, reduced: bool) -> Result<(), Error> {
         self.ensure_open()?;
         self.timeline.reduced_motion = reduced;
-        self.advance_widget_motion();
-        if self.timeline.settle(self.scheduler.now()) {
+        let now = self.scheduler.now();
+        if self.timeline.settle(now) {
             self.invalidate(crate::Invalidation::Layout);
         }
+        self.advance_widget_motion(
+            now,
+            self.dirty != crate::Invalidation::Layout && !self.motion_layout_changed(now),
+        );
         Ok(())
     }
 

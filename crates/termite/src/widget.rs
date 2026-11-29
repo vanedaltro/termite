@@ -359,7 +359,7 @@ impl Widget {
             Self::Calendar(calendar) => calendar.display(focused),
             Self::Chart(chart) => chart.display(bounds.width, bounds.height),
             Self::Markdown(view) => view.display(focused, view.scroll()).into_text(),
-            Self::Log { view, rows } => view.display(*rows),
+            Self::Log { view, rows } => view.display((*rows).min(bounds.height)),
         }
     }
 
@@ -378,13 +378,14 @@ impl Widget {
             Self::Table(table) => table.wheel(x, y, bounds),
             Self::Markdown(view) => view.wheel(y, markdown?),
             Self::Log { view, rows } => {
-                let (before_x, before_y) = view.offset(*rows);
+                let rows = (*rows).min(bounds.height);
+                let (before_x, before_y) = view.offset(rows);
                 view.scroll_to(
                     before_x.saturating_add_signed(i16::from(x)),
                     before_y.saturating_add_signed(isize::from(y)),
-                    *rows,
+                    rows,
                 );
-                let (after_x, after_y) = view.offset(*rows);
+                let (after_x, after_y) = view.offset(rows);
                 ScrollMovement {
                     before: (usize::from(before_x), before_y),
                     after: (usize::from(after_x), after_y),
@@ -567,7 +568,35 @@ fn frame_log_width(frame: &Frame, key: Key) -> Option<NonZeroU16> {
         .and_then(|geometry| NonZeroU16::new(geometry.bounds.width))
 }
 
+fn allocated_log_rows(frame: &Frame, key: Key, rows: u16) -> u16 {
+    frame
+        .content_geometry(key)
+        .map_or(rows, |geometry| rows.min(geometry.bounds.height))
+}
+
 impl Session {
+    fn log_viewport_rows(&mut self, key: Key) -> Result<u16, Error> {
+        let Some(Widget::Log { rows, .. }) = self.widget(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        let rows = *rows;
+        let now = self.scheduler.now();
+        if self.dirty == Invalidation::Layout
+            || self.motion_layout_changed(now)
+            || self.frame.is_none()
+        {
+            // Resolve new bounds without recursively flushing a deferred batch.
+            // The next frame refresh still needs to check for ready writes.
+            self.paint_frame_at(now)?;
+            self.invalidate(Invalidation::Paint);
+        }
+        Ok(allocated_log_rows(
+            self.frame.as_ref().expect("frame prepared"),
+            key,
+            rows,
+        ))
+    }
+
     /// Read a widget on the active view.
     pub fn widget(&self, key: Key) -> Option<&Widget> {
         match &self.root.as_ref()?.find(key)?.kind {
@@ -755,29 +784,40 @@ impl Session {
         scroll_end: LogScroll,
     ) -> Result<(), Error> {
         self.ensure_open()?;
-        let now = self.scheduler.now();
-        let reduced = self.timeline.reduced_motion;
-        let Some(Widget::Log { view, rows }) = self.widget_mut(key) else {
+        let Some(Widget::Log { view, rows }) = self.widget(key) else {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
         };
-        view.append_entries_at(entries, scroll_end, *rows, now, reduced);
+        let viewport_rows =
+            if scroll_end.scroll_end.is_some() || scroll_end.animate || view.is_animating() {
+                self.log_viewport_rows(key)?
+            } else {
+                *rows
+            };
+        let now = self.scheduler.now();
+        let reduced = self.timeline.reduced_motion;
+        let view = self.log_mut(key)?;
+        view.append_entries_at(entries, scroll_end, viewport_rows, now, reduced);
         let animating = view.is_animating();
         self.has_widget_motion |= animating;
         self.invalidate_widget_width();
         Ok(())
     }
 
-    pub(crate) fn advance_widget_motion(&mut self) {
+    pub(crate) fn advance_widget_motion(&mut self, now: std::time::Duration, sample_logs: bool) {
         fn advance(
             node: &mut Node,
+            frame: Option<&Frame>,
             now: std::time::Duration,
             reduced: bool,
             changed: &mut bool,
             animating: &mut bool,
         ) {
             match &mut node.kind {
-                Kind::Widget(Widget::Log { view, rows }) => {
-                    *changed |= view.advance_motion(now, *rows, reduced);
+                Kind::Widget(Widget::Log { view, rows }) if view.is_animating() => {
+                    if let Some(frame) = frame {
+                        let rows = allocated_log_rows(frame, node.key, *rows);
+                        *changed |= view.advance_motion(now, rows, reduced);
+                    }
                     *animating |= view.is_animating();
                 }
                 Kind::Widget(Widget::Table(table)) => {
@@ -790,7 +830,9 @@ impl Session {
                 }
                 _ => {}
             }
-            node.visit_children_mut(|child| advance(child, now, reduced, changed, animating));
+            node.visit_children_mut(|child| {
+                advance(child, frame, now, reduced, changed, animating)
+            });
         }
 
         let mut changed = false;
@@ -798,7 +840,8 @@ impl Session {
         if let Some(root) = &mut self.root {
             advance(
                 root,
-                self.scheduler.now(),
+                self.frame.as_ref().filter(|_| sample_logs),
+                now,
                 self.timeline.reduced_motion,
                 &mut changed,
                 &mut self.has_widget_motion,
@@ -1249,10 +1292,8 @@ impl Session {
 
     pub fn scroll_log(&mut self, key: Key, x: u16, y: usize) -> Result<(), Error> {
         self.ensure_open()?;
-        let Some(Widget::Log { view, rows }) = self.widget_mut(key) else {
-            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
-        };
-        view.scroll_to(x, y, *rows);
+        let rows = self.log_viewport_rows(key)?;
+        self.log_mut(key)?.scroll_to(x, y, rows);
         self.invalidate(Invalidation::Paint);
         Ok(())
     }

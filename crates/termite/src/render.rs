@@ -3721,11 +3721,12 @@ impl<'view> Painter<'_, 'view> {
                 self.record_widget_viewport(node.key, bounds, bounds.height, offset);
             }
             Kind::Widget(crate::Widget::Log { view, rows }) => {
-                let text = view.display_attributed(*rows);
+                let rows = bounds.height.min(*rows);
+                let text = view.display_attributed(rows);
                 let viewport_rows = if self.content_alignment() == [AxisAlignment::Start; 2] {
                     bounds.height
                 } else {
-                    bounds.height.min(*rows)
+                    rows
                 };
                 let offset =
                     self.paint_attributed_text(node.key, bounds, clip, &text, None, viewport_rows);

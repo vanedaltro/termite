@@ -449,8 +449,7 @@ to two rows, reveal the last item, compare wheel and pointer hits,
 retain a panned viewport under keyed replacement, and clamp the
 offset after a second resize. Focused Rust checks, all-feature
 compilation, Chromium, terminal PTYs, and five rebuilt ABI 1.0
-clients passed locally. The [log height case](catalog-evidence.md#collection-viewport-height)
-still needs a runtime fix. [Tree viewport replay](../../../tests/fixtures/scroll-policy.ndjson#L98)
+clients passed locally. [Tree viewport replay](../../../tests/fixtures/scroll-policy.ndjson#L98)
 
 At `592eb2b`, all six installed APIs matched 5,128 replies across
 124 replays. The 40 added wheel checkpoints cover list, tree,
