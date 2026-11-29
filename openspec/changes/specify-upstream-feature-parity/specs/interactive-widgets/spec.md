@@ -71,6 +71,28 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - THEN the popup stops intercepting input and an uncommitted choice is discarded
 - AND a reused component key cannot inherit a previous mount's popup
 
+#### Scenario: Keep compact and bordered Select layout stable
+- GIVEN a floating Select uses a compact or bordered appearance and has a neighboring control
+- WHEN its menu opens and closes
+- THEN the anchor and neighboring control SHALL keep their arranged bounds
+- AND compact appearance SHALL omit borders on the anchor and menu
+- AND a pointer click on a visible menu border SHALL leave the committed value unchanged
+
+#### Scenario: Commit an empty Select value
+- GIVEN a clearable Select has a committed value and the user highlights its blank row
+- WHEN the user activates that row
+- THEN the menu SHALL close and the closed preview SHALL show the prompt
+- AND the control SHALL emit a single change carrying no selected key
+- AND selecting the blank row again SHALL close the menu without another value change
+- AND the clearable Select SHALL be able to open with only its blank row
+
+#### Scenario: Preserve a required Select value across updates
+- GIVEN a required Select has a committed enabled choice
+- WHEN its choices are replaced
+- THEN it SHALL keep the committed key while that key is enabled
+- AND it SHALL commit the first enabled replacement if that key is unavailable
+- AND it SHALL reject a replacement without enabled choices or an attempt to clear the value
+
 #### Scenario: Search open Select options without committing the cursor
 - GIVEN a Select with type-to-search enabled is open with a committed value
 - WHEN the user types a case-insensitive substring matching several option labels

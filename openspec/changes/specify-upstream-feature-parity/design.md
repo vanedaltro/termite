@@ -203,9 +203,9 @@ style, wide glyph hits, runtime replacement and inline click behavior.
   selection indicators and disabled visuals.
 - Accept an optional plain or attributed prompt for the Select preview
   when there is no committed value. The existing default reads `Choose`.
-  Updating the prompt under the same key refreshes the closed preview.
-  Agree on the rendering and selection behavior of any blank row with
-  the floating Select design before implementing it. In a multi-select,
+  Updating the prompt under the same key refreshes the closed preview
+  and the optional clear row. The clear row uses the same resolved
+  prompt with subdued styling. In a multi-select,
   use the first line of the attributed prompt for width, paint and hit
   cells, preserving its per-run attributes on selection changes.
 - Update label content under its existing component or item key. A
@@ -938,9 +938,12 @@ Its placement may reuse the screen projection and clipping primitives.
 
 Add an opt-in floating presentation to the existing single-select
 control. Keep the current inline presentation as the default for
-existing Rust and scene callers. Floating mode keeps its anchor at one
-normal flow row and draws an option surface over the active screen.
-Reuse the choice model for selected keys, disabled options, cursor,
+existing Rust and scene callers. The floating menu draws over the
+active screen from an arranged anchor. Offer compact and bordered
+appearances with the same menu behavior. Compact uses a one-row
+anchor and a borderless menu. The bordered appearance adds one cell
+on each side of both surfaces. Both keep neighboring layout stable
+when the menu opens. Reuse the choice model for selected keys, disabled options, cursor,
 scrolling and typed outcomes. [Pinned Select overlay](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L324)
 
 Use the arranged anchor width and its bottom edge as the desired
@@ -959,8 +962,8 @@ body. Use an internal transient surface for the choice popup so each
 row retains its style, selected state and stable option key. Draw and
 route input from the same clipped rectangle in the composed frame.
 Resolve ownership with the mounted component generation. Only the
-visible popup intercepts option input, and a click on a disabled row
-or on unoccupied padding cannot commit a value. Use the existing
+visible popup intercepts option input, and a click on a disabled row,
+border or unoccupied padding cannot commit a value. Use the existing
 screen and modal ordering for transient surfaces. Keep explicit
 tooltip and notification overlays input-transparent.
 
@@ -982,11 +985,31 @@ menu closes. Search starts fresh on reopen and shares the choice's
 mounted generation. Use resolved text from attributed labels when
 available. [Pinned keyboard search probe](release-audit.md#pinned-select-type-to-search)
 
+Offer two opt-in empty-value policies for both menu presentations.
+The clearable policy inserts a navigable first row using the prompt
+with subdued styling and allows a clear-only menu. A committed clear
+removes the selected key and closes the menu. Distinguish the clear
+row from an absent cursor internally and report a cleared value with
+an optional key through an additive event interface. Keep existing
+keyed choice outcomes available. Selecting clear again closes the
+menu without emitting another value change. Search traverses keyed
+options.
+
+The required policy begins with the requested enabled option or the
+first enabled option when no key is requested. Reject clearing or
+replacing the choices with an empty or fully disabled list. Keep a
+valid committed key on replacement. If it disappears or becomes
+disabled, select the first enabled option in required mode or clear
+the value in clearable mode. The legacy value policy remains the
+default. [Pinned compact and blank behavior](release-audit.md#pinned-select-compact-and-empty-value-behavior)
+
 Verify narrow and short viewports, overlapping siblings, nested
 scrolling, resize with a pending cursor, modal isolation and both
 presentations through six installed APIs and the live profiles.
 Include ranked matches, accented text, disabled and missing matches,
 timeout boundaries, reopen, and explicit commit in keyboard replays.
+Verify compact and bordered layout, clear-only menus, repeat clearing,
+required-value errors and keyed updates through the same profiles.
 
 ## Proposed animated tab track and active-tab reveal
 

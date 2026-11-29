@@ -375,6 +375,31 @@ selection on `Zulu`. The proposed Termite timeout is measured from
 the last search key on the session clock, with a deterministic boundary.
 [Pinned Select search](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L69) · [Pinned timer reset](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/timer.py#L136)
 
+### Pinned Select compact and empty-value behavior
+
+In a 32 × 14 screen, the 18-column bordered Select occupied three
+rows and opened a five-row menu directly below. Its compact
+counterpart occupied one row and opened a three-row menu. Compact
+mode removed the borders from both surfaces and moved the anchor
+label to its left edge. In both runs, opening the menu kept the
+anchor and its following sibling at their arranged positions.
+
+With blank values allowed, the first menu row displayed the prompt
+with a subdued foreground. Selecting that row with Home and Enter
+cleared the committed value, closed the menu, restored the closed
+prompt, and emitted one change event. Choosing blank again closed
+the menu and emitted no further change. A Select with zero choices
+could still open and dismiss its blank-only menu. With blank values
+disabled, the first option was committed by default, clearing was
+rejected, and replacing the options reset the value to the first
+option. Constructing a required Select with no options failed.
+
+The Termite replay confirmed a one-row closed control and a legacy
+initial empty value. Its open menu contained only keyed options.
+An empty option list could not open. The [proposed Select options](design.md#proposed-floating-select-menu)
+cover the clear row, required selection and bordered geometry.
+[Pinned Select implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L513) · [Pinned compact OptionList styles](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_option_list.py#L139)
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
