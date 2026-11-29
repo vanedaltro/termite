@@ -50,7 +50,13 @@ impl Overlays {
     pub(crate) fn paint(&self, target: &mut Frame, clip: Option<Rect>) {
         for entry in &self.0 {
             let overlay = &entry.overlay;
-            target.paint_overlay(overlay.bounds, clip, &overlay.text, overlay.style);
+            target.paint_overlay(
+                overlay.bounds,
+                clip,
+                &overlay.text,
+                overlay.style,
+                overlay.kind != OverlayKind::Popover,
+            );
         }
     }
 }

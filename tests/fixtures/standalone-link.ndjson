@@ -26,3 +26,16 @@
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":6,"rows":3}}}
 {"request":{"op":"inspect_cell","column":5,"row":1,"attributes":true},"expect":{"symbol":" ","width":1,"text_target":null,"attributes":{"underline":"none","reverse":false}}}
 {"request":{"op":"text_at","column":0,"row":1},"expect":{"key":3,"target":{"link":"https://example.invalid/docs"}}}
+{"request":{"op":"submit","root":{"kind":"rich_text","key":31,"spans":[{"text":"A界B","target":{"link":"https://example.invalid/overlay"}}]}},"expect":{}}
+{"request":{"op":"show_overlay","id":40,"overlay":"notification","bounds":{"x":1,"y":0,"width":2,"height":1},"text":"OK","style":{}},"expect":null}
+{"request":{"op":"inspect_cell","column":1,"row":0},"expect":{"symbol":"O","width":1,"text_target":{"key":31,"target":{"link":"https://example.invalid/overlay"}}}}
+{"request":{"op":"inspect_cell","column":2,"row":0},"expect":{"symbol":"K","width":1,"text_target":{"key":31,"target":{"link":"https://example.invalid/overlay"}}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":2,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":31}}
+{"request":{"op":"poll_widget"},"expect":{"key":31,"outcome":{"kind":"text_activated","target":{"link":"https://example.invalid/overlay"}}}}
+{"request":{"op":"show_overlay","id":41,"overlay":"popover","bounds":{"x":1,"y":0,"width":2,"height":1},"text":"No","style":{},"owner":31},"expect":null}
+{"request":{"op":"text_at","column":2,"row":0},"expect":null}
+{"request":{"op":"show_overlay","id":42,"overlay":"tooltip","bounds":{"x":1,"y":0,"width":2,"height":1},"text":"Hi","style":{}},"expect":null}
+{"request":{"op":"text_at","column":2,"row":0},"expect":null}
+{"request":{"op":"dismiss_overlay","id":41},"expect":{"removed":true}}
+{"request":{"op":"inspect_cell","column":2,"row":0},"expect":{"symbol":"i","text_target":{"key":31,"target":{"link":"https://example.invalid/overlay"}}}}

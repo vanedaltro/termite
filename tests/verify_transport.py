@@ -41,6 +41,21 @@ def verify_link_output(request, wait, output):
     assert output[first:].startswith(open_link + b"A" + close_link)
     assert output[second:].startswith(open_link + "界".encode() + close_link)
 
+    request({"op": "show_overlay", "id": 90, "overlay": "tooltip",
+             "bounds": {"x": 1, "y": 0, "width": 2, "height": 1},
+             "text": "OK", "style": {}}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    painted = output.split(b'"snapshot"', 1)[0]
+    assert painted.count(open_link) == 1 and open_link + b"A" + close_link in painted
+    assert "界".encode() not in painted and b"O" in painted and b"K" in painted
+    request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"K"')
+    wait(b'}\n')
+    assert b'"link":"https://example.invalid/termite"' in output
+    request({"op": "dismiss_overlay", "id": 90}, b'"removed":true')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+
     request({"op": "set_hyperlinks", "enabled": False}, b"null")
     request({"op": "draw"}, b'"snapshot"')
     wait(b'}\n')

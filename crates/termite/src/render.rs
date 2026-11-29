@@ -29,6 +29,8 @@ use crate::{
     widget::WrappedEditor,
 };
 
+type TextTargets = HashMap<usize, (Key, TextTarget)>;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     size: Size,
@@ -40,7 +42,8 @@ pub struct Frame {
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
     fixed_flow_children: Arc<HashSet<Key>>,
     layer_viewports: Arc<HashMap<Key, Rect>>,
-    text_targets: Arc<HashMap<usize, (Key, TextTarget)>>,
+    text_targets: Arc<TextTargets>,
+    input_text_targets: Option<Arc<TextTargets>>,
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
     widget_viewports: Arc<HashMap<Key, Rect>>,
@@ -409,12 +412,18 @@ impl Frame {
             .map(|entry| entry.key)
     }
 
-    /// The visible semantic link or inline action at a terminal cell.
+    /// The semantic link or inline action hit by input at a terminal cell.
     pub fn text_target(&self, column: u16, row: u16) -> Option<(Key, &TextTarget)> {
         self.cell(column, row)?;
-        self.text_targets
+        self.input_text_targets()
             .get(&self.index(column, row))
             .map(|(key, target)| (*key, target))
+    }
+
+    fn input_text_targets(&self) -> &TextTargets {
+        self.input_text_targets
+            .as_deref()
+            .unwrap_or(&self.text_targets)
     }
 
     pub(crate) fn hyperlink_cells(&self) -> impl Iterator<Item = (u16, u16, &str)> {
@@ -438,7 +447,7 @@ impl Frame {
     }
 
     pub(crate) fn first_text_target(&self, owner: Key) -> Option<&TextTarget> {
-        self.text_targets
+        self.input_text_targets()
             .iter()
             .filter(|(_, (key, _))| *key == owner)
             .min_by_key(|(index, _)| *index)
@@ -447,7 +456,7 @@ impl Frame {
 
     pub(crate) fn visible_text_targets(&self, owner: Key) -> Vec<TextTarget> {
         let mut first_cells = HashMap::new();
-        for (&index, (key, target)) in self.text_targets.iter() {
+        for (&index, (key, target)) in self.input_text_targets() {
             if *key == owner {
                 first_cells
                     .entry(target)
@@ -548,11 +557,22 @@ impl Frame {
         parent_clip: Option<Rect>,
         text: &str,
         style: Style,
+        input_transparent: bool,
     ) {
         let viewport = Rect::new(0, 0, self.size.columns, self.size.rows);
         let clip = bounds
             .intersection(parent_clip.unwrap_or(viewport))
             .intersection(viewport);
+        if clip.empty() {
+            return;
+        }
+        // Preserve input targets while the painted cells and their OSC 8 links are replaced.
+        let preserved_targets =
+            (input_transparent && !self.input_text_targets().is_empty()).then(|| {
+                self.input_text_targets
+                    .take()
+                    .unwrap_or_else(|| Arc::clone(&self.text_targets))
+            });
         for (offset, line) in text.lines().take(usize::from(bounds.height)).enumerate() {
             self.write_text(
                 bounds.x,
@@ -561,6 +581,9 @@ impl Frame {
                 line,
                 style,
             );
+        }
+        if let Some(targets) = preserved_targets {
+            self.input_text_targets = Some(targets);
         }
     }
 
@@ -652,10 +675,14 @@ impl Frame {
         if let Some(backdrop) = &mut self.paint_backdrop {
             backdrop.coverage[replaced.clone()].fill(BackdropCoverage::Painted);
         }
-        if !self.text_targets.is_empty() {
-            let targets = Arc::make_mut(&mut self.text_targets);
-            for cell in replaced {
-                targets.remove(&cell);
+        for targets in
+            std::iter::once(&mut self.text_targets).chain(self.input_text_targets.iter_mut())
+        {
+            if !targets.is_empty() {
+                let targets = Arc::make_mut(targets);
+                for cell in replaced.clone() {
+                    targets.remove(&cell);
+                }
             }
         }
         !hidden
@@ -1117,6 +1144,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         fixed_flow_children: Arc::default(),
         layer_viewports: Arc::default(),
         text_targets: Arc::default(),
+        input_text_targets: None,
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         widget_viewports: Arc::default(),
@@ -1193,6 +1221,7 @@ pub(crate) fn repaint(
         fixed_flow_children: Arc::clone(&previous.fixed_flow_children),
         layer_viewports: Arc::clone(&previous.layer_viewports),
         text_targets: Arc::default(),
+        input_text_targets: None,
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         widget_viewports: Arc::default(),

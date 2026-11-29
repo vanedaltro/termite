@@ -72,6 +72,11 @@ owner-routed popovers do not activate the button beneath them.
 
 The `screen` value is `"screen"` or `{"modal":{"bounds":{"x":4,"y":1,"width":20,"height":4}}}`. A modal draws over the suspended frame while pointer targeting and focus traversal use the active view. Dismissing it restores the suspended view's last valid focus, with the first eligible control as fallback. Escape dismisses an unbound modal. Overlays use the same rectangle fields and a kind of `popover`, `tooltip`, or `notification`. Tooltips and notifications are input-transparent. A popover can route pointer input to its mounted owner.
 
+Inline actions and links remain available to input beneath tooltips and
+notifications. The `inspect_cell` reply can report an overlay glyph and the
+underlying semantic target in the same cell. With terminal hyperlinks
+enabled, OSC 8 sequences apply only to visible link glyphs.
+
 Uncaptured pointer hits and cursor hints respect the viewport and the
 active modal's bounds. A resize clears the cursor hint when the last
 reported pointer position falls outside the viewport, even when a

@@ -56,6 +56,13 @@ Termite SHALL support named screens, suspend and resume events, modal dialogs wi
 - AND changing visible tooltip content updates its next frame
 - AND hover departure, capture, blur or owner teardown removes the visible tooltip and cancels a pending one
 
+#### Scenario: Route inline targets beneath transparent overlays
+
+- GIVEN an explicit tooltip or notification covers an inline action or link in the active view
+- WHEN a user activates the underlying target by pointer
+- THEN the action or link receives the activation
+- AND terminal hyperlink output covers only visible link glyphs
+
 #### Scenario: Stack and expire application notifications
 
 - GIVEN a session shows multiple titled notifications with different severities and deadlines
