@@ -93,8 +93,8 @@ pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
 pub use scheduler::{
-    Cancellation, RuntimeEvent, TaskId, TimerControl, TimerOptions, WorkResult, WorkerContext,
-    WorkerInfo, WorkerOptions, WorkerProgress, WorkerTotal,
+    Cancellation, RuntimeEvent, TaskId, TimerControl, TimerMissedTicks, TimerOptions, WorkResult,
+    WorkerContext, WorkerInfo, WorkerOptions, WorkerProgress, WorkerTotal,
 };
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 use shortcuts::Shortcuts;
@@ -552,8 +552,19 @@ impl Session {
         options: TimerOptions,
         action: ActionId,
     ) -> Result<TaskId, Error> {
+        self.schedule_timer_with_policy(owner, options, TimerMissedTicks::Coalesce, action)
+    }
+
+    /// Schedule a timer with an explicit missed-tick policy.
+    pub fn schedule_timer_with_policy(
+        &mut self,
+        owner: Key,
+        options: TimerOptions,
+        missed_ticks: TimerMissedTicks,
+        action: ActionId,
+    ) -> Result<TaskId, Error> {
         let owner = self.task_owner(owner)?;
-        self.scheduler.timer(owner, options, action)
+        self.scheduler.timer(owner, options, missed_ticks, action)
     }
 
     /// Pause, resume, or reset a pending timer. An expired or cancelled ticket returns false.

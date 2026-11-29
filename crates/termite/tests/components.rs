@@ -32,6 +32,39 @@ fn strict_queries_report_missing_components_and_wrong_types() {
 }
 
 #[test]
+fn skipping_nanosecond_intervals_handles_the_full_virtual_clock_range() {
+    use std::time::Duration;
+    use termite::{RuntimeEvent, TimerMissedTicks, TimerOptions};
+
+    let mut session = Session::headless(Size::new(12, 3), Theme::default()).unwrap();
+    session.submit(Node::label(1, "owner")).unwrap();
+    let options = TimerOptions {
+        repeat: Some(Duration::from_nanos(1)),
+        ..TimerOptions::default()
+    };
+    let repeating = session
+        .schedule_timer_with_policy(1, options, TimerMissedTicks::Skip, 10)
+        .unwrap();
+    let finite = session
+        .schedule_timer_with_policy(
+            1,
+            TimerOptions {
+                ticks: Some(u64::MAX),
+                ..options
+            },
+            TimerMissedTicks::Skip,
+            20,
+        )
+        .unwrap();
+    session.advance_clock(Duration::MAX).unwrap();
+    assert!(
+        matches!(session.poll_runtime().unwrap(), Some(RuntimeEvent::Timer { id, action: 10, .. }) if id == repeating)
+    );
+    assert_eq!(session.poll_runtime().unwrap(), None);
+    assert!(!session.cancel_task(finite).unwrap());
+}
+
+#[test]
 fn incompatible_component_reuse_creates_a_new_generation_in_lifecycle_order() {
     let mut session = Session::headless(Size::new(12, 3), Theme::default()).unwrap();
     let root = Node::column(

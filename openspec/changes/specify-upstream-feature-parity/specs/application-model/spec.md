@@ -39,6 +39,13 @@ The runtime SHALL support validation, derived values, change notifications, and 
 ### Requirement: Workers and timers
 Applications SHALL schedule one-shot and repeating timers and background work, receive completion, cancellation, or failure, replace exclusive work within a group, and safely post messages to the owner thread. Unmount SHALL cancel owner-scoped work.
 
+#### Scenario: Handle missed recurring timer deadlines
+- GIVEN timers select coalescing, skipping, or catch-up behavior
+- WHEN the session clock advances beyond multiple scheduled ticks
+- THEN coalescing delivers one tick and restarts the interval from the current clock
+- AND skipping delivers the newest due slot, counts older slots against a finite budget, and keeps the original schedule
+- AND catch-up delivers overdue ticks in deadline and ticket order
+
 #### Scenario: Control a finite timer on its mounted owner
 - GIVEN a mounted owner schedules a finite interval that starts paused
 - WHEN the application resumes it, pauses it again, and resets it

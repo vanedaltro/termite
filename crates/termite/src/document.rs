@@ -111,6 +111,8 @@ enum Request {
         ticks: Option<u64>,
         #[serde(default)]
         paused: bool,
+        #[serde(default)]
+        missed_ticks: crate::TimerMissedTicks,
         action: u64,
     },
     ControlTimer {
@@ -1722,14 +1724,15 @@ impl Request {
                 repeat_ms,
                 ticks,
                 paused,
+                missed_ticks,
                 action,
             } => json!({
-                "ticket": session.schedule_timer_with_options(owner, crate::TimerOptions {
+                "ticket": session.schedule_timer_with_policy(owner, crate::TimerOptions {
                     delay: Duration::from_millis(delay_ms),
                     repeat: repeat_ms.map(Duration::from_millis),
                     ticks,
                     paused,
-                }, action)?
+                }, missed_ticks, action)?
             }),
             Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(ticket, control)?}),
             Self::BeginWorker { owner, group, exclusive } => json!({

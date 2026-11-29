@@ -23,6 +23,19 @@ pub struct TimerOptions {
     pub paused: bool,
 }
 
+/// Determines how repeating timers handle deadlines that have already passed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TimerMissedTicks {
+    /// Deliver one overdue tick and restart the interval from the delivery time.
+    #[default]
+    Coalesce,
+    /// Deliver the newest due slot and discard older ones on the original interval.
+    Skip,
+    /// Keep overdue ticks available, one event per poll.
+    CatchUp,
+}
+
 /// Change the state of a scheduled timer.
 #[derive(Debug, Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -185,6 +198,7 @@ struct Timer {
     state: TimerState,
     options: TimerOptions,
     remaining: Option<u64>,
+    missed_ticks: TimerMissedTicks,
     action: u64,
 }
 
@@ -193,6 +207,36 @@ enum TimerState {
     Scheduled(Duration),
     // An initially paused timer only acquires a deadline when first started.
     Paused(Option<Duration>),
+}
+
+impl Timer {
+    fn skip_overdue(&mut self, now: Duration) -> bool {
+        let (TimerMissedTicks::Skip, TimerState::Scheduled(deadline), Some(interval)) =
+            (self.missed_ticks, self.state, self.options.repeat)
+        else {
+            return true;
+        };
+        if deadline >= now {
+            return true;
+        }
+        let late = (now - deadline).as_nanos();
+        let interval = interval.as_nanos();
+        if let Some(remaining) = &mut self.remaining {
+            let skipped = late / interval;
+            if skipped >= u128::from(*remaining) {
+                return false;
+            }
+            *remaining -= skipped as u64;
+        }
+        // Keep the phase and deliver the latest slot even when a live poll arrives late.
+        let remainder = late % interval;
+        let remainder = Duration::new(
+            (remainder / 1_000_000_000) as u64,
+            (remainder % 1_000_000_000) as u32,
+        );
+        self.state = TimerState::Scheduled(now - remainder);
+        true
+    }
 }
 
 struct Worker {
@@ -270,6 +314,7 @@ impl Scheduler {
         &mut self,
         owner: ComponentId,
         options: TimerOptions,
+        missed_ticks: TimerMissedTicks,
         action: u64,
     ) -> Result<TaskId, Error> {
         if options.repeat == Some(Duration::ZERO)
@@ -295,6 +340,7 @@ impl Scheduler {
                 state,
                 options,
                 remaining: options.ticks,
+                missed_ticks,
                 action,
             },
         );
@@ -536,15 +582,21 @@ impl Scheduler {
             return Some(event);
         }
         let now = self.now();
-        let (&id, timer) = self
-            .timers
-            .iter_mut()
-            .filter_map(|(id, timer)| match timer.state {
-                TimerState::Scheduled(deadline) if deadline <= now => Some((deadline, (id, timer))),
-                _ => None,
-            })
-            .min_by_key(|(deadline, _)| *deadline)?
-            .1;
+        let mut due = None;
+        self.timers.retain(|&id, timer| {
+            if !timer.skip_overdue(now) {
+                return false;
+            }
+            if let TimerState::Scheduled(deadline) = timer.state
+                && deadline <= now
+                && due.is_none_or(|current| (deadline, id) < current)
+            {
+                due = Some((deadline, id));
+            }
+            true
+        });
+        let (deadline, id) = due?;
+        let timer = self.timers.get_mut(&id).expect("due timer is retained");
         let event = RuntimeEvent::Timer {
             id,
             owner: timer.owner,
@@ -553,11 +605,14 @@ impl Scheduler {
         if let Some(remaining) = &mut timer.remaining {
             *remaining -= 1;
         }
-        // A delayed poll coalesces missed ticks and schedules the next from now.
+        let anchor = match timer.missed_ticks {
+            TimerMissedTicks::Coalesce => now,
+            TimerMissedTicks::Skip | TimerMissedTicks::CatchUp => deadline,
+        };
         let next = timer
             .options
             .repeat
-            .and_then(|interval| now.checked_add(interval));
+            .and_then(|interval| anchor.checked_add(interval));
         if let Some(next) = next.filter(|_| timer.remaining != Some(0)) {
             timer.state = TimerState::Scheduled(next);
         } else {

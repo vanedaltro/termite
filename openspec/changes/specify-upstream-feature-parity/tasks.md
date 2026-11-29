@@ -8,6 +8,7 @@
 ## 2. Extend the runtime and compositor
 
 - [ ] 2.1 Implement component lifecycle, queries, actions, reactive updates, timers and worker cancellation.
+  - [x] Verify coalescing, phase-preserving skipping, and catch-up for overdue timers. [Shared missed-tick replay](../../../tests/fixtures/timer-missed-ticks.ndjson)
   - [x] Verify lifecycle and query order, selector lists, scoped descendants, breadth-first lookup, and remount generations. [Shared component replay](../../../tests/fixtures/component-queries.ndjson)
   - [x] Expose a shared session subtitle and update measured headers across screen changes. [Shared subtitle replay](../../../tests/fixtures/session-subtitle.ndjson)
   - [x] Suspend and resume live terminal modes with a retained view and verify transitions in a PTY. [Transport verification](../../../tests/verify_transport.py)

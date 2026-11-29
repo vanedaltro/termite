@@ -69,6 +69,20 @@ remain bound to the same mounted owner and are removed on unmount. Rust
 exposes the same behavior through `Session::schedule_timer_with_options`
 and `Session::control_timer`.
 
+ABI 1.47 advertises `TERMITE_CAP_TIMER_MISSED_TICKS`. The `timer`
+request accepts an optional `missed_ticks` policy for repeating timers.
+
+- `coalesce` is the default. It delivers one overdue tick and schedules
+  the next interval from the current clock time.
+- `skip` delivers the newest due slot and keeps the original interval
+  schedule. Older skipped slots count toward a finite `ticks` limit.
+- `catch_up` preserves every scheduled tick. Poll repeatedly to receive
+  overdue ticks in deadline order, with ticket order breaking ties.
+
+One-shot timers deliver once when due. Pause and resume retain a
+scheduled deadline. Reset restores the initial delay and tick limit.
+Rust exposes these policies through `Session::schedule_timer_with_policy`.
+
 ABI 1.23 advertises `TERMITE_CAP_WORKER_GROUPS`. By default, supplying a
 group to `begin_worker` replaces pending work in that group for the same
 mounted owner. Set `exclusive: false` to run several workers in one

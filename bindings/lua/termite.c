@@ -263,5 +263,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_LOG_ANIMATED_SCROLL");
     lua_pushinteger(lua, TERMITE_CAP_COMPONENT_QUERIES);
     lua_setfield(lua, -2, "CAP_COMPONENT_QUERIES");
+    lua_pushinteger(lua, TERMITE_CAP_TIMER_MISSED_TICKS);
+    lua_setfield(lua, -2, "CAP_TIMER_MISSED_TICKS");
     return 1;
 }
