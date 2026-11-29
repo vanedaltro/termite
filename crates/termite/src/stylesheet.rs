@@ -154,6 +154,7 @@ struct SiblingPosition {
 
 pub(crate) struct SiblingPositions {
     displayed: HashMap<Key, SiblingPosition>,
+    parents_with_children: HashSet<Key>,
     before_display: Option<Box<Self>>,
     visible_odd: Option<HashSet<Key>>,
 }
@@ -170,6 +171,7 @@ impl SiblingPositions {
                     last_of_type: true,
                 },
             )]),
+            parents_with_children: HashSet::new(),
             before_display: None,
             visible_odd: None,
         };
@@ -212,6 +214,7 @@ impl SiblingPositions {
         });
         if let Some(position) = last_child.and_then(|key| self.displayed.get_mut(&key)) {
             position.last = true;
+            self.parents_with_children.insert(parent.key);
         }
         parent.visit_children(|child| {
             path.push(child);
@@ -1161,10 +1164,6 @@ impl Styles {
                 }
             })
             .max();
-        self.uses_sibling_positions = rules
-            .iter()
-            .flat_map(|rule| &rule.selectors)
-            .any(Selector::uses_sibling_positions);
         self.uses_borders = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1185,6 +1184,10 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property == Property::Display);
+        self.uses_sibling_positions = rules
+            .iter()
+            .flat_map(|rule| &rule.selectors)
+            .any(|selector| selector.uses_sibling_positions(self.uses_display));
         self.uses_offsets = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -2518,7 +2521,10 @@ impl Compound {
                 State::Hover => Some(node.key) == context.hovered,
                 State::Disabled => node.disabled_for_style(),
                 State::Enabled => !node.disabled_for_style(),
-                State::Empty => !node.has_displayed_children(),
+                State::Empty => context.siblings.map_or_else(
+                    || !node.has_displayed_children(),
+                    |siblings| !siblings.parents_with_children.contains(&node.key),
+                ),
                 State::Inline => context.inline,
                 State::Appearance(appearance) => context.appearance == Some(*appearance),
                 State::Sibling(selector) => context.siblings.is_some_and(|siblings| {
@@ -2537,8 +2543,10 @@ impl Selector {
                 .any(|(_, compound)| compound.states.iter().any(&predicate))
     }
 
-    fn uses_sibling_positions(&self) -> bool {
-        self.has_state(|state| matches!(state, State::Sibling(_)))
+    fn uses_sibling_positions(&self, uses_display: bool) -> bool {
+        self.has_state(|state| {
+            matches!(state, State::Sibling(_)) || (uses_display && matches!(state, State::Empty))
+        })
     }
 
     fn matches(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
@@ -2581,7 +2589,7 @@ pub(crate) fn visit_query(
         .map_err(|message| StyleError { offset: 0, message })?;
     let siblings = selectors
         .iter()
-        .any(Selector::uses_sibling_positions)
+        .any(|selector| selector.uses_sibling_positions(styles.uses_display))
         .then(|| styles.build_sibling_positions(root, context));
     let context = SelectorContext {
         siblings: siblings.as_ref(),

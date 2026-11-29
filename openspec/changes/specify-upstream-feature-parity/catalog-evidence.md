@@ -159,6 +159,13 @@ its documented exclusion of `display: none` children from structural
 queries. Textual's `:even` predicate also matched the excluded child in
 the probe. [Pinned sibling predicates](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L932)
 
+The pinned `:empty` probe distinguished a hidden child from an excluded
+child and matched a leaf containing rendered text. A content switcher
+matched until one pane became active. The [display replay](../../../tests/fixtures/stylesheet-display.ndjson#L39)
+verifies the display and visibility distinction, a painted empty-state
+surface, retained child identity and stable evaluation of a display rule
+using `:empty`. [Pinned empty predicate](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/dom.py#L433)
+
 The two remaining names describe independent upstream states. The pinned
 headless app queried `#target:ansi` and `#target:nocolor`, then applied
 the app's active filters to a bold Rich segment with native ANSI red

@@ -36,3 +36,22 @@
 {"request":{"op":"stylesheet","css":"#editor { display: block; }"},"expect":null}
 {"request":{"op":"draw"},"expect":{"focus":22},"cells":[[0,0,"seed!"],[0,1,"Next"]]}
 {"request":{"op":"widget_state","key":21},"expect":{"value":"seed!","cursor":5}}
+{"request":{"op":"submit","root":{"kind":"column","key":40,"children":[{"kind":"column","key":41,"id":"zone","children":[{"kind":"label","id":"child","key":42,"text":"Child"}]},{"kind":"label","key":43,"id":"leaf","text":"Leaf"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#zone { height: 2; } #zone:empty { background: #112233; } #child { visibility: hidden; }"},"expect":null}
+{"request":{"op":"query","selector":"#zone:empty, #leaf:empty"},"expect":{"keys":[43]}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":" ","background":0}]],"cells":[[0,2,"Leaf"]]}
+{"request":{"op":"stylesheet","css":"#zone { height: 2; } #zone:empty { background: #112233; } #zone:empty > #child { display: block; } #child { display: none; }"},"expect":null}
+{"request":{"op":"query","selector":"#zone:empty, #leaf:empty"},"expect":{"keys":[41,43]}}
+{"request":{"op":"query","selector":"#zone > #child"},"expect":{"keys":[42]}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":" ","background":17900083}]],"cells":[[0,2,"Leaf"]]}
+{"request":{"op":"stylesheet","css":"#zone { height: 2; } #zone:empty { background: #112233; } #child { display: block; }"},"expect":null}
+{"request":{"op":"query","selector":"#zone:empty, #leaf:empty"},"expect":{"keys":[43]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Child"],[0,2,"Leaf"]]}
+{"request":{"op":"stylesheet","css":"#zone { height: 2; } #child { display: none; }"},"expect":null}
+{"request":{"op":"query","selector":"#zone:empty"},"expect":{"keys":[41]}}
+{"request":{"op":"submit","root":{"kind":"panes","mode":"collapsible","id":"pane","key":50,"items":[{"label":"Details","node":{"kind":"label","id":"detail","key":51,"text":"Detail"}}]}},"expect":{}}
+{"request":{"op":"query","selector":"#pane:empty"},"expect":{"keys":[50]}}
+{"request":{"op":"set_pane","key":50,"pane":51},"expect":{"changed":true}}
+{"request":{"op":"query","selector":"#pane:empty, #detail:empty"},"expect":{"keys":[51]}}
+{"request":{"op":"stylesheet","css":"#detail { display: none; }"},"expect":null}
+{"request":{"op":"query","selector":"#pane:empty"},"expect":{"keys":[50]}}

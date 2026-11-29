@@ -63,6 +63,13 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - AND the excluded child contributes to neither position order
 - AND a visibility declaration using parity resolves against displayed order before painting and queries use visible parity
 
+#### Scenario: Match a component with no displayed children
+- GIVEN a component has one mounted child and a rule gives empty components a different surface color
+- WHEN the stylesheet switches the child from hidden visibility to `display: none`
+- THEN the parent starts matching `:empty` and receives the empty-state color
+- AND the child remains available to ordinary component queries
+- AND `:empty` in a display declaration uses the active child list before stylesheet exclusions
+
 #### Scenario: Stylesheet variables and live tokens
 - GIVEN a stylesheet defines a multi-value alias and references a registered theme token
 - WHEN the stylesheet is applied and the runtime token changes
