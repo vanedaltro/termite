@@ -443,6 +443,14 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `3ce33ce`, the six installed APIs matched 5,318 replies across 124
+fixtures. The 13 added checkpoints verify that a viewport resize keeps
+both cells of a wide caret glyph visible and styled, while preserving the
+document and byte cursor. Twelve focused Rust tests, the all-features
+workspace check, 11 locked dependency profiles, native terminal profiles,
+local Chromium, and five rebuilt ABI 1.0 clients passed.
+[Wide caret replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L144)
+
 At `6c17a1c`, the six installed APIs matched 5,305 replies across 124
 fixtures. The 24 added checkpoints cover unwrapped caret reveal on
 resize, real selection preservation, wheel offset clamping, and
