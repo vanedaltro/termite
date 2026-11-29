@@ -443,6 +443,15 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `325f223`, all six installed APIs matched 5,158 replies across
+124 replays. The 30 added tree checkpoints shrink a six-row tree
+to two rows, reveal the last item, compare wheel and pointer hits,
+retain a panned viewport under keyed replacement, and clamp the
+offset after a second resize. Focused Rust checks, all-feature
+compilation, Chromium, terminal PTYs, and five rebuilt ABI 1.0
+clients passed locally. The [log height case](catalog-evidence.md#collection-viewport-height)
+still needs a runtime fix. [Tree viewport replay](../../../tests/fixtures/scroll-policy.ndjson#L98)
+
 At `592eb2b`, all six installed APIs matched 5,128 replies across
 124 replays. The 40 added wheel checkpoints cover list, tree,
 Markdown, log and table handoff. They verify that an idle inner
