@@ -10,9 +10,9 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The runtime at `4183c55` passed the [source-archive suite](../tests/verify-consumers.sh)
+The source archive at `e91476a` passed the [installed consumer suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 3,887 expected replies across 110
+C++, Python, Go, and Lua each matched 3,896 expected replies across 111
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
 sources and passed against the candidate's ABI 1.61 library.
@@ -20,7 +20,7 @@ sources and passed against the candidate's ABI 1.61 library.
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
 | In-memory headless | Six independently installed language consumers on macOS arm64 | Deterministic clock, injected input, and styled logical frames. Live terminal operations require a live profile. [Transport replay](../tests/fixtures/transport.ndjson) |
-| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `4183c55` | Raw mode, alternate screen, resize, input, rendering, italic add/clear, styled OSC 8, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
+| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `e91476a` | Raw mode, alternate screen, resize, input, rendering, italic add/clear, styled OSC 8, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
 | Crossterm fixed and inline | Native Rust macOS PTY | Primary screen, viewport-local geometry, scrollback insertion above inline content, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
 | Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `4183c55` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, italic add/clear, styled OSC 8, and suspension passed. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
 | Browser server | Local macOS protocol verification with Rust 1.88 at `4183c55` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
@@ -78,7 +78,7 @@ so every requirement has an entry.
 | Labels and structural widgets | Titles, shortcut hints, labels, separators, placeholders, large digits and welcome text | Six APIs in [structural sizing](../tests/fixtures/stylesheet-chrome-sizing.ndjson), [structural alignment](../tests/fixtures/stylesheet-chrome-alignment.ndjson), and [gallery steps 192–195](../tests/fixtures/gallery-content.ndjson#L192) |
 | Progress and indicators | Determinate, inline and indeterminate progress, plus a responsive thin gauge with a labeled, independently styled track | Six APIs in [gallery steps 66–69](../tests/fixtures/gallery-content.ndjson#L66), [gauge cases](../tests/fixtures/gallery-content.ndjson#L174), and [line gauge](../tests/fixtures/chart-and-gauge.ndjson#L8) |
 | Charts and sparklines | Samples, clipped line plots, labeled axes, colored dataset legends and grouped bars | Six APIs in [gallery steps 66–71](../tests/fixtures/gallery-content.ndjson#L66), [grouped bars](../tests/fixtures/gallery-content.ndjson#L176), and [chart resize and labels](../tests/fixtures/chart-and-gauge.ndjson) |
-| Canvas and drawing primitives | Points, line and shape drawing, clipped regions, clear, fill and mapped coordinates | Six APIs in [gallery drawing cases](../tests/fixtures/gallery-content.ndjson#L172) and [point checkpoints](../tests/fixtures/gallery-content.ndjson#L194) |
+| Canvas and drawing primitives | Points, line and shape drawing, clipped regions, clear, fill, mapped coordinates, single-cell markers and explicit 2×4 Braille dots | Six APIs in [gallery drawing cases](../tests/fixtures/gallery-content.ndjson#L172), [point checkpoints](../tests/fixtures/gallery-content.ndjson#L194), and [drawing marker replay](../tests/fixtures/drawing-markers.ndjson) |
 | Calendar and decorative rendering | Leap-day selection, featured dates, per-date event styles, keyed event replacement, configurable headings, compact sizing, styled adjacent dates with pointer navigation, and decorative cell drawing | Six APIs in [calendar steps 61–65](../tests/fixtures/gallery-content.ndjson#L61), [calendar events](../tests/fixtures/calendar-events.ndjson), and [calendar presentation](../tests/fixtures/calendar-presentation.ndjson). Original decorative artwork uses the [drawing contract](../openspec/specs/visualization-widgets/spec.md) |
 | Frame buffers and custom widgets | Keyed cell buffers, visual output, wide-cell ownership and native drawing | Six APIs in the [gallery drawing cases](../tests/fixtures/gallery-content.ndjson#L66). Native [allocator and drawable tests](../crates/termite/tests/alloc_profile.rs) compare custom buffer drawing with the document path |
 | Terminal viewport modes | Headless replay, fullscreen lifecycle, fixed clipping and inline scrollback | Six APIs in [transport replay](../tests/fixtures/transport.ndjson). Native fixed/inline [PTY cases](../tests/verify_transport.py) |

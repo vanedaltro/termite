@@ -144,6 +144,13 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `e91476a`, six independently installed consumers each matched 3,896
+expected replies across 111 replays on macOS 26.7 arm64 with Rust 1.88.
+All nine [drawing marker checkpoints](../../../tests/fixtures/drawing-markers.ndjson)
+passed, including the eight Braille positions, full occupancy, cell
+replacement, clipping and the effect of resize on map projection.
+The five ABI 1.0 clients and the installed terminal lifecycle checks passed.
+
 At `4183c55`, six independently installed consumers each matched 3,887
 expected replies across 110 replays on macOS 26.7 arm64 with Rust 1.88.
 All 33 [chart and gauge checkpoints](../../../tests/fixtures/chart-and-gauge.ndjson)

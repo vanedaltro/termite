@@ -114,6 +114,9 @@
   - [x] Measure table columns and sort rows stably while preserving selection by key. [Shared table sort replay](../../../tests/fixtures/data-table-sort.ndjson)
 - [x] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
   - [x] Verify keyed calendar event styling, updates and rollback of invalid dates. [Calendar events](../../../tests/fixtures/calendar-events.ndjson)
+  - [x] Verify optional calendar headers, adjacent-month dates and compact sizing. [Calendar presentation](../../../tests/fixtures/calendar-presentation.ndjson)
+  - [x] Verify the responsive thin gauge and named chart axes and legend. [Chart and gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson)
+  - [x] Verify cell markers and explicit Braille occupancy through all six installed consumers. [Drawing marker replay](../../../tests/fixtures/drawing-markers.ndjson)
 
 The [Milestone 4 verification](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)
 records staged gallery and terminal results for the widget families.

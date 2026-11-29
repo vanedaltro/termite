@@ -790,7 +790,10 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   `at`, `width`, and `height`. A point, text, and pattern take `at`. Text
   takes `text` and patterns take `lines`. Scattered points use `points`
   and Braille uses `dots`, with two horizontal and four vertical
-  subcells per terminal cell. A map projects `points` in world coordinates
+  subcells per terminal cell. Point commands default to `•` and accept
+  a single-cell glyph such as `█` or `▄`. Braille dots in one command
+  combine into a cell glyph. Later commands replace the cells they cover.
+  A map projects `points` in world coordinates
   between `min` and `max`, with world y increasing upward.
 
 A `panes` node takes `mode` (`tabs`, `switcher`, or `collapsible`) and
