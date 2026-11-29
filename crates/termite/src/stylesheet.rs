@@ -1328,6 +1328,14 @@ impl Styles {
         }
     }
 
+    pub(crate) fn text_update_invalidation(&self) -> Invalidation {
+        if self.uses_alignment {
+            Invalidation::Layout
+        } else {
+            self.state_invalidation()
+        }
+    }
+
     pub(crate) fn hover_invalidation(&self) -> Option<Invalidation> {
         self.hover_invalidation
     }

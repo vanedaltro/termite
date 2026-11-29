@@ -51,7 +51,11 @@ pub struct Changes {
 }
 
 impl Node {
-    pub(crate) fn apply_update(&mut self, change: &Update) -> Result<Invalidation, ViewError> {
+    pub(crate) fn apply_update(
+        &mut self,
+        change: &Update,
+        text_invalidation: Invalidation,
+    ) -> Result<Invalidation, ViewError> {
         let Some(node) = self.find_mut(change.key) else {
             return Err(ViewError::UnknownComponent(change.key));
         };
@@ -64,7 +68,7 @@ impl Node {
                 Ok(replace_legacy_caption(&mut node.border_subtitle, subtitle))
             }
             (Property::Text(value), Kind::Label(text) | Kind::Button { text, .. }) => {
-                replace(text, value, Invalidation::Paint)
+                replace(text, value, text_invalidation)
             }
             (
                 Property::Scroll { x, y },

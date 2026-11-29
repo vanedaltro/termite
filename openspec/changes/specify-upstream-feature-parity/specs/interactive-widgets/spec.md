@@ -109,6 +109,12 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - WHEN the next frame is drawn
 - THEN the header and footer update and the placeholder does not create a false action
 
+#### Scenario: Reflow mounted text after a keyed update
+- GIVEN a mounted label or button is measured by its wrapped content or automatic size
+- WHEN a keyed text update changes that measurement
+- THEN the next frame SHALL recompute its bounds and the affected sibling positions
+- AND the update SHALL retain the component identity
+
 #### Scenario: Footer hints dispatch their current binding
 - GIVEN the active focus selects a binding shown in a footer hint
 - WHEN the user presses the primary pointer button on a visible glyph in the hint

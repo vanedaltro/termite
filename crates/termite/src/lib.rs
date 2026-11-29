@@ -509,7 +509,7 @@ impl Session {
         &mut self,
         updates: &[U],
         key_of: impl Fn(&U) -> Key,
-        apply: impl Fn(&mut Node, &U) -> Result<Invalidation, ViewError>,
+        apply: impl Fn(&mut Node, &U, Invalidation) -> Result<Invalidation, ViewError>,
     ) -> Result<Changes, Error> {
         self.ensure_open()?;
         if updates.is_empty() {
@@ -523,8 +523,10 @@ impl Session {
             ))))?;
         let mut changes = Changes::default();
         let mut seen = std::collections::HashSet::new();
+        let text_invalidation = self.styles.text_update_invalidation();
         for update in updates {
-            let invalidation = apply(&mut root, update).map_err(Error::InvalidView)?;
+            let invalidation =
+                apply(&mut root, update, text_invalidation).map_err(Error::InvalidView)?;
             changes.invalidation = changes.invalidation.max(invalidation);
             let key = key_of(update);
             if invalidation != Invalidation::None && seen.insert(key) {

@@ -2004,9 +2004,13 @@ impl BuiltSceneUpdate {
         }
     }
 
-    fn apply(node: &mut Node, update: &Self) -> Result<Invalidation, ViewError> {
+    fn apply(
+        node: &mut Node,
+        update: &Self,
+        text_invalidation: Invalidation,
+    ) -> Result<Invalidation, ViewError> {
         match update {
-            Self::Standard(update) => node.apply_update(update),
+            Self::Standard(update) => node.apply_update(update, text_invalidation),
             Self::Caption { key, title, text } => node.apply_attributed_caption(*key, *title, text),
         }
     }

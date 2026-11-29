@@ -317,6 +317,8 @@ Each node has a unique numeric `key`, a `kind`, and optional `id`, `classes`, an
 | --- | --- |
 | `row`, `column` | `children` |
 | `label` | `text` |
+| `rich_text` | `spans`, optional `align`, `overflow`, `scroll_x`, `scroll_y`, and `rows` |
+| `markup` | trusted `source` and optional `rows` |
 | `button` | `text`, `action`, optional `disabled` |
 | `grid` | `columns`, `rows`, optional `column_gap` and `row_gap`, and `children` containing `column`, `row`, `node`, optional `column_span` and `row_span` |
 | `dock` | `content` node and `docks` containing `edge`, `length`, and `node` |
@@ -327,6 +329,19 @@ Each node has a unique numeric `key`, a `kind`, and optional `id`, `classes`, an
 A grid track is `{"cells": 4}` or `{"fraction": 1}`. The grid reserves gutters first, then allocates fixed tracks in declaration order. It divides the remaining cells by fractional weight and assigns leftover cells to the first positive fractional tracks in declaration order. A child spanning multiple tracks occupies the intervening gutters. Dock edges are `top`, `right`, `bottom`, and `left`. Each dock reserves its length from the area remaining after earlier docks, and the content receives the final rectangle.
 
 Update records have `key` and `property`. Use a `value` for text or style changes, and `x` and `y` for scroll changes. A null style removes the inline override. The batch is atomic, and a paint-only update reuses the arranged geometry.
+
+Use `label` for literal static text and `markup` or `rich_text` for
+styled content. Update a mounted label or button with the `text`
+property. Layout-sensitive styles can trigger remeasurement, so
+wrapped text and automatic sizes reposition siblings before the
+next frame. To replace styled content, submit the new `markup` or
+`rich_text` at the same key and node kind.
+
+A `rich_text` node can act as a paragraph viewport. Set `rows` to
+reserve its height. `scroll_y` skips rendered lines after wrapping,
+and `scroll_x` crops display columns. Use stylesheet padding, border
+and caption options for a framed paragraph. Span styling and targets
+follow the visible cells.
 
 ## Scroll regions
 
