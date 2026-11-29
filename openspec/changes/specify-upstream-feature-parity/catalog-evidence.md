@@ -191,10 +191,12 @@ At four columns, pinned Textual measured one row for clipped and
 ellipsized `   abcde` and two rows for folded text. The
 [text flow replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L31)
 asserts those heights and painted rows, and checks styled indentation,
-combined and wide glyphs, and their action targets. The probe also found
-differences in literal-tab expansion, breaking at nonbreaking spaces,
-ellipsis with overflowing trailing spaces, and wide-glyph folding in
-nowrap mode. Those cases need separate review.
+combined and wide glyphs, and their action targets. [Trailing-space cases](../../../tests/fixtures/stylesheet-text-flow.ndjson#L42)
+verify that an overflowing final run of spaces produces an ellipsis.
+They also check whitespace-only text, wide cells, an exactly full line,
+and a later word that wraps without an ellipsis. Literal-tab expansion,
+breaking at nonbreaking spaces, and wide-glyph folding in nowrap mode
+still need separate review.
 [Pinned overflow rules](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/styles/text_overflow.md)
 
 | Pinned style names or behavior | Evidence or implementation surface | Remaining checks |

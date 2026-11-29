@@ -39,3 +39,8 @@
 {"request":{"op":"submit","root":{"key":45,"kind":"rich_text","id":"fold","spans":[{"text":"  "},{"text":"界abc","target":{"action":12}}]}},"expect":{}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,0,"  "],[0,1,"abc"]],"cell_styles":[[2,0,{"symbol":"界","width":2}],[3,0,{"symbol":"","width":0}]]}
 {"request":{"op":"text_at","column":3,"row":0},"expect":{"key":45,"target":{"action":12}}}
+{"request":{"op":"submit","root":{"key":60,"kind":"column","children":[{"key":61,"kind":"rich_text","spans":[{"text":"abcd","target":{"action":41}},{"text":"   ","target":{"action":42}}]},{"key":62,"kind":"label","text":"     "},{"key":63,"kind":"label","text":"界界  "},{"key":64,"kind":"label","text":"abcd   z"},{"key":65,"kind":"label","text":"xyz "},{"key":66,"kind":"label","text":"ab    "},{"key":67,"kind":"label","text":"End"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"label, rich_text { text-wrap: wrap; text-overflow: ellipsis; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"abc…"],[0,1,"   …"],[2,2," …"],[0,3,"abcd"],[0,4,"z   "],[0,5,"xyz "],[0,6,"ab …"],[0,7,"End"]],"cell_styles":[[0,2,{"symbol":"界","width":2}],[1,2,{"symbol":"","width":0}]]}
+{"request":{"op":"text_at","column":2,"row":0},"expect":{"key":61,"target":{"action":41}}}
+{"request":{"op":"text_at","column":3,"row":0},"expect":null}

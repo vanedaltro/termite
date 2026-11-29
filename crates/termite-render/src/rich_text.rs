@@ -555,7 +555,12 @@ fn flow_lines<'a>(
                 .iter()
                 .position(|glyph| !breakable_space(glyph.0))
                 .map_or(line.len(), |offset| next + offset);
-            (next, resume)
+            let end = if flow.overflow == TextOverflow::Ellipsis && resume == line.len() {
+                resume
+            } else {
+                next
+            };
+            (end, resume)
         };
         if end > 0 {
             emit(&line[..end], next < line.len());
@@ -569,7 +574,9 @@ fn flow_lines<'a>(
         }
     }
     let end = gap
-        .filter(|&(_, next)| next == line.len() && columns > width)
+        .filter(|&(_, next)| {
+            flow.overflow != TextOverflow::Ellipsis && next == line.len() && columns > width
+        })
         .map_or(line.len(), |(end, _)| end);
     emit(&line[..end], false);
 }
