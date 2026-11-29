@@ -313,6 +313,15 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `7f9e0f9`, a fresh source archive passed the installed consumer suite
+on macOS 26.7 arm64 using Rust 1.88, Go 1.27.4 and Lua 5.4.9. Each API
+matched 4,698 expected replies across 123 shared replays. The installed
+fullscreen PTYs, native inline and fixed PTYs, and five ABI 1.0 client
+rebuilds also passed. The [consumer workflow](../../../.github/workflows/foundation.yml)
+includes strict OpenSpec and an all-feature workspace check. Actionlint
+and both commands passed locally, along with the 11 Ratatui-free
+dependency graphs. Hosted jobs remain pending for the parity candidate.
+
 At `4949415`, all six installed consumers matched 4,698 replies each
 across 123 replays. The 18 new [focus capability checkpoints](../../../tests/fixtures/stylesheet-states.ndjson#L47)
 verify disabled controls, custom recipient membership, layout changes
