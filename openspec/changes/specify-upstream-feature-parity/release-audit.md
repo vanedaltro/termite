@@ -128,6 +128,15 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `e03de73`, six independently installed consumers each matched 3,610
+expected replies across 100 replays on macOS 26.7 arm64 with Rust 1.88.
+The [inline attribute replay](../../../tests/fixtures/inline-text-attributes.ndjson)
+passed all 20 checkpoints. Five ABI 1.0 clients passed against ABI 1.57.
+Crossterm fullscreen, fixed and inline PTYs and the three optional
+fullscreen adapters verified italic add and clear with unchanged legacy
+snapshot bytes. The alloc-only embedded build, focused Rust and FFI tests,
+and dependency verifier for all 11 profiles passed.
+
 At `cb5d265`, six independently installed consumers each matched 3,590
 expected replies across 99 replays on macOS 26.7 arm64 with Rust 1.88.
 The [attributed snapshot replay](../../../tests/fixtures/stylesheet-text-attributes.ndjson)

@@ -10,22 +10,22 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The runtime at `cb5d265` passed the [source-archive suite](../tests/verify-consumers.sh)
+The runtime at `e03de73` passed the [source-archive suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 3,590 expected replies across 99
+C++, Python, Go, and Lua each matched 3,610 expected replies across 100
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
-sources and passed against the candidate's ABI 1.56 library.
+sources and passed against the candidate's ABI 1.57 library.
 
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
 | In-memory headless | Six independently installed language consumers on macOS arm64 | Deterministic clock, injected input, and styled logical frames. Live terminal operations require a live profile. [Transport replay](../tests/fixtures/transport.ndjson) |
-| Crossterm fullscreen | Six installed language consumers in a macOS PTY | Raw mode, alternate screen, resize, input, rendering, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
+| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `e03de73` | Raw mode, alternate screen, resize, input, rendering, italic add/clear, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
 | Crossterm fixed and inline | Native Rust macOS PTY | Primary screen, viewport-local geometry, scrollback insertion above inline content, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
-| Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `cb5d265` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, and suspension passed. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
+| Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `e03de73` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, italic add/clear, and suspension passed. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
 | Browser server | Local macOS protocol verification with Rust 1.88 at `cb5d265` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
 | Chromium client on Ubuntu 24.04 | Hosted candidate run pending | The archived Milestone 5 run verified browser input and frame equivalence. The candidate requires a new hosted run. [Chromium verifier](../tests/verify_browser.cjs) · [Baseline CI](https://github.com/vanedaltro/termite/actions/runs/46092292110) |
-| Alloc-only Rust | Local `thumbv7em-none-eabihf` build and three host equivalence tests with Rust 1.88 at `6bcb486` | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
+| Alloc-only Rust | Local `thumbv7em-none-eabihf` build and three host equivalence tests with Rust 1.88 at `e03de73` | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
 | Hosted Ubuntu 24.04 and macOS 15 | Candidate runs pending | CI defines both source-archive consumer runs and the legacy ABI checks. [Consumer workflow](../.github/workflows/foundation.yml) |
 | Windows terminal drivers | Outside the declared candidate hosts | The pinned inventory records upstream Windows drivers. The current release targets are Ubuntu 24.04 and macOS 15. [Inventory](../openspec/changes/specify-upstream-feature-parity/feature-inventory.md#upstream-coverage-inventory) |
 

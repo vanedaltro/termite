@@ -64,6 +64,13 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - AND extended inspection exposes the change while the ABI 1 snapshot retains its original encoding
 - AND each output profile applies its documented attribute support and fallbacks
 
+#### Scenario: Inline overrides follow grapheme boundaries
+- GIVEN a rich-text or markup run overrides an inherited attribute and a grapheme crosses a span boundary
+- WHEN the app wraps, clips or scrolls the run
+- THEN the grapheme uses the style, attributes and action target of its first code point
+- AND explicitly cleared attributes stay cleared while omitted attributes inherit
+- AND closing an overlapping markup tag restores the remaining open styles
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

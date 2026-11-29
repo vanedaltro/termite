@@ -50,7 +50,8 @@
   - [x] Derive lightness shades, themed background shades, and muted accents from the resolved palette. [Shared theme derivative replay](../../../tests/fixtures/theme-derivatives.ndjson)
   - [x] Review the attributed-text source and wire compatibility design before implementation.
   - [x] Carry text modifiers through shared rendering, the stylesheet cascade, and the capability-gated snapshot. Verify the snapshot through six installed APIs and rebuild the legacy clients. [Shared replay](../../../tests/fixtures/stylesheet-text-attributes.ndjson)
-  - [ ] Complete typed rich-text and markup spans and verify modifier-specific terminal and Chromium output, including the profile fallbacks.
+  - [x] Complete typed rich-text and markup spans and verify live terminal attribute transitions. [Inline attributes replay](../../../tests/fixtures/inline-text-attributes.ndjson) · [PTY verifier](../../../tests/verify_transport.py)
+  - [ ] Verify attributed Chromium rendering on the hosted profile and audit widget-specific inline styles, including Markdown emphasis and strikethrough.
   - [x] Add selectable light, dark and custom palettes, appearance selectors and theme state serialization. [Shared theme palette replay](../../../tests/fixtures/theme-palettes.ndjson)
   - [x] Resolve opaque CSS, ANSI and indexed color forms and automatic foreground contrast. [Shared stylesheet color replay](../../../tests/fixtures/stylesheet-colors.ndjson)
   - [x] Composite stylesheet alpha colors on painted cells across layers, modal backdrops and scrollbar interaction states. [Shared stylesheet alpha replay](../../../tests/fixtures/stylesheet-alpha.ndjson)
