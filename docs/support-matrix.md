@@ -24,13 +24,16 @@ sources and passed against the candidate's ABI 1.61 library.
 | Crossterm fixed and inline | Native Rust macOS PTY | Primary screen, viewport-local geometry, scrollback insertion above inline content, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
 | Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `4183c55` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, italic add/clear, styled OSC 8, and suspension passed. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
 | Browser server | Local macOS protocol verification with Rust 1.88 at `4183c55` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
+| Chromium client on macOS 26.7 arm64 | Playwright 1.58.2 and Chromium 145.0.7632.6 in single-process mode at `a880aaa` | Keyboard, clipboard, pointer routing, resize, styled wide cells, full attributed frame equality with headless Rust, and disconnect passed. [Browser verifier](../tests/verify_browser.cjs) |
 | Chromium client on Ubuntu 24.04 | Hosted candidate run pending | The archived Milestone 5 run verified browser input and frame equivalence. The candidate requires a new hosted run. [Chromium verifier](../tests/verify_browser.cjs) · [Baseline CI](https://github.com/vanedaltro/termite/actions/runs/46092292110) |
 | Alloc-only Rust | Local `thumbv7em-none-eabihf` build and three host equivalence tests with Rust 1.88 at `4183c55` | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
 | Hosted Ubuntu 24.04 and macOS 15 | Candidate runs pending | CI defines both source-archive consumer runs and the legacy ABI checks. [Consumer workflow](../.github/workflows/foundation.yml) |
 | Windows terminal drivers | Outside the declared candidate hosts | The pinned inventory records upstream Windows drivers. The current release targets are Ubuntu 24.04 and macOS 15. [Inventory](../openspec/changes/specify-upstream-feature-parity/feature-inventory.md#upstream-coverage-inventory) |
 
-In the local run at `cb5d265`, Chromium exited during macOS Mach port registration,
-before it could exercise browser rendering or input.
+The default Chromium launch still exits during Mach port registration on
+this macOS host. The verifier's `--chromium-single-process` option runs the
+same browser assertions using a single process. The hosted Ubuntu job uses
+the default launch.
 
 Color depth can be forced to true color, indexed, or monochrome. The
 [color replay](../tests/fixtures/stylesheet-colors.ndjson) verifies the
@@ -83,7 +86,7 @@ so every requirement has an entry.
 | Frame buffers and custom widgets | Keyed cell buffers, visual output, wide-cell ownership and native drawing | Six APIs in the [gallery drawing cases](../tests/fixtures/gallery-content.ndjson#L66). Native [allocator and drawable tests](../crates/termite/tests/alloc_profile.rs) compare custom buffer drawing with the document path |
 | Terminal viewport modes | Headless replay, fullscreen lifecycle, fixed clipping and inline scrollback | Six APIs in [transport replay](../tests/fixtures/transport.ndjson). Native fixed/inline [PTY cases](../tests/verify_transport.py) |
 | Backend selection | Capability discovery, unsupported profile handling and opt-in fullscreen adapters | Six APIs in [transport replay](../tests/fixtures/transport.ndjson). [ABI probe and native optional backend PTYs](../tests/verify_transport.py) |
-| Browser transport | Session origin handling, pointer hints and version teardown | Browser server protocol locally. Candidate Chromium run pending. [Browser verifier](../tests/verify_browser.cjs) |
+| Browser transport | Session origin handling, pointer hints, input, resize, attributed frame parity and disconnect | Local Chromium client and browser host passed. The hosted Chromium candidate run is pending. [Browser verifier](../tests/verify_browser.cjs) |
 | Alloc-only Rust profile | Allocating cell renderer, drawing and host frame equivalence | Native Rust [embedded example](../examples/embedded) and [equivalence tests](../crates/termite/tests/alloc_profile.rs) |
 | Deterministic replay and snapshots | Input and resize replay, styled snapshots and deterministic SVG | Six APIs in [workspace replay](../tests/fixtures/workspace.ndjson) and [SVG export replay](../tests/fixtures/transport.ndjson#L17) |
 | Live stylesheet and diagnostics | Valid reload, rejection with retained styles, and file diagnostics | Six APIs in the [dashboard contract](../tests/verify_dashboard.py). Native [file watcher tests](../crates/termite/tests/authoring.rs) |

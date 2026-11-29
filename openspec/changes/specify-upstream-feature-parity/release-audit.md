@@ -40,7 +40,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Frame buffers and custom widgets | Staged authoring replay mounts keyed cell buffers and reads styled cells | Index cursor, stateful drawing, cell occupancy and integration equivalents |
 | Terminal viewport modes | Staged transport replay and fixed/inline PTY suite | Rerun fullscreen, fixed and inline cases and record negotiated capabilities |
 | Backend selection | Milestone 5 optional backend PTY suite | Rerun the supported backends and index documented fallbacks and unsupported viewport requests |
-| Browser transport | Chromium replay and session checks | Rerun the declared Chromium profile and link input, rendering and teardown assertions |
+| Browser transport | [Chromium replay and server checks](#local-chromium-verification) | The candidate passed locally in single-process mode. Verify the default Ubuntu profile in hosted CI |
 | Alloc-only Rust profile | Embedded consumer build and hosted frame equivalence tests | Rerun the declared target build and verify the hosted dependency boundary and equivalent widget cases |
 | Deterministic replay and snapshots | Staged authoring replay and SVG export checks | Index deterministic input, timing, resize and styled export assertions |
 | Live stylesheet and diagnostics | Staged authoring replay and source diagnostics checks | Index rejected reload, retained style and successful update separately |
@@ -76,6 +76,23 @@ exposes styled tick labels and their alignment, legend positions and
 space constraints, and dataset styles and subcell marker modes. Keep
 these configurable chart behaviors open until they have case-level
 evidence. [Pinned Ratatui chart](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/chart.rs)
+
+## Local Chromium verification
+
+At `a880aaa`, the browser and native replay examples built with Rust 1.88
+and the `browser` feature. On macOS 26.7 arm64, Playwright 1.58.2 launched
+Chromium 145.0.7632.6 with `--single-process`. The replay verified
+keyboard and clipboard input, pointer hints and capture, routed actions,
+wide-cell layout and CSS decoration, resize, and clean disconnect. It
+compared every rendered cell with the native attributed snapshot,
+including the text attributes on wide-cell continuations. The HTTP
+origin and version-teardown checks also passed.
+
+With Playwright installed on Node's module path, the local command is
+`node tests/verify_browser.cjs target/debug/examples/browser target/debug/examples/dashboard_replay --chromium-single-process`.
+The default launch on this host exited with Mach port registration error
+141 before page load. The Ubuntu 24.04 job uses the default launch and
+still needs a hosted candidate run.
 
 ## Verified baseline results
 
