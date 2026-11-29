@@ -206,6 +206,12 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [ ] Replay packaged languages and a separately built caller-provided grammar. Verify syntax after Unicode edits and undo, during resize, and through browser and PTY frames.
 - [ ] Verify feature-enabled and feature-free installs on the declared hosts, ABI 1.0 compatibility, and the alloc-only and Ratatui-free graphs. Record the evidence in the support matrix.
 
+### Proposed tab stops in rendered text
+
+- [x] Compare literal tab expansion, styling and auto-width sizing in pinned Textual and Termite. [Mounted probes and native replay](catalog-evidence.md#literal-tabs-in-rendered-text)
+- [ ] Review the [rendered-tab design](design.md#proposed-tab-stops-in-rendered-text), including consistent widths for styled and plain text.
+- [ ] Share tab expansion across intrinsic width, row measurement, paint and hit testing. Verify retained content and all six installed APIs, plus alloc-only, terminal and browser profiles.
+
 ### Proposed document tab behavior
 
 - [x] Verify literal tab painting, pointer mapping and Tab key modes in pinned Textual. [Upstream tab evidence](release-audit.md#pinned-textarea-tab-behavior)

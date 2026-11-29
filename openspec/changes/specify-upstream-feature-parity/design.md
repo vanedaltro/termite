@@ -248,6 +248,37 @@ cases. Verify equivalent syntax paint and preserve Termite's editing
 state on profile changes. Record remaining query behavior per language.
 [Tree-sitter highlighting](https://tree-sitter.github.io/tree-sitter/3-syntax-highlighting.html)
 
+## Proposed tab stops in rendered text
+
+The [pinned rendered-text probe](catalog-evidence.md#literal-tabs-in-rendered-text)
+found eight-column expansion for ASCII. Wide and combining text used
+different stops depending on its spans, and an auto-width label
+measured the unexpanded source. Termite currently shows a replacement
+glyph for each literal tab in this display path.
+
+- Expand a tab into spaces through the next eight-cell stop from the
+  start of the current hard line. Count display cells in both plain and
+  styled content. Consecutive tabs each advance a stop, and a newline
+  resets the column. Compute stops before soft wrapping, alignment,
+  scrolling and clipping. Explicit spaces retain their current behavior.
+- Share the expansion rule across intrinsic width, row measurement and
+  painting in the common renderer. This lets an auto-width box account
+  for its expanded content and gives a tab the same position when a
+  style is added or removed. Use the existing rich-text representation,
+  document operations and snapshot formats. Apply the rule throughout
+  labels, attributed content, Markdown, table cells and retained logs
+  wherever they use the shared text path.
+- Keep tab bytes in source and serialized values. Every painted padding
+  cell inherits the source tab's style and semantic target. Resolve
+  targets only on visible cells and leave generated ellipses inert.
+  Continue escaping other control glyphs and keep TextArea caret and
+  input behavior in its separate design.
+- Exercise ASCII, wide and combining glyphs, adjacent tabs, explicit
+  line breaks, styled tab spans, resize and wrap, auto width, clipping
+  and retained rows. Compare plain and attributed snapshots and hit
+  targets through all six APIs. Verify equivalent host and alloc-only
+  cells and exercise terminal and browser output.
+
 ## Proposed TextArea tab stops and Tab key modes
 
 Expand document tabs to configurable stops measured in terminal cells

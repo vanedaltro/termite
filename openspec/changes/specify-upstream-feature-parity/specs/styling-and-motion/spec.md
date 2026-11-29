@@ -292,6 +292,13 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND justified paragraphs distribute space on soft lines while the final line retains start alignment
 - AND visible link and action targets follow the laid-out text, with no target on a generated ellipsis
 
+#### Scenario: Expand literal tabs in rendered text
+- GIVEN plain and attributed content contain literal tabs after ASCII, wide, or combining graphemes
+- WHEN the content is measured and painted in an unconstrained box or reflowed into a narrower viewport
+- THEN each tab advances to the next eight-cell stop on its source line
+- AND styles do not change the stop, and intrinsic width and row measurement agree with paint
+- AND visible padding cells keep the tab's style and action target, while the source retains its tab bytes
+
 #### Scenario: Markdown navigation uses the styled viewport
 - GIVEN a Markdown viewer wraps its contents through stylesheet declarations
 - WHEN the user jumps to a heading, changes the text flow or resizes the viewport

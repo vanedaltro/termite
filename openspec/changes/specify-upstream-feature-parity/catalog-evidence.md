@@ -194,10 +194,36 @@ asserts those heights and painted rows, and checks styled indentation,
 combined and wide glyphs, and their action targets. [Trailing-space cases](../../../tests/fixtures/stylesheet-text-flow.ndjson#L42)
 verify that an overflowing final run of spaces produces an ellipsis.
 They also check whitespace-only text, wide cells, an exactly full line,
-and a later word that wraps without an ellipsis. Literal-tab expansion,
-breaking at nonbreaking spaces, and wide-glyph folding in nowrap mode
-still need separate review.
+and a later word that wraps without an ellipsis. [Literal tabs](#literal-tabs-in-rendered-text)
+are documented below. Breaking at nonbreaking spaces and wide-glyph
+folding in nowrap mode still need separate review.
 [Pinned overflow rules](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/styles/text_overflow.md)
+
+### Literal tabs in rendered text
+
+Mounted labels at 16 columns and native Termite rich-text replays used
+the following source strings. Columns are zero-based positions of `X`.
+
+| Source | Pinned Textual plain | Pinned Textual bold span | Termite plain or bold span |
+| --- | --- | --- | --- |
+| `ab\tX` | 8 | 8 | 3 |
+| `界\tX` | 9 | 8 | 3 |
+| `é\tX` | 7 | 8 | 2 |
+
+Textual painted six bold spaces when only the ASCII tab was bold. An
+auto-width Textual label with `ab\tX`, nowrap and clip measured three
+cells and clipped the final `X`. In the Termite replays the tab appeared
+as one replacement glyph with or without a style. The [rendered-tab design](design.md#proposed-tab-stops-in-rendered-text)
+uses display cells consistently for expansion and intrinsic measurement.
+
+In the pinned ASCII formatter, adjacent tabs in `a\t\tX\nb\tY`
+put `X` at column 16 and `Y` at column 8. At five columns, nowrap
+with `ab\tX` produced one clipped row ending in three spaces, an
+ellipsized row ending in two spaces and an ellipsis, or two folded rows
+with three spaces before `X` on the second row.
+[Pinned tab expansion](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/content.py#L1643) · [Pinned intrinsic sizing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/content.py#L558)
+
+### Other stylesheet cases
 
 | Pinned style names or behavior | Evidence or implementation surface | Remaining checks |
 | --- | --- | --- |
