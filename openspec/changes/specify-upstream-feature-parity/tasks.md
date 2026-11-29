@@ -98,6 +98,7 @@
 - [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
   - [x] Verify title and subtitle refresh and dispatch visible footer bindings without moving focus. [Footer action replay](../../../tests/fixtures/footer-actions.ndjson)
   - [x] Verify screen title inheritance, suspended and modal headers, and layout refresh on override. [Screen title replay](../../../tests/fixtures/screen-titles.ndjson)
+  - [x] Verify wheel and programmatic footer scrolling, clipped action targets, and scroll propagation at the edge. [Footer scroll replay](../../../tests/fixtures/footer-scroll.ndjson)
   - [x] Verify divider sizing, active underline, wraparound keys and pointer routing in the configurable single-row strip. [Tab strip replay](../../../tests/fixtures/tab-strip.ndjson)
   - [x] Keep long-list cursor reveal and wheel panning within the allocated viewport. Verify retained and removed selection keys after replacement. [List viewport replay](../../../tests/fixtures/list-viewport.ndjson)
   - [ ] Review the proposed animated indicator row and horizontal reveal design, then verify it across the release profiles.
