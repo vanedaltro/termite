@@ -443,6 +443,15 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `7a746c5`, all six installed APIs matched 5,064 replies across
+124 replays. The 11 added checkpoints apply an ordered static
+suggestion containing a wide glyph in a four-column field. The
+field reveals its new caret, and undo restores the original visible
+value and scroll bounds. The focused Rust tests, all-feature check,
+Chromium, terminal PTYs and five rebuilt ABI 1.0 clients passed
+locally. The [asynchronous provider design](design.md#proposed-field-completion-providers)
+remains under review. [Field replay](../../../tests/fixtures/editor-pointer-selection.ndjson#L46)
+
 At `391fd30`, all six installed APIs matched 5,053 replies across
 124 replays. The 18 new template checkpoints cover single-slot
 deletion inside a required group, literal and later-slot retention,

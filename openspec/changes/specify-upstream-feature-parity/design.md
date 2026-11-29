@@ -953,10 +953,10 @@ text, leaving the underlying value and its validation intact.
 Keep password masking in preview, cursor mapping and inspection of
 rendered cells.
 
-Right at the end of the current value accepts a visible completion
-when ordinary routing leaves the key unclaimed. Treat it as one
-undoable edit and reveal the new caret. Explicit static acceptance
-continues through the existing operation. Verify rapid edits, a
+Right with a collapsed caret at the end of the current value accepts a
+visible completion when ordinary routing leaves the key unclaimed.
+Treat it as one undoable edit and reveal the new caret. Keep explicit
+static acceptance through the existing operation. Verify rapid edits, a
 late result after returning to an earlier value, remount, cache
 hits and misses, Unicode case folding, resize, masking, and
 application shortcut precedence. [Pinned completion probe](catalog-evidence.md#field-completion-providers)
