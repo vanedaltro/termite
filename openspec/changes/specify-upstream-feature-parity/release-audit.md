@@ -128,6 +128,13 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `4b8d2fa`, six independently installed consumers each matched 3,691
+expected replies across 104 replays on macOS 26.7 arm64 with Rust 1.88.
+All 21 [table attribute checkpoints](../../../tests/fixtures/data-table-text-attributes.ndjson)
+passed. Five ABI 1.0 clients passed against ABI 1.57. Crossterm and optional
+terminal PTYs, the browser-host protocol, the embedded build, focused native
+tests, and the all-features check passed.
+
 At `533a63b`, six independently installed consumers each matched 3,670
 expected replies across 103 replays on macOS 26.7 arm64 with Rust 1.88.
 All 26 [RichLog attribute checkpoints](../../../tests/fixtures/log-attributes.ndjson)
