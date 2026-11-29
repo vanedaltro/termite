@@ -468,6 +468,7 @@ impl PaintColor {
                 ..Color::Default.into()
             },
             bold: false,
+            attributes: crate::TextAttributes::default(),
             hide_glyphs: false,
         }
     }
@@ -520,6 +521,7 @@ pub(crate) struct PaintStyle {
     foreground: PaintColor,
     background: PaintColor,
     bold: bool,
+    pub(crate) attributes: crate::TextAttributes,
     hide_glyphs: bool,
 }
 
@@ -573,12 +575,18 @@ impl From<Style> for PaintStyle {
             foreground: style.foreground.into(),
             background: style.background.into(),
             bold: style.bold,
+            attributes: crate::TextAttributes::default(),
             hide_glyphs: false,
         }
     }
 }
 
 impl PaintStyle {
+    pub(crate) fn with_attributes(mut self, attributes: crate::TextAttributes) -> Self {
+        self.attributes = attributes;
+        self
+    }
+
     pub(crate) fn on_painted_background(mut self) -> Self {
         self.background.opacity = 0;
         self
@@ -603,6 +611,7 @@ impl PaintStyle {
                 .map(PaintColor::from)
                 .unwrap_or(self.background),
             bold: style.bold.unwrap_or(self.bold),
+            attributes: self.attributes,
             hide_glyphs: self.hide_glyphs,
         }
     }

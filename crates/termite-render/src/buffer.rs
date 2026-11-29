@@ -1,16 +1,17 @@
-use alloc::{string::String, vec, vec::Vec};
+use alloc::{collections::BTreeMap, string::String, vec, vec::Vec};
 use core::ops::Range;
 
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{Cell, Rect, RichText, Size, Style};
+use crate::{AttributedStyle, Cell, Rect, RichText, Size, Style, TextAttributes};
 
 /// A row-major logical buffer suitable for caller-provided output adapters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CellBuffer {
     size: Size,
     cells: Vec<Cell>,
+    attributes: BTreeMap<usize, TextAttributes>,
 }
 
 impl CellBuffer {
@@ -18,6 +19,7 @@ impl CellBuffer {
         Some(Self {
             size,
             cells: vec![Cell::default(); size.cell_count()?],
+            attributes: BTreeMap::new(),
         })
     }
 
@@ -37,6 +39,23 @@ impl CellBuffer {
     }
 
     pub fn paint(&mut self, text: &RichText, bounds: Rect, clip: Rect, base: Style) {
+        self.paint_attributed(text, bounds, clip, base.into());
+    }
+
+    /// Read the attributes for an occupied column, including continuations.
+    pub fn text_attributes(&self, column: u16, row: u16) -> Option<TextAttributes> {
+        self.cell(column, row)?;
+        Some(self.attributes_at(self.index(column, row)))
+    }
+
+    /// Paint rich text over a base style carrying terminal text attributes.
+    pub fn paint_attributed(
+        &mut self,
+        text: &RichText,
+        bounds: Rect,
+        clip: Rect,
+        base: AttributedStyle,
+    ) {
         let clip = self.clip(clip.intersection(bounds));
         for glyph in text.layout(bounds.width, bounds.height) {
             let x = bounds.x.saturating_add(i32::from(glyph.column));
@@ -46,7 +65,10 @@ impl CellBuffer {
                 y,
                 &glyph.text,
                 glyph.width,
-                glyph.style.apply(base),
+                AttributedStyle {
+                    style: glyph.style.apply(base.style),
+                    attributes: base.attributes,
+                },
                 clip,
             );
         }
@@ -57,14 +79,18 @@ impl CellBuffer {
         let clip = self.clip(clip);
         for row in 0..source.size.rows {
             for column in 0..source.size.columns {
-                let cell = &source.cells[source.index(column, row)];
+                let index = source.index(column, row);
+                let cell = &source.cells[index];
                 if cell.width > 0 {
                     self.put(
                         x.saturating_add(i32::from(column)),
                         y.saturating_add(i32::from(row)),
                         &cell.symbol,
                         cell.width,
-                        cell.style,
+                        AttributedStyle {
+                            style: cell.style,
+                            attributes: source.attributes_at(index),
+                        },
                         clip,
                     );
                 }
@@ -77,13 +103,13 @@ impl CellBuffer {
         let clip = self.clip(clip);
         for row in clip.y..clip.bottom() {
             for column in clip.x..clip.right() {
-                self.put(column, row, " ", 1, Style::default(), clip);
+                self.put(column, row, " ", 1, AttributedStyle::default(), clip);
             }
         }
     }
 
-    /// Iterate changed logical cells in row order. Coordinates are omitted for
-    /// buffers with different sizes, which require a complete redraw.
+    /// Iterate changed logical cells in row order, including attribute changes.
+    /// Returns `None` for different sizes, which require a complete redraw.
     pub fn diff<'a>(
         &'a self,
         next: &'a Self,
@@ -97,7 +123,9 @@ impl CellBuffer {
                 .iter()
                 .zip(next.cells.iter())
                 .enumerate()
-                .filter(|(_, (before, after))| before != after)
+                .filter(|&(index, (before, after))| {
+                    before != after || self.attributes.get(&index) != next.attributes.get(&index)
+                })
                 .map(move |(index, (_, after))| {
                     ((index % width) as u16, (index / width) as u16, after)
                 }),
@@ -112,20 +140,90 @@ impl CellBuffer {
         clip.intersection(Rect::new(0, 0, self.size.columns, self.size.rows))
     }
 
-    fn put(&mut self, x: i32, y: i32, symbol: &str, width: u16, style: Style, clip: Rect) {
+    fn attributes_at(&self, index: usize) -> TextAttributes {
+        self.attributes.get(&index).copied().unwrap_or_default()
+    }
+
+    fn put(
+        &mut self,
+        x: i32,
+        y: i32,
+        symbol: &str,
+        width: u16,
+        style: AttributedStyle,
+        clip: Rect,
+    ) {
         if !clip.contains(x, y) || x.saturating_add(i32::from(width)) > clip.right() {
             return;
         }
         let start = self.index(x as u16, y as u16);
         let left = self.index(clip.x as u16, y as u16);
-        let _ = replace_cells(
+        let Some(replaced) = replace_cells(
             &mut self.cells,
             start,
             symbol,
             width,
-            style,
+            style.style,
             left..left + usize::from(clip.width),
+        ) else {
+            return;
+        };
+        if !self.attributes.is_empty() {
+            for index in replaced {
+                self.attributes.remove(&index);
+            }
+        }
+        if style.attributes != TextAttributes::default() {
+            for index in start..start + usize::from(width) {
+                self.attributes.insert(index, style.attributes);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Color, Underline};
+
+    #[test]
+    fn wide_glyph_attributes_survive_composition_and_clear_together() {
+        let size = Size::new(4, 1);
+        let area = Rect::new(0, 0, 4, 1);
+        let text = RichText::plain("界");
+        let attributes = TextAttributes {
+            underline: Underline::Double,
+            underline_color: Color::Cyan,
+            ..TextAttributes::default()
+        };
+        let mut source = CellBuffer::new(size).unwrap();
+        source.paint_attributed(
+            &text,
+            area,
+            area,
+            AttributedStyle {
+                attributes,
+                ..AttributedStyle::default()
+            },
         );
+        let mut composed = CellBuffer::new(size).unwrap();
+        composed.compose(&source, 0, 0, Rect::new(0, 0, 1, 1));
+        assert_eq!(
+            composed.text_attributes(0, 0),
+            Some(TextAttributes::default())
+        );
+        composed.compose(&source, 1, 0, area);
+        assert_eq!(composed.text_attributes(1, 0), Some(attributes));
+        assert_eq!(composed.text_attributes(2, 0), Some(attributes));
+        composed.clear(Rect::new(2, 0, 1, 1));
+        assert_eq!(composed.text_attributes(2, 0), Some(attributes));
+
+        let mut plain = CellBuffer::new(size).unwrap();
+        plain.paint(&text, Rect::new(1, 0, 3, 1), area, Style::default());
+        assert_eq!(composed.cells(), plain.cells());
+        assert_eq!(composed.diff(&plain).unwrap().count(), 2);
+        composed.clear(area);
+        assert_eq!(composed, CellBuffer::new(size).unwrap());
     }
 }
 

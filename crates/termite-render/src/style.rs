@@ -17,6 +17,51 @@ pub struct Style {
     pub bold: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Underline {
+    #[default]
+    None,
+    Single,
+    Double,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Blink {
+    #[default]
+    None,
+    Slow,
+    Rapid,
+}
+
+/// Resolved attributes for a complete terminal glyph. Bold remains in `Style`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TextAttributes {
+    pub dim: bool,
+    pub italic: bool,
+    pub underline: Underline,
+    pub underline_color: Color,
+    pub blink: Blink,
+    pub reverse: bool,
+    pub hidden: bool,
+    pub strike: bool,
+}
+
+/// Colors, bold, and additional attributes for logical cells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AttributedStyle {
+    pub style: Style,
+    pub attributes: TextAttributes,
+}
+
+impl From<Style> for AttributedStyle {
+    fn from(style: Style) -> Self {
+        Self {
+            style,
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cell {
     /// Empty for a continuation column of a wide glyph.

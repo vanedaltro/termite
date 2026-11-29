@@ -1,5 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
+    ops::Range,
     sync::Arc,
     time::Duration,
 };
@@ -8,8 +9,8 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Cell, Color, Edge, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle,
-    TextTarget, Theme,
+    Cell, Color, Edge, Error, Geometry, Key, Node, Rect, Size, Style, TextAttributes, TextGlyph,
+    TextStyle, TextTarget, Theme,
     border_merge::BorderMerge,
     decoration::{EdgeColorRole, EdgeGlyph, EdgeInsets, KeylineGrid, extent},
     editor::EditorLayout,
@@ -32,6 +33,7 @@ use crate::{
 pub struct Frame {
     size: Size,
     cells: Arc<Vec<Cell>>,
+    attributes: Arc<BTreeMap<usize, TextAttributes>>,
     geometry: Arc<Vec<Geometry>>,
     bounds_by_key: Arc<HashMap<Key, Rect>>,
     content_bounds: Arc<HashMap<Key, Rect>>,
@@ -112,7 +114,29 @@ impl OpacityBackdrop {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PaintBackdrop {
     cells: Arc<Vec<Cell>>,
+    attributes: Arc<BTreeMap<usize, TextAttributes>>,
     painted: Vec<bool>,
+}
+
+fn clear_attributes(attributes: &mut Arc<BTreeMap<usize, TextAttributes>>, range: Range<usize>) {
+    if !attributes.is_empty() {
+        let attributes = Arc::make_mut(attributes);
+        for index in range {
+            attributes.remove(&index);
+        }
+    }
+}
+
+fn copy_attributes(
+    destination: &mut Arc<BTreeMap<usize, TextAttributes>>,
+    source: &BTreeMap<usize, TextAttributes>,
+    range: Range<usize>,
+) {
+    clear_attributes(destination, range.clone());
+    let mut copied = source.range(range).peekable();
+    if copied.peek().is_some() {
+        Arc::make_mut(destination).extend(copied.map(|(&index, &attributes)| (index, attributes)));
+    }
 }
 
 impl Frame {
@@ -194,6 +218,11 @@ impl Frame {
                 {
                     cells[index..index + width]
                         .clone_from_slice(&backdrop.cells[index..index + width]);
+                    copy_attributes(
+                        &mut self.attributes,
+                        &backdrop.attributes,
+                        index..index + width,
+                    );
                 }
                 index += width.max(1);
             }
@@ -228,6 +257,17 @@ impl Frame {
             return None;
         }
         self.cells.get(self.index(column, row))
+    }
+
+    /// Read the logical attributes for a column, including wide continuations.
+    pub fn text_attributes(&self, column: u16, row: u16) -> Option<TextAttributes> {
+        self.cell(column, row)?;
+        Some(
+            self.attributes
+                .get(&self.index(column, row))
+                .copied()
+                .unwrap_or_default(),
+        )
     }
 
     fn index(&self, column: u16, row: u16) -> usize {
@@ -421,8 +461,12 @@ impl Frame {
             underlying[left..start].fill(Cell::default());
             underlying[end..right].fill(Cell::default());
             underlying[start..end].clone_from_slice(&self.cells[start..end]);
+            clear_attributes(&mut composed.attributes, left..start);
+            clear_attributes(&mut composed.attributes, end..right);
+            copy_attributes(&mut composed.attributes, &self.attributes, start..end);
         }
         self.cells = composed.cells;
+        self.attributes = composed.attributes;
     }
 
     pub(crate) fn paint_overlay(
@@ -498,6 +542,7 @@ impl Frame {
         let end = start + usize::from(width);
         let last_background = self.background_at(end - 1);
         let hidden = style.hides_glyphs();
+        let attributes = style.attributes;
         let style = style.composite(first_background);
         let Some(replaced) = termite_render::replace_cells(
             Arc::make_mut(&mut self.cells).as_mut_slice(),
@@ -509,6 +554,11 @@ impl Frame {
         ) else {
             return false;
         };
+        clear_attributes(&mut self.attributes, replaced.clone());
+        if !hidden && attributes != TextAttributes::default() {
+            Arc::make_mut(&mut self.attributes)
+                .extend((start..end).map(|index| (index, attributes)));
+        }
         if replaced.start < start || end < replaced.end {
             let cells = Arc::make_mut(&mut self.cells);
             for cell in &mut cells[replaced.start..start] {
@@ -592,6 +642,7 @@ impl Frame {
                     && !backdrop.painted[index..end].iter().any(|&painted| painted)
                 {
                     cells[index..end].clone_from_slice(&backdrop.cells[index..end]);
+                    copy_attributes(&mut self.attributes, &backdrop.attributes, index..end);
                 }
                 index = end;
             }
@@ -664,6 +715,7 @@ impl Frame {
                     cell.style = style;
                     cell.symbol.clear();
                     cell.symbol.push_str(hatch.glyph);
+                    clear_attributes(&mut self.attributes, index..index + 1);
                     self.paint_effects.mark(index..index + 1);
                     if let Some(backdrop) = &mut self.paint_backdrop {
                         backdrop.painted[index] = true;
@@ -886,6 +938,7 @@ impl Frame {
                 let style = transform(under);
                 self.paint_effects.mark(index..end);
                 if let Some(targets) = targets.as_deref_mut() {
+                    clear_attributes(&mut self.attributes, index..end);
                     for offset in index..end {
                         cells[offset] = Cell {
                             style: Style {
@@ -960,6 +1013,7 @@ pub(crate) fn draw_at(
     let mut frame = frame_with_cells(size, vec![background_cell(theme, styles); count]);
     frame.paint_backdrop = backdrop.map(|backdrop| PaintBackdrop {
         cells: Arc::clone(&backdrop.cells),
+        attributes: Arc::clone(&backdrop.attributes),
         painted: vec![false; count],
     });
     if let Some(root) = root {
@@ -977,6 +1031,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
     Frame {
         size,
         cells: Arc::new(cells),
+        attributes: Arc::default(),
         geometry: Arc::default(),
         bounds_by_key: Arc::default(),
         content_bounds: Arc::default(),
@@ -1052,6 +1107,7 @@ pub(crate) fn repaint(
     let mut frame = Frame {
         size: previous.size,
         cells: Arc::new(vec![background_cell(theme, styles); previous.cells.len()]),
+        attributes: Arc::default(),
         geometry: Arc::clone(&previous.geometry),
         bounds_by_key: Arc::clone(&previous.bounds_by_key),
         content_bounds: Arc::clone(&previous.content_bounds),
@@ -3245,16 +3301,20 @@ impl<'view> Painter<'_, 'view> {
                     clip.intersection(Rect::new(bounds.x, bounds.y, size.columns, size.rows));
                 for y in visible.y..visible.bottom() {
                     for x in visible.x..visible.right() {
-                        let cell = buffer
-                            .cell((x - bounds.x) as u16, (y - bounds.y) as u16)
-                            .expect("visible buffer cells");
+                        let column = (x - bounds.x) as u16;
+                        let row = (y - bounds.y) as u16;
+                        let cell = buffer.cell(column, row).expect("visible buffer cells");
                         if cell.width != 0 {
+                            let attributes = buffer
+                                .text_attributes(column, row)
+                                .expect("visible buffer cells");
                             self.frame.write_text(
                                 x,
                                 y,
                                 visible,
                                 &cell.symbol,
                                 self.primitive_style(cell.style)
+                                    .with_attributes(attributes)
                                     .text_opacity(self.background.text_opacity),
                             );
                         }

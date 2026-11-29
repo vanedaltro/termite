@@ -17,5 +17,5 @@ pub use rich_text::{
     RichText, TextAlign, TextFlow, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget,
     display_symbol,
 };
-pub use style::{Cell, Color, Style};
+pub use style::{AttributedStyle, Blink, Cell, Color, Style, TextAttributes, Underline};
 pub use visual::{Progress, ProgressKind, sparkline};

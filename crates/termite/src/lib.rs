@@ -110,9 +110,9 @@ pub use table::{
 };
 use terminal::LiveTerminal;
 pub use termite_render::{
-    Cell, CellBuffer, Color, MarkupError, Progress, ProgressKind, Rect, RichText, Size, Style,
-    TextAlign, TextFlow, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget, escape_markup,
-    sparkline,
+    AttributedStyle, Blink, Cell, CellBuffer, Color, MarkupError, Progress, ProgressKind, Rect,
+    RichText, Size, Style, TextAlign, TextAttributes, TextFlow, TextGlyph, TextOverflow, TextSpan,
+    TextStyle, TextTarget, Underline, escape_markup, sparkline,
 };
 pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
 pub use tree::{Tree, TreeChildren, TreeEntry};

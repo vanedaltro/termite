@@ -37,6 +37,17 @@ share the same normalized input path and mode ownership as Crossterm.
 Use `backend_profiles` to discover which adapters and viewports the installed
 library can open.
 
+Rust custom drawing can set a base `AttributedStyle` through
+`CellBuffer::paint_attributed`. `CellBuffer::text_attributes` and
+`Frame::text_attributes` report the resolved attributes, including on a
+wide glyph's continuation columns. The legacy frame snapshot still reports
+colors and bold in its original format.
+
+Crossterm, Termina and Termion emit ANSI text attributes. The terminal
+determines whether it renders effects such as blink, double underline and
+underline color. Termwiz uses a single intensity setting and selects bold
+when a cell requests both bold and dim.
+
 | Document operation | Fields and result |
 | --- | --- |
 | `transport_capabilities` | Returns transport capabilities and the last synchronized physical area |

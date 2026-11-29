@@ -9,11 +9,16 @@ use std::{
 use crossterm::{
     cursor::MoveTo,
     queue,
-    style::{Attribute, Print, SetAttribute, SetBackgroundColor, SetForegroundColor},
+    style::{
+        Attribute, Print, SetAttribute, SetBackgroundColor, SetForegroundColor, SetUnderlineColor,
+    },
     terminal::{self, Clear, ClearType},
 };
 
-use crate::{Backend, Cell, Error, Frame, Rect, Size, terminal::terminal_color};
+use crate::{
+    Backend, Blink, Cell, Color, Error, Frame, Rect, Size, TextAttributes, Underline,
+    terminal::terminal_color,
+};
 
 static BLANK: LazyLock<Cell> = LazyLock::new(Cell::default);
 
@@ -22,55 +27,66 @@ pub(crate) fn changed_cells<'a>(
     frame: &'a Frame,
     size: Size,
     paint_all: bool,
-) -> impl Iterator<Item = (u16, u16, &'a Cell)> {
+) -> impl Iterator<Item = (u16, u16, &'a Cell, TextAttributes)> {
     (0..size.rows).flat_map(move |row| {
         (0..size.columns).filter_map(move |column| {
             let next = visible_cell(Some(frame), size.columns, column, row);
-            (next.width > 0
+            (next.0.width > 0
                 && (paint_all || next != visible_cell(previous, size.columns, column, row)))
-            .then_some((column, row, next))
+            .then_some((column, row, next.0, next.1))
         })
     })
 }
 
-fn visible_cell(frame: Option<&Frame>, columns: u16, column: u16, row: u16) -> &Cell {
+fn visible_cell(
+    frame: Option<&Frame>,
+    columns: u16,
+    column: u16,
+    row: u16,
+) -> (&Cell, TextAttributes) {
+    let blank = (&*BLANK, TextAttributes::default());
     let Some(frame) = frame else {
-        return &BLANK;
+        return blank;
     };
     let Some(cell) = frame.cell(column, row) else {
-        return &BLANK;
+        return blank;
     };
     let mut start = column;
     let mut leader = cell;
     while leader.width == 0 {
         let Some(left) = start.checked_sub(1) else {
-            return &BLANK;
+            return blank;
         };
         start = left;
         leader = frame.cell(start, row).expect("same frame row");
     }
     if leader.width <= columns - start {
-        cell
+        (
+            cell,
+            frame
+                .text_attributes(column, row)
+                .expect("visible frame cell"),
+        )
     } else {
-        &BLANK
+        blank
     }
 }
 
 pub(crate) fn draw_ansi<'a>(
     output: &mut impl Write,
     area: Rect,
-    updates: impl Iterator<Item = (u16, u16, &'a Cell)>,
+    updates: impl Iterator<Item = (u16, u16, &'a Cell, TextAttributes)>,
 ) -> io::Result<()> {
     let mut commands = io::BufWriter::new(output);
     let mut position = None;
     let mut style = None;
-    for (column, row, cell) in updates {
+    for (column, row, cell, attributes) in updates {
         let x = area.x as u16 + column;
         let y = area.y as u16 + row;
         if position != Some((x, y)) {
             queue!(commands, MoveTo(x, y))?;
         }
-        if style != Some(cell.style) {
+        if style != Some((cell.style, attributes)) {
             queue!(
                 commands,
                 SetAttribute(Attribute::Reset),
@@ -80,7 +96,8 @@ pub(crate) fn draw_ansi<'a>(
             if cell.style.bold {
                 queue!(commands, SetAttribute(Attribute::Bold))?;
             }
-            style = Some(cell.style);
+            write_ansi_attributes(&mut commands, attributes)?;
+            style = Some((cell.style, attributes));
         }
         queue!(commands, Print(&cell.symbol))?;
         position = Some((x + cell.width, y));
@@ -88,6 +105,37 @@ pub(crate) fn draw_ansi<'a>(
     if style.is_some() {
         queue!(commands, SetAttribute(Attribute::Reset))?;
         commands.flush()?;
+    }
+    Ok(())
+}
+
+fn write_ansi_attributes(output: &mut impl Write, attributes: TextAttributes) -> io::Result<()> {
+    for (enabled, attribute) in [
+        (attributes.dim, Attribute::Dim),
+        (attributes.italic, Attribute::Italic),
+        (
+            attributes.underline == Underline::Single,
+            Attribute::Underlined,
+        ),
+        (
+            attributes.underline == Underline::Double,
+            Attribute::DoubleUnderlined,
+        ),
+        (attributes.blink == Blink::Slow, Attribute::SlowBlink),
+        (attributes.blink == Blink::Rapid, Attribute::RapidBlink),
+        (attributes.reverse, Attribute::Reverse),
+        (attributes.hidden, Attribute::Hidden),
+        (attributes.strike, Attribute::CrossedOut),
+    ] {
+        if enabled {
+            queue!(output, SetAttribute(attribute))?;
+        }
+    }
+    if attributes.underline_color != Color::Default {
+        queue!(
+            output,
+            SetUnderlineColor(terminal_color(attributes.underline_color))
+        )?;
     }
     Ok(())
 }
@@ -220,10 +268,10 @@ impl Fullscreen {
 #[cfg(all(unix, feature = "backend-termwiz"))]
 fn draw_termwiz<'a>(
     output: &mut termwiz::terminal::SystemTerminal,
-    updates: impl Iterator<Item = (u16, u16, &'a Cell)>,
+    updates: impl Iterator<Item = (u16, u16, &'a Cell, TextAttributes)>,
 ) -> io::Result<()> {
     use termwiz::{
-        cell::{CellAttributes, Intensity},
+        cell::{Blink as TermwizBlink, CellAttributes, Intensity, Underline as TermwizUnderline},
         surface::{Change, Position},
         terminal::Terminal,
     };
@@ -231,25 +279,42 @@ fn draw_termwiz<'a>(
     let mut changes = Vec::new();
     let mut position = None;
     let mut style = None;
-    for (column, row, cell) in updates {
+    for (column, row, cell, text_attributes) in updates {
         if position != Some((column, row)) {
             changes.push(Change::CursorPosition {
                 x: Position::Absolute(usize::from(column)),
                 y: Position::Absolute(usize::from(row)),
             });
         }
-        if style != Some(cell.style) {
+        if style != Some((cell.style, text_attributes)) {
             let mut attributes = CellAttributes::default();
             attributes
                 .set_foreground(termwiz_color(cell.style.foreground))
                 .set_background(termwiz_color(cell.style.background))
                 .set_intensity(if cell.style.bold {
                     Intensity::Bold
+                } else if text_attributes.dim {
+                    Intensity::Half
                 } else {
                     Intensity::Normal
-                });
+                })
+                .set_italic(text_attributes.italic)
+                .set_underline(match text_attributes.underline {
+                    Underline::None => TermwizUnderline::None,
+                    Underline::Single => TermwizUnderline::Single,
+                    Underline::Double => TermwizUnderline::Double,
+                })
+                .set_underline_color(termwiz_color(text_attributes.underline_color))
+                .set_blink(match text_attributes.blink {
+                    Blink::None => TermwizBlink::None,
+                    Blink::Slow => TermwizBlink::Slow,
+                    Blink::Rapid => TermwizBlink::Rapid,
+                })
+                .set_reverse(text_attributes.reverse)
+                .set_invisible(text_attributes.hidden)
+                .set_strikethrough(text_attributes.strike);
             changes.push(Change::AllAttributes(attributes));
-            style = Some(cell.style);
+            style = Some((cell.style, text_attributes));
         }
         match changes.last_mut() {
             Some(Change::Text(text)) => text.push_str(&cell.symbol),
@@ -284,7 +349,7 @@ fn termwiz_color(color: crate::Color) -> termwiz::color::ColorAttribute {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Node, Session, Theme};
+    use crate::{AttributedStyle, CellBuffer, Node, RichText, Session, Theme};
 
     fn frame(text: &str) -> Frame {
         let mut session = Session::headless(Size::new(4, 1), Theme::default()).unwrap();
@@ -298,7 +363,7 @@ mod tests {
         let narrow = frame("ba");
         let changes = |before, after| {
             changed_cells(Some(before), after, Size::new(4, 1), false)
-                .map(|(column, _, cell)| (column, cell.symbol.clone()))
+                .map(|(column, _, cell, _)| (column, cell.symbol.clone()))
                 .collect::<Vec<_>>()
         };
         assert_eq!(
@@ -313,8 +378,49 @@ mod tests {
     fn panel_paint_clears_clipped_glyphs_at_the_right_edge() {
         let frame = frame("a界");
         let updates: Vec<_> = changed_cells(None, &frame, Size::new(2, 1), true)
-            .map(|(column, row, cell)| (column, row, cell.symbol.as_str()))
+            .map(|(column, row, cell, _)| (column, row, cell.symbol.as_str()))
             .collect();
         assert_eq!(updates, [(0, 0, "a"), (1, 0, " ")]);
+    }
+
+    #[test]
+    fn attribute_only_changes_repaint_the_glyph_without_changing_legacy_cells() {
+        let size = Size::new(4, 1);
+        let area = Rect::new(0, 0, 4, 1);
+        let mut session = Session::headless(size, Theme::default()).unwrap();
+        let mut submit = |italic| {
+            let mut buffer = CellBuffer::new(size).unwrap();
+            buffer.paint_attributed(
+                &RichText::plain("界"),
+                area,
+                area,
+                AttributedStyle {
+                    attributes: TextAttributes {
+                        italic,
+                        ..TextAttributes::default()
+                    },
+                    ..AttributedStyle::default()
+                },
+            );
+            session.submit(Node::cell_buffer(1, buffer)).unwrap();
+            session.draw().unwrap()
+        };
+        let plain = submit(false);
+        let italic = submit(true);
+        assert_eq!(italic.snapshot_bytes(), plain.snapshot_bytes());
+        assert!(italic.text_attributes(1, 0).unwrap().italic);
+
+        for (previous, next, expected_italic) in [(&plain, &italic, true), (&italic, &plain, false)]
+        {
+            let updates: Vec<_> = changed_cells(Some(previous), next, size, false).collect();
+            assert_eq!(updates.len(), 1);
+            assert_eq!(updates[0].2.symbol, "界");
+            assert_eq!(updates[0].3.italic, expected_italic);
+            let mut bytes = Vec::new();
+            draw_ansi(&mut bytes, area, updates.into_iter()).unwrap();
+            let commands = String::from_utf8(bytes).unwrap();
+            assert!(commands.contains("\x1b[0m"));
+            assert_eq!(commands.contains("\x1b[3m"), expected_italic);
+        }
     }
 }

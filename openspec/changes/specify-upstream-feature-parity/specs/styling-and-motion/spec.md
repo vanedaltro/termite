@@ -56,6 +56,14 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - AND explicit overrides and terminal defaults take precedence where specified
 - AND the installed clients report the resulting cells and preserve their text targets
 
+#### Scenario: Attributes survive drawing and keep legacy snapshots compatible
+- GIVEN attributed text includes a wide grapheme and a logical link target
+- WHEN the renderer composes the text and a later frame changes only its attributes
+- THEN both columns of the grapheme carry the resolved attributes and the link remains actionable
+- AND clipping and replacement handle the complete grapheme and its attributes together
+- AND extended inspection exposes the change while the ABI 1 snapshot retains its original encoding
+- AND each output profile applies its documented attribute support and fallbacks
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state
