@@ -152,6 +152,26 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 
 ## ADDED Requirements
 
+### Requirement: Oriented rules and formatted large digits
+
+Termite SHALL provide an opt-in rule with configurable orientation and
+stroke, and a formatted three-row display that retains its source value.
+
+#### Scenario: Change a mounted rule's orientation and stroke
+
+- GIVEN a mounted dashed vertical rule spans its allocated height
+- WHEN the caller changes it to a blank vertical rule and then a horizontal double rule
+- THEN the blank state SHALL keep the allocated geometry
+- AND the horizontal state SHALL reflow to one row and paint the double stroke inside the new clip
+- AND the component SHALL preserve its mount identity
+
+#### Scenario: Update and select formatted large digits
+
+- GIVEN a formatted display contains leading zeros, a decimal mark, and a literal suffix
+- WHEN the caller replaces the value with one of a different grapheme width and selects it
+- THEN the display SHALL remeasure its three rows while keeping the same component identity
+- AND selection SHALL return the complete original replacement string
+
 ### Requirement: Styled control and collection labels
 
 Termite SHALL support opt-in attributed labels in buttons, choice rows,

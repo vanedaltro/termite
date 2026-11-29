@@ -61,7 +61,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
 | Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
-| Tooltips, loading and header | [Hover tooltips](#proposed-automatic-hover-tooltips), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock) | Agree on pointer transparency, cover blocking for already focused descendants, and wall-time formatting and deterministic replay. |
+| Tooltips, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer transparency, cover blocking, wall-time formatting and replay, and the new rule and digit layout and selection behavior. |
 | Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
 
 The proposed delivery order starts with layout and text geometry.
@@ -291,6 +291,40 @@ checks delay, ancestor fallback, live updates and edge placement.
   changing visible content, narrow and edge placement, pointer
   transparency and teardown through all six APIs. Include live terminal
   and Chromium checks for input and paint.
+
+## Proposed oriented rules and formatted digits
+
+The [mounted structural widget probe](catalog-evidence.md#rules-and-formatted-digits)
+checks orientation changes, blank styles, live value updates and
+selection. Keep existing `separator` and integer `digits` calls as
+the legacy presentations.
+
+- Add typed Rust constructors and shared scene forms for a rule with
+  orientation and stroke. Support horizontal and vertical ASCII,
+  dashed, double, heavy, solid, thick, and blank presentation.
+  Accept `blank`, `hidden` and `none` as blank aliases. Default
+  to a horizontal rule with one row and full allocated width. A
+  vertical rule uses one column and the allocated height. Supply
+  the orientation-specific margin defaults through the normal
+  stylesheet cascade. A blank rule retains its box and uses its
+  background. Replace stroke or orientation under the same key.
+  Reflow when orientation changes the measurement.
+- Add a formatted string mode for Digits. Retain the source text
+  including leading zeros and signs. Use Termite's own light and
+  heavy stroke forms for the numeric and supported punctuation,
+  operators, hexadecimal characters and currency symbols. Render
+  unsupported graphemes literally on the bottom row, with the
+  corresponding blank cells above. Use grapheme widths consistently
+  for all three rows, including wide literal fallback, and apply
+  stylesheet alignment and clipping through that measurement.
+- Allow validated keyed updates for the string and preserve
+  component identity. Invalidate layout when measured width
+  changes. Selection and copy return the original value. Keep
+  the view's normal focus traversal.
+- Verify both rule orientations and style updates, blank retention,
+  margins, clipping and paint across installed APIs. Verify Digits
+  with signed decimals, leading zeros, literal wide graphemes,
+  stroke weight, alignment, live reflow, and source-value selection.
 
 ## Proposed header clock
 

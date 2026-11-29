@@ -154,6 +154,8 @@
   - [x] Verify the header command action, expansion isolation, wide and clipped hit targets, and live command palette invocation. [Header action replay](../../../tests/fixtures/header-action.ndjson)
   - [x] Measure the pinned clock refresh, format changes, compact and tall slot geometry, and narrowing. [Header clock probe](catalog-evidence.md#header-clock)
   - [ ] Review the [header clock design](design.md#proposed-header-clock), then implement and verify wall-time sources, formatting, clock geometry, input and idle refresh across installed APIs and display profiles.
+  - [x] Measure pinned rule orientation and line styles, and formatted Digits measurement, live updates and selection. [Structural widget probes](catalog-evidence.md#rules-and-formatted-digits)
+  - [ ] Review the [rule and Digits design](design.md#proposed-oriented-rules-and-formatted-digits), then implement and verify both presentations across the installed APIs.
   - [x] Verify named footer groups, single-member fallback, alias behavior, and independent click targets after scrolling. [Footer group replay](../../../tests/fixtures/footer-groups.ndjson)
   - [x] Verify the pinned footer palette action across scope changes, scrolling, clipping, and live pointer invocation. [Footer palette replay](../../../tests/fixtures/footer-palette.ndjson)
   - [x] Verify divider sizing, active underline, wraparound keys and pointer routing in the configurable single-row strip. [Tab strip replay](../../../tests/fixtures/tab-strip.ndjson)

@@ -32,7 +32,7 @@ equivalent, a narrower existing behavior, or a proposed capability.
 | Header and Footer | Gallery 72–84 checks the title and active footer hint. [Screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), and [header actions](../../../tests/fixtures/header-action.ndjson) check modes, gestures, reflow and a command palette action. [Footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [animation](../../../tests/fixtures/footer-animation.ndjson), [presentation](../../../tests/fixtures/footer-presentation.ndjson), and [groups](../../../tests/fixtures/footer-groups.ndjson) cover wheel routing, resize, reduced motion, compact density, aliases, group labels and individual action targets. [Pinned palette](../../../tests/fixtures/footer-palette.ndjson) covers hidden bindings, scope changes, alias handling, narrow widths and stable click targets while ordinary hints scroll | The [mounted header clock probe](#header-clock) identified live time, formatting, and slot geometry to cover. |
 | HelpPanel and KeyPanel | [Help panels](../../../tests/fixtures/help-panels.ndjson) verify active scoped bindings and ancestor Markdown as focus changes, including modal suspension. [Intrinsic chrome](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) verifies the width of the help content. | The [mounted KeyPanel probe](#key-panel-binding-tables) confirms namespace headings, grouped aliases, styled inline descriptions, and scrolling gaps. Review the [binding table design](design.md#proposed-key-and-help-binding-tables). |
 | Tooltip | [Workspace overlay cases](../../../tests/fixtures/workspace.ndjson#L38) verify explicit tooltip paint and screen-stack retention. The [tooltip hover probe](#tooltip-hover-behavior) covers the automatic lifecycle. | Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips). |
-| Placeholder, Rule, Digits and Welcome | Gallery 192–193 checks muted placeholder, separator width, large digits and a title/subtitle pair | Document the public Termite names for the equivalents |
+| Placeholder, Rule, Digits and Welcome | [Gallery steps 192–193](../../../tests/fixtures/gallery-content.ndjson#L192) check muted placeholder, separator width, large digits and a title/subtitle pair. | The [structural widget probe](#rules-and-formatted-digits) found gaps in rule orientation and strokes, and in formatted and selectable digits. Review the [structural widget design](design.md#proposed-oriented-rules-and-formatted-digits). |
 | ProgressBar, LoadingIndicator, Gauge and LineGauge | Gallery 66–69 and 174–175 checks determinate, phased, gauge and busy output. The [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) checks an adaptive track, formatted labels, segment symbols and styles, clamping and narrow widths | Review [automatic loading and cover behavior](#loading-indicator-and-component-cover) and verify hosted installs |
 | BarChart, Bar, BarGroup, Sparkline, Chart, Axis and Dataset | Gallery 66–71 and 176–177 checks samples, clipped line plotting, axes, grouped bars and series colors. The [chart replay](../../../tests/fixtures/chart-and-gauge.ndjson) checks named axes, colored dataset legend entries, clipped series and label suppression after resize. The [sparkline replay](../../../tests/fixtures/sparkline-presentation.ndjson) checks direction, absent samples, styles, custom symbols and two-dimensional resize | The [Ratatui chart probe](#chart-axes-legends-and-datasets) confirms gaps in tick labels, legends, fractional points and area series. Review the [chart presentation design](design.md#proposed-chart-axes-legends-and-datasets) and verify the release installs. |
 | Canvas, Shape, Points, Line, Rectangle, Circle, Map, Clear and Fill | Gallery 66–67 and 172–179 checks clipping and layering, clear and fill, rectangle, circle, mapped coordinates and Braille. Gallery 194–195 checks single and multiple points. The [marker replay](../../../tests/fixtures/drawing-markers.ndjson) checks default dot, literal block, bar and custom glyphs, all eight Braille positions, same-cell replacement, clipping after resize and projected marks | Review the proposed raster for shared marker layers, two-color half-blocks and quadrant, sextant and octant patterns |
@@ -76,6 +76,33 @@ observed the tooltip disappear when its owner unmounted. The
 [automatic design](design.md#proposed-automatic-hover-tooltips)
 keeps that input policy and adds the hover lifecycle.
 [Pinned tooltip handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L1564) · [Pinned tooltip widget](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tooltip.py)
+
+### Rules and formatted digits
+
+In a mounted Textual 8.2.8 app, a vertical dashed rule occupied one
+column and six rows with two columns of margin per side. Changing
+the style to blank kept its bounds and painted spaces. Switching the
+same node to a horizontal double rule gave it a single row and
+painted the double stroke in its allocated width. Pinned source
+defines horizontal and vertical variants of ASCII, dashed, double,
+heavy, solid, and thick strokes, and three blank aliases.
+
+The mounted Digits widget rendered `0012.5%` across three rows,
+preserving leading zeros, the decimal mark and the literal suffix.
+Selection returned the complete source. A bold stylesheet changed
+the stroke glyphs and retained the measured width. Replacing the
+source with `+7界` remeasured the same widget from 17 cells to seven.
+Its auto-width measurement counted the wide fallback as one cell
+and its glyph was clipped.
+
+Termite currently paints a horizontal solid separator and accepts
+signed `i64` values for Digits. A native replay rendered `-42` with
+Termite's glyph set and rejected the formatted string as an invalid
+integer value. Placeholder and Welcome are documented equivalents
+for the muted panel and title/subtitle tile.
+[Pinned Rule](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_rule.py) ·
+[Pinned Digits](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_digits.py) ·
+[Termite structural widgets](../../../docs/dashboard-protocol.md#L838)
 
 ### Widget label markup
 
