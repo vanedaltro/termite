@@ -21,6 +21,7 @@ Termite SHALL expose version and capability discovery, additive feature negotiat
 - WHEN C, C++, Python, Go, and Lua run those counters against the installed candidate
 - THEN their actions, styled snapshots, and live resize match the original contracts
 - AND Escape and Ctrl+C each restore the terminal modes
+- AND the installed runner reads verification scripts from the selected candidate archive
 
 ### Requirement: Upstream integrations and assets
 Termite SHALL provide equivalent public behavior for the pinned catalog, with opt-in native integrations where appropriate. Python subclasses and Rich objects, Rust trait and macro shapes, upstream devtool protocols and branded assets SHALL be documented as upstream-specific interfaces or assets with the Termite equivalent identified.

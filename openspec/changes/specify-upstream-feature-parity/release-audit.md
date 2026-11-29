@@ -357,6 +357,14 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `6fdaeae`, a detached checkout contained a deliberately failing
+copy of the foundation verifier. Archive mode passed the current
+client replays and all five ABI 1.0 clients using the verification
+script in the selected archive. The legacy build still used the
+historical client source, headers, and wrappers. The rerun used
+Go 1.24.13 on macOS arm64.
+[Installed runner](../../../tests/verify-consumers.sh)
+
 At `1a222cc`, the macOS arm64 source-archive suite passed with Go
 1.24.13, a patch release in the version series configured in hosted CI.
 All six consumers matched 4,889 replies each across 124 replays. The
