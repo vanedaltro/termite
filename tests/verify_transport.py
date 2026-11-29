@@ -17,6 +17,37 @@ from verify_foundation import wait_for
 from verify_workspace import dashboard_consumers, verify_replay
 
 
+def verify_link_output(request, wait, output):
+    target = {"link": "https://example.invalid/termite"}
+    root = {"kind": "rich_text", "key": 1, "spans": [
+        {"text": "A", "target": target, "attributes": {"italic": True, "underline": "single"}},
+        {"text": "界", "target": target, "attributes": {"reverse": True}},
+    ]}
+    request({"op": "submit", "root": root}, b'"lifecycle"')
+    open_link = b"\x1b]8;;https://example.invalid/termite\x1b\\"
+    close_link = b"\x1b]8;;\x1b\\"
+
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert open_link not in output
+    request({"op": "set_hyperlinks", "enabled": True}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    first, second = [match.start() for match in re.finditer(re.escape(open_link), output)]
+    first_style = output[:first].rsplit(b"\x1b[0m", 1)[-1]
+    second_style = output[first:second].rsplit(b"\x1b[0m", 1)[-1]
+    assert b"\x1b[3m" in first_style and b"\x1b[4m" in first_style
+    assert b"\x1b[7m" in second_style and b"\x1b[3m" not in second_style
+    assert output[first:].startswith(open_link + b"A" + close_link)
+    assert output[second:].startswith(open_link + "界".encode() + close_link)
+
+    request({"op": "set_hyperlinks", "enabled": False}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert open_link not in output
+    assert b"\x1b[3m" in output and b"\x1b[7m" in output
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -75,6 +106,12 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         assert snapshot_bytes() == plain
         assert b"Termite" in output
         assert all(b"3" not in sgr.split(b";") for sgr in re.findall(rb"\x1b\[([0-9;]*)m", output)), (backend, output)
+
+        verify_link_output(request, wait, output)
+        request({"op": "submit", "root": {"kind": "header", "key": 1, "id": "body"}},
+                b'"lifecycle"')
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
 
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         assert termios.tcgetattr(slave) == before

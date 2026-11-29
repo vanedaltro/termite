@@ -96,6 +96,13 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - AND selection continues to use the table's color and bold priorities
 - AND clipping a wide glyph clears its complete footprint and attributes
 
+#### Scenario: Standalone links retain decoration and activation
+- GIVEN a focusable text node contains a URL span with default, hover and focus styles
+- WHEN the user focuses it, activates it with Enter or clicks a visible link cell
+- THEN the styled glyphs retain the URL target and activation returns that URL
+- AND the unlinked and clipped cells remain outside its pointer region
+- AND opt-in OSC 8 output preserves each linked glyph's resolved attributes
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

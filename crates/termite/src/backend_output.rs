@@ -16,8 +16,8 @@ use crossterm::{
 };
 
 use crate::{
-    Backend, Blink, Cell, Color, Error, Frame, Rect, Size, TextAttributes, Underline,
-    terminal::terminal_color,
+    AttributedStyle, Backend, Blink, Cell, Color, Error, Frame, Rect, Size, TextAttributes,
+    Underline, terminal::terminal_color,
 };
 
 static BLANK: LazyLock<Cell> = LazyLock::new(Cell::default);
@@ -86,18 +86,13 @@ pub(crate) fn draw_ansi<'a>(
         if position != Some((x, y)) {
             queue!(commands, MoveTo(x, y))?;
         }
-        if style != Some((cell.style, attributes)) {
-            queue!(
-                commands,
-                SetAttribute(Attribute::Reset),
-                SetForegroundColor(terminal_color(cell.style.foreground)),
-                SetBackgroundColor(terminal_color(cell.style.background))
-            )?;
-            if cell.style.bold {
-                queue!(commands, SetAttribute(Attribute::Bold))?;
-            }
-            write_ansi_attributes(&mut commands, attributes)?;
-            style = Some((cell.style, attributes));
+        let next_style = AttributedStyle {
+            style: cell.style,
+            attributes,
+        };
+        if style != Some(next_style) {
+            write_ansi_style(&mut commands, next_style)?;
+            style = Some(next_style);
         }
         queue!(commands, Print(&cell.symbol))?;
         position = Some((x + cell.width, y));
@@ -107,6 +102,19 @@ pub(crate) fn draw_ansi<'a>(
         commands.flush()?;
     }
     Ok(())
+}
+
+pub(crate) fn write_ansi_style(output: &mut impl Write, style: AttributedStyle) -> io::Result<()> {
+    queue!(
+        output,
+        SetAttribute(Attribute::Reset),
+        SetForegroundColor(terminal_color(style.style.foreground)),
+        SetBackgroundColor(terminal_color(style.style.background))
+    )?;
+    if style.style.bold {
+        queue!(output, SetAttribute(Attribute::Bold))?;
+    }
+    write_ansi_attributes(output, style.attributes)
 }
 
 fn write_ansi_attributes(output: &mut impl Write, attributes: TextAttributes) -> io::Result<()> {

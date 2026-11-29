@@ -14,15 +14,14 @@ use crossterm::{
         PushKeyboardEnhancementFlags,
     },
     execute, queue,
-    style::{
-        Attribute, Color as TerminalColor, SetAttribute, SetBackgroundColor, SetForegroundColor,
-    },
+    style::{Attribute, Color as TerminalColor, SetAttribute},
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
 };
 
 use crate::{
-    Backend, Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers,
-    PointerButton, PointerKind, Rect, SessionOptions, Size, Viewport, backend_output::Fullscreen,
+    AttributedStyle, Backend, Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase,
+    KeySymbol, Modifiers, PointerButton, PointerKind, Rect, SessionOptions, Size, Viewport,
+    backend_output::{Fullscreen, write_ansi_style},
     panel::Panel,
 };
 
@@ -326,7 +325,7 @@ impl LiveTerminal {
         const END_LINK: &[u8] = b"\x1b]8;;\x1b\\";
         let mut output = Vec::new();
         let mut linked_cells = Vec::new();
-        let mut run: Option<(u16, u16, crate::Style, Option<&str>)> = None;
+        let mut run: Option<(u16, u16, AttributedStyle, Option<&str>)> = None;
         for ((row, column), target) in cells {
             let Some(cell) = frame.cell(column, row).filter(|cell| cell.width > 0) else {
                 continue;
@@ -334,20 +333,18 @@ impl LiveTerminal {
             if row >= area.height || cell.width > area.width.saturating_sub(column) {
                 continue;
             }
-            if run != Some((row, column, cell.style, target)) {
+            let style = AttributedStyle {
+                style: cell.style,
+                attributes: frame
+                    .text_attributes(column, row)
+                    .expect("visible frame cell"),
+            };
+            if run != Some((row, column, style, target)) {
                 if run.is_some_and(|(_, _, _, active)| active.is_some()) {
                     output.extend_from_slice(END_LINK);
                 }
-                queue!(
-                    output,
-                    MoveTo(area.x as u16 + column, area.y as u16 + row),
-                    SetAttribute(Attribute::Reset),
-                    SetForegroundColor(terminal_color(cell.style.foreground)),
-                    SetBackgroundColor(terminal_color(cell.style.background))
-                )?;
-                if cell.style.bold {
-                    queue!(output, SetAttribute(Attribute::Bold))?;
-                }
+                queue!(output, MoveTo(area.x as u16 + column, area.y as u16 + row))?;
+                write_ansi_style(&mut output, style)?;
                 if let Some(url) = target {
                     write!(output, "\x1b]8;;{url}\x1b\\")?;
                 }
@@ -356,7 +353,7 @@ impl LiveTerminal {
                 linked_cells.push((column, row));
             }
             output.extend_from_slice(cell.symbol.as_bytes());
-            run = Some((row, column + cell.width, cell.style, target));
+            run = Some((row, column + cell.width, style, target));
         }
         if !output.is_empty() {
             if run.is_some_and(|(_, _, _, active)| active.is_some()) {

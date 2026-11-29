@@ -288,6 +288,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-keylines")
     verify_replay(stage, sys.argv[2], "stylesheet-opacity")
     verify_replay(stage, sys.argv[2], "stylesheet-links")
+    verify_replay(stage, sys.argv[2], "standalone-link")
     verify_replay(stage, sys.argv[2], "stylesheet-pointer")
     verify_replay(stage, sys.argv[2], "pointer-defaults")
     verify_replay(stage, sys.argv[2], "list-viewport")

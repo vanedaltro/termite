@@ -467,6 +467,12 @@ heading levels and titles. `text_at` reports a visible target at
 focused text node, queues a `text_activated` outcome with its `target`.
 Enter activates the first visible target in the focused node.
 
+For a standalone link, submit a `rich_text` node with one span whose
+`target` is `{"link":"https://example.com"}`. Apply widget selectors for
+its default, hover, and focus appearance. The activation outcome carries
+the URL to the application. Terminal OSC 8 presentation is available
+through `set_hyperlinks` and preserves the visible text attributes.
+
 A `log` takes an optional entry retention `limit`, optional `follow_tail`, and optional
 `rows`. `append_log` takes the log's `key` and `spans` for one entry.
 `scroll_log` takes the `key` and offsets `x`, `y`. Returning to the tail
