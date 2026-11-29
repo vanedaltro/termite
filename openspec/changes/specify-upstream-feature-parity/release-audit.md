@@ -435,6 +435,16 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `c2b7380`, the live terminal verifier checked cyan on the same
+wide glyph before enabling OSC 8 and while linked. It also checked
+the attribute fallbacks while linked and after opt-out.
+Termwiz used its default underline color and SGR 21 double underline
+in both paint paths. Bold stayed active and the unsupported dim in
+that combination and overline were omitted. The other terminal
+adapters retained the full ANSI attributes. All six installed APIs
+matched 5,001 replies across 124 replays, and the five rebuilt ABI
+1.0 clients passed. [Terminal PTY verifier](../../../tests/verify_transport.py)
+
 At `c50c9a5`, all six installed APIs matched 5,001 replies across 124
 replays. Five rebuilt ABI 1.0 clients, the default and optional terminal
 PTY checks, all-feature compilation, and all 11 Ratatui-free dependency
