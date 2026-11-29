@@ -17,8 +17,8 @@ pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
 
 use crate::{
     Choice, EditEvent, Editor, Error, Frame, InteractionInput, Invalidation, Key, KeyPhase,
-    KeySymbol, LogView, Node, PointerButton, PointerKind, Rect, RichText, Session, Size, TextSpan,
-    TextStyle, TextTarget, Tree, TreeEntry, ViewError, editor::EditorLayout, view::Kind,
+    KeySymbol, LogView, LogWidth, Node, PointerButton, PointerKind, Rect, RichText, Session, Size,
+    TextSpan, TextStyle, TextTarget, Tree, TreeEntry, ViewError, editor::EditorLayout, view::Kind,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -705,12 +705,33 @@ impl Session {
         width: Option<NonZeroU16>,
         scroll_end: Option<bool>,
     ) -> Result<(), Error> {
+        self.write_log_with_options(
+            key,
+            source,
+            wrap,
+            LogWidth {
+                width,
+                ..LogWidth::default()
+            },
+            scroll_end,
+        )
+    }
+
+    /// Format and append text with optional width and vertical scroll controls.
+    pub fn write_log_with_options(
+        &mut self,
+        key: Key,
+        source: &str,
+        wrap: bool,
+        width: LogWidth,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
         let spans = self
             .log_mut(key)?
             .format_text(source)
             .map_err(Error::InvalidMarkup)?;
-        if wrap || width.is_some() {
-            self.append_wrapped_log_with_scroll(key, spans, width, scroll_end)
+        if wrap || width.negotiates(None) || width.width.is_some() {
+            self.append_wrapped_log_with_options(key, spans, width, scroll_end)
         } else {
             self.append_log_entries(key, [spans], scroll_end)
         }
@@ -734,7 +755,32 @@ impl Session {
         width: Option<NonZeroU16>,
         scroll_end: Option<bool>,
     ) -> Result<(), Error> {
-        let width = self.log_width(key, width)?;
+        self.append_wrapped_log_with_options(
+            key,
+            spans,
+            LogWidth {
+                width,
+                ..LogWidth::default()
+            },
+            scroll_end,
+        )
+    }
+
+    /// Negotiate the width of styled spans and retain the wrapped entry.
+    pub fn append_wrapped_log_with_options(
+        &mut self,
+        key: Key,
+        spans: Vec<TextSpan>,
+        options: LogWidth,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
+        let minimum = self.log_mut(key)?.min_width();
+        let viewport = self.log_width(key, options.width)?;
+        let width = if options.width.is_none() && options.negotiates(minimum) {
+            options.resolve(viewport, crate::render::span_columns(&spans), minimum)
+        } else {
+            viewport
+        };
         let spans = RichText::new(spans).word_wrapped_spans(width);
         self.append_log_entries(key, [spans], scroll_end)
     }
@@ -765,11 +811,59 @@ impl Session {
         rows: NonZeroU16,
         scroll_end: Option<bool>,
     ) -> Result<(), Error> {
-        let width = self.log_width(key, width)?;
+        self.append_log_node_with_options(
+            key,
+            node,
+            LogWidth {
+                width,
+                ..LogWidth::default()
+            },
+            rows,
+            scroll_end,
+        )
+    }
+
+    /// Negotiate the width of a standalone view and retain its rendered snapshot.
+    pub fn append_log_node_with_options(
+        &mut self,
+        key: Key,
+        node: Node,
+        options: LogWidth,
+        rows: NonZeroU16,
+        scroll_end: Option<bool>,
+    ) -> Result<(), Error> {
+        let minimum = self.log_mut(key)?.min_width();
+        let viewport = self.log_width(key, options.width)?;
         self.refresh_stylesheet();
-        let mut snapshot = Session::headless(Size::new(width.get(), rows.get()), self.theme)?;
+        let mut snapshot = Session::headless(Size::new(viewport.get(), 1), self.theme)?;
         snapshot.styles = self.styles.clone();
         snapshot.submit(node)?;
+        let width = if options.width.is_none() && options.negotiates(minimum) {
+            let preferred = crate::render::measure_node_columns(
+                Size::new(viewport.get(), rows.get()),
+                snapshot.theme,
+                &snapshot.styles,
+                snapshot.root.as_ref().expect("view was submitted"),
+                crate::render::Details {
+                    title: "",
+                    subtitle: "",
+                    hints: &[],
+                    contextual_help: None,
+                    selectors: snapshot.selector_context(),
+                    hover_cell: None,
+                    scroll_pointer: snapshot.routing.scroll_pointer,
+                    timeline: &snapshot.timeline,
+                    now: std::time::Duration::ZERO,
+                },
+            );
+            options.resolve(viewport, preferred, minimum)
+        } else {
+            viewport
+        };
+        let size = Size::new(width.get(), rows.get());
+        crate::cell_count(size)?;
+        snapshot.size = size;
+        snapshot.invalidate(Invalidation::Layout);
         self.append_log_entries(
             key,
             crate::log_view::frame_spans(&snapshot.draw()?),

@@ -354,6 +354,17 @@ resumes following when configured. `widget_state` reports entry count,
 tail-following state, and scroll offsets. A `value` node takes structured
 JSON in `value` and optional `rows`, `scroll_x`, and `scroll_y`.
 
+ABI 1.43 advertises `TERMITE_CAP_LOG_WIDTH_OPTIONS`. A log may set a
+positive `min_width`. Wrapped text and node snapshots may supply
+`expand` and `shrink`. When any of these controls is present, the
+write starts with the content's preferred width in terminal cells.
+`expand` defaults to false and grows narrower content to the viewport
+when enabled. `shrink` defaults to true and fits wider content to the
+viewport when enabled. The minimum is applied afterward and may
+leave the entry horizontally scrollable. An explicit positive
+`width` takes precedence over all three controls. For `write_log`,
+explicit width, expand, or shrink requests enable wrapping.
+
 ABI 1.42 advertises `TERMITE_CAP_LOG_WRITE_SCROLL`. Log append and
 `write_log` requests take an optional `scroll_end`. Set it to true to
 reveal the tail after the write, or false to keep the prior vertical

@@ -19,7 +19,7 @@ use crate::{
 };
 use crate::{
     Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogHighlight,
-    LogHighlightRule, LogView, MarkdownDocument, MarkdownView, Motion, MotionProperty,
+    LogHighlightRule, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion, MotionProperty,
     MotionTiming, MotionValue, RichText, TextAlign, TextOverflow, TextSpan, TextStyle, TextTarget,
     Validation, ViewError, Widget,
 };
@@ -364,12 +364,16 @@ enum Request {
         key: Key,
         spans: Vec<SceneTextSpan>,
         width: Option<NonZeroU16>,
+        expand: Option<bool>,
+        shrink: Option<bool>,
         scroll_end: Option<bool>,
     },
     AppendLogNode {
         key: Key,
         node: SceneNode,
         width: Option<NonZeroU16>,
+        expand: Option<bool>,
+        shrink: Option<bool>,
         rows: NonZeroU16,
         scroll_end: Option<bool>,
     },
@@ -379,6 +383,8 @@ enum Request {
         #[serde(default)]
         wrap: bool,
         width: Option<NonZeroU16>,
+        expand: Option<bool>,
+        shrink: Option<bool>,
         scroll_end: Option<bool>,
     },
     AppendLogLines {
@@ -811,6 +817,7 @@ enum SceneLayout {
     Log {
         limit: Option<usize>,
         max_lines: Option<usize>,
+        min_width: Option<NonZeroU16>,
         #[serde(default)]
         markup: bool,
         highlight: Option<LogHighlight>,
@@ -1306,6 +1313,7 @@ impl SceneLayout {
             Self::Log {
                 limit,
                 max_lines,
+                min_width,
                 markup,
                 highlight,
                 highlight_rules,
@@ -1318,6 +1326,7 @@ impl SceneLayout {
                     .collect::<Result<_, _>>()?;
                 let view = LogView::new(limit.unwrap_or(usize::MAX), follow_tail)
                     .with_max_lines(max_lines)
+                    .with_min_width(min_width)
                     .with_highlight(markup, highlight)
                     .with_highlight_rules(rules);
                 Node::widget(key, Widget::log(view, rows))
@@ -1958,20 +1967,20 @@ impl Request {
                 session.append_log_entries(key, [spans], scroll_end)?;
                 Value::Null
             }
-            Self::AppendWrappedLog { key, spans, width, scroll_end } => {
+            Self::AppendWrappedLog { key, spans, width, expand, shrink, scroll_end } => {
                 let spans = spans
                     .into_iter()
                     .map(SceneTextSpan::build)
                     .collect::<Result<Vec<_>, _>>()?;
-                session.append_wrapped_log_with_scroll(key, spans, width, scroll_end)?;
+                session.append_wrapped_log_with_options(key, spans, LogWidth { width, expand, shrink }, scroll_end)?;
                 Value::Null
             }
-            Self::AppendLogNode { key, node, width, rows, scroll_end } => {
-                session.append_log_node_with_scroll(key, node.build()?, width, rows, scroll_end)?;
+            Self::AppendLogNode { key, node, width, expand, shrink, rows, scroll_end } => {
+                session.append_log_node_with_options(key, node.build()?, LogWidth { width, expand, shrink }, rows, scroll_end)?;
                 Value::Null
             }
-            Self::WriteLog { key, text, wrap, width, scroll_end } => {
-                session.write_log_with_scroll(key, &text, wrap, width, scroll_end)?;
+            Self::WriteLog { key, text, wrap, width, expand, shrink, scroll_end } => {
+                session.write_log_with_options(key, &text, wrap, LogWidth { width, expand, shrink }, scroll_end)?;
                 Value::Null
             }
             Self::AppendLogLines { key, lines, scroll_end } => {

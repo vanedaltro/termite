@@ -885,9 +885,26 @@ pub(crate) fn draw_at(
     backdrop: Option<&Frame>,
 ) -> Result<Frame, Error> {
     let count = crate::cell_count(size)?;
-    let mut frame = Frame {
+    let mut frame = frame_with_cells(size, vec![background_cell(theme, styles); count]);
+    frame.paint_backdrop = backdrop.map(|backdrop| PaintBackdrop {
+        cells: Arc::clone(&backdrop.cells),
+        painted: vec![false; count],
+    });
+    if let Some(root) = root {
+        let area = Rect::new(0, 0, size.columns, size.rows);
+        with_painter(&mut frame, theme, styles, root, details, |painter, root| {
+            painter.paint(root, bounds, area);
+        });
+    }
+    frame.paint_backdrop = None;
+    frame.paint_effects = PaintEffects::default();
+    Ok(frame)
+}
+
+fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
+    Frame {
         size,
-        cells: Arc::new(vec![background_cell(theme, styles); count]),
+        cells: Arc::new(cells),
         geometry: Arc::default(),
         bounds_by_key: Arc::default(),
         content_bounds: Arc::default(),
@@ -899,38 +916,58 @@ pub(crate) fn draw_at(
         wrapped_editors: Arc::default(),
         widget_viewports: Arc::default(),
         chrome_measurements: ChromeMeasurements::default(),
-        paint_backdrop: backdrop.map(|backdrop| PaintBackdrop {
-            cells: Arc::clone(&backdrop.cells),
-            painted: vec![false; count],
-        }),
+        paint_backdrop: None,
         paint_effects: PaintEffects::default(),
+    }
+}
+
+fn with_painter<T>(
+    frame: &mut Frame,
+    theme: Theme,
+    styles: &Styles,
+    root: &Node,
+    details: Details<'_>,
+    run: impl for<'view> FnOnce(&mut Painter<'_, 'view>, &'view Node) -> T,
+) -> T {
+    let siblings = styles.sibling_positions(root, details.selectors);
+    let details = Details {
+        selectors: SelectorContext {
+            siblings: siblings.as_ref(),
+            ..details.selectors
+        },
+        ..details
     };
-    if let Some(root) = root {
-        let area = Rect::new(0, 0, size.columns, size.rows);
-        let siblings = styles.sibling_positions(root, details.selectors);
-        let details = Details {
-            selectors: SelectorContext {
-                siblings: siblings.as_ref(),
-                ..details.selectors
-            },
-            ..details
-        };
-        Painter {
+    run(
+        &mut Painter {
             theme,
             styles,
             path: Vec::new(),
-            frame: &mut frame,
+            frame,
             details,
             animated_style: TextStyle::default(),
             background: ContentPaint::default(),
             visible: true,
             layer_order: None,
-        }
-        .paint(root, bounds, area);
-    }
-    frame.paint_backdrop = None;
-    frame.paint_effects = PaintEffects::default();
-    Ok(frame)
+        },
+        root,
+    )
+}
+
+pub(crate) fn measure_node_columns(
+    size: Size,
+    theme: Theme,
+    styles: &Styles,
+    root: &Node,
+    details: Details<'_>,
+) -> u16 {
+    with_painter(
+        &mut frame_with_cells(size, Vec::new()),
+        theme,
+        styles,
+        root,
+        details,
+        |painter, root| painter.intrinsic_columns(root),
+    )
 }
 
 pub(crate) fn repaint(

@@ -98,3 +98,10 @@ structured values, and clearing retained history.
 - WHEN a write requests scrolling to the end or preserving the current position
 - THEN the override applies after retention without moving the horizontal offset
 - AND later writes without overrides use the existing following policy
+
+#### Scenario: Negotiate log entry width
+- GIVEN a log can accept wrapped text and rendered views
+- WHEN an application supplies width controls on the log or on a write
+- THEN the entry is measured in terminal cells and expands or shrinks against the content viewport as requested
+- AND a configured minimum applies after expansion or shrinking
+- AND an explicit width takes precedence over negotiation

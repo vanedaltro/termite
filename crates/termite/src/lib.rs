@@ -69,7 +69,7 @@ pub use input::{
 };
 pub use input_template::InputTemplate;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
-pub use log_view::{LogView, display_value};
+pub use log_view::{LogView, LogWidth, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
 pub use message::{Message, MessageControl, MessageDelivery, MessageDeliveryKind};
 use motion::Timeline;

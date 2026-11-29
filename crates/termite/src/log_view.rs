@@ -10,6 +10,38 @@ use crate::{
     syntax::{highlight_spans, rule_highlights},
 };
 
+/// Width controls for formatting a wrapped or rendered log entry.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LogWidth {
+    pub width: Option<NonZeroU16>,
+    pub expand: Option<bool>,
+    pub shrink: Option<bool>,
+}
+
+impl LogWidth {
+    pub(crate) fn negotiates(self, minimum: Option<NonZeroU16>) -> bool {
+        self.expand.is_some() || self.shrink.is_some() || minimum.is_some()
+    }
+
+    pub(crate) fn resolve(
+        self,
+        viewport: NonZeroU16,
+        preferred: u16,
+        minimum: Option<NonZeroU16>,
+    ) -> NonZeroU16 {
+        let mut columns = preferred;
+        if self.expand.unwrap_or(false) {
+            columns = columns.max(viewport.get());
+        }
+        if self.shrink.unwrap_or(true) {
+            columns = columns.min(viewport.get());
+        }
+        NonZeroU16::new(columns)
+            .unwrap_or(NonZeroU16::MIN)
+            .max(minimum.unwrap_or(NonZeroU16::MIN))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
     spans: Vec<TextSpan>,
@@ -47,6 +79,7 @@ pub struct LogView {
     entries: VecDeque<Entry>,
     limit: usize,
     max_lines: Option<usize>,
+    min_width: Option<NonZeroU16>,
     rows: usize,
     scroll_y: usize,
     scroll_x: u16,
@@ -64,6 +97,7 @@ impl LogView {
             entries: VecDeque::new(),
             limit,
             max_lines: None,
+            min_width: None,
             rows: 0,
             scroll_y: 0,
             scroll_x: 0,
@@ -83,6 +117,16 @@ impl LogView {
         self.max_lines = max_lines;
         self.trim_history();
         self
+    }
+
+    /// Set a minimum width for writes which negotiate with the log viewport.
+    pub fn with_min_width(mut self, width: Option<NonZeroU16>) -> Self {
+        self.min_width = width;
+        self
+    }
+
+    pub(crate) fn min_width(&self) -> Option<NonZeroU16> {
+        self.min_width
     }
 
     /// Configure markup and syntax highlighting for formatted text writes.

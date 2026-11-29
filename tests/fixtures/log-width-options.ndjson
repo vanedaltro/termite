@@ -1,0 +1,18 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":10,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":10,"rows":5}}}
+{"request":{"op":"stylesheet","css":"#log { padding: 0 2; } #sample { background: #123456; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"log","id":"log","key":6,"rows":5}},"expect":{}}
+{"request":{"op":"write_log","key":6,"text":"abcd efgh","shrink":true},"expect":null}
+{"request":{"op":"append_wrapped_log","key":6,"spans":[{"text":"mnop qrst"}],"shrink":false},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0,"abcd  "],[2,1,"efgh"],[2,2,"mnop q"],[2,3,"      "]]}
+{"request":{"op":"append_log_node","key":6,"rows":1,"expand":false,"node":{"kind":"label","key":7,"id":"sample","text":"ok"}},"expect":null}
+{"request":{"op":"append_log_node","key":6,"rows":1,"expand":true,"node":{"kind":"label","key":7,"id":"sample","text":"ok"}},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,3,"ok    "],[2,4,"ok    "]],"cell_styles":[[3,3,{"background":17970262}],[4,3,{"background":0}],[7,4,{"background":17970262}],[8,4,{"background":0}]]}
+{"request":{"op":"clear_log","key":6},"expect":null}
+{"request":{"op":"submit","root":{"kind":"log","id":"log","key":6,"rows":5,"min_width":9}},"expect":{}}
+{"request":{"op":"write_log","key":6,"text":"abcd efgh ij","wrap":true},"expect":null}
+{"request":{"op":"write_log","key":6,"text":"mnop qrst","width":4,"expand":true},"expect":null}
+{"request":{"op":"append_log_node","key":6,"rows":1,"width":3,"expand":true,"shrink":true,"node":{"kind":"label","key":7,"id":"sample","text":"ok"}},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0,"abcd e"],[2,1,"ij"],[2,2,"mnop"],[2,3,"qrst"],[2,4,"ok"]],"cell_styles":[[4,4,{"background":17970262}],[5,4,{"background":0}]]}
+{"request":{"op":"scroll_log","key":6,"x":3,"y":0},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0,"d efgh"],[2,2,"p"],[2,3,"t"]]}
