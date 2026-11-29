@@ -58,7 +58,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 
 | Group | Designs | Decisions to review |
 | --- | --- | --- |
-| Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on accumulated rounding, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order for raised or constrained content. The separate [fractional and automatic extrema audit](catalog-evidence.md#relative-sizing-and-cell-rounding) remains open. |
+| Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on accumulated rounding, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order for raised or constrained content. The [fractional extrema behavior contract](catalog-evidence.md#relative-sizing-and-cell-rounding) remains open. |
 | Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables) | Agree on initial selection, dismissal and commit behavior, tab indicator geometry and reveal, and scoped display metadata and availability. |
 | Tooltips, loading and header | [Hover tooltips](#proposed-automatic-hover-tooltips), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock) | Agree on pointer transparency, cover blocking for already focused descendants, and wall-time formatting and deterministic replay. |
@@ -654,10 +654,10 @@ pointer hits from the final arranged rectangles.
 Keep authored integer geometry in typed scenes and the existing rounding
 for signed visual offsets. The change covers the main axis of stylesheet
 rows and columns. Independent cross-axis lengths and existing CSS grid
-track placement keep their current rules. Review fractional and `auto`
-extrema as a separate behavior contract. The pinned runtime probe found
-layout overflow for one fractional maximum and a style error for one
-`auto` maximum. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
+track placement keep their current rules. Review fractional extrema as
+a separate behavior contract. The pinned runtime probe measured
+overflow for some fractional extrema and rejected all four `auto`
+extrema. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
 
 Verify horizontal and vertical layouts, odd halves, equal fractions,
 mixed relative and flexible sizes, fixed bounds, collapsed margins,

@@ -325,12 +325,27 @@ Termite resolved each 15.5-cell length to 16 before arranging it and
 placed the second child one cell later. Textual accumulates fractional
 edge positions and converts each edge to integer cells during arrangement.
 Review cumulative edge rounding with mixed fixed, fractional and bounded
-siblings before changing placement. The pinned parser also accepts
-fractional and `auto` extrema. The runtime raised a style error for
-`max-width: auto`. In a 24-cell row, children sized `3fr` and `1fr`
-measured 18 and 6 cells. Adding `max-width: 1fr` to the first child
-produced two 23-cell bounds. Termite rejects those extrema forms.
-Review the intended fractional limit semantics and runtime error handling. [Pinned horizontal layout](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/layouts/horizontal.py) · [Pinned vertical layout](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/layouts/vertical.py)
+siblings before changing placement.
+
+Mounted probes used a 24-cell main axis and two children. Textual gave
+the same position and extent pairs in a row and a column.
+
+| Main sizes | Bound on first child | Main-axis position and extent |
+| --- | --- | --- |
+| 4 and 4 cells | Minimum 1fr | `(0, 24)`, `(24, 4)` |
+| 18 and 6 cells | Maximum 1fr | `(0, 18)`, `(18, 6)` |
+| 3fr and 1fr | Minimum 1fr | `(0, 18)`, `(18, 6)` |
+| 3fr and 1fr | Maximum 1fr | `(0, 23)`, `(23, 23)` |
+| 3fr and 1fr | Minimum 4fr | `(0, 24)`, `(24, 6)` |
+| 3fr and 1fr | Maximum 0fr | `(0, 0)`, `(0, 24)` |
+
+Textual parses both fractional and `auto` extrema. Its mounted
+runtime rejects `auto` for all four min and max properties with
+`StyleValueError`. Termite rejects `auto` at stylesheet validation.
+The fractional forms are a separate behavior gap. Termite rejects
+them, and the pinned 1fr maximum can make both children overflow a
+24-cell parent. The fractional behavior contract remains open.
+[Pinned box resolution](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_resolve.py) · [Termite declaration parser](../../../crates/termite/src/stylesheet.rs)
 
 ### Stylesheet flow rounding cases
 
