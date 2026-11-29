@@ -313,6 +313,14 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `d20604f`, Rust, C, C++, Python, Go, and Lua each matched 4,847
+replies across 124 replays. The 77 [button pointer checkpoints](../../../tests/fixtures/button-pointer.ndjson)
+cover focus, matching release, cancelled gestures, generation changes and
+overlay routing. The Chromium client verified a single action on release,
+and browser protocol checks passed. The installed Crossterm PTYs, five ABI
+1.0 clients, and locked Rust workspace tests passed on macOS arm64 with
+Rust 1.88.
+
 At `62cbc59`, all six installed APIs matched 4,770 replies each across
 123 replays. The 27 new [toggle selector checkpoints](../../../tests/fixtures/stylesheet-states.ndjson#L65)
 verify the disabled and focus-capable queries, painted and measured
