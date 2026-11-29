@@ -443,6 +443,15 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `1d1d215`, all six installed APIs matched 5,277 replies across
+124 replays. The 13 added alignment checkpoints show a mounted
+multiline label grow on stylesheet reload, shrink after removal,
+and grow and shrink again on hover transitions. They verify the
+following label's position and pointer hit after reflow. All-feature
+compilation, the 11 Ratatui-free dependency graphs, local terminal
+and Chromium profiles, and five rebuilt ABI 1.0 clients passed.
+[Content alignment replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L72)
+
 At `cf76016`, all six installed APIs matched 5,264 replies across
 124 replays. The 25 added text cases cover keyed static reflow, auto
 width, paint-only and unchanged edits, and paragraph clipping and
