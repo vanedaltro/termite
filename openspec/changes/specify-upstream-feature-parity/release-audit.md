@@ -120,6 +120,12 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `1682a2f`, six independently installed consumers each matched 3,343
+expected replies across 91 replays on macOS 26.7 arm64 with Rust 1.88.
+All 44 programmatic cursor movement checkpoints passed. The ABI 1.53
+library passed the live Crossterm and five ABI 1.0 client checks.
+Locked workspace tests and the Rust 1.88 all-features check passed.
+
 At `c63ee36`, six independently installed consumers each matched 3,299
 expected replies across 90 replays on macOS 26.7 arm64 with Rust 1.88.
 All 23 cursor styling checkpoints passed. The ABI 1.52 library also
