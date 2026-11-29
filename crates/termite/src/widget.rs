@@ -1305,6 +1305,14 @@ impl Session {
         }
     }
 
+    pub(crate) fn dismiss_select(&mut self, key: Key) {
+        if let Some(Widget::Choice(choice)) = self.widget_mut(key)
+            && choice.dismiss()
+        {
+            self.invalidate(Invalidation::Layout);
+        }
+    }
+
     pub(crate) fn route_text_target(
         &mut self,
         key: Key,

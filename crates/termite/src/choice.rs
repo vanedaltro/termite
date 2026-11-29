@@ -100,6 +100,22 @@ impl Choice {
         self.expanded
     }
 
+    pub(crate) fn dismiss(&mut self) -> bool {
+        if !self.expanded {
+            return false;
+        }
+        self.expanded = false;
+        self.cursor = self.selected.first().copied().or_else(|| {
+            self.items
+                .iter()
+                .find(|item| !item.disabled)
+                .map(|item| item.key)
+        });
+        self.follow_cursor = true;
+        self.reveal_cursor();
+        true
+    }
+
     pub(crate) fn rows(&self) -> u16 {
         if self.kind == ChoiceKind::Select && !self.expanded {
             1
@@ -223,8 +239,7 @@ impl Choice {
                     self.step(matches!(key, KeySymbol::Up | KeySymbol::Left), rows)
                 }
                 KeySymbol::Enter | KeySymbol::Character(' ') => self.activate_cursor(),
-                KeySymbol::Escape if self.expanded => {
-                    self.expanded = false;
+                KeySymbol::Escape if self.dismiss() => {
                     Some(WidgetOutcome::Cursor { item: self.cursor })
                 }
                 _ => None,

@@ -1,5 +1,20 @@
 ## MODIFIED Requirements
 
+### Requirement: Toggle and choice controls
+Buttons, checkboxes, switches, radio buttons and groups, single-select menus, option lists and multi-select lists SHALL expose enabled, focused and selected states plus typed change and activation actions.
+
+#### Scenario: Toggle and choice controls conformance
+- GIVEN a radio group has a selected enabled option and disabled siblings
+- WHEN the user changes selection with the keyboard
+- THEN one enabled item remains selected and the action names the new item
+
+#### Scenario: Dismiss a select menu without committing its highlighted option
+- GIVEN the user has opened a select menu and highlighted another option
+- WHEN the user presses Escape or moves focus to a different control
+- THEN the menu collapses and keeps its committed value
+- AND reopening shows the committed option as the cursor
+- AND dismissing the menu does not emit a selection action
+
 ### Requirement: Labels and structural widgets
 Termite SHALL provide labels, static content, clickable links, placeholders, headers, footers, separators, numeric display and a welcome view. Headers and footers SHALL expose relevant application title and binding information.
 
