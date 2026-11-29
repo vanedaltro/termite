@@ -357,6 +357,15 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `4cb5e00`, all six installed APIs matched 5,001 replies across 124
+replays. The 12 added checkpoints verify that multi-select measures and
+paints only the first line of each prompt. Clicking the continuation of
+a wide first-row glyph toggles that item, and clicking the next visible
+row toggles the item painted there. Five rebuilt ABI 1.0 clients, the
+installed and optional terminal PTYs, all-feature compilation, Chromium
+and browser-host checks, and 11 Ratatui-free dependency profiles passed
+locally. [Choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson#L80)
+
 At `58865f4`, all six installed APIs matched 4,989 replies across 124
 replays. The 24 added checkpoints cover actions beneath explicit tooltips,
 wide links beneath notifications, and popover stacking over the same cells.
