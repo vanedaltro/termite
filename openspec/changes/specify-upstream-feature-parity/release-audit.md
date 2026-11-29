@@ -443,6 +443,15 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `c3f6821`, all six installed APIs matched 5,035 replies across
+124 replays. The 17 added template checkpoints verify that a
+line-number setting leaves the template's pointer origin aligned
+with its paint, including after a wide glyph. Clicking beyond the
+stored value in an unfilled slot still addresses the insertion
+point at the end. Twelve focused Rust tests, all-feature
+compilation, Chromium, terminal PTYs and five rebuilt ABI 1.0
+clients passed locally. [Template replay](../../../tests/fixtures/input-template.ndjson#L88)
+
 At `0aab1cb`, all six installed APIs matched 5,018 replies across
 124 replays. The 17 added template checkpoints verify that a click
 on a separator advances the caret to an editable slot. The reported

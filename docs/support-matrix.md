@@ -10,9 +10,9 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The source archive at `0aab1cb` passed the [installed consumer suite](../tests/verify-consumers.sh)
+The source archive at `c3f6821` passed the [installed consumer suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.24.13, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 5,018 expected replies across 124
+C++, Python, Go, and Lua each matched 5,035 expected replies across 124
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
 sources and passed against the candidate's ABI 1.71 library. The
@@ -35,11 +35,11 @@ run at `03200ae` used Go 1.27.4.
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
 | In-memory headless | Six independently installed language consumers on macOS arm64 | Deterministic clock, injected input, and styled logical frames. Live terminal operations require a live profile. [Transport replay](../tests/fixtures/transport.ndjson) |
-| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `0aab1cb` | Raw mode, alternate screen, resize, input, rendering, attribute transitions, styled OSC 8 limited to visible link glyphs, suspend/resume and cleanup. The verifier checks raw-mode flags on startup and resume and exact settings on suspension and exit. The earlier Python assertion and retry are recorded in the [release audit](../openspec/changes/specify-upstream-feature-parity/release-audit.md#isolated-consumer-installation). [Transport PTY](../tests/verify_transport.py) |
-| Crossterm fixed and inline | Native Rust macOS PTY at `0aab1cb` | Primary screen, viewport-local geometry, scrollback insertion above inline content, viewport-aware styles, text effects, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
-| Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `0aab1cb` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, button clicks, text effects, styled OSC 8 limited to visible link glyphs, and suspension passed. Termwiz uses SGR 21 double underline, the default underline color, and no overline in ordinary and OSC 8 output. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
-| Browser server | Local macOS protocol verification with Rust 1.88 at `0aab1cb` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
-| Chromium client on macOS 26.7 arm64 | Playwright 1.58.2 and Chromium 145.0.7632.6 in single-process mode at `0aab1cb` | Keyboard, clipboard, pointer routing, a single button action per click, header expansion, grouped footer actions after animated scrolling, resize, styled wide cells, full attributed frame equality with headless Rust, conceal, both blink rates during successive repaints, reduced motion, and disconnect passed. [Browser verifier](../tests/verify_browser.cjs) |
+| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `c3f6821` | Raw mode, alternate screen, resize, input, rendering, attribute transitions, styled OSC 8 limited to visible link glyphs, suspend/resume and cleanup. The verifier checks raw-mode flags on startup and resume and exact settings on suspension and exit. The earlier Python assertion and retry are recorded in the [release audit](../openspec/changes/specify-upstream-feature-parity/release-audit.md#isolated-consumer-installation). [Transport PTY](../tests/verify_transport.py) |
+| Crossterm fixed and inline | Native Rust macOS PTY at `c3f6821` | Primary screen, viewport-local geometry, scrollback insertion above inline content, viewport-aware styles, text effects, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
+| Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `c3f6821` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, button clicks, text effects, styled OSC 8 limited to visible link glyphs, and suspension passed. Termwiz uses SGR 21 double underline, the default underline color, and no overline in ordinary and OSC 8 output. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
+| Browser server | Local macOS protocol verification with Rust 1.88 at `c3f6821` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
+| Chromium client on macOS 26.7 arm64 | Playwright 1.58.2 and Chromium 145.0.7632.6 in single-process mode at `c3f6821` | Keyboard, clipboard, pointer routing, a single button action per click, header expansion, grouped footer actions after animated scrolling, resize, styled wide cells, full attributed frame equality with headless Rust, conceal, both blink rates during successive repaints, reduced motion, and disconnect passed. [Browser verifier](../tests/verify_browser.cjs) |
 | Chromium client on Ubuntu 24.04 | Hosted candidate run pending | The archived Milestone 5 run verified browser input and frame equivalence. The candidate requires a new hosted run. [Chromium verifier](../tests/verify_browser.cjs) · [Baseline CI](https://github.com/vanedaltro/termite/actions/runs/46092292110) |
 | Alloc-only Rust | Local `thumbv7em-none-eabihf` build and three host equivalence tests at `c1065b2`, with Rust 1.88 | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
 | Hosted Ubuntu 24.04 and macOS 15 | Candidate runs pending | CI defines both source-archive consumer runs, legacy ABI checks and all-feature compilation. A separate job runs strict OpenSpec validation. [Consumer workflow](../.github/workflows/foundation.yml) |
@@ -111,7 +111,7 @@ so every requirement has an entry.
 | Upstream integrations and assets | Language bindings for composition and actions, native drawing, diagnostics, and original examples | See the [integration profiles and evidence](#upstream-integration-profiles) |
 
 The workspace manifests, lockfile, and 11 locked Cargo graphs passed the
-Ratatui exclusion check with Rust 1.88 at `0aab1cb`. The graphs cover default Rust and FFI,
+Ratatui exclusion check with Rust 1.88 at `c3f6821`. The graphs cover default Rust and FFI,
 each optional backend through both interfaces, browser, alloc-only, and the
 all-feature workspace across all targets. The same verifier runs in the Ubuntu
 and macOS jobs. [Dependency profile verifier](../tests/verify_dependency_profiles.py)
