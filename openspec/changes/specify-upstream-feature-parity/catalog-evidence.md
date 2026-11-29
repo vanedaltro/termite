@@ -97,6 +97,24 @@ spare fractional cells to the first eligible children. Textual places
 using accumulated boundaries. Its matching and differing outcomes form
 the regression cases for the [cumulative rounding design](design.md#proposed-cumulative-rounding-for-stylesheet-flow).
 
+### Pseudo-class reconciliation
+
+Termite accepts 16 of the 19 names in the pinned Textual selector
+catalog. The [state replay](../../../tests/fixtures/stylesheet-states.ndjson)
+and [terminal verifier](../../../tests/verify_transport.py) exercise
+`:inline` through queries and styled cells. Inline mode matches while
+active or suspended. Fixed, fullscreen and memory headless modes use
+their ordinary styles. [Pinned pseudo-class catalog](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/css/constants.py#L65) · [Pinned widget state definitions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L392)
+
+The three remaining names require distinct state semantics. In the
+pinned app, `*:can-focus` matched both a normal button and a disabled
+button. `*:can-focus:disabled` matched only the disabled button.
+`:ansi` followed the explicit ANSI setting. Under `NO_COLOR=1`,
+`:nocolor` matched with either ANSI setting. Termite currently has
+color-depth configuration, widget eligibility and focus queries.
+Define how the independent upstream states map to Termite before
+implementing those selectors.
+
 ## Style cases
 
 | Pinned style names or behavior | Evidence or implementation surface | Remaining checks |
