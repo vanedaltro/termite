@@ -1080,7 +1080,7 @@ impl Session {
             owner.key
         } else {
             let (column, row) = cell?;
-            if !self.navigation.permits_pointer(column, row) {
+            if !self.navigation.permits_pointer(frame.size(), column, row) {
                 return None;
             }
             self.overlays

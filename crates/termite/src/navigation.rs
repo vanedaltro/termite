@@ -3,7 +3,7 @@ use std::collections::{HashMap, VecDeque};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ActionId, Error, Frame, Invalidation, Key, Node, Rect, Session, component::Components,
+    ActionId, Error, Frame, Invalidation, Key, Node, Rect, Session, Size, component::Components,
     overlay::Overlays, render, routing::Routing,
 };
 
@@ -95,7 +95,10 @@ impl Default for Navigation {
 }
 
 impl Navigation {
-    pub(crate) fn permits_pointer(&self, column: u16, row: u16) -> bool {
+    pub(crate) fn permits_pointer(&self, size: Size, column: u16, row: u16) -> bool {
+        if column >= size.columns || row >= size.rows {
+            return false;
+        }
         match self.kind {
             ScreenKind::Screen => true,
             ScreenKind::Modal { bounds } => bounds.contains(column.into(), row.into()),

@@ -72,6 +72,11 @@ owner-routed popovers do not activate the button beneath them.
 
 The `screen` value is `"screen"` or `{"modal":{"bounds":{"x":4,"y":1,"width":20,"height":4}}}`. A modal draws over the suspended frame while pointer targeting and focus traversal use the active view. Dismissing it restores the suspended view's last valid focus, with the first eligible control as fallback. Escape dismisses an unbound modal. Overlays use the same rectangle fields and a kind of `popover`, `tooltip`, or `notification`. Tooltips and notifications are input-transparent. A popover can route pointer input to its mounted owner.
 
+Uncaptured pointer hits and cursor hints respect the viewport and the
+active modal's bounds. A resize clears the cursor hint when the last
+reported pointer position falls outside the viewport, even when a
+popover still spans those coordinates.
+
 ABI 1.7 advertises `TERMITE_CAP_SCREEN_MODES`. Every session starts in the `default` mode. Each mode holds its own screen names, stack, and focus. A switch can suspend a modal and restores it on return. The switch emits the existing screen suspend and resume events, releases pointer capture, and cancels the active command query. Adding an inactive mode leaves the visible screen and focus in place. Removing one releases its owners, shortcuts, and timers. Existing screen commands address the active mode.
 
 ABI 1.8 advertises `TERMITE_CAP_HELP_PANELS`. Mount a `key_panel` or `help_panel` node with a reserved `rows` count. Both automatically show the labeled bindings returned by `key_hints`, one per line. `help_panel` also shows the nearest nonempty `help` Markdown from the focused node or its ancestors. The panels follow focus and binding changes and clip to their available rows. Rust applications use `Chrome::KeyPanel`, `Chrome::HelpPanel`, and `Node::with_help`.

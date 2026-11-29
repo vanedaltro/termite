@@ -559,10 +559,7 @@ impl Session {
                     .or(self.routing.scroll_pointer.capture())
                 {
                     Some(owner.key)
-                } else if *column < self.size.columns
-                    && *row < self.size.rows
-                    && self.navigation.permits_pointer(*column, *row)
-                {
+                } else if self.navigation.permits_pointer(self.size, *column, *row) {
                     match self.overlays.pointer_target(*column, *row) {
                         Some(key) => Some(key),
                         None => self.refresh_frame()?.hit_test(*column, *row),

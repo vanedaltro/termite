@@ -304,6 +304,7 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - THEN their built-in shapes describe the available interaction when a stylesheet supplies no override
 - AND a captured scrollbar thumb retains the grabbing shape outside its track until release
 - AND after release the hint is resolved again at the release coordinates
+- AND an uncaptured pointer outside the current viewport or active modal has no target or shape, even if a popover extends there
 
 #### Scenario: Stylesheet text flow controls static text and its geometry
 - GIVEN labels, rich text and button captions use word wrapping, alignment and overflow declarations
