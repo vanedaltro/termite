@@ -443,6 +443,14 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `b0ce2df`, all six installed APIs matched 5,200 replies across
+124 replays. The 42 new log checkpoints verify the newest entries
+after shrinking, wheel and explicit scrolling, the per-write hold
+override, animation completion in a resized viewport, and deferred
+wrap and animation on reveal. The focused Rust tests, local terminal
+PTYs, Chromium and all five rebuilt ABI 1.0 consumers passed.
+[Log viewport replay](../../../tests/fixtures/log-animated-scroll.ndjson#L43)
+
 At `325f223`, all six installed APIs matched 5,158 replies across
 124 replays. The 30 added tree checkpoints shrink a six-row tree
 to two rows, reveal the last item, compare wheel and pointer hits,
