@@ -118,11 +118,23 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             send(payload)
             wait(marker)
 
+        def check_terminal_modes(phase, *, raw):
+            current = termios.tcgetattr(slave)
+            if raw:
+                normal_flags = termios.ECHO | termios.ICANON | termios.ISIG
+                matches = current != before and not (current[3] & normal_flags)
+            else:
+                matches = current == before
+            assert matches, (
+                f"{command!s} {backend}/{kind} {phase}: "
+                f"initial termios {before!r}, observed {current!r}"
+            )
+
         if kind == "inline":
             wait(b"\x1b[6n")
             os.write(master, b"\x1b[3;1R")
         wait(b"\x1b[?25l")
-        assert termios.tcgetattr(slave) != before
+        check_terminal_modes("startup", raw=True)
 
         request({"op": "submit", "root": {"kind": "header", "key": 1, "id": "body"}},
                 b'"lifecycle"')
@@ -169,7 +181,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         wait(b'}\n')
 
         request({"op": "suspend_terminal"}, b'{"changed":true}')
-        assert termios.tcgetattr(slave) == before
+        check_terminal_modes("suspension", raw=False)
         assert all(mode in output for mode in (b"\x1b[?1000l", b"\x1b[?1004l", b"\x1b[?2004l"))
         assert (b"\x1b[?1049l" in output) == (kind == "fullscreen")
         request({"op": "query", "selector": "#body:inline"}, inline_keys)
@@ -186,7 +198,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             wait(b"\x1b[6n")
             os.write(master, b"\x1b[4;1R")
         wait(b'{"changed":true}')
-        assert termios.tcgetattr(slave) != before
+        check_terminal_modes("resume", raw=True)
         assert b"Resumed" in output
         assert all(mode in output for mode in (b"\x1b[?1000h", b"\x1b[?1004h", b"\x1b[?2004h"))
         assert (b"\x1b[?1049h" in output) == (kind == "fullscreen")
@@ -211,7 +223,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()
-        assert termios.tcgetattr(slave) == before
+        check_terminal_modes("exit", raw=False)
     finally:
         if process is not None:
             if process.poll() is None:
