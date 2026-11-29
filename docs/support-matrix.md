@@ -10,12 +10,12 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The runtime at `74522f4` passed the [source-archive suite](../tests/verify-consumers.sh)
+The runtime at `fb45839` passed the [source-archive suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 2,836 expected replies across 77
+C++, Python, Go, and Lua each matched 2,867 expected replies across 78
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
-sources and passed against the candidate's ABI 1.43 library.
+sources and passed against the candidate's ABI 1.44 library.
 
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ so every requirement has an entry.
 | Markup links and Markdown | Link activation, heading navigation and viewport reflow | Six APIs in [Markdown viewport](../tests/fixtures/markdown-text-flow.ndjson) and [gallery steps 102–116](../tests/fixtures/gallery-content.ndjson#L102) |
 | Text fields and validation | Masking, suggestions, retained input and pointer selection | Six APIs in [gallery steps 7–14](../tests/fixtures/gallery-content.ndjson#L7) and [pointer editing](../tests/fixtures/editor-pointer-selection.ndjson). Native [validation cases](../crates/termite/tests/editor.rs) |
 | Multiline editor | Soft wrap, caret and selection, history and syntax-colored cells | Six APIs in [soft wrap](../tests/fixtures/editor-soft-wrap.ndjson) and [gallery steps 121–144](../tests/fixtures/gallery-content.ndjson#L121) |
-| Logs and structured values | Entry and line retention, tail following and per-write scroll control, output routing, styled values, wrapping and width negotiation, markup, highlighting and rendered widget snapshots | Six APIs in [log operations](../tests/fixtures/log-operations.ndjson), [wrapped log entries](../tests/fixtures/log-wrap.ndjson), [line limits](../tests/fixtures/log-line-limit.ndjson), [output routing](../tests/fixtures/application-output.ndjson), [formatted writes](../tests/fixtures/log-text-format.ndjson), [representation highlighting](../tests/fixtures/log-repr-highlight.ndjson), [custom highlighting](../tests/fixtures/log-highlight-rules.ndjson), [renderable writes](../tests/fixtures/log-renderable.ndjson), [per-write scrolling](../tests/fixtures/log-write-scroll.ndjson) and [width controls](../tests/fixtures/log-width-options.ndjson). Native [scrolling, snapshots and error recovery](../crates/termite/tests/log_view.rs) |
+| Logs and structured values | Entry and line retention, tail following and per-write scroll control, output routing, styled values, wrapping, width negotiation, deferred writes, markup, highlighting and rendered widget snapshots | Six APIs in [log operations](../tests/fixtures/log-operations.ndjson), [wrapped log entries](../tests/fixtures/log-wrap.ndjson), [line limits](../tests/fixtures/log-line-limit.ndjson), [output routing](../tests/fixtures/application-output.ndjson), [formatted writes](../tests/fixtures/log-text-format.ndjson), [representation highlighting](../tests/fixtures/log-repr-highlight.ndjson), [custom highlighting](../tests/fixtures/log-highlight-rules.ndjson), [renderable writes](../tests/fixtures/log-renderable.ndjson), [per-write scrolling](../tests/fixtures/log-write-scroll.ndjson), [width controls](../tests/fixtures/log-width-options.ndjson) and [deferred writes](../tests/fixtures/log-deferred-writes.ndjson). Native [scrolling, snapshots and error recovery](../crates/termite/tests/log_view.rs) |
 | Toggle and choice controls | Button activation, toggles, exclusive and multiple selection, and disabled options | Six APIs in [counter verifier](../tests/verify_foundation.py) and [gallery steps 145–171](../tests/fixtures/gallery-content.ndjson#L145) |
 | Lists and trees | List activation, tree expansion and deferred directory results | Six APIs in [directory steps 38–51](../tests/fixtures/gallery-content.ndjson#L38) and [list and tree steps 185–204](../tests/fixtures/gallery-content.ndjson#L185) |
 | Data tables | Keyed selection, pinned bands, row labels, styled multiline cells, paging, sort and measured widths | Six APIs in the [table cases](../openspec/changes/specify-upstream-feature-parity/catalog-evidence.md#widget-cases) |
