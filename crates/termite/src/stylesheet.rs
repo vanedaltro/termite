@@ -2319,40 +2319,60 @@ impl Selector {
     }
 }
 
-pub(crate) fn query(
+pub(crate) fn visit_query(
     styles: &Styles,
     root: &Node,
     expression: &str,
     context: SelectorContext<'_>,
-) -> Result<Vec<Key>, StyleError> {
-    let selector = parse_selector(expression.trim()).ok_or(StyleError {
-        offset: 0,
-        message: "invalid selector",
-    })?;
-    let siblings = selector
-        .uses_sibling_positions()
+    scope: Option<(Key, bool)>,
+    mut matched: impl FnMut(Key, usize),
+) -> Result<(), StyleError> {
+    let mut expanded_bytes = 0;
+    let (_, selectors) = expand_selectors(expression, None, &mut expanded_bytes)
+        .map_err(|message| StyleError { offset: 0, message })?;
+    let siblings = selectors
+        .iter()
+        .any(Selector::uses_sibling_positions)
         .then(|| styles.build_sibling_positions(root, context));
     let context = SelectorContext {
         siblings: siblings.as_ref(),
         ..context
     };
-    let mut keys = Vec::new();
     fn visit<'node>(
         node: &'node Node,
-        selector: &Selector,
+        selectors: &[Selector],
         context: SelectorContext<'_>,
+        scope: Option<(Key, bool)>,
         path: &mut Vec<&'node Node>,
-        keys: &mut Vec<Key>,
+        matched: &mut impl FnMut(Key, usize),
     ) {
+        let eligible = scope.is_none_or(|(parent, direct)| {
+            if direct {
+                path.last().is_some_and(|ancestor| ancestor.key == parent)
+            } else {
+                path.iter().any(|ancestor| ancestor.key == parent)
+            }
+        });
         path.push(node);
-        if selector.matches(path, context) {
-            keys.push(node.key);
+        if eligible
+            && selectors
+                .iter()
+                .any(|selector| selector.matches(path, context))
+        {
+            matched(node.key, path.len());
         }
-        node.visit_children(|child| visit(child, selector, context, path, keys));
+        node.visit_children(|child| visit(child, selectors, context, scope, path, matched));
         path.pop();
     }
-    visit(root, &selector, context, &mut Vec::new(), &mut keys);
-    Ok(keys)
+    visit(
+        root,
+        &selectors,
+        context,
+        scope,
+        &mut Vec::new(),
+        &mut matched,
+    );
+    Ok(())
 }
 
 fn parse_selector(text: &str) -> Option<Selector> {

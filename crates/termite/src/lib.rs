@@ -409,12 +409,85 @@ impl Session {
 
     /// Select mounted components by stylesheet selector, in traversal order.
     pub fn query(&self, selector: &str) -> Result<Vec<Key>, Error> {
+        self.query_components(selector, None, false)
+    }
+
+    /// Select mounted nodes in tree order, optionally limiting the search to descendants.
+    /// With a parent and `children_only`, only immediate children are considered.
+    pub fn query_components(
+        &self,
+        selector: &str,
+        parent: Option<Key>,
+        children_only: bool,
+    ) -> Result<Vec<Key>, Error> {
+        let mut keys = Vec::new();
+        self.visit_component_query(selector, parent, children_only, |key, _| keys.push(key))?;
+        Ok(keys)
+    }
+
+    /// Return the first matching component in breadth-first order, or report no match.
+    pub fn query_one(
+        &self,
+        selector: &str,
+        parent: Option<Key>,
+        expected: Option<ComponentKind>,
+    ) -> Result<MountedComponent, Error> {
+        self.query_one_optional(selector, parent, expected)?
+            .ok_or(Error::InvalidView(ViewError::QueryNoMatch))
+    }
+
+    /// Return the first breadth-first match when one exists.
+    pub fn query_one_optional(
+        &self,
+        selector: &str,
+        parent: Option<Key>,
+        expected: Option<ComponentKind>,
+    ) -> Result<Option<MountedComponent>, Error> {
+        let mut first = None;
+        self.visit_component_query(selector, parent, false, |key, depth| {
+            if first.is_none_or(|(_, best_depth)| depth < best_depth) {
+                first = Some((key, depth));
+            }
+        })?;
+        let node = first.and_then(|(key, _)| self.component(key));
+        if let (Some(node), Some(expected)) = (node, expected)
+            && node.kind != expected
+        {
+            return Err(Error::InvalidView(ViewError::QueryKind {
+                key: node.id.key,
+                expected,
+                actual: node.kind,
+            }));
+        }
+        Ok(node)
+    }
+
+    fn visit_component_query(
+        &self,
+        selector: &str,
+        parent: Option<Key>,
+        children_only: bool,
+        matched: impl FnMut(Key, usize),
+    ) -> Result<(), Error> {
         self.ensure_open()?;
+        if let Some(parent) = parent
+            && self.component(parent).is_none()
+        {
+            return Err(Error::InvalidView(ViewError::UnknownComponent(parent)));
+        }
         self.root.as_ref().map_or_else(
-            || Ok(Vec::new()),
+            || Ok(()),
             |root| {
-                stylesheet::query(&self.styles, root, selector, self.selector_context())
-                    .map_err(Error::InvalidStyle)
+                let scope = parent.or(children_only.then_some(root.key));
+                stylesheet::visit_query(
+                    &self.styles,
+                    root,
+                    selector,
+                    self.selector_context(),
+                    scope.map(|parent| (parent, children_only)),
+                    matched,
+                )
+                .map_err(Error::InvalidStyle)
             },
         )
     }

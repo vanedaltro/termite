@@ -1,0 +1,18 @@
+{"request":{"op":"submit","root":{"kind":"column","id":"panel","key":40,"children":[{"kind":"row","key":20,"id":"group","children":[{"kind":"label","key":3,"id":"deep","classes":["tag"],"text":"Deep"},{"kind":"button","key":4,"classes":["action"],"text":"Go","action":1}]},{"kind":"label","key":90,"id":"shallow","classes":["tag"],"text":"First"},{"kind":"label","key":2,"classes":["tag"],"text":"Second"}]}},"expect":{"lifecycle":[{"event":"mounted","component":{"key":40,"generation":1}},{"event":"mounted","component":{"key":20,"generation":2}},{"event":"mounted","component":{"key":3,"generation":3}},{"event":"mounted","component":{"key":4,"generation":4}},{"event":"mounted","component":{"key":90,"generation":5}},{"event":"mounted","component":{"key":2,"generation":6}}]}}
+{"request":{"op":"query","selector":"label"},"expect":{"keys":[3,90,2]}}
+{"request":{"op":"query","selector":"#deep"},"expect":{"keys":[3]}}
+{"request":{"op":"query","selector":".tag"},"expect":{"keys":[3,90,2]}}
+{"request":{"op":"query","selector":"#shallow, .tag, #panel > row, button.action"},"expect":{"keys":[20,3,4,90,2]}}
+{"request":{"op":"query","selector":"#panel .tag","parent":20},"expect":{"keys":[3]}}
+{"request":{"op":"query","selector":"*","parent":40,"children_only":true},"expect":{"keys":[20,90,2]}}
+{"request":{"op":"query","selector":"label","children_only":true},"expect":{"keys":[90,2]}}
+{"request":{"op":"query_one","selector":".tag","parent":40,"expect_kind":"label"},"expect":{"component":{"key":90,"generation":5,"parent":40,"kind":"label"}}}
+{"request":{"op":"query_one","selector":".tag","parent":20},"expect":{"component":{"key":3,"generation":3}}}
+{"request":{"op":"query_one","selector":"#panel","parent":40,"optional":true},"expect":{"component":null}}
+{"request":{"op":"submit","root":{"kind":"column","id":"panel","key":40,"children":[{"kind":"label","key":2,"classes":["tag"],"text":"Second"},{"kind":"row","key":20,"id":"group","children":[{"kind":"label","key":3,"id":"deep","classes":["tag"],"text":"Deep"},{"kind":"button","key":4,"classes":["action"],"text":"Go","action":1}]}]}},"expect":{"lifecycle":[{"event":"unmounted","component":{"key":90,"generation":5}}]}}
+{"request":{"op":"query","selector":".tag"},"expect":{"keys":[2,3]}}
+{"request":{"op":"query_one","selector":"#shallow","optional":true},"expect":{"component":null}}
+{"request":{"op":"query_one","selector":".tag","parent":40},"expect":{"component":{"key":2,"generation":6}}}
+{"request":{"op":"submit","root":{"kind":"column","id":"panel","key":40,"children":[{"kind":"label","key":90,"id":"shallow","classes":["tag"],"text":"Remounted"},{"kind":"label","key":2,"classes":["tag"],"text":"Second"},{"kind":"row","key":20,"id":"group","children":[{"kind":"label","key":3,"id":"deep","classes":["tag"],"text":"Deep"},{"kind":"button","key":4,"classes":["action"],"text":"Go","action":1}]}]}},"expect":{"lifecycle":[{"event":"mounted","component":{"key":90,"generation":7}}]}}
+{"request":{"op":"query","selector":".tag"},"expect":{"keys":[90,2,3]}}
+{"request":{"op":"query_one","selector":".tag","parent":40},"expect":{"component":{"key":90,"generation":7}}}

@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use crate::{Key, ViewError};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ComponentKind {
     Row,
     Column,
@@ -14,6 +15,7 @@ pub enum ComponentKind {
     Table,
     Calendar,
     Chart,
+    #[serde(rename = "markdown_viewer")]
     Markdown,
     Drawing,
     Buffer,

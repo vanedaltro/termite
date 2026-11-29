@@ -76,6 +76,12 @@ pub enum ViewError {
     InvalidTextTarget,
     InvalidWidget(Key),
     UnknownComponent(Key),
+    QueryNoMatch,
+    QueryKind {
+        key: Key,
+        expected: ComponentKind,
+        actual: ComponentKind,
+    },
     UnsupportedProperty(Key),
 }
 
@@ -85,6 +91,19 @@ impl fmt::Display for ViewError {
             Self::DuplicateKey(key) => write!(f, "duplicate node key {key}"),
             Self::TooDeep => f.write_str("view exceeds the supported nesting depth"),
             Self::UnknownComponent(key) => write!(f, "component {key} is not mounted"),
+            Self::QueryNoMatch => f.write_str("no mounted component matches the selector"),
+            Self::QueryKind {
+                key,
+                expected,
+                actual,
+            } => {
+                write!(
+                    f,
+                    "query matched {} component {key}, expected {}",
+                    actual.as_str(),
+                    expected.as_str()
+                )
+            }
             Self::UnsupportedProperty(key) => {
                 write!(f, "component {key} does not support this property")
             }

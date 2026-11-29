@@ -62,6 +62,16 @@ enum Request {
     },
     Query {
         selector: String,
+        parent: Option<Key>,
+        #[serde(default)]
+        children_only: bool,
+    },
+    QueryOne {
+        selector: String,
+        parent: Option<Key>,
+        expect_kind: Option<crate::ComponentKind>,
+        #[serde(default)]
+        optional: bool,
     },
     Update {
         changes: Vec<SceneUpdate>,
@@ -1605,7 +1615,17 @@ impl Request {
                     .collect();
                 json!({ "lifecycle": lifecycle })
             }
-            Self::Query { selector } => json!({ "keys": session.query(&selector)? }),
+            Self::Query { selector, parent, children_only } => {
+                json!({ "keys": session.query_components(&selector, parent, children_only)? })
+            }
+            Self::QueryOne { selector, parent, expect_kind, optional } => {
+                let matched = if optional {
+                    session.query_one_optional(&selector, parent, expect_kind)?
+                } else {
+                    Some(session.query_one(&selector, parent, expect_kind)?)
+                };
+                json!({ "component": matched.map(component) })
+            }
             Self::Update { changes } => {
                 let updates = changes
                     .into_iter()

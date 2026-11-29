@@ -21,7 +21,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | Operation | Request fields besides `op` | Reply |
 | --- | --- | --- |
 | `submit` | `root` | `lifecycle` array. Each entry has `event` and `component` |
-| `query` | `selector` | `keys` in traversal order |
+| `query` | `selector`, optional `parent` key and `children_only` | `keys` in tree order |
+| `query_one` | `selector`, optional `parent` key, `expect_kind`, and `optional` | First matching `component` in breadth-first order, or `null` inside the reply when allowed |
 | `update` | `changes` | Changed `keys` and `invalidation` of `none`, `paint`, or `layout` |
 | `stylesheet` | `css` | `null` or `diagnostic` with `offset` and `message` |
 | `theme` | `theme` with `text`, `button`, `focused_button`, and `disabled_button` styles | `null` |
@@ -45,6 +46,15 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `input` | `input` object with `kind` and its fields | `null`. Headless sessions only |
 | `poll` | `timeout_ms` | One input event |
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
+
+ABI 1.46 advertises `TERMITE_CAP_COMPONENT_QUERIES`. Both query
+operations accept comma-separated selectors. Each matching component
+appears once. Supplying a parent limits results to descendants. With
+`children_only: true`, `query` selects immediate children of the
+supplied parent or of the root when omitted. A missing parent is an
+error. `query_one` reports an error on no match unless `optional` is
+true. If the first match differs from `expect_kind`, the request
+reports an error. Successful lookups report the current mount generation.
 
 For host workers, start a ticket before scheduling background work and call `finish_worker` on the session owner after receiving the result. The runtime cancels outstanding tickets when their owner unmounts or an exclusive job replaces them. Timer events return `kind: "timer"`, `ticket`, `owner`, `generation`, and `action`. Worker events return `kind: "worker"`, the same identity fields, and an `outcome` of `completed`, `failed`, or `cancelled`. Native Rust additionally supports `Session::spawn_worker` with cooperative cancellation.
 

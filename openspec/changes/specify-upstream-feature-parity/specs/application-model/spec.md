@@ -8,6 +8,13 @@ Applications SHALL mount and unmount keyed nodes, observe lifecycle transitions,
 - WHEN an update removes one child
 - THEN the removed child emits one unmount event and the same query returns only the surviving child
 
+#### Scenario: Query descendants and select the first match
+- GIVEN deep and shallow mounted nodes match one or more selectors
+- WHEN an application queries a subtree or asks for a single match
+- THEN a list query reports unique matches in tree order, with an option to select immediate children
+- AND a single query returns the first breadth-first match and can require its kind
+- AND a removed node is absent until it mounts with a new generation
+
 ### Requirement: Message routing and actions
 The runtime SHALL route typed events to the active target, bubble propagating events through ancestors, and expose named actions with scoped dispatch, explicit propagation control, and typed payloads.
 

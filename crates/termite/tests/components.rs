@@ -1,4 +1,35 @@
-use termite::{ComponentKind, Lifecycle, Node, Session, Size, Theme};
+use termite::{ComponentKind, Error, Lifecycle, Node, Session, Size, Theme, ViewError};
+
+#[test]
+fn strict_queries_report_missing_components_and_wrong_types() {
+    let mut session = Session::headless(Size::new(12, 3), Theme::default()).unwrap();
+    session
+        .submit(Node::column(
+            1,
+            vec![Node::label(2, "first"), Node::button(3, "next", 1)],
+        ))
+        .unwrap();
+    assert!(matches!(
+        session.query_one(".absent", Some(1), None),
+        Err(Error::InvalidView(ViewError::QueryNoMatch))
+    ));
+    assert!(matches!(
+        session.query_one("label, button", Some(1), Some(ComponentKind::Button)),
+        Err(Error::InvalidView(ViewError::QueryKind {
+            key: 2,
+            expected: ComponentKind::Button,
+            actual: ComponentKind::Label,
+        }))
+    ));
+    assert!(matches!(
+        session.query_components("*", Some(99), false),
+        Err(Error::InvalidView(ViewError::UnknownComponent(99)))
+    ));
+    assert!(matches!(
+        session.query("label, "),
+        Err(Error::InvalidStyle(_))
+    ));
+}
 
 #[test]
 fn incompatible_component_reuse_creates_a_new_generation_in_lifecycle_order() {
