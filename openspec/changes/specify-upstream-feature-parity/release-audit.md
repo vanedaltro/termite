@@ -443,6 +443,15 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `bebd0fe`, all six installed APIs matched 5,239 replies across
+124 replays. The 39 new checkpoints exercise a log with fitting text
+and with wide content, diagonal wheel handoff, preservation of a
+vertical tail hold, and deliberate horizontal cropping. All 97
+workspace tests, the bare-metal build, local Chromium, terminal
+PTYs and the five rebuilt ABI 1.0 consumers passed. All 11 checked
+dependency graphs exclude Ratatui.
+[Log wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L128)
+
 At `b0ce2df`, all six installed APIs matched 5,200 replies across
 124 replays. The 42 new log checkpoints verify the newest entries
 after shrinking, wheel and explicit scrolling, the per-write hold
