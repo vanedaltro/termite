@@ -80,6 +80,7 @@ pub(crate) struct Styles {
     uses_layout_override: bool,
     uses_alignment: bool,
     pub(crate) uses_box_dimensions: bool,
+    pub(crate) uses_width_expansion: bool,
     uses_action_links: bool,
     inherited_text_rules: Vec<usize>,
     pub(crate) uses_action_link_hover: bool,
@@ -321,6 +322,7 @@ enum Property {
     MinHeight,
     MaxWidth,
     MaxHeight,
+    Expand,
     BoxSizing,
     AlignX,
     AlignY,
@@ -442,6 +444,7 @@ impl Property {
                     | Self::MinHeight
                     | Self::MaxWidth
                     | Self::MaxHeight
+                    | Self::Expand
                     | Self::BoxSizing
                     | Self::AlignX
                     | Self::AlignY
@@ -911,6 +914,7 @@ enum Value {
     Offset(OffsetAmount),
     AutoSize,
     BoxFraction(f64),
+    WidthExpansion(WidthExpansion),
     ContentBox(bool),
     Alignment(AxisAlignment),
     Visible(bool),
@@ -1052,6 +1056,12 @@ enum BoxLength {
     Fraction(f64),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WidthExpansion {
+    Greedy,
+    Optimal,
+}
+
 #[derive(Clone, Copy)]
 struct BoxCells {
     rounded: u16,
@@ -1089,9 +1099,20 @@ pub(crate) struct BoxAxis {
     max: BoxLimit,
     basis: u16,
     pub(crate) fraction_insets: u16,
+    expansion: Option<WidthExpansion>,
 }
 
 impl BoxAxis {
+    pub(crate) fn greedy_width(self) -> bool {
+        self.expansion == Some(WidthExpansion::Greedy)
+            && self.fraction(None).is_some_and(|weight| weight > 0.0)
+    }
+
+    pub(crate) fn optimal_width(self) -> bool {
+        self.expansion == Some(WidthExpansion::Optimal)
+            && self.fraction(None).is_some_and(|weight| weight > 0.0)
+    }
+
     fn constrain(self, size: u16, basis: Option<u16>) -> u16 {
         size.max(self.min.rounded(basis, 0))
             .min(self.max.rounded(basis, u16::MAX))
@@ -1292,6 +1313,10 @@ impl Styles {
                             | Property::BoxSizing
                     )
                 });
+        self.uses_width_expansion = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::Expand);
         self.uses_shadows = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1593,6 +1618,12 @@ impl Styles {
                 max: limit(max, u16::MAX),
                 basis: axis,
                 fraction_insets: if content_box { insets } else { 0 },
+                expansion: match (property, values[Property::Expand as usize]) {
+                    (Property::Width, Some((_, Value::WidthExpansion(expansion)))) => {
+                        Some(*expansion)
+                    }
+                    _ => None,
+                },
             }
         })
     }
@@ -2987,6 +3018,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "min-width" => Property::MinWidth,
         "min-height" => Property::MinHeight,
         "max-width" => Property::MaxWidth,
+        "expand" => Property::Expand,
         "max-height" => Property::MaxHeight,
         "box-sizing" => Property::BoxSizing,
         "align-horizontal" => Property::AlignX,
@@ -3132,6 +3164,11 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 Value::Offset(length)
             }
             Property::BoxSizing => Value::ContentBox(keyword(value, "content-box", "border-box")?),
+            Property::Expand => Value::WidthExpansion(match value {
+                "greedy" => WidthExpansion::Greedy,
+                "optimal" => WidthExpansion::Optimal,
+                _ => return None,
+            }),
             Property::AlignX | Property::ContentAlignX => {
                 Value::Alignment(parse_alignment(value, true)?)
             }

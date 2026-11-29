@@ -1959,7 +1959,13 @@ impl<'view> Painter<'_, 'view> {
                     fill,
                 ))
             };
-            let size = flow.extent();
+            let mut size = flow.extent();
+            if natural[0]
+                && !fill
+                && let ArrangedFlow::Grid { grid, .. } = &flow
+            {
+                size.columns = self.intrinsic_grid_width(grid, viewport, size.columns);
+            }
             extent.columns = extent
                 .columns
                 .max(size.columns.saturating_add(bounds.width - viewport.width));
@@ -2147,6 +2153,8 @@ impl<'view> Painter<'_, 'view> {
         let mut margin_space = 0i32;
         let mut trailing = None;
         let main_natural = natural[usize::from(!horizontal)];
+        let intrinsic_width = natural[0] && !fill_main;
+        let mut greedy_width = false;
         let children: Vec<_> = children.into_iter().collect();
         for &child in &children {
             if !self.node_displayed(child)
@@ -2158,13 +2166,19 @@ impl<'view> Painter<'_, 'view> {
             let margin = self.node_margin(child);
             let available = margin.content_bounds(bounds);
             let [width, height] = self.box_axes(child, available);
+            greedy_width |= intrinsic_width && width.greedy_width();
             let gap = trailing.map_or(leading_margin(margin, horizontal), |previous: i32| {
                 previous.max(leading_margin(margin, horizontal))
             });
             trailing = Some(trailing_margin(margin, horizontal));
             margin_space = margin_space.saturating_add(gap);
-            let known_width =
-                (!horizontal).then(|| self.flow_width(child, width, available.width, natural[0]));
+            let known_width = (!horizontal).then(|| {
+                if intrinsic_width && width.optimal_width() {
+                    width.measure_track(|| self.intrinsic_box_columns(child))
+                } else {
+                    self.flow_width(child, width, available.width, natural[0])
+                }
+            });
             let (main, flex_default) = if horizontal {
                 (width, Some(1.0))
             } else {
@@ -2235,11 +2249,14 @@ impl<'view> Painter<'_, 'view> {
             )
             .collect();
         let main_extent = extent(main_offset.saturating_add(trailing.unwrap_or(0)));
-        let extent = if horizontal {
+        let mut extent = if horizontal {
             Size::new(main_extent, cross_extent)
         } else {
             Size::new(cross_extent, main_extent)
         };
+        if greedy_width {
+            extent.columns = extent.columns.max(bounds.width);
+        }
         SizedFlow {
             children,
             slots,
@@ -2444,9 +2461,9 @@ impl<'view> Painter<'_, 'view> {
         }
         if let Some(grid) = self.stylesheet_grid(node) {
             let size = self.frame.size;
-            return self
-                .grid_columns(&grid, Rect::new(0, 0, size.columns, size.rows), None)
-                .extent();
+            let bounds = Rect::new(0, 0, size.columns, size.rows);
+            let columns = self.grid_columns(&grid, bounds, None).extent();
+            return self.intrinsic_grid_width(&grid, bounds, columns);
         }
         if let Some((children, horizontal)) = self.styled_flow(node) {
             let size = self.frame.size;
@@ -3024,6 +3041,24 @@ impl<'view> Painter<'_, 'view> {
             children,
             slots,
             rows,
+        }
+    }
+
+    fn intrinsic_grid_width(
+        &mut self,
+        grid: &StylesheetGrid<'view>,
+        bounds: Rect,
+        columns: u16,
+    ) -> u16 {
+        if self.styles.uses_width_expansion
+            && grid
+                .slots
+                .iter()
+                .any(|&(child, _)| self.box_axes(child, bounds)[0].greedy_width())
+        {
+            bounds.width.max(columns)
+        } else {
+            columns
         }
     }
 

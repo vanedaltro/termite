@@ -190,6 +190,12 @@ row with `3fr` and `1fr` children divides into 12 cells each when the first
 child has `max-width: 1fr`. Fixed and intrinsic children, independent axes,
 and fitted grid or dock slots use the space after the child's margins as
 the fractional basis. Upper limits take precedence when limits conflict.
+
+Use `expand: optimal` on a fractional-width child to contribute its
+measured content width to an auto-width ancestor. `expand: greedy` can
+request the available width for that ancestor. After the parent is
+measured, children share space according to their fractions and bounds.
+The policy affects width measurement and also applies to stylesheet grids.
 The units `w` and `h` reference the available parent dimensions. The units
 `vw` and `vh` reference the viewport dimensions.
 

@@ -49,7 +49,8 @@
   - [x] Add atomic validated state transactions, computed values, and mounted watcher actions. [Shared reactive replay](../../../tests/fixtures/reactive-state.ndjson)
 - [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior.
   - [x] Observe optimal width expansion separately from final fractional allocation in pinned flow and grid layouts. [Mounted sizing probes](catalog-evidence.md#optimal-width-expansion)
-  - [ ] Review the [expansion design](design.md#proposed-optimal-width-expansion), then implement and verify the policy across installed APIs.
+  - [x] Implement the approved [expansion design](design.md#proposed-optimal-width-expansion) and verify nested widths, resize, mixed fractions and grid measurements in Rust. [Width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
+  - [ ] Verify width expansion across all six installed APIs.
   - [x] Observe generic screen promotion, overlap routing, scroll translation, and per-axis constraints in pinned Textual. [Mounted overlay and constraint probes](catalog-evidence.md#screen-overlays-and-placement-constraints)
   - [ ] Review the [overlay placement design](design.md#proposed-screen-overlays-and-placement-constraints), then implement and verify geometry and hit routing across installed APIs and display profiles.
   - [x] Observe stream sizing, layer reservations, resize and append in pinned Textual. [Mounted stream probes](catalog-evidence.md#stylesheet-stream-layout)

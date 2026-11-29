@@ -103,3 +103,28 @@
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":24}}}
 {"request":{"op":"submit","root":{"kind":"column","id":"rounding","key":110,"children":[{"kind":"label","id":"a","key":111,"classes":["part"],"text":"A"},{"kind":"label","id":"b","key":112,"classes":["part"],"text":"B"}]}},"expect":{}}
 {"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,12,12]},{"key":112,"bounds":[0,12,24,12]}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":20,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":20,"rows":12}}}
+{"request":{"op":"submit","root":{"kind":"column","key":121,"children":[{"kind":"column","id":"outer","key":122,"children":[{"kind":"column","id":"inner","key":123,"children":[{"kind":"label","id":"wide","key":124,"text":"ABC"}]}]}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#outer, #inner { width: auto; } #wide { width: 1fr; expand: optimal; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#outer, #inner, #wide, #narrow"},"expect":{"geometry":[{"key":122,"bounds":[0,0,3,1]},{"key":123,"bounds":[0,0,3,1]},{"key":124,"bounds":[0,0,3,1]}]}}
+{"request":{"op":"stylesheet","css":"#outer, #inner { width: auto; } #wide { width: 1fr; expand: greedy; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#outer, #inner, #wide, #narrow"},"expect":{"geometry":[{"key":122,"bounds":[0,0,20,1]},{"key":123,"bounds":[0,0,20,1]},{"key":124,"bounds":[0,0,20,1]}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":15,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":15,"rows":12}}}
+{"request":{"op":"inspect","selector":"#outer, #inner, #wide, #narrow"},"expect":{"geometry":[{"key":122,"bounds":[0,0,15,1]},{"key":123,"bounds":[0,0,15,1]},{"key":124,"bounds":[0,0,15,1]}]}}
+{"request":{"op":"stylesheet","css":"#outer { width: 12; } #inner { width: auto; } #wide { width: 1fr; expand: optimal; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#outer, #inner, #wide, #narrow"},"expect":{"geometry":[{"key":122,"bounds":[0,0,12,1]},{"key":123,"bounds":[0,0,3,1]},{"key":124,"bounds":[0,0,3,1]}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":20,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":20,"rows":12}}}
+{"request":{"op":"submit","root":{"kind":"column","key":121,"children":[{"kind":"row","id":"outer","key":122,"children":[{"kind":"label","id":"wide","key":124,"text":"ABC"},{"kind":"label","id":"narrow","key":125,"text":"12345"}]}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#outer { width: auto; } #wide { width: 1fr; expand: optimal; } #narrow { width: 2fr; expand: optimal; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#outer, #inner, #wide, #narrow"},"expect":{"geometry":[{"key":122,"bounds":[0,0,8,1]},{"key":124,"bounds":[0,0,2,1]},{"key":125,"bounds":[2,0,6,1]}]}}
+{"request":{"op":"stylesheet","css":"#outer { width: auto; } #wide { width: 1fr; expand: optimal; } #narrow { width: 2fr; expand: greedy; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#outer, #inner, #wide, #narrow"},"expect":{"geometry":[{"key":122,"bounds":[0,0,20,1]},{"key":124,"bounds":[0,0,6,1]},{"key":125,"bounds":[6,0,14,1]}]}}
+{"request":{"op":"stylesheet","css":"#outer { width: auto; layout: grid; grid-size: 2; grid-columns: 5 7; grid-rows: 1; } #wide, #narrow { width: 1fr; expand: optimal; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#outer, #inner, #wide, #narrow"},"expect":{"geometry":[{"key":122,"bounds":[0,0,12,1]},{"key":124,"bounds":[0,0,5,1]},{"key":125,"bounds":[5,0,7,1]}]}}
+{"request":{"op":"stylesheet","css":"#outer { width: auto; layout: grid; grid-size: 2; grid-columns: 1fr 1fr; grid-rows: 1; } #wide, #narrow { width: 1fr; expand: optimal; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#outer, #inner, #wide, #narrow"},"expect":{"geometry":[{"key":122,"bounds":[0,0,10,1]},{"key":124,"bounds":[0,0,5,1]},{"key":125,"bounds":[5,0,5,1]}]}}
+{"request":{"op":"stylesheet","css":"#outer { width: auto; } #wide { width: 1fr; expand: greedy; } #wide { expand: initial; } #narrow { width: 2fr; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#outer, #inner, #wide, #narrow"},"expect":{"geometry":[{"key":122,"bounds":[0,0,8,1]},{"key":124,"bounds":[0,0,2,1]},{"key":125,"bounds":[2,0,6,1]}]}}

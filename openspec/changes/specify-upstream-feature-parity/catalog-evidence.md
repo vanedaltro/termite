@@ -466,11 +466,15 @@ parent with a `1fr` child remained 12 rows in both modes. A
 `width: 50%` child under an auto-width parent measured zero in both
 modes in the probe.
 
-The Termite replay rejected `expand: optimal`. With no expansion
+The original Termite replay rejected `expand: optimal`. With no expansion
 declaration, the corresponding fractional child and auto-width parent
 measured 20 in a column and 3 in a row. The proposed design retains
 those defaults and defines an explicit policy for intrinsic measurement.
 [Pinned auto-width code](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L1771) · [Pinned child-width propagation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L2410)
+
+The Rust replay checks nested optimal and greedy widths, resize, reset,
+mixed siblings, and the approved intrinsic widths for cell and
+fractional grid tracks. [Width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
 
 ### Screen overlays and placement constraints
 
