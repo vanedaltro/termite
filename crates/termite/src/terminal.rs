@@ -21,7 +21,7 @@ use crossterm::{
 use crate::{
     AttributedStyle, Backend, Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase,
     KeySymbol, Modifiers, PointerButton, PointerKind, Rect, SessionOptions, Size, Viewport,
-    backend_output::{Fullscreen, write_ansi_style},
+    backend_output::{Fullscreen, write_hyperlink_style},
     panel::Panel,
 };
 
@@ -344,7 +344,7 @@ impl LiveTerminal {
                     output.extend_from_slice(END_LINK);
                 }
                 queue!(output, MoveTo(area.x as u16 + column, area.y as u16 + row))?;
-                write_ansi_style(&mut output, style)?;
+                write_hyperlink_style(&mut output, style, self.backend)?;
                 if let Some(url) = target {
                     write!(output, "\x1b]8;;{url}\x1b\\")?;
                 }

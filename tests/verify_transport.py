@@ -17,11 +17,14 @@ from verify_foundation import wait_for
 from verify_workspace import dashboard_consumers, verify_replay
 
 
-def verify_link_output(request, wait, output):
+def verify_link_output(request, wait, output, backend):
     target = {"link": "https://example.invalid/termite"}
     root = {"kind": "rich_text", "key": 1, "spans": [
         {"text": "A", "target": target, "attributes": {"italic": True, "underline": "single"}},
-        {"text": "界", "target": target, "attributes": {"reverse": True}},
+        {"text": "界", "target": target, "style": {"foreground": 2, "bold": True}, "attributes": {
+            "reverse": True, "dim": True, "overline": True,
+            "underline": "double", "underline_color": 2,
+        }},
     ]}
     request({"op": "submit", "root": root}, b'"lifecycle"')
     open_link = b"\x1b]8;;https://example.invalid/termite\x1b\\"
@@ -30,6 +33,8 @@ def verify_link_output(request, wait, output):
     request({"op": "draw"}, b'"snapshot"')
     wait(b'}\n')
     assert open_link not in output
+    paint = output.split("界".encode(), 1)[0]
+    assert any(color in paint for color in (b"\x1b[96m", b"\x1b[38;5;14m")), paint
     request({"op": "set_hyperlinks", "enabled": True}, b"null")
     request({"op": "draw"}, b'"snapshot"')
     wait(b'}\n')
@@ -38,6 +43,15 @@ def verify_link_output(request, wait, output):
     second_style = output[first:second].rsplit(b"\x1b[0m", 1)[-1]
     assert b"\x1b[3m" in first_style and b"\x1b[4m" in first_style
     assert b"\x1b[7m" in second_style and b"\x1b[3m" not in second_style
+    assert b"\x1b[1m" in second_style
+    assert b"\x1b[38;5;14m" in second_style
+    if backend == "termwiz":
+        assert b"\x1b[21m" in second_style, second_style
+        assert all(sequence not in second_style for sequence in
+                   (b"\x1b[2m", b"\x1b[4:2m", b"\x1b[53m", b"\x1b[58;")), second_style
+    else:
+        assert all(sequence in second_style for sequence in
+                   (b"\x1b[2m", b"\x1b[4:2m", b"\x1b[53m", b"\x1b[58;5;14m")), second_style
     assert output[first:].startswith(open_link + b"A" + close_link)
     assert output[second:].startswith(open_link + "界".encode() + close_link)
 
@@ -61,6 +75,8 @@ def verify_link_output(request, wait, output):
     wait(b'}\n')
     assert open_link not in output
     assert b"\x1b[3m" in output and b"\x1b[7m" in output
+    if backend == "termwiz":
+        assert b"\x1b[21m" in output and b"\x1b[58;" not in output and b"\x1b[53m" not in output
 
 
 def verify_text_effects(request, wait, output, backend):
@@ -188,7 +204,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         assert b"Termite" in output
         assert all(b"3" not in sgr.split(b";") for sgr in re.findall(rb"\x1b\[([0-9;]*)m", output)), (backend, output)
 
-        verify_link_output(request, wait, output)
+        verify_link_output(request, wait, output, backend)
         verify_text_effects(request, wait, output, backend)
         request({"op": "submit", "root": {"kind": "header", "key": 1, "id": "body"}},
                 b'"lifecycle"')

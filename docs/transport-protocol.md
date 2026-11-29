@@ -54,6 +54,10 @@ The logical frame retains the resolved attributes on every profile.
 | Browser | Hidden glyphs retain their cell width and background. Slow and rapid blink use 1 s and 0.4 s periods and retain their phase across frame updates. The browser shows a steady glyph when reduced motion is requested. Double underline, overline and underline color are rendered in CSS. |
 | SVG export | Renders decorations and conceal in a static frame. Blinking glyphs use their visible phase. |
 
+Terminal hyperlink runs use the same backend attribute fallbacks as
+ordinary glyphs. Termwiz uses SGR 21 for double underline and the
+default underline color in both cases.
+
 | Document operation | Fields and result |
 | --- | --- |
 | `transport_capabilities` | Returns transport capabilities and the last synchronized physical area |

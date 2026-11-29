@@ -173,6 +173,7 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - THEN the styled glyphs retain the URL target and activation returns that URL
 - AND the unlinked and clipped cells remain outside its pointer region
 - AND opt-in OSC 8 output preserves each linked glyph's resolved attributes
+- AND hyperlink painting and removal SHALL apply the same documented display fallbacks as ordinary terminal painting
 
 #### Scenario: Calendar event styles follow dates through an update
 - GIVEN a mounted calendar has featured dates and events with per-date styles

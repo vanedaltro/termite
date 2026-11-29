@@ -114,6 +114,7 @@
   - [x] Resolve base and hover styles over inline action runs with cell-level pointer routing. [Shared link style replay](../../../tests/fixtures/stylesheet-links.ndjson)
   - [x] Match popover hit targets and cursor hints at viewport and modal edges after resize. [Pointer bounds replay](../../../tests/fixtures/pointer-defaults.ndjson#L73)
   - [x] Verify standalone URL link styling and activation. Preserve resolved text attributes in OSC 8 draws and repainting after opt-out. [Standalone link replay](../../../tests/fixtures/standalone-link.ndjson) · [Transport PTY](../../../tests/verify_transport.py)
+  - [x] Verify Termwiz uses the same cyan and attribute fallbacks when drawing ordinary cells, enabling OSC 8, and repainting after opt-out. [Transport PTY](../../../tests/verify_transport.py)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
   - [x] Verify native buffer painting and shared drawing produce the same legacy and attributed snapshots and cursor through keyed updates. [Native equivalence](../../../crates/termite/tests/alloc_profile.rs)
   - [x] Verify styled wide cells, ordered clearing, generation retention and cursor bounds through the six installed APIs. [Drawing replay](../../../tests/fixtures/drawing-markers.ndjson#L10)

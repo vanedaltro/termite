@@ -91,7 +91,7 @@ pub(crate) fn draw_ansi<'a>(
             attributes,
         };
         if style != Some(next_style) {
-            write_ansi_style(&mut commands, next_style)?;
+            write_ansi_style(&mut commands, next_style, false)?;
             style = Some(next_style);
         }
         queue!(commands, Print(&cell.symbol))?;
@@ -104,7 +104,23 @@ pub(crate) fn draw_ansi<'a>(
     Ok(())
 }
 
-pub(crate) fn write_ansi_style(output: &mut impl Write, style: AttributedStyle) -> io::Result<()> {
+pub(crate) fn write_hyperlink_style(
+    output: &mut impl Write,
+    style: AttributedStyle,
+    backend: Backend,
+) -> io::Result<()> {
+    if backend == Backend::Termwiz {
+        write_ansi_style(output, termwiz_style(style), true)
+    } else {
+        write_ansi_style(output, style, false)
+    }
+}
+
+fn write_ansi_style(
+    output: &mut impl Write,
+    style: AttributedStyle,
+    legacy_double_underline: bool,
+) -> io::Result<()> {
     queue!(
         output,
         SetAttribute(Attribute::Reset),
@@ -114,10 +130,14 @@ pub(crate) fn write_ansi_style(output: &mut impl Write, style: AttributedStyle) 
     if style.style.bold {
         queue!(output, SetAttribute(Attribute::Bold))?;
     }
-    write_ansi_attributes(output, style.attributes)
+    write_ansi_attributes(output, style.attributes, legacy_double_underline)
 }
 
-fn write_ansi_attributes(output: &mut impl Write, attributes: TextAttributes) -> io::Result<()> {
+fn write_ansi_attributes(
+    output: &mut impl Write,
+    attributes: TextAttributes,
+    legacy_double_underline: bool,
+) -> io::Result<()> {
     for (enabled, attribute) in [
         (attributes.dim, Attribute::Dim),
         (attributes.italic, Attribute::Italic),
@@ -126,7 +146,7 @@ fn write_ansi_attributes(output: &mut impl Write, attributes: TextAttributes) ->
             Attribute::Underlined,
         ),
         (
-            attributes.underline == Underline::Double,
+            attributes.underline == Underline::Double && !legacy_double_underline,
             Attribute::DoubleUnderlined,
         ),
         (attributes.blink == Blink::Slow, Attribute::SlowBlink),
@@ -139,6 +159,10 @@ fn write_ansi_attributes(output: &mut impl Write, attributes: TextAttributes) ->
             queue!(output, SetAttribute(attribute))?;
         }
     }
+    if attributes.underline == Underline::Double && legacy_double_underline {
+        // Match the double-underline encoding used by the Termwiz renderer.
+        output.write_all(b"\x1b[21m")?;
+    }
     if attributes.underline_color != Color::Default {
         queue!(
             output,
@@ -149,6 +173,13 @@ fn write_ansi_attributes(output: &mut impl Write, attributes: TextAttributes) ->
         output.write_all(b"\x1b[53m")?;
     }
     Ok(())
+}
+
+fn termwiz_style(mut style: AttributedStyle) -> AttributedStyle {
+    style.attributes.dim &= !style.style.bold;
+    style.attributes.overline = false;
+    style.attributes.underline_color = Color::Default;
+    style
 }
 
 pub(crate) struct Fullscreen {
@@ -297,7 +328,12 @@ fn draw_termwiz<'a>(
                 y: Position::Absolute(usize::from(row)),
             });
         }
-        if style != Some((cell.style, text_attributes)) {
+        let next = termwiz_style(AttributedStyle {
+            style: cell.style,
+            attributes: text_attributes,
+        });
+        if style != Some(next) {
+            let text_attributes = next.attributes;
             let mut attributes = CellAttributes::default();
             attributes
                 .set_foreground(termwiz_color(cell.style.foreground))
@@ -310,13 +346,11 @@ fn draw_termwiz<'a>(
                     Intensity::Normal
                 })
                 .set_italic(text_attributes.italic)
-                .set_overline(text_attributes.overline)
                 .set_underline(match text_attributes.underline {
                     Underline::None => TermwizUnderline::None,
                     Underline::Single => TermwizUnderline::Single,
                     Underline::Double => TermwizUnderline::Double,
                 })
-                .set_underline_color(termwiz_color(text_attributes.underline_color))
                 .set_blink(match text_attributes.blink {
                     Blink::None => TermwizBlink::None,
                     Blink::Slow => TermwizBlink::Slow,
@@ -326,7 +360,7 @@ fn draw_termwiz<'a>(
                 .set_invisible(text_attributes.hidden)
                 .set_strikethrough(text_attributes.strike);
             changes.push(Change::AllAttributes(attributes));
-            style = Some((cell.style, text_attributes));
+            style = Some(next);
         }
         match changes.last_mut() {
             Some(Change::Text(text)) => text.push_str(&cell.symbol),
@@ -350,7 +384,7 @@ fn termwiz_color(color: crate::Color) -> termwiz::color::ColorAttribute {
     match color {
         crate::Color::Default => ColorAttribute::Default,
         crate::Color::White => AnsiColor::White.into(),
-        crate::Color::Cyan => AnsiColor::Teal.into(),
+        crate::Color::Cyan => AnsiColor::Aqua.into(),
         crate::Color::Indexed(index) => ColorAttribute::PaletteIndex(index),
         crate::Color::Rgb(r, g, b) => {
             ColorAttribute::TrueColorWithDefaultFallback(SrgbaTuple::from((r, g, b)))
