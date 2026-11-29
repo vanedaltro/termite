@@ -184,8 +184,15 @@ enum Request {
         owner: Key,
         name: String,
         action: u64,
+        #[serde(default)]
+        refresh: crate::ReactiveEffect,
     },
     PollReactive,
+    RefreshComponent {
+        key: Key,
+        refresh: crate::ReactiveEffect,
+    },
+    PendingRecomposition,
     ScrollState {
         key: Key,
     },
@@ -1802,11 +1809,16 @@ impl Request {
             }
             Self::ReactiveValue { name } => session.reactive_value(&name)?.clone(),
             Self::SetReactive { edits } => json!({ "changed": session.set_reactive(&edits)? }),
-            Self::WatchReactive { owner, name, action } => {
-                session.watch_reactive(owner, &name, action)?;
+            Self::WatchReactive { owner, name, action, refresh } => {
+                session.watch_reactive_with_effect(owner, &name, action, refresh)?;
                 Value::Null
             }
             Self::PollReactive => json!(session.poll_reactive()?),
+            Self::RefreshComponent { key, refresh } => {
+                session.refresh_component(key, refresh)?;
+                Value::Null
+            }
+            Self::PendingRecomposition => json!(session.pending_recomposition()?),
             Self::ScrollState { key } => json!(session.scroll_state(key)?),
             Self::ScrollTo { key, x, y, force } => {
                 if force {

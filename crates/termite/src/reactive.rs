@@ -17,6 +17,17 @@ pub enum Invalidation {
     Layout,
 }
 
+/// What to refresh when a watched value changes.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReactiveEffect {
+    #[default]
+    None,
+    Paint,
+    Layout,
+    Recompose,
+}
+
 /// Changes to a mounted component. These edits never replace its identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Property {
@@ -248,7 +259,14 @@ struct Entry {
     name: String,
     definition: Definition,
     value: Value,
-    watchers: Vec<(ComponentId, ActionId)>,
+    watchers: Vec<Watcher>,
+}
+
+#[derive(Clone, Copy)]
+struct Watcher {
+    owner: ComponentId,
+    action: ActionId,
+    effect: ReactiveEffect,
 }
 
 #[derive(Default)]
@@ -256,14 +274,24 @@ pub(crate) struct ReactiveState {
     entries: Vec<Entry>,
     indices: HashMap<String, usize>,
     ready: VecDeque<ReactiveNotification>,
+    recomposition: Vec<ComponentId>,
 }
 
 impl ReactiveState {
     pub(crate) fn unmount(&mut self, owner: ComponentId) {
         for entry in &mut self.entries {
-            entry.watchers.retain(|(id, _)| *id != owner);
+            entry.watchers.retain(|watcher| watcher.owner != owner);
         }
         self.ready.retain(|item| item.owner != owner);
+        self.recomposition.retain(|id| *id != owner);
+    }
+
+    pub(crate) fn acknowledge_composition(&mut self, components: &crate::component::Components) {
+        self.recomposition.retain(|owner| {
+            !components
+                .get(owner.key)
+                .is_some_and(|node| node.id == *owner)
+        });
     }
 
     fn require_new_name(&self, name: &str) -> Result<(), ReactiveError> {
@@ -319,15 +347,21 @@ impl ReactiveState {
         Ok(values)
     }
 
-    fn commit(&mut self, values: Vec<Value>) -> Vec<String> {
+    fn commit(&mut self, values: Vec<Value>) -> (Vec<String>, Vec<(ComponentId, ReactiveEffect)>) {
         let mut changed = Vec::new();
+        let mut effects = Vec::new();
         for (entry, value) in self.entries.iter_mut().zip(values) {
             if entry.value == value {
                 continue;
             }
             let previous = std::mem::replace(&mut entry.value, value);
             changed.push(entry.name.clone());
-            for &(owner, action) in &entry.watchers {
+            for &Watcher {
+                owner,
+                action,
+                effect,
+            } in &entry.watchers
+            {
                 self.ready.push_back(ReactiveNotification {
                     owner,
                     action,
@@ -335,9 +369,12 @@ impl ReactiveState {
                     previous: previous.clone(),
                     value: entry.value.clone(),
                 });
+                if effect != ReactiveEffect::None {
+                    effects.push((owner, effect));
+                }
             }
         }
-        changed
+        (changed, effects)
     }
 }
 
@@ -393,7 +430,11 @@ impl Session {
             return Ok(Vec::new());
         }
         let values = self.reactive.prepare(edits)?;
-        Ok(self.reactive.commit(values))
+        let (changed, effects) = self.reactive.commit(values);
+        for (owner, effect) in effects {
+            self.refresh_owner(owner, effect);
+        }
+        Ok(changed)
     }
 
     /// Register or replace the watcher action for this mounted component and value.
@@ -403,15 +444,72 @@ impl Session {
         name: &str,
         action: ActionId,
     ) -> Result<(), Error> {
+        self.watch_reactive_with_effect(owner, name, action, ReactiveEffect::None)
+    }
+
+    /// Register a watcher and an effect to apply after a successful state change.
+    pub fn watch_reactive_with_effect(
+        &mut self,
+        owner: Key,
+        name: &str,
+        action: ActionId,
+        effect: ReactiveEffect,
+    ) -> Result<(), Error> {
         let owner = self.task_owner(owner)?;
         let index = self.reactive.index(name)?;
         let watchers = &mut self.reactive.entries[index].watchers;
-        if let Some(watcher) = watchers.iter_mut().find(|(id, _)| *id == owner) {
-            watcher.1 = action;
+        let watch = Watcher {
+            owner,
+            action,
+            effect,
+        };
+        if let Some(watcher) = watchers.iter_mut().find(|watcher| watcher.owner == owner) {
+            *watcher = watch;
         } else {
-            watchers.push((owner, action));
+            watchers.push(watch);
         }
         Ok(())
+    }
+
+    /// Request repaint, layout or host recomposition for a mounted component.
+    pub fn refresh_component(&mut self, key: Key, effect: ReactiveEffect) -> Result<(), Error> {
+        let owner = self.task_owner(key)?;
+        self.refresh_owner(owner, effect);
+        Ok(())
+    }
+
+    /// Inspect coalesced composition requests for the active screen.
+    /// A successful view submission acknowledges them.
+    pub fn pending_recomposition(&self) -> Result<Vec<ComponentId>, Error> {
+        self.ensure_open()?;
+        Ok(self
+            .reactive
+            .recomposition
+            .iter()
+            .copied()
+            .filter(|owner| {
+                self.component(owner.key)
+                    .is_some_and(|node| node.id == *owner)
+            })
+            .collect())
+    }
+
+    fn refresh_owner(&mut self, owner: ComponentId, effect: ReactiveEffect) {
+        if effect == ReactiveEffect::Recompose {
+            if !self.reactive.recomposition.contains(&owner) {
+                self.reactive.recomposition.push(owner);
+            }
+        } else if self
+            .component(owner.key)
+            .is_some_and(|node| node.id == owner)
+        {
+            let kind = match effect {
+                ReactiveEffect::Paint => Invalidation::Paint,
+                ReactiveEffect::Layout => Invalidation::Layout,
+                _ => Invalidation::None,
+            };
+            self.invalidate(kind);
+        }
     }
 
     /// Read one committed watcher event for the active screen.

@@ -118,6 +118,7 @@ typedef struct {
 #define TERMITE_CAP_TIMER_MISSED_TICKS UINT64_C(70368744177664)
 #define TERMITE_CAP_TIMER_DIAGNOSTICS UINT64_C(140737488355328)
 #define TERMITE_CAP_WORKER_STATES UINT64_C(281474976710656)
+#define TERMITE_CAP_REACTIVE_REFRESH UINT64_C(562949953421312)
 
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);

@@ -232,14 +232,26 @@ ABI 1.10 advertises `TERMITE_CAP_REACTIVE_STATE`. A session can define validated
 | `derive_reactive` | `name`, `expression` | `null` |
 | `reactive_value` | `name` | The current value |
 | `set_reactive` | `edits` with `name` and `value` per edit | `changed` names once each, in definition order |
-| `watch_reactive` | Component `owner`, `name`, numeric `action` | `null` |
+| `watch_reactive` | Component `owner`, `name`, numeric `action`, optional `refresh` | `null` |
 | `poll_reactive` | None | Next active watcher event or `null` |
+| `refresh_component` | Component `key` and `refresh` | `null` |
+| `pending_recomposition` | None | Active component identities awaiting a new view submission |
 
 Rules accept any JSON value by default. Use `{"kind":"boolean"}`, `{"kind":"integer","min":0,"max":100}`, or `{"kind":"text","min_length":1,"max_length":12}` to constrain inputs. Bounds are inclusive and optional. Text length counts Unicode scalar values.
 
 Expressions use `copy` with a `value` term, `sum` or `concat` with `terms`, `equals` with `left` and `right` terms, or `choose` with a boolean `condition` name and literal `when_true` and `when_false` results. A term is `{"name":"count"}` or `{"value":1}`. References resolve to earlier definitions. A failed validation or calculation rolls back the full batch.
 
 Watcher events carry the owner key and generation, `action`, `name`, `previous`, and `value`. Repeated edits within one transaction generate at most one notification per changed definition and watcher. Successive transactions preserve their distinct action events. Watchers can apply `update` batches before the next frame to combine paint or layout invalidation. Unmounting an owner clears its registrations and queued notifications.
+
+ABI 1.50 advertises `TERMITE_CAP_REACTIVE_REFRESH`. Use the optional
+`refresh` field on a watcher, or request it directly on a mounted
+component. `paint` requests repaint, `layout` requests arrangement and
+repaint, and `recompose` asks the host to build and submit a new keyed
+view. The default `none` registers the watcher action alone. Paint and
+layout requests coalesce before the next frame. Composition requests
+coalesce per mount generation and remain visible to the active screen
+until a successful `submit` or unmount. Invalid transactions and unchanged
+values generate no refresh work.
 
 ## Describe the view
 

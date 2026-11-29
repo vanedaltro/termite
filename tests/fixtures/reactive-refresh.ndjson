@@ -1,0 +1,37 @@
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"label","key":2,"text":"before"}]}},"expect":{}}
+{"request":{"op":"define_reactive","name":"count","value":0,"rule":{"kind":"integer","min":0}},"expect":null}
+{"request":{"op":"derive_reactive","name":"copy","expression":{"kind":"copy","value":{"name":"count"}}},"expect":null}
+{"request":{"op":"watch_reactive","owner":1,"name":"count","action":10,"refresh":"recompose"},"expect":null}
+{"request":{"op":"watch_reactive","owner":1,"name":"copy","action":11,"refresh":"recompose"},"expect":null}
+{"request":{"op":"watch_reactive","owner":2,"name":"copy","action":12,"refresh":"layout"},"expect":null}
+{"request":{"op":"set_reactive","edits":[{"name":"count","value":0}]},"expect":{"changed":[]}}
+{"request":{"op":"pending_recomposition"},"expect":[]}
+{"request":{"op":"set_reactive","edits":[{"name":"count","value":1}]},"expect":{"changed":["count","copy"]}}
+{"request":{"op":"set_reactive","edits":[{"name":"count","value":2}]},"expect":{"changed":["count","copy"]}}
+{"request":{"op":"refresh_component","key":1,"refresh":"recompose"},"expect":null}
+{"request":{"op":"pending_recomposition"},"expect":[{"key":1,"generation":1}]}
+{"request":{"op":"pending_recomposition"},"expect":[{"key":1,"generation":1}]}
+{"request":{"op":"poll_reactive"},"expect":{"name":"count","action":10,"previous":0,"value":1}}
+{"request":{"op":"poll_reactive"},"expect":{"name":"copy","action":11,"previous":0,"value":1}}
+{"request":{"op":"poll_reactive"},"expect":{"name":"copy","action":12,"previous":0,"value":1}}
+{"request":{"op":"poll_reactive"},"expect":{"name":"count","action":10,"previous":1,"value":2}}
+{"request":{"op":"poll_reactive"},"expect":{"name":"copy","action":11,"previous":1,"value":2}}
+{"request":{"op":"poll_reactive"},"expect":{"name":"copy","action":12,"previous":1,"value":2}}
+{"request":{"op":"poll_reactive"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"before"]]}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"label","key":3,"text":"count 2"}]}},"expect":{"lifecycle":[{"event":"unmounted","component":{"key":2,"generation":2}},{"event":"mounted","component":{"key":3,"generation":3}}]}}
+{"request":{"op":"pending_recomposition"},"expect":[]}
+{"request":{"op":"refresh_component","key":3,"refresh":"paint"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"count 2"]]}
+{"request":{"op":"refresh_component","key":3,"refresh":"recompose"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"label","key":3,"text":"retained"}},"expect":{"lifecycle":[{"event":"unmounted","component":{"key":1,"generation":1}}]}}
+{"request":{"op":"pending_recomposition"},"expect":[]}
+{"request":{"op":"refresh_component","key":3,"refresh":"recompose"},"expect":null}
+{"request":{"op":"push_screen","name":"second","screen":"screen","root":{"kind":"label","key":3,"text":"second"}},"expect":null}
+{"request":{"op":"pending_recomposition"},"expect":[]}
+{"request":{"op":"refresh_component","key":3,"refresh":"recompose"},"expect":null}
+{"request":{"op":"pending_recomposition"},"expect":[{"key":3,"generation":4}]}
+{"request":{"op":"pop_screen"},"expect":null}
+{"request":{"op":"pending_recomposition"},"expect":[{"key":3,"generation":3}]}
+{"request":{"op":"submit","root":{"kind":"label","key":3,"text":"restored"}},"expect":{"lifecycle":[]}}
+{"request":{"op":"pending_recomposition"},"expect":[]}

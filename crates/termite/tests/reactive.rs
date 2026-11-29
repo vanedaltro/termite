@@ -8,6 +8,46 @@ fn text(value: &str) -> Update {
 }
 
 #[test]
+fn explicit_refresh_reuses_or_rebuilds_geometry_and_rejects_failed_composition() {
+    use serde_json::json;
+    use termite::{ReactiveEdit, ReactiveEffect, ReactiveRule};
+
+    let mut session = Session::headless(Size::new(12, 3), Theme::default()).unwrap();
+    session.submit(Node::label(1, "ready")).unwrap();
+    let initial = session.draw().unwrap();
+    session.refresh_component(1, ReactiveEffect::Paint).unwrap();
+    let painted = session.draw().unwrap();
+    assert!(std::ptr::eq(initial.geometry(), painted.geometry()));
+    assert!(!std::ptr::eq(initial.cells(), painted.cells()));
+
+    session
+        .define_reactive("ready", json!(false), ReactiveRule::Boolean)
+        .unwrap();
+    session
+        .watch_reactive_with_effect(1, "ready", 8, ReactiveEffect::Layout)
+        .unwrap();
+    session
+        .set_reactive(&[ReactiveEdit {
+            name: "ready".into(),
+            value: json!(true),
+        }])
+        .unwrap();
+    let laid_out = session.draw().unwrap();
+    assert!(!std::ptr::eq(painted.geometry(), laid_out.geometry()));
+
+    session
+        .refresh_component(1, ReactiveEffect::Recompose)
+        .unwrap();
+    let invalid = Node::row(1, vec![Node::label(1, "invalid")]);
+    assert!(session.submit(invalid).is_err());
+    assert_eq!(
+        session.pending_recomposition().unwrap(),
+        [session.component(1).unwrap().id]
+    );
+    session.submit(Node::label(1, "updated")).unwrap();
+    assert!(session.pending_recomposition().unwrap().is_empty());
+}
+#[test]
 fn reactive_text_reuses_arrangement_and_invalid_batch_is_atomic() {
     let mut session = Session::headless(Size::new(8, 2), Theme::default()).unwrap();
     session

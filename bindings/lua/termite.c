@@ -269,5 +269,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_TIMER_DIAGNOSTICS");
     lua_pushinteger(lua, TERMITE_CAP_WORKER_STATES);
     lua_setfield(lua, -2, "CAP_WORKER_STATES");
+    lua_pushinteger(lua, TERMITE_CAP_REACTIVE_REFRESH);
+    lua_setfield(lua, -2, "CAP_REACTIVE_REFRESH");
     return 1;
 }

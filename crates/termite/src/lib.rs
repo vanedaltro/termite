@@ -85,8 +85,8 @@ use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandQuery};
 pub use panes::{Pane, PaneMode};
 pub use reactive::{
-    Changes, Invalidation, Property, ReactiveEdit, ReactiveError, ReactiveExpression,
-    ReactiveNotification, ReactiveRule, ReactiveTerm, Update,
+    Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
+    ReactiveExpression, ReactiveNotification, ReactiveRule, ReactiveTerm, Update,
 };
 pub use render::Frame;
 pub use routing::FocusEvent;
@@ -394,6 +394,7 @@ impl Session {
         }
         self.buttons = buttons.into_iter().collect();
         self.root = Some(root);
+        self.reactive.acknowledge_composition(&self.components);
         self.reconcile_focus();
         self.invalidate(Invalidation::Layout);
         Ok(changes)

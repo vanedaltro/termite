@@ -36,6 +36,13 @@ The runtime SHALL support validation, derived values, change notifications, and 
 - WHEN the update is processed before the next frame
 - THEN the rendered label and color reflect the new value and unaffected geometry is preserved
 
+#### Scenario: Coalesce refresh requests without dropping watcher actions
+- GIVEN watchers request repaint, arrangement or host recomposition
+- WHEN multiple valid transactions are committed before a frame
+- THEN the runtime applies the strongest rendering invalidation and queues at most one composition request per mounted generation
+- AND the application can still read every distinct watcher action
+- AND a failed view submission leaves the composition requests available for retry
+
 ### Requirement: Workers and timers
 Applications SHALL schedule one-shot and repeating timers and background work, receive completion, cancellation, or failure, replace exclusive work within a group, and safely post messages to the owner thread. Unmount SHALL cancel owner-scoped work.
 

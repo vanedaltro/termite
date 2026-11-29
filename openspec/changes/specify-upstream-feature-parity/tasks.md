@@ -8,6 +8,7 @@
 ## 2. Extend the runtime and compositor
 
 - [ ] 2.1 Implement component lifecycle, queries, actions, reactive updates, timers and worker cancellation.
+  - [x] Request paint, layout and host recomposition explicitly or from watchers while retaining distinct actions. [Shared reactive refresh replay](../../../tests/fixtures/reactive-refresh.ndjson)
   - [x] Verify coalescing, phase-preserving skipping, and catch-up for overdue timers. [Shared missed-tick replay](../../../tests/fixtures/timer-missed-ticks.ndjson)
   - [x] Inspect named timers and optional tick details across pause, reset, skipped slots, completion, and unmount. [Shared timer diagnostic replay](../../../tests/fixtures/timer-diagnostics.ndjson)
   - [x] Verify pending, running and terminal worker states, deferred start and owner-scoped notifications. [Shared worker state replay](../../../tests/fixtures/worker-states.ndjson)
