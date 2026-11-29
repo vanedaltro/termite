@@ -114,3 +114,11 @@ Applications SHALL configure title and subtitle, start and stop a session, manag
 - THEN the next frame appends the record as text to the configured log and retains the surrounding interface
 - AND embedded terminal controls cannot change terminal modes or styles
 - AND unmounting disconnects the route and prevents queued records from reaching a reused key
+
+#### Scenario: Deliver a captured write to its stream subscribers
+
+- GIVEN two mounted components subscribe to stderr and only one subscribes to stdout
+- WHEN a scoped capture receives separate writes on both streams
+- THEN each matching subscriber SHALL receive one record per write with its stream tag in submission order
+- AND removing a subscriber SHALL stop its delivery while preserving delivery to the other mounted subscriber
+- AND exiting the host capture scope SHALL restore the previous host streams

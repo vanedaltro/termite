@@ -60,7 +60,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | --- | --- | --- |
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on accumulated rounding, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order for raised or constrained content. The [fractional extrema behavior contract](catalog-evidence.md#relative-sizing-and-cell-rounding) remains open. |
 | Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
-| Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels) | Agree on initial selection, dismissal and commit behavior, tab indicator geometry and reveal, scoped display metadata and availability, and inline label styling and action routing. |
+| Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, and capture lifetime and delivery. |
 | Tooltips, loading and header | [Hover tooltips](#proposed-automatic-hover-tooltips), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock) | Agree on pointer transparency, cover blocking for already focused descendants, and wall-time formatting and deterministic replay. |
 | Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
 
@@ -113,6 +113,38 @@ representation at the renderer and export boundary.
 The maintainer approved this compatibility design for implementation. The
 implementation will document the public Rust types, extended snapshot
 encoding and backend support table alongside the verified behavior.
+
+## Proposed application output subscriptions
+
+Keep the existing `route_output`, `write_output` and Rust sender
+contracts. The [pinned print probe](release-audit.md#captured-print-and-stream-routing)
+shows that Textual captures Python-level writes, preserves write
+boundaries, and delivers each write to every matching subscriber.
+
+- Add explicit stdout and stderr subscriptions owned by mounted
+  component generations. Each live subscription can request a typed
+  nonbubbling output event or append the record to a log. Registering
+  again for the same owner replaces that owner's filter. Cancelling or
+  unmounting one owner leaves other subscribers and existing direct
+  routes active.
+- Submit each UTF-8 write once to the bounded output queue. Retain its
+  stream and boundaries, and deliver in submission order to matching
+  subscribers in registration order. Phase delivery through the
+  owning session, reusing mounted-generation checks and existing
+  queue-full reporting. Event payloads carry source text as data.
+  Text written into a log uses the existing control-character handling.
+- Provide a scoped Python capture helper around the host streams,
+  with independent stdout and stderr options and a headless tee.
+  Closing a capture scope or an exceptional exit restores the
+  streams. A session close invalidates its capture writers. Rust,
+  C, C++, Go and Lua expose writer, callback or logging adapters
+  for their host interfaces. Source adapters feed the same document
+  stream operation. Direct descriptor writes stay with the host.
+- Verify fan-out, stream filtering, split writes, regular teardown,
+  generation replacement, bounded backpressure and live terminal
+  restoration. Run the shared checks across all six installed APIs
+  and verify scoped Python capture without touching terminal protocol
+  output.
 
 ## Proposed styled widget labels
 

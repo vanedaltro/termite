@@ -15,7 +15,7 @@ Termite needs a reviewable contract for the graphical and application features p
 
 ### New Capabilities
 
-- **application-model** Component lifecycle, messages, reactive state, timers and workers.
+- **application-model** Component lifecycle, messages, reactive state, timers, workers, and scoped application output subscriptions.
 - **layout-and-scrolling** Geometry, layout composition, docking, layers and scrolling.
 - **portability-contract** Feature coverage, installation and equivalence across APIs.
 

@@ -35,6 +35,8 @@
   - [x] Expose a shared session subtitle and update measured headers across screen changes. [Shared subtitle replay](../../../tests/fixtures/session-subtitle.ndjson)
   - [x] Suspend and resume live terminal modes with a retained view and verify transitions in a PTY. [Transport verification](../../../tests/verify_transport.py)
   - [x] Route captured stdout and stderr into mounted logs through the shared document API and thread-safe native senders. [Shared output replay](../../../tests/fixtures/application-output.ndjson)
+  - [x] Measure pinned Textual stream capture, write boundaries, subscriber fan-out, scope and stream restoration. [Capture probe](release-audit.md#captured-print-and-stream-routing)
+  - [ ] Review the [output subscription design](design.md#proposed-application-output-subscriptions), then implement and verify stream filters, host capture and generation-safe delivery.
   - [x] Expose initially paused timers, finite intervals, and pause, resume, and reset operations with generation-scoped cleanup. [Shared timer replay](../../../tests/fixtures/timer-control.ndjson)
   - [x] Manage nonexclusive and exclusive worker groups, list active tickets, and cancel workers by group or owner. [Shared worker replay](../../../tests/fixtures/worker-groups.ndjson)
   - [x] Report known and indeterminate worker progress from hosts and native threads and reject updates after completion or cancellation. [Shared progress replay](../../../tests/fixtures/worker-progress.ndjson)
