@@ -22,7 +22,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Input normalization | Rust capture/paste tests and staged workspace replay | The Milestone 6 branch adds ordered pointer boundaries with mount generation and capture suppression. Verify the extended poll against final release artifacts and declared profiles |
 | Key bindings and focus | Rust input priority test and staged workspace shortcuts | The Milestone 6 branch adds component and ancestor focus notifications. The shared replay verifies ordering and mount identities in all six staged APIs. Verify against final release artifacts |
 | Screens and overlays | Rust modal and focus-restoration tests, staged workspace navigation | The Milestone 6 branch adds independent modes. The shared replay verifies stack, focus, modal results and visible cells. Rust verifies cancellation of timers owned by a removed mode. Verify using final release artifacts |
-| Command discovery | Rust provider tests and staged workspace palette | The Milestone 6 branch adds reusable key and contextual help panels. The staged replay checks inherited Markdown, scoped shortcut refresh, and matching dispatch. Verify using final release artifacts |
+| Command discovery | Rust provider tests, [workspace palette replay](../../../tests/fixtures/workspace.ndjson), and [header action replay](../../../tests/fixtures/header-action.ndjson) | The live workspace example opens its searchable palette from the header and shares its action with the keyboard binding and footer. Verify hosted installs and audit the reusable palette presentation contract |
 | Styled text and wrapping | [Rust rich-text tests](../../../crates/termite/tests/rich_text.rs), staged gallery, and [stylesheet text flow replay](../../../tests/fixtures/stylesheet-text-flow.ndjson) | Static text has stylesheet-driven alignment, word wrapping and overflow with cell and target assertions. Verify installed release artifacts and audit widget-specific flow and editing behavior |
 | Markup links and Markdown | Rust content tests, staged gallery, and [Markdown viewport replay](../../../tests/fixtures/markdown-text-flow.ndjson) | The viewer applies stylesheet text flow to rendering, heading jumps, scroll limits, and link navigation. Verify final release installations and finish indexing action, TOC, and custom content cases |
 | Text fields and validation | [Editor tests](../../../crates/termite/tests/editor.rs), [catalog cases](catalog-evidence.md#widget-cases), and [host validators](../../../tests/fixtures/host-field-validation.ndjson) | Covers bounded rules, patterns, URLs, application-defined validation, diagnostics on edit, blur and submit, password display, and input templates. Audit remaining template interactions and verify hosted profiles |
@@ -32,7 +32,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Lists and trees | Rust tree tests and staged gallery replay | Index list, tree and directory cases, including retained selection |
 | Data tables | [Data table case index](catalog-evidence.md#widget-cases), [sort and width replay](../../../tests/fixtures/data-table-sort.ndjson), and [Rust table tests](../../../crates/termite/tests/table.rs) | Covers navigation, pinned bands, resize, labels, hidden cursor scrolling, styled cells, multiline rows, keyed header clicks, alternating row styles, stable sorting and measured widths. [Cursor navigation replay](../../../tests/fixtures/data-table-cursor-navigation.ndjson) verifies axis-specific keyboard behavior. [Cell geometry replay](../../../tests/fixtures/data-table-cell-geometry.ndjson) verifies configurable header height and cell padding. [Table hover](../../../tests/fixtures/data-table-hover.ndjson) verifies cell, row and column highlights and keyboard suppression. [Cursor styling](../../../tests/fixtures/data-table-cursor-style.ndjson) verifies custom color priorities. [Programmatic movement](../../../tests/fixtures/data-table-cursor-movement.ndjson) verifies keyed cursor changes, immediate reveal, and event rules. [Click activation](../../../tests/fixtures/data-table-click-activation.ndjson) checks supported cursor modes, pinned bands, hidden cursors and default behavior. [Animated reveal](../../../tests/fixtures/data-table-animated-reveal.ndjson) verifies sampled scroll offsets, resize, replacement, interruption, and reduced motion. Audit remaining custom rendering equivalents |
 | Tabs and content containers | Rust pane tests and staged gallery replay | Index tabs, tab panes, collapsible regions and content switching separately |
-| Labels and structural widgets | Rust chrome tests, staged gallery, [structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson), [structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson), [screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), [footer actions](../../../tests/fixtures/footer-actions.ndjson), [footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [footer animation](../../../tests/fixtures/footer-animation.ndjson), and [footer presentation](../../../tests/fixtures/footer-presentation.ndjson) | Verify hosted installs. Audit the pinned header clock and command icon, and footer groups for distinct actions and the command palette entry |
+| Labels and structural widgets | Rust chrome tests, staged gallery, [structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson), [structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson), [screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), [header actions](../../../tests/fixtures/header-action.ndjson), [footer actions](../../../tests/fixtures/footer-actions.ndjson), [footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [footer animation](../../../tests/fixtures/footer-animation.ndjson), and [footer presentation](../../../tests/fixtures/footer-presentation.ndjson) | Verify hosted installs. Audit the pinned header clock, distinct-action footer groups, and the dedicated footer command palette entry |
 | Progress and indicators | Rust visual tests, staged gallery replay and the [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) | The thin gauge reflows with viewport width and independently styles each segment. Audit Textual's loading cover lifecycle, input suppression and reduced-motion fallback |
 | Charts and sparklines | Rust visual tests, staged gallery replay, the [named axes and dataset replay](../../../tests/fixtures/chart-and-gauge.ndjson) and [sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson) | The replays cover chart labels, legends and clipping, plus styled, missing and directional sparkline data. Audit the remaining chart configuration options and verify release installs on the declared hosts |
 | Canvas and drawing primitives | Rust drawing tests, staged gallery and [marker replay](../../../tests/fixtures/drawing-markers.ndjson) | Dot and custom single-cell glyphs and explicit Braille dots have replay evidence. The proposed shared raster covers additional visual modes and overlapping subcell colors |
@@ -113,6 +113,12 @@ behavior, with a complete click toggling the current height. Termite
 keeps the one-row, passive header as its default. The shared replay
 checks drag cancellation and layout reflow. Chromium exercises both
 expansion and collapse.
+
+The pinned Textual header icon invokes the application command palette.
+Termite exposes a header action linked to the application's chosen
+action ID. The workspace example uses that action ID for its header
+icon, keyboard shortcut, and footer hint. Its live PTY check clicks the
+icon, opens the modal, filters results, and selects one. [Pinned Textual header icon](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_header.py)
 
 ## Local Chromium verification
 
@@ -197,6 +203,17 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
 ## Isolated consumer installation
+
+At `c4687b5`, six independently installed consumers each matched 4,342
+expected replies across 119 replays on macOS 26.7 arm64 with Rust 1.88.
+All 73 [header action checkpoints](../../../tests/fixtures/header-action.ndjson)
+passed. The live workspace opened its command palette by clicking the
+header and selected a filtered result. Five ABI 1.0 clients passed
+against ABI 1.69. Local Chromium, the browser host, optional terminal
+adapters, the embedded build, the all-features check, and all 11
+Ratatui-free dependency profiles passed.
+The locked workspace all-target suite passed 95 tests, and the
+installed suite separately passed both PTY probes.
 
 At `c75f8e3`, six independently installed consumers each matched 4,269
 expected replies across 118 replays on macOS 26.7 arm64 with Rust 1.88.
