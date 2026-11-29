@@ -61,7 +61,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
 | Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
-| Tooltips, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer transparency, cover blocking, wall-time formatting and replay, and the new rule and digit layout and selection behavior. |
+| Tooltips, notifications, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [timed notifications](#proposed-timed-notifications), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer routing, expiry and dismissal, cover blocking, wall-time replay, and rule and digit layout and selection. |
 | Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
 
 The proposed delivery order starts with layout and text geometry.
@@ -291,6 +291,44 @@ checks delay, ancestor fallback, live updates and edge placement.
   changing visible content, narrow and edge placement, pointer
   transparency and teardown through all six APIs. Include live terminal
   and Chromium checks for input and paint.
+
+## Proposed timed notifications
+
+Add a managed notification API alongside the existing explicit
+notification overlay. The [mounted toast probe](catalog-evidence.md#application-notification-lifecycle)
+verifies timeout, stack order, inline actions and screen transitions.
+
+- Accept a title, information, warning or error severity, and a
+  body supplied as plain text, attributed spans or explicit markup.
+  Return a session-local ID and expose dismissal by ID and clear-all.
+  Use an application-wide rack by default. If an explicit owner is
+  supplied, tie its lifetime to that mounted generation. Expose
+  the same operations to all six languages, with native workers
+  able to submit through a session queue for owner-thread delivery.
+- Schedule expiry using the session clock, with a five-second
+  default and an optional timeout per notification. Prune expired
+  records during polling and drawing. Use the normal live deadline
+  and browser refresh paths so notifications disappear without
+  input. Screen changes retain unexpired application notifications
+  and never extend their deadlines. Dismissal and teardown cancel
+  the corresponding records and pending pointer gestures.
+- Paint from the lower-right of the active viewport, with the
+  newest entry lowest. Measure and wrap the body through the
+  shared grapheme-aware text layout. Use the existing success,
+  warning and error theme colors for the severity accent and title.
+  Bound width and height to the viewport and prioritize the newest
+  entries in the visible stack. Recompute painted and hit regions
+  together on resize, expiry and dismissal.
+- Keep managed notifications outside focus traversal and route a
+  matched primary click to the visible toast. Dispatch any typed
+  inline action or link and dismiss that toast once. Consume the
+  gesture over the toast so content beneath it receives no click.
+  The existing explicit overlay keeps its input-transparent behavior.
+- Verify deadline boundaries and idle expiry, size constraints,
+  ordering, severity and styled spans, click and action delivery,
+  focus retention, clear-all, screen and owner lifecycle, and
+  compatibility with explicit overlays. Compare cells and outcomes
+  in installed replays and exercise live PTY and browser input.
 
 ## Proposed oriented rules and formatted digits
 
@@ -913,8 +951,8 @@ route input from the same clipped rectangle in the composed frame.
 Resolve ownership with the mounted component generation. Only the
 visible popup intercepts option input, and a click on a disabled row
 or on unoccupied padding cannot commit a value. Use the existing
-screen and modal ordering for transient surfaces. Keep public
-tooltips and notifications input-transparent.
+screen and modal ordering for transient surfaces. Keep explicit
+tooltip and notification overlays input-transparent.
 
 Keep keyboard focus on the logical Select while open. Arrow keys
 move and reveal the eligible cursor. Wheel scrolling stays within

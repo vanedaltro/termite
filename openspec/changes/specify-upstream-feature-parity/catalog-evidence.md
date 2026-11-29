@@ -32,6 +32,7 @@ equivalent, a narrower existing behavior, or a proposed capability.
 | Header and Footer | Gallery 72–84 checks the title and active footer hint. [Screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), and [header actions](../../../tests/fixtures/header-action.ndjson) check modes, gestures, reflow and a command palette action. [Footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [animation](../../../tests/fixtures/footer-animation.ndjson), [presentation](../../../tests/fixtures/footer-presentation.ndjson), and [groups](../../../tests/fixtures/footer-groups.ndjson) cover wheel routing, resize, reduced motion, compact density, aliases, group labels and individual action targets. [Pinned palette](../../../tests/fixtures/footer-palette.ndjson) covers hidden bindings, scope changes, alias handling, narrow widths and stable click targets while ordinary hints scroll | The [mounted header clock probe](#header-clock) identified live time, formatting, and slot geometry to cover. |
 | HelpPanel and KeyPanel | [Help panels](../../../tests/fixtures/help-panels.ndjson) verify active scoped bindings and ancestor Markdown as focus changes, including modal suspension. [Intrinsic chrome](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) verifies the width of the help content. | The [mounted KeyPanel probe](#key-panel-binding-tables) confirms namespace headings, grouped aliases, styled inline descriptions, and scrolling gaps. Review the [binding table design](design.md#proposed-key-and-help-binding-tables). |
 | Tooltip | [Workspace overlay cases](../../../tests/fixtures/workspace.ndjson#L38) verify explicit tooltip paint and screen-stack retention. The [tooltip hover probe](#tooltip-hover-behavior) covers the automatic lifecycle. | Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips). |
+| Toast and application notifications | The [workspace overlay replay](../../../tests/fixtures/workspace.ndjson#L40) verifies an explicit rectangular notification overlay. | The [mounted toast probe](#application-notification-lifecycle) confirms timed expiry, click dismissal, application-level retention and stacked severity styling. Review the [notification design](design.md#proposed-timed-notifications). |
 | Placeholder, Rule, Digits and Welcome | [Gallery steps 192–193](../../../tests/fixtures/gallery-content.ndjson#L192) check muted placeholder, separator width, large digits and a title/subtitle pair. | The [structural widget probe](#rules-and-formatted-digits) found gaps in rule orientation and strokes, and in formatted and selectable digits. Review the [structural widget design](design.md#proposed-oriented-rules-and-formatted-digits). |
 | ProgressBar, LoadingIndicator, Gauge and LineGauge | Gallery 66–69 and 174–175 checks determinate, phased, gauge and busy output. The [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) checks an adaptive track, formatted labels, segment symbols and styles, clamping and narrow widths | Review [automatic loading and cover behavior](#loading-indicator-and-component-cover) and verify hosted installs |
 | BarChart, Bar, BarGroup, Sparkline, Chart, Axis and Dataset | Gallery 66–71 and 176–177 checks samples, clipped line plotting, axes, grouped bars and series colors. The [chart replay](../../../tests/fixtures/chart-and-gauge.ndjson) checks named axes, colored dataset legend entries, clipped series and label suppression after resize. The [sparkline replay](../../../tests/fixtures/sparkline-presentation.ndjson) checks direction, absent samples, styles, custom symbols and two-dimensional resize | The [Ratatui chart probe](#chart-axes-legends-and-datasets) confirms gaps in tick labels, legends, fractional points and area series. Review the [chart presentation design](design.md#proposed-chart-axes-legends-and-datasets) and verify the release installs. |
@@ -202,6 +203,30 @@ binding tooltip metadata and clips at the allotted height.
 [Active binding resolution](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L458) ·
 [Termite panel renderer](../../../crates/termite/src/chrome.rs) ·
 [Native replay](../../../tests/fixtures/help-panels.ndjson)
+
+### Application notification lifecycle
+
+Textual 8.2.8 mounted two titled notifications of different severities.
+In a 64 × 18 terminal both occupied 31 columns near the lower-right
+edge, with the newer notification five rows below the first. Both
+remained available after opening and closing a modal. Clicking a
+marked action in the newer notification dispatched that action and
+dismissed its toast, without activating the button behind it or
+moving keyboard focus.
+
+A notification with a 200 ms timeout disappeared while the earlier
+four-second notification remained. Clearing notifications removed the
+remaining toast. After resizing to a 30 × 9 viewport and adding six
+titled notifications, the composed frame displayed the newest titles,
+`N4` and `N5`. The default timeout is five seconds.
+
+Termite's explicit notification overlay remained present after
+25 seconds of virtual time. A click in its rectangle activated
+the underlying button. The [timed notification design](design.md#proposed-timed-notifications)
+adds a separate managed presentation for the pinned lifecycle.
+[Pinned app notification API](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L4621) ·
+[Pinned toast behavior](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_toast.py) ·
+[Termite overlay contract](../../../crates/termite/src/overlay.rs)
 
 ### Loading indicator and component cover
 

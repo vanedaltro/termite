@@ -56,6 +56,21 @@ Termite SHALL support named screens, suspend and resume events, modal dialogs wi
 - AND changing visible tooltip content updates its next frame
 - AND hover departure, capture, blur or owner teardown removes the visible tooltip and cancels a pending one
 
+#### Scenario: Stack and expire application notifications
+
+- GIVEN a session shows multiple titled notifications with different severities and deadlines
+- WHEN the viewport resizes, a modal is opened, and one notification reaches its deadline
+- THEN the visible stack SHALL keep the newest entries nearest the lower-right corner
+- AND unexpired application notifications SHALL survive screen changes while expired ones disappear
+- AND dismissing an entry or clearing the stack SHALL remove its painted and hit regions
+
+#### Scenario: Dismiss a notification by clicking its visible content
+
+- GIVEN a managed notification overlaps an active control and contains an explicit inline action
+- WHEN the user completes a primary click on that visible action
+- THEN the session SHALL dispatch the inline action and dismiss the notification once
+- AND the underlying control SHALL keep focus and receive no click
+
 ### Requirement: Command discovery and invocation
 
 Termite SHALL expose searchable command providers with labels, descriptions, availability, cancellation, and semantic invocation. The workspace SHALL expose a command palette, help, and active key hints. Applications SHALL be able to show reusable help and key panels populated from the active bindings.
