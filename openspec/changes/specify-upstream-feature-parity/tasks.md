@@ -52,6 +52,7 @@
   - [x] Carry text modifiers through shared rendering, the stylesheet cascade, and the capability-gated snapshot. Verify the snapshot through six installed APIs and rebuild the legacy clients. [Shared replay](../../../tests/fixtures/stylesheet-text-attributes.ndjson)
   - [x] Complete typed rich-text and markup spans and verify live terminal attribute transitions. [Inline attributes replay](../../../tests/fixtures/inline-text-attributes.ndjson) · [PTY verifier](../../../tests/verify_transport.py)
   - [x] Distinguish Markdown emphasis, strong emphasis and strikethrough in content and help, and inherit widget text flags through stylesheet ancestry. [Markdown attributes](../../../tests/fixtures/markdown-attributes.ndjson) · [Stylesheet inheritance](../../../tests/fixtures/stylesheet-text-inheritance.ndjson)
+  - [x] Preserve RichLog inline attributes and targets through highlighting, wrapping, deferred writes, retained history, and rendered frames. [Log attributes](../../../tests/fixtures/log-attributes.ndjson)
   - [ ] Verify attributed Chromium rendering on the hosted profile and audit remaining widget-specific inline styles.
   - [x] Add selectable light, dark and custom palettes, appearance selectors and theme state serialization. [Shared theme palette replay](../../../tests/fixtures/theme-palettes.ndjson)
   - [x] Resolve opaque CSS, ANSI and indexed color forms and automatic foreground contrast. [Shared stylesheet color replay](../../../tests/fixtures/stylesheet-colors.ndjson)
