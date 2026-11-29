@@ -68,7 +68,7 @@
   - [x] Compare fixed caps, deliberate overflow, equal fractions, mixed sizing and margins on both stylesheet flow axes. [Rounding cases](catalog-evidence.md#stylesheet-flow-rounding-cases)
   - [ ] Review the [cumulative cell-edge design](design.md#proposed-cumulative-rounding-for-stylesheet-flow) and implement and verify it across all six installed APIs.
   - [x] Measure fractional and automatic extrema on both axes with fixed and flexible children. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
-  - [ ] Review fractional extrema independently of cell-edge rounding, including overflow and the zero cap.
+  - [ ] Review the [fractional bounds design](design.md#proposed-fractional-size-bounds), then verify shared units, explicit overflow, zero caps and hit geometry across all six APIs.
   - [x] Measure multi-track children with fixed contributions, gutters, automatic tracks and intrinsic fractional sizing. [Shared span-sizing replay](../../../tests/fixtures/grid-span-sizing.ndjson)
   - [x] Size automatic grid tracks from definite child boxes and fit styled children within explicit track and dock reservations. [Shared slot-sizing replay](../../../tests/fixtures/grid-slot-sizing.ndjson)
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)

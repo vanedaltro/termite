@@ -58,7 +58,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 
 | Group | Designs | Decisions to review |
 | --- | --- | --- |
-| Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on accumulated rounding, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order for raised or constrained content. The [fractional extrema behavior contract](catalog-evidence.md#relative-sizing-and-cell-rounding) remains open. |
+| Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
 | Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
 | Tooltips, loading and header | [Hover tooltips](#proposed-automatic-hover-tooltips), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock) | Agree on pointer transparency, cover blocking for already focused descendants, and wall-time formatting and deterministic replay. |
@@ -772,6 +772,43 @@ mixed relative and flexible sizes, fixed bounds, collapsed margins,
 deliberate overflow, resize, clipping and hit order across all six
 installed APIs. Compare changes to existing fixture geometry against
 the pinned implementation before updating expected values.
+
+## Proposed fractional size bounds
+
+Accept a finite nonnegative fractional value for stylesheet
+`min-width`, `max-width`, `min-height` and `max-height`.
+Use the existing cascade, reset rules and box sizing. The
+[mounted probes](catalog-evidence.md#relative-sizing-and-cell-rounding)
+measure fixed, flexible and cross-axis bounds, margins and grid slots.
+
+- For a child whose preferred size participates in ordinary flex flow,
+  use the same fractional unit for its preferred size and fractional
+  bounds on that axis. Resolve the unit against the remaining room
+  after margins and fixed allocations. Evaluate lower bounds before
+  upper bounds, retaining the current maximum-wins rule for conflicts.
+  Leave surplus space free when finite caps leave no child that can
+  grow. Preserve overflow required by fixed allocations or hard cell
+  minimums.
+- For a fixed or intrinsic preferred size, an independent cross axis,
+  or a child fitted in an already allocated grid or dock slot, use
+  the available extent after that child's margins as the fractional
+  basis. Apply content-box or border-box insets once. Unresolved
+  fractional limits in intrinsic measurement resolve against the
+  available finite extent once the box is fitted. Placement and hit
+  geometry share the resolved sizes. The stream layout keeps its
+  separately specified treatment of child size declarations.
+- Resolve and clamp exact sizes before converting to cells. In a
+  24-cell row with children of `3fr` and `1fr`, a `1fr` maximum
+  on the first child yields 12 and 12. A `0fr` maximum yields
+  zero and 24 on undecorated boxes. The 12/12 allocation is an
+  explicit Termite decision. Pinned Textual measured 23/23 by
+  evaluating the caps against different units in its two passes.
+  Keep the existing rejection of `auto` extrema.
+- Verify both flow axes, cross-axis and fixed slots, box sizing,
+  contradictory limits, zero room, hard-minimum overflow,
+  key-preserving resize, reset and pointer hits across all six
+  installed consumers. Keep the existing cell-valued and percentage
+  extrema replays as compatibility checks.
 
 ## Proposed screen overlays and placement constraints
 

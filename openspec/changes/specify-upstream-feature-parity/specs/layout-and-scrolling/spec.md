@@ -22,6 +22,15 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - THEN the size limits apply to the declared box and the widget paints within the resulting content area
 - AND inline action targets follow their rendered cells when alignment changes
 
+#### Scenario: Fractional bounds use the flow unit before cell rounding
+
+- GIVEN a 24-cell row contains children sized 3fr and 1fr
+- WHEN the first child has a maximum of 1fr
+- THEN both children SHALL occupy 12 cells before margins and decoration
+- AND changing the first child's maximum to 0fr SHALL allocate all available cells to the second undecorated child
+- AND hard cell minimums remain eligible to overflow an exhausted flow
+- AND an invalid automatic minimum or maximum SHALL preserve the previous stylesheet
+
 #### Scenario: Measure automatic grid tracks and fit explicitly allocated slots
 - GIVEN stylesheet grid children supply definite dimensions and an explicit grid or dock allocates fixed slots
 - WHEN the view is arranged or resized

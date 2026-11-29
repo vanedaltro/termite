@@ -16,7 +16,7 @@ Termite needs a reviewable contract for the graphical and application features p
 ### New Capabilities
 
 - **application-model** Component lifecycle, messages, reactive state, timers, workers, scoped application output subscriptions, clipboard export, and terminal bell.
-- **layout-and-scrolling** Geometry, layout composition, docking, layers and scrolling.
+- **layout-and-scrolling** Geometry, layout composition, fractional size bounds, docking, layers and scrolling.
 - **portability-contract** Feature coverage, installation and equivalence across APIs.
 
 ### Modified Capabilities

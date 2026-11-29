@@ -371,12 +371,24 @@ the same position and extent pairs in a row and a column.
 | 3fr and 1fr | Minimum 4fr | `(0, 24)`, `(24, 6)` |
 | 3fr and 1fr | Maximum 0fr | `(0, 0)`, `(0, 24)` |
 
+The cross-axis maximum of `0.5fr` limited a row child to 6 of 12
+rows and a column child to 12 of 24 columns. In a 24-column row,
+a fixed-width child with two cells of margin on each side used
+10 cells under `max-width: 0.5fr`. A child in an 8-column grid
+track used four under the same limit. A flexible child with
+`min-width: 1fr` and `max-width: 0.5fr` used 11 columns and
+its `1fr` sibling used 24 in a 24-column flow.
+
 Textual parses both fractional and `auto` extrema. Its mounted
 runtime rejects `auto` for all four min and max properties with
 `StyleValueError`. Termite rejects `auto` at stylesheet validation.
 The fractional forms are a separate behavior gap. Termite rejects
 them, and the pinned 1fr maximum can make both children overflow a
-24-cell parent. The fractional behavior contract remains open.
+24-cell parent. Textual evaluates the fractional limits at unit
+one when it calculates the remaining flexible space, then
+applies those limits at the newly calculated unit in each box.
+The [fractional bounds design](design.md#proposed-fractional-size-bounds)
+proposes one unit throughout a flexible flow.
 [Pinned box resolution](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_resolve.py) · [Termite declaration parser](../../../crates/termite/src/stylesheet.rs)
 
 ### Stylesheet flow rounding cases
