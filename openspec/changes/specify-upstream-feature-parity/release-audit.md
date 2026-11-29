@@ -26,7 +26,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Styled text and wrapping | [Rust rich-text tests](../../../crates/termite/tests/rich_text.rs), staged gallery, and [stylesheet text flow replay](../../../tests/fixtures/stylesheet-text-flow.ndjson) | Static text has stylesheet-driven alignment, word wrapping and overflow with cell and target assertions. Verify installed release artifacts and audit widget-specific flow and editing behavior |
 | Markup links and Markdown | Rust content tests, staged gallery, and [Markdown viewport replay](../../../tests/fixtures/markdown-text-flow.ndjson) | The viewer applies stylesheet text flow to rendering, heading jumps, scroll limits, and link navigation. Verify final release installations and finish indexing action, TOC, and custom content cases |
 | Text fields and validation | [Editor tests](../../../crates/termite/tests/editor.rs), [catalog cases](catalog-evidence.md#widget-cases), and [host validators](../../../tests/fixtures/host-field-validation.ndjson) | Covers bounded rules, patterns, URLs, application-defined validation, diagnostics on edit, blur and submit, password display, and input templates. Audit remaining template interactions and verify hosted profiles |
-| Multiline editor | Rust editor tests, staged gallery, and [soft-wrap replay](../../../tests/fixtures/editor-soft-wrap.ndjson) | Verify final release artifacts. Audit selection, history, syntax ranges and grammar integration cases including remaining TextArea options |
+| Multiline editor | Rust editor tests, staged gallery, and [soft-wrap replay](../../../tests/fixtures/editor-soft-wrap.ndjson) cover navigation, selection, undo, JSON colors and narrow gutter resize | Verify hosted installs. The [pinned Textual TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1082) supports per-widget Tree-sitter language registration and live highlight-query replacement. Termite currently exposes built-in Rust and JSON lexical profiles. Audit syntax ranges, grammar integration and remaining TextArea options |
 | Logs and structured values | [Log operations](../../../tests/fixtures/log-operations.ndjson), [wrapped entries](../../../tests/fixtures/log-wrap.ndjson), [line limits](../../../tests/fixtures/log-line-limit.ndjson), [formatted writes](../../../tests/fixtures/log-text-format.ndjson), [representation highlighting](../../../tests/fixtures/log-repr-highlight.ndjson), [custom highlighting](../../../tests/fixtures/log-highlight-rules.ndjson), [renderable writes](../../../tests/fixtures/log-renderable.ndjson), [per-write scrolling](../../../tests/fixtures/log-write-scroll.ndjson), [width controls](../../../tests/fixtures/log-width-options.ndjson), [deferred writes](../../../tests/fixtures/log-deferred-writes.ndjson), [animated scrolling](../../../tests/fixtures/log-animated-scroll.ndjson), and [native log tests](../../../crates/termite/tests/log_view.rs) | Covers styled entries, JSON formatting, batched appends, clear, rendered-line retention, large scroll offsets, word wrapping, trusted markup, built-in or application-defined highlighting, and styled snapshots of declared nodes. Rich integration is tracked in [portability](specs/portability-contract/spec.md) |
 | Toggle and choice controls | Rust mounted-widget tests and staged gallery replay | Index each named control and its action or selection behavior |
 | Lists and trees | Rust tree tests and staged gallery replay | Index list, tree and directory cases, including retained selection |
@@ -210,6 +210,14 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
 ## Isolated consumer installation
+
+At `ba6fc02`, six installed consumers each matched 4,489 replies across
+121 shared replays. All 81 [soft-wrap and JSON editing checkpoints](../../../tests/fixtures/editor-soft-wrap.ndjson)
+passed. They cover a gutter hidden at five columns, restoration of the
+complete number 10 on resize, selection at both widths, and JSON colors
+through editing and undo. Five ABI 1.0 clients passed against ABI 1.71.
+Terminal PTYs, Chromium, the browser host, the embedded build, all
+features, and the 11 Ratatui-free dependency profiles passed.
 
 At `48040cf`, six installed consumers each matched 4,451 replies across
 121 shared replays and passed fullscreen text-effect PTYs. The native
