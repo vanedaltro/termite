@@ -10,12 +10,13 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The runtime at `a249923` passed the [source-archive suite](../tests/verify-consumers.sh)
+The runtime at `c678c64` passed the [source-archive suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 2,966 expected replies across 81
+C++, Python, Go, and Lua each matched 2,991 expected replies across 82
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
-sources and passed against the candidate's ABI 1.47 library.
+sources and passed against the candidate's ABI 1.48 library. The first run stopped during the legacy Go PTY check.
+A fresh isolated run of the same archive passed all checks.
 
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
@@ -52,7 +53,7 @@ so every requirement has an entry.
 | Component lifecycle and queries | Keyed mounts, scoped selector lists, breadth-first lookup, removal and remount generations | Six APIs in [component queries](../tests/fixtures/component-queries.ndjson). Native [lifecycle and query errors](../crates/termite/tests/components.rs) |
 | Message routing and actions | Scoped handlers, bubbling, stopping propagation and suppressing defaults | Six APIs in [message replay](../tests/fixtures/messages.ndjson). Native [stale acknowledgement check](../crates/termite/tests/messages.rs) |
 | Reactive updates | Atomic validation, derived state, watchers and painted results | Six APIs in [reactive replay](../tests/fixtures/reactive-state.ndjson) |
-| Workers and timers | Exclusive groups, scoped cancellation, progress, finite intervals, timer controls and missed-tick policies | Six APIs in [groups](../tests/fixtures/worker-groups.ndjson), [progress](../tests/fixtures/worker-progress.ndjson), [timer controls](../tests/fixtures/timer-control.ndjson), and [missed ticks](../tests/fixtures/timer-missed-ticks.ndjson). Native [thread and scheduler cases](../crates/termite/src/scheduler.rs) |
+| Workers and timers | Exclusive groups, scoped cancellation, progress, finite intervals, timer controls, missed-tick policies and timer diagnostics | Six APIs in [groups](../tests/fixtures/worker-groups.ndjson), [progress](../tests/fixtures/worker-progress.ndjson), [timer controls](../tests/fixtures/timer-control.ndjson), [missed ticks](../tests/fixtures/timer-missed-ticks.ndjson), and [timer diagnostics](../tests/fixtures/timer-diagnostics.ndjson). Native [thread and scheduler cases](../crates/termite/src/scheduler.rs) |
 | Application helpers | Shared subtitle, host-forwarded log output and suspend/resume | Six APIs in [subtitle replay](../tests/fixtures/session-subtitle.ndjson), [output replay](../tests/fixtures/application-output.ndjson), and [fullscreen PTYs](../tests/verify_transport.py) |
 | Cell geometry and nested layouts | Margins, padding, sizing, alignment and runtime layout changes | Six APIs in [spacing](../tests/fixtures/stylesheet-spacing.ndjson), [flow sizing](../tests/fixtures/stylesheet-flow-sizing.ndjson), and [layout switching](../tests/fixtures/stylesheet-layout-switch.ndjson) |
 | Grid and docking | Track spans, gaps, weighted sizing, docks and layers | Six APIs in [typed grid](../tests/fixtures/grid-and-docking.ndjson), [stylesheet grid](../tests/fixtures/stylesheet-grid.ndjson), and [layer layout](../tests/fixtures/stylesheet-layer-layout.ndjson) |
