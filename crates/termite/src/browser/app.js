@@ -77,6 +77,8 @@ function render(frame) {
         position(caret, frame.cursor.column, frame.cursor.row, 1);
         result.append(caret);
     }
+    // Replacement glyphs resume the document's blink phase.
+    screen.style.setProperty("--blink-delay", `${-(document.timeline.currentTime ?? 0)}ms`);
     screen.replaceChildren(result);
     screen.dataset.columns = frame.columns;
     screen.dataset.rows = frame.rows;

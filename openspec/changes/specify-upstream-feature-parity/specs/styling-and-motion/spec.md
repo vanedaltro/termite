@@ -129,6 +129,12 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - AND extended inspection exposes the change while the ABI 1 snapshot retains its original encoding
 - AND each output profile applies its documented attribute support and fallbacks
 
+#### Scenario: Continue browser text blinking across frame updates
+- GIVEN a browser displays slow and rapid blinking text alongside changing content
+- WHEN successive frames replace the displayed cells
+- THEN both blink speeds SHALL retain their phase across the updates
+- AND reduced-motion mode SHALL display both glyphs steadily
+
 #### Scenario: Inline overrides follow grapheme boundaries
 - GIVEN a rich-text or markup run overrides an inherited attribute and a grapheme crosses a span boundary
 - WHEN the app wraps, clips or scrolls the run

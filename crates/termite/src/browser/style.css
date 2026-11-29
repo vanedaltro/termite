@@ -6,7 +6,7 @@ body { margin: 0; background: #000; color: #fff; font: 14px monospace; }
 .cursor { border-bottom: 1px solid #fff; pointer-events: none; }
 .cell-glyph { display: inline-block; width: 100%; height: 16px; box-sizing: border-box; vertical-align: top; }
 @media (prefers-reduced-motion: no-preference) {
-    .blink-slow { animation: text-blink 1s step-end infinite; }
-    .blink-rapid { animation: text-blink 0.4s step-end infinite; }
+    .blink-slow { animation: text-blink 1s step-end var(--blink-delay, 0ms) infinite; }
+    .blink-rapid { animation: text-blink 0.4s step-end var(--blink-delay, 0ms) infinite; }
 }
 @keyframes text-blink { 50% { opacity: 0; } }

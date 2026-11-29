@@ -202,6 +202,40 @@ async function verify() {
         const rendered = await page.evaluate(() => window.lastTermiteFrame);
         assert.deepEqual(rendered, headlessFrame(path.resolve(process.argv[3])));
 
+        await page.mouse.click(4, 19);
+        const blinkSamples = await page.locator("#screen").evaluate(async (screen) => {
+            const samples = {slow: [], rapid: []};
+            for (let index = 0; index < 18; index++) {
+                const repaint = new Promise((resolve, reject) => {
+                    const timeout = setTimeout(() => {
+                        screen.removeEventListener("termite:frame", onFrame);
+                        reject(new Error("Timed out waiting for a browser repaint"));
+                    }, 2000);
+                    function onFrame(event) {
+                        if (!event.detail.frame) return;
+                        clearTimeout(timeout);
+                        screen.removeEventListener("termite:frame", onFrame);
+                        requestAnimationFrame(resolve);
+                    }
+                    screen.addEventListener("termite:frame", onFrame);
+                });
+                screen.dispatchEvent(new KeyboardEvent("keydown", {
+                    key: index % 2 ? "Backspace" : "z",
+                    bubbles: true,
+                }));
+                await repaint;
+                for (const mode of ["slow", "rapid"]) {
+                    const glyph = screen.querySelector(`.blink-${mode}`);
+                    samples[mode].push(getComputedStyle(glyph).opacity);
+                }
+                await new Promise((resolve) => setTimeout(resolve, 70));
+            }
+            return samples;
+        });
+        for (const mode of ["slow", "rapid"]) {
+            assert.deepEqual(new Set(blinkSamples[mode]), new Set(["0", "1"]), mode);
+        }
+
         await page.setViewportSize({width: 32, height: 80});
         await page.waitForFunction(() =>
             window.lastTermiteFrame?.columns === 4 && window.lastTermiteFrame.cells[12].symbol === "k");
@@ -227,7 +261,7 @@ async function verify() {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium input, button activation, header expansion, footer scrolling, attributed frames, conceal, blink, reduced motion, and disconnect verified");
+        console.log("Chromium input, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();
