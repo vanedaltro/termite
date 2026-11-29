@@ -128,6 +128,12 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `2a5e366`, six independently installed consumers each matched 3,560
+expected replies across 97 replays on macOS 26.7 arm64 with Rust 1.88.
+All 27 theme derivative checkpoints passed. Live Crossterm and five
+ABI 1.0 client checks passed against ABI 1.55. Locked workspace tests
+and the Rust 1.88 all-features check passed.
+
 At `5324f0b`, six independently installed consumers each matched 3,533
 expected replies across 96 replays on macOS 26.7 arm64 with Rust 1.88.
 All 34 collapsed border checkpoints passed. Live Crossterm and five
