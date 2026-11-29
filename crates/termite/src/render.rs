@@ -845,6 +845,7 @@ pub(crate) struct Details<'a> {
     pub contextual_help: Option<&'a str>,
     pub selectors: SelectorContext<'a>,
     pub hover_cell: Option<(u16, u16)>,
+    pub table_hover: bool,
     pub scroll_pointer: crate::scroll::ScrollPointer,
     pub timeline: &'a Timeline,
     pub now: Duration,
@@ -2972,6 +2973,33 @@ impl<'view> Painter<'_, 'view> {
         self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
     }
 
+    fn paint_table(&mut self, key: Key, bounds: Rect, clip: Rect, table: &crate::Table) {
+        let focused = self.details.selectors.focus == Some(key);
+        let pointer = self.details.hover_cell.filter(|&(x, y)| {
+            self.details.table_hover
+                && self.details.selectors.hovered == Some(key)
+                && clip.contains(i32::from(x), i32::from(y))
+                && bounds.contains(i32::from(x), i32::from(y))
+        });
+        let local_pointer = pointer.and_then(|(x, y)| {
+            let (dx, dy) = if self.content_alignment() == [AxisAlignment::Start; 2] {
+                (0, 0)
+            } else {
+                let text = table.display(focused, bounds, None);
+                self.aligned_glyphs(&text, bounds, None, bounds.height, 0).1
+            };
+            let x = u16::try_from(i32::from(x) - bounds.x)
+                .ok()?
+                .checked_sub(dx)?;
+            let y = u16::try_from(i32::from(y) - bounds.y)
+                .ok()?
+                .checked_sub(dy)?;
+            Some((x, y))
+        });
+        let text = table.display(focused, bounds, local_pointer);
+        self.paint_widget_text(key, bounds, clip, &text, (bounds.height, 0));
+    }
+
     fn paint_glyphs(
         &mut self,
         key: Key,
@@ -3177,6 +3205,9 @@ impl<'view> Painter<'_, 'view> {
                     0
                 };
                 self.paint_widget_text(node.key, bounds, clip, &text, (rows, columns));
+            }
+            Kind::Widget(crate::Widget::Table(table)) => {
+                self.paint_table(node.key, bounds, clip, table);
             }
             Kind::Widget(widget) => {
                 let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);

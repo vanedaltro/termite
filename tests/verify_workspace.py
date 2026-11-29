@@ -310,6 +310,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "data-table")
     verify_replay(stage, sys.argv[2], "data-table-cursor-navigation")
     verify_replay(stage, sys.argv[2], "data-table-cell-geometry")
+    verify_replay(stage, sys.argv[2], "data-table-hover")
     verify_replay(stage, sys.argv[2], "data-table-labels")
     verify_replay(stage, sys.argv[2], "data-table-styles")
     verify_replay(stage, sys.argv[2], "data-table-heights")

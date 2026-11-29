@@ -23,6 +23,14 @@ applications to hide the selection cursor without disabling scrolling.
 - AND keys on the other axis scroll without changing the selected key
 - AND Enter activates the selected row or column
 
+#### Scenario: Pointer hover follows the displayed table
+- GIVEN a table has a visible cursor, pinned bands, and cells styled by the application
+- WHEN the pointer moves over table content and the user scrolls
+- THEN the hovered cell, row, or column is highlighted using the current layout
+- AND the highlight preserves explicit span backgrounds and the selected keys
+- AND keyboard navigation or leaving the table clears the pointer highlight
+- AND hiding the selection cursor suppresses the pointer highlight
+
 ### Requirement: Styled table cells
 Tables SHALL support explicit text spans keyed by row and column and
 render their styles within the measured column.

@@ -126,6 +126,7 @@ impl SortValue<'_> {
 struct CellStyle {
     row: TextStyle,
     selected: bool,
+    hover_background: Option<Color>,
     padding: [u16; 2],
 }
 
@@ -137,12 +138,31 @@ impl CellStyle {
                 .then_some(Color::Cyan)
                 .or(span.foreground)
                 .or(self.row.foreground),
-            background: span.background.or(self.row.background),
+            background: span
+                .background
+                .or(self.hover_background)
+                .or(self.row.background),
             bold: self
                 .selected
                 .then_some(true)
                 .or(span.bold)
                 .or(self.row.bold),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct TableHit {
+    row: Option<usize>,
+    column: Option<usize>,
+}
+
+impl TableHit {
+    fn contains(self, row: Option<usize>, column: Option<usize>, mode: TableSelection) -> bool {
+        match mode {
+            TableSelection::Cell => self.row == row && self.column == column,
+            TableSelection::Row => self.row == row,
+            TableSelection::Column => self.column == column,
         }
     }
 }
@@ -750,47 +770,67 @@ impl Table {
         Some(self.outcome(false))
     }
 
-    pub(crate) fn click(&mut self, x: u16, y: u16, bounds: Rect) -> Option<WidgetOutcome> {
-        let (left, top) = self.offsets_in(bounds);
-        let header_rows = self.header_lines();
-        let row = y
-            .checked_sub(header_rows)
-            .map(usize::from)
-            .filter(|&line| line < self.body_lines(bounds.height))
-            .and_then(|line| {
-                self.row_at_line(if line < self.pinned_lines() {
-                    line
-                } else {
-                    line + top
-                })
-            });
-        let Some(x) = usize::from(x).checked_sub(self.label_band()) else {
-            let row = self.rows[row?].key;
-            return self
-                .row_labels
-                .labels
-                .contains_key(&row)
-                .then_some(WidgetOutcome::TableRowLabelSelected { row });
-        };
-        let mut offset = 0usize;
-        let column = self.column_indices(left).find(|&column| {
-            offset += self.cell_width(self.columns[column].width);
-            x < offset
-        })?;
-        if y < header_rows {
-            let header = &self.columns[column];
-            return Some(WidgetOutcome::TableHeaderSelected {
-                column: header.key,
-                index: column,
-                label: header.header.clone(),
-            });
-        }
-        if !self.show_cursor {
+    fn hit(&self, x: u16, y: u16, bounds: Rect, (left, top): (usize, usize)) -> Option<TableHit> {
+        if x >= bounds.width || y >= bounds.height {
             return None;
         }
-        self.select(Some(row?), Some(column), bounds);
-        self.top = top;
-        Some(self.outcome(false))
+        let header = y < self.header_lines();
+        let row = if header {
+            None
+        } else {
+            let line = usize::from(y - self.header_lines());
+            if line >= self.body_lines(bounds.height) {
+                return None;
+            }
+            Some(self.row_at_line(if line < self.pinned_lines() {
+                line
+            } else {
+                line + top
+            })?)
+        };
+        let column = if let Some(x) = usize::from(x).checked_sub(self.label_band()) {
+            let mut offset = 0;
+            Some(self.column_indices(left).find(|&column| {
+                offset += self.cell_width(self.columns[column].width);
+                x < offset
+            })?)
+        } else {
+            let row = self.rows[row?].key;
+            if !self.row_labels.labels.contains_key(&row) {
+                return None;
+            }
+            None
+        };
+        Some(TableHit { row, column })
+    }
+
+    pub(crate) fn click(&mut self, x: u16, y: u16, bounds: Rect) -> Option<WidgetOutcome> {
+        let offsets = self.offsets_in(bounds);
+        match self.hit(x, y, bounds, offsets)? {
+            TableHit {
+                row: None,
+                column: Some(column),
+            } => {
+                let header = &self.columns[column];
+                Some(WidgetOutcome::TableHeaderSelected {
+                    column: header.key,
+                    index: column,
+                    label: header.header.clone(),
+                })
+            }
+            TableHit {
+                row: Some(row),
+                column: None,
+            } => Some(WidgetOutcome::TableRowLabelSelected {
+                row: self.rows[row].key,
+            }),
+            TableHit { row, column } if self.show_cursor => {
+                self.select(row, column, bounds);
+                self.top = offsets.1;
+                Some(self.outcome(false))
+            }
+            _ => None,
+        }
     }
 
     pub(crate) fn wheel(&mut self, x: i8, y: i8, bounds: Rect) -> WidgetOutcome {
@@ -862,11 +902,28 @@ impl Table {
         }
     }
 
-    pub(crate) fn display(&self, focused: bool, bounds: Rect) -> RichText {
+    pub(crate) fn display(
+        &self,
+        focused: bool,
+        bounds: Rect,
+        pointer: Option<(u16, u16)>,
+    ) -> RichText {
         let (left, top) = self.offsets_in(bounds);
+        let hover = pointer
+            .filter(|_| self.show_cursor)
+            .and_then(|(x, y)| self.hit(x, y, bounds, (left, top)));
         let mut spans = Vec::new();
         let mut paint = |index: Option<usize>, footer: bool, window: Range<usize>| {
             let row = index.map(|index| &self.rows[index]);
+            let hover_background = |column| {
+                (!footer
+                    && hover.is_some_and(|hit| hit.contains(index, column, self.options.selection)))
+                .then_some(if index.is_none() || column.is_none() {
+                    Color::Indexed(24)
+                } else {
+                    Color::Indexed(236)
+                })
+            };
             let row_style = match index {
                 None => TextStyle {
                     bold: Some(true),
@@ -905,6 +962,7 @@ impl Table {
                             ..row_style
                         },
                         selected,
+                        hover_background: hover_background(None),
                         padding: self.cell_padding,
                     },
                 );
@@ -918,6 +976,7 @@ impl Table {
                 let style = CellStyle {
                     row: row_style,
                     selected,
+                    hover_background: hover_background(Some(index)),
                     padding: self.cell_padding,
                 };
                 if let Some(text) =

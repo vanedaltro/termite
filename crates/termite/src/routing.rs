@@ -4,8 +4,8 @@ use std::{
 };
 
 use crate::{
-    ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, Mode,
-    PointerBoundary, PointerKind, RoutedInput, Session,
+    ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, KeyPhase,
+    KeySymbol, Mode, Modifiers, PointerBoundary, PointerKind, RoutedInput, Session,
 };
 
 const FOCUS_HISTORY: usize = 64;
@@ -94,6 +94,7 @@ pub(crate) struct Routing {
     pub(crate) editor_capture: Option<ComponentId>,
     hovered: Option<ComponentId>,
     pub(crate) hover_cell: Option<(u16, u16)>,
+    pub(crate) table_hover: bool,
     pub(crate) pointer_cell: Option<(u16, u16)>,
     text_recipients: HashSet<ComponentId>,
     pub(crate) scroll_pointer: crate::scroll::ScrollPointer,
@@ -141,6 +142,7 @@ impl Routing {
         if self.hovered == Some(id) {
             self.hovered = None;
             self.hover_cell = None;
+            self.table_hover = false;
         }
     }
 
@@ -156,7 +158,14 @@ impl Session {
         }
     }
 
+    fn clear_table_hover(&mut self) {
+        if std::mem::take(&mut self.routing.table_hover) {
+            self.invalidate(Invalidation::Paint);
+        }
+    }
+
     pub(crate) fn reset_pointer(&mut self) {
+        self.clear_table_hover();
         let was_hovering = self.routing.hovered_key().is_some();
         let repaint_links = self.styles.uses_action_link_hover && self.routing.hover_cell.is_some();
         self.clear_scroll_pointer();
@@ -202,6 +211,7 @@ impl Session {
     pub fn capture_pointer(&mut self, owner: Option<Key>) -> Result<(), Error> {
         self.ensure_open()?;
         self.routing.capture = owner.map(|key| self.task_owner(key)).transpose()?;
+        self.clear_table_hover();
         self.routing.editor_capture = None;
         self.clear_scroll_pointer();
         Ok(())
@@ -319,8 +329,14 @@ impl Session {
                 .map(|node| node.id);
             let cell = hovered.map(|_| (column, row));
             let previous = std::mem::replace(&mut self.routing.hover_cell, cell);
-            if (previous != cell || self.routing.hovered != hovered)
-                && self.styles.uses_action_link_hover
+            let table_hover =
+                target.is_some_and(|key| matches!(self.widget(key), Some(crate::Widget::Table(_))));
+            let previous_table_hover =
+                std::mem::replace(&mut self.routing.table_hover, table_hover);
+            if ((previous != cell || self.routing.hovered != hovered)
+                && self.styles.uses_action_link_hover)
+                || (table_hover != previous_table_hover)
+                || (table_hover && previous != cell)
             {
                 self.invalidate(Invalidation::Paint);
             }
@@ -330,6 +346,17 @@ impl Session {
         };
         if !boundaries.is_empty() {
             self.invalidate_hover();
+        }
+        if target == self.routing.hovered_key()
+            && matches!(input, InteractionInput::Key {
+                key: KeySymbol::Up | KeySymbol::Down | KeySymbol::Left | KeySymbol::Right |
+                    KeySymbol::PageUp | KeySymbol::PageDown | KeySymbol::Home | KeySymbol::End |
+                    KeySymbol::Enter,
+                phase: KeyPhase::Press | KeyPhase::Repeat,
+                modifiers,
+            } if modifiers == Modifiers::default())
+        {
+            self.clear_table_hover();
         }
         let outcome = if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
