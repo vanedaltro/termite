@@ -71,6 +71,12 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - AND explicitly cleared attributes stay cleared while omitted attributes inherit
 - AND closing an overlapping markup tag restores the remaining open styles
 
+#### Scenario: Markdown inline styles survive link navigation
+- GIVEN a Markdown view has emphasis, strong emphasis, and strikethrough in link text
+- WHEN the link wraps and keyboard navigation focuses it
+- THEN inline italic, bold, and strike remain distinct and combine for nested runs
+- AND focus changes the link background while preserving its decoration and activation target
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

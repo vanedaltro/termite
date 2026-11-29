@@ -133,6 +133,12 @@ attributed border caption builders. For custom drawing, use
 `CellBuffer::paint_attributed_text`. `AttributedRichText::from_markup`
 parses extended markup.
 
+Markdown scenes, Markdown viewers and contextual help use italic for
+emphasis, bold for strong emphasis, and strike for `~~strikethrough~~`.
+These attributes combine on nested runs and follow link text when it
+wraps, scrolls, or gains focus. Rust callers can obtain the full runs
+through `MarkdownDocument::attributed_text` or `into_attributed_text`.
+
 ### Compose a view
 
 Use each language's helpers to build the same document nodes. The dashboard

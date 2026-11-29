@@ -290,6 +290,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "pointer-defaults")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
+    verify_replay(stage, sys.argv[2], "markdown-attributes")
     verify_replay(stage, sys.argv[2], "editor-soft-wrap")
     verify_replay(stage, sys.argv[2], "editor-pointer-selection")
     verify_replay(stage, sys.argv[2], "stylesheet-spacing")

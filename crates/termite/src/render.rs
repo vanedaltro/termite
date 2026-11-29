@@ -3126,6 +3126,36 @@ impl<'view> Painter<'_, 'view> {
         self.paint_glyphs(key, bounds, clip, style, glyphs);
     }
 
+    fn paint_attributed_text(
+        &mut self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        text: &crate::AttributedRichText,
+        flow: Option<crate::TextFlow>,
+        viewport_rows: u16,
+    ) {
+        let plain = text.as_text();
+        if text.has_attributes() {
+            let (mut glyphs, attributes): (Vec<_>, Vec<_>) = text
+                .layout(bounds.width, viewport_rows, flow)
+                .into_iter()
+                .unzip();
+            self.align_text_glyphs(plain, bounds, flow, viewport_rows, 0, &mut glyphs);
+            self.paint_glyphs_with_attributes(
+                key,
+                bounds,
+                clip,
+                self.theme.text,
+                glyphs,
+                &attributes,
+            );
+        } else {
+            let (glyphs, _) = self.aligned_glyphs(plain, bounds, flow, viewport_rows, 0);
+            self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
+        }
+    }
+
     fn aligned_glyphs<'a>(
         &self,
         text: &'a crate::RichText,
@@ -3432,23 +3462,7 @@ impl<'view> Painter<'_, 'view> {
             Kind::RichText(text) => {
                 let plain = text.as_text();
                 let flow = self.text_flow(plain.align, plain.overflow);
-                if text.has_attributes() {
-                    let (mut glyphs, attributes): (Vec<_>, Vec<_>) = text
-                        .layout(bounds.width, bounds.height, flow)
-                        .into_iter()
-                        .unzip();
-                    self.align_text_glyphs(plain, bounds, flow, bounds.height, 0, &mut glyphs);
-                    self.paint_glyphs_with_attributes(
-                        node.key,
-                        bounds,
-                        clip,
-                        self.theme.text,
-                        glyphs,
-                        &attributes,
-                    );
-                } else {
-                    self.paint_static_text(node.key, bounds, clip, plain, flow, self.theme.text);
-                }
+                self.paint_attributed_text(node.key, bounds, clip, text, flow, bounds.height);
             }
             Kind::Widget(crate::Widget::Markdown(view)) => {
                 let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Wrap);
@@ -3458,8 +3472,7 @@ impl<'view> Painter<'_, 'view> {
                     self.details.selectors.focus == Some(node.key),
                     viewport.scroll,
                 );
-                let (glyphs, _) = self.aligned_glyphs(&text, bounds, flow, viewport.height, 0);
-                self.paint_glyphs(node.key, bounds, clip, self.theme.text, glyphs);
+                self.paint_attributed_text(node.key, bounds, clip, &text, flow, viewport.height);
             }
             Kind::Widget(crate::Widget::Editor(widget))
                 if widget.editor.mode() == crate::EditMode::Document
@@ -3540,15 +3553,19 @@ impl<'view> Painter<'_, 'view> {
         let help = self
             .details
             .contextual_help
-            .map(|source| crate::MarkdownDocument::parse(source).into_text());
-        let mut glyphs = help.as_ref().map_or_else(Vec::new, |help| {
-            let help_limit = if self.details.hints.is_empty() {
-                bounds.height
-            } else {
-                bounds.height.saturating_sub(1).div_ceil(2)
-            };
-            help.layout(bounds.width, help_limit)
-        });
+            .map(|source| crate::MarkdownDocument::parse(source).into_attributed_text());
+        let (mut glyphs, attributes): (Vec<_>, Vec<_>) = help
+            .as_ref()
+            .map_or_else(Vec::new, |help| {
+                let help_limit = if self.details.hints.is_empty() {
+                    bounds.height
+                } else {
+                    bounds.height.saturating_sub(1).div_ceil(2)
+                };
+                help.layout(bounds.width, help_limit, None)
+            })
+            .into_iter()
+            .unzip();
         let help_rows = glyphs.last().map_or(0, |glyph| glyph.row + 1);
         let remaining = bounds.height - help_rows;
         let keys = crate::Chrome::KeyPanel { rows: remaining }.display(
@@ -3567,7 +3584,7 @@ impl<'view> Painter<'_, 'view> {
         );
         let rows = glyphs.last().map_or(0, |glyph| glyph.row + 1);
         Self::align_glyphs(bounds, self.content_alignment(), rows, 0, &mut glyphs);
-        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
+        self.paint_glyphs_with_attributes(key, bounds, clip, self.theme.text, glyphs, &attributes);
     }
 }
 

@@ -2,7 +2,10 @@
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
-use crate::{Color, RichText, TextFlow, TextSpan, TextStyle, TextTarget};
+use crate::{
+    AttributedRichText, AttributedTextSpan, Color, RichText, TextAttributeOverrides, TextFlow,
+    TextSpan, TextStyle, TextTarget,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
@@ -13,7 +16,7 @@ pub struct Heading {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkdownDocument {
-    text: RichText,
+    text: AttributedRichText,
     headings: Vec<Heading>,
 }
 
@@ -21,7 +24,10 @@ impl MarkdownDocument {
     /// Parse CommonMark and tables. Raw HTML is shown literally.
     pub fn parse(source: &str) -> Self {
         let mut output = MarkdownBuilder::default();
-        for event in Parser::new_ext(source, Options::ENABLE_TABLES) {
+        for event in Parser::new_ext(
+            source,
+            Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+        ) {
             match event {
                 Event::Start(tag) => output.start(tag),
                 Event::End(tag) => output.end(tag),
@@ -40,16 +46,24 @@ impl MarkdownDocument {
             }
         }
         Self {
-            text: RichText::new(output.spans),
+            text: AttributedRichText::new(output.spans),
             headings: output.headings,
         }
     }
 
     pub fn text(&self) -> &RichText {
-        &self.text
+        self.text.as_text()
     }
 
     pub fn into_text(self) -> RichText {
+        self.text.into_text()
+    }
+
+    pub fn attributed_text(&self) -> &AttributedRichText {
+        &self.text
+    }
+
+    pub fn into_attributed_text(self) -> AttributedRichText {
         self.text
     }
 
@@ -62,7 +76,7 @@ impl MarkdownDocument {
         let Some(row) = self.heading_row(heading, width, None) else {
             return false;
         };
-        self.text.scroll_y = row;
+        self.text.set_scroll_y(row);
         true
     }
 
@@ -71,10 +85,11 @@ impl MarkdownDocument {
             return None;
         }
         let heading = self.headings.get(heading)?;
+        let text = self.text.as_text();
         let mut prefix = RichText {
-            spans: self.text.spans[..heading.first_span].to_vec(),
-            align: self.text.align,
-            overflow: self.text.overflow,
+            spans: text.spans[..heading.first_span].to_vec(),
+            align: text.align,
+            overflow: text.overflow,
             ..RichText::default()
         };
         prefix.spans.push(TextSpan::plain("x"));
@@ -84,10 +99,12 @@ impl MarkdownDocument {
 
 #[derive(Default)]
 struct MarkdownBuilder {
-    spans: Vec<TextSpan>,
+    spans: Vec<AttributedTextSpan>,
     headings: Vec<Heading>,
     heading: Option<Heading>,
     emphasis: usize,
+    strong: usize,
+    strike: usize,
     code: bool,
     link: Vec<String>,
     lists: Vec<Option<u64>>,
@@ -111,7 +128,9 @@ impl MarkdownBuilder {
                 self.lists.push(start);
             }
             Tag::Item => self.list_item(),
-            Tag::Strong | Tag::Emphasis => self.emphasis += 1,
+            Tag::Strong => self.strong += 1,
+            Tag::Emphasis => self.emphasis += 1,
+            Tag::Strikethrough => self.strike += 1,
             Tag::Link { dest_url, .. } => self.link.push(dest_url.into_string()),
             Tag::CodeBlock(_) => {
                 self.newline();
@@ -149,7 +168,9 @@ impl MarkdownBuilder {
                 self.lists.pop();
                 self.newline();
             }
-            TagEnd::Strong | TagEnd::Emphasis => self.emphasis = self.emphasis.saturating_sub(1),
+            TagEnd::Strong => self.strong = self.strong.saturating_sub(1),
+            TagEnd::Emphasis => self.emphasis = self.emphasis.saturating_sub(1),
+            TagEnd::Strikethrough => self.strike = self.strike.saturating_sub(1),
             TagEnd::Link => {
                 self.link.pop();
             }
@@ -192,13 +213,20 @@ impl MarkdownBuilder {
         }
         let style = TextStyle {
             foreground: (self.code || inline_code || !self.link.is_empty()).then_some(Color::Cyan),
-            bold: (self.heading.is_some() || self.emphasis > 0 || self.table_head).then_some(true),
+            bold: (self.heading.is_some() || self.strong > 0 || self.table_head).then_some(true),
             ..TextStyle::default()
         };
-        self.spans.push(TextSpan {
-            text: text.into(),
-            style,
-            target: self.link.last().map(|url| TextTarget::Link(url.clone())),
+        self.spans.push(AttributedTextSpan {
+            span: TextSpan {
+                text: text.into(),
+                style,
+                target: self.link.last().map(|url| TextTarget::Link(url.clone())),
+            },
+            attributes: TextAttributeOverrides {
+                italic: (self.emphasis > 0).then_some(true),
+                strike: (self.strike > 0).then_some(true),
+                ..TextAttributeOverrides::default()
+            },
         });
     }
 
@@ -206,9 +234,12 @@ impl MarkdownBuilder {
         if self
             .spans
             .last()
-            .is_some_and(|span| !span.text.ends_with('\n'))
+            .is_some_and(|span| !span.span.text.ends_with('\n'))
         {
-            self.spans.push(TextSpan::plain("\n"));
+            self.spans.push(AttributedTextSpan {
+                span: TextSpan::plain("\n"),
+                attributes: TextAttributeOverrides::default(),
+            });
         }
     }
 }
@@ -245,7 +276,7 @@ impl MarkdownView {
     }
 
     pub fn scroll(&self) -> u16 {
-        self.document.text.scroll_y
+        self.document.text.as_text().scroll_y
     }
 
     pub fn rows(&self) -> u16 {
@@ -253,12 +284,12 @@ impl MarkdownView {
     }
 
     pub(crate) fn intrinsic_columns(&self) -> u16 {
-        crate::render::span_columns(&self.document.text.spans)
+        crate::render::span_columns(&self.document.text().spans)
     }
 
     pub(crate) fn retain(&mut self, previous: &Self) {
-        if self.document.text.spans == previous.document.text.spans {
-            self.document.text.scroll_y = previous.scroll();
+        if self.document.text().spans == previous.document.text().spans {
+            self.document.text.set_scroll_y(previous.scroll());
             self.selected_link = previous.selected_link.clone();
             self.heading_anchor = previous.heading_anchor;
         }
@@ -268,7 +299,7 @@ impl MarkdownView {
         let Some(scroll) = self.document.heading_row(heading, columns, flow) else {
             return false;
         };
-        self.document.text.scroll_y = scroll;
+        self.document.text.set_scroll_y(scroll);
         self.heading_anchor = Some(heading);
         self.selected_link = None;
         true
@@ -278,7 +309,7 @@ impl MarkdownView {
         let height = bounds.height.min(self.rows);
         let max_scroll = self
             .document
-            .text
+            .text()
             .total_rows(bounds.width, flow)
             .saturating_sub(height);
         let scroll = self
@@ -294,27 +325,34 @@ impl MarkdownView {
     }
 
     pub(crate) fn sync_scroll(&mut self, scroll: u16) {
-        self.document.text.scroll_y = scroll;
+        self.document.text.set_scroll_y(scroll);
     }
 
     pub(crate) fn has_links(&self) -> bool {
         self.document
-            .text
+            .text()
             .spans
             .iter()
             .any(|span| span.target.is_some())
     }
 
-    pub(crate) fn display(&self, focused: bool, scroll: u16) -> RichText {
-        let mut text = self.document.text.clone();
-        text.rows = Some(self.rows);
-        text.scroll_y = scroll;
+    pub(crate) fn display(&self, focused: bool, scroll: u16) -> AttributedRichText {
+        let mut text = self
+            .document
+            .text
+            .clone()
+            .with_viewport(0, scroll, Some(self.rows));
         if focused && let Some(selected) = &self.selected_link {
-            for span in &mut text.spans {
+            text.map_span_styles(|span| {
                 if span.target.as_ref() == Some(selected) {
-                    span.style.background = Some(Color::Indexed(4));
+                    TextStyle {
+                        background: Some(Color::Indexed(4)),
+                        ..span.style
+                    }
+                } else {
+                    span.style
                 }
-            }
+            });
         }
         text
     }
@@ -371,16 +409,13 @@ impl MarkdownView {
     }
 
     fn step(&mut self, delta: i32, viewport: MarkdownViewport) -> crate::WidgetOutcome {
-        let text = &mut self.document.text;
-        text.scroll_y = i32::from(viewport.scroll)
+        let scroll = i32::from(viewport.scroll)
             .saturating_add(delta)
             .clamp(0, i32::from(viewport.max_scroll)) as u16;
+        self.document.text.set_scroll_y(scroll);
         self.heading_anchor = None;
         self.selected_link = None;
-        crate::WidgetOutcome::Scrolled {
-            x: 0,
-            y: text.scroll_y,
-        }
+        crate::WidgetOutcome::Scrolled { x: 0, y: scroll }
     }
 
     fn select_link(

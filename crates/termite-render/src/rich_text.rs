@@ -163,6 +163,17 @@ impl AttributedRichText {
         &self.text
     }
 
+    pub fn set_scroll_y(&mut self, scroll_y: u16) {
+        self.text.scroll_y = scroll_y;
+    }
+
+    /// Update the color and bold style of each span while retaining its inline attributes.
+    pub fn map_span_styles(&mut self, mut style: impl FnMut(&TextSpan) -> TextStyle) {
+        for span in &mut self.text.spans {
+            span.style = style(span);
+        }
+    }
+
     pub fn into_text(self) -> RichText {
         self.text
     }

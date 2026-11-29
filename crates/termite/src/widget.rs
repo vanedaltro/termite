@@ -315,7 +315,7 @@ impl Widget {
             Self::Table(table) => table.display(focused, bounds, None, None),
             Self::Calendar(calendar) => calendar.display(focused),
             Self::Chart(chart) => chart.display(bounds.width, bounds.height),
-            Self::Markdown(view) => view.display(focused, view.scroll()),
+            Self::Markdown(view) => view.display(focused, view.scroll()).into_text(),
             Self::Log { view, rows } => view.display(*rows),
         }
     }

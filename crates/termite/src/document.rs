@@ -1310,9 +1310,13 @@ impl SceneLayout {
                 {
                     return Err(Error::InvalidView(crate::ViewError::InvalidTextTarget).into());
                 }
-                let mut text = document.into_text();
-                text.rows = rows;
-                Node::rich_text(key, text)
+                let scroll = document.text().scroll_y;
+                Node::attributed_text(
+                    key,
+                    document
+                        .into_attributed_text()
+                        .with_viewport(0, scroll, rows),
+                )
             }
             Self::Animated {
                 transition,
