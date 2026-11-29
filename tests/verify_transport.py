@@ -277,9 +277,11 @@ def verify_viewport_pointer_exit(master, trace, reported, column, row):
     assert b"Enter { component: ComponentId { key: 1," in trace, trace
     mouse(35, 1, 1, "M", outside)
     assert b"Leave { component: ComponentId { key: 1," in trace, trace
+    mouse(35, column, row, "M", targeted)
     mouse(0, column, row, "M", targeted)
     mouse(0, 1, 1, "m", outside)
     assert b"pointer: Up(Left)" in trace
+    assert b"Leave { component: ComponentId { key: 1," in trace, trace
     mouse(0, column, row, "m", targeted)
     assert b"outcome: Action(" not in trace
     trace.clear()

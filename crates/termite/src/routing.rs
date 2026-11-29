@@ -330,25 +330,37 @@ impl Session {
         if let InteractionInput::Pointer { column, row, .. } = input {
             self.routing.pointer_cell = (!outside_viewport).then_some((column, row));
         }
-        let boundaries = if self
+        let captured = self
             .routing
             .capture_owner()
             .or(self.routing.scroll_pointer.capture())
-            .is_none()
+            .is_some();
+        let ends_outside = outside_viewport
+            && self.routing.capture.is_none()
+            && matches!(
+                input,
+                InteractionInput::Pointer {
+                    pointer: PointerKind::Up(PointerButton::Left),
+                    ..
+                }
+            );
+        let boundaries = if (!captured || ends_outside)
             && let InteractionInput::Pointer {
                 column,
                 row,
-                pointer: PointerKind::Move,
+                pointer,
                 ..
             } = input
+            && (pointer == PointerKind::Move || ends_outside)
         {
-            let hovered = target
+            let hover_target = target.filter(|_| !outside_viewport);
+            let hovered = hover_target
                 .and_then(|key| self.component(key))
                 .map(|node| node.id);
             let cell = hovered.map(|_| (column, row));
             let previous = std::mem::replace(&mut self.routing.hover_cell, cell);
-            let table_hover =
-                target.is_some_and(|key| matches!(self.widget(key), Some(crate::Widget::Table(_))));
+            let table_hover = hover_target
+                .is_some_and(|key| matches!(self.widget(key), Some(crate::Widget::Table(_))));
             let previous_table_hover =
                 std::mem::replace(&mut self.routing.table_hover, table_hover);
             if ((previous != cell || self.routing.hovered != hovered)

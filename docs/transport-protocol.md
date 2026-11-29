@@ -26,6 +26,8 @@ the primary screen. Fixed regions are clipped to the screen. Button
 presses and wheel reports outside a fixed or inline viewport are
 ignored. In `poll_interaction`, motion, drag and release still reach
 the dispatcher so hover can end and captured gestures can complete.
+An outside primary release also clears hover when there is no
+explicit capture.
 An uncaptured outside report has no hit target. Coordinates are
 relative to the viewport, with positions above or to its left clamped
 to zero. A resize reports the visible dimensions.
