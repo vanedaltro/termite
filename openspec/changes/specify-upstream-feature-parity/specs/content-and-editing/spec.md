@@ -20,6 +20,8 @@ The editor SHALL support selection, editing, clipboard integration where availab
 - WHEN two editors select those profiles and display the same source
 - THEN each editor renders its own capture styles from the shared model across Rust, C, C++, Python, Go and Lua
 - AND multiline and overlapping captures preserve grapheme width, caret visibility and hit positions
+- AND nested captures compose style fields and a later pattern wins conflicting fields on equal ranges
+- AND a syntax background preserves the visible editor selection
 - AND the feature-free build retains its existing plain and lexical editors
 
 #### Scenario: Update a mounted editor's syntax profile

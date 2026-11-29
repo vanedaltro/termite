@@ -249,6 +249,26 @@ process parsed a sample and captured its variable through Tree-sitter
 Termite integration, wider query semantics, installed bindings and hosted
 platform checks remain open.
 
+### Pinned TextArea paint behavior
+
+The pinned Textual source ran a headless 36×8 app on macOS arm64 with
+Python 3.13.5, Tree-sitter Python 0.25.2, JSON grammar 0.24.8, Python grammar 0.25.0 and
+Rich 14.2.0. The probe registered an explicit syntax theme and inspected
+the widget's rendered strips and capture ranges. It used
+`{"wide":"界é"}` for JSON and a Python triple-quoted string spanning two
+lines with `界` and `é`. Three additional runs with different Python hash
+seeds produced identical output.
+[Pinned capture collection](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L824) · [Pinned paint order](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1463)
+
+| Probe | Observed Textual behavior | Termite acceptance case |
+| --- | --- | --- |
+| Pair and nested string captures | Both query orders gave the string the outer pair's bold plus the inner string's blue and italic. The colon kept the outer red and bold. | Compose style fields across nested ranges and keep the interior style after widening or clipping. |
+| Two captures covering the same string | The later conflicting color won. Reversing the pattern order reversed the color. Adding `#set! priority` did not change the result. | Check conflicting fields in both orders and preserve compatible fields. |
+| Conceal and locality metadata | Built-in JSON rendered its quotes. Custom `#is? local` and `#is-not? local` patterns both captured the same strings when run separately. | Preserve source symbols and check capture results for the pinned queries that use those directives. |
+| Selection over a styled string | Syntax foreground and attributes composed with the selection background. A syntax capture with its own background replaced that background. The caret colors remained visible. | Preserve the visible Termite selection and caret even when a syntax theme assigns backgrounds. |
+| Query replacement | Replacing the active JSON query recolored the mounted editor and reset its selection to the first position. | Recolor the mounted editor while retaining Termite's selection, caret, scroll and history. |
+| Multiline Python capture | Both rendered lines kept the string color and italic style. The second captured line ended at UTF-8 byte offset 11, including the multibyte character and closing quotes. | Map byte ranges to whole graphemes on both rows and verify wide-cell continuations and pointer positions. |
+
 ## Isolated consumer installation
 
 At `ba6fc02`, six installed consumers each matched 4,489 replies across

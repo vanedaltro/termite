@@ -175,6 +175,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 
 - [ ] Review the [grammar, query, theme and ownership design](design.md#proposed-textarea-syntax-profiles).
 - [x] Verify the candidate runtime and 15 grammar packages in isolation with Rust 1.88. Record parser ABIs, candidate versions and sample captures. [Grammar feasibility](release-audit.md#textarea-grammar-feasibility)
+- [x] Compare pinned Textual's JSON and Python paint for nested captures, query metadata, Unicode ranges and selection. [Upstream paint evidence](release-audit.md#pinned-textarea-paint-behavior)
 - [ ] Resolve the optional runtime in the Termite workspace and confirm release query attribution, licenses and notices.
 - [ ] Implement the session syntax registry, named themes, query hot replacement, and shared paint behavior with editor state and geometry preserved.
 - [ ] Expose discovery, trusted host grammar registration and profile selection through Rust, C, C++, Python, Go and Lua. Verify grammar lifetime, failed updates, and clean feature discovery.

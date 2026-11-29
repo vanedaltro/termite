@@ -124,17 +124,19 @@ whether the installed library supports grammar-backed highlighting.
 
 Cache parser output by text revision, grammar and query generation. Edits
 and undo/redo invalidate stale highlights. Theme changes reuse capture
-ranges. Normalize captures into UTF-8 byte ranges, resolve overlap by
-preferring the smaller range and then later query order, and apply styles
-at whole-grapheme boundaries. The selection and caret remain visible over
-the syntax paint. Reuse the editor's existing wrapping and hit geometry.
+ranges. Normalize captures into UTF-8 byte ranges and compose their style
+fields at whole-grapheme boundaries. Apply broad ranges before narrower
+ones and later query patterns last for equal ranges. A narrower capture
+that sets only color keeps compatible attributes from its ancestors.
+Keep the editor's selection background and caret style visible over syntax
+paint. Reuse the editor's existing wrapping and hit geometry.
 Verify multiline captures, nested ranges, wide cells, grammar switching,
 live theme and query replacement, malformed setup rollback, and independent
 profiles through six independently installed consumers. The pinned queries
-use equality, regex and membership predicates, and some carry priority,
-conceal or locality metadata. Compare captured ranges and painted cells
-against representative Textual outputs before deciding which metadata
-changes observable behavior. Record the results per language.
+use equality, regex and membership predicates. The [upstream paint probe](release-audit.md#pinned-textarea-paint-behavior)
+shows how overlap and metadata affect representative JSON and Python
+cases. Verify equivalent syntax paint and preserve Termite's editing
+state on profile changes. Record remaining query behavior per language.
 [Tree-sitter highlighting](https://tree-sitter.github.io/tree-sitter/3-syntax-highlighting.html)
 
 ## Proposed animated tab track and active-tab reveal
