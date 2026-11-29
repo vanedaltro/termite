@@ -2174,21 +2174,25 @@ impl<'view> Painter<'_, 'view> {
                 Some(width) => self.desired_box_rows(child, width),
                 None => self.intrinsic_box_columns(child),
             };
+            let fitted = !main_natural || fill_main;
             let length = match main.fraction(flex_default) {
-                Some(weight) if !main_natural || fill_main => {
-                    let (mut min, max) = main.flow_limits();
-                    if main_natural && weight > 0.0 {
-                        min = min.max(f64::from(measure()));
-                    }
+                Some(weight) if fitted => {
+                    let (min, max) = main.flow_limits();
+                    let intrinsic_min = if main_natural && weight > 0.0 {
+                        measure()
+                    } else {
+                        0
+                    };
                     FlowLength::Flexible {
                         weight,
                         min,
                         max,
+                        intrinsic_min,
                         extra: main.fraction_insets,
                     }
                 }
-                Some(0.0) => FlowLength::Fixed(main.flow_fixed(|| main.fraction_insets)),
-                _ => FlowLength::Fixed(main.flow_fixed(measure)),
+                Some(0.0) => FlowLength::Fixed(main.flow_fixed(fitted, || main.fraction_insets)),
+                _ => FlowLength::Fixed(main.flow_fixed(fitted, measure)),
             };
             lengths.push(length);
             items.push((child, available, margin, gap, height, known_width));

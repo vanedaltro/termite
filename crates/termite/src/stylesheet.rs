@@ -14,6 +14,7 @@ use crate::{
     border_merge::BorderMerge,
     component::Components,
     decoration::{EdgeColorRole, EdgeInsets, KeylineWeight, LineKind},
+    layout::FlowLimit,
     scroll::ScrollSettings,
 };
 
@@ -1058,40 +1059,72 @@ struct BoxCells {
 }
 
 #[derive(Clone, Copy)]
+enum BoxLimit {
+    Cells(BoxCells),
+    Fraction(FlowLimit),
+}
+
+impl BoxLimit {
+    fn flow(self) -> FlowLimit {
+        match self {
+            Self::Cells(cells) => FlowLimit::Fixed(cells.exact),
+            Self::Fraction(limit) => limit,
+        }
+    }
+
+    fn rounded(self, basis: Option<u16>, fallback: u16) -> u16 {
+        match self {
+            Self::Cells(cells) => cells.rounded,
+            Self::Fraction(limit) => basis.map_or(fallback, |basis| {
+                limit.at(f64::from(basis)).round_ties_even() as u16
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 pub(crate) struct BoxAxis {
     length: BoxLength,
-    min: BoxCells,
-    max: BoxCells,
+    min: BoxLimit,
+    max: BoxLimit,
+    basis: u16,
     pub(crate) fraction_insets: u16,
 }
 
 impl BoxAxis {
-    pub(crate) fn constrain(self, size: u16) -> u16 {
-        size.max(self.min.rounded).min(self.max.rounded)
+    fn constrain(self, size: u16, basis: Option<u16>) -> u16 {
+        size.max(self.min.rounded(basis, 0))
+            .min(self.max.rounded(basis, u16::MAX))
     }
 
-    pub(crate) fn flow_limits(self) -> (f64, f64) {
-        (self.min.exact, self.max.exact)
+    pub(crate) fn flow_limits(self) -> (FlowLimit, FlowLimit) {
+        (self.min.flow(), self.max.flow())
     }
 
-    pub(crate) fn flow_fixed(self, intrinsic: impl FnOnce() -> u16) -> f64 {
+    pub(crate) fn flow_fixed(self, fitted: bool, intrinsic: impl FnOnce() -> u16) -> f64 {
         let size = match self.length {
             BoxLength::Cells(cells) => cells.exact,
             _ => f64::from(intrinsic()),
         };
-        size.max(self.min.exact).min(self.max.exact)
+        let independent_limit = |limit: BoxLimit, fallback| match limit {
+            BoxLimit::Fraction(_) if !fitted => fallback,
+            _ => limit.flow().at(f64::from(self.basis)),
+        };
+        size.max(independent_limit(self.min, 0.0))
+            .min(independent_limit(self.max, f64::from(u16::MAX)))
     }
 
     /// Measure an automatic track before a fractional allocation is known.
     pub(crate) fn measure_track(self, intrinsic: impl FnOnce() -> u16) -> u16 {
-        self.constrain(match self.length {
+        let size = match self.length {
             BoxLength::Cells(size) => size.rounded,
             _ => intrinsic(),
-        })
+        };
+        self.constrain(size, None)
     }
 
     pub(crate) fn resolve(self, default: Option<u16>, intrinsic: impl FnOnce() -> u16) -> u16 {
-        self.constrain(match self.length {
+        let size = match self.length {
             BoxLength::Default => default.unwrap_or_else(intrinsic),
             BoxLength::Auto => intrinsic(),
             BoxLength::Cells(size) => size.rounded,
@@ -1100,7 +1133,8 @@ impl BoxAxis {
                 ((weight * f64::from(basis)).round_ties_even() as u16)
                     .saturating_add(self.fraction_insets)
             }
-        })
+        };
+        self.constrain(size, Some(self.basis))
     }
 
     pub(crate) fn fraction(self, default: Option<f64>) -> Option<f64> {
@@ -1537,11 +1571,16 @@ impl Styles {
                 BoxCells { rounded, exact }
             };
             let limit = |property: Property, fallback: u16| match values[property as usize] {
-                Some((_, Value::Offset(length))) => resolve(*length),
-                _ => BoxCells {
+                Some((_, Value::Offset(length))) => BoxLimit::Cells(resolve(*length)),
+                Some((_, Value::BoxFraction(weight))) => BoxLimit::Fraction(FlowLimit::Fraction {
+                    weight: *weight,
+                    insets,
+                    content_box,
+                }),
+                _ => BoxLimit::Cells(BoxCells {
                     rounded: fallback,
                     exact: f64::from(fallback),
-                },
+                }),
             };
             BoxAxis {
                 length: match values[property as usize] {
@@ -1552,6 +1591,7 @@ impl Styles {
                 },
                 min: limit(min, 0),
                 max: limit(max, u16::MAX),
+                basis: axis,
                 fraction_insets: if content_box { insets } else { 0 },
             }
         })
@@ -3065,7 +3105,14 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 _ => return None,
             },
             Property::Width | Property::Height if value == "auto" => Value::AutoSize,
-            Property::Width | Property::Height if value.ends_with("fr") => {
+            Property::Width
+            | Property::Height
+            | Property::MinWidth
+            | Property::MinHeight
+            | Property::MaxWidth
+            | Property::MaxHeight
+                if value.ends_with("fr") =>
+            {
                 let weight = value.strip_suffix("fr")?.parse::<f64>().ok()?;
                 if !(0.0..=f64::from(u16::MAX)).contains(&weight) {
                     return None;

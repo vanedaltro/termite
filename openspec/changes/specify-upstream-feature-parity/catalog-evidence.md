@@ -551,13 +551,13 @@ bounds across both sizes. The case includes active minimum and maximum
 dimensions, painted rows, and a pointer hit on either side of the resized
 child's edge.
 
-An odd-axis split still differs. In a 31-cell row or column containing
+In the initial probe, odd-axis splits differed. In a 31-cell row or column containing
 two 50% children, the pinned Textual app assigned 15 then 16 cells.
 Termite resolved each 15.5-cell length to 16 before arranging it and
 placed the second child one cell later. Textual accumulates fractional
 edge positions and converts each edge to integer cells during arrangement.
-Review cumulative edge rounding with mixed fixed, fractional and bounded
-siblings before changing placement.
+The [cumulative edge cases](#stylesheet-flow-rounding-cases) track the
+matching implementation.
 
 Mounted probes used a 24-cell main axis and two children. Textual gave
 the same position and extent pairs in a row and a column.
@@ -582,13 +582,16 @@ its `1fr` sibling used 24 in a 24-column flow.
 Textual parses both fractional and `auto` extrema. Its mounted
 runtime rejects `auto` for all four min and max properties with
 `StyleValueError`. Termite rejects `auto` at stylesheet validation.
-The fractional forms are a separate behavior gap. Termite rejects
-them, and the pinned 1fr maximum can make both children overflow a
-24-cell parent. Textual evaluates the fractional limits at unit
+The initial Termite parser rejected fractional limits. The pinned 1fr
+maximum can make both children overflow a 24-cell parent. Textual
+evaluates the fractional limits at unit
 one when it calculates the remaining flexible space, then
 applies those limits at the newly calculated unit in each box.
 The [fractional bounds design](design.md#proposed-fractional-size-bounds)
-proposes one unit throughout a flexible flow.
+uses one unit throughout a flexible flow. The Rust replay verifies the
+approved 12/12 allocation, bounds in fixed slots and independent axes,
+the maximum-wins rule, overflow, resize and hit routing.
+[Fractional bounds replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L75)
 [Pinned box resolution](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_resolve.py) · [Termite declaration parser](../../../crates/termite/src/stylesheet.rs)
 
 ### Stylesheet flow rounding cases

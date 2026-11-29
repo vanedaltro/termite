@@ -183,6 +183,13 @@ Automatic stylesheet grid tracks measure a single-track child's definite width
 or height with its sizing limits and box model. Explicit grid tracks and dock
 lengths reserve space first. A child can size itself inside that slot with
 `width`, `height`, and their limits. Hit testing follows the child's fitted box.
+
+Size limits also accept fractional values. A flexible child uses the same
+unit for its preferred size and fractional limits. For example, a 24-cell
+row with `3fr` and `1fr` children divides into 12 cells each when the first
+child has `max-width: 1fr`. Fixed and intrinsic children, independent axes,
+and fitted grid or dock slots use the space after the child's margins as
+the fractional basis. Upper limits take precedence when limits conflict.
 The units `w` and `h` reference the available parent dimensions. The units
 `vw` and `vh` reference the viewport dimensions.
 

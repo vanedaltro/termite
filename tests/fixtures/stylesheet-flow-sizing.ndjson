@@ -72,3 +72,34 @@
 {"request":{"op":"inject_interaction","input":{"kind":"resize","columns":28,"rows":17}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":28,"rows":17}}}
 {"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,7,17]},{"key":112,"bounds":[7,0,5,17]},{"key":113,"bounds":[12,0,16,17]}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":12}}}
+{"request":{"op":"stylesheet","css":"#a { width: 3fr; max-width: 1fr; } #b { width: 1fr; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"row","id":"rounding","key":110,"children":[{"kind":"label","id":"a","key":111,"classes":["part"],"text":"A"},{"kind":"label","id":"b","key":112,"classes":["part"],"text":"B"}]}},"expect":{}}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,12,12]},{"key":112,"bounds":[12,0,12,12]}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":12,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":112}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":25,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":25,"rows":12}}}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,12,12]},{"key":112,"bounds":[12,0,13,12]}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":12}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":12}}}
+{"request":{"op":"stylesheet","css":"#a { width: 3fr; max-width: 0fr; } #b { width: 1fr; }"},"expect":null}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":112,"bounds":[0,0,24,12]}]}}
+{"request":{"op":"stylesheet","css":"#a { width: 3fr; min-width: 1fr; max-width: 0.5fr; } #b { width: 1fr; }"},"expect":null}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,8,12]},{"key":112,"bounds":[8,0,16,12]}]}}
+{"request":{"op":"stylesheet","css":"#a { max-width: auto; }"},"expect":{"diagnostic":{"offset":4,"message":"invalid style declaration"}}}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,8,12]},{"key":112,"bounds":[8,0,16,12]}]}}
+{"request":{"op":"stylesheet","css":"#a { width: 3fr; max-width: 1fr; } #b { width: 1fr; } #a { max-width: initial; }"},"expect":null}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,18,12]},{"key":112,"bounds":[18,0,6,12]}]}}
+{"request":{"op":"stylesheet","css":"#rounding { overflow-x: auto; scrollbar-visibility: hidden; } #a { width: 3fr; min-width: 30; } #b { width: 1fr; min-width: 3; }"},"expect":null}
+{"request":{"op":"scroll_state","key":110},"expect":{"max_x":9}}
+{"request":{"op":"stylesheet","css":"#a { width: 18; max-width: 0.5fr; max-height: 0.5fr; margin: 0 2; } #b { width: 6; }"},"expect":null}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[2,0,10,6]},{"key":112,"bounds":[14,0,6,12]}]}}
+{"request":{"op":"stylesheet","css":"#rounding { layout: grid; grid-size: 2; grid-columns: 8 8; grid-rows: 4; } #a { max-width: 0.5fr; } #b { max-width: 0.5fr; padding: 1; box-sizing: content-box; }"},"expect":null}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,4,4]},{"key":112,"bounds":[8,0,6,4]}]}}
+{"request":{"op":"stylesheet","css":"#a { height: 3fr; max-height: 1fr; max-width: 0.5fr; } #b { height: 1fr; }"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":24}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":24}}}
+{"request":{"op":"submit","root":{"kind":"column","id":"rounding","key":110,"children":[{"kind":"label","id":"a","key":111,"classes":["part"],"text":"A"},{"kind":"label","id":"b","key":112,"classes":["part"],"text":"B"}]}},"expect":{}}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,12,12]},{"key":112,"bounds":[0,12,24,12]}]}}

@@ -163,12 +163,45 @@ fn measure_grid_spans(
 }
 
 #[derive(Clone, Copy)]
+pub(crate) enum FlowLimit {
+    Fixed(f64),
+    Fraction {
+        weight: f64,
+        insets: u16,
+        content_box: bool,
+    },
+}
+
+impl FlowLimit {
+    pub(crate) fn at(self, unit: f64) -> f64 {
+        match self {
+            Self::Fixed(cells) => cells,
+            Self::Fraction {
+                weight,
+                insets,
+                content_box,
+            } => {
+                let cells = weight * unit;
+                let insets = f64::from(insets);
+                (if content_box {
+                    cells + insets
+                } else {
+                    cells.max(insets)
+                })
+                .min(f64::from(u16::MAX))
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 pub(crate) enum FlowLength {
     Fixed(f64),
     Flexible {
         weight: f64,
-        min: f64,
-        max: f64,
+        min: FlowLimit,
+        max: FlowLimit,
+        intrinsic_min: u16,
         extra: u16,
     },
 }
@@ -181,8 +214,12 @@ impl FlowLength {
                 weight,
                 min,
                 max,
+                intrinsic_min,
                 extra,
-            } => (weight * unit + f64::from(extra)).max(min).min(max),
+            } => (weight * unit + f64::from(extra))
+                .max(f64::from(intrinsic_min))
+                .max(min.at(unit))
+                .min(max.at(unit)),
         }
     }
 }
