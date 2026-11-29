@@ -96,8 +96,15 @@ pub struct Editor {
     pub line_numbers: bool,
     pub soft_wrap: bool,
     pub syntax: Option<EditorSyntax>,
-    pub(crate) follow_wrapped_caret: bool,
+    pub(crate) scroll_anchor: ScrollAnchor,
     preferred_column: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ScrollAnchor {
+    Initial,
+    Caret,
+    Manual,
 }
 
 impl Editor {
@@ -126,7 +133,7 @@ impl Editor {
             line_numbers: false,
             soft_wrap: false,
             syntax: None,
-            follow_wrapped_caret: true,
+            scroll_anchor: ScrollAnchor::Initial,
             preferred_column: None,
         }
     }
@@ -150,7 +157,7 @@ impl Editor {
         self.state = previous.state.clone();
         self.undo = previous.undo.clone();
         self.redo = previous.redo.clone();
-        self.follow_wrapped_caret = previous.follow_wrapped_caret;
+        self.scroll_anchor = previous.scroll_anchor;
         self.preferred_column = previous.preferred_column;
     }
 

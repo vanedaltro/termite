@@ -272,6 +272,12 @@ Markdown viewers use these rules for their viewport and scroll limits. A heading
 
 Multiline editors can enable soft wrapping with `options.soft_wrap: true` or a matching `text-wrap: wrap` declaration. A matching `nowrap` declaration overrides the option. Wrapping preserves the document's original newlines and byte offsets. Up and Down use display cells and keep the preferred column across short rows in either wrapping mode. With soft wrap, Page Up and Page Down also move through visual rows. Clicks and drags map visible cells back to grapheme boundaries. If line numbers are enabled, continuations leave the gutter blank. When space is too narrow for complete line numbers and a text cell, the soft-wrapped editor hides the gutter. Widening the editor restores the gutter and updates pointer mapping. Soft wrapping defaults to false for existing document configurations.
 
+After keyboard caret movement or an edit, an unwrapped editor keeps
+the caret visible when its viewport changes size. Wheel panning keeps
+the chosen view until the next edit or keyboard movement. Resizing
+clamps the panned offsets to the available content and leaves the
+document, caret, and selection intact.
+
 Field and document editors support click-to-position and Shift-click to extend selection. A left-button drag stays with the editor when the pointer leaves its visible area. Each drag report beyond an edge scrolls toward that edge while extending the selection. Releasing the button, losing terminal focus, or disabling mouse input ends the drag.
 
 ABI 1.17 advertises `TERMITE_CAP_POINTER_SHAPES`. Use `pointer` in a stylesheet to select a named shape such as `pointer`, `text`, or `crosshair`. The cascade resolves the capture owner or the component at the last tracked pointer position. Widgets supply their default shape when a matching declaration is absent. `default` and `initial` skip the current widget's default and continue through its displayed ancestors. Buttons, checkboxes, switches, radio items, closed selects, pane headers, and inline link or action cells provide a pointing hand where active. Disabled buttons and disabled choice items use `not-allowed`, editors use `text`, and a captured scrollbar thumb uses `grabbing` until release. The `pointer_shape` request returns `{"shape":null}` when the transport should use its own cursor. `set_terminal_pointer_shapes` with `{"enabled":true}` opts a live session into Kitty OSC 22 output on subsequent draws. Browser sessions apply the resolved hint to the screen element.

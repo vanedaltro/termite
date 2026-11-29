@@ -1037,7 +1037,7 @@ impl Session {
             self.frame = Some(frame);
             self.clamp_scroll_offsets();
             self.sync_markdown_viewports();
-            self.sync_wrapped_editors();
+            self.sync_editor_scrolls();
             self.motion_frame_time = Some(now);
             self.dirty = Invalidation::None;
             if layout_changed && self.has_widget_motion {

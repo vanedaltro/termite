@@ -18,7 +18,10 @@ use crate::{
     AttributedRichText, AttributedTextSpan, Choice, EditEvent, Editor, Error, Frame,
     InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, LogScroll, LogView, LogWidth, Node,
     PointerButton, PointerKind, Rect, RichText, Session, Size, TextSpan, TextStyle, TextTarget,
-    Tree, TreeEntry, ViewError, editor::EditorLayout, log_view::LogWrite, view::Kind,
+    Tree, TreeEntry, ViewError,
+    editor::{EditorLayout, ScrollAnchor},
+    log_view::LogWrite,
+    view::Kind,
 };
 
 pub(crate) struct ScrollMovement {
@@ -56,22 +59,31 @@ impl EditorWidget {
     }
 
     fn reveal_caret(&mut self, columns: u16, rows: u16) {
-        let (column, row) = self.editor.caret_position();
-        self.scroll_x = reveal_axis(column, self.scroll_x, columns);
-        self.scroll_y = reveal_axis(row, self.scroll_y, rows);
-        if self.scroll_x > 0 && self.editor.mode() == crate::EditMode::Field {
-            self.scroll_x = self
-                .scroll_x
-                .min(self.editor.scroll_limits(columns, rows).0);
-        }
+        self.editor.scroll_anchor = ScrollAnchor::Caret;
+        (self.scroll_x, self.scroll_y) = self.unwrapped_scroll(columns, rows.min(self.rows));
     }
 
     pub(crate) fn wrapped_scroll(&self, layout: &EditorLayout, rows: u16) -> u16 {
-        if self.editor.follow_wrapped_caret {
+        if self.editor.scroll_anchor != ScrollAnchor::Manual {
             reveal_axis(layout.caret_row(self.editor.cursor()), self.scroll_y, rows)
         } else {
             self.scroll_y.min(layout.row_count().saturating_sub(rows))
         }
+    }
+
+    fn unwrapped_scroll(&self, columns: u16, rows: u16) -> (u16, u16) {
+        let (mut x, mut y) = (self.scroll_x, self.scroll_y);
+        if self.editor.scroll_anchor == ScrollAnchor::Caret {
+            let (column, row) = self.editor.caret_position();
+            x = reveal_axis(column, x, columns);
+            y = reveal_axis(row, y, rows);
+        }
+        if (x, y) != (0, 0) {
+            let (max_x, max_y) = self.editor.scroll_limits(columns, rows);
+            x = x.min(max_x);
+            y = y.min(max_y);
+        }
+        (x, y)
     }
 
     fn scroll_wheel(
@@ -96,9 +108,7 @@ impl EditorWidget {
         if (next_x, next_y) != (before_x, before_y) {
             self.scroll_x = next_x;
             self.scroll_y = next_y;
-            if wrapped.is_some() {
-                self.editor.follow_wrapped_caret = false;
-            }
+            self.editor.scroll_anchor = ScrollAnchor::Manual;
         }
         ScrollMovement {
             before: (usize::from(before_x), usize::from(before_y)),
@@ -146,7 +156,7 @@ impl EditorWidget {
             event,
             EditEvent::Selection | EditEvent::Changed | EditEvent::Cut(_)
         ) {
-            self.editor.follow_wrapped_caret = true;
+            self.editor.scroll_anchor = ScrollAnchor::Caret;
             self.scroll_x = 0;
             self.scroll_y = self.wrapped_scroll(
                 &EditorLayout::new(&self.editor, bounds.width),
@@ -204,7 +214,7 @@ impl EditorWidget {
         };
         let previous = (self.editor.cursor(), self.editor.selection());
         self.editor.move_to(position, extend);
-        self.editor.follow_wrapped_caret = false;
+        self.editor.scroll_anchor = ScrollAnchor::Manual;
         previous != (self.editor.cursor(), self.editor.selection())
             || previous_scroll != (self.scroll_x, self.scroll_y)
     }
@@ -346,13 +356,13 @@ impl Widget {
 
     pub(crate) fn display(&self, focused: bool, bounds: Rect) -> RichText {
         match self {
-            Self::Editor(widget) => widget.editor.display_for_widget(
-                EDITOR_SELECTION,
-                widget.scroll_x,
-                widget.scroll_y,
-                widget.rows,
-                focused,
-            ),
+            Self::Editor(widget) => {
+                let rows = bounds.height.min(widget.rows);
+                let (x, y) = widget.unwrapped_scroll(bounds.width, rows);
+                widget
+                    .editor
+                    .display_for_widget(EDITOR_SELECTION, x, y, rows, focused)
+            }
             Self::Choice(widget) => widget.display(focused, bounds.height),
             Self::Tree(tree) => tree.display(focused, bounds.height),
             Self::Table(table) => table.display(focused, bounds, None, None).into_text(),
@@ -399,7 +409,6 @@ impl Widget {
                 match widget.editor.handle_input(input) {
                     EditEvent::Ignored => None,
                     event => {
-                        widget.editor.follow_wrapped_caret = true;
                         widget.reveal_caret(bounds.width, bounds.height);
                         Some(WidgetOutcome::Edit { event })
                     }
@@ -688,17 +697,20 @@ impl Session {
         }
     }
 
-    pub(crate) fn sync_wrapped_editors(&mut self) {
-        let viewports = self
-            .frame
-            .as_ref()
-            .map(|frame| frame.wrapped_editors.clone());
-        if let Some(viewports) = viewports {
-            for (&key, viewport) in viewports.iter() {
-                if let Some(Widget::Editor(editor)) = self.widget_mut(key) {
-                    editor.scroll_x = 0;
-                    editor.scroll_y = viewport.scroll;
-                }
+    pub(crate) fn sync_editor_scrolls(&mut self) {
+        let Some(frame) = &self.frame else {
+            return;
+        };
+        let wrapped = frame.wrapped_editors.clone();
+        let unwrapped = frame.unwrapped_editor_scrolls.clone();
+        for (key, (x, y)) in wrapped
+            .iter()
+            .map(|(&key, viewport)| (key, (0, viewport.scroll)))
+            .chain(unwrapped.iter().map(|(&key, &scroll)| (key, scroll)))
+        {
+            if let Some(Widget::Editor(editor)) = self.widget_mut(key) {
+                editor.scroll_x = x;
+                editor.scroll_y = y;
             }
         }
     }

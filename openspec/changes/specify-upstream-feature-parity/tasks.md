@@ -139,6 +139,7 @@
   - [x] Render reusable key and contextual help panels from the active shortcut scope. [Shared help panel replay](../../../tests/fixtures/help-panels.ndjson)
 - [ ] 3.2 Implement styled text, Markdown, logs, text input and the multiline editor.
   - [x] Keep the display column across short unwrapped rows and wide graphemes, with the same mapping for Shift selection and a reset on Home. [Editor replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L82)
+  - [x] Keep a keyboard-moved caret visible after an unwrapped resize, clamp manual wheel offsets, and preserve selection. [Editor resize replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L120)
   - [x] Verify that a soft-wrapped editor hides a gutter that cannot fit, restores complete line numbers after resizing, and keeps pointer offsets aligned. Verify JSON colors during editing and selection recovery on undo. [Editor soft-wrap replay](../../../tests/fixtures/editor-soft-wrap.ndjson)
   - [x] Append structured and batched entries, clear history, and render log offsets beyond 65,535 lines. [Shared log replay](../../../tests/fixtures/log-operations.ndjson)
   - [x] Wrap styled log entries at write time using the content width or a caller-supplied width. Preserve visual scroll offsets and targets. [Shared wrap replay](../../../tests/fixtures/log-wrap.ndjson)

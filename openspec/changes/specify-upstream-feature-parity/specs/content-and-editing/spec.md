@@ -22,6 +22,13 @@ The editor SHALL support selection, editing, clipboard integration where availab
 - AND a short row clamps the current position while later rows restore the preferred column
 - AND extending selection uses the same positions and a horizontal command resets the preferred column
 
+#### Scenario: Reconcile an unwrapped editor after resize
+- GIVEN an unwrapped editor has a keyboard-selected range
+- WHEN its viewport shrinks
+- THEN the caret SHALL remain visible and the source selection SHALL be preserved
+- AND manual wheel panning SHALL persist within the new scroll limits
+- AND the next edit or keyboard caret movement SHALL resume caret following
+
 #### Scenario: Register and select independent syntax profiles
 - GIVEN a syntax-enabled host registers a caller-provided grammar and two profiles with distinct highlight queries or themes
 - WHEN two editors select those profiles and display the same source

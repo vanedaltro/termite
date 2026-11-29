@@ -46,6 +46,7 @@ pub struct Frame {
     input_text_targets: Option<Arc<TextTargets>>,
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
+    pub(crate) unwrapped_editor_scrolls: Arc<HashMap<Key, (u16, u16)>>,
     widget_viewports: Arc<HashMap<Key, Rect>>,
     pub(crate) chrome_measurements: ChromeMeasurements,
     paint_backdrop: Option<PaintBackdrop>,
@@ -1147,6 +1148,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         input_text_targets: None,
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
+        unwrapped_editor_scrolls: Arc::default(),
         widget_viewports: Arc::default(),
         chrome_measurements: ChromeMeasurements::default(),
         paint_backdrop: None,
@@ -1224,6 +1226,7 @@ pub(crate) fn repaint(
         input_text_targets: None,
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
+        unwrapped_editor_scrolls: Arc::default(),
         widget_viewports: Arc::default(),
         chrome_measurements: previous.chrome_measurements,
         paint_backdrop: None,
@@ -3734,12 +3737,18 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Widget(widget) => {
                 let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);
+                if let crate::Widget::Editor(editor) = widget
+                    && (text.scroll_x, text.scroll_y) != (editor.scroll_x, editor.scroll_y)
+                {
+                    Arc::make_mut(&mut self.frame.unwrapped_editor_scrolls)
+                        .insert(node.key, (text.scroll_x, text.scroll_y));
+                }
                 let alignment = self.content_alignment();
                 let metrics = match widget {
                     crate::Widget::Editor(editor) if alignment != [AxisAlignment::Start; 2] => {
                         let columns = if alignment[0] == AxisAlignment::Start {
                             0
-                        } else if editor.scroll_x == 0 {
+                        } else if text.scroll_x == 0 {
                             editor.editor.aligned_width()
                         } else {
                             bounds.width
