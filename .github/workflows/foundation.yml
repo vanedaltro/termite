@@ -8,6 +8,18 @@ permissions:
   contents: read
 
 jobs:
+  openspec:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate OpenSpec
+        env:
+          OPENSPEC_TELEMETRY: '0'
+        run: npm exec --yes --package=@fission-ai/openspec@2.0.0 -- openspec validate --all --strict
+
   consumers:
     strategy:
       fail-fast: false
@@ -43,6 +55,10 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: cargo test --workspace --all-targets --locked
+      - name: Check all workspace features
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: cargo check --workspace --all-features --all-targets --locked
       - name: Verify optional fullscreen backends
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
