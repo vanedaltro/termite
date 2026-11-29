@@ -148,3 +148,10 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [ ] Close geometry, scrolling, cascade, theme and decoration gaps and verify constrained, overlapping and resized scenes on all six APIs.
 - [ ] Index named catalog cases and add missing assertions for widget behavior, visual properties, capability fallbacks and upstream equivalents.
 - [ ] Verify the isolated consumer installs, older compatible clients, and platform profiles. Publish the support matrix and validate the completed change on the release commit.
+
+### Proposed canvas and chart marker work
+
+- [ ] Review the [subcell raster design](design.md#proposed-subcell-raster-for-drawing-and-charts) and confirm drawing batch and chart dataset semantics.
+- [ ] Implement marker occupancy and Unicode mapping, including independently colored half-block positions and compositing with existing cells.
+- [ ] Expose drawing batches and dataset marker modes through Rust and the versioned shared scene.
+- [ ] Verify marker output, colors, clipping, resizing and clearing through installed consumers and the terminal and browser renderers.

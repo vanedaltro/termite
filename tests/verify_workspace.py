@@ -299,6 +299,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "calendar-events")
     verify_replay(stage, sys.argv[2], "calendar-presentation")
     verify_replay(stage, sys.argv[2], "chart-and-gauge")
+    verify_replay(stage, sys.argv[2], "drawing-markers")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-attributes")

@@ -49,3 +49,4 @@ Extends the Termite design across the shared runtime, rendering, public APIs, co
 - Replace Ratatui buffers, frame output, viewport painting and backend wrappers. Verify the resolved dependency graphs and workspace lockfile after removal.
 - Carry forward the supported terminal, browser and alloc-only profiles from Milestone 5. Publish the verified platforms, capabilities, behavioral equivalents and unsupported combinations.
 - Use the [first-pass audit](release-audit.md) to prioritize implementation and pinpoint where existing suites need stronger assertions.
+- Extend canvas and chart drawing to the remaining pinned subcell marker modes. Share the occupancy and color rules across shapes and plotted series. The [subcell raster design](design.md#proposed-subcell-raster-for-drawing-and-charts) and implementation tasks are ready for maintainer review.

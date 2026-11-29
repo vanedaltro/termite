@@ -105,3 +105,40 @@ selection and resize, and maps clicks on the track to the tab above.
 
 Maintainer review is pending for the additional row, viewport scrolling,
 and animation contract.
+
+## Proposed subcell raster for drawing and charts
+
+The pinned Ratatui Canvas and Chart use the same marker catalog. Dot,
+Block, Bar and Custom occupy one cell. HalfBlock occupies two vertical
+positions and can encode two independently colored halves. Quadrant,
+Sextant, Braille and Octant use occupancy patterns with a single foreground
+per cell. [Pinned marker catalog](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-core/src/symbols/marker.rs) · [Pinned canvas raster](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/canvas.rs)
+
+- Add an opt-in marker batch to drawing. A batch has one marker mode and
+  combines the subcells painted by ordered points, lines, rectangles,
+  circles and projected map data. A batch composites into the existing
+  cell frame at its position in the drawing command sequence. A later
+  ordinary drawing command or clear uses the existing cell replacement
+  rules. Keep the existing literal marker and Braille commands available.
+- Let chart datasets use a named marker mode. Project line, scatter and
+  bar data in the selected subcell resolution using the visible plot
+  dimensions. Preserve the existing axis and legend layout. Render series
+  in order, with later occupancy winning within each subcell and existing
+  cell-layer ordering between incompatible modes.
+- Use sparse visible cell occupancy and clipped integer coordinates.
+  For dense pattern modes, combine the occupied positions and take the
+  latest painted subcell color in each cell. In HalfBlock, retain the most
+  recent color independently for each half and encode both colors when
+  both are present. Treat the one-cell Block marker as a filled background
+  when used in a marker batch, so a later foreground mark can show on top.
+- Add Rust entry points and a capability-gated scene representation for
+  C, C++, Python, Go and Lua. Preserve the existing Rust struct literals
+  and foreign document shapes. Document the font dependency for
+  Sextant and Octant and let applications select another mode when needed.
+- Verify the character maps independently against Unicode, then replay
+  all modes through mounted drawing and chart nodes. Include clipping,
+  resize, equal and mixed half-block colors, overlapping datasets,
+  transparent unoccupied cells, and clearing an occupied cell.
+
+Maintainer review is pending for the shared raster, batching, and
+cross-language API contract.
