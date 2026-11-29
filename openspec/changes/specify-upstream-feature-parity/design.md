@@ -60,7 +60,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | --- | --- | --- |
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on accumulated rounding, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order for raised or constrained content. The [fractional extrema behavior contract](catalog-evidence.md#relative-sizing-and-cell-rounding) remains open. |
 | Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
-| Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, and capture lifetime and delivery. |
+| Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
 | Tooltips, loading and header | [Hover tooltips](#proposed-automatic-hover-tooltips), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock) | Agree on pointer transparency, cover blocking for already focused descendants, and wall-time formatting and deterministic replay. |
 | Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
 
@@ -113,6 +113,38 @@ representation at the renderer and export boundary.
 The maintainer approved this compatibility design for implementation. The
 implementation will document the public Rust types, extended snapshot
 encoding and backend support table alongside the verified behavior.
+
+## Proposed clipboard export and terminal bell
+
+Add explicit Rust and shared operations for copying to a host clipboard
+and requesting a terminal bell. The [pinned driver probe](release-audit.md#clipboard-export-and-terminal-bell)
+identifies the emitted commands and the local clipboard behavior.
+
+- Keep the existing `set_clipboard` operation and editor copy, cut and
+  paste semantics. The new copy operation replaces the session clipboard
+  and can export it on a capable transport. Allow applications to opt
+  in before using terminal clipboard export. Send one OSC 52 command
+  with the UTF-8 text encoded as Base64 and report whether it was
+  written. An empty text value clears the session value's content.
+  Unsupported or disabled export preserves the copied local text.
+- Route both commands through the live terminal owner and the
+  adapter's ordered output, including fullscreen, fixed and inline
+  where supported. A bell emits one terminal bell byte. Suspended and
+  closed sessions have no active transport for effects. A headless
+  copy updates the session value, and a headless bell reports the
+  unavailable display effect without altering the frame. Results
+  distinguish an emitted command from an unavailable effect. Terminal
+  emulator settings determine the visible or audible result.
+- Keep bracketed paste as the existing clipboard input path. Expose
+  clipboard export as a write-only effect, so a terminal response
+  never alters the session's value. Browser clipboard export can
+  use the browser client when a supported explicit user gesture
+  permits the write. Advertise the remaining client fallbacks in
+  capability discovery and the support matrix.
+- Verify exact UTF-8 payload bytes, empty values, disabled export,
+  local fallback, suspend and resume, and unchanged frame and editor
+  state across all six consumers. Check actual command bytes in PTYs
+  and browser routing on its supported gesture path.
 
 ## Proposed application output subscriptions
 

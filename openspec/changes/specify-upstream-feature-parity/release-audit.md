@@ -150,6 +150,27 @@ The [main-branch CI run for `84e2653`](https://github.com/vanedaltro/termite/act
 
 A local rerun of `tests/verify-consumers.sh` passed against the same tracked implementation on macOS 26.7 arm64 with Rust 1.99.1, Go 1.27.4 and Homebrew Lua 5.4. Each language matched the counter and dashboard checks and all 95 workspace, 191 gallery, 22 transport and four authoring replay replies. The run passed its ABI probes and live terminal checks, including Crossterm fullscreen, fixed and inline. An external Cargo project using a local path dependency built and ran the counter offline and passed seven action checkpoints.
 
+### Clipboard export and terminal bell
+
+Pinned Textual 8.2.8 kept copied Unicode text in its session. A
+recording driver received one OSC 52 clipboard write carrying the
+UTF-8 text as Base64, including an embedded newline and bell byte
+inside the encoded payload. Copying an empty string produced an empty
+OSC payload and cleared the local value. A live-mode recording
+driver received a single bell byte from `bell()`. The mounted
+headless driver produced no bell write. The probe verifies the
+emitted commands and local state.
+[Pinned clipboard implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L1770) ·
+[Pinned bell implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L3907)
+
+Termite has a session clipboard, editor copy and cut, and bracketed
+paste input. The shared API does not currently export the clipboard
+to a terminal or request a bell. The [terminal effects design](design.md#proposed-clipboard-export-and-terminal-bell)
+keeps the session clipboard usable on every profile and adds explicit
+transport operations.
+[Session clipboard](../../../docs/dashboard-protocol.md#L969) ·
+[Transport verifier](../../../tests/verify_transport.py)
+
 ### Captured print and stream routing
 
 A mounted Textual 8.2.8 app registered one widget for both streams

@@ -37,6 +37,8 @@
   - [x] Route captured stdout and stderr into mounted logs through the shared document API and thread-safe native senders. [Shared output replay](../../../tests/fixtures/application-output.ndjson)
   - [x] Measure pinned Textual stream capture, write boundaries, subscriber fan-out, scope and stream restoration. [Capture probe](release-audit.md#captured-print-and-stream-routing)
   - [ ] Review the [output subscription design](design.md#proposed-application-output-subscriptions), then implement and verify stream filters, host capture and generation-safe delivery.
+  - [x] Measure pinned clipboard export, local fallback and terminal bell through a recording driver. [Terminal effects probe](release-audit.md#clipboard-export-and-terminal-bell)
+  - [ ] Review the [clipboard export and bell design](design.md#proposed-clipboard-export-and-terminal-bell), then verify explicit transport effects and fallback across the supported profiles.
   - [x] Expose initially paused timers, finite intervals, and pause, resume, and reset operations with generation-scoped cleanup. [Shared timer replay](../../../tests/fixtures/timer-control.ndjson)
   - [x] Manage nonexclusive and exclusive worker groups, list active tickets, and cancel workers by group or owner. [Shared worker replay](../../../tests/fixtures/worker-groups.ndjson)
   - [x] Report known and indeterminate worker progress from hosts and native threads and reject updates after completion or cancellation. [Shared progress replay](../../../tests/fixtures/worker-progress.ndjson)

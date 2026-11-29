@@ -122,3 +122,10 @@ Applications SHALL configure title and subtitle, start and stop a session, manag
 - THEN each matching subscriber SHALL receive one record per write with its stream tag in submission order
 - AND removing a subscriber SHALL stop its delivery while preserving delivery to the other mounted subscriber
 - AND exiting the host capture scope SHALL restore the previous host streams
+
+#### Scenario: Copy text and ring a bell through the active transport
+
+- GIVEN an application requests a clipboard copy with Unicode text and a terminal bell
+- WHEN the active transport supports the enabled effects
+- THEN the session SHALL retain the copied value and the transport SHALL receive one clipboard write and one bell command
+- AND on a headless or unsupported profile the local value SHALL stay available while the response reports the unavailable transport effect
