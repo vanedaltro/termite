@@ -136,12 +136,15 @@
   - [x] Render configurable header height and cell padding with matched drawing and hit geometry. [Shared cell geometry replay](../../../tests/fixtures/data-table-cell-geometry.ndjson)
   - [x] Style alternating and pinned rows and report keyed header clicks. [Shared header and stripe replay](../../../tests/fixtures/data-table-header-and-stripes.ndjson)
   - [x] Measure table columns and sort rows stably while preserving selection by key. [Shared table sort replay](../../../tests/fixtures/data-table-sort.ndjson)
-- [x] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
+- [ ] 3.4 Implement progress, charts, canvas and calendar. Verify each pinned built-in family in the gallery.
   - [x] Verify keyed calendar event styling, updates and rollback of invalid dates. [Calendar events](../../../tests/fixtures/calendar-events.ndjson)
   - [x] Verify optional calendar headers, adjacent-month dates and compact sizing. [Calendar presentation](../../../tests/fixtures/calendar-presentation.ndjson)
   - [x] Verify the responsive thin gauge and named chart axes and legend. [Chart and gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson)
   - [x] Verify cell markers and explicit Braille occupancy through all six installed consumers. [Drawing marker replay](../../../tests/fixtures/drawing-markers.ndjson)
   - [x] Verify multi-row sparkline scaling, direction, styled and absent samples, custom glyphs, and the legacy one-row path. [Sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson)
+  - [x] Probe the pinned indicator's repaint, reduced-motion, custom cover, geometry and input behavior. [Loading indicator evidence](catalog-evidence.md#loading-indicator-and-component-cover)
+  - [ ] Review the [loading cover design](design.md#proposed-loading-indicators-and-component-covers), including input behavior for already focused descendants.
+  - [ ] Implement standalone loading and owner-bound covers through all six APIs. Verify deterministic phases, clipped resize, input blocking, retained state and generation teardown across profiles.
 
 The [Milestone 4 verification](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)
 records staged gallery and terminal results for the widget families.

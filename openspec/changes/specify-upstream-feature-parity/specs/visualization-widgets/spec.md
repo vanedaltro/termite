@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Progress and indicators
-Termite SHALL provide progress bars, gauges, inline gauges and determinate and indeterminate busy indicators with labels and terminal-safe style defaults.
+Termite SHALL provide progress bars, gauges, inline gauges and determinate and indeterminate busy indicators with labels and terminal-safe style defaults. A loading indicator SHALL be usable on its own or as a cover over a mounted component.
 
 #### Scenario: Progress and indicators conformance
 - GIVEN an unknown-length operation reports a total and begins reporting progress
@@ -14,6 +14,20 @@ Termite SHALL provide progress bars, gauges, inline gauges and determinate and i
 - THEN it places the label before a single-row track and calculates the filled segment from the remaining number of cells
 - AND the track renders the configured symbols and styles and clamps progress to the total
 - AND an invalid segment symbol leaves the previous mounted scene intact
+
+#### Scenario: Automatically animate an indicator with a reduced-motion fallback
+- GIVEN a standalone loading indicator or a default loading cover is visible
+- WHEN the clock advances through animation phases
+- THEN the centered indicator repaints with distinct phase styles within the clipped region
+- AND enabling reduced motion presents a static loading label and stops periodic repaints
+
+#### Scenario: Cover a component while keeping its retained scene
+- GIVEN a mounted scroll container with a focused control, an editor and a sibling outside the container
+- WHEN loading begins with a default or custom cover
+- THEN the cover follows the container's clipped geometry across resize
+- AND covered descendants receive no pointer or keyboard actions while outside controls remain usable
+- AND clearing loading restores the current child content and its retained scroll state
+- AND unmounting and replacing the owner does not transfer the old cover
 
 ### Requirement: Charts and sparklines
 Termite SHALL provide bar and grouped bar charts, sparklines, and line and scatter series with axes, labels, bounds, legends and selectable cell marker styles.

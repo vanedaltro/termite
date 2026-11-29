@@ -83,6 +83,40 @@ The maintainer approved this compatibility design for implementation. The
 implementation will document the public Rust types, extended snapshot
 encoding and backend support table alongside the verified behavior.
 
+## Proposed loading indicators and component covers
+
+Termite's busy progress display takes a caller-supplied phase. The
+[pinned loading probe](catalog-evidence.md#loading-indicator-and-component-cover)
+also found an automatically animated indicator and a component-level
+cover that follows the covered widget's allocated rectangle.
+
+- Add a standalone indicator that samples the session clock. Center a
+  themed sequence of dots in the clipped content box and use a static
+  loading label under reduced motion. Share this renderer with the
+  default component cover. Reuse the runtime's paint scheduling and
+  stop scheduling refreshes when every indicator is hidden or static.
+- Expose initial loading state and updates through the Rust API and the
+  capability-gated shared document API. Attach updates to the mounted
+  component generation. Allow a caller-supplied visual subtree as a
+  replacement cover and validate it before changing state. Render custom
+  content in the same clipped box, with its own internal layout.
+- Paint the cover in the owner's existing layer and clip. Keep the
+  owner and siblings in their allocated layout, suppress the covered
+  paint and scrollbar targets, and retain descendant state and scroll
+  offsets. Apply updates and resize to the retained scene so clearing
+  the cover reveals the current content. Outer covers suppress nested
+  cover paint and scheduling until visible again.
+- Block routed pointer and keyboard input for the covered subtree,
+  including capture and focused descendants. Keep other components and
+  application-level escape or cancellation bindings usable. Reconcile
+  focus using the existing hidden-focus rules. The stronger subtree
+  input rule is a proposed Termite behavior based on the probe, which
+  found that a focused descendant in Textual could still activate.
+- Exercise direct controls and nested scroll regions, pre-mount covers,
+  reduced motion, styles sampled at fixed times, custom content, resize,
+  screen changes, and keyed replacement across installed clients and the
+  live terminal and browser profiles.
+
 ## Proposed terminal color policies
 
 Termite already preserves indexed colors at truecolor and indexed depths.
