@@ -36,7 +36,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Progress and indicators | Rust visual tests and staged gallery replay | Index gauge, line gauge and loading indicator outcomes |
 | Charts and sparklines | Rust visual tests and staged gallery replay | Index grouped bars, datasets, axes and sparkline cases |
 | Canvas and drawing primitives | Rust drawing tests and staged gallery replay | Index each shape, marker mode, clear/fill and clipping case |
-| Calendar and decorative rendering | Rust visual tests and staged gallery replay | Index calendar event highlighting and document original decorative equivalents |
+| Calendar and decorative rendering | [Calendar catalog cases](catalog-evidence.md#widget-cases), Rust visual tests, and staged gallery replay | Verify calendar presentation and date styles on the declared hosts and document original decorative equivalents |
 | Frame buffers and custom widgets | Staged authoring replay mounts keyed cell buffers and reads styled cells | Index cursor, stateful drawing, cell occupancy and integration equivalents |
 | Terminal viewport modes | Staged transport replay and fixed/inline PTY suite | Rerun fullscreen, fixed and inline cases and record negotiated capabilities |
 | Backend selection | Milestone 5 optional backend PTY suite | Rerun the supported backends and index documented fallbacks and unsupported viewport requests |
@@ -127,6 +127,17 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
 ## Isolated consumer installation
+
+At `7ba6cff`, six independently installed consumers each matched 3,854
+expected replies across 109 replays on macOS 26.7 arm64 with Rust 1.88.
+All 35 [calendar presentation checkpoints](../../../tests/fixtures/calendar-presentation.ndjson)
+passed. They exercise both optional headers, date style precedence, compact
+four-, five-, and six-week grids, navigation by adjacent date, and supported
+date bounds. Five ABI 1.0 clients passed against ABI 1.60. Local Crossterm and
+optional-adapter PTYs, the browser-host protocol, the embedded build, the
+all-features check, and all 11 Ratatui-free dependency profiles passed.
+The locked workspace all-target suite passed 91 tests. Its two separately
+run PTY probes passed through the installed suite.
 
 At `c256e98`, six independently installed consumers each matched 3,819
 expected replies across 108 replays on macOS 26.7 arm64 with Rust 1.88.
