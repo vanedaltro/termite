@@ -14,6 +14,8 @@ Define stylesheet variables at the top level with `$name: value;`. A newline can
 
 Stylesheets and component queries support `:focus`, `:blur`, `:focus-within`, `:hover`, `:disabled`, `:enabled`, `:empty`, and `:inline`. Focus-within matches the focused node and its ancestors. Empty matches nodes without displayed children. Hover follows the last uncaptured pointer move and clears when mouse reports are disabled, the terminal loses focus, or the target unmounts. Inline matches sessions configured with the inline terminal viewport, including while that terminal is suspended. A state change reruns layout when a matching stylesheet rule can change scrollbar geometry.
 
+`:can-focus` matches controls with built-in focus support, explicit scroll containers, and custom nodes registered as text recipients. A disabled button still matches `:can-focus:disabled`. Use `:focus` to query the current focus owner.
+
 Use `:first-child`, `:last-child`, `:first-of-type`, `:last-of-type`, `:odd`, and `:even` for sibling matching in stylesheets and queries. Positions start at one and follow the displayed child order. Type selectors compare Termite component kinds. An unparented root is first, last, and odd. Inactive pane roots are skipped when counting siblings and can still be returned by a query for `:even`, which is the complement of `:odd`.
 
 Use integers for IDs and action values. Native components and tickets use unsigned 64-bit integers. Encode them without rounding when using intermediate JSON tooling. A request may contain up to 1 MiB of input, and the parser enforces a nesting limit.

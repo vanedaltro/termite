@@ -122,6 +122,7 @@ struct Compound {
 #[derive(Clone)]
 enum State {
     Focus,
+    CanFocus,
     Blur,
     FocusWithin,
     Hover,
@@ -240,6 +241,7 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) focus: Option<Key>,
     pub(crate) hovered: Option<Key>,
     pub(crate) components: &'a Components,
+    pub(crate) routing: &'a crate::routing::Routing,
     pub(crate) siblings: Option<&'a SiblingPositions>,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) inline: bool,
@@ -2436,6 +2438,12 @@ impl Compound {
                 .all(|class| node.classes.iter().any(|value| value == class))
             && self.states.iter().all(|state| match state {
                 State::Focus => Some(node.key) == context.focus,
+                State::CanFocus => node.can_focus_for_style(
+                    context
+                        .components
+                        .get(node.key)
+                        .is_some_and(|component| context.routing.accepts_text(component.id)),
+                ),
                 State::Blur => Some(node.key) != context.focus,
                 State::FocusWithin => context
                     .components
@@ -2603,6 +2611,7 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
             _ => {
                 compound.states.push(match name {
                     "focus" => State::Focus,
+                    "can-focus" => State::CanFocus,
                     "blur" => State::Blur,
                     "focus-within" => State::FocusWithin,
                     "hover" => State::Hover,

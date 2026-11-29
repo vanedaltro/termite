@@ -266,15 +266,23 @@ impl Widget {
 
     pub(crate) fn focusable(&self) -> bool {
         match self {
-            Self::Editor(_) => true,
-            Self::Log { .. } => false,
             Self::Choice(widget) => widget.enabled(),
             Self::Tree(tree) => tree.cursor().is_some(),
             Self::Table(table) => table.focusable(),
-            Self::Calendar(_) => true,
-            Self::Chart(_) => false,
-            Self::Markdown(_) => true,
+            _ => self.supports_focus(),
         }
+    }
+
+    pub(crate) fn supports_focus(&self) -> bool {
+        matches!(
+            self,
+            Self::Editor(_)
+                | Self::Choice(_)
+                | Self::Tree(_)
+                | Self::Table(_)
+                | Self::Calendar(_)
+                | Self::Markdown(_)
+        )
     }
 
     pub(crate) fn accepts_text(&self) -> bool {

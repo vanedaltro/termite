@@ -201,10 +201,13 @@ impl Session {
     /// Enable focus and paste delivery for a mounted text control.
     pub fn set_text_recipient(&mut self, key: Key, enabled: bool) -> Result<(), Error> {
         let component = self.task_owner(key)?;
-        if enabled {
-            self.routing.text_recipients.insert(component);
+        let changed = if enabled {
+            self.routing.text_recipients.insert(component)
         } else {
-            self.routing.text_recipients.remove(&component);
+            self.routing.text_recipients.remove(&component)
+        };
+        if changed {
+            self.invalidate(self.styles.state_invalidation());
         }
         self.reconcile_focus();
         Ok(())

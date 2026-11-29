@@ -815,6 +815,7 @@ impl Session {
             focus: self.focus,
             hovered: self.routing.hovered_key(),
             components: &self.components,
+            routing: &self.routing,
             siblings: None,
             appearance: self.styles.appearance,
             inline: match &self.mode {

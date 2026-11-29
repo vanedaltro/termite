@@ -468,6 +468,7 @@ impl Session {
                         focus,
                         hovered: None,
                         components,
+                        routing: &view.routing,
                         siblings: None,
                         ..details.selectors
                     },

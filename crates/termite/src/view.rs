@@ -548,6 +548,14 @@ impl Node {
         matches!(self.kind, Kind::Button { enabled: false, .. })
     }
 
+    pub(crate) fn can_focus_for_style(&self, text_recipient: bool) -> bool {
+        match &self.kind {
+            Kind::Button { .. } | Kind::Scroll { .. } => true,
+            Kind::Widget(widget) => widget.supports_focus(),
+            _ => text_recipient || self.has_text_targets() || self.has_pane_header(),
+        }
+    }
+
     pub(crate) fn visible(&self, key: Key) -> bool {
         if self.key == key {
             return true;

@@ -44,3 +44,21 @@
 {"request":{"op":"query","selector":"#inline_only:inline"},"expect":{"keys":[]}}
 {"request":{"op":"query","selector":"#inline_only"},"expect":{"keys":[100]}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Viewport"]],"cell_styles":[[0,0,{"foreground":16777471}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":20,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":20,"rows":6}}}
+{"request":{"op":"submit","root":{"kind":"column","key":110,"children":[{"kind":"label","id":"recipient","key":111,"text":"Recipient"},{"kind":"button","id":"inactive","key":112,"text":"Disabled","action":9,"disabled":true},{"kind":"editor","key":113,"mode":"field"},{"kind":"label","key":114,"text":"Plain"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#recipient:can-focus { color: red; height: 2; } #inactive:can-focus:disabled { color: blue; }"},"expect":null}
+{"request":{"op":"query","selector":":can-focus"},"expect":{"keys":[112,113]}}
+{"request":{"op":"query","selector":":can-focus:disabled"},"expect":{"keys":[112]}}
+{"request":{"op":"draw"},"expect":{"focus":113},"cells":[[0,1,"Disabled"]],"cell_styles":[[0,1,{"foreground":16777471}]]}
+{"request":{"op":"text_recipient","key":111,"enabled":true},"expect":null}
+{"request":{"op":"query","selector":":can-focus"},"expect":{"keys":[111,112,113]}}
+{"request":{"op":"inspect","selector":"#recipient"},"expect":{"geometry":[{"key":111,"bounds":[0,0,20,2]}]}}
+{"request":{"op":"draw"},"expect":{"focus":113},"cells":[[0,0,"Recipient"],[0,2,"Disabled"]],"cell_styles":[[0,0,{"foreground":33488896}]]}
+{"request":{"op":"text_recipient","key":111,"enabled":false},"expect":null}
+{"request":{"op":"query","selector":":can-focus"},"expect":{"keys":[112,113]}}
+{"request":{"op":"inspect","selector":"#recipient"},"expect":{"geometry":[{"key":111,"bounds":[0,0,20,1]}]}}
+{"request":{"op":"draw"},"expect":{"focus":113},"cells":[[0,1,"Disabled"]]}
+{"request":{"op":"text_recipient","key":111,"enabled":true},"expect":null}
+{"request":{"op":"submit","root":{"kind":"placeholder","key":111,"id":"recipient","text":"New owner"}},"expect":{}}
+{"request":{"op":"query","selector":":can-focus"},"expect":{"keys":[]}}

@@ -27,6 +27,14 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - THEN only the inline viewport applies the rule and returns the inline query matches
 - AND suspending or resuming the inline terminal preserves the selector state
 
+#### Scenario: Query focus capability independently of enabled state
+- GIVEN a view has a disabled button, a focusable editor, and a plain node
+- WHEN a stylesheet or component query uses `:can-focus`
+- THEN the button and editor match the capability
+- AND the button remains disabled and cannot receive focus
+- AND registering or unregistering the plain node as a text recipient updates its match and layout
+- AND a replacement mount cannot inherit the previous owner's registration
+
 #### Scenario: Structural selectors follow displayed siblings
 - GIVEN a view contains siblings of different component types and a pane switcher
 - WHEN a caller reorders the siblings or selects another pane
