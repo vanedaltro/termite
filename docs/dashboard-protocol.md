@@ -655,6 +655,16 @@ offset changes. Changes to the visible selection emit
 updates its retained keys without scrolling. Rust exposes
 `Session::move_table_cursor` with a `TablePosition`.
 
+ABI 1.54 advertises `TERMITE_CAP_TABLE_CLICK_ACTIVATION`. Set
+`activate_on_cursor_click: true` to emit `table_selected` with
+`activated: true` when a left press hits the existing cursor
+coordinate. In row and column modes, that coordinate still includes
+both the row and column keys. Pressing a different cell moves the
+cursor and emits a non-activating event. Header and row label presses
+retain their own events. The option defaults to `false`, so existing
+tables activate through Enter. Rust exposes
+`Table::with_cursor_click_activation`.
+
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.

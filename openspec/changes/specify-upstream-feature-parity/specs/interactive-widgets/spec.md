@@ -31,6 +31,13 @@ applications to hide the selection cursor without disabling scrolling.
 - AND a visible selection change emits a non-activating selection event
 - AND hidden cursors retain the new keys without moving the viewport
 
+#### Scenario: Pointer presses can activate the current cursor coordinate
+- GIVEN a table enables pointer activation and has a visible cell, row, or column cursor
+- WHEN a left press hits the current row and column keys
+- THEN the table emits an activated selection in the current cursor mode
+- AND pressing a different cell moves the cursor and emits a non-activating selection
+- AND header and row label presses retain their own events with the cursor visible or hidden
+
 #### Scenario: Pointer hover follows the displayed table
 - GIVEN a table has a visible cursor, pinned bands, and cells styled by the application
 - WHEN the pointer moves over table content and the user scrolls

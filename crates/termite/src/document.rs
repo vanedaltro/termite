@@ -887,6 +887,8 @@ enum SceneLayout {
         row_labels: crate::TableRowLabels,
         show_cursor: Option<bool>,
         #[serde(default)]
+        activate_on_cursor_click: bool,
+        #[serde(default)]
         cursor_style: SceneTableCursorStyle,
         #[serde(default)]
         styled_cells: Vec<SceneTableCell>,
@@ -1344,6 +1346,7 @@ impl SceneLayout {
                 cell_padding,
                 row_labels,
                 show_cursor,
+                activate_on_cursor_click,
                 cursor_style,
                 styled_cells,
                 row_heights,
@@ -1387,6 +1390,7 @@ impl SceneLayout {
                     .with_header_height(header_height.unwrap_or(NonZeroU16::MIN))
                     .with_row_labels(row_labels)
                     .with_cursor_visible(show_cursor.unwrap_or(true))
+                    .with_cursor_click_activation(activate_on_cursor_click)
                     .with_cursor_style(cursor_style.build()?)
                     .with_styled_cells(cells)
                     .with_auto_columns(auto)

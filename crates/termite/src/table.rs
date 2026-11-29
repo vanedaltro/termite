@@ -274,6 +274,7 @@ pub struct Table {
     row_labels: TableRowLabels,
     label_width: u16,
     show_cursor: bool,
+    activate_on_cursor_click: bool,
     cursor_style: TableCursorStyle,
     cursor: TablePosition,
     left: usize,
@@ -301,6 +302,7 @@ impl Table {
             row_labels: TableRowLabels::default(),
             label_width: 0,
             show_cursor: true,
+            activate_on_cursor_click: false,
             cursor_style: TableCursorStyle::default(),
             cursor,
             left: 0,
@@ -456,6 +458,12 @@ impl Table {
     /// Hide the selection cursor while allowing the table to scroll.
     pub fn with_cursor_visible(mut self, visible: bool) -> Self {
         self.show_cursor = visible;
+        self
+    }
+
+    /// Activate a data cell when the pointer clicks the current cursor coordinate.
+    pub fn with_cursor_click_activation(mut self, enabled: bool) -> Self {
+        self.activate_on_cursor_click = enabled;
         self
     }
 
@@ -895,10 +903,14 @@ impl Table {
             } => Some(WidgetOutcome::TableRowLabelSelected {
                 row: self.rows[row].key,
             }),
-            TableHit { row, column } if self.show_cursor => {
-                self.select(row, column, bounds);
+            TableHit {
+                row: Some(row),
+                column: Some(column),
+            } if self.show_cursor => {
+                let before = self.cursor;
+                self.select(Some(row), Some(column), bounds);
                 self.top = offsets.1;
-                Some(self.outcome(false))
+                Some(self.outcome(self.activate_on_cursor_click && self.cursor == before))
             }
             _ => None,
         }

@@ -111,13 +111,14 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_LOG_WRITE_SCROLL, CAP_LOG_WIDTH_OPTIONS, CAP_LOG_DEFERRED_WRITES,
         CAP_LOG_ANIMATED_SCROLL, CAP_COMPONENT_QUERIES, CAP_TIMER_MISSED_TICKS,
         CAP_TIMER_DIAGNOSTICS, CAP_WORKER_STATES, CAP_REACTIVE_REFRESH,
-        CAP_TABLE_CELL_GEOMETRY, CAP_TABLE_CURSOR_STYLE, CAP_TABLE_CURSOR_MOVEMENT, _load,
+        CAP_TABLE_CELL_GEOMETRY, CAP_TABLE_CURSOR_STYLE, CAP_TABLE_CURSOR_MOVEMENT,
+        CAP_TABLE_CLICK_ACTIVATION, _load,
     )
 
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 53
+    assert api.termite_abi_version() & 0xFFFF >= 54
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -168,6 +169,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_TABLE_CELL_GEOMETRY
     assert capabilities & CAP_TABLE_CURSOR_STYLE
     assert capabilities & CAP_TABLE_CURSOR_MOVEMENT
+    assert capabilities & CAP_TABLE_CLICK_ACTIVATION
 
 
 def verify_terminal(stage, enhanced):
@@ -315,6 +317,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "data-table-hover")
     verify_replay(stage, sys.argv[2], "data-table-cursor-style")
     verify_replay(stage, sys.argv[2], "data-table-cursor-movement")
+    verify_replay(stage, sys.argv[2], "data-table-click-activation")
     verify_replay(stage, sys.argv[2], "data-table-labels")
     verify_replay(stage, sys.argv[2], "data-table-styles")
     verify_replay(stage, sys.argv[2], "data-table-heights")
