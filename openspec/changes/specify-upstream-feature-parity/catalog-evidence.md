@@ -29,7 +29,7 @@ equivalent, a narrower existing behavior, or a proposed capability.
 | Collapsible and ContentSwitcher | The installed gallery checks [collapse, reopening, focus recovery and editor retention](../../../tests/fixtures/gallery-content.ndjson#L73) and [pane switching](../../../tests/fixtures/gallery-content.ndjson#L180) | Verify hosted release installs |
 | Label, Static and Paragraph | Gallery 115–116 checks a static label following wrapped styled text. Gallery 194–195 checks end alignment and ellipsis at the cell boundary | Document the reusable static-content equivalent |
 | Link | Gallery 2–6 checks styled text link activation. The [standalone-link replay](../../../tests/fixtures/standalone-link.ndjson) checks focus, hover, underline, wide-cell link hits, and the URL returned on keyboard and pointer activation. The [transport PTY verifier](../../../tests/verify_transport.py) checks styled OSC 8 runs and repainting after opt-out | Verify release fixtures on the declared hosts |
-| Header and Footer | Gallery 72–84 checks the title and active footer hint. [Screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), and [header actions](../../../tests/fixtures/header-action.ndjson) check modes, gestures, reflow and a command palette action. [Footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [animation](../../../tests/fixtures/footer-animation.ndjson), [presentation](../../../tests/fixtures/footer-presentation.ndjson), and [groups](../../../tests/fixtures/footer-groups.ndjson) cover wheel routing, resize, reduced motion, compact density, aliases, group labels and individual action targets. [Pinned palette](../../../tests/fixtures/footer-palette.ndjson) covers hidden bindings, scope changes, alias handling, narrow widths and stable click targets while ordinary hints scroll | Audit the pinned header clock |
+| Header and Footer | Gallery 72–84 checks the title and active footer hint. [Screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), and [header actions](../../../tests/fixtures/header-action.ndjson) check modes, gestures, reflow and a command palette action. [Footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [animation](../../../tests/fixtures/footer-animation.ndjson), [presentation](../../../tests/fixtures/footer-presentation.ndjson), and [groups](../../../tests/fixtures/footer-groups.ndjson) cover wheel routing, resize, reduced motion, compact density, aliases, group labels and individual action targets. [Pinned palette](../../../tests/fixtures/footer-palette.ndjson) covers hidden bindings, scope changes, alias handling, narrow widths and stable click targets while ordinary hints scroll | The [mounted header clock probe](#header-clock) identified live time, formatting, and slot geometry to cover. |
 | HelpPanel and KeyPanel | [Help panels](../../../tests/fixtures/help-panels.ndjson) verify active scoped bindings and ancestor Markdown as focus changes, including modal suspension. [Intrinsic chrome](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) verifies the width of the help content. | The [mounted KeyPanel probe](#key-panel-binding-tables) confirms namespace headings, grouped aliases, styled inline descriptions, and scrolling gaps. Review the [binding table design](design.md#proposed-key-and-help-binding-tables). |
 | Tooltip | [Workspace overlay cases](../../../tests/fixtures/workspace.ndjson#L38) verify explicit tooltip paint and screen-stack retention. The [tooltip hover probe](#tooltip-hover-behavior) covers the automatic lifecycle. | Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips). |
 | Placeholder, Rule, Digits and Welcome | Gallery 192–193 checks muted placeholder, separator width, large digits and a title/subtitle pair | Document the public Termite names for the equivalents |
@@ -76,6 +76,25 @@ observed the tooltip disappear when its owner unmounted. The
 [automatic design](design.md#proposed-automatic-hover-tooltips)
 keeps that input policy and adds the hover lifecycle.
 [Pinned tooltip handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L1564) · [Pinned tooltip widget](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tooltip.py)
+
+### Header clock
+
+Mounted Textual 8.2.8 probes used a controlled local wall time. In a
+40-column header, the icon occupied columns 0–7, the title occupied
+columns 8–29, and the right slot occupied columns 30–39. A hidden clock
+left the same right slot blank. An enabled clock rendered `23:59:59`
+and showed `00:00:00` after the next scheduled refresh. A format change
+from `%H:%M:%S` to `%I:%M` showed `12:00`. Clicking the clock area
+expanded the header and its right slot to three rows. At 14 columns,
+the title collapsed to zero width and the right slot began at column 4,
+overlapping the icon's allocated region.
+
+Termite supports a custom leading action, the title and subtitle,
+and compact and tall headers. The header configuration has no clock
+format or reserved right slot. Clock implementation needs a reviewed
+wall-time and deterministic replay contract.
+[Pinned Header source](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_header.py) ·
+[Termite Header options](../../../crates/termite/src/chrome.rs)
 
 ### Key panel binding tables
 
