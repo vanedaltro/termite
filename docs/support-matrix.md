@@ -10,9 +10,9 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The source archive at `6fdaeae` passed the [installed consumer suite](../tests/verify-consumers.sh)
+The source archive at `b3ea948` passed the [installed consumer suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.24.13, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 4,889 expected replies across 124
+C++, Python, Go, and Lua each matched 4,913 expected replies across 124
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
 sources and passed against the candidate's ABI 1.71 library. The
@@ -22,15 +22,15 @@ action on pointer release across all four fullscreen adapters and
 Crossterm’s fixed and inline viewports.
 
 The Go binding also passed the staged consumer suite with Go 1.22.12,
-the minimum version series declared in its module, and the previous
-source-archive run used Go 1.27.4.
+the minimum version series declared in its module. The source-archive
+run at `03200ae` used Go 1.27.4.
 [Go module](../bindings/go/go.mod) · [CI toolchain](../.github/workflows/foundation.yml)
 
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
 | In-memory headless | Six independently installed language consumers on macOS arm64 | Deterministic clock, injected input, and styled logical frames. Live terminal operations require a live profile. [Transport replay](../tests/fixtures/transport.ndjson) |
-| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `6fdaeae` | Raw mode, alternate screen, resize, input, rendering, attribute transitions, styled OSC 8, suspend/resume and cleanup. The verifier checks raw-mode flags on startup and resume and exact settings on suspension and exit. The earlier Python assertion and retry are recorded in the [release audit](../openspec/changes/specify-upstream-feature-parity/release-audit.md#isolated-consumer-installation). [Transport PTY](../tests/verify_transport.py) |
-| Crossterm fixed and inline | Native Rust macOS PTY at `6fdaeae` | Primary screen, viewport-local geometry, scrollback insertion above inline content, viewport-aware styles, text effects, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
+| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `b3ea948` | Raw mode, alternate screen, resize, input, rendering, attribute transitions, styled OSC 8, suspend/resume and cleanup. The verifier checks raw-mode flags on startup and resume and exact settings on suspension and exit. The earlier Python assertion and retry are recorded in the [release audit](../openspec/changes/specify-upstream-feature-parity/release-audit.md#isolated-consumer-installation). [Transport PTY](../tests/verify_transport.py) |
+| Crossterm fixed and inline | Native Rust macOS PTY at `b3ea948` | Primary screen, viewport-local geometry, scrollback insertion above inline content, viewport-aware styles, text effects, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
 | Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `03200ae` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, button clicks, text effects, styled OSC 8, and suspension passed. Termwiz uses the default underline color and omits overline. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
 | Browser server | Local macOS protocol verification with Rust 1.88 at `03200ae` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
 | Chromium client on macOS 26.7 arm64 | Playwright 1.58.2 and Chromium 145.0.7632.6 in single-process mode at `03200ae` | Keyboard, clipboard, pointer routing, a single button action per click, header expansion, grouped footer actions after animated scrolling, resize, styled wide cells, full attributed frame equality with headless Rust, conceal, blink, reduced motion, and disconnect passed. [Browser verifier](../tests/verify_browser.cjs) |
@@ -92,7 +92,7 @@ so every requirement has an entry.
 | Charts and sparklines | Clipped line plots, labeled axes, colored legends, grouped bars, and multi-row sparklines with missing values, styled samples, and custom fill glyphs | Six APIs in [gallery steps 66–71](../tests/fixtures/gallery-content.ndjson#L66), [chart resize and labels](../tests/fixtures/chart-and-gauge.ndjson), and [sparkline presentation](../tests/fixtures/sparkline-presentation.ndjson) |
 | Canvas and drawing primitives | Points, line and shape drawing, clipped regions, clear, fill, mapped coordinates, single-cell markers and explicit 2×4 Braille dots | Six APIs in [gallery drawing cases](../tests/fixtures/gallery-content.ndjson#L172), [point checkpoints](../tests/fixtures/gallery-content.ndjson#L194), and [drawing marker replay](../tests/fixtures/drawing-markers.ndjson) |
 | Calendar and decorative rendering | Leap-day selection, featured dates, per-date event styles, keyed event replacement, configurable headings, compact sizing, styled adjacent dates with pointer navigation, and decorative cell drawing | Six APIs in [calendar steps 61–65](../tests/fixtures/gallery-content.ndjson#L61), [calendar events](../tests/fixtures/calendar-events.ndjson), and [calendar presentation](../tests/fixtures/calendar-presentation.ndjson). Original decorative artwork uses the [drawing contract](../openspec/specs/visualization-widgets/spec.md) |
-| Frame buffers and custom widgets | Keyed cell buffers, visual output, wide-cell ownership and native drawing | Six APIs in the [gallery drawing cases](../tests/fixtures/gallery-content.ndjson#L66). Native [allocator and drawable tests](../crates/termite/tests/alloc_profile.rs) compare custom buffer drawing with the document path |
+| Frame buffers and custom widgets | Keyed buffers, drawing commands, wide-cell occupancy and cursor bounds | Six APIs in the [drawing replay](../tests/fixtures/drawing-markers.ndjson#L10). Native [allocator and drawable tests](../crates/termite/tests/alloc_profile.rs) compare both snapshot formats and cursor placement with the document path. |
 | Terminal viewport modes | Headless replay, fullscreen lifecycle, fixed clipping and inline scrollback | Six APIs in [transport replay](../tests/fixtures/transport.ndjson). Native fixed/inline [PTY cases](../tests/verify_transport.py) |
 | Backend selection | Capability discovery, unsupported profile handling and opt-in fullscreen adapters | Six APIs in [transport replay](../tests/fixtures/transport.ndjson). [ABI probe and native optional backend PTYs](../tests/verify_transport.py) |
 | Browser transport | Session origin handling, pointer hints, input, resize, attributed frame parity and disconnect | Local Chromium client and browser host passed. The hosted Chromium candidate run is pending. [Browser verifier](../tests/verify_browser.cjs) |

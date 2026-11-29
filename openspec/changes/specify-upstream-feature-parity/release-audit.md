@@ -37,7 +37,7 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Charts and sparklines | Rust visual tests, staged gallery replay, the [named axes and dataset replay](../../../tests/fixtures/chart-and-gauge.ndjson) and [sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson) | The replays cover chart labels, legends and clipping, plus styled, missing and directional sparkline data. Audit the remaining chart configuration options and verify release installs on the declared hosts |
 | Canvas and drawing primitives | Rust drawing tests, staged gallery and [marker replay](../../../tests/fixtures/drawing-markers.ndjson) | Dot and custom single-cell glyphs and explicit Braille dots have replay evidence. The proposed shared raster covers additional visual modes and overlapping subcell colors |
 | Calendar and decorative rendering | [Calendar catalog cases](catalog-evidence.md#widget-cases), Rust visual tests, and staged gallery replay | Verify calendar presentation and date styles on the declared hosts and document original decorative equivalents |
-| Frame buffers and custom widgets | Staged authoring replay mounts keyed cell buffers and reads styled cells | Index cursor, stateful drawing, cell occupancy and integration equivalents |
+| Frame buffers and custom widgets | [Native custom buffer and drawing tests](../../../crates/termite/tests/alloc_profile.rs) compare both snapshot formats and cursor while caller state changes under the same key. [Installed drawing replay](../../../tests/fixtures/drawing-markers.ndjson#L10) checks attributes, ordered wide-cell clearing, resize, cursor and preserved mount identity. | Review and implement the [subcell raster design](design.md#proposed-subcell-raster-for-drawing-and-charts) and verify hosted release artifacts |
 | Terminal viewport modes | Staged transport replay and fixed/inline PTY suite | Rerun fullscreen, fixed and inline cases and record negotiated capabilities |
 | Backend selection | Milestone 5 optional backend PTY suite | Rerun the supported backends and index documented fallbacks and unsupported viewport requests |
 | Browser transport | [Chromium replay and server checks](#local-chromium-verification) | The candidate passed locally in single-process mode. Verify the default Ubuntu profile in hosted CI |
@@ -356,6 +356,15 @@ The [floating design](design.md#proposed-floating-select-menu) adds a
 separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
+
+At `b3ea948`, Rust, C, C++, Python, Go and Lua matched 4,913 replies
+each in 124 source-archive replays. The 24 added [drawing checks](../../../tests/fixtures/drawing-markers.ndjson#L10)
+cover wide attributed cells, ordered clearing, clipped resize, keyed
+replacement and cursor bounds. The native custom-buffer test compared
+both snapshot formats and cursor state with the shared drawing path.
+The embedded build and nine focused lifecycle, message and reactive
+tests passed on Rust 1.88. The current and legacy installed checks
+used Go 1.24.13 on macOS arm64.
 
 At `6fdaeae`, a detached checkout contained a deliberately failing
 copy of the foundation verifier. Archive mode passed the current

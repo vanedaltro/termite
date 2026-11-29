@@ -9,8 +9,8 @@ and foreign runtime I/O.
 Create a `CellBuffer` for the available columns and rows. Paint a
 `RichText` value into a rectangle with a clip and base style. Use
 `compose` to draw an existing buffer with an offset, and `clear` to
-erase whole glyphs in a region. `diff` yields changed coordinates
-and cells when both buffers have the same size. On resize, send the
+erase glyphs whose entire footprint is inside the region. `diff` yields
+changed coordinates and cells when both buffers have the same size. On resize, send the
 complete new buffer. A glyph with width greater than one occupies
 subsequent cells, whose width is zero. Use that occupancy when sending
 the cells to a display or rasterizer.
@@ -34,3 +34,11 @@ captured state, and applications can resubmit the same key when it changes.
 Use `Node::cell_buffer` to mount a buffer rendered elsewhere. Foreign bindings
 can produce equivalent styled cells with ordered `drawing` commands and set
 the same logical cursor through the document interface.
+
+Drawing commands inherit the drawing node's stylesheet text attributes.
+A later drawing command that replaces one cell of a wide glyph clears
+the old glyph's entire footprint. Resubmit a drawing with the same key to
+replace its commands without remounting the node. Resize clears a cursor
+whose coordinates fall outside the new viewport.
+[Native buffer and drawing checks](../crates/termite/tests/alloc_profile.rs) ·
+[Shared drawing replay](../tests/fixtures/drawing-markers.ndjson#L10)
