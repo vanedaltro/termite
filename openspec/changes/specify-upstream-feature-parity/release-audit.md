@@ -443,6 +443,15 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `783d95a`, the locked Rust 1.88 workspace suite passed 98 tests
+across 32 compiled test targets on macOS 26.7 arm64. The two tests
+marked for a live PTY passed through the installed consumer suite at
+`3ce33ce`, which has identical runtime and test sources. All three
+alloc-only rendering tests passed and the embedded consumer built for
+`thumbv7em-none-eabihf`. The 1,048 local evidence links in the active
+OpenSpec change and support matrix resolved at the tested revision.
+[Native frame tests](../../../crates/termite/tests/alloc_profile.rs) · [Embedded consumer](../../../examples/embedded)
+
 At `3ce33ce`, the six installed APIs matched 5,318 replies across 124
 fixtures. The 13 added checkpoints verify that a viewport resize keeps
 both cells of a wide caret glyph visible and styled, while preserving the

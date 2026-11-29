@@ -251,7 +251,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 
 - [x] Audit the inventory rows against the five delivered milestones. [First-pass audit](release-audit.md)
 - [ ] Review the release scope, design and task order with the maintainer. Confirm the declared host profiles.
-- [ ] Replace Ratatui terminal output and verify dependency removal before the release conformance run.
+- [x] Replace Ratatui terminal output and verify dependency removal before the release conformance run. [Local rendering profiles](release-audit.md#termite-owned-terminal-output)
 - [ ] Close application model and navigation gaps and verify routed events, owner teardown, mode restoration and help through staged consumers.
 - [ ] Close geometry, scrolling, cascade, theme and decoration gaps and verify constrained, overlapping and resized scenes on all six APIs.
 - [ ] Index named catalog cases and add missing assertions for widget behavior, visual properties, capability fallbacks and upstream equivalents.
