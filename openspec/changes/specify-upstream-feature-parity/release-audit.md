@@ -313,6 +313,16 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `157ba7e`, all six installed APIs matched 4,727 replies each
+across 123 replays. The fullscreen, fixed, and inline PTYs and five
+ABI 1.0 clients passed. The [PTY verifier](../../../tests/verify_transport.py)
+checks raw-mode local flags at startup and resume and logs the initial
+and observed settings if exact restoration fails. All 128 follow-up
+Python fullscreen cycles passed, and an injected flag mismatch confirmed
+the diagnostic. The cause of the earlier one-off assertion remains
+unconfirmed. The optional adapter PTYs, browser host, Chromium 145
+single-process run, and embedded build also passed on macOS arm64.
+
 At `1106b52`, each of the six installed APIs matched 4,727 replies
 across 123 replays on macOS 26.7 arm64 with Rust 1.88. The 19 new
 [display checkpoints](../../../tests/fixtures/stylesheet-display.ndjson#L39)
