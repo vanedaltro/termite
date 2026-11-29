@@ -47,6 +47,9 @@ Extends the Termite design across the shared runtime, rendering, public APIs, co
 
 ## Milestone 6 review
 
+Use the [maintainer review index](design.md#maintainer-review) to review
+the remaining designs, their sequencing, and the declared host profiles.
+
 - Close the remaining application model, compositor, style and navigation requirements using the current retained runtime and versioned C ABI.
 - Reconcile the [pinned inventory](feature-inventory.md) with Textual's documented TUI surface. Verify each named widget, style property and terminal UI behavior using Rust, C, C++, Python, Go and Lua consumer artifacts where applicable.
 - Replace Ratatui buffers, frame output, viewport painting and backend wrappers. Verify the resolved dependency graphs and workspace lockfile after removal.

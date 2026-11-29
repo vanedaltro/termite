@@ -1,6 +1,6 @@
 ## 1. Review the coverage contract
 
-- [ ] 1.1 Review the pinned feature inventory, architecture and scenarios. Confirm the supported platform and runtime profiles.
+- [ ] 1.1 Review the pinned feature inventory, architecture and scenarios. Confirm the supported platform and runtime profiles. [Maintainer review](design.md#maintainer-review)
 - [x] 1.2 Accept and implement the foundation change before exposing dependent features. [Foundation verification](../archive/2026-11-27-establish-termite-foundation/tasks.md)
 - [ ] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures.
 - [ ] 1.4 Reconcile the inventory against Textual 8.2.8's terminal UI documentation and built-in exports. Add any omitted observable behaviors and link each to an implementation task and release case.
