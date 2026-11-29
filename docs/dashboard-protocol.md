@@ -740,6 +740,15 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.
+- `line_gauge` displays a one-row track sized to the allocated width after
+  a left-aligned label and a one-cell gap. It takes `position` (default 0)
+  and `total` (default 100). The fill clamps at the total, and a zero total
+  displays an empty track. If omitted, `label` displays the rounded
+  percentage. A custom label accepts a string or styled spans and uses its
+  first line. Optional `filled` and `unfilled` objects set each segment's
+  single-cell `symbol`, `style`, and text `attributes`. Invalid symbols
+  reject the scene update. ABI 1.61 advertises `TERMITE_CAP_LINE_GAUGE`.
+  Rust exposes `LineGauge`, `LineGaugeSegment`, and `Node::line_gauge`.
 - `sparkline` takes integer `samples`, `columns`, and optional `bounds` as
   an inclusive minimum-maximum pair. Samples outside the bounds are clamped.
 - `chart` takes a `chart` object with integer `x` and `y` ranges as objects

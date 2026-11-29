@@ -2392,6 +2392,7 @@ impl<'view> Painter<'_, 'view> {
         match &node.kind {
             Kind::Label(text) | Kind::Button { text, .. } => text_columns(text),
             Kind::RichText(text) => span_columns(&text.as_text().spans),
+            Kind::LineGauge(_) => 0,
             Kind::Widget(widget) => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Row(children) => {
@@ -3490,6 +3491,10 @@ impl<'view> Painter<'_, 'view> {
                 let plain = text.as_text();
                 let flow = self.text_flow(plain.align, plain.overflow);
                 self.paint_attributed_text(node.key, bounds, clip, text, flow, bounds.height);
+            }
+            Kind::LineGauge(gauge) => {
+                let text = gauge.display(bounds.width);
+                self.paint_attributed_text(node.key, bounds, clip, &text, None, 1);
             }
             Kind::Widget(crate::Widget::Markdown(view)) => {
                 let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Wrap);

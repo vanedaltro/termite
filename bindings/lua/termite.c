@@ -291,5 +291,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_CALENDAR_EVENTS");
     lua_pushinteger(lua, TERMITE_CAP_CALENDAR_PRESENTATION);
     lua_setfield(lua, -2, "CAP_CALENDAR_PRESENTATION");
+    lua_pushinteger(lua, TERMITE_CAP_LINE_GAUGE);
+    lua_setfield(lua, -2, "CAP_LINE_GAUGE");
     return 1;
 }

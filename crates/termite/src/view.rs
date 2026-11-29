@@ -33,6 +33,7 @@ pub(crate) enum Kind {
     Column(Vec<Node>),
     Label(String),
     RichText(AttributedRichText),
+    LineGauge(Box<crate::LineGauge>),
     Widget(Widget),
     Panes(Panes),
     Chrome(Chrome),
@@ -143,6 +144,10 @@ impl Node {
 
     pub fn attributed_text(key: Key, text: AttributedRichText) -> Self {
         Self::new(key, Kind::RichText(text))
+    }
+
+    pub fn line_gauge(key: Key, gauge: crate::LineGauge) -> Self {
+        Self::new(key, Kind::LineGauge(Box::new(gauge)))
     }
 
     pub fn animated(key: Key, id: TransitionId, property: MotionProperty, child: Node) -> Self {
@@ -409,6 +414,9 @@ impl Node {
                 Kind::Widget(widget) if !widget.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
+                Kind::LineGauge(gauge) if !gauge.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
                 Kind::Button {
                     action,
                     enabled: true,
@@ -634,7 +642,7 @@ impl Node {
             Kind::Row(_) => ComponentKind::Row,
             Kind::Column(_) => ComponentKind::Column,
             Kind::Label(_) => ComponentKind::Label,
-            Kind::RichText(_) => ComponentKind::RichText,
+            Kind::RichText(_) | Kind::LineGauge(_) => ComponentKind::RichText,
             Kind::Widget(Widget::Editor(_)) => ComponentKind::Editor,
             Kind::Widget(Widget::Choice(_)) => ComponentKind::Choice,
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,

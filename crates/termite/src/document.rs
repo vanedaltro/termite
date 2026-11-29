@@ -916,17 +916,46 @@ impl SceneTableCursorStyle {
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum SceneBorderText {
+enum SceneInlineText {
     Plain(String),
     Styled(Vec<SceneAttributedSpan>),
 }
 
-impl SceneBorderText {
+impl SceneInlineText {
     fn build(self) -> Result<AttributedRichText, DocumentError> {
         match self {
             Self::Plain(text) => Ok(RichText::plain(text).into()),
             Self::Styled(spans) => attributed_spans(spans),
         }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneGaugeSegment {
+    symbol: Option<char>,
+    style: Option<SceneTextStyle>,
+    attributes: Option<SceneTextAttributes>,
+}
+
+impl SceneGaugeSegment {
+    fn build(
+        self,
+        default: crate::LineGaugeSegment,
+    ) -> Result<crate::LineGaugeSegment, DocumentError> {
+        Ok(crate::LineGaugeSegment {
+            symbol: self.symbol.unwrap_or(default.symbol),
+            style: self
+                .style
+                .map(SceneTextStyle::build)
+                .transpose()?
+                .unwrap_or(default.style),
+            attributes: self
+                .attributes
+                .map(SceneTextAttributes::build)
+                .transpose()?
+                .unwrap_or(default.attributes),
+        })
     }
 }
 
@@ -938,8 +967,8 @@ struct SceneNode {
     classes: Vec<String>,
     style: Option<SceneStyle>,
     help: Option<String>,
-    border_title: Option<SceneBorderText>,
-    border_subtitle: Option<SceneBorderText>,
+    border_title: Option<SceneInlineText>,
+    border_subtitle: Option<SceneInlineText>,
     #[serde(flatten)]
     layout: SceneLayout,
 }
@@ -1024,6 +1053,14 @@ enum SceneLayout {
         columns: u16,
         #[serde(default)]
         indicator: ProgressKind,
+    },
+    LineGauge {
+        #[serde(default)]
+        position: u64,
+        total: Option<u64>,
+        label: Option<SceneInlineText>,
+        filled: Option<SceneGaugeSegment>,
+        unfilled: Option<SceneGaugeSegment>,
     },
     Sparkline {
         samples: Vec<i64>,
@@ -1486,6 +1523,31 @@ impl SceneLayout {
                 }
                 .display(),
             ),
+            Self::LineGauge {
+                position,
+                total,
+                label,
+                filled,
+                unfilled,
+            } => {
+                let default = crate::LineGauge::default();
+                Node::line_gauge(
+                    key,
+                    crate::LineGauge {
+                        position,
+                        total: total.unwrap_or(default.total),
+                        label: label.map(SceneInlineText::build).transpose()?,
+                        filled: filled
+                            .map(|segment| segment.build(default.filled))
+                            .transpose()?
+                            .unwrap_or(default.filled),
+                        unfilled: unfilled
+                            .map(|segment| segment.build(default.unfilled))
+                            .transpose()?
+                            .unwrap_or(default.unfilled),
+                    },
+                )
+            }
             Self::Sparkline {
                 samples,
                 columns,
@@ -1764,11 +1826,11 @@ enum SceneUpdate {
     },
     BorderTitle {
         key: Key,
-        value: Option<SceneBorderText>,
+        value: Option<SceneInlineText>,
     },
     BorderSubtitle {
         key: Key,
-        value: Option<SceneBorderText>,
+        value: Option<SceneInlineText>,
     },
     Scroll {
         key: Key,
@@ -1815,7 +1877,7 @@ impl SceneUpdate {
                 return Ok(BuiltSceneUpdate::Caption {
                     key,
                     title,
-                    text: value.map(SceneBorderText::build).transpose()?,
+                    text: value.map(SceneInlineText::build).transpose()?,
                 });
             }
             Self::Scroll { key, x, y } => (key, Property::Scroll { x, y }),

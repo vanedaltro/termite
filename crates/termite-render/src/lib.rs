@@ -20,4 +20,4 @@ pub use rich_text::{
 pub use style::{
     AttributedStyle, Blink, Cell, Color, Style, TextAttributeOverrides, TextAttributes, Underline,
 };
-pub use visual::{Progress, ProgressKind, sparkline};
+pub use visual::{LineGauge, LineGaugeSegment, Progress, ProgressKind, sparkline};

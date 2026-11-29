@@ -1,0 +1,33 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":18,"rows":7}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":18,"rows":7}}}
+{"request":{"op":"submit","root":{"kind":"chart","key":1,"chart":{"x":{"min":0,"max":10},"y":{"min":0,"max":10},"rows":7,"legend":true,"x_label":"Seconds","y_label":"Value","series":[{"name":"Trend","kind":"line","marker":"o","points":[{"x":-2,"y":5},{"x":12,"y":5}]},{"name":"Peak","kind":"scatter","marker":"x","points":[{"x":5,"y":10},{"x":11,"y":9}]}]}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Value"],[0,1,"│"],[9,1,"x"],[0,2,"│ooooooooooooooooo"],[0,4,"└─────────────────"],[1,5,"Seconds"],[0,6,"o Trend  x Peak"]],"cell_styles":[[9,1,{"foreground":261}],[0,6,{"foreground":262}],[9,6,{"foreground":261}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":12,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":12,"rows":4}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"│"],[6,0,"x"],[0,1,"│ooooooooooo"],[0,3,"└───────────"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":18,"rows":3}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":18,"rows":3}}}
+{"request":{"op":"submit","root":{"kind":"line_gauge","key":2,"position":1,"total":2,"label":[{"text":"星","attributes":{"italic":true}}],"filled":{"symbol":"=","style":{"foreground":261,"background":258},"attributes":{"dim":true}},"unfilled":{"symbol":".","style":{"foreground":267,"bold":true},"attributes":{"underline":"single"}}}},"expect":{}}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"symbol":"星","attributes":{"italic":true}}}
+{"request":{"op":"inspect_cell","column":2,"row":0,"attributes":true},"expect":{"symbol":" "}}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"symbol":"=","foreground":261,"background":258,"attributes":{"dim":true}}}
+{"request":{"op":"inspect_cell","column":9,"row":0,"attributes":true},"expect":{"symbol":"="}}
+{"request":{"op":"inspect_cell","column":10,"row":0,"attributes":true},"expect":{"symbol":".","foreground":267,"bold":true,"attributes":{"underline":"single"}}}
+{"request":{"op":"inspect_cell","column":17,"row":0,"attributes":true},"expect":{"symbol":"."}}
+{"request":{"op":"inspect_cell","column":0,"row":1,"attributes":true},"expect":{"symbol":" "}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":12,"rows":3}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":12,"rows":3}}}
+{"request":{"op":"inspect_cell","column":6,"row":0,"attributes":true},"expect":{"symbol":"="}}
+{"request":{"op":"inspect_cell","column":7,"row":0,"attributes":true},"expect":{"symbol":"."}}
+{"request":{"op":"inspect_cell","column":11,"row":0,"attributes":true},"expect":{"symbol":"."}}
+{"request":{"op":"submit","root":{"kind":"line_gauge","key":2,"position":1,"total":3}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0," 33% ━━─────"]]}
+{"request":{"op":"submit","root":{"kind":"line_gauge","key":2,"position":9,"total":2,"label":"Ready"}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Ready ━━━━━━"]]}
+{"request":{"op":"submit","root":{"kind":"line_gauge","key":2,"position":9,"total":0}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"  0% ───────"]]}
+{"request":{"op":"submit","root":{"kind":"line_gauge","key":2,"position":1,"total":2,"label":"A\nignored"}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"A ━━━━━─────"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":1,"rows":2}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":1,"rows":2}}}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"symbol":"A"}}

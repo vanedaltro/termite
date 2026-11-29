@@ -94,6 +94,7 @@ const CapabilityAttributedText = C.TERMITE_CAP_ATTRIBUTED_TEXT
 const CapabilityTabStrip = C.TERMITE_CAP_TAB_STRIP
 const CapabilityCalendarEvents = C.TERMITE_CAP_CALENDAR_EVENTS
 const CapabilityCalendarPresentation = C.TERMITE_CAP_CALENDAR_PRESENTATION
+const CapabilityLineGauge = C.TERMITE_CAP_LINE_GAUGE
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

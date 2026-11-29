@@ -1,10 +1,18 @@
 //! Terminal-safe indicators and compact data views.
 
-use alloc::{format, string::String, vec};
+use alloc::{
+    format,
+    string::{String, ToString},
+    vec,
+};
 
 use serde::Deserialize;
+use unicode_width::UnicodeWidthChar;
 
-use crate::{Color, RichText, TextOverflow, TextSpan, TextStyle};
+use crate::{
+    AttributedRichText, AttributedTextSpan, Color, RichText, TextAlign, TextAttributeOverrides,
+    TextOverflow, TextSpan, TextStyle,
+};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -75,6 +83,109 @@ impl Progress {
             rows: Some(1),
             ..RichText::default()
         }
+    }
+}
+
+/// One segment of a thin, single-row gauge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LineGaugeSegment {
+    pub symbol: char,
+    pub style: TextStyle,
+    pub attributes: TextAttributeOverrides,
+}
+
+impl LineGaugeSegment {
+    fn valid(self) -> bool {
+        !self.symbol.is_control() && self.symbol.width() == Some(1)
+    }
+
+    fn span(self, columns: u16) -> AttributedTextSpan {
+        AttributedTextSpan {
+            span: TextSpan::plain(self.symbol.to_string().repeat(usize::from(columns)))
+                .styled(self.style),
+            attributes: self.attributes,
+        }
+    }
+}
+
+/// A left-aligned label followed by a thin bar sized to the available columns.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineGauge {
+    pub position: u64,
+    pub total: u64,
+    pub label: Option<AttributedRichText>,
+    pub filled: LineGaugeSegment,
+    pub unfilled: LineGaugeSegment,
+}
+
+impl Default for LineGauge {
+    fn default() -> Self {
+        Self {
+            position: 0,
+            total: 100,
+            label: None,
+            filled: LineGaugeSegment {
+                symbol: '━',
+                style: TextStyle {
+                    foreground: Some(Color::Cyan),
+                    ..TextStyle::default()
+                },
+                attributes: TextAttributeOverrides::default(),
+            },
+            unfilled: LineGaugeSegment {
+                symbol: '─',
+                style: TextStyle::default(),
+                attributes: TextAttributeOverrides::default(),
+            },
+        }
+    }
+}
+
+impl LineGauge {
+    pub fn valid(&self) -> bool {
+        self.filled.valid() && self.unfilled.valid()
+    }
+
+    pub fn display(&self, columns: u16) -> AttributedRichText {
+        if !self.valid() || columns == 0 {
+            return AttributedRichText::default();
+        }
+        let position = u128::from(self.position.min(self.total));
+        let total = u128::from(self.total.max(1));
+        let label = self.label.clone().unwrap_or_else(|| {
+            let percent = (position * 100 + total / 2) / total;
+            RichText::plain(format!("{percent:>3}%")).into()
+        });
+        let mut spans = label.into_spans();
+        if let Some((index, end)) = spans
+            .iter()
+            .enumerate()
+            .find_map(|(index, run)| run.span.text.find(['\r', '\n']).map(|end| (index, end)))
+        {
+            spans.truncate(index + 1);
+            spans[index].span.text.truncate(end);
+        }
+        for run in &mut spans {
+            run.span.target = None;
+        }
+        let label = AttributedRichText::new(spans)
+            .with_flow(TextAlign::Start, TextOverflow::Clip)
+            .with_viewport(0, 0, Some(1));
+        let label_width = label
+            .layout(columns, 1, None)
+            .last()
+            .map_or(0, |(glyph, _)| glyph.column.saturating_add(glyph.width));
+        let track = columns.saturating_sub(label_width.saturating_add(1));
+        let filled = (position * u128::from(track) / total) as u16;
+        let mut spans = label.into_spans();
+        if track > 0 {
+            spans.push(TextSpan::plain(" ").into());
+            spans.push(self.filled.span(filled));
+            spans.push(self.unfilled.span(track - filled));
+        }
+        AttributedRichText::new(spans)
+            .with_flow(TextAlign::Start, TextOverflow::Clip)
+            .with_viewport(0, 0, Some(1))
     }
 }
 

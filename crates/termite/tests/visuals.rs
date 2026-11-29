@@ -235,3 +235,23 @@ fn charts_clip_out_of_range_samples_and_indicators_keep_their_label() {
         "▄▅█"
     );
 }
+
+#[test]
+fn invalid_line_gauge_glyph_leaves_the_mounted_scene_intact() {
+    use termite::{LineGauge, ViewError};
+
+    let mut session = Session::headless(Size::new(10, 2), Theme::default()).unwrap();
+    let mut gauge = LineGauge {
+        position: 50,
+        ..LineGauge::default()
+    };
+    session.submit(Node::line_gauge(1, gauge.clone())).unwrap();
+    assert_eq!(line(&mut session, 0), " 50% ━━───");
+
+    gauge.filled.symbol = '星';
+    assert!(matches!(
+        session.submit(Node::line_gauge(1, gauge)),
+        Err(termite::Error::InvalidView(ViewError::InvalidWidget(1)))
+    ));
+    assert_eq!(line(&mut session, 0), " 50% ━━───");
+}
