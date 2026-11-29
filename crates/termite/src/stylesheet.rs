@@ -11,6 +11,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     Color, ComponentKind, Edge, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
     TextAlign, TextFlow, TextOverflow, TextStyle, ThemeAppearance,
+    border_merge::BorderMerge,
     component::Components,
     decoration::{EdgeColorRole, EdgeInsets, KeylineWeight, LineKind},
     scroll::ScrollSettings,
@@ -307,6 +308,7 @@ enum Property {
     BorderRight,
     BorderBottom,
     BorderLeft,
+    BorderMerge,
     BorderTitleAlign,
     BorderTitleBackground,
     BorderTitleColor,
@@ -641,6 +643,7 @@ pub(crate) struct SurfaceStyle<'a> {
     pub(crate) keyline: Option<Keyline>,
     pub(crate) outline: [Option<LineEdge>; 4],
     pub(crate) border: [Option<LineEdge>; 4],
+    pub(crate) border_merge: Option<BorderMerge>,
     pub(crate) padding: EdgeInsets,
     pub(crate) shadow: Option<Shadow<'a>>,
     pub(crate) border_title: CaptionStyle,
@@ -659,6 +662,7 @@ impl Default for SurfaceStyle<'_> {
             keyline: None,
             outline: [None; 4],
             border: [None; 4],
+            border_merge: None,
             padding: EdgeInsets::default(),
             shadow: None,
             border_title: CaptionStyle::default(),
@@ -825,6 +829,7 @@ enum Value {
     Hatch(String, Box<Value>),
     Keyline(KeylineWeight, Box<Value>),
     LineEdge(LineKind, Box<Value>),
+    BorderMerge(BorderMerge),
     Initial,
 }
 
@@ -1731,6 +1736,10 @@ impl Styles {
             keyline,
             outline,
             border,
+            border_merge: match winners[Property::BorderMerge as usize] {
+                Some((_, Value::BorderMerge(mode))) => Some(*mode),
+                _ => None,
+            },
             padding: Self::spacing(&winners, Property::PADDING),
             shadow: match winners[Property::Shadow as usize] {
                 Some((_, Value::Shadow(x, y, glyph, color))) => Some(Shadow {
@@ -2734,6 +2743,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "border-right" => Property::BorderRight,
         "border-bottom" => Property::BorderBottom,
         "border-left" => Property::BorderLeft,
+        "border-merge" => Property::BorderMerge,
         "border-title-align" => Property::BorderTitleAlign,
         "border-title-background" => Property::BorderTitleBackground,
         "border-title-color" => Property::BorderTitleColor,
@@ -2903,6 +2913,12 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             | Property::LinkBackground
             | Property::LinkColorHover
             | Property::LinkBackgroundHover => parse_color(value, true)?,
+            Property::BorderMerge => match value {
+                "exact" => Value::BorderMerge(BorderMerge::Exact),
+                "fuzzy" => Value::BorderMerge(BorderMerge::Fuzzy),
+                "replace" => Value::Initial,
+                _ => return None,
+            },
             Property::OutlineTop
             | Property::OutlineRight
             | Property::OutlineBottom

@@ -1,6 +1,7 @@
 //! A caller-driven terminal UI with a native Rust component API.
 mod authoring;
 mod backend_output;
+mod border_merge;
 #[cfg(feature = "browser")]
 pub mod browser;
 mod calendar;

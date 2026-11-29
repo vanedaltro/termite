@@ -212,6 +212,17 @@ uses reversed colors for its default title, while tab uses reversed
 colors for both captions. An explicit caption color or background
 overrides the respective default.
 
+Use `border-merge: exact` on panes whose border cells overlap. Matching
+negative margins, an offset, or explicitly positioned overlays can create
+the one-cell overlap. Exact merging uses the Unicode glyph that
+matches the combined strokes when one exists. `border-merge: fuzzy`
+also converts incompatible strokes to a supported junction, using
+the incoming weight where Unicode lacks that combination. The
+default `replace` uses the later border glyph, and `initial` restores
+that behavior. The later border supplies the cell style. Merge
+decisions affect the painted glyph and leave layout and pointer
+routing to the existing pane order.
+
 The `inspect` and `draw` operations report outer `bounds` and `clip`, with `content_bounds` and `content_clip` for bordered entries. Rust callers can also use `Frame::content_geometry`.
 
 ABI 1.16 advertises `TERMITE_CAP_BORDER_CAPTIONS`. A node can specify `border_title` for its top edge and `border_subtitle` for its bottom edge. Each accepts a literal string or an array of styled text spans. Rust uses `Node::with_border_title` and `Node::with_border_subtitle` with `RichText`. Use the corresponding `update` properties to change captions without changing layout or component identity. A null value clears the caption.

@@ -57,6 +57,13 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 ### Requirement: Decorations and state styling
 Widgets SHALL support per-edge borders, collapsed borders, styled titles and subtitles, outlines, keylines, hatches, backgrounds, tints, cell opacity, text and link styles, scrollbar styles, and pointer hints where supported.
 
+#### Scenario: Overlapping borders share junction cells
+- GIVEN panes overlap by one border cell and the stylesheet enables border merging
+- WHEN the compositor paints the overlapping edges
+- THEN exact mode uses a matching Unicode junction when available and fuzzy mode resolves incompatible strokes to supported junctions
+- AND the later border controls the cell style and the existing pane order controls hit testing
+- AND the shared glyphs clip and recompute on resize
+
 #### Scenario: Specialized edges use the widget and backdrop colors
 - GIVEN a widget has a border or outline with a specialized glyph family
 - WHEN it paints over a backdrop with different colors
