@@ -44,3 +44,19 @@ Termite SHALL provide bar and grouped bar charts, sparklines, and line and scatt
 - AND numeric samples keep their style and scale to the available height
 - AND the earliest sample stays at the right edge and zero uses the empty fill symbol
 - AND invalid symbol widths or inverted bounds leave the previous scene intact
+
+#### Scenario: Preserve plot geometry as the legend appears or hides
+
+- GIVEN a chart has styled axis ticks, named and unnamed datasets, and an overlay legend with size limits
+- WHEN the plot is resized and either legend limit is exceeded
+- THEN the chart SHALL keep both datasets plotted relative to the available axes and bounds
+- AND the legend SHALL show only named datasets when it fits and be hidden when it exceeds either limit
+- AND toggling the legend within one viewport SHALL leave dataset projection unchanged
+
+#### Scenario: Plot fractional data with a configurable area baseline
+
+- GIVEN a chart has finite fractional bounds and line and area series with the same points
+- WHEN the area series configures its Y fill baseline
+- THEN both series SHALL use the same projected geometry
+- AND the area fill SHALL extend from each visible segment toward the configured baseline within the plot clip
+- AND invalid bounds or non-finite coordinates SHALL leave the existing scene intact

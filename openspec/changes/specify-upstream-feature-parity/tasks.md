@@ -163,6 +163,8 @@
   - [x] Verify keyed calendar event styling, updates and rollback of invalid dates. [Calendar events](../../../tests/fixtures/calendar-events.ndjson)
   - [x] Verify optional calendar headers, adjacent-month dates and compact sizing. [Calendar presentation](../../../tests/fixtures/calendar-presentation.ndjson)
   - [x] Verify the responsive thin gauge and named chart axes and legend. [Chart and gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson)
+  - [x] Audit Ratatui chart axes, legend visibility, dataset paint and fractional line and area series. [Chart probe](catalog-evidence.md#chart-axes-legends-and-datasets)
+  - [ ] Review the [chart axes, legends and datasets design](design.md#proposed-chart-axes-legends-and-datasets), then implement and verify the opt-in presentation across installed APIs and display profiles.
   - [x] Verify cell markers and explicit Braille occupancy through all six installed consumers. [Drawing marker replay](../../../tests/fixtures/drawing-markers.ndjson)
   - [x] Verify multi-row sparkline scaling, direction, styled and absent samples, custom glyphs, and the legacy one-row path. [Sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson)
   - [x] Probe the pinned indicator's repaint, reduced-motion, custom cover, geometry and input behavior. [Loading indicator evidence](catalog-evidence.md#loading-indicator-and-component-cover)

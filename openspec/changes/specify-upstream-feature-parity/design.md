@@ -775,3 +775,44 @@ per cell. [Pinned marker catalog](https://github.com/ratatui/ratatui/blob/e665c3
 
 Maintainer review is pending for the shared raster, batching, and
 cross-language API contract.
+
+## Proposed chart axes, legends and datasets
+
+Add an opt-in chart presentation through a typed Rust constructor and
+the shared scene. Preserve existing `Chart`, `ChartRange` and
+`ChartSeries` struct literals and document shapes. Reuse Termite's node
+decoration and border APIs for the chart's outer frame. The
+[pinned chart probe](catalog-evidence.md#chart-axes-legends-and-datasets)
+records layout, style precedence and plot geometry.
+
+- Accept independent X and Y axis titles, tick-label lists, alignment
+  and styles. Allocate tick space before projection. Place ticks in data
+  order from minimum to maximum and preserve their grapheme widths and
+  attributed spans. Measure both axes together so a long label cannot
+  eliminate the data plot. At small sizes, suppress labels or titles
+  before drawing text beyond the chart's clip. An empty tick list
+  leaves that axis's gutter and rule absent in the new presentation.
+- Place named datasets in a measured overlay legend at any corner or
+  edge center. Omit unnamed datasets from the legend and keep them in
+  the plot. Distinguish an absent name from an empty name on a dataset.
+  Support hiding the legend explicitly and independent width and height
+  limits in cells or as fractions of the plot, with a quarter of each
+  dimension as the default. Support an uncapped dimension and hide an
+  overlay that cannot fit without clipping its entries or covering an
+  axis title. Apply the dataset style over each separately styled name.
+- Accept finite fractional bounds and samples in the opt-in scene.
+  Normalize against each ordered range before projecting and clip in
+  plot space before rasterization. Preserve complete legacy integer
+  behavior, including grouped bar offsets. Support explicit dataset
+  styles and markers on scatter, line, bar and area series. Area fills
+  the visible segment towards a configurable Y baseline, defaulting to
+  zero, and visits only cells or subcells within the clip. Reuse the
+  proposed subcell raster for named marker modes. Preserve per-marker
+  compositing and projected color, sharing one plot rectangle across
+  datasets even when legend visibility changes.
+- Validate input before replacing the current scene. Verify wide styled
+  ticks, all supported alignments and endpoints, named and unnamed datasets,
+  legend placement and independent suppression, fractional geometry,
+  nonzero area baselines, clipped crossings, overlapping colors,
+  invalid bounds and old snapshots. Compare cells and styles across all
+  six installed consumers, then check PTY and browser output.

@@ -34,7 +34,7 @@ equivalent, a narrower existing behavior, or a proposed capability.
 | Tooltip | [Workspace overlay cases](../../../tests/fixtures/workspace.ndjson#L38) verify explicit tooltip paint and screen-stack retention. The [tooltip hover probe](#tooltip-hover-behavior) covers the automatic lifecycle. | Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips). |
 | Placeholder, Rule, Digits and Welcome | Gallery 192–193 checks muted placeholder, separator width, large digits and a title/subtitle pair | Document the public Termite names for the equivalents |
 | ProgressBar, LoadingIndicator, Gauge and LineGauge | Gallery 66–69 and 174–175 checks determinate, phased, gauge and busy output. The [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) checks an adaptive track, formatted labels, segment symbols and styles, clamping and narrow widths | Review [automatic loading and cover behavior](#loading-indicator-and-component-cover) and verify hosted installs |
-| BarChart, Bar, BarGroup, Sparkline, Chart, Axis and Dataset | Gallery 66–71 and 176–177 checks samples, clipped line plotting, axes, grouped bars and series colors. The [chart replay](../../../tests/fixtures/chart-and-gauge.ndjson) checks named axes, colored dataset legend entries, clipped series and label suppression after resize. The [sparkline replay](../../../tests/fixtures/sparkline-presentation.ndjson) checks direction, absent samples, styles, custom symbols and two-dimensional resize | Verify the release installs on the declared hosts and finish auditing the remaining axis and dataset configuration options |
+| BarChart, Bar, BarGroup, Sparkline, Chart, Axis and Dataset | Gallery 66–71 and 176–177 checks samples, clipped line plotting, axes, grouped bars and series colors. The [chart replay](../../../tests/fixtures/chart-and-gauge.ndjson) checks named axes, colored dataset legend entries, clipped series and label suppression after resize. The [sparkline replay](../../../tests/fixtures/sparkline-presentation.ndjson) checks direction, absent samples, styles, custom symbols and two-dimensional resize | The [Ratatui chart probe](#chart-axes-legends-and-datasets) confirms gaps in tick labels, legends, fractional points and area series. Review the [chart presentation design](design.md#proposed-chart-axes-legends-and-datasets) and verify the release installs. |
 | Canvas, Shape, Points, Line, Rectangle, Circle, Map, Clear and Fill | Gallery 66–67 and 172–179 checks clipping and layering, clear and fill, rectangle, circle, mapped coordinates and Braille. Gallery 194–195 checks single and multiple points. The [marker replay](../../../tests/fixtures/drawing-markers.ndjson) checks default dot, literal block, bar and custom glyphs, all eight Braille positions, same-cell replacement, clipping after resize and projected marks | Review the proposed raster for shared marker layers, two-color half-blocks and quadrant, sextant and octant patterns |
 | Monthly and CalendarEventStore | Gallery 61–65 checks leap-day selection and featured-date styling. [Calendar events](../../../tests/fixtures/calendar-events.ndjson) checks per-date styles, replacement and removal, retained selection, and events on another month. [Calendar presentation](../../../tests/fixtures/calendar-presentation.ndjson) checks independently styled headers, adjacent-month dates, layered day and event styles, compact layout, pointer navigation, and supported date bounds. [Native calendar tests](../../../crates/termite/tests/visuals.rs) check invalid-date rollback | Verify the release installs on the declared hosts |
 | Logo, Mascot and Block | Custom drawing and cell-buffer paths provide building blocks for original artwork and framed content | Document the branded equivalents and verify the remaining titled border cases |
@@ -76,6 +76,27 @@ observed the tooltip disappear when its owner unmounted. The
 [automatic design](design.md#proposed-automatic-hover-tooltips)
 keeps that input policy and adds the hover lifecycle.
 [Pinned tooltip handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L1564) · [Pinned tooltip widget](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tooltip.py)
+
+### Chart axes, legends and datasets
+
+A standalone Rust probe rendered Ratatui 0.30.2 into cell buffers with
+the published `ratatui-widgets` 0.3.2 chart source. The source matched
+the inventory commit. Ratatui stayed outside Termite's dependency graph.
+
+| Case | Observed behavior |
+| --- | --- |
+| Place styled ticks and titles around a 32 × 12 chart | The X ticks read `lo`, `mid`, and `hi` below the plot. The Y ticks read `high` above `low` in a left gutter. Ratatui draws axes when the corresponding tick list is present and places short titles inside the plot. |
+| Render one named series and one unnamed series with the bottom-right legend | Both series plotted. The legend showed only the named series, inside a box. Setting the legend width limit to zero suppressed the box. The source exposes eight positions, explicit disablement and independent width and height limits. |
+| Set the legend name to blue and the dataset to bold red | The plotted point was red without bold. The name in the legend was bold red. |
+| Compare line and area using fractional points and a fill baseline of −0.5 in an 11 × 9 plot | The line used 11 marker cells and the area used 49. Both used the same axis bounds and point positions. |
+
+Termite passed the 33 existing chart and gauge assertions on the native
+replay. Its chart accepts integer bounds and points, axis captions, a
+single-row legend, and line, scatter and bar series. Direct requests for
+fractional points, area series, tick labels and legend placement were
+rejected by the current document shape. The [proposed presentation](design.md#proposed-chart-axes-legends-and-datasets)
+adds these behaviors while retaining existing chart requests.
+[Pinned chart source](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/chart.rs) · [Termite chart source](../../../crates/termite/src/chart.rs)
 
 ### Header clock
 

@@ -26,6 +26,7 @@ Termite needs a reviewable contract for the graphical and application features p
 
 - **input-and-navigation** Extend the delivered workspace behavior with component enter and leave events, descendant focus notifications, screen modes, and reusable help panels. Add a scrollable binding table for KeyPanel and HelpPanel with namespace titles, grouped aliases, and inline binding help.
 - **interactive-widgets** Extend the header with an optional formatted clock and a deterministic wall-time source for replay and snapshot tests.
+- **visualization-widgets** Add opt-in chart axes, overlay legends, fractional dataset coordinates and filled-area series.
 - **rendering-and-platforms** Deliver Termite-owned terminal output while preserving supported backends, viewport semantics, and public frame behavior.
 
 ### Delivered in Milestone 4
