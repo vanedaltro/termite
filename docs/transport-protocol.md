@@ -52,7 +52,7 @@ The logical frame retains the resolved attributes on every profile.
 | Crossterm, Termina and Termion | Emit ANSI conceal, slow and rapid blink, double underline, overline and underline color. The terminal determines which effects are visible. |
 | Termwiz on Unix | Emits conceal, slow and rapid blink, and double underline. Its terminfo renderer uses the default underline color and omits overline. A cell requesting both bold and dim displays bold. |
 | Browser | Hidden glyphs retain their cell width and background. Slow and rapid blink use 1 s and 0.4 s periods and retain their phase across frame updates. The browser shows a steady glyph when reduced motion is requested. Double underline, overline and underline color are rendered in CSS. |
-| SVG export | Renders decorations and conceal in a static frame. Glyph ink is clipped to each grapheme's allocated cells. Blinking glyphs use their visible phase. |
+| SVG export | Renders decorations and conceal in a static frame. Glyph ink is clipped to each grapheme's allocated cells. Decorations use pixel-aligned bands across those cells, including spaces, and preserve their resolved colors at the export's native resolution. Blinking glyphs use their visible phase. |
 
 Terminal hyperlink runs use the same backend attribute fallbacks as
 ordinary glyphs. Termwiz uses SGR 21 for double underline and the

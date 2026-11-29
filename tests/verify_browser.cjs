@@ -49,6 +49,52 @@ async function verifySvgClipping(page, replay) {
     assert.ok(wideLeft || wideRight, "the exported wide glyph has visible ink");
 }
 
+async function verifySvgDecorations(page, replay) {
+    const {svg} = replayReplies(replay, [
+        {op: "submit", root: {kind: "rich_text", key: 1, spans: [
+            {text: " ", attributes: {underline: "single", underline_color: 0x0100ff00}},
+            {text: "界", attributes: {underline: "double", underline_color: 2}},
+            {text: "H", style: {background: 0x01123456}, attributes: {
+                hidden: true, underline: "double", underline_color: 2, overline: true,
+            }},
+            {text: " "},
+        ]}},
+        {op: "snapshot_svg"},
+    ]).at(-1);
+    const pixels = await page.evaluate(async (svg) => {
+        const image = new Image();
+        image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = 40;
+        canvas.height = 16;
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+        const colors = (column, row, width, height) => {
+            const {data} = context.getImageData(column, row, width, height);
+            const rgb = new Set();
+            for (let offset = 0; offset < data.length; offset += 4) {
+                rgb.add(data.slice(offset, offset + 3).join(","));
+            }
+            return [...rgb];
+        };
+        return {
+            spaceUnderline: colors(0, 15, 8, 1),
+            upperWideUnderline: colors(8, 13, 16, 1),
+            lowerWideUnderline: colors(8, 15, 16, 1),
+            hidden: colors(24, 0, 8, 16),
+            after: colors(32, 0, 8, 16),
+        };
+    }, svg);
+    assert.deepEqual(pixels, {
+        spaceUnderline: ["0,255,0"],
+        upperWideUnderline: ["0,255,255"],
+        lowerWideUnderline: ["0,255,255"],
+        hidden: ["18,52,86"],
+        after: ["0,0,0"],
+    });
+}
+
 function headlessFrame(replay) {
     const scene = {key: 1, kind: "column", children: [
         {key: 2, kind: "header", id: "heading", options: {expand_on_click: true}},
@@ -164,6 +210,7 @@ async function verify() {
         browser = await chromium.launch({args});
         const page = await browser.newPage({viewport: {width: 640, height: 256}, reducedMotion: "no-preference"});
         await verifySvgClipping(page, path.resolve(process.argv[3]));
+        await verifySvgDecorations(page, path.resolve(process.argv[3]));
         await page.addInitScript(() => {
             window.termiteFrames = [];
             document.addEventListener("termite:frame", (event) => {
@@ -300,7 +347,7 @@ async function verify() {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium SVG glyph clipping, input, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
+        console.log("Chromium SVG glyph clipping and decoration colors, input, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();

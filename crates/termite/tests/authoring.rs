@@ -96,10 +96,16 @@ fn svg_exports_attributed_glyphs_and_keeps_hidden_backgrounds() {
     let svg = session.draw().unwrap().snapshot_svg();
     assert!(svg.contains("fill=\"#595959\" font-family="));
     assert!(svg.contains("font-style=\"italic\" textLength=\"16\""));
-    assert!(svg.contains("M0 13h16\" stroke=\"#00ffff\""));
-    assert!(svg.contains("M0 15h16\" stroke=\"#00ffff\""));
-    assert!(svg.contains("M0 2h16\" stroke=\"#595959\""));
-    assert!(svg.contains("M0 8h16\" stroke=\"#595959\""));
+    for (row, color) in [
+        (13, "#00ffff"),
+        (15, "#00ffff"),
+        (2, "#595959"),
+        (8, "#595959"),
+    ] {
+        assert!(svg.contains(&format!(
+            r#"<rect x="0" y="{row}" width="16" height="1" fill="{color}"/>"#
+        )));
+    }
     assert!(svg.contains("fill=\"#123456\""));
     assert_eq!(svg.matches("<text ").count(), 1);
 }

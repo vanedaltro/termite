@@ -20,3 +20,7 @@
 {"request":{"op":"advance_clock","millis":50},"expect":null}
 {"request":{"op":"poll_runtime"},"expect":{"kind":"timer","action":8,"owner":1}}
 {"request":{"op":"transition_value","id":9},"expect":{"number":5}}
+{"request":{"op":"submit","root":{"kind":"rich_text","key":30,"spans":[{"text":" ","attributes":{"underline":"single","underline_color":16842496}},{"text":"界","attributes":{"underline":"double","underline_color":2}},{"text":"H","style":{"background":17970262},"attributes":{"hidden":true,"underline":"double","underline_color":2,"overline":true}}]}},"expect":{}}
+{"request":{"op":"inspect_cell","column":2,"row":0,"attributes":true},"expect":{"symbol":"","width":0,"attributes":{"underline":"double","underline_color":2}}}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"symbol":"H","width":1,"attributes":{"hidden":true,"overline":true,"underline":"double","underline_color":2}}}
+{"request":{"op":"snapshot_svg"},"expect":{},"svg_spans":["界"]}

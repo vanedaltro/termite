@@ -271,8 +271,12 @@ fn hex_color([red, green, blue]: [u8; 3]) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
-fn svg_line(output: &mut String, x: u32, y: u32, width: u32, stroke: &str) {
-    write!(output, "<path d=\"M{x} {y}h{width}\" stroke=\"{stroke}\"/>").expect("String write");
+fn svg_line(output: &mut String, x: u32, y: u32, width: u32, fill: &str) {
+    write!(
+        output,
+        "<rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"1\" fill=\"{fill}\"/>"
+    )
+    .expect("String write");
 }
 
 fn escape_xml(output: &mut String, text: &str) {

@@ -141,6 +141,12 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - THEN each glyph SHALL paint only inside its allocated cells
 - AND a wide grapheme SHALL remain one text element spanning its complete allocation
 
+#### Scenario: Preserve decoration colors in rasterized SVG
+- GIVEN a static export contains explicitly colored underlined spaces and wide graphemes beside concealed text
+- WHEN the SVG is rasterized at its native dimensions
+- THEN each underline row SHALL preserve its resolved color across the glyph's allocated columns
+- AND concealed text SHALL retain its background without glyph or decoration ink
+
 #### Scenario: Inline overrides follow grapheme boundaries
 - GIVEN a rich-text or markup run overrides an inherited attribute and a grapheme crosses a span boundary
 - WHEN the app wraps, clips or scrolls the run
