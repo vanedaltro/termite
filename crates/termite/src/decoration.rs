@@ -13,6 +13,7 @@ pub(crate) enum LineKind {
     Panel,
     Round,
     Solid,
+    Tab,
     Tall,
     Thick,
     VerticalKey,
@@ -37,9 +38,21 @@ impl LineKind {
             "tall" => Self::Tall,
             "thick" => Self::Thick,
             "vkey" => Self::VerticalKey,
-            "wide" | "tab" => Self::Wide,
+            "tab" => Self::Tab,
+            "wide" => Self::Wide,
             _ => return None,
         })
+    }
+
+    pub(crate) fn uses_outer_background(self) -> bool {
+        matches!(
+            self,
+            Self::Inner | Self::Block | Self::Panel | Self::Tall | Self::Tab | Self::Wide
+        )
+    }
+
+    pub(crate) fn flips_caption(self, top: bool) -> bool {
+        matches!(self, Self::Tab) || top && matches!(self, Self::Panel)
     }
 
     pub(crate) fn glyphs(self) -> EdgeGlyphs {
@@ -68,7 +81,42 @@ impl LineKind {
             Self::Tall => ["▊", "▔", "▎", "▊", "▎", "▊", "▁", "▎"],
             Self::Thick => ["█", "▀", "█", "█", "█", "█", "▄", "█"],
             Self::VerticalKey => ["▏", " ", "▕", "▏", "▕", "▏", " ", "▕"],
-            Self::Wide => ["▁", "▁", "▁", "▎", "▊", "▔", "▔", "▔"],
+            Self::Wide | Self::Tab => ["▁", "▁", "▁", "▎", "▊", "▔", "▔", "▔"],
+        };
+        use EdgeColorRole::{Current, Inner, InnerInk, Outer, OuterInk};
+        let roles = match self {
+            Self::Inner => [Outer; 8],
+            Self::Block => [Outer, Outer, Outer, Inner, Inner, Outer, Outer, Outer],
+            Self::Panel | Self::Tall => [
+                OuterInk, Inner, Outer, OuterInk, Outer, OuterInk, Inner, Outer,
+            ],
+            Self::Wide | Self::Tab => [Outer, Outer, Outer, Inner, InnerInk, Outer, Outer, Outer],
+            _ => [Current; 8],
+        };
+        let [
+            top_left,
+            top,
+            top_right,
+            left,
+            right,
+            bottom_left,
+            bottom,
+            bottom_right,
+        ] = {
+            let symbols = [
+                top_left,
+                top,
+                top_right,
+                left,
+                right,
+                bottom_left,
+                bottom,
+                bottom_right,
+            ];
+            std::array::from_fn(|index| EdgeGlyph {
+                symbol: symbols[index],
+                color: roles[index],
+            })
         };
         EdgeGlyphs {
             top_left,
@@ -83,15 +131,30 @@ impl LineKind {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum EdgeColorRole {
+    Current,
+    Inner,
+    Outer,
+    OuterInk,
+    InnerInk,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct EdgeGlyph {
+    pub(crate) symbol: &'static str,
+    pub(crate) color: EdgeColorRole,
+}
+
 pub(crate) struct EdgeGlyphs {
-    pub(crate) top_left: &'static str,
-    pub(crate) top: &'static str,
-    pub(crate) top_right: &'static str,
-    pub(crate) left: &'static str,
-    pub(crate) right: &'static str,
-    pub(crate) bottom_left: &'static str,
-    pub(crate) bottom: &'static str,
-    pub(crate) bottom_right: &'static str,
+    pub(crate) top_left: EdgeGlyph,
+    pub(crate) top: EdgeGlyph,
+    pub(crate) top_right: EdgeGlyph,
+    pub(crate) left: EdgeGlyph,
+    pub(crate) right: EdgeGlyph,
+    pub(crate) bottom_left: EdgeGlyph,
+    pub(crate) bottom: EdgeGlyph,
+    pub(crate) bottom_right: EdgeGlyph,
 }
 
 /// Space consumed by the top, right, bottom and left edges of a widget.

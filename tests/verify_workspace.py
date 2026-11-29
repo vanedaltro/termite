@@ -273,6 +273,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-decorations")
     verify_replay(stage, sys.argv[2], "stylesheet-borders")
     verify_replay(stage, sys.argv[2], "stylesheet-edge-shorthands")
+    verify_replay(stage, sys.argv[2], "stylesheet-edge-colors")
     verify_replay(stage, sys.argv[2], "border-captions")
     verify_replay(stage, sys.argv[2], "stylesheet-keylines")
     verify_replay(stage, sys.argv[2], "stylesheet-opacity")

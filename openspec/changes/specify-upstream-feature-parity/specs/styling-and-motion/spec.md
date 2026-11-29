@@ -57,6 +57,14 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 ### Requirement: Decorations and state styling
 Widgets SHALL support per-edge borders, collapsed borders, styled titles and subtitles, outlines, keylines, hatches, backgrounds, tints, cell opacity, text and link styles, scrollbar styles, and pointer hints where supported.
 
+#### Scenario: Specialized edges use the widget and backdrop colors
+- GIVEN a widget has a border or outline with a specialized glyph family
+- WHEN it paints over a backdrop with different colors
+- THEN edge cells use the widget or underlying background according to their glyph role
+- AND reversed edge cells use the appropriate background as the glyph color
+- AND panel and tab captions use their default inversions and allow explicit color overrides
+- AND layout and hit geometry remain tied to the enabled edges
+
 #### Scenario: Border and outline shorthands combine independent fields
 - GIVEN a stylesheet decorates a widget over a known background
 - WHEN a border or outline declares its line family, color, and percentage in any order

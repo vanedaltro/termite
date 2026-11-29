@@ -10,7 +10,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     Cell, Color, Edge, Error, Geometry, Key, Node, Rect, Size, Style, TextGlyph, TextStyle,
     TextTarget, Theme,
-    decoration::{EdgeInsets, KeylineGrid, extent},
+    decoration::{EdgeColorRole, EdgeInsets, KeylineGrid, extent},
     editor::EditorLayout,
     layout::{
         FlowLength, GridCursor, GridLength, GridSlot, GridSpanMeasurement, Tracks,
@@ -672,7 +672,28 @@ impl Frame {
         }
     }
 
-    fn paint_edges(&mut self, bounds: Rect, clip: Rect, edges: [Option<LineEdge>; 4]) {
+    fn edge_backdrop(&self, bounds: Rect, clip: Rect) -> HashMap<(i32, i32), Color> {
+        let horizontal = [bounds.y, bounds.bottom() - 1]
+            .into_iter()
+            .filter(|&row| row >= clip.y && row < clip.bottom())
+            .flat_map(|row| (clip.x..clip.right()).map(move |column| (column, row)));
+        let vertical = [bounds.x, bounds.right() - 1]
+            .into_iter()
+            .filter(|&column| column >= clip.x && column < clip.right())
+            .flat_map(|column| (clip.y..clip.bottom()).map(move |row| (column, row)));
+        horizontal
+            .chain(vertical)
+            .map(|(x, y)| ((x, y), self.background_at(self.index(x as u16, y as u16))))
+            .collect()
+    }
+
+    fn paint_edges(
+        &mut self,
+        bounds: Rect,
+        clip: Rect,
+        edges: [Option<LineEdge>; 4],
+        paint: &SurfacePaint<'_>,
+    ) {
         let [top, right, bottom, left] = edges;
         if clip.empty() || (top.is_none() && right.is_none() && bottom.is_none() && left.is_none())
         {
@@ -695,7 +716,6 @@ impl Frame {
                 } else {
                     (glyphs.bottom_left, glyphs.bottom, glyphs.bottom_right)
                 };
-                let style = edge.color.foreground();
                 for x in clip.x..clip.right() {
                     let glyph = if x == bounds.x && left.is_some() {
                         leading
@@ -704,26 +724,34 @@ impl Frame {
                     } else {
                         middle
                     };
-                    self.write_text(x, y, clip, glyph, style);
+                    self.write_text(
+                        x,
+                        y,
+                        clip,
+                        glyph.symbol,
+                        paint.edge_style(edge, glyph.color, x, y, false),
+                    );
                 }
             } else {
                 if let Some(edge) = left {
+                    let glyph = edge.kind.glyphs().left;
                     self.write_text(
                         bounds.x,
                         y,
                         clip,
-                        edge.kind.glyphs().left,
-                        edge.color.foreground(),
+                        glyph.symbol,
+                        paint.edge_style(edge, glyph.color, bounds.x, y, false),
                     );
                 }
                 if last_column != bounds.x || left.is_none() {
                     if let Some(edge) = right {
+                        let glyph = edge.kind.glyphs().right;
                         self.write_text(
                             last_column,
                             y,
                             clip,
-                            edge.kind.glyphs().right,
-                            edge.color.foreground(),
+                            glyph.symbol,
+                            paint.edge_style(edge, glyph.color, last_column, y, false),
                         );
                     }
                 }
@@ -737,8 +765,8 @@ impl Frame {
         band: Rect,
         clip: Rect,
         corners: [bool; 2],
-        edge: LineEdge,
-        caption: CaptionStyle,
+        (edge, caption, top): (LineEdge, CaptionStyle, bool),
+        paint: &SurfacePaint<'_>,
     ) {
         let clip = band.intersection(clip);
         let [left, right] = corners;
@@ -758,19 +786,30 @@ impl Frame {
         let Some(first) = glyphs.first() else {
             return;
         };
-        let base = caption.paint(edge);
+        let glyphs_on_edge = edge.kind.glyphs();
+        let role = if top {
+            glyphs_on_edge.top.color
+        } else {
+            glyphs_on_edge.bottom.color
+        };
+        let base = |x| {
+            caption.paint(
+                edge,
+                paint.edge_style(edge, role, x, band.y, edge.kind.flips_caption(top)),
+            )
+        };
         if left {
             self.write_text(
                 origin + i32::from(first.column) - 1,
                 band.y,
                 clip,
                 " ",
-                base,
+                base(origin + i32::from(first.column) - 1),
             );
         }
         if right && let Some(last) = glyphs.last() {
             let after = origin + i32::from(last.column) + i32::from(last.width);
-            self.write_text(after, band.y, clip, " ", base);
+            self.write_text(after, band.y, clip, " ", base(after));
         }
         for glyph in glyphs {
             self.write_text(
@@ -778,7 +817,7 @@ impl Frame {
                 band.y,
                 clip,
                 &glyph.text,
-                base.apply(glyph.style),
+                base(origin + i32::from(glyph.column)).apply(glyph.style),
             );
         }
     }
@@ -1179,6 +1218,36 @@ struct SurfacePaint<'a> {
     style: SurfaceStyle<'a>,
     opacity: OpacityScope,
     parent: ContentPaint,
+    edge_backdrop: Option<HashMap<(i32, i32), Color>>,
+}
+
+impl SurfacePaint<'_> {
+    fn edge_style(
+        &self,
+        edge: LineEdge,
+        role: EdgeColorRole,
+        x: i32,
+        y: i32,
+        flip: bool,
+    ) -> PaintStyle {
+        if matches!(role, EdgeColorRole::Current) {
+            return edge.color.foreground();
+        }
+        let outer = self
+            .edge_backdrop
+            .as_ref()
+            .and_then(|colors| colors.get(&(x, y)))
+            .copied()
+            .unwrap_or_default();
+        let inner = self
+            .style
+            .background(Style {
+                background: outer,
+                ..Style::default()
+            })
+            .background;
+        edge.paint(role, inner, outer, flip)
+    }
 }
 
 impl<'view> Painter<'_, 'view> {
@@ -1215,7 +1284,7 @@ impl<'view> Painter<'_, 'view> {
                     clip,
                 });
             }
-            Some(self.begin_surface(node, clip, Some((bounds, parent_clip))))
+            Some(self.begin_surface(node, bounds, clip, Some(parent_clip)))
         } else {
             None
         };
@@ -1278,7 +1347,7 @@ impl<'view> Painter<'_, 'view> {
         self.path.push(node);
         let previous_order = self.layer_order;
         self.set_child_layer_order();
-        let surface = self.begin_surface(node, position.clip, None);
+        let surface = self.begin_surface(node, position.bounds, position.clip, None);
         let content = self.frame.content_geometry_for(*position);
         self.paint_leaf(node, content.bounds, content.clip);
         let previous = self.animated_style;
@@ -1315,8 +1384,9 @@ impl<'view> Painter<'_, 'view> {
     fn begin_surface(
         &mut self,
         node: &Node,
+        bounds: Rect,
         clip: Rect,
-        shadow_geometry: Option<(Rect, Rect)>,
+        shadow_clip: Option<Rect>,
     ) -> SurfacePaint<'view> {
         let parent = self.background;
         let inherited = self.background.own || self.background.inherited;
@@ -1332,11 +1402,20 @@ impl<'view> Painter<'_, 'view> {
         let surface = self
             .styles
             .surface(&self.path, self.details.selectors, tint_base);
-        if let (Some(shadow), Some((bounds, parent_clip))) = (surface.shadow, shadow_geometry) {
+        if let (Some(shadow), Some(parent_clip)) = (surface.shadow, shadow_clip) {
             self.frame
                 .paint_shadow(bounds, parent_clip, shadow, surface.opacity);
         }
         let opacity = self.frame.begin_opacity(clip, surface.opacity);
+        let edge_backdrop = (!clip.empty()
+            && !self.frame.paint_effects.hidden
+            && surface
+                .border
+                .into_iter()
+                .chain(surface.outline)
+                .flatten()
+                .any(|edge| edge.kind.uses_outer_background()))
+        .then(|| self.frame.edge_backdrop(bounds, clip));
         self.background = ContentPaint {
             inherited,
             own: surface.paints_background(),
@@ -1352,6 +1431,7 @@ impl<'view> Painter<'_, 'view> {
             style: surface,
             opacity,
             parent,
+            edge_backdrop,
         }
     }
 
@@ -1364,7 +1444,7 @@ impl<'view> Painter<'_, 'view> {
         content_clip: Rect,
     ) {
         if !self.frame.paint_effects.hidden {
-            self.paint_decorations(node, paint.style, bounds, clip, content_clip);
+            self.paint_decorations(node, &paint, bounds, clip, content_clip);
         }
         self.frame.finish_opacity(clip, paint.opacity);
         self.background = paint.parent;
@@ -1373,19 +1453,20 @@ impl<'view> Painter<'_, 'view> {
     fn paint_decorations(
         &mut self,
         node: &Node,
-        surface: SurfaceStyle<'_>,
+        paint: &SurfacePaint<'_>,
         bounds: Rect,
         clip: Rect,
         content_clip: Rect,
     ) {
+        let surface = paint.style;
         if let Some(keyline) = surface.keyline {
             self.paint_keyline(node, content_clip, keyline);
         }
         if let Some(hatch) = surface.hatch {
             self.frame.paint_hatch(content_clip, hatch);
         }
-        self.frame.paint_edges(bounds, clip, surface.outline);
-        self.frame.paint_edges(bounds, clip, surface.border);
+        self.frame.paint_edges(bounds, clip, surface.outline, paint);
+        self.frame.paint_edges(bounds, clip, surface.border, paint);
         let [top, right, bottom, left] = surface.border;
         let corners = [left.is_some(), right.is_some()];
         if let (Some(edge), Some(title)) = (top, &node.border_title) {
@@ -1397,8 +1478,8 @@ impl<'view> Painter<'_, 'view> {
                 },
                 clip,
                 corners,
-                edge,
-                surface.border_title,
+                (edge, surface.border_title, true),
+                paint,
             );
         }
         if (bounds.height > 1 || top.is_none())
@@ -1413,8 +1494,8 @@ impl<'view> Painter<'_, 'view> {
                 },
                 clip,
                 corners,
-                edge,
-                surface.border_subtitle,
+                (edge, surface.border_subtitle, false),
+                paint,
             );
         }
         if surface.paints_tint() {

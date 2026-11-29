@@ -205,6 +205,13 @@ Use `hatch: cross cyan 25%` to texture blank cells. Presets are `cross`, `horizo
 
 `border: round cyan`, `outline`, and their per-edge forms accept a line family, a color, and a percentage in any order. The default is a solid bright green line when those fields are omitted. For example, `border-top: 50% #ff0000 double` blends a double red line over the widget background. The percentage multiplies the optional alpha in the color. The `none`, `hidden`, and standalone `initial` values clear an edge. Each enabled border edge reserves one cell on that side, including a `blank` border. A border takes precedence over an outline on the same edge. Widgets lay out their content, children, and scrollbars inside the remaining area. A border cell targets the owning widget, while its text links and widget-specific pointer controls use the inner area. When borders consume the available space, the content area can have zero columns or rows.
 
+The `inner`, `block`, `panel`, `tall`, `wide`, and `tab` edge
+styles use the widget and underlying frame colors in different parts
+of the border. Their line color blends against the backdrop. A panel
+uses reversed colors for its default title, while tab uses reversed
+colors for both captions. An explicit caption color or background
+overrides the respective default.
+
 The `inspect` and `draw` operations report outer `bounds` and `clip`, with `content_bounds` and `content_clip` for bordered entries. Rust callers can also use `Frame::content_geometry`.
 
 ABI 1.16 advertises `TERMITE_CAP_BORDER_CAPTIONS`. A node can specify `border_title` for its top edge and `border_subtitle` for its bottom edge. Each accepts a literal string or an array of styled text spans. Rust uses `Node::with_border_title` and `Node::with_border_subtitle` with `RichText`. Use the corresponding `update` properties to change captions without changing layout or component identity. A null value clears the caption.

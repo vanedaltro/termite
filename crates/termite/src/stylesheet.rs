@@ -12,7 +12,7 @@ use crate::{
     Color, ComponentKind, Edge, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
     TextAlign, TextFlow, TextOverflow, TextStyle, ThemeAppearance,
     component::Components,
-    decoration::{EdgeInsets, KeylineWeight, LineKind},
+    decoration::{EdgeColorRole, EdgeInsets, KeylineWeight, LineKind},
     scroll::ScrollSettings,
 };
 
@@ -695,6 +695,38 @@ pub(crate) struct LineEdge {
     pub(crate) color: PaintColor,
 }
 
+impl LineEdge {
+    pub(crate) fn paint(
+        self,
+        role: EdgeColorRole,
+        inner: Color,
+        outer: Color,
+        flip: bool,
+    ) -> PaintStyle {
+        use EdgeColorRole::{Current, Inner, InnerInk, Outer, OuterInk};
+        if matches!(role, Current) {
+            return self.color.foreground();
+        }
+        let border = self.color.composite(outer);
+        let (mut foreground, mut background) = match role {
+            Current => unreachable!("ordinary edge color handled above"),
+            Inner => (border, inner),
+            Outer => (border, outer),
+            OuterInk => (outer, border),
+            InnerInk => (inner, border),
+        };
+        if flip {
+            std::mem::swap(&mut foreground, &mut background);
+        }
+        Style {
+            foreground,
+            background,
+            bold: false,
+        }
+        .into()
+    }
+}
+
 #[derive(Default, Clone, Copy)]
 pub(crate) struct CaptionStyle {
     pub(crate) align: TextAlign,
@@ -704,8 +736,7 @@ pub(crate) struct CaptionStyle {
 }
 
 impl CaptionStyle {
-    pub(crate) fn paint(self, edge: LineEdge) -> PaintStyle {
-        let mut style = edge.color.foreground();
+    pub(crate) fn paint(self, edge: LineEdge, mut style: PaintStyle) -> PaintStyle {
         style.bold = self.bold;
         if let Some(background) = self.background {
             style.background = background;
