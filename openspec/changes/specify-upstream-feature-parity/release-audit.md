@@ -1129,3 +1129,20 @@ All six counter clients passed the exact action and styled-frame checks on macOS
 | Python | Fresh virtual environment imported the manually copied package and native library from site-packages | Exercise the declared Python distribution and import path with the full fixtures |
 | Go | Separate Go module built offline via a local replacement, with cgo pointing at the installed headers and native library | Exercise the versioned release inputs and the documented cgo setup |
 | Lua | Lua 5.4 loaded the compiled module from the prefix via `LUA_CPATH` | Exercise the authored module layout, helper discovery and the full fixtures |
+
+### Documented source installation
+
+The [source installation guide](../../../docs/install.md) treats a
+selected Git archive as the common input for the runtime, library,
+headers, and bindings. All of its shell blocks ran against
+`bbdb382` on macOS 26.7 arm64, with Rust 1.88, Go 1.24.13 and
+Lua 5.4.9. The scratch path contained spaces. Each counter emitted
+the same 14 lines, including exact styled frames, action outcomes,
+resize, and quit. The run cleared inherited library and Python path
+overrides.
+
+On the same commit, the archive-mode suite used spaced install
+prefixes for both current and legacy clients. All six installed
+APIs matched 5,277 replies across 124 replays. Current and ABI 1.0
+foreign clients passed the separate lifecycle and restoration checks.
+Hosted Ubuntu 24.04 and macOS 15 runs remain pending.

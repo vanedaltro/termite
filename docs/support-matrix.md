@@ -10,6 +10,12 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
+The [source installation guide](install.md) was run directly on
+macOS 26.7 arm64 at `bbdb382`. The six independent counters matched
+the expected frames and actions. The full archive-mode suite passed
+on the same commit with spaces in the current and legacy install paths.
+[Installation evidence](../openspec/changes/specify-upstream-feature-parity/release-audit.md#documented-source-installation)
+
 The source archive at `1d1d215` passed the [installed consumer suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.24.13, and Lua 5.4.9. Rust, C,
 C++, Python, Go, and Lua each matched 5,277 expected replies across 124

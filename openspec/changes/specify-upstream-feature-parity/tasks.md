@@ -230,6 +230,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [ ] 5.1 Expose each shared feature through public Rust, C, C++, Python, Go and Lua entry points.
 - [ ] 5.2 Compare actions, state and styled cells for each documented Textual terminal UI capability in the reconciled inventory using installed consumer artifacts. Record terminal and language profile results.
   - [x] Run the shared consumer suite from a committed source archive with independent installs and record local evidence. [Installation verification](release-audit.md#isolated-consumer-installation)
+  - [x] Document and run the source-archive install commands in all six languages using independent consumers on the local host. [Install guide](../../../docs/install.md) · [Command verification](release-audit.md#documented-source-installation)
   - [x] Rebuild the pinned ABI 1.0 clients against the candidate in archive-mode CI and record local compatibility evidence. [Backward compatibility](release-audit.md#backward-compatibility)
 - [ ] 5.3 Validate the OpenSpec artifacts, publish the support matrix and archive the change only after the applicable acceptance checks pass.
   - [x] Configure strict OpenSpec validation and an all-feature workspace compilation check in the [consumer workflow](../../../.github/workflows/foundation.yml). Run the workflow linter and both commands locally.
