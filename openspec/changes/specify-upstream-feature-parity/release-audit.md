@@ -313,6 +313,13 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `5f3a963`, the installed suite matched 4,743 replies across 123
+replays per API. Five new [trailing-space checks](../../../tests/fixtures/stylesheet-text-flow.ndjson#L42)
+cover final-row overflow, whitespace-only and wide runs, normal word
+breaks, and the absence of an action target on the generated ellipsis.
+The installed terminal profiles, five ABI 1.0 clients, nine targeted
+Rust tests, all-features check, and embedded build passed locally.
+
 At `14ad227`, each installed API matched 4,738 replies across 123
 replays. The 11 new [indentation checks](../../../tests/fixtures/stylesheet-text-flow.ndjson#L31)
 cover clipped, ellipsized and folded text, measured row counts,
