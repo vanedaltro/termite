@@ -283,5 +283,7 @@ int luaopen_termite(lua_State *lua) {
     lua_setfield(lua, -2, "CAP_TABLE_ANIMATED_REVEAL");
     lua_pushinteger(lua, TERMITE_CAP_ATTRIBUTED_SNAPSHOT);
     lua_setfield(lua, -2, "CAP_ATTRIBUTED_SNAPSHOT");
+    lua_pushinteger(lua, TERMITE_CAP_ATTRIBUTED_TEXT);
+    lua_setfield(lua, -2, "CAP_ATTRIBUTED_TEXT");
     return 1;
 }

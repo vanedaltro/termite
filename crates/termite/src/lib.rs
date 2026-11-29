@@ -110,9 +110,10 @@ pub use table::{
 };
 use terminal::LiveTerminal;
 pub use termite_render::{
-    AttributedStyle, Blink, Cell, CellBuffer, Color, MarkupError, Progress, ProgressKind, Rect,
-    RichText, Size, Style, TextAlign, TextAttributes, TextFlow, TextGlyph, TextOverflow, TextSpan,
-    TextStyle, TextTarget, Underline, escape_markup, sparkline,
+    AttributedRichText, AttributedStyle, AttributedTextSpan, Blink, Cell, CellBuffer, Color,
+    MarkupError, Progress, ProgressKind, Rect, RichText, Size, Style, TextAlign,
+    TextAttributeOverrides, TextAttributes, TextFlow, TextGlyph, TextOverflow, TextSpan, TextStyle,
+    TextTarget, Underline, escape_markup, sparkline,
 };
 pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
 pub use tree::{Tree, TreeChildren, TreeEntry};
@@ -497,6 +498,15 @@ impl Session {
 
     /// Atomically apply changes and report the affected keys once in submission order.
     pub fn update(&mut self, updates: &[Update]) -> Result<Changes, Error> {
+        self.update_with(updates, |update| update.key, Node::apply_update)
+    }
+
+    pub(crate) fn update_with<U>(
+        &mut self,
+        updates: &[U],
+        key_of: impl Fn(&U) -> Key,
+        apply: impl Fn(&mut Node, &U) -> Result<Invalidation, ViewError>,
+    ) -> Result<Changes, Error> {
         self.ensure_open()?;
         if updates.is_empty() {
             return Ok(Changes::default());
@@ -504,16 +514,17 @@ impl Session {
         let mut root = self
             .root
             .clone()
-            .ok_or(Error::InvalidView(ViewError::UnknownComponent(
-                updates[0].key,
-            )))?;
+            .ok_or(Error::InvalidView(ViewError::UnknownComponent(key_of(
+                &updates[0],
+            ))))?;
         let mut changes = Changes::default();
         let mut seen = std::collections::HashSet::new();
         for update in updates {
-            let invalidation = root.apply_update(update).map_err(Error::InvalidView)?;
+            let invalidation = apply(&mut root, update).map_err(Error::InvalidView)?;
             changes.invalidation = changes.invalidation.max(invalidation);
-            if invalidation != Invalidation::None && seen.insert(update.key) {
-                changes.keys.push(update.key);
+            let key = key_of(update);
+            if invalidation != Invalidation::None && seen.insert(key) {
+                changes.keys.push(key);
             }
         }
         if changes.invalidation != Invalidation::None {

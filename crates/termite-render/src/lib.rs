@@ -14,8 +14,10 @@ pub use buffer::{CellBuffer, replace_cells};
 pub use geometry::{Rect, Size};
 pub use markup::{MarkupError, escape_markup};
 pub use rich_text::{
-    RichText, TextAlign, TextFlow, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget,
-    display_symbol,
+    AttributedRichText, AttributedTextSpan, RichText, TextAlign, TextFlow, TextGlyph, TextOverflow,
+    TextSpan, TextStyle, TextTarget, display_symbol,
 };
-pub use style::{AttributedStyle, Blink, Cell, Color, Style, TextAttributes, Underline};
+pub use style::{
+    AttributedStyle, Blink, Cell, Color, Style, TextAttributeOverrides, TextAttributes, Underline,
+};
 pub use visual::{Progress, ProgressKind, sparkline};

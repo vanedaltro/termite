@@ -11,17 +11,18 @@ use crate::{
 };
 
 use crate::{
+    AttributedRichText, AttributedTextSpan, Blink, Choice, ChoiceItem, ChoiceKind, Easing,
+    EditMode, Editor, EditorSyntax, LogHighlight, LogHighlightRule, LogScroll, LogView, LogWidth,
+    MarkdownDocument, MarkdownView, Motion, MotionProperty, MotionTiming, MotionValue, RichText,
+    TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, TextTarget, Underline,
+    Validation, ViewError, Widget,
+};
+use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
     Error, Event, Geometry, Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key,
     KeyBinding, Layer, Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect,
     RoutedInput, RuntimeEvent, ScreenKind, Session, SessionOptions, Size, Style, Theme,
     ThemeAppearance, ThemePalette, Track, Update, WorkResult,
-};
-use crate::{
-    Choice, ChoiceItem, ChoiceKind, Easing, EditMode, Editor, EditorSyntax, LogHighlight,
-    LogHighlightRule, LogScroll, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion,
-    MotionProperty, MotionTiming, MotionValue, RichText, TextAlign, TextOverflow, TextSpan,
-    TextStyle, TextTarget, Validation, ViewError, Widget,
 };
 
 /// A malformed dashboard document or a failed runtime operation.
@@ -659,6 +660,65 @@ impl SceneTextSpan {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct SceneAttributedSpan {
+    text: String,
+    #[serde(default)]
+    style: SceneTextStyle,
+    target: Option<TextTarget>,
+    #[serde(default)]
+    attributes: SceneTextAttributes,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneTextAttributes {
+    dim: Option<bool>,
+    italic: Option<bool>,
+    overline: Option<bool>,
+    underline: Option<Underline>,
+    underline_color: Option<u32>,
+    blink: Option<Blink>,
+    reverse: Option<bool>,
+    hidden: Option<bool>,
+    strike: Option<bool>,
+}
+
+impl SceneAttributedSpan {
+    fn build(self) -> Result<AttributedTextSpan, DocumentError> {
+        let attributes = self.attributes;
+        Ok(AttributedTextSpan {
+            span: SceneTextSpan {
+                text: self.text,
+                style: self.style,
+                target: self.target,
+            }
+            .build()?,
+            attributes: TextAttributeOverrides {
+                dim: attributes.dim,
+                italic: attributes.italic,
+                overline: attributes.overline,
+                underline: attributes.underline,
+                underline_color: attributes.underline_color.map(color).transpose()?,
+                blink: attributes.blink,
+                reverse: attributes.reverse,
+                hidden: attributes.hidden,
+                strike: attributes.strike,
+            },
+        })
+    }
+}
+
+fn attributed_spans(spans: Vec<SceneAttributedSpan>) -> Result<AttributedRichText, DocumentError> {
+    Ok(AttributedRichText::new(
+        spans
+            .into_iter()
+            .map(SceneAttributedSpan::build)
+            .collect::<Result<_, _>>()?,
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SceneTableSpan {
     text: String,
     #[serde(default)]
@@ -752,20 +812,15 @@ impl SceneTableCursorStyle {
 #[serde(untagged)]
 enum SceneBorderText {
     Plain(String),
-    Styled(Vec<SceneTextSpan>),
+    Styled(Vec<SceneAttributedSpan>),
 }
 
 impl SceneBorderText {
-    fn build(self) -> Result<RichText, DocumentError> {
-        Ok(match self {
-            Self::Plain(text) => RichText::plain(text),
-            Self::Styled(spans) => RichText::new(
-                spans
-                    .into_iter()
-                    .map(SceneTextSpan::build)
-                    .collect::<Result<_, _>>()?,
-            ),
-        })
+    fn build(self) -> Result<AttributedRichText, DocumentError> {
+        match self {
+            Self::Plain(text) => Ok(RichText::plain(text).into()),
+            Self::Styled(spans) => attributed_spans(spans),
+        }
     }
 }
 
@@ -796,7 +851,7 @@ enum SceneLayout {
         text: String,
     },
     RichText {
-        spans: Vec<SceneTextSpan>,
+        spans: Vec<SceneAttributedSpan>,
         #[serde(default)]
         align: TextAlign,
         #[serde(default)]
@@ -1206,10 +1261,10 @@ impl SceneNode {
             node = node.with_help(help);
         }
         if let Some(title) = border_title {
-            node = node.with_border_title(title.build()?);
+            node = node.with_attributed_border_title(title.build()?);
         }
         if let Some(subtitle) = border_subtitle {
-            node = node.with_border_subtitle(subtitle.build()?);
+            node = node.with_attributed_border_subtitle(subtitle.build()?);
         }
         Ok(node)
     }
@@ -1228,24 +1283,16 @@ impl SceneLayout {
                 scroll_x,
                 scroll_y,
                 rows,
-            } => Node::rich_text(
+            } => Node::attributed_text(
                 key,
-                RichText {
-                    spans: spans
-                        .into_iter()
-                        .map(SceneTextSpan::build)
-                        .collect::<Result<_, _>>()?,
-                    align,
-                    overflow,
-                    scroll_x,
-                    scroll_y,
-                    rows,
-                },
+                attributed_spans(spans)?
+                    .with_flow(align, overflow)
+                    .with_viewport(scroll_x, scroll_y, rows),
             ),
             Self::Markup { source, rows } => {
-                let mut text = RichText::from_markup(&source).map_err(DocumentError::Markup)?;
-                text.rows = rows;
-                Node::rich_text(key, text)
+                let text =
+                    AttributedRichText::from_markup(&source).map_err(DocumentError::Markup)?;
+                Node::attributed_text(key, text.with_viewport(0, 0, rows))
             }
             Self::MarkdownViewer { source, rows } => Node::widget(
                 key,
@@ -1595,25 +1642,50 @@ enum SceneUpdate {
     },
 }
 
+enum BuiltSceneUpdate {
+    Standard(Update),
+    Caption {
+        key: Key,
+        title: bool,
+        text: Option<AttributedRichText>,
+    },
+}
+
+impl BuiltSceneUpdate {
+    fn key(&self) -> Key {
+        match self {
+            Self::Standard(update) => update.key,
+            Self::Caption { key, .. } => *key,
+        }
+    }
+
+    fn apply(node: &mut Node, update: &Self) -> Result<Invalidation, ViewError> {
+        match update {
+            Self::Standard(update) => node.apply_update(update),
+            Self::Caption { key, title, text } => node.apply_attributed_caption(*key, *title, text),
+        }
+    }
+}
+
 impl SceneUpdate {
-    fn build(self) -> Result<Update, DocumentError> {
+    fn build(self) -> Result<BuiltSceneUpdate, DocumentError> {
+        let title = matches!(&self, Self::BorderTitle { .. });
         let (key, property) = match self {
             Self::Text { key, value } => (key, Property::Text(value)),
             Self::Style { key, value } => (
                 key,
                 Property::Style(value.map(SceneStyle::build).transpose()?),
             ),
-            Self::BorderTitle { key, value } => (
-                key,
-                Property::BorderTitle(value.map(SceneBorderText::build).transpose()?),
-            ),
-            Self::BorderSubtitle { key, value } => (
-                key,
-                Property::BorderSubtitle(value.map(SceneBorderText::build).transpose()?),
-            ),
+            Self::BorderTitle { key, value } | Self::BorderSubtitle { key, value } => {
+                return Ok(BuiltSceneUpdate::Caption {
+                    key,
+                    title,
+                    text: value.map(SceneBorderText::build).transpose()?,
+                });
+            }
             Self::Scroll { key, x, y } => (key, Property::Scroll { x, y }),
         };
-        Ok(Update { key, property })
+        Ok(BuiltSceneUpdate::Standard(Update { key, property }))
     }
 }
 
@@ -1708,7 +1780,7 @@ impl Request {
                     .into_iter()
                     .map(SceneUpdate::build)
                     .collect::<Result<Vec<_>, _>>()?;
-                let changes = session.update(&updates)?;
+                let changes = session.update_with(&updates, BuiltSceneUpdate::key, BuiltSceneUpdate::apply)?;
                 let invalidation = match changes.invalidation {
                     Invalidation::None => "none",
                     Invalidation::Paint => "paint",

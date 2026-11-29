@@ -115,6 +115,24 @@ separate widget declaration and accepts theme tokens and indexed colors.
 SVG export draws italic, decorations, reverse, dim and hidden text using the
 fixed palette. It captures the visible phase of blinking text.
 
+ABI 1.57 advertises `TERMITE_CAP_ATTRIBUTED_TEXT`. Each `rich_text` span
+and each span in a structured border title or subtitle can include an
+`attributes` object. It uses the same keys as `inspect_cell` with
+`attributes: true`. Omitted values inherit. Use `false`, `"none"`, or a
+color code of `0` to clear an inherited boolean flag, underline or blink
+mode, or underline color. A grapheme that crosses a span boundary uses
+the style, attributes and target of its first code point.
+
+The `markup` node also accepts `[italic]`, `[uu]`, `[not italic]`,
+`[underline-color=#rrggbb]`, `[underline-color=default]`, and combinations
+such as `[dim strike]`. Close the most recent tag with `[/]` or close a
+specific open tag with its name, such as `[/italic]`.
+
+In Rust, use `AttributedRichText` with `Node::attributed_text` or the
+attributed border caption builders. For custom drawing, use
+`CellBuffer::paint_attributed_text`. `AttributedRichText::from_markup`
+parses extended markup.
+
 ### Compose a view
 
 Use each language's helpers to build the same document nodes. The dashboard

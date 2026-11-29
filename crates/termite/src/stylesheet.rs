@@ -9,8 +9,8 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    Blink, Color, ComponentKind, Edge, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars,
-    Style, TextAlign, TextFlow, TextOverflow, TextStyle, ThemeAppearance, Underline,
+    Color, ComponentKind, Edge, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
+    TextAlign, TextAttributeOverrides, TextFlow, TextOverflow, TextStyle, ThemeAppearance,
     border_merge::BorderMerge,
     component::Components,
     decoration::{EdgeColorRole, EdgeInsets, KeylineWeight, LineKind},
@@ -567,40 +567,21 @@ impl LinkStyles {
 #[derive(Default, Clone, Copy)]
 struct TextFlags {
     bold: Option<bool>,
-    dim: Option<bool>,
-    italic: Option<bool>,
-    overline: Option<bool>,
-    underline: Option<Underline>,
-    blink: Option<Blink>,
-    reverse: Option<bool>,
-    hidden: Option<bool>,
-    strike: Option<bool>,
+    attributes: TextAttributeOverrides,
 }
 
 impl TextFlags {
     const NONE: Self = Self {
         bold: Some(false),
-        dim: Some(false),
-        italic: Some(false),
-        overline: Some(false),
-        underline: Some(Underline::None),
-        blink: Some(Blink::None),
-        reverse: Some(false),
-        hidden: Some(false),
-        strike: Some(false),
+        attributes: TextAttributeOverrides {
+            underline_color: None,
+            ..TextAttributeOverrides::CLEAR
+        },
     };
 
     fn apply(self, style: &mut PaintStyle) {
-        let attributes = &mut style.attributes;
         style.bold = self.bold.unwrap_or(style.bold);
-        attributes.dim = self.dim.unwrap_or(attributes.dim);
-        attributes.italic = self.italic.unwrap_or(attributes.italic);
-        attributes.overline = self.overline.unwrap_or(attributes.overline);
-        attributes.underline = self.underline.unwrap_or(attributes.underline);
-        attributes.blink = self.blink.unwrap_or(attributes.blink);
-        attributes.reverse = self.reverse.unwrap_or(attributes.reverse);
-        attributes.hidden = self.hidden.unwrap_or(attributes.hidden);
-        attributes.strike = self.strike.unwrap_or(attributes.strike);
+        style.attributes = self.attributes.apply(style.attributes);
     }
 }
 
@@ -617,6 +598,11 @@ impl From<Style> for PaintStyle {
 }
 
 impl PaintStyle {
+    pub(crate) fn apply_attributes(mut self, attributes: TextAttributeOverrides) -> Self {
+        self.attributes = attributes.apply(self.attributes);
+        self
+    }
+
     pub(crate) fn with_attributes(mut self, attributes: crate::TextAttributes) -> Self {
         self.attributes = attributes;
         self
@@ -1719,10 +1705,9 @@ impl Styles {
             style.bold = bold;
         }
         if let Some((_, value)) = winners[Property::UnderlineColor as usize] {
-            style.attributes.underline_color = self.depth.resolve(
-                self.color(value, Color::Default.into())
-                    .composite(Color::Default),
-            );
+            style.attributes.underline_color = self
+                .color(value, Color::Default.into())
+                .composite(Color::Default);
         }
         for property in [Property::Background, Property::Foreground] {
             let Some((priority, value)) = winners[property as usize] else {
@@ -3258,28 +3243,7 @@ fn parse_text_flags(value: &str) -> Option<TextFlags> {
         };
         match name {
             "bold" | "b" => flags.bold = Some(enabled),
-            "dim" => flags.dim = Some(enabled),
-            "italic" | "i" => flags.italic = Some(enabled),
-            "overline" | "o" => flags.overline = Some(enabled),
-            "underline" | "u" => {
-                flags.underline = Some(if enabled {
-                    Underline::Single
-                } else {
-                    Underline::None
-                })
-            }
-            "underline2" | "uu" => {
-                flags.underline = Some(if enabled {
-                    Underline::Double
-                } else {
-                    Underline::None
-                })
-            }
-            "blink" => flags.blink = Some(if enabled { Blink::Slow } else { Blink::None }),
-            "rapid-blink" => flags.blink = Some(if enabled { Blink::Rapid } else { Blink::None }),
-            "reverse" => flags.reverse = Some(enabled),
-            "hidden" => flags.hidden = Some(enabled),
-            "strike" => flags.strike = Some(enabled),
+            name if flags.attributes.set_flag(name, enabled) => {}
             _ => return None,
         }
     }

@@ -112,7 +112,8 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         CAP_LOG_ANIMATED_SCROLL, CAP_COMPONENT_QUERIES, CAP_TIMER_MISSED_TICKS,
         CAP_TIMER_DIAGNOSTICS, CAP_WORKER_STATES, CAP_REACTIVE_REFRESH,
         CAP_TABLE_CELL_GEOMETRY, CAP_TABLE_CURSOR_STYLE, CAP_TABLE_CURSOR_MOVEMENT,
-        CAP_TABLE_CLICK_ACTIVATION, CAP_TABLE_ANIMATED_REVEAL, CAP_ATTRIBUTED_SNAPSHOT, _load,
+        CAP_TABLE_CLICK_ACTIVATION, CAP_TABLE_ANIMATED_REVEAL, CAP_ATTRIBUTED_SNAPSHOT,
+        CAP_ATTRIBUTED_TEXT, _load,
     )
 
     api = _load()
@@ -172,6 +173,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     assert capabilities & CAP_TABLE_CLICK_ACTIVATION
     assert capabilities & CAP_TABLE_ANIMATED_REVEAL
     assert capabilities & CAP_ATTRIBUTED_SNAPSHOT
+    assert capabilities & CAP_ATTRIBUTED_TEXT
 
 
 def verify_terminal(stage, enhanced):
@@ -271,6 +273,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "theme-derivatives")
     verify_replay(stage, sys.argv[2], "theme-paint-tokens")
     verify_replay(stage, sys.argv[2], "stylesheet-text-attributes")
+    verify_replay(stage, sys.argv[2], "inline-text-attributes")
     verify_replay(stage, sys.argv[2], "stylesheet-colors")
     verify_replay(stage, sys.argv[2], "stylesheet-alpha")
     verify_replay(stage, sys.argv[2], "stylesheet-surfaces")

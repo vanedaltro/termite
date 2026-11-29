@@ -5,8 +5,8 @@ use std::{
 };
 
 use crate::{
-    CellBuffer, Chrome, ComponentKind, Dock, DrawText, Drawing, Grid, Layer, MotionProperty, Pane,
-    PaneMode, RichText, Size, Style, TransitionId, Widget,
+    AttributedRichText, CellBuffer, Chrome, ComponentKind, Dock, DrawText, Drawing, Grid, Layer,
+    MotionProperty, Pane, PaneMode, RichText, Size, Style, TransitionId, Widget,
     component::ComponentDescription,
     panes::{Panes, pane_header_column},
 };
@@ -22,8 +22,8 @@ pub struct Node {
     pub(crate) selector_id: Option<String>,
     pub(crate) classes: Vec<String>,
     pub(crate) help: Option<String>,
-    pub(crate) border_title: Option<RichText>,
-    pub(crate) border_subtitle: Option<RichText>,
+    pub(crate) border_title: Option<AttributedRichText>,
+    pub(crate) border_subtitle: Option<AttributedRichText>,
     pub(crate) flow_scroll: (u16, u16),
 }
 
@@ -32,7 +32,7 @@ pub(crate) enum Kind {
     Row(Vec<Node>),
     Column(Vec<Node>),
     Label(String),
-    RichText(RichText),
+    RichText(AttributedRichText),
     Widget(Widget),
     Panes(Panes),
     Chrome(Chrome),
@@ -138,6 +138,10 @@ impl Node {
     }
 
     pub fn rich_text(key: Key, text: RichText) -> Self {
+        Self::attributed_text(key, text.into())
+    }
+
+    pub fn attributed_text(key: Key, text: AttributedRichText) -> Self {
         Self::new(key, Kind::RichText(text))
     }
 
@@ -276,13 +280,21 @@ impl Node {
     }
 
     /// Draw a single line of rich text on the top border edge.
-    pub fn with_border_title(mut self, title: RichText) -> Self {
+    pub fn with_border_title(self, title: RichText) -> Self {
+        self.with_attributed_border_title(title.into())
+    }
+
+    pub fn with_attributed_border_title(mut self, title: AttributedRichText) -> Self {
         self.border_title = Some(title);
         self
     }
 
     /// Draw a single line of rich text on the bottom border edge.
-    pub fn with_border_subtitle(mut self, subtitle: RichText) -> Self {
+    pub fn with_border_subtitle(self, subtitle: RichText) -> Self {
+        self.with_attributed_border_subtitle(subtitle.into())
+    }
+
+    pub fn with_attributed_border_subtitle(mut self, subtitle: AttributedRichText) -> Self {
         self.border_subtitle = Some(subtitle);
         self
     }
@@ -454,7 +466,11 @@ impl Node {
 
     pub(crate) fn has_text_targets(&self) -> bool {
         match &self.kind {
-            Kind::RichText(text) => text.spans.iter().any(|span| span.target.is_some()),
+            Kind::RichText(text) => text
+                .as_text()
+                .spans
+                .iter()
+                .any(|span| span.target.is_some()),
             Kind::Widget(Widget::Markdown(view)) => view.has_links(),
             _ => false,
         }
@@ -666,7 +682,7 @@ impl Node {
                 .iter()
                 .map(|child| measure(child, width))
                 .fold(0, u16::saturating_add),
-            Kind::RichText(text) => text.desired_rows(width),
+            Kind::RichText(text) => text.as_text().desired_rows(width),
             Kind::Widget(widget) => widget.rows(),
             Kind::Panes(panes) => {
                 let header = u16::from(panes.has_header());

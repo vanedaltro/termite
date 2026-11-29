@@ -6,7 +6,7 @@ use core::num::NonZeroU16;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{Color, Style};
+use crate::{Color, Style, TextAttributeOverrides};
 
 /// Optional overrides applied over the surrounding widget style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -86,7 +86,13 @@ pub struct TextFlow {
     pub word_wrap: bool,
 }
 
-type StyledGlyph<'text, 'target> = (&'text str, usize, TextStyle, Option<&'target TextTarget>);
+type StyledGlyph<'text, 'target> = (
+    &'text str,
+    usize,
+    TextStyle,
+    Option<&'target TextTarget>,
+    usize,
+);
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct RichText {
@@ -97,6 +103,89 @@ pub struct RichText {
     pub scroll_y: u16,
     /// Optional height reservation when this text is a child of a column.
     pub rows: Option<u16>,
+}
+
+/// A rich text run with optional overrides for terminal text attributes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttributedTextSpan {
+    pub span: TextSpan,
+    pub attributes: TextAttributeOverrides,
+}
+
+/// Rich text with inline attributes aligned to its spans.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct AttributedRichText {
+    text: RichText,
+    attributes: Vec<TextAttributeOverrides>,
+}
+
+impl From<RichText> for AttributedRichText {
+    fn from(text: RichText) -> Self {
+        Self {
+            text,
+            attributes: Vec::new(),
+        }
+    }
+}
+
+impl AttributedRichText {
+    pub fn new(spans: Vec<AttributedTextSpan>) -> Self {
+        let (spans, mut attributes): (Vec<_>, Vec<_>) = spans
+            .into_iter()
+            .map(|span| (span.span, span.attributes))
+            .unzip();
+        if attributes
+            .iter()
+            .all(|overrides| *overrides == TextAttributeOverrides::default())
+        {
+            attributes = Vec::new();
+        }
+        Self {
+            text: RichText::new(spans),
+            attributes,
+        }
+    }
+
+    pub fn with_flow(mut self, align: TextAlign, overflow: TextOverflow) -> Self {
+        self.text.align = align;
+        self.text.overflow = overflow;
+        self
+    }
+
+    pub fn with_viewport(mut self, scroll_x: u16, scroll_y: u16, rows: Option<u16>) -> Self {
+        self.text.scroll_x = scroll_x;
+        self.text.scroll_y = scroll_y;
+        self.text.rows = rows;
+        self
+    }
+
+    pub fn as_text(&self) -> &RichText {
+        &self.text
+    }
+
+    pub fn into_text(self) -> RichText {
+        self.text
+    }
+
+    pub fn has_attributes(&self) -> bool {
+        !self.attributes.is_empty()
+    }
+
+    pub fn layout(
+        &self,
+        width: u16,
+        height: u16,
+        flow: Option<TextFlow>,
+    ) -> Vec<(TextGlyph<'_>, TextAttributeOverrides)> {
+        let flow = flow.unwrap_or_else(|| self.text.default_flow());
+        self.text.layout_mapped(width, height, flow, |glyph, span| {
+            (
+                glyph,
+                span.and_then(|index| self.attributes.get(index).copied())
+                    .unwrap_or_default(),
+            )
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,6 +277,16 @@ impl RichText {
     }
 
     pub fn layout_with_flow(&self, width: u16, height: u16, flow: TextFlow) -> Vec<TextGlyph<'_>> {
+        self.layout_mapped(width, height, flow, |glyph, _| glyph)
+    }
+
+    fn layout_mapped<'a, T>(
+        &'a self,
+        width: u16,
+        height: u16,
+        flow: TextFlow,
+        mut map: impl FnMut(TextGlyph<'a>, Option<usize>) -> T,
+    ) -> Vec<T> {
         if width == 0 || height == 0 {
             return Vec::new();
         }
@@ -203,7 +302,7 @@ impl RichText {
                     flow,
                     usize::from(width),
                     row as u16,
-                    &mut glyphs,
+                    &mut |glyph, span| glyphs.push(map(glyph, span)),
                 );
             }
         });
@@ -225,7 +324,7 @@ impl RichText {
             }
             first = false;
             let start = spans.len();
-            for &(symbol, _, style, target) in line {
+            for &(symbol, _, style, target, _) in line {
                 if spans.len() > start
                     && let Some(previous) = spans.last_mut()
                     && previous.style == style
@@ -252,10 +351,10 @@ impl RichText {
     ) {
         let mut text = String::new();
         let mut ranges = Vec::new();
-        for span in &self.spans {
+        for (index, span) in self.spans.iter().enumerate() {
             if !span.text.is_empty() {
                 text.push_str(&span.text);
-                ranges.push((text.len(), span));
+                ranges.push((text.len(), span, index));
             }
         }
 
@@ -275,8 +374,8 @@ impl RichText {
             if size == 0 || (width > 0 && size > width && flow.overflow == TextOverflow::Wrap) {
                 continue;
             }
-            let span = ranges[span_index].1;
-            line.push((symbol, size, span.style, span.target.as_ref()));
+            let (_, span, index) = ranges[span_index];
+            line.push((symbol, size, span.style, span.target.as_ref(), index));
         }
         flow_lines(&line, width, flow, &mut emit);
     }
@@ -288,7 +387,7 @@ impl RichText {
         flow: TextFlow,
         width: usize,
         row: u16,
-        glyphs: &mut Vec<TextGlyph<'a>>,
+        emit: &mut impl FnMut(TextGlyph<'a>, Option<usize>),
     ) {
         let length: usize = line.iter().map(|glyph| glyph.1).sum();
         let mut column = align_offset(flow.align, width, length);
@@ -304,16 +403,19 @@ impl RichText {
             0
         };
         let mut free = width.saturating_sub(length);
-        for (index, &(symbol, columns, style, target)) in line.iter().enumerate() {
+        for (index, &(symbol, columns, style, target, span)) in line.iter().enumerate() {
             if column >= start && column + columns <= limit {
-                glyphs.push(TextGlyph {
-                    column: (column - start) as u16,
-                    row,
-                    text: symbol.to_owned(),
-                    width: columns as u16,
-                    style,
-                    target,
-                });
+                emit(
+                    TextGlyph {
+                        column: (column - start) as u16,
+                        row,
+                        text: symbol.to_owned(),
+                        width: columns as u16,
+                        style,
+                        target,
+                    },
+                    Some(span),
+                );
             }
             column += columns;
             if gaps != 0
@@ -328,14 +430,17 @@ impl RichText {
             }
         }
         if ellipsis {
-            glyphs.push(TextGlyph {
-                column: (limit - start) as u16,
-                row,
-                text: "…".to_owned(),
-                width: 1,
-                style: TextStyle::default(),
-                target: None,
-            });
+            emit(
+                TextGlyph {
+                    column: (limit - start) as u16,
+                    row,
+                    text: "…".to_owned(),
+                    width: 1,
+                    style: TextStyle::default(),
+                    target: None,
+                },
+                None,
+            );
         }
     }
 }

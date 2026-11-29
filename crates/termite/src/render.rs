@@ -324,6 +324,10 @@ impl Frame {
             for cell in Arc::make_mut(&mut self.cells) {
                 cell.style = styles.quantize(cell.style);
             }
+            Arc::make_mut(&mut self.attributes).retain(|_, attributes| {
+                attributes.underline_color = styles.depth.resolve(attributes.underline_color);
+                *attributes != TextAttributes::default()
+            });
         }
     }
 
@@ -884,7 +888,7 @@ impl Frame {
 
     fn paint_border_caption(
         &mut self,
-        text: &crate::RichText,
+        text: &crate::AttributedRichText,
         band: Rect,
         clip: Rect,
         corners: [bool; 2],
@@ -900,13 +904,12 @@ impl Frame {
             return;
         }
         let origin = band.x + 2 * i32::from(left);
-        let mut text = text.clone();
-        text.align = caption.align;
-        text.overflow = crate::TextOverflow::Ellipsis;
-        text.scroll_x = 0;
-        text.scroll_y = 0;
-        let glyphs = text.layout(width, 1);
-        let Some(first) = glyphs.first() else {
+        let text = text
+            .clone()
+            .with_flow(caption.align, crate::TextOverflow::Ellipsis)
+            .with_viewport(0, 0, None);
+        let glyphs = text.layout(width, 1, None);
+        let Some((first, _)) = glyphs.first() else {
             return;
         };
         let glyphs_on_edge = edge.kind.glyphs();
@@ -930,17 +933,19 @@ impl Frame {
                 base(origin + i32::from(first.column) - 1),
             );
         }
-        if right && let Some(last) = glyphs.last() {
+        if right && let Some((last, _)) = glyphs.last() {
             let after = origin + i32::from(last.column) + i32::from(last.width);
             self.write_text(after, band.y, clip, " ", base(after));
         }
-        for glyph in glyphs {
+        for (glyph, attributes) in glyphs {
             self.write_text(
                 origin + i32::from(glyph.column),
                 band.y,
                 clip,
                 &glyph.text,
-                base(origin + i32::from(glyph.column)).apply(glyph.style),
+                base(origin + i32::from(glyph.column))
+                    .apply(glyph.style)
+                    .apply_attributes(attributes),
             );
         }
     }
@@ -2319,9 +2324,11 @@ impl<'view> Painter<'_, 'view> {
                 }
                 Some(extent(height.saturating_add(previous.unwrap_or(0))))
             }
-            Kind::RichText(text) => self
-                .text_flow(text.align, text.overflow)
-                .map(|flow| text.desired_rows_with_flow(width, flow)),
+            Kind::RichText(text) => {
+                let text = text.as_text();
+                self.text_flow(text.align, text.overflow)
+                    .map(|flow| text.desired_rows_with_flow(width, flow))
+            }
             Kind::Label(text) | Kind::Button { text, .. } => {
                 let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
                 if flow.is_some() || self.content_alignment() != [AxisAlignment::Start; 2] {
@@ -2384,7 +2391,7 @@ impl<'view> Painter<'_, 'view> {
         }
         match &node.kind {
             Kind::Label(text) | Kind::Button { text, .. } => text_columns(text),
-            Kind::RichText(text) => span_columns(&text.spans),
+            Kind::RichText(text) => span_columns(&text.as_text().spans),
             Kind::Widget(widget) => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Row(children) => {
@@ -3131,6 +3138,20 @@ impl<'view> Painter<'_, 'view> {
             Some(flow) => text.layout_with_flow(bounds.width, viewport_rows, flow),
             None => text.layout(bounds.width, viewport_rows),
         };
+        let offset =
+            self.align_text_glyphs(text, bounds, flow, viewport_rows, min_columns, &mut glyphs);
+        (glyphs, offset)
+    }
+
+    fn align_text_glyphs(
+        &self,
+        text: &crate::RichText,
+        bounds: Rect,
+        flow: Option<crate::TextFlow>,
+        viewport_rows: u16,
+        min_columns: u16,
+        glyphs: &mut [TextGlyph<'_>],
+    ) -> (u16, u16) {
         let alignment = self.content_alignment();
         let occupied_rows = if alignment[1] == AxisAlignment::Start {
             0
@@ -3139,8 +3160,7 @@ impl<'view> Painter<'_, 'view> {
                 .saturating_sub(text.scroll_y)
                 .min(viewport_rows)
         };
-        let offset = Self::align_glyphs(bounds, alignment, occupied_rows, min_columns, &mut glyphs);
-        (glyphs, offset)
+        Self::align_glyphs(bounds, alignment, occupied_rows, min_columns, glyphs)
     }
 
     fn align_glyphs(
@@ -3234,13 +3254,28 @@ impl<'view> Painter<'_, 'view> {
         widget_style: Style,
         glyphs: Vec<crate::TextGlyph<'_>>,
     ) {
+        self.paint_glyphs_with_attributes(key, bounds, clip, widget_style, glyphs, &[]);
+    }
+
+    fn paint_glyphs_with_attributes(
+        &mut self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        widget_style: Style,
+        glyphs: Vec<TextGlyph<'_>>,
+        attributes: &[crate::TextAttributeOverrides],
+    ) {
         let base = self.glyph_style(widget_style);
         let links = self
             .styles
             .action_link_styles(&self.path, self.details.selectors);
         let hovered = self.hovered_action_span(key, bounds, clip, &glyphs);
         for (index, glyph) in glyphs.into_iter().enumerate() {
-            let style = base.apply(glyph.style);
+            let mut style = base.apply(glyph.style);
+            if let Some(&overrides) = attributes.get(index) {
+                style = style.apply_attributes(overrides);
+            }
             let style = if let (Some(links), Some(TextTarget::Action(_))) = (links, glyph.target) {
                 links.apply(style, hovered.contains(&index))
             } else {
@@ -3395,8 +3430,25 @@ impl<'view> Painter<'_, 'view> {
                 }
             }
             Kind::RichText(text) => {
-                let flow = self.text_flow(text.align, text.overflow);
-                self.paint_static_text(node.key, bounds, clip, text, flow, self.theme.text);
+                let plain = text.as_text();
+                let flow = self.text_flow(plain.align, plain.overflow);
+                if text.has_attributes() {
+                    let (mut glyphs, attributes): (Vec<_>, Vec<_>) = text
+                        .layout(bounds.width, bounds.height, flow)
+                        .into_iter()
+                        .unzip();
+                    self.align_text_glyphs(plain, bounds, flow, bounds.height, 0, &mut glyphs);
+                    self.paint_glyphs_with_attributes(
+                        node.key,
+                        bounds,
+                        clip,
+                        self.theme.text,
+                        glyphs,
+                        &attributes,
+                    );
+                } else {
+                    self.paint_static_text(node.key, bounds, clip, plain, flow, self.theme.text);
+                }
             }
             Kind::Widget(crate::Widget::Markdown(view)) => {
                 let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Wrap);

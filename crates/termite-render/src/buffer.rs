@@ -4,7 +4,10 @@ use core::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{AttributedStyle, Cell, Rect, RichText, Size, Style, TextAttributes};
+use crate::{
+    AttributedRichText, AttributedStyle, Cell, Rect, RichText, Size, Style, TextAttributes,
+    TextGlyph,
+};
 
 /// A row-major logical buffer suitable for caller-provided output adapters.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,20 +61,50 @@ impl CellBuffer {
     ) {
         let clip = self.clip(clip.intersection(bounds));
         for glyph in text.layout(bounds.width, bounds.height) {
-            let x = bounds.x.saturating_add(i32::from(glyph.column));
-            let y = bounds.y.saturating_add(i32::from(glyph.row));
-            self.put(
-                x,
-                y,
-                &glyph.text,
-                glyph.width,
-                AttributedStyle {
-                    style: glyph.style.apply(base.style),
-                    attributes: base.attributes,
-                },
+            self.paint_glyph(&glyph, bounds, clip, base);
+        }
+    }
+
+    /// Paint inline overrides on top of a base style.
+    pub fn paint_attributed_text(
+        &mut self,
+        text: &AttributedRichText,
+        bounds: Rect,
+        clip: Rect,
+        base: AttributedStyle,
+    ) {
+        let clip = self.clip(clip.intersection(bounds));
+        for (glyph, overrides) in text.layout(bounds.width, bounds.height, None) {
+            self.paint_glyph(
+                &glyph,
+                bounds,
                 clip,
+                AttributedStyle {
+                    attributes: overrides.apply(base.attributes),
+                    ..base
+                },
             );
         }
+    }
+
+    fn paint_glyph(
+        &mut self,
+        glyph: &TextGlyph<'_>,
+        bounds: Rect,
+        clip: Rect,
+        base: AttributedStyle,
+    ) {
+        self.put(
+            bounds.x.saturating_add(i32::from(glyph.column)),
+            bounds.y.saturating_add(i32::from(glyph.row)),
+            &glyph.text,
+            glyph.width,
+            AttributedStyle {
+                style: glyph.style.apply(base.style),
+                ..base
+            },
+            clip,
+        );
     }
 
     /// Compose an existing logical buffer with an offset and a destination clip.
@@ -185,6 +218,31 @@ impl CellBuffer {
 mod tests {
     use super::*;
     use crate::{Color, Underline};
+
+    #[test]
+    fn markup_attributes_wrap_with_their_graphemes_and_keep_overlapping_tags() {
+        let size = Size::new(3, 3);
+        let area = Rect::new(0, 0, 3, 3);
+        let rich =
+            AttributedRichText::from_markup("[italic][strike uu]A界[/italic]界B[/strike uu]C")
+                .unwrap();
+        let mut buffer = CellBuffer::new(size).unwrap();
+        buffer.paint_attributed_text(&rich, area, area, AttributedStyle::default());
+        let before_close = buffer.text_attributes(1, 0).unwrap();
+        assert!(before_close.italic && before_close.strike);
+        assert_eq!(before_close.underline, Underline::Double);
+        assert_eq!(buffer.text_attributes(2, 0), Some(before_close));
+        let wrapped = buffer.text_attributes(0, 1).unwrap();
+        assert_eq!(buffer.cell(0, 1).unwrap().symbol, "界");
+        assert!(!wrapped.italic && wrapped.strike);
+        assert_eq!(wrapped.underline, Underline::Double);
+        assert_eq!(buffer.text_attributes(1, 1), Some(wrapped));
+        assert_eq!(buffer.cell(0, 2).unwrap().symbol, "C");
+        assert_eq!(
+            buffer.text_attributes(0, 2),
+            Some(TextAttributes::default())
+        );
+    }
 
     #[test]
     fn wide_glyph_attributes_survive_composition_and_clear_together() {

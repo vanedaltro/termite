@@ -17,7 +17,8 @@ pub struct Style {
     pub bold: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Underline {
     #[default]
     None,
@@ -25,7 +26,8 @@ pub enum Underline {
     Double,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Blink {
     #[default]
     None,
@@ -45,6 +47,78 @@ pub struct TextAttributes {
     pub reverse: bool,
     pub hidden: bool,
     pub strike: bool,
+}
+
+/// Inline overrides. `None` inherits the corresponding surrounding value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TextAttributeOverrides {
+    pub dim: Option<bool>,
+    pub italic: Option<bool>,
+    pub overline: Option<bool>,
+    pub underline: Option<Underline>,
+    pub underline_color: Option<Color>,
+    pub blink: Option<Blink>,
+    pub reverse: Option<bool>,
+    pub hidden: Option<bool>,
+    pub strike: Option<bool>,
+}
+
+impl TextAttributeOverrides {
+    pub const CLEAR: Self = Self {
+        dim: Some(false),
+        italic: Some(false),
+        overline: Some(false),
+        underline: Some(Underline::None),
+        underline_color: Some(Color::Default),
+        blink: Some(Blink::None),
+        reverse: Some(false),
+        hidden: Some(false),
+        strike: Some(false),
+    };
+
+    pub fn apply(self, inherited: TextAttributes) -> TextAttributes {
+        TextAttributes {
+            dim: self.dim.unwrap_or(inherited.dim),
+            italic: self.italic.unwrap_or(inherited.italic),
+            overline: self.overline.unwrap_or(inherited.overline),
+            underline: self.underline.unwrap_or(inherited.underline),
+            underline_color: self.underline_color.unwrap_or(inherited.underline_color),
+            blink: self.blink.unwrap_or(inherited.blink),
+            reverse: self.reverse.unwrap_or(inherited.reverse),
+            hidden: self.hidden.unwrap_or(inherited.hidden),
+            strike: self.strike.unwrap_or(inherited.strike),
+        }
+    }
+
+    /// Set or clear a named attribute using the shared stylesheet and markup vocabulary.
+    pub fn set_flag(&mut self, name: &str, enabled: bool) -> bool {
+        match name {
+            "dim" => self.dim = Some(enabled),
+            "italic" | "i" => self.italic = Some(enabled),
+            "overline" | "o" => self.overline = Some(enabled),
+            "underline" | "u" => {
+                self.underline = Some(if enabled {
+                    Underline::Single
+                } else {
+                    Underline::None
+                })
+            }
+            "underline2" | "uu" => {
+                self.underline = Some(if enabled {
+                    Underline::Double
+                } else {
+                    Underline::None
+                })
+            }
+            "blink" => self.blink = Some(if enabled { Blink::Slow } else { Blink::None }),
+            "rapid-blink" => self.blink = Some(if enabled { Blink::Rapid } else { Blink::None }),
+            "reverse" => self.reverse = Some(enabled),
+            "hidden" => self.hidden = Some(enabled),
+            "strike" => self.strike = Some(enabled),
+            _ => return false,
+        }
+        true
+    }
 }
 
 /// Colors, bold, and additional attributes for logical cells.

@@ -90,6 +90,7 @@ const CapabilityTableCursorMovement = C.TERMITE_CAP_TABLE_CURSOR_MOVEMENT
 const CapabilityTableClickActivation = C.TERMITE_CAP_TABLE_CLICK_ACTIVATION
 const CapabilityTableAnimatedReveal = C.TERMITE_CAP_TABLE_ANIMATED_REVEAL
 const CapabilityAttributedSnapshot = C.TERMITE_CAP_ATTRIBUTED_SNAPSHOT
+const CapabilityAttributedText = C.TERMITE_CAP_ATTRIBUTED_TEXT
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }

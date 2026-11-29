@@ -1,0 +1,20 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":8,"rows":4}}}
+{"request":{"op":"stylesheet","css":"#typed { text-style: italic; underline-color: white; } #box { border: round cyan; border-title-style: italic dim; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"rich_text","id":"typed","key":1,"spans":[{"text":""},{"text":"e","attributes":{"italic":false,"underline":"single"}},{"text":"́界","target":{"action":42},"attributes":{"underline":"double","underline_color":2}},{"text":"Z"}]}},"expect":{}}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"symbol":"é","width":1,"text_target":null,"attributes":{"italic":false,"underline":"single","underline_color":1}}}
+{"request":{"op":"inspect_cell","column":1,"row":0,"attributes":true},"expect":{"symbol":"界","width":2,"text_target":{"key":1,"target":{"action":42}},"attributes":{"italic":true,"underline":"double","underline_color":2}}}
+{"request":{"op":"inspect_cell","column":2,"row":0,"attributes":true},"expect":{"symbol":"","width":0,"text_target":{"key":1,"target":{"action":42}},"attributes":{"italic":true,"underline":"double","underline_color":2}}}
+{"request":{"op":"submit","root":{"kind":"rich_text","id":"typed","key":1,"scroll_x":2,"overflow":"clip","spans":[{"text":"A"},{"text":"界","target":{"action":42},"attributes":{"underline":"double"}},{"text":"Z","attributes":{"strike":true}}]}},"expect":{}}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"symbol":" ","text_target":null,"attributes":{"italic":false,"underline":"none"}}}
+{"request":{"op":"inspect_cell","column":1,"row":0,"attributes":true},"expect":{"symbol":"Z","text_target":null,"attributes":{"italic":true,"strike":true}}}
+{"request":{"op":"submit","root":{"kind":"markup","key":1,"source":"[italic]a[not italic][action=42][uu][underline-color=#ff0000]界[/][/][/][/]z[/]"}},"expect":{}}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"symbol":"a","attributes":{"italic":true,"underline":"none"}}}
+{"request":{"op":"inspect_cell","column":2,"row":0,"attributes":true},"expect":{"symbol":"","width":0,"text_target":{"key":1,"target":{"action":42}},"attributes":{"italic":false,"underline":"double","underline_color":33488896}}}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"symbol":"z","attributes":{"italic":true,"underline":"none"}}}
+{"request":{"op":"submit","root":{"kind":"label","key":2,"id":"box","text":"inside","border_title":[{"text":"A","attributes":{"italic":false,"strike":true}}]}},"expect":{}}
+{"request":{"op":"inspect_cell","column":2,"row":0,"attributes":true},"expect":{"symbol":"A","attributes":{"dim":true,"italic":false,"strike":true}}}
+{"request":{"op":"update","changes":[{"key":2,"property":"border_title","value":[{"text":"界","attributes":{"underline":"double","underline_color":2}}]}]},"expect":{"keys":[2],"invalidation":"paint"}}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"symbol":"","width":0,"attributes":{"dim":true,"italic":true,"strike":false,"underline":"double","underline_color":2}}}
+{"request":{"op":"color_depth","depth":"monochrome"},"expect":null}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"attributes":{"underline":"double","underline_color":0}}}

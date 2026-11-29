@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import re
 import signal
 import struct
 import subprocess
@@ -55,6 +56,25 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
                 b'"lifecycle"')
         request({"op": "draw"}, b'"snapshot"')
         assert b"Termite" in output
+
+        def snapshot_bytes():
+            return re.search(rb'"snapshot":"([0-9a-f]+)"', output).group(1)
+
+        wait(b'}\n')
+        plain = snapshot_bytes()
+        request({"op": "stylesheet", "css": "#body { text-style: italic; }"}, b"null")
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        assert snapshot_bytes() == plain
+        assert b"Termite" in output
+        assert any(b"3" in sgr.split(b";") for sgr in re.findall(rb"\x1b\[([0-9;]*)m", output)), (backend, output)
+
+        request({"op": "stylesheet", "css": "#body { text-style: none; }"}, b"null")
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        assert snapshot_bytes() == plain
+        assert b"Termite" in output
+        assert all(b"3" not in sgr.split(b";") for sgr in re.findall(rb"\x1b\[([0-9;]*)m", output)), (backend, output)
 
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         assert termios.tcgetattr(slave) == before

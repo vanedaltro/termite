@@ -58,10 +58,10 @@ impl Node {
         match (&change.property, &mut node.kind) {
             (Property::Style(style), _) => replace(&mut node.style, style, Invalidation::Paint),
             (Property::BorderTitle(title), _) => {
-                replace(&mut node.border_title, title, Invalidation::Paint)
+                Ok(replace_legacy_caption(&mut node.border_title, title))
             }
             (Property::BorderSubtitle(subtitle), _) => {
-                replace(&mut node.border_subtitle, subtitle, Invalidation::Paint)
+                Ok(replace_legacy_caption(&mut node.border_subtitle, subtitle))
             }
             (Property::Text(value), Kind::Label(text) | Kind::Button { text, .. }) => {
                 replace(text, value, Invalidation::Paint)
@@ -81,6 +81,36 @@ impl Node {
             _ => Err(ViewError::UnsupportedProperty(change.key)),
         }
     }
+
+    pub(crate) fn apply_attributed_caption(
+        &mut self,
+        key: Key,
+        title: bool,
+        text: &Option<crate::AttributedRichText>,
+    ) -> Result<Invalidation, ViewError> {
+        let node = self.find_mut(key).ok_or(ViewError::UnknownComponent(key))?;
+        let target = if title {
+            &mut node.border_title
+        } else {
+            &mut node.border_subtitle
+        };
+        replace(target, text, Invalidation::Paint)
+    }
+}
+
+fn replace_legacy_caption(
+    target: &mut Option<crate::AttributedRichText>,
+    value: &Option<RichText>,
+) -> Invalidation {
+    if target.as_ref().map(crate::AttributedRichText::as_text) == value.as_ref()
+        && !target
+            .as_ref()
+            .is_some_and(crate::AttributedRichText::has_attributes)
+    {
+        return Invalidation::None;
+    }
+    *target = value.clone().map(Into::into);
+    Invalidation::Paint
 }
 
 fn replace<T: PartialEq + Clone>(
