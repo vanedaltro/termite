@@ -120,6 +120,12 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `9e86ee3`, six independently installed consumers each matched 3,276
+expected replies across 89 replays on macOS 26.7 arm64 with Rust 1.88.
+All 72 table hover checkpoints passed, including light and dark themes.
+The suite also passed the live Crossterm and ABI 1.0 client checks.
+Locked workspace tests and the Rust 1.88 all-features check passed.
+
 At `c0f70d2`, the six independently installed consumers each matched
 3,204 expected replies across 88 replays on macOS 26.7 arm64 with Rust 1.88.
 All 43 table cell geometry checkpoints passed. The ABI 1.51 library also
