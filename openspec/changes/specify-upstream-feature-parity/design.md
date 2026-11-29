@@ -152,6 +152,59 @@ cover that follows the covered widget's allocated rectangle.
   screen changes, and keyed replacement across installed clients and the
   live terminal and browser profiles.
 
+## Proposed stylesheet transitions
+
+Use the session motion clock for changes to winning stylesheet values.
+The [pinned transition probes](catalog-evidence.md#stylesheet-triggered-transitions)
+cover mounted class changes, sampling, delay, interruption and reduced
+motion. Termite currently exposes explicit transitions and motion bindings.
+
+- Parse comma-separated property, duration, easing and delay entries.
+  Accept seconds, milliseconds and bare seconds, with the pinned
+  defaults of one second, linear easing and zero delay. Resolve
+  hyphenated CSS property names through the same property registry used
+  for declarations. Use the last entry for a repeated property, and
+  support `none` and `initial` to clear the winning list. Reject invalid
+  entries atomically with source diagnostics. Support the pinned easing
+  names while keeping the existing explicit motion easing API.
+- Use the transition list in the new winning cascade. Start on a
+  mounted component when the target value changes because of class,
+  focus, hover, theme, token or stylesheet changes. Initial mount uses
+  the resolved value immediately. Inherited animated values flow
+  through the normal style path. Key transitions by component
+  generation and property, replacing any active or scheduled entry
+  for that pair. Sample the previous interval at the current session
+  time before retargeting. During a new delay hold that starting value.
+  A zero-duration transition applies its target when its delay ends.
+  Dropping the transition declaration applies the current target and
+  drops queued work.
+- Interpolate opacity, text opacity, offsets, padding, margins,
+  dimensions and extrema, line padding, and the pinned foreground,
+  background, tint, scrollbar and link colors. Resolve lengths in
+  their real layout context, and use the sampled geometry for both
+  paint and input. Retain symbolic destination rules after completion.
+  Interpolate explicit color and alpha channels before profile
+  conversion. When values are discrete or no continuous representation
+  is available, keep the current value until the end and then apply
+  the target. This covers position mode, text wrap and overflow,
+  scrollbar visibility, and automatic-color state.
+- Reuse session repaint scheduling and invalidate layout when a sample
+  changes geometry. Reduced motion immediately applies the current
+  winning target, including a delayed one. Unmount and screen
+  replacement discard work tied to the old generation. Preserve
+  explicit transition handles and their existing events. Stylesheet
+  transition scheduling does not consume public IDs.
+- Verify simultaneous property entries, exact clock samples, delay
+  and interruption, pseudo-class and stylesheet updates, reduced
+  motion, discrete steps, clipped hit areas, malformed reloads and
+  unmount cleanup. Run the shared cases through the six installed
+  APIs and compare terminal and browser frames.
+
+The pinned parser keeps transition property names literally. The
+hyphenated text-wrap case skipped animation, and animating a discrete
+position value raised an error. Termite's proposed property resolution
+and discrete behavior address those cases explicitly.
+
 ## Proposed terminal color policies
 
 Termite already preserves indexed colors at truecolor and indexed depths.

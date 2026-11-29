@@ -88,8 +88,33 @@ replay returned an invalid-declaration diagnostic for each.
 | `expand: optimal` | [Mounted probes](#optimal-width-expansion) distinguish auto-width contribution from final allocation, including nested flow and grid tracks. | [Flow sizing](../../../tests/fixtures/stylesheet-flow-sizing.ndjson) covers related intrinsic and fractional allocation. Review the [expansion design](design.md#proposed-optimal-width-expansion). |
 | `line-pad: 2` | The [mounted probe](#stylesheet-line-padding) verifies wrapping, intrinsic width, alignment and differences between measurement and paint. | [Spacing](../../../tests/fixtures/stylesheet-spacing.ndjson) reserves box padding. Review the [per-line padding design](design.md#proposed-stylesheet-line-padding). |
 | `overlay: screen` | An [ordinary button](#screen-overlays-and-placement-constraints) escaped its scroll clip, tracked its parent while scrolling and received pointer hits outside the parent. [Select geometry](release-audit.md#pinned-select-overlay-geometry) covers a separate menu case. | Public popovers use explicit rectangles. Review the [generic overlay design](design.md#proposed-screen-overlays-and-placement-constraints). |
-| `transition: opacity 200ms linear 50ms` | The parser captured the duration, easing and delay. In a mounted probe with a 500 ms transition, a class change animated opacity from 1 to 0.2 without an explicit animation call. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Verify transitions triggered by stylesheet state changes and handle interruption and reduced motion. |
+| `transition: opacity 200ms linear 50ms` | [Mounted transitions](#stylesheet-triggered-transitions) verify class-triggered opacity, width, color, delay, reversal and reduced motion. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Review the [stylesheet transition design](design.md#proposed-stylesheet-transitions). |
 | `layout: stream` | [Mounted probes](#stylesheet-stream-layout) verify full-width content-sized rows, fixed height bounds, layers, resizing and append. | [Layout switching](../../../tests/fixtures/stylesheet-layout-switch.ndjson) covers horizontal, vertical and grid. Review the [stream layout design](design.md#proposed-stylesheet-stream-layout). |
+
+### Stylesheet-triggered transitions
+
+A pinned mounted label used one-second linear transitions on
+opacity, width and background. The probe controlled the animator's
+clock and sampled both styles and mounted width. The existing Termite
+stylesheet replay rejected the transition declaration at its source offset.
+
+| Observation | Opacity | Width | Background red |
+| --- | --- | --- | --- |
+| Before and immediately after adding a class | 1.0 | 4 | 0 |
+| 250 ms after adding the class | 0.8 | 5 | 63 |
+| Immediately after removing the class at that sample | 0.8 | 5 | 63 |
+| 500 ms into the reverse | 0.9 | 4 | 31 |
+| End of the reverse | 1.0 | 4 | 0 |
+| First tick with animation disabled, after adding the class again | 0.2 | 8 | 255 |
+
+A separate 200 ms delay held opacity at 1 before the scheduled start
+and settled at 0.2. The stylesheet parser accepted
+`transition: text-wrap 100ms linear`, but applying nowrap changed
+immediately. The animation lookup used the internal name
+`text_wrap` while the parser kept the hyphenated name. A transition
+on `position` reached the animator and raised `AnimationError` for the
+discrete target `absolute`. The pinned easing table contains 33 names.
+[Pinned transition parser](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/css/_styles_builder.py#L865) · [Pinned cascade integration](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/css/stylesheet.py#L636) · [Pinned easing table](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_easing.py#L94)
 
 ### Optimal width expansion
 

@@ -76,6 +76,21 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - THEN the alias supplies the declaration values and the token users update to the new color
 - AND a reload with an unresolved dollar reference reports its source offset and retains the current stylesheet
 
+#### Scenario: Animate a changed stylesheet property from its current sample
+- GIVEN a mounted component has separate stylesheet transitions for opacity, width, and color
+- WHEN a class or pseudo-class changes the winning values
+- THEN each property follows its delay, duration, and easing on the session clock
+- AND paint and hit testing use the same sampled geometry
+- AND reversing or replacing the target starts from the current sample and discards the previous work
+- AND enabling reduced motion applies the current winning targets immediately
+
+#### Scenario: Resolve discrete transitions and keep updates atomic
+- GIVEN a winning transition list names both a hyphenated property and a discrete property
+- WHEN the stylesheet changes their targets and then receives an invalid reload
+- THEN both property names resolve through the cascade and discrete values change at the end of their intervals
+- AND the invalid reload preserves the previous stylesheet and queued transitions
+- AND unmounting removes outstanding work for that generation
+
 ### Requirement: Theme tokens and switching
 Termite SHALL support built-in light and dark themes, custom palettes and semantic tokens, style serialization and runtime switching. Styles SHALL resolve truecolor, indexed and named colors, terminal defaults and supported text modifiers, including optional underline color.
 

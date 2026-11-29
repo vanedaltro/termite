@@ -5,7 +5,8 @@
 - [ ] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures.
 - [ ] 1.4 Reconcile the inventory against Textual 8.2.8's terminal UI documentation and built-in exports. Add any omitted observable behaviors and link each to an implementation task and release case.
   - [x] Compare the 65 documented style properties and all 103 pinned declaration handlers against the Termite parser. Record supported names separately from verified behavior. [Declaration reconciliation](catalog-evidence.md#stylesheet-declaration-reconciliation)
-  - [ ] Review implementation scope for stylesheet-triggered transitions.
+  - [x] Observe pinned stylesheet transition sampling, delay, reversal, reduced motion and discrete declarations. [Mounted transition probes](catalog-evidence.md#stylesheet-triggered-transitions)
+  - [ ] Review the [stylesheet transition design](design.md#proposed-stylesheet-transitions), then implement and verify cascade-triggered motion across installed APIs and display profiles.
   - [x] Compare pinned line padding behavior across width, alignment, nowrap, and intrinsic measurement. [Mounted probes](catalog-evidence.md#stylesheet-line-padding)
   - [ ] Review the [line padding design](design.md#proposed-stylesheet-line-padding), then implement and verify line padding across installed APIs.
   - [x] Reconcile the 19 pinned pseudo-class names and verify inline query and paint behavior in terminal PTYs and headless replays. [Selector reconciliation](catalog-evidence.md#pseudo-class-reconciliation)
