@@ -4,6 +4,8 @@
 - [x] 1.2 Accept and implement the foundation change before exposing dependent features. [Foundation verification](../archive/2026-11-27-establish-termite-foundation/tasks.md)
 - [ ] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures.
 - [ ] 1.4 Reconcile the inventory against Textual 8.2.8's terminal UI documentation and built-in exports. Add any omitted observable behaviors and link each to an implementation task and release case.
+  - [x] Compare the 65 documented style properties and all 103 pinned declaration handlers against the Termite parser. Record supported names separately from verified behavior. [Declaration reconciliation](catalog-evidence.md#stylesheet-declaration-reconciliation)
+  - [ ] Review implementation scope for per-axis constraints, generic screen overlays, optimal expansion, per-line padding, stylesheet-triggered transitions and stream layout.
 
 ## 2. Extend the runtime and compositor
 

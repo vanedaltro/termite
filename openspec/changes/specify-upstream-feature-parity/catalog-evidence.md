@@ -32,11 +32,32 @@ All six staged APIs passed the 204-step gallery locally on macOS 26.7 arm64, inc
 | Monthly and CalendarEventStore | Gallery 61–65 checks leap-day selection and featured-date styling. [Calendar events](../../../tests/fixtures/calendar-events.ndjson) checks per-date styles, replacement and removal, retained selection, and events on another month. [Calendar presentation](../../../tests/fixtures/calendar-presentation.ndjson) checks independently styled headers, adjacent-month dates, layered day and event styles, compact layout, pointer navigation, and supported date bounds. [Native calendar tests](../../../crates/termite/tests/visuals.rs) check invalid-date rollback | Verify the release installs on the declared hosts |
 | Logo, Mascot and Block | Custom drawing and cell-buffer paths provide building blocks for original artwork and framed content | Document the branded equivalents and verify the remaining titled border cases |
 
+## Stylesheet declaration reconciliation
+
+At `929c9fa`, a Rust dashboard replay submitted an `initial` declaration
+for every property exposed by the pinned Textual `StylesBuilder`. Termite
+accepted 96 of 103 names, including all 65 properties with dedicated
+style documentation pages. The reset probe establishes name recognition.
+Behavior is verified by the individual cases in the next section.
+[Pinned declaration handlers](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/css/_styles_builder.py) · [Pinned style pages](https://github.com/Textualize/textual/tree/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/styles)
+
+The pinned Textual parser accepted the concrete values below. The Termite
+replay returned an invalid-declaration diagnostic for each.
+
+| Declaration or value | Observed upstream behavior | Termite evidence and remaining release work |
+| --- | --- | --- |
+| `constrain: inside inflect`, `constrain-x: inside`, `constrain-y: inflect` | In a 20 × 15 view, a 6 × 2 widget at (17, 14) moved to (14, 13) with both axes set to `inside`, or (11, 12) with both set to `inflect`. The shorthand resolved both axes. The pinned declaration parser stored the hyphenated longhands under literal keys, and their resolved axes stayed at `none` in the direct parser probe. | [Absolute placement](../../../tests/fixtures/stylesheet-position.ndjson) covers explicit offsets and clipping. Verify generic per-axis constraint semantics, including margins and pointer coordinates. |
+| `expand: optimal` | Under an auto-width parent, a fractional-width child and its parent fit the three-cell content after changing the child from greedy to optimal and relaying out the view. Greedy expanded both to 20 cells. | [Flow sizing](../../../tests/fixtures/stylesheet-flow-sizing.ndjson) covers related intrinsic and fractional allocation. Verify the fractional child's participation in auto-width measurement. |
+| `line-pad: 2` | At width 8, a label changed from one line containing `ab cd ef` to three lines with two padding cells on each side of each word. The padding changed the text measure and wrap. | [Spacing](../../../tests/fixtures/stylesheet-spacing.ndjson) reserves box padding. Verify per-line padding through intrinsic measure, wrapping, styles and text hit targets. |
+| `overlay: screen` | The Select option surface stayed out of sibling flow and moved into the viewport as space ran out. [Pinned geometry](release-audit.md#pinned-select-overlay-geometry) | Public popovers use explicit rectangles. The [floating Select design](design.md#proposed-floating-select-menu) covers one widget. Verify stylesheet-driven screen overlays for arbitrary nodes, including scrolling and hit order. |
+| `transition: opacity 200ms linear 50ms` | The parser captured the duration, easing and delay. In a mounted probe with a 500 ms transition, a class change animated opacity from 1 to 0.2 without an explicit animation call. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Verify transitions triggered by stylesheet state changes and handle interruption and reduced motion. |
+| `layout: stream` | This value belongs to the recognized `layout` property. An explicitly 3 × 4 child became a 10 × 1 content-sized row in a ten-column stream. The next child followed in flow. | [Layout switching](../../../tests/fixtures/stylesheet-layout-switch.ndjson) covers horizontal, vertical and grid. Verify stream sizing, row placement and append behavior. |
+
 ## Style cases
 
 | Pinned style names or behavior | Evidence or implementation surface | Remaining checks |
 | --- | --- | --- |
-| `color`, `background`, `text_style` | The stylesheet parser accepts `color`, `background` and `bold`. Dashboard and authoring fixtures check selected color and bold outcomes | Index each supported modifier and the richer text style equivalents and fallbacks |
+| `color`, `background`, `text_style` | The [stylesheet attribute replay](../../../tests/fixtures/stylesheet-text-attributes.ndjson) verifies exact legacy and extended snapshots. [Display profile evidence](../../../docs/transport-protocol.md#text-attributes-by-profile) records attribute fallbacks. | Verify the final hosted profiles and remaining widget-specific inline styles |
 | Selector combinators, nesting, specificity, source order, importance and initial reset | [Nesting steps 2–5](../../../tests/fixtures/stylesheet-nesting.ndjson#L2) check descendant and direct-child matching, grouped-rule specificity, same-node focus, a same-specificity source-order tie, an important declaration, bold reset, UTF-8 diagnostic offsets and retained styles after rejection | Verify the same rules from final release installs and index initial resets across the remaining declarations |
 | Stylesheet variables | [Variable steps 2–7](../../../tests/fixtures/stylesheet-variables.ndjson#L2) assert declaration value aliases, source-order definitions, scrollbar sizing and live updates to a runtime color. [Steps 8–19](../../../tests/fixtures/stylesheet-variables.ndjson#L8) assert diagnostic offsets, atomic reload, late runtime token registration and replacement of old definitions | Verify the same rules from final release installs |
 | Light and dark themes, custom palettes, and semantic colors | [Theme steps 2–19](../../../tests/fixtures/theme-palettes.ndjson#L2) assert built-in selection, appearance selectors, token colors, and indexed and monochrome fallback. [Steps 21–39](../../../tests/fixtures/theme-palettes.ndjson#L21) assert registration, state serialization, replacement and token override precedence | Verify the same rules from final release installs and index palette token derivatives |
