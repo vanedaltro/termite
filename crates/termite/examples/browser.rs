@@ -1,6 +1,9 @@
 use std::io::{self, Write};
 
-use termite::{EditMode, Editor, Event, Node, Session, Size, Theme, Widget, browser::BrowserHost};
+use termite::{
+    BindingScope, Chrome, EditMode, Editor, Event, KeyBinding, KeySymbol, Modifiers, Node, Session,
+    Shortcut, Size, Theme, Widget, browser::BrowserHost,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session = Session::headless(Size::new(60, 16), Theme::default())?;
@@ -11,8 +14,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Node::label(2, "Termite browser · A界").identified("heading"),
             Node::widget(3, Widget::editor(editor, 1)),
             Node::button(4, "Action", 42),
+            Node::chrome(5, Chrome::Footer),
         ],
     ))?;
+    session.bind_key(
+        BindingScope::Screen,
+        KeyBinding {
+            shortcut: Shortcut {
+                key: KeySymbol::Character('k'),
+                modifiers: Modifiers::default(),
+            },
+            action: 43,
+            label: "Open".into(),
+            priority: 0,
+            repeat: false,
+        },
+    )?;
     session
         .set_stylesheet("#heading { text-style: italic uu overline; underline-color: cyan; }")?;
     let host = BrowserHost::bind()?;

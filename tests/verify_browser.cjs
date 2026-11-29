@@ -11,9 +11,13 @@ function headlessFrame(replay) {
         {key: 2, kind: "label", id: "heading", text: "Termite browser · A界"},
         {key: 3, kind: "editor", mode: "field"},
         {key: 4, kind: "button", text: "Action", action: 42},
+        {key: 5, kind: "footer"},
     ]};
     const requests = [
         {op: "submit", root: scene},
+        {op: "bind_key", scope: "screen", binding: {
+            shortcut: {key: {character: "k"}}, action: 43, label: "Open",
+        }},
         {op: "stylesheet", css: "#heading { text-style: italic uu overline; underline-color: cyan; }"},
     ];
     for (const input of [
@@ -23,6 +27,7 @@ function headlessFrame(replay) {
         {kind: "key", key: "tab", phase: "press"},
         {kind: "key", key: "enter", phase: "press"},
         {kind: "pointer", column: 0, row: 2, pointer: {down: "left"}},
+        {kind: "pointer", column: 0, row: 3, pointer: {down: "left"}},
         {kind: "resize", columns: 50, rows: 10},
     ]) {
         requests.push({op: "inject_interaction", input}, {op: "poll_interaction", timeout_ms: 0});
@@ -35,6 +40,7 @@ function headlessFrame(replay) {
     assert.equal(result.status, 0, result.stderr);
     const outputs = result.stdout.trim().split("\n").map(JSON.parse);
     assert.ok(outputs.some((reply) => reply && reply.outcome && reply.outcome.action === 42));
+    assert.ok(outputs.some((reply) => reply?.target === 5 && reply.outcome?.action === 43));
     const snapshot = outputs.at(-1);
     assert.equal(snapshot.version, 1);
     const binary = Buffer.from(snapshot.snapshot, "hex");
@@ -153,6 +159,11 @@ async function verify() {
         await page.mouse.click(4, 35);
         await page.waitForFunction(() => window.termiteFrames.some((frame) =>
             frame.input.kind === "pointer" && frame.target === 4));
+        await page.mouse.move(4, 51);
+        await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "pointer");
+        await page.mouse.click(4, 51);
+        await page.waitForFunction(() => window.termiteFrames.some((frame) =>
+            frame.input.kind === "pointer" && frame.target === 5 && frame.outcome.action === 43));
         await page.setViewportSize({width: 400, height: 160});
         await page.waitForFunction(() => window.lastTermiteFrame?.columns === 50 && window.lastTermiteFrame.rows === 10);
         const rendered = await page.evaluate(() => window.lastTermiteFrame);
