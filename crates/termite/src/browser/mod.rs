@@ -11,7 +11,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tiny_http::{Header, Method, Request, Response, Server};
 
-use crate::{Backend, Cursor, Error, Frame, InputModes, InteractionInput, RoutedInput, Session};
+use crate::{
+    Backend, Blink, Color, Cursor, Error, Frame, InputModes, InteractionInput, RoutedInput,
+    Session, TextAttributes, Underline,
+};
 
 const MAX_COLUMNS: u16 = 240;
 const MAX_ROWS: u16 = 120;
@@ -69,6 +72,49 @@ struct BrowserCell<'a> {
     foreground: String,
     background: String,
     bold: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    attributes: Option<BrowserAttributes>,
+}
+
+#[derive(Serialize)]
+struct BrowserAttributes {
+    dim: bool,
+    italic: bool,
+    overline: bool,
+    reverse: bool,
+    hidden: bool,
+    strike: bool,
+    underline: &'static str,
+    underline_color: Option<String>,
+    blink: &'static str,
+}
+
+impl BrowserAttributes {
+    fn from_cell(attr: TextAttributes) -> Option<Self> {
+        if attr == TextAttributes::default() {
+            return None;
+        }
+        Some(Self {
+            dim: attr.dim,
+            italic: attr.italic,
+            overline: attr.overline,
+            reverse: attr.reverse,
+            hidden: attr.hidden,
+            strike: attr.strike,
+            underline: match attr.underline {
+                Underline::None => "none",
+                Underline::Single => "single",
+                Underline::Double => "double",
+            },
+            underline_color: (attr.underline_color != Color::Default)
+                .then(|| crate::authoring::css_color(attr.underline_color, true)),
+            blink: match attr.blink {
+                Blink::None => "none",
+                Blink::Slow => "slow",
+                Blink::Rapid => "rapid",
+            },
+        })
+    }
 }
 
 impl BrowserHost {
@@ -214,15 +260,22 @@ impl ClientState {
             .as_ref()
             .is_none_or(|(old, old_cursor)| old != &frame || *old_cursor != cursor);
         let view = if changed {
+            let columns = usize::from(frame.size().columns);
             let cells: Vec<_> = frame
                 .cells()
                 .iter()
-                .map(|cell| BrowserCell {
+                .enumerate()
+                .map(|(index, cell)| BrowserCell {
                     symbol: &cell.symbol,
                     width: cell.width,
                     foreground: crate::authoring::css_color(cell.style.foreground, true),
                     background: crate::authoring::css_color(cell.style.background, false),
                     bold: cell.style.bold,
+                    attributes: BrowserAttributes::from_cell(
+                        frame
+                            .text_attributes((index % columns) as u16, (index / columns) as u16)
+                            .expect("frame bounds"),
+                    ),
                 })
                 .collect();
             json!({ "columns": frame.size().columns, "rows": frame.size().rows, "cells": cells, "cursor": cursor })

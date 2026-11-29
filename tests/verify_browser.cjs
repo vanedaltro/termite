@@ -94,6 +94,12 @@ async function verify() {
         await page.waitForFunction(() => window.lastTermiteFrame?.columns === 80);
         assert.equal(await page.locator("#screen span").evaluateAll((cells) =>
             cells.find((cell) => cell.textContent === "界").style.width), "16px");
+        const glyph = page.locator("#screen .cell-glyph").filter({hasText: "界"});
+        const decoration = await glyph.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return [style.fontStyle, style.textDecorationLine, style.borderBottomStyle, style.borderBottomColor];
+        });
+        assert.deepEqual(decoration, ["italic", "overline", "double", "rgb(0, 255, 255)"]);
         await page.mouse.move(4, 19);
         await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "text");
         await page.mouse.move(4, 35);
@@ -125,7 +131,8 @@ async function verify() {
         await page.setViewportSize({width: 400, height: 160});
         await page.waitForFunction(() => window.lastTermiteFrame?.columns === 50 && window.lastTermiteFrame.rows === 10);
         const rendered = await page.evaluate(() => window.lastTermiteFrame);
-        assert.deepEqual(rendered, headlessFrame(path.resolve(process.argv[3])));
+        const projected = rendered.cells.map(({attributes, ...cell}) => cell);
+        assert.deepEqual({...rendered, cells: projected}, headlessFrame(path.resolve(process.argv[3])));
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
@@ -156,7 +163,12 @@ async function verifyProtocolClose() {
         assert.equal((await post(1, connect, "http://localhost")).status, 403);
         const connected = await post(1, connect);
         assert.equal(connected.status, 200);
-        assert.equal((await connected.json()).pointer, null);
+        const connectedPayload = await connected.json();
+        assert.equal(connectedPayload.pointer, null);
+        assert.deepEqual(connectedPayload.frame.cells[0].attributes, {
+            dim: false, italic: true, overline: true, reverse: false, hidden: false, strike: false,
+            underline: "double", underline_color: "#00ffff", blink: "none",
+        });
         for (const [row, expected] of [[1, "text"], [2, "pointer"], [0, null]]) {
             const response = await post(1, {
                 kind: "input", input: {kind: "pointer", column: 0, row, pointer: "move"},
@@ -169,7 +181,7 @@ async function verifyProtocolClose() {
         assert.equal((await post(2, {kind: "refresh"})).status, 400);
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ProtocolError/);
-        console.log("Browser host origin checking and incompatible protocol teardown verified");
+        console.log("Browser host origin checking, attributed frames, and protocol teardown verified");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

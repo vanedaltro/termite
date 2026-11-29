@@ -10,7 +10,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, Error, Frame, Key, Session};
+use crate::{Color, Error, Frame, Key, Session, Underline};
 
 const DIAGNOSTIC_LIMIT: usize = 64;
 const STYLESHEET_LIMIT: u64 = 1_048_576;
@@ -200,16 +200,56 @@ impl Frame {
                 let x = u32::from(column) * CELL_WIDTH;
                 let y = u32::from(row) * CELL_HEIGHT;
                 let width = u32::from(cell.width) * CELL_WIDTH;
-                if cell.style.background != Color::Default {
-                    let fill = css_color(cell.style.background, false);
+                let attributes = self.text_attributes(column, row).expect("frame bounds");
+                let mut foreground = display_rgb(cell.style.foreground, true);
+                let mut background = display_rgb(cell.style.background, false);
+                if attributes.reverse {
+                    std::mem::swap(&mut foreground, &mut background);
+                }
+                if attributes.dim {
+                    foreground = std::array::from_fn(|i| {
+                        ((65 * u16::from(foreground[i]) + 35 * u16::from(background[i]) + 50) / 100)
+                            as u8
+                    });
+                }
+                if cell.style.background != Color::Default || attributes.reverse {
+                    let fill = hex_color(background);
                     write!(svg, "<rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{CELL_HEIGHT}\" fill=\"{fill}\"/>").expect("String write");
                 }
+                if attributes.hidden
+                    || (cell.symbol == " "
+                        && !attributes.overline
+                        && !attributes.strike
+                        && attributes.underline == Underline::None)
+                {
+                    continue;
+                }
+                let fill = hex_color(foreground);
                 if cell.symbol != " " {
-                    let fill = css_color(cell.style.foreground, true);
                     let weight = if cell.style.bold { "bold" } else { "normal" };
-                    write!(svg, "<text x=\"{x}\" y=\"{}\" fill=\"{fill}\" font-family=\"monospace\" font-size=\"14\" font-weight=\"{weight}\" textLength=\"{width}\" lengthAdjust=\"spacingAndGlyphs\">", y + 13).expect("String write");
+                    let italic = if attributes.italic {
+                        " font-style=\"italic\""
+                    } else {
+                        ""
+                    };
+                    write!(svg, "<text x=\"{x}\" y=\"{}\" fill=\"{fill}\" font-family=\"monospace\" font-size=\"14\" font-weight=\"{weight}\"{italic} textLength=\"{width}\" lengthAdjust=\"spacingAndGlyphs\">", y + 13).expect("String write");
                     escape_xml(&mut svg, &cell.symbol);
                     svg.push_str("</text>");
+                }
+                for (enabled, offset) in [(attributes.overline, 2), (attributes.strike, 8)] {
+                    if enabled {
+                        svg_line(&mut svg, x, y + offset, width, &fill);
+                    }
+                }
+                if attributes.underline != Underline::None {
+                    let underline = match attributes.underline_color {
+                        Color::Default => fill,
+                        color => css_color(color, true),
+                    };
+                    svg_line(&mut svg, x, y + 15, width, &underline);
+                    if attributes.underline == Underline::Double {
+                        svg_line(&mut svg, x, y + 13, width, &underline);
+                    }
                 }
             }
         }
@@ -219,8 +259,19 @@ impl Frame {
 }
 
 pub(crate) fn css_color(color: Color, foreground: bool) -> String {
-    let [red, green, blue] = color.rgb().unwrap_or([if foreground { 255 } else { 0 }; 3]);
+    hex_color(display_rgb(color, foreground))
+}
+
+fn display_rgb(color: Color, foreground: bool) -> [u8; 3] {
+    color.rgb().unwrap_or([if foreground { 255 } else { 0 }; 3])
+}
+
+fn hex_color([red, green, blue]: [u8; 3]) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
+}
+
+fn svg_line(output: &mut String, x: u32, y: u32, width: u32, stroke: &str) {
+    write!(output, "<path d=\"M{x} {y}h{width}\" stroke=\"{stroke}\"/>").expect("String write");
 }
 
 fn escape_xml(output: &mut String, text: &str) {

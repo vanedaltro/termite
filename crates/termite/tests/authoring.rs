@@ -73,6 +73,33 @@ fn svg_escapes_text_and_represents_wide_cells_without_their_continuations() {
 }
 
 #[test]
+fn svg_exports_attributed_glyphs_and_keeps_hidden_backgrounds() {
+    let mut session = Session::headless(Size::new(4, 2), Theme::default()).unwrap();
+    session
+        .submit(Node::column(
+            1,
+            vec![
+                Node::label(2, "界").identified("visible"),
+                Node::label(3, "hide").identified("concealed"),
+            ],
+        ))
+        .unwrap();
+    session.set_stylesheet(concat!(
+        "#visible { color: #ffffff; background: #000000; text-style: italic uu overline strike reverse dim blink; underline-color: cyan; } ",
+        "#concealed { background: #123456; text-style: hidden; }",
+    )).unwrap();
+    let svg = session.draw().unwrap().snapshot_svg();
+    assert!(svg.contains("fill=\"#595959\" font-family="));
+    assert!(svg.contains("font-style=\"italic\" textLength=\"16\""));
+    assert!(svg.contains("M0 13h16\" stroke=\"#00ffff\""));
+    assert!(svg.contains("M0 15h16\" stroke=\"#00ffff\""));
+    assert!(svg.contains("M0 2h16\" stroke=\"#595959\""));
+    assert!(svg.contains("M0 8h16\" stroke=\"#595959\""));
+    assert!(svg.contains("fill=\"#123456\""));
+    assert_eq!(svg.matches("<text ").count(), 1);
+}
+
+#[test]
 fn document_inspection_requires_an_open_session() {
     let mut session = Session::headless(Size::new(2, 1), Theme::default()).unwrap();
     session.close().unwrap();
@@ -80,6 +107,7 @@ fn document_inspection_requires_an_open_session() {
         r#"{"op":"inspect"}"#,
         r#"{"op":"inspect_cell","column":0,"row":0}"#,
         r#"{"op":"snapshot_svg"}"#,
+        r#"{"op":"snapshot_attributed"}"#,
     ] {
         assert!(matches!(
             termite::document::execute(&mut session, request),

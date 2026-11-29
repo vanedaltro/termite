@@ -41,10 +41,33 @@ function render(frame) {
         if (!cell.width) continue;
         const span = document.createElement("span");
         position(span, index % frame.columns, Math.floor(index / frame.columns), cell.width);
-        span.style.color = cell.foreground;
-        span.style.backgroundColor = cell.background;
+        const attributes = cell.attributes;
+        const foreground = attributes?.reverse ? cell.background : cell.foreground;
+        const background = attributes?.reverse ? cell.foreground : cell.background;
+        span.style.color = attributes?.dim ? `color-mix(in srgb, ${foreground} 65%, ${background})` : foreground;
+        span.style.backgroundColor = background;
         span.style.fontWeight = cell.bold ? "bold" : "normal";
-        span.textContent = cell.symbol;
+        if (attributes) {
+            const glyph = document.createElement("i");
+            glyph.className = "cell-glyph";
+            glyph.textContent = cell.symbol;
+            glyph.style.fontStyle = attributes.italic ? "italic" : "normal";
+            glyph.style.visibility = attributes.hidden ? "hidden" : "visible";
+            const lines = [];
+            if (attributes.overline) lines.push("overline");
+            if (attributes.strike) lines.push("line-through");
+            glyph.style.textDecorationLine = lines.join(" ");
+            if (attributes.underline !== "none") {
+                const line = attributes.underline === "double" ? "3px double" : "1px solid";
+                glyph.style.borderBottom = `${line} ${attributes.underline_color || "currentColor"}`;
+            }
+            if (attributes.blink !== "none" && !attributes.hidden) {
+                glyph.classList.add(`blink-${attributes.blink}`);
+            }
+            span.append(glyph);
+        } else {
+            span.textContent = cell.symbol;
+        }
         result.append(span);
     }
     if (frame.cursor) {

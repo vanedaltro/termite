@@ -1,6 +1,6 @@
 {"request":{"op":"inject_interaction","input":{"kind":"resize","columns":2,"rows":1}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":2,"rows":1}}}
-{"request":{"op":"submit","root":{"kind":"rich_text","id":"link","key":1,"spans":[{"text":"界","target":{"action":42}}]}},"expect":null}
+{"request":{"op":"submit","root":{"kind":"rich_text","id":"link","key":1,"spans":[{"text":"界","target":{"action":42}}]}},"expect":{"lifecycle":[{"event":"mounted","component":{"key":1}}]}}
 {"request":{"op":"stylesheet","css":"#link { color: cyan; background: default; text-style: not bold italic overline; underline-color: white; link-style: uu; }"},"expect":null}
 {"request":{"op":"draw"},"expect":{"snapshot":"02000100020002000000000000000003000000e7958c000002000000000000000000000000"}}
 {"request":{"op":"snapshot_attributed"},"expect":{"version":1,"snapshot":"544d4153010002000100020002000000000000000086000100000003000000e7958c000002000000000000000086000100000000000000"}}

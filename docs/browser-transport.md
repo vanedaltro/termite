@@ -27,6 +27,13 @@ Frame cells have a symbol, display width, foreground, background, and
 bold state. Continuations report zero width. Clamp the viewport to 240
 columns and 120 rows. The server accepts at most 128 KiB per request.
 
+Cells carrying text flags also include an `attributes` object with dim,
+italic, overline, reverse, hidden, and strike booleans, `underline`
+(`none`, `single`, or `double`), `underline_color` (a CSS color or null),
+and `blink` (`none`, `slow`, or `rapid`). The reference client dims the
+foreground by blending 35% of the background into it. It shows blinking
+text continuously when reduced motion is requested.
+
 Use `BrowserHost::bind` with a hosted in-memory session and call
 `serve` on that session's owner thread. Its dispatch callback can apply
 application actions before the next frame is sent. The reference host
