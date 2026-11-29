@@ -267,9 +267,10 @@ def verify_pty(stage, mode, fail_startup=False):
         if mode == "fixed":
             rendered(b"\x1b[4;5H")
             reported(b'"area":{"x":4,"y":2,"width":12,"height":3}')
-            os.write(master, b"\x1b[<0;1;1M\x1b[<0;5;3M")
+            os.write(master, b"\x1b[<0;1;1M\x1b[<0;5;3M\x1b[<0;5;3m")
             reported(b"column: 0, row: 0")
             reported(b"outcome: Targeted(1)")
+            reported(b"outcome: Action(1)")
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 4, 10, 0, 0))
             os.kill(process.pid, signal.SIGWINCH)
             reported(b"Resized(Size { columns: 6, rows: 2 })")
@@ -279,15 +280,18 @@ def verify_pty(stage, mode, fail_startup=False):
             rendered(b"inserted")
             reported(b'"area":{"x":0,"y":9,"width":24,"height":3}')
             rendered(b"\x1b[12;1H\r\n")
-            os.write(master, b"\x1b[<0;1;10M")
+            os.write(master, b"\x1b[<0;1;10M\x1b[<0;1;10m")
             reported(b"column: 0, row: 0")
             reported(b"outcome: Targeted(1)")
+            reported(b"outcome: Action(1)")
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 10, 20, 0, 0))
             os.kill(process.pid, signal.SIGWINCH)
             reported(b"Resized(Size { columns: 20, rows: 3 })")
         os.write(master, b"\x1b")
         rendered(b"\x1b[?1000l")
         assert process.wait(timeout=5) == 0
+        assert trace.count(b"outcome: Action(1)") == 1, trace
+        assert re.search(rb"pointer: Up\(Left\)[^\n]*outcome: Action\(1\)", trace), trace
         assert b"\x1b[?1049" not in terminal
         assert b"\x1b[2J" not in terminal
         assert termios.tcgetattr(slave) == before
@@ -322,6 +326,11 @@ def verify_optional_backend(binary, backend, pointer_shapes=False):
             wait_for(master, terminal, b"\x1b[2;4r\x1b[1S\x1b[r", deadline)
         os.write(master, b"\r")
         wait_for(process.stderr.fileno(), trace, b"Action(1)", deadline)
+        trace.clear()
+        os.write(master, b"\x1b[<0;2;1M\x1b[<0;2;1m")
+        wait_for(process.stderr.fileno(), trace, b"outcome: Action(1)", deadline)
+        assert re.search(rb"pointer: Down\(Left\)[^\n]*outcome: Targeted\(1\)", trace), (backend, trace)
+        assert re.search(rb"pointer: Up\(Left\)[^\n]*outcome: Action\(1\)", trace), (backend, trace)
         if backend == "crossterm":
             os.write(master, b"\x1b[<35;2;1M")
             wait_for(process.stderr.fileno(), trace, b"pointer: Move", deadline)
@@ -329,6 +338,8 @@ def verify_optional_backend(binary, backend, pointer_shapes=False):
             wait_for(master, terminal, b"\x1b]22;>pointer\x1b\\", deadline)
         os.write(master, b"w")
         wait_for(master, terminal, "界X".encode(), deadline)
+        wait_for(process.stderr.fileno(), trace, b"key: Character('w')", deadline)
+        assert trace.count(b"outcome: Action(1)") == 1, (backend, trace)
         if pointer_shapes:
             wait_for(master, terminal, b"\x1b]22;=crosshair\x1b\\", deadline)
         os.write(master, b"w")
@@ -344,7 +355,7 @@ def verify_optional_backend(binary, backend, pointer_shapes=False):
             assert b"\x1b]22;" not in terminal
         assert process.wait(timeout=5) == 0, process.stderr.read()
         assert termios.tcgetattr(slave) == before
-        print(f"{backend}: fullscreen frame, wide-cell clearing, input, and restoration verified")
+        print(f"{backend}: fullscreen frame, wide-cell clearing, button clicks, input, and restoration verified")
     finally:
         if process is not None:
             if process.poll() is None:
@@ -412,4 +423,4 @@ elif __name__ == "__main__":
     verify_pty(staged, "fixed")
     verify_pty(staged, "inline")
     verify_pty(staged, "inline", fail_startup=True)
-    print("Fixed and inline PTY geometry, input, scrollback, and restoration verified")
+    print("Fixed and inline PTY geometry, button clicks, scrollback, and restoration verified")
