@@ -94,8 +94,9 @@ its highlight query and a theme. [Pinned Textual TextArea](https://github.com/Te
 
 Provide an optional native syntax build and test a pinned Tree-sitter
 runtime against Rust 1.88. Tree-sitter 0.25.10 is a candidate based on its
-declared Rust floor of 1.82. Resolve all parser crates and generated grammar
-ABIs before selecting the release versions. Reconcile the packaged optional
+declared Rust floor of 1.82 and the [15-grammar probe](release-audit.md#textarea-grammar-feasibility).
+Resolve the dependency graph in the Termite workspace before selecting
+the release versions. Reconcile the packaged optional
 catalog with the 15 pinned languages before claiming parity. Keep parsing
 in the hosted crate. The alloc-only renderer takes styled cells and has no
 parser dependency. [Tree-sitter 0.25.10 manifest](https://github.com/tree-sitter/tree-sitter/blob/v0.25.10/Cargo.toml#L24) · [Tree-sitter parser ABI compatibility](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/7-abi-versions.md)

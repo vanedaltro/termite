@@ -209,6 +209,46 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
+## TextArea grammar feasibility
+
+An isolated Cargo probe on macOS arm64 built the 15 candidate grammar
+packages with Rust 1.88.0 and a single Tree-sitter 0.25.10 runtime. Each
+parser accepted a representative input without syntax errors. Each pinned
+Textual query compiled and returned captures for its sample. The resolved
+graph used `tree-sitter-language` 0.1.7. The runtime and grammar packages
+declare MIT licenses in Cargo metadata. Query attribution and release
+license notices remain part of implementation review. [Pinned Textual queries](https://github.com/Textualize/textual/tree/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/tree-sitter/highlights) · [Tree-sitter runtime](https://github.com/tree-sitter/tree-sitter/tree/v0.25.10)
+
+| Textual language | Candidate Cargo package and version | Parser ABI | Sample captures |
+| --- | --- | --- | --- |
+| Python | `tree-sitter-python` 0.25.0 | 15 | 12 |
+| Markdown | `tree-sitter-md` 0.5.4 | 15 | 3 |
+| JSON | `tree-sitter-json` 0.24.8 | 14 | 15 |
+| TOML | `tree-sitter-toml-ng` 0.7.0 | 14 | 7 |
+| YAML | `tree-sitter-yaml` 0.7.2 | 14 | 8 |
+| HTML | `tree-sitter-html` 0.23.2 | 14 | 11 |
+| CSS | `tree-sitter-css` 0.25.0 | 15 | 6 |
+| JavaScript | `tree-sitter-javascript` 0.25.0 | 15 | 14 |
+| Rust | `tree-sitter-rust` 0.24.2 | 15 | 9 |
+| Go | `tree-sitter-go` 0.25.0 | 15 | 4 |
+| Regex | `tree-sitter-regex` 0.25.0 | 15 | 8 |
+| SQL | `tree-sitter-sequel` 0.3.13 | 15 | 5 |
+| Java | `tree-sitter-java` 0.23.5 | 14 | 6 |
+| Bash | `tree-sitter-bash` 0.25.1 | 15 | 6 |
+| XML | `tree-sitter-xml` 0.7.0 | 14 | 12 |
+
+The Markdown probe used the block grammar with the crate's optional
+`parser` feature disabled. This kept the graph on Tree-sitter 0.25.10.
+The SQL Cargo and Python packages use the same upstream grammar project.
+The XML probe selected the XML entry point. [Markdown grammar](https://github.com/tree-sitter-grammars/tree-sitter-markdown) · [SQL grammar](https://github.com/DerekStride/tree-sitter-sql) · [XML grammar](https://github.com/tree-sitter-grammars/tree-sitter-xml)
+
+A separate native-module probe compiled PowerShell parser 0.26.4 as a
+shared library and called its existing C entry point. The same Rust 1.88
+process parsed a sample and captured its variable through Tree-sitter
+0.25.10, then dropped the parser objects before unloading the module.
+Termite integration, wider query semantics, installed bindings and hosted
+platform checks remain open.
+
 ## Isolated consumer installation
 
 At `ba6fc02`, six installed consumers each matched 4,489 replies across
