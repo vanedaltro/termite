@@ -96,6 +96,7 @@
   - [x] Accept application-defined field validation results for the current mounted value. [Shared custom validation replay](../../../tests/fixtures/host-field-validation.ndjson)
 - [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
   - [x] Verify divider sizing, active underline, wraparound keys and pointer routing in the configurable single-row strip. [Tab strip replay](../../../tests/fixtures/tab-strip.ndjson)
+  - [x] Keep long-list cursor reveal and wheel panning within the allocated viewport. Verify retained and removed selection keys after replacement. [List viewport replay](../../../tests/fixtures/list-viewport.ndjson)
   - [ ] Review the proposed animated indicator row and horizontal reveal design, then verify it across the release profiles.
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
   - [x] Activate the current table cursor coordinate by pointer when enabled. [Shared click activation replay](../../../tests/fixtures/data-table-click-activation.ndjson)
