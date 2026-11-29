@@ -37,6 +37,7 @@ pub struct Choice {
     selected: BTreeSet<Key>,
     cursor: Option<Key>,
     scroll: usize,
+    follow_cursor: bool,
     expanded: bool,
     rows: u16,
 }
@@ -59,6 +60,7 @@ impl Choice {
             selected,
             cursor,
             scroll: 0,
+            follow_cursor: true,
             expanded: false,
             rows: rows.max(1),
         }
@@ -167,14 +169,20 @@ impl Choice {
         }
         self.expanded = old.expanded;
         self.scroll = old.scroll;
-        self.reveal_cursor();
+        self.follow_cursor = old.follow_cursor || self.cursor != old.cursor;
+        if self.kind != ChoiceKind::List || self.follow_cursor {
+            self.reveal_cursor();
+        }
     }
 
     pub(crate) fn input(
         &mut self,
         input: &InteractionInput,
         hit_row: Option<u16>,
+        allocated_rows: u16,
     ) -> Option<WidgetOutcome> {
+        let rows = self.viewport_rows(allocated_rows);
+        self.scroll = self.displayed_offset(rows);
         match input {
             InteractionInput::Pointer {
                 pointer: crate::PointerKind::Down(crate::PointerButton::Left),
@@ -188,13 +196,15 @@ impl Choice {
                     return None;
                 }
                 self.cursor = Some(item.key);
+                self.follow_cursor = true;
                 self.activate_cursor()
             }
             InteractionInput::Pointer {
                 pointer: crate::PointerKind::Wheel { y, .. },
                 ..
             } if self.kind != ChoiceKind::Select || self.expanded => {
-                let limit = self.items.len().saturating_sub(usize::from(self.rows));
+                let limit = self.items.len().saturating_sub(usize::from(rows));
+                self.follow_cursor = false;
                 self.scroll = self
                     .scroll
                     .saturating_add_signed(isize::from(*y))
@@ -210,7 +220,7 @@ impl Choice {
                 modifiers,
             } if *modifiers == crate::Modifiers::default() => match key {
                 KeySymbol::Up | KeySymbol::Down | KeySymbol::Left | KeySymbol::Right => {
-                    self.step(matches!(key, KeySymbol::Up | KeySymbol::Left))
+                    self.step(matches!(key, KeySymbol::Up | KeySymbol::Left), rows)
                 }
                 KeySymbol::Enter | KeySymbol::Character(' ') => self.activate_cursor(),
                 KeySymbol::Escape if self.expanded => {
@@ -223,7 +233,7 @@ impl Choice {
         }
     }
 
-    fn step(&mut self, backward: bool) -> Option<WidgetOutcome> {
+    fn step(&mut self, backward: bool, rows: u16) -> Option<WidgetOutcome> {
         let enabled: Vec<_> = self
             .items
             .iter()
@@ -243,7 +253,8 @@ impl Choice {
             (old + 1) % enabled.len()
         };
         self.cursor = Some(enabled[next]);
-        self.reveal_cursor();
+        self.follow_cursor = true;
+        self.scroll = self.revealed_offset(rows);
         if self.kind == ChoiceKind::Radio {
             self.activate_cursor()
         } else {
@@ -252,19 +263,43 @@ impl Choice {
     }
 
     fn reveal_cursor(&mut self) {
-        let height = usize::from(self.rows);
+        self.scroll = self.revealed_offset(self.rows);
+    }
+
+    fn viewport_rows(&self, allocated_rows: u16) -> u16 {
+        if self.kind == ChoiceKind::List {
+            self.rows.min(allocated_rows).max(1)
+        } else {
+            self.rows
+        }
+    }
+
+    fn displayed_offset(&self, rows: u16) -> usize {
+        if self.kind != ChoiceKind::List {
+            self.scroll
+        } else if self.follow_cursor {
+            self.revealed_offset(rows)
+        } else {
+            self.scroll
+                .min(self.items.len().saturating_sub(usize::from(rows)))
+        }
+    }
+
+    fn revealed_offset(&self, rows: u16) -> usize {
+        let height = usize::from(rows);
         let tail = self.items.len().saturating_sub(height);
-        self.scroll = self.scroll.min(tail);
+        let mut scroll = self.scroll.min(tail);
         if let Some(index) = self
             .cursor
             .and_then(|key| self.items.iter().position(|item| item.key == key))
         {
-            if index < self.scroll {
-                self.scroll = index;
-            } else if index >= self.scroll + height {
-                self.scroll = index + 1 - height;
+            if index < scroll {
+                scroll = index;
+            } else if index >= scroll + height {
+                scroll = index + 1 - height;
             }
         }
+        scroll
     }
 
     fn activate_cursor(&mut self) -> Option<WidgetOutcome> {
@@ -311,8 +346,9 @@ impl Choice {
         }
     }
 
-    pub(crate) fn display(&self, focused: bool) -> RichText {
+    pub(crate) fn display(&self, focused: bool, allocated_rows: u16) -> RichText {
         let mut spans = Vec::new();
+        let rows = self.viewport_rows(allocated_rows);
         if self.kind == ChoiceKind::Select && !self.expanded {
             let current = self
                 .items
@@ -324,8 +360,8 @@ impl Choice {
             for (index, item) in self
                 .items
                 .iter()
-                .skip(self.scroll)
-                .take(usize::from(self.rows))
+                .skip(self.displayed_offset(rows))
+                .take(usize::from(rows))
                 .enumerate()
             {
                 if index > 0 {

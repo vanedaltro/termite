@@ -310,7 +310,7 @@ impl Widget {
                 widget.rows,
                 focused,
             ),
-            Self::Choice(widget) => widget.display(focused),
+            Self::Choice(widget) => widget.display(focused, bounds.height),
             Self::Tree(tree) => tree.display(focused),
             Self::Table(table) => table.display(focused, bounds, None, None).into_text(),
             Self::Calendar(calendar) => calendar.display(focused),
@@ -449,7 +449,7 @@ impl Widget {
                     }
                     _ => None,
                 };
-                widget.input(input, hit_row)
+                widget.input(input, hit_row, bounds.height)
             }
         }
     }

@@ -11,6 +11,17 @@ Tabbed panes SHALL support an optional display-width divider and an active label
 - AND divider columns leave selection unchanged
 - AND alignment and clipping preserve the displayed positions of complete glyphs
 
+### Requirement: List cursor visibility and keyed retention
+A list SHALL use its allocated viewport for scrolling and cursor reveal, retain enabled selected items by key, and clear selections whose keys are removed.
+
+#### Scenario: A short viewport keeps a navigable list
+- GIVEN a list has more items than the allocated viewport and includes a disabled item
+- WHEN the user navigates, resizes, pans with the wheel, or replaces the items
+- THEN keyboard movement skips disabled items and reveals the cursor within the allocated rows
+- AND wheel panning displays the list tail while preserving the current cursor and selection
+- AND subsequent keyboard movement resumes cursor reveal
+- AND pointer activation addresses the item rendered on the hit row
+
 ### Requirement: Table row labels and cursor visibility
 Tables SHALL support a pinned label band keyed by data row and allow
 applications to hide the selection cursor without disabling scrolling.

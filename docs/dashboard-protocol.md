@@ -438,6 +438,10 @@ outcome includes the selected keys in view order.
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.
   `widget_state` returns the cursor key, selected keys, and expanded state.
+  Lists use the allocated viewport when it is shorter than `rows`. Arrow
+  keys skip disabled items and reveal the cursor. The wheel pans without
+  moving the cursor or changing selection. Replacing a mounted list retains
+  the cursor and selected items whose keys remain enabled.
 
 | Motion operation | Request fields besides `op` | Reply |
 | --- | --- | --- |
