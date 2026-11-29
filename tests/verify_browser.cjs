@@ -15,6 +15,7 @@ function headlessFrame(replay) {
             animated_scroll: true, compact: true, deduplicate_actions: true,
             groups: [{label: "Commands", actions: [43, 44], compact: true}],
         }},
+        {key: 6, kind: "markup", source: "[blink]Slow[/] [rapid-blink]Fast[/] [hidden blink]H[/]"},
     ]};
     const requests = [
         {op: "submit", root: scene},
@@ -123,7 +124,7 @@ async function verify() {
         const [url] = await once(output, "line");
         const args = process.argv[4] === "--chromium-single-process" ? ["--single-process"] : [];
         browser = await chromium.launch({args});
-        const page = await browser.newPage({viewport: {width: 640, height: 256}});
+        const page = await browser.newPage({viewport: {width: 640, height: 256}, reducedMotion: "no-preference"});
         await page.addInitScript(() => {
             window.termiteFrames = [];
             document.addEventListener("termite:frame", (event) => {
@@ -145,6 +146,19 @@ async function verify() {
             return [style.fontStyle, style.textDecorationLine, style.borderBottomStyle, style.borderBottomColor];
         });
         assert.deepEqual(decoration, ["italic", "overline", "double", "rgb(0, 255, 255)"]);
+        const slow = page.locator("#screen .blink-slow").first();
+        const rapid = page.locator("#screen .blink-rapid").first();
+        const hidden = page.locator("#screen .cell-glyph").filter({hasText: /^H$/});
+        assert.equal(await slow.evaluate((element) => getComputedStyle(element).animationDuration), "1s");
+        assert.equal(await rapid.evaluate((element) => getComputedStyle(element).animationDuration), "0.4s");
+        assert.deepEqual(await hidden.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return [style.visibility, style.animationName, element.parentElement.style.width];
+        }), ["hidden", "none", "8px"]);
+        await page.emulateMedia({reducedMotion: "reduce"});
+        assert.equal(await slow.evaluate((element) => getComputedStyle(element).animationName), "none");
+        assert.equal(await rapid.evaluate((element) => getComputedStyle(element).animationName), "none");
+        await page.emulateMedia({reducedMotion: "no-preference"});
         await page.mouse.move(4, 19);
         await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "text");
         await page.mouse.move(4, 35);
@@ -210,7 +224,7 @@ async function verify() {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium input, header expansion, animated footer scrolling, attributed frame parity, and disconnect verified");
+        console.log("Chromium input, header expansion, footer scrolling, attributed frames, conceal, blink, reduced motion, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();

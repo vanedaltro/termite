@@ -1,9 +1,9 @@
 use std::io::{self, Write};
 
 use termite::{
-    BindingScope, EditMode, Editor, Event, FooterGroup, FooterOptions, FooterPresentation,
-    HeaderOptions, KeyBinding, KeySymbol, Modifiers, Node, Session, Shortcut, Size, Theme, Widget,
-    browser::BrowserHost,
+    AttributedRichText, BindingScope, EditMode, Editor, Event, FooterGroup, FooterOptions,
+    FooterPresentation, HeaderOptions, KeyBinding, KeySymbol, Modifiers, Node, Session, Shortcut,
+    Size, Theme, Widget, browser::BrowserHost,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -37,6 +37,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     actions: vec![43, 44],
                     compact: true,
                 }],
+            ),
+            Node::attributed_text(
+                6,
+                AttributedRichText::from_markup(
+                    "[blink]Slow[/] [rapid-blink]Fast[/] [hidden blink]H[/]",
+                )?,
             ),
         ],
     ))?;

@@ -48,6 +48,45 @@ def verify_link_output(request, wait, output):
     assert b"\x1b[3m" in output and b"\x1b[7m" in output
 
 
+def verify_text_effects(request, wait, output, backend):
+    root = {"kind": "rich_text", "key": 1, "spans": [
+        {"text": "MASK", "style": {"bold": True}, "attributes": {
+            "dim": True, "overline": True, "underline": "double", "underline_color": 2,
+            "blink": "slow", "hidden": True,
+        }},
+        {"text": "FAST", "attributes": {"blink": "rapid"}},
+        {"text": "TEXT"},
+    ]}
+    request({"op": "submit", "root": root}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+
+    first, rest = bytes(output).split(b"MASK", 1)
+    second, rest = rest.split(b"FAST", 1)
+    third, _ = rest.split(b"TEXT", 1)
+
+    def effects(run):
+        return {part or b"0" for sequence in re.findall(rb"\x1b\[([0-9;:]*)m", run)
+                if not sequence.startswith((b"38;", b"48;", b"58;"))
+                for part in sequence.split(b";")}
+
+    active = effects(first)
+    assert {b"1", b"5", b"8"} <= active, (backend, first)
+    if backend == "termwiz":
+        assert b"21" in active and b"2" not in active and b"53" not in active, (backend, first)
+        assert b"\x1b[58;" not in first, first
+    else:
+        assert {b"2", b"4:2", b"53"} <= active, (backend, first)
+        assert b"\x1b[58;5;14m" in first, first
+    assert {b"0", b"6"} <= effects(second), (backend, second)
+    cleared = effects(third)
+    assert b"0" in cleared and not cleared.intersection(
+        {b"1", b"2", b"5", b"6", b"8", b"21", b"4:2", b"53"}
+    ), (backend, third)
+    request({"op": "inspect_cell", "column": 0, "row": 0, "attributes": True}, b'"underline_color":2')
+    assert b'"hidden":true' in output and b'"dim":true' in output, (backend, output)
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -59,9 +98,11 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             "backend": backend, "viewport": viewport,
             "input": {"mouse": True, "paste": True, "focus": True},
         }}
+        environment = os.environ.copy()
+        environment.pop("NO_COLOR", None)
         process = subprocess.Popen(
             [*command, json.dumps(options)], cwd=stage, stdin=slave, stdout=slave,
-            stderr=subprocess.PIPE, start_new_session=True,
+            stderr=subprocess.PIPE, start_new_session=True, env=environment,
         )
         output = bytearray()
         deadline = time.monotonic() + 12
@@ -108,6 +149,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         assert all(b"3" not in sgr.split(b";") for sgr in re.findall(rb"\x1b\[([0-9;]*)m", output)), (backend, output)
 
         verify_link_output(request, wait, output)
+        verify_text_effects(request, wait, output, backend)
         request({"op": "submit", "root": {"kind": "header", "key": 1, "id": "body"}},
                 b'"lifecycle"')
         request({"op": "draw"}, b'"snapshot"')
@@ -319,7 +361,7 @@ if __name__ == "__main__" and sys.argv[1] == "--backends":
     for backend in ("termina", "termion", "termwiz"):
         verify_optional_backend(transport, backend)
         verify_suspension([dashboard], dashboard.parent, {"kind": "fullscreen"}, (26, 8), backend)
-        print(f"{backend}: fullscreen suspension and terminal restoration verified")
+        print(f"{backend}: fullscreen text effects, suspension, and terminal restoration verified")
 elif __name__ == "__main__":
     staged = Path(sys.argv[1]).resolve()
     verify_abi()
@@ -334,11 +376,11 @@ elif __name__ == "__main__":
     verify_replay(staged, sys.argv[2], "authoring", arguments=("--compose",))
     for name, command in dashboard_consumers(staged, sys.argv[2]).items():
         verify_suspension(command, staged, {"kind": "fullscreen"}, (26, 8))
-        print(f"{name}: fullscreen suspension and terminal restoration verified")
+        print(f"{name}: fullscreen text effects, suspension, and terminal restoration verified")
     verify_suspension([staged / "rust-dashboard"], staged,
                       {"kind": "fixed", "x": 2, "y": 1, "columns": 12, "rows": 3}, (12, 3))
     verify_suspension([staged / "rust-dashboard"], staged, {"kind": "inline", "rows": 3}, (26, 3))
-    print("Fixed and inline viewport suspension verified")
+    print("Fixed and inline viewport text effects and suspension verified")
     verify_optional_backend(staged / "rust-transport", "crossterm")
     verify_optional_backend(staged / "rust-transport", "crossterm", pointer_shapes=True)
     verify_pty(staged, "fixed")

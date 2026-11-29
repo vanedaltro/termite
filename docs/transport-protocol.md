@@ -37,16 +37,22 @@ share the same normalized input path and mode ownership as Crossterm.
 Use `backend_profiles` to discover which adapters and viewports the installed
 library can open.
 
+### Text attributes by profile
+
 Rust custom drawing can set a base `AttributedStyle` through
 `CellBuffer::paint_attributed`. `CellBuffer::text_attributes` and
 `Frame::text_attributes` report the resolved attributes, including on a
 wide glyph's continuation columns. The legacy frame snapshot still reports
 colors and bold in its original format.
 
-Crossterm, Termina and Termion emit ANSI text attributes. The terminal
-determines whether it renders effects such as blink, double underline and
-underline color. Termwiz uses a single intensity setting and selects bold
-when a cell requests both bold and dim.
+The logical frame retains the resolved attributes on every profile.
+
+| Profile | Display behavior |
+| --- | --- |
+| Crossterm, Termina and Termion | Emit ANSI conceal, slow and rapid blink, double underline, overline and underline color. The terminal determines which effects are visible. |
+| Termwiz on Unix | Emits conceal, slow and rapid blink, and double underline. Its terminfo renderer uses the default underline color and omits overline. A cell requesting both bold and dim displays bold. |
+| Browser | Hidden glyphs retain their cell width and background. Slow and rapid blink use 1 s and 0.4 s periods. The browser shows a steady glyph when reduced motion is requested. Double underline, overline and underline color are rendered in CSS. |
+| SVG export | Renders decorations and conceal in a static frame. Blinking glyphs use their visible phase. |
 
 | Document operation | Fields and result |
 | --- | --- |
