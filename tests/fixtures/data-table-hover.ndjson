@@ -63,3 +63,10 @@
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":15}}
 {"request":{"op":"poll_widget"},"expect":null}
 {"request":{"op":"draw"},"expect":{},"cell_styles":[[11,4,{"background":0}]]}
+{"request":{"op":"switch_theme","name":"light"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":12,"row":4,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":15}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[10,4,{"background":510,"symbol":"A"}],[10,3,{"bold":true}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":12,"row":3,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":15}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[10,3,{"background":409,"symbol":"A","bold":true}]]}

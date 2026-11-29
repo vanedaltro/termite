@@ -2985,7 +2985,7 @@ impl<'view> Painter<'_, 'view> {
             let (dx, dy) = if self.content_alignment() == [AxisAlignment::Start; 2] {
                 (0, 0)
             } else {
-                let text = table.display(focused, bounds, None);
+                let text = table.display(focused, bounds, None, None);
                 self.aligned_glyphs(&text, bounds, None, bounds.height, 0).1
             };
             let x = u16::try_from(i32::from(x) - bounds.x)
@@ -2996,7 +2996,12 @@ impl<'view> Painter<'_, 'view> {
                 .checked_sub(dy)?;
             Some((x, y))
         });
-        let text = table.display(focused, bounds, local_pointer);
+        let text = table.display(
+            focused,
+            bounds,
+            local_pointer,
+            self.details.selectors.appearance,
+        );
         self.paint_widget_text(key, bounds, clip, &text, (bounds.height, 0));
     }
 

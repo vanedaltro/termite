@@ -549,6 +549,7 @@ and drawing use those same bounds after resizing.
 Pointer hover follows the cursor mode and uses the same cell geometry
 as clicks, including pinned bands, padding and content alignment. A
 hovered header or row label uses a separate highlight from data cells.
+Hover colors adapt to the active light or dark appearance.
 Hover preserves the selection keys and explicit span backgrounds.
 Keyboard navigation clears the hover highlight until the next pointer
 move, and a hidden selection cursor suppresses hover.

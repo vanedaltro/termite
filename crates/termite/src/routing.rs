@@ -114,6 +114,7 @@ impl Routing {
         self.editor_capture = None;
         self.hovered = None;
         self.hover_cell = None;
+        self.table_hover = false;
         self.pointer_cell = None;
         self.scroll_pointer = Default::default();
     }

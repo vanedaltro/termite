@@ -12,7 +12,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     Color, Key, KeySymbol, Rect, RichText, TextAlign, TextFlow, TextOverflow, TextSpan, TextStyle,
-    WidgetOutcome,
+    ThemeAppearance, WidgetOutcome,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -907,11 +907,17 @@ impl Table {
         focused: bool,
         bounds: Rect,
         pointer: Option<(u16, u16)>,
+        appearance: Option<ThemeAppearance>,
     ) -> RichText {
         let (left, top) = self.offsets_in(bounds);
         let hover = pointer
             .filter(|_| self.show_cursor)
             .and_then(|(x, y)| self.hit(x, y, bounds, (left, top)));
+        let [body_hover, header_hover] = if appearance == Some(ThemeAppearance::Light) {
+            [Color::Indexed(254), Color::Indexed(153)]
+        } else {
+            [Color::Indexed(236), Color::Indexed(24)]
+        };
         let mut spans = Vec::new();
         let mut paint = |index: Option<usize>, footer: bool, window: Range<usize>| {
             let row = index.map(|index| &self.rows[index]);
@@ -919,9 +925,9 @@ impl Table {
                 (!footer
                     && hover.is_some_and(|hit| hit.contains(index, column, self.options.selection)))
                 .then_some(if index.is_none() || column.is_none() {
-                    Color::Indexed(24)
+                    header_hover
                 } else {
-                    Color::Indexed(236)
+                    body_hover
                 })
             };
             let row_style = match index {
