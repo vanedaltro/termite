@@ -313,6 +313,14 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `14ad227`, each installed API matched 4,738 replies across 123
+replays. The 11 new [indentation checks](../../../tests/fixtures/stylesheet-text-flow.ndjson#L31)
+cover clipped, ellipsized and folded text, measured row counts,
+combining and wide glyphs, and visible action targets. The installed
+terminal profiles, five ABI 1.0 clients, 15 targeted Rust tests,
+all-features check, Chromium and browser host, and embedded build
+passed on macOS arm64 with Rust 1.88.
+
 At `157ba7e`, all six installed APIs matched 4,727 replies each
 across 123 replays. The fullscreen, fixed, and inline PTYs and five
 ABI 1.0 clients passed. The [PTY verifier](../../../tests/verify_transport.py)
