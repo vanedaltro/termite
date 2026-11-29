@@ -21,6 +21,13 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - AND keyed updates retain the offset while resize and binding changes clamp it
 - AND a vertical wheel event can reach the enclosing scroll region at the footer edge
 
+#### Scenario: An animated footer follows the session clock
+- GIVEN an overflowing footer enables animated wheel scrolling
+- WHEN successive wheel events change its destination
+- THEN each transition starts at the displayed offset and hit testing follows the sampled offset
+- AND resize clamps the destination and continues from the clamped displayed offset
+- AND a programmatic move cancels the animation and reduced motion resolves it immediately
+
 #### Scenario: Headers display screen title overrides
 - GIVEN a session has application-wide titles and multiple screens
 - WHEN a screen overrides either title and the active screen or mode changes

@@ -38,6 +38,7 @@ pub(crate) enum Kind {
     Widget(Widget),
     Panes(Panes),
     Header(crate::chrome::Header),
+    Footer(crate::chrome::Footer),
     Chrome(Chrome),
     Animated {
         id: TransitionId,
@@ -170,6 +171,7 @@ impl Node {
     pub fn chrome(key: Key, chrome: Chrome) -> Self {
         match chrome {
             Chrome::Header => Self::header(key, crate::HeaderOptions::default()),
+            Chrome::Footer => Self::footer(key, crate::FooterOptions::default()),
             _ => Self::new(key, Kind::Chrome(chrome)),
         }
     }
@@ -180,6 +182,16 @@ impl Node {
             Kind::Header(crate::chrome::Header {
                 options,
                 tall: options.tall,
+            }),
+        )
+    }
+
+    pub fn footer(key: Key, options: crate::FooterOptions) -> Self {
+        Self::new(
+            key,
+            Kind::Footer(crate::chrome::Footer {
+                options,
+                motion: None,
             }),
         )
     }
@@ -540,9 +552,7 @@ impl Node {
                 let row = u16::try_from(i32::from(row) - geometry.bounds.y).ok()?;
                 choice.pointer_shape(row)
             }
-            Kind::RichText(_)
-            | Kind::Widget(Widget::Markdown(_))
-            | Kind::Chrome(Chrome::Footer) => {
+            Kind::RichText(_) | Kind::Widget(Widget::Markdown(_)) | Kind::Footer(_) => {
                 let (column, row) = cell?;
                 frame
                     .text_target(column, row)
@@ -584,7 +594,7 @@ impl Node {
         fn index<'a>(root: &'a Node, nodes: &mut HashMap<Key, &'a Node>) {
             if matches!(
                 root.kind,
-                Kind::Widget(_) | Kind::Panes(_) | Kind::Header(_)
+                Kind::Widget(_) | Kind::Panes(_) | Kind::Header(_) | Kind::Footer(_)
             ) || root.flow_scroll != (0, 0)
             {
                 nodes.insert(root.key, root);
@@ -599,9 +609,13 @@ impl Node {
                 (Kind::Header(new), Some(Kind::Header(old))) if new.options == old.options => {
                     new.tall = old.tall;
                 }
-                (Kind::Row(_), Some(Kind::Row(_)))
-                | (Kind::Column(_), Some(Kind::Column(_)))
-                | (Kind::Chrome(Chrome::Footer), Some(Kind::Chrome(Chrome::Footer))) => {
+                (Kind::Footer(new), Some(Kind::Footer(old))) => {
+                    root.flow_scroll = previous.map_or((0, 0), |node| node.flow_scroll);
+                    if new.options == old.options {
+                        new.motion = old.motion;
+                    }
+                }
+                (Kind::Row(_), Some(Kind::Row(_))) | (Kind::Column(_), Some(Kind::Column(_))) => {
                     root.flow_scroll = previous.map_or((0, 0), |node| node.flow_scroll);
                 }
                 _ => {}
@@ -687,6 +701,7 @@ impl Node {
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Panes(_) => ComponentKind::Panes,
             Kind::Header(_) => ComponentKind::Header,
+            Kind::Footer(_) => ComponentKind::Footer,
             Kind::Animated { .. } => ComponentKind::Animated,
             Kind::Chrome(chrome) => match chrome {
                 Chrome::Header => ComponentKind::Header,

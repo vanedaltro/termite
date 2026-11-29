@@ -11,7 +11,7 @@ function headlessFrame(replay) {
         {key: 2, kind: "header", id: "heading", options: {expand_on_click: true}},
         {key: 3, kind: "editor", mode: "field"},
         {key: 4, kind: "button", text: "Action", action: 42},
-        {key: 5, kind: "footer"},
+        {key: 5, kind: "footer", options: {animated_scroll: true}},
     ]};
     const requests = [
         {op: "submit", root: scene},
@@ -197,7 +197,7 @@ async function verify() {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium input, header expansion, footer scrolling, attributed frame parity, and disconnect verified");
+        console.log("Chromium input, header expansion, animated footer scrolling, attributed frame parity, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();

@@ -1110,7 +1110,10 @@ enum SceneLayout {
         #[serde(default)]
         options: crate::HeaderOptions,
     },
-    Footer,
+    Footer {
+        #[serde(default)]
+        options: crate::FooterOptions,
+    },
     KeyPanel {
         rows: u16,
     },
@@ -1564,7 +1567,7 @@ impl SceneLayout {
                 child,
             } => Node::animated(key, transition, property, child.build()?),
             Self::Header { options } => Node::header(key, options),
-            Self::Footer => Node::chrome(key, Chrome::Footer),
+            Self::Footer { options } => Node::footer(key, options),
             Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
             Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
             Self::Separator => Node::chrome(key, Chrome::Separator),

@@ -441,6 +441,9 @@ impl Session {
             .scroll_layout(key)
             .ok_or(Error::InvalidView(ViewError::UnsupportedProperty(key)))?;
         let (x, y) = layout.clamped_offset(x, y, force);
+        if let Some(footer) = self.footer_mut(key) {
+            footer.motion = None;
+        }
         if self.store_scroll_offset(key, x, y) {
             self.invalidate(Invalidation::Layout);
         }
@@ -475,15 +478,13 @@ impl Session {
         target: Key,
         input: &InteractionInput,
     ) -> Result<bool, Error> {
-        let footer_wheel = matches!(
+        let wheel = matches!(
             input,
             InteractionInput::Pointer {
-                pointer: PointerKind::Wheel { x: 0, .. },
+                pointer: PointerKind::Wheel { .. },
                 ..
             }
-        ) && self
-            .component(target)
-            .is_some_and(|node| node.kind == crate::ComponentKind::Footer);
+        );
         let Some(mut input) = ScrollInput::from_event(input) else {
             return Ok(false);
         };
@@ -491,21 +492,37 @@ impl Session {
         if regions.is_empty() {
             return Ok(false);
         }
-        let frame = self.refresh_frame()?;
+        self.refresh_frame()?;
+        let footer = self
+            .root
+            .as_ref()
+            .and_then(|root| root.find(target))
+            .and_then(|node| match &node.kind {
+                Kind::Footer(footer) if wheel => Some(footer),
+                _ => None,
+            });
+        let animated = footer.is_some_and(|footer| footer.options.animated_scroll)
+            && !self.timeline.reduced_motion;
+        let frame = self.frame.as_ref().expect("frame refreshed");
         let mut changes = Vec::new();
         for key in regions {
             let Some(layout) = frame.scroll_layout(key) else {
                 continue;
             };
-            let state = layout.state;
-            let map_vertical = footer_wheel && key == target;
+            let mut state = layout.state;
+            let animate = animated && key == target;
+            if animate && let Some(motion) = footer.and_then(|footer| footer.motion) {
+                state.x = motion.to.min(state.max_x);
+            }
+            let map_vertical =
+                footer.is_some() && key == target && matches!(input, ScrollInput::Offset(0, _));
             let (x, y) = match input {
                 ScrollInput::Offset(0, dy) if map_vertical => state.offset(dy, 0),
                 _ => input.apply(state),
             };
             let (x, y) = layout.clamped_offset(x, y, false);
             if (x, y) != (state.x, state.y) {
-                changes.push((key, x, y));
+                changes.push((key, x, y, animate.then_some(layout.state.x)));
                 if map_vertical {
                     break;
                 }
@@ -516,8 +533,22 @@ impl Session {
             }
         }
         let mut changed = false;
-        for (key, x, y) in changes {
-            changed |= self.store_scroll_offset(key, x, y);
+        for (key, x, y, from) in changes {
+            if let Some(from) = from {
+                let started = self.scheduler.now();
+                let footer = self
+                    .footer_mut(key)
+                    .expect("animated footer remains mounted");
+                footer.motion = (from != x).then_some(crate::chrome::FooterMotion {
+                    from,
+                    to: x,
+                    started,
+                });
+                self.has_widget_motion |= footer.motion.is_some();
+                changed = true;
+            } else {
+                changed |= self.store_scroll_offset(key, x, y);
+            }
         }
         if changed {
             self.invalidate(Invalidation::Layout);
@@ -707,11 +738,17 @@ impl Session {
     }
 
     pub(crate) fn clamp_scroll_offsets(&mut self) {
+        let now = self.scheduler.now();
         let (Some(root), Some(frame)) = (&mut self.root, &self.frame) else {
             return;
         };
         for &(key, layout) in frame.scroll_regions() {
-            store_offset(root, key, layout.state.x, layout.state.y);
+            if let Some(node) = root.find_mut(key) {
+                if let Kind::Footer(footer) = &mut node.kind {
+                    footer.clamp_motion(layout.state.max_x, layout.state.x, now);
+                }
+                store_node_offset(node, layout.state.x, layout.state.y);
+            }
         }
     }
 
@@ -733,17 +770,22 @@ impl Session {
     fn store_scroll_offset(&mut self, key: Key, x: u16, y: u16) -> bool {
         self.root
             .as_mut()
-            .is_some_and(|root| store_offset(root, key, x, y))
+            .and_then(|root| root.find_mut(key))
+            .is_some_and(|node| store_node_offset(node, x, y))
+    }
+
+    fn footer_mut(&mut self, key: Key) -> Option<&mut crate::chrome::Footer> {
+        match &mut self.root.as_mut()?.find_mut(key)?.kind {
+            Kind::Footer(footer) => Some(footer),
+            _ => None,
+        }
     }
 }
 
-fn store_offset(root: &mut crate::Node, key: Key, x: u16, y: u16) -> bool {
-    let Some(node) = root.find_mut(key) else {
-        return false;
-    };
+fn store_node_offset(node: &mut crate::Node, x: u16, y: u16) -> bool {
     let (old_x, old_y) = match &mut node.kind {
         Kind::Scroll { x, y, .. } => (x, y),
-        Kind::Row(_) | Kind::Column(_) | Kind::Chrome(crate::Chrome::Footer) => {
+        Kind::Row(_) | Kind::Column(_) | Kind::Footer(_) => {
             (&mut node.flow_scroll.0, &mut node.flow_scroll.1)
         }
         _ => return false,

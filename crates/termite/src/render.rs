@@ -2397,6 +2397,7 @@ impl<'view> Painter<'_, 'view> {
             Kind::Widget(widget) => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Header(_) => self.intrinsic_chrome_columns(&crate::Chrome::Header),
+            Kind::Footer(_) => self.intrinsic_chrome_columns(&crate::Chrome::Footer),
             Kind::Row(children) => {
                 let mut count = 0u16;
                 let mut widest = 0;
@@ -3408,28 +3409,35 @@ impl<'view> Painter<'_, 'view> {
                 self.paint_help(node.key, bounds, clip)
             }
             Kind::Chrome(chrome) => {
-                let mut text = chrome.display(
+                let text = chrome.display(
                     bounds.width,
                     self.details.title,
                     self.details.subtitle,
                     self.details.hints,
                 );
-                if matches!(chrome, crate::Chrome::Footer) {
-                    let layout = crate::scroll::ScrollLayout::horizontal_only(
-                        bounds,
-                        span_columns(&text.spans),
-                        node.flow_scroll.0,
-                    );
-                    text.scroll_x = layout.state.x;
-                    if self.frame.scroll_layout(node.key) != Some(layout) {
-                        let regions = Arc::make_mut(&mut self.frame.scroll_regions);
-                        if let Some((_, previous)) =
-                            regions.iter_mut().find(|(owner, _)| *owner == node.key)
-                        {
-                            *previous = layout;
-                        } else {
-                            regions.push((node.key, layout));
-                        }
+                self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
+            }
+            Kind::Footer(_) => {
+                let mut text = crate::Chrome::Footer.display(
+                    bounds.width,
+                    self.details.title,
+                    self.details.subtitle,
+                    self.details.hints,
+                );
+                let layout = crate::scroll::ScrollLayout::horizontal_only(
+                    bounds,
+                    span_columns(&text.spans),
+                    node.flow_scroll.0,
+                );
+                text.scroll_x = layout.state.x;
+                if self.frame.scroll_layout(node.key) != Some(layout) {
+                    let regions = Arc::make_mut(&mut self.frame.scroll_regions);
+                    if let Some((_, previous)) =
+                        regions.iter_mut().find(|(owner, _)| *owner == node.key)
+                    {
+                        *previous = layout;
+                    } else {
+                        regions.push((node.key, layout));
                     }
                 }
                 self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);

@@ -1,8 +1,8 @@
 use std::io::{self, Write};
 
 use termite::{
-    BindingScope, Chrome, EditMode, Editor, Event, HeaderOptions, KeyBinding, KeySymbol, Modifiers,
-    Node, Session, Shortcut, Size, Theme, Widget, browser::BrowserHost,
+    BindingScope, EditMode, Editor, Event, FooterOptions, HeaderOptions, KeyBinding, KeySymbol,
+    Modifiers, Node, Session, Shortcut, Size, Theme, Widget, browser::BrowserHost,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -22,7 +22,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .identified("heading"),
             Node::widget(3, Widget::editor(editor, 1)),
             Node::button(4, "Action", 42),
-            Node::chrome(5, Chrome::Footer),
+            Node::footer(
+                5,
+                FooterOptions {
+                    animated_scroll: true,
+                },
+            ),
         ],
     ))?;
     session.bind_key(

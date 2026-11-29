@@ -1,5 +1,7 @@
 //! Structural widgets shared by application shells.
 
+use std::time::Duration;
+
 use crate::{
     ActionId, Error, Invalidation, Key, KeyBinding, KeySymbol, RichText, Session, TextOverflow,
     TextSpan, TextStyle, TextTarget, ViewError, view::Kind,
@@ -11,6 +13,60 @@ use crate::{
 pub struct HeaderOptions {
     pub tall: bool,
     pub expand_on_click: bool,
+}
+
+/// Presentation options for a footer that displays key bindings.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FooterOptions {
+    pub animated_scroll: bool,
+}
+
+const FOOTER_SCROLL_DURATION: Duration = Duration::from_millis(200);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FooterMotion {
+    pub from: u16,
+    pub to: u16,
+    pub started: Duration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Footer {
+    pub options: FooterOptions,
+    pub motion: Option<FooterMotion>,
+}
+
+impl Footer {
+    pub(crate) fn advance(&mut self, current: &mut u16, now: Duration, reduced: bool) -> bool {
+        let Some(motion) = self.motion else {
+            return false;
+        };
+        let elapsed = now.saturating_sub(motion.started);
+        let next = if reduced || elapsed >= FOOTER_SCROLL_DURATION {
+            self.motion = None;
+            motion.to
+        } else {
+            let fraction = elapsed.as_secs_f64() / FOOTER_SCROLL_DURATION.as_secs_f64();
+            let eased = crate::Easing::EaseOut.apply(fraction);
+            let distance = f64::from(motion.to) - f64::from(motion.from);
+            (f64::from(motion.from) + distance * eased).round() as u16
+        };
+        std::mem::replace(current, next) != next
+    }
+
+    pub(crate) fn clamp_motion(&mut self, max: u16, current: u16, now: Duration) {
+        if let Some(motion) = self.motion
+            && (motion.from > max || motion.to > max)
+        {
+            let to = motion.to.min(max);
+            self.motion = (current != to).then_some(FooterMotion {
+                from: current,
+                to,
+                started: now,
+            });
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

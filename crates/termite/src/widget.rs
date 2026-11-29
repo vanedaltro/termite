@@ -752,6 +752,10 @@ impl Session {
                     *changed |= table.advance_motion(now, reduced);
                     *animating |= table.is_animating();
                 }
+                Kind::Footer(footer) => {
+                    *changed |= footer.advance(&mut node.flow_scroll.0, now, reduced);
+                    *animating |= footer.motion.is_some();
+                }
                 _ => {}
             }
             node.visit_children_mut(|child| advance(child, now, reduced, changed, animating));

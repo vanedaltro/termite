@@ -840,8 +840,16 @@ ABI 1.65 adds horizontal scrolling to footers. A horizontal wheel event
 moves the footer across its hints. A vertical wheel event over the footer
 moves it horizontally when there is room, then can reach an enclosing
 scroll region once it reaches an edge. `scroll_state` and `scroll_to`
-also accept the footer key. Offsets apply immediately, survive keyed
-updates, and clamp when the footer grows or its hints change.
+also accept the footer key. By default, offsets apply immediately.
+Offsets survive keyed updates and clamp when the footer grows or its
+hints change.
+
+ABI 1.67 adds `options.animated_scroll` to the footer. Set it to
+`true` to ease wheel-driven motion over 200 ms on the session clock.
+Wheel steps accumulate against the pending destination and continue from
+the displayed offset. Reduced motion moves directly to the destination.
+A programmatic `scroll_to` cancels the animation, and a new extent clamps
+the pending destination. Rust exposes `FooterOptions` and `Node::footer`.
 
 ABI 1.19 advertises `TERMITE_CAP_SESSION_SUBTITLE`. Send `set_subtitle`
 with a `subtitle` string to update it and `subtitle` to read it back.

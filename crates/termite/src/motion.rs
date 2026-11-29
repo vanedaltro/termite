@@ -35,7 +35,7 @@ pub enum Easing {
 }
 
 impl Easing {
-    fn apply(self, fraction: f64) -> f64 {
+    pub(crate) fn apply(self, fraction: f64) -> f64 {
         match self {
             Self::Linear => fraction,
             Self::EaseIn => fraction * fraction,
