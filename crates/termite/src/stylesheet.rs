@@ -2982,26 +2982,42 @@ fn parse_scroll_overflow(value: &str) -> Option<ScrollbarVisibility> {
 }
 
 fn parse_line_edge(value: &str) -> Option<Value> {
-    let (head, rest) = value.split_once(char::is_whitespace).unwrap_or((value, ""));
-    let rest = rest.trim();
-    if matches!(head, "initial" | "none" | "hidden") && rest.is_empty() {
+    if value == "initial" {
         return Some(Value::Initial);
     }
-    let (kind, color) = if let Some(kind) = LineKind::parse(head) {
-        let color = if rest.is_empty() {
-            Value::Color(Color::Rgb(0, 255, 0).into())
-        } else {
-            parse_color(rest, false)?
-        };
-        (kind, color)
-    } else {
-        let trailing = value
-            .rsplit_once(char::is_whitespace)
-            .and_then(|(color, name)| LineKind::parse(name).map(|kind| (kind, color.trim_end())));
-        let (kind, color) = trailing.unwrap_or((LineKind::Solid, value));
-        (kind, parse_color(color, false)?)
-    };
-    Some(Value::LineEdge(kind, Box::new(color)))
+    if value.is_empty() {
+        return None;
+    }
+    let mut kind = Some(LineKind::Solid);
+    let mut color = None;
+    let mut opacity = 1.0;
+    let mut parentheses = 0usize;
+    let terms = value.split(|character: char| match character {
+        '(' => {
+            parentheses += 1;
+            false
+        }
+        ')' => {
+            parentheses = parentheses.saturating_sub(1);
+            false
+        }
+        _ => parentheses == 0 && character.is_whitespace(),
+    });
+    for term in terms.filter(|term| !term.is_empty()) {
+        if matches!(term, "none" | "hidden") {
+            kind = None;
+        } else if let Some(line_kind) = LineKind::parse(term) {
+            kind = Some(line_kind);
+        } else if term.ends_with('%') {
+            opacity = parse_color_percentage(term)?;
+        } else if let Some(previous) = color.replace(term) {
+            parse_color(previous, false)?;
+        }
+    }
+    let color = parse_color_with_opacity(color.unwrap_or("rgb(0,255,0)"), false, opacity)?;
+    Some(kind.map_or(Value::Initial, |kind| {
+        Value::LineEdge(kind, Box::new(color))
+    }))
 }
 
 fn parse_hatch(value: &str) -> Option<Value> {
@@ -3092,14 +3108,21 @@ fn keyword(value: &str, yes: &str, no: &str) -> Option<bool> {
 fn parse_color(value: &str, allow_auto: bool) -> Option<Value> {
     let (value, percentage) = match value.rsplit_once(char::is_whitespace) {
         Some((color, percentage)) if percentage.ends_with('%') => {
-            let percentage = percentage.strip_suffix('%')?.parse::<f64>().ok()?;
-            if !(0.0..=100.0).contains(&percentage) {
-                return None;
-            }
-            (color.trim_end(), percentage / 100.0)
+            (color.trim_end(), parse_color_percentage(percentage)?)
         }
         _ => (value, 1.0),
     };
+    parse_color_with_opacity(value, allow_auto, percentage)
+}
+
+fn parse_color_percentage(value: &str) -> Option<f64> {
+    let percentage = value.strip_suffix('%')?.parse::<f64>().ok()?;
+    (0.0..=100.0)
+        .contains(&percentage)
+        .then_some(percentage / 100.0)
+}
+
+fn parse_color_with_opacity(value: &str, allow_auto: bool, percentage: f64) -> Option<Value> {
     let opacity = |alpha: f64| (alpha * percentage * 255.0).round() as u8;
     if allow_auto && value == "auto" {
         return Some(Value::AutoColor(opacity(1.0)));

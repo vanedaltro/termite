@@ -1,0 +1,21 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":14,"rows":7}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":14,"rows":7}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"column","key":2,"id":"panel","children":[{"kind":"label","key":3,"text":"A"}]},{"kind":"label","key":4,"id":"tail","text":"B"}]}},"expect":{}}
+{"request":{"op":"token","name":"edge","color":16777471},"expect":null}
+{"request":{"op":"stylesheet","css":"#panel { background: #000000; border: 50% rgba(255, 0, 0, .5) round; border-top: 25% double var(--edge); border-right: red hidden 50%; border-bottom: 50%; } #tail { background: #000000; outline-right: blue 50% dashed; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#panel"},"expect":{"geometry":[{"key":2,"bounds":[0,0,14,3],"content_bounds":[1,1,13,1]}]}}
+{"request":{"op":"inspect","selector":"#tail"},"expect":{"geometry":[{"key":4,"bounds":[0,3,14,1]}]}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"╔","foreground":16777280}],[13,0,{"symbol":"═","foreground":16777280}],[0,1,{"symbol":"│","foreground":20971520}],[1,1,{"symbol":"A"}],[13,1,{"symbol":" "}],[0,2,{"symbol":"└","foreground":16809984}],[13,2,{"symbol":"─","foreground":16809984}],[13,3,{"symbol":"╏","foreground":16777344}]]}
+{"request":{"op":"inspect_cell","column":0,"row":1},"expect":{"owner":2,"symbol":"│"}}
+{"request":{"op":"inspect_cell","column":1,"row":1},"expect":{"owner":3,"symbol":"A"}}
+{"request":{"op":"inspect_cell","column":13,"row":3},"expect":{"owner":4,"symbol":"╏"}}
+{"request":{"op":"token","name":"edge","color":33488896},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"╔","foreground":20971520}],[0,1,{"symbol":"│","foreground":20971520}]]}
+{"request":{"op":"stylesheet","css":"#panel { border: round 101% blue; }"},"expect":{"diagnostic":{"message":"invalid style declaration"}}}
+{"request":{"op":"stylesheet","css":"#panel { border: round rgb(0, 0, 255) initial; }"},"expect":{"diagnostic":{"message":"invalid style declaration"}}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"╔","foreground":20971520}],[0,1,{"symbol":"│","foreground":20971520}],[13,3,{"symbol":"╏","foreground":16777344}]]}
+{"request":{"op":"stylesheet","css":"#panel { background: #000000; border: #ff0000 solid 50%; border-left: none #00ff00; outline-left: 50% thick #ffffff; border-bottom: initial; } #tail { outline-top: hidden cyan; }"},"expect":null}
+{"request":{"op":"inspect","selector":"#panel"},"expect":{"geometry":[{"key":2,"bounds":[0,0,14,2],"content_bounds":[0,1,13,1]}]}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"─","foreground":25165824}],[13,0,{"symbol":"┐","foreground":25165824}],[0,1,{"symbol":"█","foreground":25198720}],[13,1,{"symbol":"│","foreground":25165824}],[0,2,{"symbol":"B"}]]}
+{"request":{"op":"color_depth","depth":"monochrome"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"─","foreground":0,"background":0}],[0,1,{"symbol":"█","foreground":0,"background":0}]]}
