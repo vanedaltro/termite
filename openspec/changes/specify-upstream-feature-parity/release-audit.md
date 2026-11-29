@@ -313,6 +313,13 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `5c72b11`, each of the six installed consumers matched 4,675
+replies across 123 shared replays. The 14 new [relative sizing checkpoints](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L33)
+match pinned Textual bounds for the tested parent-relative and viewport
+units, minimum and maximum dimensions, resize and hit mapping. The
+installed terminal and five ABI 1.0 clients passed. The fixture commit
+changed no runtime code. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
+
 At `7e48dac`, all six installed consumers matched 4,661 replies each
 across 123 shared replays. The 79 [choice viewport checkpoints](../../../tests/fixtures/choice-viewport.ndjson)
 verify enabled cursor reveal, resize, wheel panning, click mapping,

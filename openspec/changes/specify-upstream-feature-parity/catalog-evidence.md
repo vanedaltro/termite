@@ -53,6 +53,28 @@ replay returned an invalid-declaration diagnostic for each.
 | `transition: opacity 200ms linear 50ms` | The parser captured the duration, easing and delay. In a mounted probe with a 500 ms transition, a class change animated opacity from 1 to 0.2 without an explicit animation call. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Verify transitions triggered by stylesheet state changes and handle interruption and reduced motion. |
 | `layout: stream` | This value belongs to the recognized `layout` property. An explicitly 3 × 4 child became a 10 × 1 content-sized row in a ten-column stream. The next child followed in flow. | [Layout switching](../../../tests/fixtures/stylesheet-layout-switch.ndjson) covers horizontal, vertical and grid. Verify stream sizing, row placement and append behavior. |
 
+### Relative sizing and cell rounding
+
+A headless Textual app and the [Termite flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L33)
+used a 24 × 24 parent inside 60 × 32 and 40 × 24 viewports. Parent-relative
+percentages and the `w`, `h`, `vw`, and `vh` units produced the same
+bounds across both sizes. The case includes active minimum and maximum
+dimensions, painted rows, and a pointer hit on either side of the resized
+child's edge.
+
+An odd-axis split still differs. In a 31-cell row or column containing
+two 50% children, the pinned Textual app assigned 15 then 16 cells.
+Termite resolved each 15.5-cell length to 16 before arranging it and
+placed the second child one cell later. Textual accumulates fractional
+edge positions and converts each edge to integer cells during arrangement.
+Review cumulative edge rounding with mixed fixed, fractional and bounded
+siblings before changing placement. The pinned parser also accepts
+fractional and `auto` extrema. The runtime raised a style error for
+`max-width: auto`. In a 24-cell row, children sized `3fr` and `1fr`
+measured 18 and 6 cells. Adding `max-width: 1fr` to the first child
+produced two 23-cell bounds. Termite rejects those extrema forms.
+Review the intended fractional limit semantics and runtime error handling. [Pinned horizontal layout](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/layouts/horizontal.py) · [Pinned vertical layout](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/layouts/vertical.py)
+
 ## Style cases
 
 | Pinned style names or behavior | Evidence or implementation surface | Remaining checks |

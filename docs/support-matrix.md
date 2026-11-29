@@ -10,9 +10,9 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The source archive at `7e48dac` passed the [installed consumer suite](../tests/verify-consumers.sh)
+The source archive at `5c72b11` passed the [installed consumer suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 4,661 expected replies across 123
+C++, Python, Go, and Lua each matched 4,675 expected replies across 123
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
 sources and passed against the candidate's ABI 1.71 library. The
@@ -22,7 +22,7 @@ and in the native fixed and inline viewports.
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
 | In-memory headless | Six independently installed language consumers on macOS arm64 | Deterministic clock, injected input, and styled logical frames. Live terminal operations require a live profile. [Transport replay](../tests/fixtures/transport.ndjson) |
-| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `7e48dac` | Raw mode, alternate screen, resize, input, rendering, attribute transitions, styled OSC 8, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
+| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `5c72b11` | Raw mode, alternate screen, resize, input, rendering, attribute transitions, styled OSC 8, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
 | Crossterm fixed and inline | Native Rust macOS PTY | Primary screen, viewport-local geometry, scrollback insertion above inline content, text effects, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
 | Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `7e48dac` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, text effects, styled OSC 8, and suspension passed. Termwiz uses the default underline color and omits overline. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
 | Browser server | Local macOS protocol verification with Rust 1.88 at `7e48dac` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
@@ -59,7 +59,7 @@ so every requirement has an entry.
 | Reactive updates | Atomic state, derived values, watcher actions, paint, layout and host recomposition | Six APIs in [reactive values](../tests/fixtures/reactive-state.ndjson) and [refresh requests](../tests/fixtures/reactive-refresh.ndjson). Native [geometry reuse and recomposition retry](../crates/termite/tests/reactive.rs) |
 | Workers and timers | Exclusive groups, scoped cancellation, worker state notifications, progress, finite intervals, timer controls, missed-tick policies and timer diagnostics | Six APIs in [groups](../tests/fixtures/worker-groups.ndjson), [progress](../tests/fixtures/worker-progress.ndjson), [worker states](../tests/fixtures/worker-states.ndjson), [timer controls](../tests/fixtures/timer-control.ndjson), [missed ticks](../tests/fixtures/timer-missed-ticks.ndjson), and [timer diagnostics](../tests/fixtures/timer-diagnostics.ndjson). Native [thread and scheduler cases](../crates/termite/src/scheduler.rs) |
 | Application helpers | Shared subtitle, host-forwarded log output and suspend/resume | Six APIs in [subtitle replay](../tests/fixtures/session-subtitle.ndjson), [output replay](../tests/fixtures/application-output.ndjson), and [fullscreen PTYs](../tests/verify_transport.py) |
-| Cell geometry and nested layouts | Margins, padding, sizing, alignment and runtime layout changes | Six APIs in [spacing](../tests/fixtures/stylesheet-spacing.ndjson), [flow sizing](../tests/fixtures/stylesheet-flow-sizing.ndjson), and [layout switching](../tests/fixtures/stylesheet-layout-switch.ndjson) |
+| Cell geometry and nested layouts | Margins, padding, parent-relative and viewport-relative sizing, alignment and runtime layout changes | Six APIs in [spacing](../tests/fixtures/stylesheet-spacing.ndjson), [flow sizing](../tests/fixtures/stylesheet-flow-sizing.ndjson), and [layout switching](../tests/fixtures/stylesheet-layout-switch.ndjson) |
 | Grid and docking | Track spans, gaps, weighted sizing, automatic track and span measurement, sized slots, docks and layers | Six APIs in [typed grid](../tests/fixtures/grid-and-docking.ndjson), [stylesheet grid](../tests/fixtures/stylesheet-grid.ndjson), [slot sizing](../tests/fixtures/grid-slot-sizing.ndjson), [span sizing](../tests/fixtures/grid-span-sizing.ndjson), and [layer layout](../tests/fixtures/stylesheet-layer-layout.ndjson) |
 | Positioning and layer composition | Absolute and relative positioning, visibility, layout exclusion, clipping, and shadows | Six APIs in [positions](../tests/fixtures/stylesheet-position.ndjson), [layers](../tests/fixtures/stylesheet-layers.ndjson), [display](../tests/fixtures/stylesheet-display.ndjson), and [shadows](../tests/fixtures/stylesheet-shadows.ndjson) |
 | Scrollable regions | Nested scroll, forced reveal, per-axis locks, gutters, thumb dragging | Six APIs in [scroll policy](../tests/fixtures/scroll-policy.ndjson), [overflow](../tests/fixtures/stylesheet-overflow.ndjson), and [scrollbars](../tests/fixtures/scrollbars.ndjson) |
