@@ -211,6 +211,19 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `48040cf`, six installed consumers each matched 4,451 replies across
+121 shared replays and passed fullscreen text-effect PTYs. The native
+fixed and inline viewports passed the same checks. Five legacy clients
+passed against ABI 1.71. Local Chromium checked conceal without width
+loss, both blink periods, reduced-motion fallback, and attributed frame
+equality with headless Rust. The Termina, Termion, and Termwiz fullscreen PTY checks
+verified attribute transitions and restoration. The
+[display profile table](../../../docs/transport-protocol.md#text-attributes-by-profile)
+records the Termwiz intensity, overline, and underline-color fallbacks.
+The locked workspace all-target suite passed 97 tests. The
+SVG and alloc-profile checks, embedded build, all-features check, and
+11 Ratatui-free dependency profiles also passed.
+
 At `8e36ee0`, six independently installed consumers each matched 4,451
 expected replies across 121 replays on macOS 26.7 arm64 with Rust 1.88.
 All 55 [footer palette checkpoints](../../../tests/fixtures/footer-palette.ndjson)
@@ -219,7 +232,7 @@ under enhanced input reporting and restored terminal modes in both input
 modes. Local Chromium, the browser host, three optional terminal adapters,
 the embedded build, the all-features check, and all 11 Ratatui-free
 dependency profiles passed. The locked workspace all-target suite passed
-95 tests, with both PTY probes run separately by the installed suite.
+97 tests, with both PTY probes run separately by the installed suite.
 The first installed run failed a fixed-viewport terminal restoration
 assertion. The assertion passed in 65 isolated runs and on the full
 installed-suite retry. Five ABI 1.0 clients passed against ABI 1.71.
