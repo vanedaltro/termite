@@ -21,7 +21,7 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - THEN keyboard navigation reveals the enabled cursor in the allocated rows
 - AND wheel panning preserves the cursor and selected keys
 - AND hit testing and pointer hints follow the resolved visible row
-- AND disabled or unpainted items cannot activate
+- AND disabled or unpainted items cannot activate by pointer
 
 #### Scenario: Show a floating select within the active viewport
 - GIVEN a mounted select requests the floating presentation
