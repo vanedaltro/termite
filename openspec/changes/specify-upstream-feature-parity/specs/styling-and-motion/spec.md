@@ -56,6 +56,13 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - THEN styles and queries recompute first, last, type position and parity from the displayed child order
 - AND an inactive pane does not occupy a displayed sibling position
 
+#### Scenario: Count visible siblings for parity
+- GIVEN a displayed first child is hidden and another child uses `display: none`
+- WHEN the stylesheet and query resolve structural selectors
+- THEN the hidden displayed child remains first and the next visible child is odd
+- AND the excluded child contributes to neither position order
+- AND a visibility declaration using parity resolves against displayed order before painting and queries use visible parity
+
 #### Scenario: Stylesheet variables and live tokens
 - GIVEN a stylesheet defines a multi-value alias and references a registered theme token
 - WHEN the stylesheet is applied and the runtime token changes

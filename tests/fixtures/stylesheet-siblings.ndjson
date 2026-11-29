@@ -24,3 +24,13 @@
 {"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"D","foreground":17900083,"background":19018564}],[0,2,{"symbol":"A","background":19018564}],[0,3,{"symbol":"C","foreground":21255526,"background":20137045}],[0,4,{"symbol":"F","foreground":23492488}]]}
 {"request":{"op":"stylesheet","css":"#root > label:last-of-type { color: #123456; }"},"expect":null}
 {"request":{"op":"draw"},"expect":{},"cell_styles":[[0,3,{"symbol":"C","foreground":17970262}]]}
+{"request":{"op":"submit","root":{"kind":"column","key":30,"id":"sample","children":[{"kind":"label","key":31,"id":"first","text":"A"},{"kind":"label","key":32,"id":"gone","text":"B"},{"kind":"label","key":33,"id":"middle","text":"C"},{"kind":"label","key":34,"id":"last","text":"D"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#first { visibility: hidden; } #gone { display: none; } #sample > :odd { color: #112233; } #sample > :even { color: #445566; }"},"expect":null}
+{"request":{"op":"query","selector":"#sample > :first-child:first-of-type"},"expect":{"keys":[31]}}
+{"request":{"op":"query","selector":"#sample > :odd"},"expect":{"keys":[33]}}
+{"request":{"op":"query","selector":"#sample > :even"},"expect":{"keys":[31,34]}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":" "}],[0,1,{"symbol":"C","foreground":17900083}],[0,2,{"symbol":"D","foreground":21255526}]]}
+{"request":{"op":"stylesheet","css":"#sample > :even { visibility: hidden; } #sample > :odd { color: #112233; } #sample > :even { color: #445566; }"},"expect":null}
+{"request":{"op":"query","selector":"#sample > :odd"},"expect":{"keys":[31]}}
+{"request":{"op":"query","selector":"#sample > :even"},"expect":{"keys":[32,33,34]}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"symbol":"A","foreground":17900083}],[0,1,{"symbol":" "}],[0,2,{"symbol":"C","foreground":21255526}],[0,3,{"symbol":" "}]]}

@@ -150,6 +150,15 @@ The Termite [focus capability replay](../../../tests/fixtures/stylesheet-states.
 checks the same distinction and adds registration, removal and keyed
 replacement of a text recipient without transferring focus.
 
+In the pinned app, a hidden displayed first child still matched
+`:first-child` and `:first-of-type`; the next visible child was odd.
+The [sibling replay](../../../tests/fixtures/stylesheet-siblings.ndjson#L27)
+checks that distinction in Termite queries and painted cells, including
+a visibility declaration based on pre-visibility parity. Termite keeps
+its documented exclusion of `display: none` children from structural
+queries. Textual's `:even` predicate also matched the excluded child in
+the probe. [Pinned sibling predicates](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L932)
+
 The two remaining names describe independent upstream states. The pinned
 headless app queried `#target:ansi` and `#target:nocolor`, then applied
 the app's active filters to a bold Rich segment with native ANSI red

@@ -1,6 +1,6 @@
 use std::{
     borrow::Cow,
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fmt,
 };
@@ -152,12 +152,16 @@ struct SiblingPosition {
     last_of_type: bool,
 }
 
-pub(crate) struct SiblingPositions(HashMap<Key, SiblingPosition>, Option<Box<Self>>);
+pub(crate) struct SiblingPositions {
+    displayed: HashMap<Key, SiblingPosition>,
+    before_display: Option<Box<Self>>,
+    visible_odd: Option<HashSet<Key>>,
+}
 
 impl SiblingPositions {
     fn new(root: &Node, displayed: impl Fn(&[&Node]) -> bool) -> Self {
-        let mut positions = Self(
-            HashMap::from([(
+        let mut positions = Self {
+            displayed: HashMap::from([(
                 root.key,
                 SiblingPosition {
                     ordinal: 1,
@@ -166,8 +170,9 @@ impl SiblingPositions {
                     last_of_type: true,
                 },
             )]),
-            None,
-        );
+            before_display: None,
+            visible_odd: None,
+        };
         positions.record_children(root, &mut HashMap::new(), &mut vec![root], &displayed);
         positions
     }
@@ -192,10 +197,10 @@ impl SiblingPositions {
             ordinal += 1;
             last_child = Some(child.key);
             let previous = last_by_kind.insert(child.component_kind(), child.key);
-            if let Some(position) = previous.and_then(|key| self.0.get_mut(&key)) {
+            if let Some(position) = previous.and_then(|key| self.displayed.get_mut(&key)) {
                 position.last_of_type = false;
             }
-            self.0.insert(
+            self.displayed.insert(
                 child.key,
                 SiblingPosition {
                     ordinal,
@@ -205,7 +210,7 @@ impl SiblingPositions {
                 },
             );
         });
-        if let Some(position) = last_child.and_then(|key| self.0.get_mut(&key)) {
+        if let Some(position) = last_child.and_then(|key| self.displayed.get_mut(&key)) {
             position.last = true;
         }
         parent.visit_children(|child| {
@@ -215,23 +220,53 @@ impl SiblingPositions {
         });
     }
 
-    fn matches(&self, key: Key, selector: &SiblingSelector) -> bool {
-        let position = self.0.get(&key);
+    fn record_visible_odd<'a>(
+        &self,
+        parent: &'a Node,
+        inherited_visibility: bool,
+        path: &mut Vec<&'a Node>,
+        visibility: &impl Fn(&[&Node]) -> Option<bool>,
+        odd_keys: &mut HashSet<Key>,
+    ) {
+        let mut odd = true;
+        parent.visit_children(|child| {
+            path.push(child);
+            let visible = visibility(path).unwrap_or(inherited_visibility);
+            if visible && self.displayed.contains_key(&child.key) {
+                if odd {
+                    odd_keys.insert(child.key);
+                }
+                odd = !odd;
+            }
+            self.record_visible_odd(child, visible, path, visibility, odd_keys);
+            path.pop();
+        });
+    }
+
+    fn matches(&self, key: Key, selector: &SiblingSelector, visible_parity: bool) -> bool {
+        let position = self.displayed.get(&key);
         if position.is_none()
             && self
-                .1
+                .before_display
                 .as_ref()
-                .is_some_and(|baseline| baseline.0.contains_key(&key))
+                .is_some_and(|baseline| baseline.displayed.contains_key(&key))
         {
             return false;
         }
+        let is_odd = || {
+            if visible_parity && let Some(odd_keys) = &self.visible_odd {
+                odd_keys.contains(&key)
+            } else {
+                position.is_some_and(|position| position.ordinal % 2 == 1)
+            }
+        };
         match selector {
             SiblingSelector::First => position.is_some_and(|position| position.ordinal == 1),
             SiblingSelector::Last => position.is_some_and(|position| position.last),
             SiblingSelector::FirstOfType => position.is_some_and(|position| position.first_of_type),
             SiblingSelector::LastOfType => position.is_some_and(|position| position.last_of_type),
-            SiblingSelector::Odd => position.is_some_and(|position| position.ordinal % 2 == 1),
-            SiblingSelector::Even => position.is_none_or(|position| position.ordinal % 2 == 0),
+            SiblingSelector::Odd => is_odd(),
+            SiblingSelector::Even => !is_odd(),
         }
     }
 }
@@ -243,6 +278,7 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) components: &'a Components,
     pub(crate) routing: &'a crate::routing::Routing,
     pub(crate) siblings: Option<&'a SiblingPositions>,
+    pub(crate) visible_parity: bool,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) inline: bool,
 }
@@ -1341,19 +1377,38 @@ impl Styles {
         context: SelectorContext<'_>,
     ) -> SiblingPositions {
         let baseline = SiblingPositions::new(root, |_| true);
-        if !self.uses_display {
-            return baseline;
+        let mut positions = if self.uses_display {
+            let mut displayed = SiblingPositions::new(root, |path| {
+                self.displayed(
+                    path,
+                    SelectorContext {
+                        siblings: Some(&baseline),
+                        ..context
+                    },
+                )
+            });
+            displayed.before_display = Some(Box::new(baseline));
+            displayed
+        } else {
+            baseline
+        };
+        if self.uses_visibility {
+            let context = SelectorContext {
+                siblings: Some(&positions),
+                ..context
+            };
+            let visibility = |path: &[&Node]| self.visibility(path, context);
+            let root_visible = visibility(&[root]).unwrap_or(true);
+            let mut odd_keys = HashSet::from([root.key]);
+            positions.record_visible_odd(
+                root,
+                root_visible,
+                &mut vec![root],
+                &visibility,
+                &mut odd_keys,
+            );
+            positions.visible_odd = Some(odd_keys);
         }
-        let mut positions = SiblingPositions::new(root, |path| {
-            self.displayed(
-                path,
-                SelectorContext {
-                    siblings: Some(&baseline),
-                    ..context
-                },
-            )
-        });
-        positions.1 = Some(Box::new(baseline));
         positions
     }
 
@@ -1364,9 +1419,10 @@ impl Styles {
         // Resolve display against the mounted sibling order before excluding boxes.
         let siblings = context
             .siblings
-            .map(|positions| positions.1.as_deref().unwrap_or(positions));
+            .map(|positions| positions.before_display.as_deref().unwrap_or(positions));
         let context = SelectorContext {
             siblings,
+            visible_parity: false,
             ..context
         };
         !matches!(
@@ -1927,8 +1983,12 @@ impl Styles {
         bounds: crate::Rect,
         viewport: crate::Size,
     ) -> PlacementStyle {
-        if !self.uses_visibility && !self.uses_offsets {
-            return PlacementStyle::default();
+        let visible = self.visibility(path, context);
+        if !self.uses_offsets {
+            return PlacementStyle {
+                visible,
+                ..PlacementStyle::default()
+            };
         }
         let winners = self.winners(path, context);
         let offset = |property: Property, axis| match winners[property as usize] {
@@ -1936,7 +1996,7 @@ impl Styles {
             _ => 0,
         };
         PlacementStyle {
-            visible: Self::visibility_declaration(&winners),
+            visible,
             offset: (
                 offset(Property::OffsetX, bounds.width),
                 offset(Property::OffsetY, bounds.height),
@@ -1955,14 +2015,20 @@ impl Styles {
         (1..=path.len()).all(|length| self.displayed(&path[..length], context))
             && (1..=path.len())
                 .rev()
-                .find_map(|length| {
-                    Self::visibility_declaration(&self.winners(&path[..length], context))
-                })
+                .find_map(|length| self.visibility(&path[..length], context))
                 .unwrap_or(true)
     }
 
-    fn visibility_declaration(winners: &Winners<'_>) -> Option<bool> {
-        match winners[Property::Visibility as usize] {
+    fn visibility(&self, path: &[&Node], context: SelectorContext<'_>) -> Option<bool> {
+        if !self.uses_visibility {
+            return None;
+        }
+        // Resolve visibility before applying the visibility-adjusted parity.
+        let context = SelectorContext {
+            visible_parity: false,
+            ..context
+        };
+        match self.winners(path, context)[Property::Visibility as usize] {
             Some((_, Value::Visible(value))) => Some(*value),
             _ => None,
         }
@@ -2455,9 +2521,9 @@ impl Compound {
                 State::Empty => !node.has_displayed_children(),
                 State::Inline => context.inline,
                 State::Appearance(appearance) => context.appearance == Some(*appearance),
-                State::Sibling(selector) => context
-                    .siblings
-                    .is_some_and(|siblings| siblings.matches(node.key, selector)),
+                State::Sibling(selector) => context.siblings.is_some_and(|siblings| {
+                    siblings.matches(node.key, selector, context.visible_parity)
+                }),
             })
     }
 }

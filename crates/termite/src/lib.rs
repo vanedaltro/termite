@@ -817,6 +817,7 @@ impl Session {
             components: &self.components,
             routing: &self.routing,
             siblings: None,
+            visible_parity: true,
             appearance: self.styles.appearance,
             inline: match &self.mode {
                 Mode::Live(terminal) | Mode::Suspended(terminal) => {
