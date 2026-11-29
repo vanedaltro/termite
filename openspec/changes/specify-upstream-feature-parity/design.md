@@ -22,6 +22,8 @@ Resolve selectors against the active component tree and semantic theme tokens. P
 
 Resolve container layout and child placement through the stylesheet cascade before measuring tracks. For a stylesheet grid, assign displayed flow children to cells in authored order and skip slots occupied by earlier spans. Repeat the authored track sequence to the configured counts, derive the row count from placement when it is omitted, and clamp a span to the available tracks when computing its rectangle. Resolve cell, fractional, percentage and intrinsic tracks in the measurement pass. Reuse integer track placement where it gives the same observable geometry. Apply margins, child sizing and clipping within the resulting slots. [Textual 8.2.8 grid implementation](https://github.com/Textualize/textual/blob/v8.2.8/src/textual/layouts/grid.py)
 
+Textual measures automatic tracks using single-track children. Termite also measures spanning children so they can contribute to a grid's intrinsic dimensions. In bounded axes, positive fractional tracks divide the space left by fixed and automatic tracks. The [span-sizing replay](../../../tests/fixtures/grid-span-sizing.ndjson) records Termite's layout and clipping rules.
+
 Reserve stylesheet splits sequentially, then position stylesheet docks against the remaining rectangle. Docks on a common edge contribute their maximum extent to the reservation for ordinary flow. Check mixed edges, same-edge overlap, layer order, and resize in the acceptance fixtures. Preserve explicit positions and sequential reservations supplied by the existing typed grid and dock nodes. [Textual 8.2.8 layout arrangement](https://github.com/Textualize/textual/blob/v8.2.8/src/textual/_arrange.py)
 
 ### Extend the shared ABI with data and capabilities
