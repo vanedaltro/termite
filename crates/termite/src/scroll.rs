@@ -209,6 +209,17 @@ pub(crate) struct ScrollSettings {
 }
 
 impl ScrollLayout {
+    pub(crate) fn horizontal_only(bounds: Rect, columns: u16, offset: u16) -> Self {
+        Self {
+            viewport: bounds,
+            state: ScrollState::new(bounds, Size::new(columns, bounds.height), offset, 0),
+            horizontal: None,
+            vertical: None,
+            corner: None,
+            locked: [false, true],
+        }
+    }
+
     pub(crate) fn new(bounds: Rect, size: Size, x: u16, y: u16, settings: ScrollSettings) -> Self {
         use ScrollbarVisibility::{Always, Auto, Hidden};
         let ScrollSettings {
@@ -464,6 +475,15 @@ impl Session {
         target: Key,
         input: &InteractionInput,
     ) -> Result<bool, Error> {
+        let footer_wheel = matches!(
+            input,
+            InteractionInput::Pointer {
+                pointer: PointerKind::Wheel { x: 0, .. },
+                ..
+            }
+        ) && self
+            .component(target)
+            .is_some_and(|node| node.kind == crate::ComponentKind::Footer);
         let Some(mut input) = ScrollInput::from_event(input) else {
             return Ok(false);
         };
@@ -478,10 +498,17 @@ impl Session {
                 continue;
             };
             let state = layout.state;
-            let (x, y) = input.apply(state);
+            let map_vertical = footer_wheel && key == target;
+            let (x, y) = match input {
+                ScrollInput::Offset(0, dy) if map_vertical => state.offset(dy, 0),
+                _ => input.apply(state),
+            };
             let (x, y) = layout.clamped_offset(x, y, false);
             if (x, y) != (state.x, state.y) {
                 changes.push((key, x, y));
+                if map_vertical {
+                    break;
+                }
                 let Some(remaining) = input.unconsumed_axes(state, x, y) else {
                     break;
                 };
@@ -692,7 +719,13 @@ impl Session {
         self.components
             .ancestors_including(Some(key))
             .skip(usize::from(!include_self))
-            .filter(|node| self.styles.uses_overflow || node.kind == crate::ComponentKind::Scroll)
+            .filter(|node| {
+                self.styles.uses_overflow
+                    || matches!(
+                        node.kind,
+                        crate::ComponentKind::Scroll | crate::ComponentKind::Footer
+                    )
+            })
             .map(|node| node.id.key)
             .collect()
     }
@@ -710,7 +743,9 @@ fn store_offset(root: &mut crate::Node, key: Key, x: u16, y: u16) -> bool {
     };
     let (old_x, old_y) = match &mut node.kind {
         Kind::Scroll { x, y, .. } => (x, y),
-        Kind::Row(_) | Kind::Column(_) => (&mut node.flow_scroll.0, &mut node.flow_scroll.1),
+        Kind::Row(_) | Kind::Column(_) | Kind::Chrome(crate::Chrome::Footer) => {
+            (&mut node.flow_scroll.0, &mut node.flow_scroll.1)
+        }
         _ => return false,
     };
     if (*old_x, *old_y) == (x, y) {

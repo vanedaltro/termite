@@ -577,7 +577,9 @@ impl Node {
             match (&mut root.kind, previous.map(|node| &node.kind)) {
                 (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
                 (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
-                (Kind::Row(_), Some(Kind::Row(_))) | (Kind::Column(_), Some(Kind::Column(_))) => {
+                (Kind::Row(_), Some(Kind::Row(_)))
+                | (Kind::Column(_), Some(Kind::Column(_)))
+                | (Kind::Chrome(Chrome::Footer), Some(Kind::Chrome(Chrome::Footer))) => {
                     root.flow_scroll = previous.map_or((0, 0), |node| node.flow_scroll);
                 }
                 _ => {}

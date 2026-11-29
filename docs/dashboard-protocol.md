@@ -836,6 +836,13 @@ chosen binding is scoped to that component. Hint separators and clipped
 glyphs have no action. Applications can use `text_at` to inspect the
 action target on a visible hint.
 
+ABI 1.65 adds horizontal scrolling to footers. A horizontal wheel event
+moves the footer across its hints. A vertical wheel event over the footer
+moves it horizontally when there is room, then can reach an enclosing
+scroll region once it reaches an edge. `scroll_state` and `scroll_to`
+also accept the footer key. Offsets apply immediately, survive keyed
+updates, and clamp when the footer grows or its hints change.
+
 ABI 1.19 advertises `TERMITE_CAP_SESSION_SUBTITLE`. Send `set_subtitle`
 with a `subtitle` string to update it and `subtitle` to read it back.
 The subtitle is shared by session headers across screens. Headers display

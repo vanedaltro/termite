@@ -14,6 +14,13 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - THEN the routed outcome is the current binding's action and focus stays on its current component
 - AND separators, clipped glyphs, and a footer behind a modal cannot dispatch an action
 
+#### Scenario: Overflowing footer hints scroll with pointer input
+- GIVEN visible binding hints exceed the footer width
+- WHEN the user wheels over the footer or moves it through the scroll API
+- THEN the visible hints and their action targets follow the clamped horizontal offset
+- AND keyed updates retain the offset while resize and binding changes clamp it
+- AND a vertical wheel event can reach the enclosing scroll region at the footer edge
+
 #### Scenario: Headers display screen title overrides
 - GIVEN a session has application-wide titles and multiple screens
 - WHEN a screen overrides either title and the active screen or mode changes

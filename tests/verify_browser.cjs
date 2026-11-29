@@ -168,10 +168,24 @@ async function verify() {
         await page.waitForFunction(() => window.lastTermiteFrame?.columns === 50 && window.lastTermiteFrame.rows === 10);
         const rendered = await page.evaluate(() => window.lastTermiteFrame);
         assert.deepEqual(rendered, headlessFrame(path.resolve(process.argv[3])));
+
+        await page.setViewportSize({width: 32, height: 80});
+        await page.waitForFunction(() =>
+            window.lastTermiteFrame?.columns === 4 && window.lastTermiteFrame.cells[12].symbol === "k");
+        await page.mouse.move(12, 51);
+        await page.mouse.wheel(0, 80);
+        await page.waitForFunction(() =>
+            window.lastTermiteFrame.cells[12].symbol === " " && window.lastTermiteFrame.cells[13].symbol === "O");
+        const previousFrames = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(12, 51);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((frame) =>
+            frame.input.kind === "pointer" && frame.target === 5 && frame.outcome.action === 43),
+        previousFrames);
+
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium input, wide-cell occupancy, resize, attributed frame parity, and disconnect verified");
+        console.log("Chromium input, footer scrolling, wide cells, resize, attributed frame parity, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();
