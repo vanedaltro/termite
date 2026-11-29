@@ -249,11 +249,37 @@ async function verify() {
         await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "text");
         await page.mouse.move(4, 35);
         await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "pointer");
+        await page.locator("#screen").dispatchEvent("pointerleave", {
+            pointerId: 1, clientX: 4, clientY: 35,
+        });
+        await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "", null, {timeout: 2000});
+        for (const [type, x] of [["pointercancel", 4], ["lostpointercapture", 4], ["pointerup", -4]]) {
+            const screen = page.locator("#screen");
+            await screen.evaluate((element) => {
+                element.addEventListener("pointerdown", (event) => {
+                    element.dataset.testPointerId = event.pointerId;
+                }, {once: true});
+            });
+            const start = await page.evaluate(() => window.termiteFrames.length);
+            await page.mouse.down();
+            await page.waitForFunction((start) => window.termiteFrames.slice(start).some((frame) =>
+                frame.input.pointer?.down === "left" && frame.target === 4), start);
+            await screen.evaluate((element, [type, x]) => {
+                element.dispatchEvent(new PointerEvent(type, {
+                    pointerId: Number(element.dataset.testPointerId),
+                    clientX: x, clientY: 35, button: 0, bubbles: true,
+                }));
+            }, [type, x]);
+            await page.waitForFunction((start) => window.termiteFrames.slice(start).some((frame) =>
+                frame.input.pointer?.up === "left" && frame.target === null), start, {timeout: 2000});
+            await page.mouse.up();
+        }
         await page.mouse.move(4, 3);
         await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "pointer");
         await page.mouse.move(4, 67);
         await page.waitForFunction(() => document.querySelector("#screen").style.cursor === "");
 
+        await page.mouse.click(4, 19);
         await page.keyboard.press("x");
         await page.waitForFunction(() => window.lastTermiteFrame.cells[80].symbol === "x");
         await page.locator("#screen").evaluate((screen) => {
@@ -347,7 +373,7 @@ async function verify() {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium SVG glyph clipping and decoration colors, input, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
+        console.log("Chromium SVG glyph clipping and decoration colors, input, pointer exit and cancellation, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();

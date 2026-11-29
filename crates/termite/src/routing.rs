@@ -285,6 +285,14 @@ impl Session {
     /// Enqueue a normalized input through the same dispatcher as a live terminal.
     /// Returns false when the optional report is disabled for this headless transport.
     pub fn inject_interaction(&mut self, input: InteractionInput) -> Result<bool, Error> {
+        self.queue_interaction(input, false)
+    }
+
+    pub(crate) fn queue_interaction(
+        &mut self,
+        input: InteractionInput,
+        outside_viewport: bool,
+    ) -> Result<bool, Error> {
         self.ensure_open()?;
         if !matches!(&self.mode, Mode::Headless) {
             return Err(Error::NotHeadless);
@@ -292,7 +300,11 @@ impl Session {
         if !self.headless_modes.accepts(&input) {
             return Ok(false);
         }
-        self.input.push_back(QueuedInput::Interaction(input));
+        self.input.push_back(if outside_viewport {
+            QueuedInput::OutsidePointer(input)
+        } else {
+            QueuedInput::Interaction(input)
+        });
         Ok(true)
     }
 

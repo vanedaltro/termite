@@ -53,6 +53,8 @@ enum Message {
     },
     Input {
         input: InteractionInput,
+        #[serde(default)]
+        outside_viewport: bool,
     },
     Refresh,
     Disconnect,
@@ -223,7 +225,23 @@ impl BrowserHost {
                     !client.connected && valid_size(*columns, *rows)
                 }
                 Message::Input {
+                    input,
+                    outside_viewport: true,
+                } => {
+                    client.connected
+                        && matches!(
+                            input,
+                            InteractionInput::Pointer {
+                                pointer: crate::PointerKind::Move
+                                    | crate::PointerKind::Drag(_)
+                                    | crate::PointerKind::Up(_),
+                                ..
+                            }
+                        )
+                }
+                Message::Input {
                     input: InteractionInput::Resize { columns, rows },
+                    ..
                 } => client.connected && valid_size(*columns, *rows),
                 _ => client.connected,
             };
@@ -297,7 +315,7 @@ fn apply(
     supported: InputModes,
     dispatch: &mut impl FnMut(&mut Session, &RoutedInput) -> Result<(), Error>,
 ) -> Result<Value, Error> {
-    let input = match message {
+    let (input, outside_viewport) = match message {
         Message::Connect {
             input,
             columns,
@@ -309,12 +327,15 @@ fn apply(
                 focus: input.focus && supported.focus,
                 key_phases: input.key_phases && supported.key_phases,
             })?;
-            InteractionInput::Resize { columns, rows }
+            (InteractionInput::Resize { columns, rows }, false)
         }
-        Message::Input { input } => input,
+        Message::Input {
+            input,
+            outside_viewport,
+        } => (input, outside_viewport),
         _ => return Ok(Value::Null),
     };
-    if !session.inject_interaction(input)? {
+    if !session.queue_interaction(input, outside_viewport)? {
         return Ok(Value::Null);
     }
     let Some(routed) = session.poll_interaction(Duration::ZERO)? else {

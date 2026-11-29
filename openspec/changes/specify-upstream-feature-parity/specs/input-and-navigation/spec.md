@@ -24,6 +24,13 @@ Termite SHALL normalize reported key codes, text, modifiers and key phases, poin
 - AND the capture owner SHALL continue to receive its drag or release
 - AND an outside release SHALL end a transient drag or press without activating a widget
 
+#### Scenario: Cancel a browser pointer gesture
+
+- GIVEN a pointer is hovered over the browser screen or has a press in progress
+- WHEN the pointer leaves the screen, releases outside, or loses browser capture
+- THEN hover SHALL clear on an uncaptured exit
+- AND cancellation or outside release SHALL end the press without emitting its click action
+
 ### Requirement: Scoped shortcuts and focus
 
 Termite SHALL support explicit focus, traversal past disabled controls, scoped shortcut priorities, and hints that reflect the active winning bindings. The runtime SHALL report component focus and blur and notify ancestors when descendant focus changes.

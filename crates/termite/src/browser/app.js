@@ -20,6 +20,7 @@ let queued = 0;
 let heartbeat;
 let resize;
 let latestDimensions;
+let primaryCapture = null;
 
 function dimensions() {
     return {
@@ -124,8 +125,8 @@ function enqueue(message) {
     });
 }
 
-function input(event) {
-    enqueue({kind: "input", input: event});
+function input(event, outside = false) {
+    enqueue({kind: "input", input: event, ...(outside ? {outside_viewport: true} : {})});
 }
 
 function modifiers(event) {
@@ -145,29 +146,46 @@ function keyEvent(event) {
     input({kind: "key", key, phase, modifiers: modifiers(event)});
 }
 
-function pointer(event, pointer) {
-    if (!connected || !capabilities.mouse) return;
+function pointer(event, gesture, forceOutside = false) {
+    if (!connected || !capabilities.mouse) return false;
     const bounds = screen.getBoundingClientRect();
     const column = Math.floor((event.clientX - bounds.left) / cellWidth);
     const row = Math.floor((event.clientY - bounds.top) / cellHeight);
-    const captured = screen.hasPointerCapture(event.pointerId);
-    if (!captured && (column < 0 || row < 0 || column >= Number(screen.dataset.columns) || row >= Number(screen.dataset.rows))) return;
+    const outside = forceOutside || column < 0 || row < 0 ||
+        column >= Number(screen.dataset.columns) || row >= Number(screen.dataset.rows);
+    if (outside && gesture !== "move" && !gesture.drag && !gesture.up) return false;
     const coordinate = (value) => Math.min(65535, Math.max(0, value));
-    input({kind: "pointer", column: coordinate(column), row: coordinate(row), pointer, modifiers: modifiers(event)});
+    input({
+        kind: "pointer", column: coordinate(column), row: coordinate(row),
+        pointer: gesture, modifiers: modifiers(event),
+    }, outside);
+    return true;
+}
+
+function endPrimaryCapture(event) {
+    if (primaryCapture !== event.pointerId) return;
+    primaryCapture = null;
+    pointer(event, {up: "left"}, true);
 }
 
 screen.addEventListener("keydown", keyEvent);
 screen.addEventListener("keyup", keyEvent);
 screen.addEventListener("pointerdown", (event) => {
     screen.focus();
-    if (connected && capabilities.mouse && event.button === 0) screen.setPointerCapture(event.pointerId);
-    if (pointerButtons[event.button]) pointer(event, {down: pointerButtons[event.button]});
+    const button = pointerButtons[event.button];
+    if (button && pointer(event, {down: button}) && button === "left") {
+        screen.setPointerCapture(event.pointerId);
+        primaryCapture = event.pointerId;
+    }
 });
 screen.addEventListener("pointerup", (event) => {
+    if (event.button === 0 && primaryCapture === event.pointerId) primaryCapture = null;
     if (pointerButtons[event.button]) pointer(event, {up: pointerButtons[event.button]});
 });
-screen.addEventListener("pointercancel", (event) => {
-    if (screen.hasPointerCapture(event.pointerId)) pointer(event, {up: "left"});
+screen.addEventListener("pointercancel", endPrimaryCapture);
+screen.addEventListener("lostpointercapture", endPrimaryCapture);
+screen.addEventListener("pointerleave", (event) => {
+    if (!screen.hasPointerCapture(event.pointerId)) pointer(event, "move", true);
 });
 screen.addEventListener("pointermove", (event) => {
     const button = event.buttons & 1 ? "left" : event.buttons & 2 ? "right" : event.buttons & 4 ? "middle" : null;
