@@ -87,7 +87,8 @@
   - [x] Verify terminal output and documented fallbacks for double underline, conceal, blink, overline, and underline color. Verify Chromium conceal and reduced-motion behavior locally. [Terminal harness](../../../tests/verify_transport.py) · [Chromium harness](../../../tests/verify_browser.cjs)
   - [ ] Verify attributed Chromium rendering on the hosted profile.
   - [x] Compare mounted inline label markup in Textual Button, Label, Static, OptionList, Tree and Tab against the corresponding Termite scene fields. [Widget label probe](catalog-evidence.md#widget-label-markup)
-  - [ ] Review styled label support for controls and collections, preserving existing plain-string fields, measurement, keyed state and input. Continue reviewing remaining widget-specific inline styles. [Widget label probe](catalog-evidence.md#widget-label-markup)
+  - [ ] Review the [styled widget label design](design.md#proposed-styled-widget-labels), then implement and verify measurement, state, and inline and enclosing actions across all six installed APIs.
+  - [ ] Continue auditing widget-specific inline styles outside the covered markup, table, log, caption and label cases.
   - [x] Add selectable light, dark and custom palettes, appearance selectors and theme state serialization. [Shared theme palette replay](../../../tests/fixtures/theme-palettes.ndjson)
   - [x] Resolve opaque CSS, ANSI and indexed color forms and automatic foreground contrast. [Shared stylesheet color replay](../../../tests/fixtures/stylesheet-colors.ndjson)
   - [x] Composite stylesheet alpha colors on painted cells across layers, modal backdrops and scrollbar interaction states. [Shared stylesheet alpha replay](../../../tests/fixtures/stylesheet-alpha.ndjson)

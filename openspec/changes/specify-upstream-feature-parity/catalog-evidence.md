@@ -88,13 +88,24 @@ plain paint on the adjacent run for all six.
 [Pinned Tree](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py) ·
 [Pinned tabs](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tabs.py)
 
+Clicking the continuation cell of a wide styled glyph preserved
+ordinary button activation, option selection and tree selection.
+Changing the mounted button's label replaced its italic text with
+underlined text on the same component. In a second probe, an explicit
+inline click action on that wide glyph ran before the enclosing button,
+option, tree or tab action. Selecting the previously inactive tab
+activated its pane. A disabled button ran neither action. In an
+enabled OptionList, the explicit inline action on a disabled option
+still ran while option selection was suppressed.
+
 Termite's native scene replay submitted the same marked wide text in
 a label, button, option, tree entry and tab caption. Those fields
 showed the bracketed markup as literal text. An explicit markup node
 showed the wide text without markup tokens and applied italic only to
 the marked run. Attributed markup is available for standalone content.
-The control and collection APIs need their own reviewed styled-label
-contract to preserve activation, selection and geometry.
+The [styled-label design](design.md#proposed-styled-widget-labels)
+adds attributed control labels with shared measurement and keeps
+inline and enclosing actions observable.
 [Termite scene structure](../../../crates/termite/src/document.rs) ·
 [Styled content replay](../../../tests/fixtures/inline-text-attributes.ndjson)
 

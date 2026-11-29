@@ -152,6 +152,27 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 
 ## ADDED Requirements
 
+### Requirement: Styled control and collection labels
+
+Termite SHALL support opt-in attributed labels in buttons, choice rows,
+tree entries and tab captions while preserving plain-string labels.
+
+#### Scenario: A styled label preserves keyed state and visible hit geometry
+
+- GIVEN a keyed control or item has an attributed label with a wide glyph
+- WHEN the label changes and the viewport resizes
+- THEN layout and painting SHALL use the same rendered label width and grapheme boundaries
+- AND selection, focus and the control's action SHALL stay associated with the existing key
+- AND only complete visible glyphs SHALL contribute label hit cells
+
+#### Scenario: Inline and enclosing click actions remain observable
+
+- GIVEN an enabled control has an explicit inline target in its visible label
+- WHEN a matching primary-button press and release lands on that target
+- THEN the control SHALL emit the text activation and preserve its ordinary outcome
+- AND a disabled button SHALL suppress both outcomes
+- AND an explicit inline target on a disabled option in an enabled list SHALL stay actionable while the option remains unselectable
+
 ### Requirement: Tab strip presentation and keyed navigation
 Tabbed panes SHALL support an optional display-width divider and an active label underline in the existing header row.
 

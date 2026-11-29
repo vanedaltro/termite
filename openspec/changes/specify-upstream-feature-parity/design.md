@@ -60,7 +60,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | --- | --- | --- |
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on accumulated rounding, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order for raised or constrained content. The [fractional extrema behavior contract](catalog-evidence.md#relative-sizing-and-cell-rounding) remains open. |
 | Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
-| Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables) | Agree on initial selection, dismissal and commit behavior, tab indicator geometry and reveal, and scoped display metadata and availability. |
+| Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels) | Agree on initial selection, dismissal and commit behavior, tab indicator geometry and reveal, scoped display metadata and availability, and inline label styling and action routing. |
 | Tooltips, loading and header | [Hover tooltips](#proposed-automatic-hover-tooltips), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock) | Agree on pointer transparency, cover blocking for already focused descendants, and wall-time formatting and deterministic replay. |
 | Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
 
@@ -113,6 +113,50 @@ representation at the renderer and export boundary.
 The maintainer approved this compatibility design for implementation. The
 implementation will document the public Rust types, extended snapshot
 encoding and backend support table alongside the verified behavior.
+
+## Proposed styled widget labels
+
+Use the existing attributed text core for opt-in labels in Button,
+choice rows, tree entries and tab captions. Label and Static can already
+use an explicit markup node for styled standalone content. The
+[mounted label probes](catalog-evidence.md#widget-label-markup) confirm
+style, wide glyph hits, runtime replacement and inline click behavior.
+
+- Keep existing plain-string fields and Rust struct literals. Add typed
+  builders and a shared scene representation for labels supplied as
+  attributed spans or explicit markup. An omitted styled label keeps
+  using the plain field, including literal brackets. Validate candidate
+  label content and associated keys before replacing retained data.
+- Measure the resolved text through the shared grapheme layout in
+  intrinsic width, row sizing and painting. Apply the same clip to
+  paint and hit targets, including wide-glyph continuations. Keep box,
+  selection and focus colors from the enclosing control's existing
+  style policy. Resolve explicitly provided inline colors and attributes
+  over the ordinary label base, then apply any foreground or background
+  that the control reserves for an active state. Use the same label
+  and measurement in the selected value preview, open option row, or
+  active tab as applicable. Preserve tab padding, tree branch marks,
+  selection indicators and disabled visuals.
+- Update label content under its existing component or item key. A
+  content or width change can reflow and adjust the visible scroll
+  range, while activation IDs, selection, focus and keyed state stay
+  associated with the same item. Reuse the tab viewport and floating
+  Select's anchored rows when those presentations are enabled.
+- Keep the owning control's normal keyboard and pointer outcomes.
+  A completed pointer click over an explicitly targeted inline run
+  also queues the existing typed text activation outcome. Use the
+  mounted owner, item key and visible target for press and release
+  matching so dragging, clipping or replacing a label cannot activate
+  an old target. Enqueue that outcome before any widget outcome from
+  the owning control. A button keeps reporting its routed action on
+  the interaction reply. Inline targets in a disabled button are inert.
+  An explicit inline target on a disabled option remains available
+  within an enabled list, while the row remains unselectable.
+- Replay both legacy and styled labels, including disabled controls,
+  state and span precedence, keys retained across replacement, resize,
+  active and inactive tabs, wide and combining glyphs, and a click
+  producing both its inline and enclosing outcomes. Verify all six
+  installs plus mounted Chromium and terminal input paths.
 
 ## Proposed standalone radio buttons and radio sets
 
