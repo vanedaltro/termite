@@ -15,6 +15,27 @@ The editor SHALL support selection, editing, clipboard integration where availab
 - AND widening the viewport restores complete line numbers and updates pointer positions
 - AND resizing preserves the document and selection offsets
 
+#### Scenario: Register and select independent syntax profiles
+- GIVEN a syntax-enabled host registers a caller-provided grammar and two profiles with distinct highlight queries or themes
+- WHEN two editors select those profiles and display the same source
+- THEN each editor renders its own capture styles from the shared model across Rust, C, C++, Python, Go and Lua
+- AND multiline and overlapping captures preserve grapheme width, caret visibility and hit positions
+- AND the feature-free build retains its existing plain and lexical editors
+
+#### Scenario: Update a mounted editor's syntax profile
+- GIVEN two mounted editors share a grammar and use independent profiles
+- WHEN the host changes one profile's query or theme, or an editor switches its selected profile
+- THEN each affected frame uses the new capture styles without resetting text, focus, selection, scroll or edit history
+- AND edits and undo render syntax from the current document revision
+- AND an invalid query, incompatible grammar or unknown name leaves the previous usable state intact
+
+#### Scenario: Discover the optional installed grammar catalog
+- GIVEN an installation on a declared syntax-enabled host
+- WHEN the application queries capabilities and installed grammar names
+- THEN each packaged grammar is discoverable and can render a verified language fixture
+- AND document and browser clients select registered names and native grammar registration uses a host API
+- AND an installation without the optional feature reports it unavailable
+
 ## ADDED Requirements
 
 ### Requirement: Field validation diagnostics

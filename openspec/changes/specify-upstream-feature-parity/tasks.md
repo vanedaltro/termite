@@ -170,3 +170,12 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [ ] Implement marker occupancy and Unicode mapping, including independently colored half-block positions and compositing with existing cells.
 - [ ] Expose drawing batches and dataset marker modes through Rust and the versioned shared scene.
 - [ ] Verify marker output, colors, clipping, resizing and clearing through installed consumers and the terminal and browser renderers.
+
+### Proposed TextArea syntax work
+
+- [ ] Review the [grammar, query, theme and ownership design](design.md#proposed-textarea-syntax-profiles).
+- [ ] Resolve the optional runtime and 15 pinned grammar packages with Rust 1.88. Record parser ABIs, versions, query licenses and any missing packages.
+- [ ] Implement the session syntax registry, named themes, query hot replacement, and shared paint behavior with editor state and geometry preserved.
+- [ ] Expose discovery, trusted host grammar registration and profile selection through Rust, C, C++, Python, Go and Lua. Verify grammar lifetime, failed updates, and clean feature discovery.
+- [ ] Replay packaged languages and a separately built caller-provided grammar. Verify syntax after Unicode edits and undo, during resize, and through browser and PTY frames.
+- [ ] Verify feature-enabled and feature-free installs on the declared hosts, ABI 1.0 compatibility, and the alloc-only and Ratatui-free graphs. Record the evidence in the support matrix.

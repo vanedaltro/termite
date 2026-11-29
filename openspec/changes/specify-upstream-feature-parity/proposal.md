@@ -22,6 +22,7 @@ Termite needs a reviewable contract for the graphical and application features p
 ### Modified Capabilities
 
 - **styling-and-motion** Extend the delivered transitions with the remaining cascade, theme, and decoration contracts.
+- **content-and-editing** Add TextArea grammar and query highlighting, named syntax themes, and runtime switching through all six APIs.
 
 - **input-and-navigation** Extend the delivered workspace behavior with component enter and leave events, descendant focus notifications, screen modes, and reusable help panels.
 - **rendering-and-platforms** Deliver Termite-owned terminal output while preserving supported backends, viewport semantics, and public frame behavior.

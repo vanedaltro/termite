@@ -83,6 +83,59 @@ The maintainer approved this compatibility design for implementation. The
 implementation will document the public Rust types, extended snapshot
 encoding and backend support table alongside the verified behavior.
 
+## Proposed TextArea syntax profiles
+
+The pinned TextArea offers an optional language catalog, caller-provided
+grammar registration, highlight-query replacement and named themes. Termite
+currently has Rust and JSON lexical highlights. Keep the legacy
+`options.syntax` choices and `Editor::syntax` with their existing behavior.
+Add a separate opt-in syntax profile that selects an installed grammar,
+its highlight query and a theme. [Pinned Textual TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1057)
+
+Provide an optional native syntax build and test a pinned Tree-sitter
+runtime against Rust 1.88. Tree-sitter 0.25.10 is a candidate based on its
+declared Rust floor of 1.82. Resolve all parser crates and generated grammar
+ABIs before selecting the release versions. Reconcile the packaged optional
+catalog with the 15 pinned languages before claiming parity. Keep parsing
+in the hosted crate. The alloc-only renderer takes styled cells and has no
+parser dependency. [Tree-sitter 0.25.10 manifest](https://github.com/tree-sitter/tree-sitter/blob/v0.25.10/Cargo.toml#L24) · [Tree-sitter parser ABI compatibility](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/7-abi-versions.md)
+
+Register built-in and caller-provided grammars by name with the host
+session. The Rust entry point takes a typed language. The versioned C ABI
+registers the language returned by a trusted generated parser entry point.
+The host keeps any native module and its grammar storage alive for the
+registration's lifetime. C++, Python, Go and Lua use the same ABI and
+document the native grammar build and ownership contract. The scene
+document and browser client can select installed names. Registration of
+native code occurs through an explicit host call outside the scene and
+browser protocols.
+
+Treat a profile as a named grammar, compiled query and theme. A theme
+maps query capture names to shared text attributes and colors. Different
+profiles can use the same installed grammar so editors can have independent
+queries and themes. Compile and validate candidate updates before publishing
+them. An invalid query, incompatible parser ABI or unknown name leaves
+mounted editors and their previous profiles intact. Reject removal while a
+grammar, theme or selected profile is referenced. Switching a profile or updating its query
+or theme invalidates paint for its mounted users and preserves the text,
+selection, scroll, focus and undo history. Capability discovery reports
+whether the installed library supports grammar-backed highlighting.
+
+Cache parser output by text revision, grammar and query generation. Edits
+and undo/redo invalidate stale highlights. Theme changes reuse capture
+ranges. Normalize captures into UTF-8 byte ranges, resolve overlap by
+preferring the smaller range and then later query order, and apply styles
+at whole-grapheme boundaries. The selection and caret remain visible over
+the syntax paint. Reuse the editor's existing wrapping and hit geometry.
+Verify multiline captures, nested ranges, wide cells, grammar switching,
+live theme and query replacement, malformed setup rollback, and independent
+profiles through six independently installed consumers. The pinned queries
+use equality, regex and membership predicates, and some carry priority,
+conceal or locality metadata. Compare captured ranges and painted cells
+against representative Textual outputs before deciding which metadata
+changes observable behavior. Record the results per language.
+[Tree-sitter highlighting](https://tree-sitter.github.io/tree-sitter/3-syntax-highlighting.html)
+
 ## Proposed animated tab track and active-tab reveal
 
 Add an optional indicator row beneath the existing tab labels. An active
