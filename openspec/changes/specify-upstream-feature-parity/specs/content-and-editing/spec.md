@@ -15,6 +15,13 @@ The editor SHALL support selection, editing, clipboard integration where availab
 - AND widening the viewport restores complete line numbers and updates pointer positions
 - AND resizing preserves the document and selection offsets
 
+#### Scenario: Keep the visual column during vertical navigation
+- GIVEN a multiline document contains wide graphemes and rows shorter than the starting caret column
+- WHEN the user moves vertically through those rows
+- THEN the caret maps the preferred display column to a grapheme boundary on each row
+- AND a short row clamps the current position while later rows restore the preferred column
+- AND extending selection uses the same positions and a horizontal command resets the preferred column
+
 #### Scenario: Register and select independent syntax profiles
 - GIVEN a syntax-enabled host registers a caller-provided grammar and two profiles with distinct highlight queries or themes
 - WHEN two editors select those profiles and display the same source

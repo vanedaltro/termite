@@ -3,7 +3,7 @@
 use std::{collections::VecDeque, ops::Range};
 
 use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
 use crate::{
     EditorSyntax, InteractionInput, KeyPhase, KeySymbol, Modifiers, RichText, TextOverflow,
@@ -556,11 +556,31 @@ impl Editor {
             }
             KeySymbol::Home => line_bounds(text, cursor).0,
             KeySymbol::End => line_bounds(text, cursor).1,
-            KeySymbol::Up => vertical_cursor(text, cursor, false),
-            KeySymbol::Down => vertical_cursor(text, cursor, true),
+            KeySymbol::Up | KeySymbol::Down => return self.move_vertical(key, extend),
             _ => cursor,
         };
         self.move_to(position, extend);
+        EditEvent::Selection
+    }
+
+    fn move_vertical(&mut self, key: &KeySymbol, extend: bool) -> EditEvent {
+        let cursor = self.cursor();
+        let text = self.value();
+        let (start, end) = line_bounds(text, cursor);
+        let column = self
+            .preferred_column
+            .unwrap_or_else(|| self.display_columns(&text[start..cursor]));
+        let adjacent = match key {
+            KeySymbol::Up if start > 0 => Some(start - 1),
+            KeySymbol::Down if end < text.len() => Some(end + 1),
+            _ => None,
+        };
+        let position = adjacent.map_or(cursor, |offset| {
+            let (start, end) = line_bounds(text, offset);
+            start + self.offset_at_column(&text[start..end], column)
+        });
+        self.move_to(position, extend);
+        self.preferred_column = Some(column);
         EditEvent::Selection
     }
 
@@ -584,10 +604,7 @@ impl Editor {
         let prefix = &self.value()[..self.cursor()];
         let line = prefix.bytes().filter(|&byte| byte == b'\n').count();
         let tail = prefix.rsplit('\n').next().unwrap_or_default();
-        let mut column = match self.mask {
-            Some(mask) => tail.graphemes(true).count() * mask.width().unwrap_or(0),
-            None => tail.width(),
-        };
+        let mut column = self.display_columns(tail);
         if self.line_numbers {
             column += (line + 1).to_string().len() + 3;
         }
@@ -609,10 +626,7 @@ impl Editor {
         let mut width = 0usize;
         for line in self.value().split('\n') {
             lines += 1;
-            let line_width = match self.mask {
-                Some(mask) => line.graphemes(true).count() * mask.width().unwrap_or(0),
-                None => line.width(),
-            };
+            let line_width = self.display_columns(line);
             let gutter = if self.line_numbers {
                 lines.to_string().len() + 3
             } else {
@@ -979,15 +993,7 @@ impl Editor {
                 } else {
                     0
                 };
-                let limit = column.saturating_sub(gutter);
-                let mut cells = 0;
-                for (offset, grapheme) in line.grapheme_indices(true) {
-                    cells += self.glyph_width(grapheme);
-                    if cells > limit {
-                        return base + offset;
-                    }
-                }
-                return base + line.len();
+                return base + self.offset_at_column(line, column.saturating_sub(gutter));
             }
             base += line.len() + 1;
         }
@@ -999,6 +1005,23 @@ impl Editor {
             || termite_render::display_symbol(grapheme).width(),
             |mask| termite_render::display_symbol(&mask.to_string()).width(),
         )
+    }
+
+    fn display_columns(&self, text: &str) -> usize {
+        text.graphemes(true)
+            .map(|grapheme| self.glyph_width(grapheme))
+            .sum()
+    }
+
+    fn offset_at_column(&self, text: &str, column: usize) -> usize {
+        let mut cells = 0;
+        for (offset, grapheme) in text.grapheme_indices(true) {
+            cells += self.glyph_width(grapheme);
+            if cells > column {
+                return offset;
+            }
+        }
+        text.len()
     }
 }
 
@@ -1053,20 +1076,4 @@ fn line_bounds(text: &str, offset: usize) -> (usize, usize) {
         .find('\n')
         .map_or(text.len(), |end| offset + end);
     (start, end)
-}
-
-fn vertical_cursor(text: &str, offset: usize, down: bool) -> usize {
-    let (start, end) = line_bounds(text, offset);
-    let column = text[start..offset].graphemes(true).count();
-    let (before, after) = if down && end < text.len() {
-        line_bounds(text, end + 1)
-    } else if !down && start > 0 {
-        line_bounds(text, start - 1)
-    } else {
-        return offset;
-    };
-    text[before..after]
-        .grapheme_indices(true)
-        .nth(column)
-        .map_or(after, |(column, _)| before + column)
 }
