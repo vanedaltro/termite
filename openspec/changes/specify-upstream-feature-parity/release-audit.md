@@ -128,6 +128,17 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `cb5d265`, six independently installed consumers each matched 3,590
+expected replies across 99 replays on macOS 26.7 arm64 with Rust 1.88.
+The [attributed snapshot replay](../../../tests/fixtures/stylesheet-text-attributes.ndjson)
+passed all 11 checkpoints, including exact legacy and attributed bytes.
+Five ABI 1.0 clients passed against ABI 1.56, as did the Crossterm and
+optional fullscreen PTY suites. Focused Rust tests passed for the
+stylesheet cascade, SVG export, and the C two-pass snapshot routine.
+The browser host served attributed frames and passed protocol checks.
+The local Chromium process exited during Mach port registration before
+page load, so browser rendering still needs the hosted Ubuntu run.
+
 At `6bcb486`, six independently installed consumers each matched 3,579
 expected replies across 98 replays on macOS 26.7 arm64 with Rust 1.88.
 All 19 semantic theme paint checkpoints passed. Live Crossterm and five
