@@ -443,6 +443,18 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `dc3b542`, all six installed APIs matched 5,088 replies across
+124 replays. The 24 added scroll checkpoints verify that a field
+and a wrapped editor forward wheel input at their edges. An
+unwrapped editor consumes the horizontal part of a diagonal event
+and its enclosing region consumes the vertical part. An editor
+emits a scroll outcome only on movement. The mounted Textual
+probe also handed wheel input from a wrapped editor at its bottom
+edge to its enclosing scroll region. The focused Rust tests,
+all-feature compilation, terminal PTYs, Chromium, and compatible
+ABI 1.0 clients passed locally.
+[Editor wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L34) · [Pinned wheel routing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L4777)
+
 At `7a746c5`, all six installed APIs matched 5,064 replies across
 124 replays. The 11 added checkpoints apply an ordered static
 suggestion containing a wide glyph in a four-column field. The
