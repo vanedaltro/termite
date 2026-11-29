@@ -276,6 +276,12 @@ The Termite [focus capability replay](../../../tests/fixtures/stylesheet-states.
 checks the same distinction and adds registration, removal and keyed
 replacement of a text recipient without transferring focus.
 
+In a pinned Textual app, a disabled Checkbox and Switch each matched
+`:can-focus:disabled`. A RadioSet or OptionList with disabled items
+still matched `:enabled` at the group level. The [toggle selector replay](../../../tests/fixtures/stylesheet-states.ndjson#L65)
+checks query results, background and height rules, Tab traversal, and
+keyboard activation after a keyed enablement update. [Pinned selector predicates](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L392)
+
 In the pinned app, a hidden displayed first child still matched
 `:first-child` and `:first-of-type`; the next visible child was odd.
 The [sibling replay](../../../tests/fixtures/stylesheet-siblings.ndjson#L27)

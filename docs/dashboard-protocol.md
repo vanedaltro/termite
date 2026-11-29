@@ -16,6 +16,11 @@ Stylesheets and component queries support `:focus`, `:blur`, `:focus-within`, `:
 
 `:can-focus` matches controls with built-in focus support, explicit scroll containers, and custom nodes registered as text recipients. A disabled button still matches `:can-focus:disabled`. Use `:focus` to query the current focus owner.
 
+For a checkbox or switch, the single item's disabled flag sets the
+control's `:disabled` and `:enabled` state. A disabled toggle still matches
+`:can-focus` and stays out of keyboard focus traversal. In a group, each
+item's disabled flag controls that item's availability.
+
 Use `:first-child`, `:last-child`, `:first-of-type`, `:last-of-type`, `:odd`, and `:even` for sibling matching in stylesheets and queries. Positions start at one. First and last selectors use the displayed child order, and type selectors compare Termite component kinds. Parity counts displayed, visible children. A displayed child with `visibility: hidden` matches `:even` without advancing that count. A child with `display: none` is excluded from structural matches. An unparented root is first, last, and odd. Inactive pane roots are skipped when counting siblings and can still be returned by a query for `:even`.
 
 Use integers for IDs and action values. Native components and tickets use unsigned 64-bit integers. Encode them without rounding when using intermediate JSON tooling. A request may contain up to 1 MiB of input, and the parser enforces a nesting limit.

@@ -35,6 +35,13 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - AND registering or unregistering the plain node as a text recipient updates its match and layout
 - AND a replacement mount cannot inherit the previous owner's registration
 
+#### Scenario: A standalone toggle exposes its disabled state
+- GIVEN a mounted checkbox and switch have disabled single items
+- WHEN a query and stylesheet match `:disabled`, `:enabled`, or `:can-focus`
+- THEN both toggles match disabled and focus-capable and remain outside Tab traversal
+- AND enabling their items updates query, paint, geometry and keyboard activation without remounting
+- AND disabled items in a radio group remain item state
+
 #### Scenario: Query color policy and resolve final frame colors
 - GIVEN rules use `:ansi` and `:nocolor` to select styles and visibility
 - WHEN a caller switches between native and RGB palette handling and toggles the no-color preference

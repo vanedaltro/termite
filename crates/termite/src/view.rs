@@ -5,8 +5,8 @@ use std::{
 };
 
 use crate::{
-    AttributedRichText, CellBuffer, Chrome, ComponentKind, Dock, DrawText, Drawing, Grid, Layer,
-    MotionProperty, Pane, PaneMode, RichText, Size, Style, TransitionId, Widget,
+    AttributedRichText, CellBuffer, ChoiceKind, Chrome, ComponentKind, Dock, DrawText, Drawing,
+    Grid, Layer, MotionProperty, Pane, PaneMode, RichText, Size, Style, TransitionId, Widget,
     component::ComponentDescription,
     panes::{Panes, pane_header_column},
 };
@@ -545,7 +545,14 @@ impl Node {
     }
 
     pub(crate) fn disabled_for_style(&self) -> bool {
-        matches!(self.kind, Kind::Button { enabled: false, .. })
+        match &self.kind {
+            Kind::Button { enabled, .. } => !enabled,
+            Kind::Widget(Widget::Choice(choice)) => {
+                matches!(choice.kind(), ChoiceKind::Checkbox | ChoiceKind::Switch)
+                    && !choice.enabled()
+            }
+            _ => false,
+        }
     }
 
     pub(crate) fn can_focus_for_style(&self, text_recipient: bool) -> bool {
