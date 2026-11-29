@@ -33,8 +33,8 @@ The [widget and style evidence index](catalog-evidence.md) links named cases to 
 | Data tables | [Data table case index](catalog-evidence.md#widget-cases), [sort and width replay](../../../tests/fixtures/data-table-sort.ndjson), and [Rust table tests](../../../crates/termite/tests/table.rs) | Covers navigation, pinned bands, resize, labels, hidden cursor scrolling, styled cells, multiline rows, keyed header clicks, alternating row styles, stable sorting and measured widths. [Cursor navigation replay](../../../tests/fixtures/data-table-cursor-navigation.ndjson) verifies axis-specific keyboard behavior. [Cell geometry replay](../../../tests/fixtures/data-table-cell-geometry.ndjson) verifies configurable header height and cell padding. [Table hover](../../../tests/fixtures/data-table-hover.ndjson) verifies cell, row and column highlights and keyboard suppression. [Cursor styling](../../../tests/fixtures/data-table-cursor-style.ndjson) verifies custom color priorities. [Programmatic movement](../../../tests/fixtures/data-table-cursor-movement.ndjson) verifies keyed cursor changes, immediate reveal, and event rules. [Click activation](../../../tests/fixtures/data-table-click-activation.ndjson) checks supported cursor modes, pinned bands, hidden cursors and default behavior. [Animated reveal](../../../tests/fixtures/data-table-animated-reveal.ndjson) verifies sampled scroll offsets, resize, replacement, interruption, and reduced motion. Audit remaining custom rendering equivalents |
 | Tabs and content containers | Rust pane tests and staged gallery replay | Index tabs, tab panes, collapsible regions and content switching separately |
 | Labels and structural widgets | Rust chrome tests, staged gallery, [structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson), and [structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) | Verify installed artifacts for headings, footers, welcome text, digits, separators, contextual help, key panels, and pane header input |
-| Progress and indicators | Rust visual tests and staged gallery replay | Index gauge, line gauge and loading indicator outcomes |
-| Charts and sparklines | Rust visual tests and staged gallery replay | Index grouped bars, datasets, axes and sparkline cases |
+| Progress and indicators | Rust visual tests, staged gallery replay and the [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) | The thin gauge reflows with viewport width and independently styles each segment. Audit Textual's loading cover lifecycle, input suppression and reduced-motion fallback |
+| Charts and sparklines | Rust visual tests, staged gallery replay and the [named axes and dataset replay](../../../tests/fixtures/chart-and-gauge.ndjson) | The shared replay covers labels, legends, clipping and resize. Audit the remaining chart configuration options and verify release installs on the declared hosts |
 | Canvas and drawing primitives | Rust drawing tests and staged gallery replay | Index each shape, marker mode, clear/fill and clipping case |
 | Calendar and decorative rendering | [Calendar catalog cases](catalog-evidence.md#widget-cases), Rust visual tests, and staged gallery replay | Verify calendar presentation and date styles on the declared hosts and document original decorative equivalents |
 | Frame buffers and custom widgets | Staged authoring replay mounts keyed cell buffers and reads styled cells | Index cursor, stateful drawing, cell occupancy and integration equivalents |
@@ -60,6 +60,22 @@ this arrangement with shared cells, exact and fuzzy Unicode junctions,
 active-pane styling, and pointer targets. The ordinary layout rules
 supply the overlap through placement or matching negative margins.
 [Pinned Ratatui example](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/examples/collapsed-borders.rs)
+
+Ratatui's thin gauge uses a left-aligned label and fills the remaining
+track with independent symbols and styles. Termite calculates the track
+width from the assigned content box and keeps the segment attributes in
+the logical frame. [Pinned Ratatui gauge](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/gauge.rs)
+
+Textual installs and removes a custom or built-in cover when a widget
+enters or leaves its loading state. The default cover stops input events
+and replaces the animation with text when animation is disabled. These
+behaviors remain open in the parity audit. [Pinned Textual widget](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py) · [Pinned loading indicator](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_loading_indicator.py)
+
+The chart replay verifies axis titles and a bottom legend. Ratatui also
+exposes styled tick labels and their alignment, legend positions and
+space constraints, and dataset styles and subcell marker modes. Keep
+these configurable chart behaviors open until they have case-level
+evidence. [Pinned Ratatui chart](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/chart.rs)
 
 ## Verified baseline results
 
@@ -127,6 +143,15 @@ On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rus
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
 ## Isolated consumer installation
+
+At `4183c55`, six independently installed consumers each matched 3,887
+expected replies across 110 replays on macOS 26.7 arm64 with Rust 1.88.
+All 33 [chart and gauge checkpoints](../../../tests/fixtures/chart-and-gauge.ndjson)
+passed. Five ABI 1.0 clients passed against ABI 1.61. Local Crossterm and
+optional-adapter PTYs, the browser-host protocol, the embedded build, the
+all-features check, and all 11 Ratatui-free dependency profiles passed.
+The locked workspace all-target suite passed 92 tests. The installed
+suite separately passed the startup-failure and scoped-suspension PTY probes.
 
 At `7ba6cff`, six independently installed consumers each matched 3,854
 expected replies across 109 replays on macOS 26.7 arm64 with Rust 1.88.
