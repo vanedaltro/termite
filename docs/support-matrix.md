@@ -10,22 +10,22 @@ closing those gaps and verifying the release commit on the declared hosts.
 
 ## Verified candidate and runtime profiles
 
-The runtime at `4b8d2fa` passed the [source-archive suite](../tests/verify-consumers.sh)
+The runtime at `974f98e` passed the [source-archive suite](../tests/verify-consumers.sh)
 on macOS 26.7 arm64 with Rust 1.88, Go 1.27.4, and Lua 5.4.9. Rust, C,
-C++, Python, Go, and Lua each matched 3,691 expected replies across 104
+C++, Python, Go, and Lua each matched 3,729 expected replies across 105
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
-sources and passed against the candidate's ABI 1.57 library.
+sources and passed against the candidate's ABI 1.58 library.
 
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |
 | In-memory headless | Six independently installed language consumers on macOS arm64 | Deterministic clock, injected input, and styled logical frames. Live terminal operations require a live profile. [Transport replay](../tests/fixtures/transport.ndjson) |
-| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `4b8d2fa` | Raw mode, alternate screen, resize, input, rendering, italic add/clear, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
+| Crossterm fullscreen | Six installed language consumers in a macOS PTY at `974f98e` | Raw mode, alternate screen, resize, input, rendering, italic add/clear, suspend/resume and cleanup. Optional input reports are negotiated. [Foundation PTY](../tests/verify_foundation.py) · [Transport PTY](../tests/verify_transport.py) |
 | Crossterm fixed and inline | Native Rust macOS PTY | Primary screen, viewport-local geometry, scrollback insertion above inline content, and mode restoration. Inline startup requires a cursor position report. [Transport PTY](../tests/verify_transport.py) |
-| Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `4b8d2fa` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, italic add/clear, and suspension passed. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
-| Browser server | Local macOS protocol verification with Rust 1.88 at `4b8d2fa` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
+| Termina, Termion and Termwiz fullscreen | Native Rust macOS PTY with Rust 1.88 at `974f98e` | Opt-in Unix adapters. Frame rendering, wide-cell clearing, input, italic add/clear, and suspension passed. Unsupported viewport combinations return `TERMITE_UNSUPPORTED`. [Backend PTY](../tests/verify_transport.py) · [Transport options](transport-protocol.md) |
+| Browser server | Local macOS protocol verification with Rust 1.88 at `974f98e` | Attributed frames, origin handling and incompatible-version teardown. Use the verifier's `--host-only` mode. [Host-only verifier](../tests/verify_browser.cjs) |
 | Chromium client on Ubuntu 24.04 | Hosted candidate run pending | The archived Milestone 5 run verified browser input and frame equivalence. The candidate requires a new hosted run. [Chromium verifier](../tests/verify_browser.cjs) · [Baseline CI](https://github.com/vanedaltro/termite/actions/runs/46092292110) |
-| Alloc-only Rust | Local `thumbv7em-none-eabihf` build and three host equivalence tests with Rust 1.88 at `4b8d2fa` | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
+| Alloc-only Rust | Local `thumbv7em-none-eabihf` build and three host equivalence tests with Rust 1.88 at `974f98e` | Allocating renderer and cell buffers. The caller supplies platform services. [Embedded consumer](../examples/embedded) · [Equivalence tests](../crates/termite/tests/alloc_profile.rs) |
 | Hosted Ubuntu 24.04 and macOS 15 | Candidate runs pending | CI defines both source-archive consumer runs and the legacy ABI checks. [Consumer workflow](../.github/workflows/foundation.yml) |
 | Windows terminal drivers | Outside the declared candidate hosts | The pinned inventory records upstream Windows drivers. The current release targets are Ubuntu 24.04 and macOS 15. [Inventory](../openspec/changes/specify-upstream-feature-parity/feature-inventory.md#upstream-coverage-inventory) |
 
@@ -74,7 +74,7 @@ so every requirement has an entry.
 | Toggle and choice controls | Button activation, toggles, exclusive and multiple selection, and disabled options | Six APIs in [counter verifier](../tests/verify_foundation.py) and [gallery steps 145–171](../tests/fixtures/gallery-content.ndjson#L145) |
 | Lists and trees | List activation, tree expansion and deferred directory results | Six APIs in [directory steps 38–51](../tests/fixtures/gallery-content.ndjson#L38) and [list and tree steps 185–204](../tests/fixtures/gallery-content.ndjson#L185) |
 | Data tables | Keyed selection, programmatic cursor movement and animated reveal, axis-specific cursor navigation, configurable cursor color precedence, pointer activation and hover, configurable header height and cell padding, pinned bands, row labels, attributed multiline cells, paging, sort and measured widths | Six APIs in the [table cases](../openspec/changes/specify-upstream-feature-parity/catalog-evidence.md#widget-cases), [cell text attributes](../tests/fixtures/data-table-text-attributes.ndjson) |
-| Tabs and content containers | Tabbed content, collapsible regions, focus recovery and retained editing state | Six APIs in [gallery steps 73–84](../tests/fixtures/gallery-content.ndjson#L73) and [content switching](../tests/fixtures/stylesheet-display.ndjson). Native [pane cases](../crates/termite/tests/panes.rs) |
+| Tabs and content containers | Tabbed content, keyboard and pointer selection, configurable dividers and active underlines, collapsible regions, focus recovery and retained editing state | Six APIs in [gallery steps 73–84](../tests/fixtures/gallery-content.ndjson#L73) and [content switching](../tests/fixtures/stylesheet-display.ndjson). Native [pane cases](../crates/termite/tests/panes.rs), [tab strip](../tests/fixtures/tab-strip.ndjson) |
 | Labels and structural widgets | Titles, shortcut hints, labels, separators, placeholders, large digits and welcome text | Six APIs in [structural sizing](../tests/fixtures/stylesheet-chrome-sizing.ndjson), [structural alignment](../tests/fixtures/stylesheet-chrome-alignment.ndjson), and [gallery steps 192–195](../tests/fixtures/gallery-content.ndjson#L192) |
 | Progress and indicators | Determinate, inline and indeterminate progress | Six APIs in [gallery steps 66–69](../tests/fixtures/gallery-content.ndjson#L66) and [gauge cases](../tests/fixtures/gallery-content.ndjson#L174) |
 | Charts and sparklines | Samples, clipped line plots, axes, grouped bars and series colors | Six APIs in [gallery steps 66–71](../tests/fixtures/gallery-content.ndjson#L66) and [grouped bars](../tests/fixtures/gallery-content.ndjson#L176) |

@@ -82,3 +82,26 @@ representation at the renderer and export boundary.
 The maintainer approved this compatibility design for implementation. The
 implementation will document the public Rust types, extended snapshot
 encoding and backend support table alongside the verified behavior.
+
+## Proposed animated tab track and active-tab reveal
+
+Add an optional indicator row beneath the existing tab labels. An active
+tab beyond the horizontal viewport should be revealed by key. The pinned
+Textual implementation draws an animated range, reveals active tabs after
+selection and resize, and maps clicks on the track to the tab above.
+[Textual tabs](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tabs.py)
+
+- Extend the capability-gated `tab_strip` options with an indicator row and
+  animation settings. The current single-row strip remains the default.
+- Resolve label, divider and indicator ranges once in terminal columns.
+  Share the visible ranges across drawing, pointer hits and pointer hints.
+  Keep the tab selection keyed when the viewport scrolls or items reorder.
+- Use the session clock for the indicator transition and resolve reduced
+  motion immediately. Retarget from the current displayed range and clamp
+  the track and content reservation on resize.
+- Replay keyboard and pointer selection, wide labels, horizontal reveal,
+  interrupted transitions, resize, and reduced motion through the six APIs.
+  Record PTY and browser behavior against the same candidate.
+
+Maintainer review is pending for the additional row, viewport scrolling,
+and animation contract.

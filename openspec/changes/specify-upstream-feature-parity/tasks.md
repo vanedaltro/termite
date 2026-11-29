@@ -95,6 +95,8 @@
   - [x] Validate whole-field regular expressions and absolute URL syntax. [Shared pattern validation replay](../../../tests/fixtures/field-patterns.ndjson)
   - [x] Accept application-defined field validation results for the current mounted value. [Shared custom validation replay](../../../tests/fixtures/host-field-validation.ndjson)
 - [x] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
+  - [x] Verify divider sizing, active underline, wraparound keys and pointer routing in the configurable single-row strip. [Tab strip replay](../../../tests/fixtures/tab-strip.ndjson)
+  - [ ] Review the proposed animated indicator row and horizontal reveal design, then verify it across the release profiles.
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
   - [x] Activate the current table cursor coordinate by pointer when enabled. [Shared click activation replay](../../../tests/fixtures/data-table-click-activation.ndjson)
   - [x] Animate table reveal on the shared clock with resize, interruption, and reduced motion. [Shared animated table replay](../../../tests/fixtures/data-table-animated-reveal.ndjson)
