@@ -183,6 +183,10 @@ int luaopen_termite(lua_State *lua) {
         {"capabilities", capabilities}, {"abi_version", abi_version}, {NULL, NULL},
     };
     luaL_newlib(lua, module);
+    lua_pushinteger(lua, TERMITE_CAP_DASHBOARD_DOCUMENT);
+    lua_setfield(lua, -2, "CAP_DASHBOARD_DOCUMENT");
+    lua_pushinteger(lua, TERMITE_CAP_INTERACTION_DOCUMENT);
+    lua_setfield(lua, -2, "CAP_INTERACTION_DOCUMENT");
     lua_pushinteger(lua, TERMITE_CAP_CONTENT_DOCUMENT);
     lua_setfield(lua, -2, "CAP_CONTENT_DOCUMENT");
     lua_pushinteger(lua, TERMITE_CAP_TRANSPORT_OPTIONS);

@@ -10,6 +10,8 @@ import sys
 from typing import Sequence
 
 
+CAP_DASHBOARD_DOCUMENT = 1 << 0
+CAP_INTERACTION_DOCUMENT = 1 << 1
 CAP_CONTENT_DOCUMENT = 1 << 2
 CAP_TRANSPORT_OPTIONS = 1 << 3
 CAP_POINTER_BOUNDARIES = 1 << 4
@@ -271,7 +273,7 @@ class Session:
 
     def runtime(self, request: str) -> str:
         """Execute one dashboard document and return its JSON reply."""
-        if not self.capabilities & 1:
+        if not self.capabilities & CAP_DASHBOARD_DOCUMENT:
             raise RuntimeError("Termite library lacks dashboard document support")
         data = request.encode("utf-8")
         _check(self._lib.termite_runtime(self._handle, data, len(data)))

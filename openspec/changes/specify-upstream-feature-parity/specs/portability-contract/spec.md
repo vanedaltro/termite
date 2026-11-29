@@ -22,6 +22,12 @@ Termite SHALL expose version and capability discovery, additive feature negotiat
 - WHEN it requests a previously supported action and a capability it does not recognize
 - THEN existing behavior remains usable and unsupported feature requests return an explicit result
 
+#### Scenario: Discover the installed capability catalog
+- GIVEN a selected release's installed C header and shared library
+- WHEN a foreign consumer negotiates document capabilities
+- THEN the bindings SHALL expose the names and bit values defined by the installed header
+- AND the loaded library SHALL report the declared capability mask
+
 #### Scenario: Rebuild the original ABI clients against the candidate
 - GIVEN the original ABI 1.0 headers, wrappers, and counter sources and the candidate shared library are available
 - WHEN C, C++, Python, Go, and Lua run those counters against the installed candidate

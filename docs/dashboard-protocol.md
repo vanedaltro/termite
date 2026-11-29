@@ -382,6 +382,14 @@ ABI 1.3 adds `TERMITE_CAP_CONTENT_DOCUMENT` (bit 2) to
 `termite.capabilities()`. The same document request and reply functions
 carry these operations.
 
+Use the named flags when checking for dashboard and interaction
+documents. C and C++ use `TERMITE_CAP_DASHBOARD_DOCUMENT` and
+`TERMITE_CAP_INTERACTION_DOCUMENT`. Python and Lua expose the same
+names without the `TERMITE_` prefix. Go uses
+`CapabilityDashboardDocument` and `CapabilityInteractionDocument`.
+The [C header](../crates/termite-ffi/include/termite.h) lists the
+bit values returned by the loaded library.
+
 Use `poll_interaction` to dispatch input to mounted controls. `poll_widget`
 returns the next widget event as `{"key": 3, "generation": 7, "outcome": {...}}`, or `null`.
 The outcome kind is `edit`, `scrolled`, `cursor`, `chosen`, or

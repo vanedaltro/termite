@@ -101,6 +101,12 @@ fi
 link_args=(-L "$prefix/lib" -ltermite_ffi "-Wl,-rpath,$prefix/lib")
 go_module=github.com/vanedaltro/termite/bindings/go
 
+go_consumer_environment() {
+    local headers="$1"
+    export GOWORK=off GOPROXY=off GOSUMDB=off CGO_ENABLED=1
+    export CGO_CFLAGS="-I \"$headers\"" CGO_LDFLAGS="-L \"$prefix/lib\" \"-Wl,-rpath,$prefix/lib\""
+}
+
 build_foreign_clients() {
     local client_source="$1" client_prefix="$2" client_stage="$3"
     shift 3
@@ -127,8 +133,7 @@ build_foreign_clients() {
     cp "$prefix/lib/$library" "$site/termite_tui/"
     (
         cd "$go_project"
-        export GOWORK=off GOPROXY=off GOSUMDB=off CGO_ENABLED=1
-        export CGO_CFLAGS="-I \"$headers\"" CGO_LDFLAGS="-L \"$prefix/lib\" \"-Wl,-rpath,$prefix/lib\""
+        go_consumer_environment "$headers"
         "$go_cmd" mod init example.invalid/termite-consumer
         "$go_cmd" mod edit -require "$go_module@v0.0.0" -replace "$go_module=$client_source/bindings/go"
         for example in "$@"; do
@@ -154,6 +159,10 @@ unset TERMITE_LIBRARY NO_COLOR PYTHONPATH PYTHONHOME LUA_PATH_5_4 LUA_CPATH_5_4 
 unset LD_LIBRARY_PATH DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH
 export PYTHONNOUSERSITE=1 LUA_PATH="$prefix/share/lua/5.4/?.lua" LUA_CPATH="$prefix/lib/lua/5.4/?.so"
 export TERM=xterm-256color
+(
+    go_consumer_environment "$prefix/include"
+    "$prefix/venv/bin/python" "$source/tests/verify_capabilities.py" "$prefix" "$go_cmd" "$lua_cmd"
+)
 for suite in foundation dashboard workspace gallery transport; do
     "$prefix/venv/bin/python" "$source/tests/verify_$suite.py" "$stage" "$lua_cmd"
 done

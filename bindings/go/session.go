@@ -36,6 +36,8 @@ const (
 	Targeted  = C.TERMITE_TARGETED
 )
 
+const CapabilityDashboardDocument = C.TERMITE_CAP_DASHBOARD_DOCUMENT
+const CapabilityInteractionDocument = C.TERMITE_CAP_INTERACTION_DOCUMENT
 const CapabilityContentDocument = C.TERMITE_CAP_CONTENT_DOCUMENT
 const CapabilityTransportOptions = C.TERMITE_CAP_TRANSPORT_OPTIONS
 const CapabilityPointerBoundaries = C.TERMITE_CAP_POINTER_BOUNDARIES
