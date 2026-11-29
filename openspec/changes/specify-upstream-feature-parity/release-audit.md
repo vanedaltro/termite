@@ -313,6 +313,16 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `03200ae`, each of the six installed consumers matched 4,889
+replies across 124 replays. The 22 added [modal boundary checks](../../../tests/fixtures/stylesheet-opacity.ndjson#L25)
+cover wide glyphs on both sides of a transparent modal, attribute and
+target restoration, and normal erasure by an opaque modal. A separate
+native check compared legacy and attributed snapshot bytes with the
+uncovered frame across 192 transparent modal rectangles. Local checks
+also passed for Chromium and the browser host, Crossterm and the optional
+fullscreen adapters, the embedded build, the locked Rust workspace suite,
+all-feature compilation and the 11 Ratatui-free dependency graphs.
+
 At `2252a68`, Rust, C, C++, Python, Go and Lua each matched 4,867
 replies across 124 replays. The 20 added [caption checks](../../../tests/fixtures/border-captions.ndjson#L37)
 verify CSS and span precedence, underline color on both cells of a wide
