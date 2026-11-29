@@ -313,6 +313,17 @@ separate presentation using the measured clamp and clipping behavior.
 
 ## Isolated consumer installation
 
+At `1106b52`, each of the six installed APIs matched 4,727 replies
+across 123 replays on macOS 26.7 arm64 with Rust 1.88. The 19 new
+[display checkpoints](../../../tests/fixtures/stylesheet-display.ndjson#L39)
+cover `:empty` in queries and paint, child retention, conditional display,
+and inactive panes. The first run failed Python's fullscreen restoration
+assertion after all shared replays passed. A fresh run of the same archive
+passed the entire suite, including that check, the two startup and
+suspension probes, and the five ABI 1.0 clients. The locked workspace
+passed 97 tests, the all-features check, and 11 Ratatui-free dependency
+profiles.
+
 At `e9cb115`, each of the six installed APIs matched 4,708 replies
 across 123 replays on macOS 26.7 arm64 with Rust 1.88. The ten new
 [visible sibling checkpoints](../../../tests/fixtures/stylesheet-siblings.ndjson#L27)

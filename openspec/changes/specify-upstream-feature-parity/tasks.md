@@ -9,6 +9,7 @@
   - [x] Reconcile the 19 pinned pseudo-class names and verify inline query and paint behavior in terminal PTYs and headless replays. [Selector reconciliation](catalog-evidence.md#pseudo-class-reconciliation)
   - [x] Verify `:can-focus` for disabled controls and registered text recipients, including geometry updates and generation cleanup. [State replay](../../../tests/fixtures/stylesheet-states.ndjson)
   - [x] Verify visible parity independently of displayed sibling order, including query and paint behavior after stylesheet reload. [Sibling replay](../../../tests/fixtures/stylesheet-siblings.ndjson#L27)
+  - [x] Verify `:empty` against displayed child counts, including hidden visibility, excluded children and inactive panes. [Display replay](../../../tests/fixtures/stylesheet-display.ndjson#L39)
   - [x] Compare pinned `:ansi` and `:nocolor` query states and filter output for all four combinations, including empty and nonempty `NO_COLOR`. [Selector reconciliation](catalog-evidence.md#pseudo-class-reconciliation)
   - [ ] Review the [terminal color policy design](design.md#proposed-terminal-color-policies) before implementing the session policy, shared operation, selectors, and final frame conversion.
   - [ ] Verify policy changes, malformed requests, display depth fallbacks, both snapshot formats, and the terminal and export profiles through the installed APIs.
