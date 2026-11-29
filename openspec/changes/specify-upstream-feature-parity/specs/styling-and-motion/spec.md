@@ -77,6 +77,12 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - THEN inline italic, bold, and strike remain distinct and combine for nested runs
 - AND focus changes the link background while preserving its decoration and activation target
 
+#### Scenario: Text flags inherit through the widget tree
+- GIVEN a parent stylesheet supplies text modifiers and underline color
+- WHEN a descendant supplies additional flags, clears a flag, or moves focus out of an ancestor selector
+- THEN flags and underline color resolve from ancestors to the current widget
+- AND the descendant's local inline style still controls its legacy bold value unless a local important rule overrides it
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

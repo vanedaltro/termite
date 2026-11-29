@@ -80,6 +80,7 @@ pub(crate) struct Styles {
     uses_alignment: bool,
     pub(crate) uses_box_dimensions: bool,
     uses_action_links: bool,
+    inherited_text_rules: Vec<usize>,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
     uses_text_flow: bool,
@@ -1234,6 +1235,21 @@ impl Styles {
                         Property::LinkColor | Property::LinkBackground | Property::LinkStyle
                     )
                 });
+        self.inherited_text_rules = rules
+            .iter()
+            .enumerate()
+            .filter_map(|(index, rule)| {
+                rule.declarations
+                    .iter()
+                    .any(|declaration| {
+                        matches!(
+                            declaration.property,
+                            Property::TextFlags | Property::UnderlineColor
+                        )
+                    })
+                    .then_some(index)
+            })
+            .collect();
         self.uses_surfaces = self.uses_borders
             || self.uses_shadows
             || self.uses_padding
@@ -1636,8 +1652,17 @@ impl Styles {
     }
 
     fn winners(&self, path: &[&Node], context: SelectorContext<'_>) -> Winners<'_> {
+        self.winners_for(path, context, self.rules.iter().enumerate())
+    }
+
+    fn winners_for<'a>(
+        &'a self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        rules: impl Iterator<Item = (usize, &'a Rule)>,
+    ) -> Winners<'a> {
         let mut winners = [None; Property::COUNT];
-        for (rule_order, rule) in self.rules.iter().enumerate() {
+        for (rule_order, rule) in rules {
             let Some(specificity) = rule
                 .selectors
                 .iter()
@@ -1668,6 +1693,35 @@ impl Styles {
         winners
     }
 
+    fn apply_inherited_text(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        style: &mut PaintStyle,
+    ) {
+        if self.inherited_text_rules.is_empty() {
+            return;
+        }
+        for depth in 1..path.len() {
+            let rules = self
+                .inherited_text_rules
+                .iter()
+                .map(|&index| (index, &self.rules[index]));
+            let winners = self.winners_for(&path[..depth], context, rules);
+            let flags = flags_from(winners[Property::TextFlags as usize].map(|(_, value)| value));
+            flags.apply(style);
+            self.apply_underline_color(style, &winners);
+        }
+    }
+
+    fn apply_underline_color(&self, style: &mut PaintStyle, winners: &Winners<'_>) {
+        if let Some((_, value)) = winners[Property::UnderlineColor as usize] {
+            style.attributes.underline_color = self
+                .color(value, Color::Default.into())
+                .composite(Color::Default);
+        }
+    }
+
     pub(crate) fn resolve(
         &self,
         path: &[&Node],
@@ -1677,6 +1731,10 @@ impl Styles {
         let inline = path.last().and_then(|node| node.style);
         let winners = self.winners(path, context);
         let mut style = PaintStyle::from(inline.unwrap_or(default));
+        self.apply_inherited_text(path, context, &mut style);
+        if let Some(inline) = inline {
+            style.bold = inline.bold;
+        }
         let flags_winner = winners[Property::TextFlags as usize];
         let flags = flags_from(flags_winner.map(|(_, value)| value));
         TextFlags {
@@ -1704,11 +1762,7 @@ impl Styles {
         {
             style.bold = bold;
         }
-        if let Some((_, value)) = winners[Property::UnderlineColor as usize] {
-            style.attributes.underline_color = self
-                .color(value, Color::Default.into())
-                .composite(Color::Default);
-        }
+        self.apply_underline_color(&mut style, &winners);
         for property in [Property::Background, Property::Foreground] {
             let Some((priority, value)) = winners[property as usize] else {
                 continue;

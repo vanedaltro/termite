@@ -112,6 +112,8 @@ blink. The remaining bits are reserved and zero in version 1.
 to clear it and `none` to clear all flags. `underline2` and `uu` select
 double underline, and `blink` selects slow blink. `underline-color` is a
 separate widget declaration and accepts theme tokens and indexed colors.
+Widget `text-style` and underline color inherit from ancestors. Descendant
+selectors can set or clear flags independently of the inherited values.
 SVG export draws italic, decorations, reverse, dim and hidden text using the
 fixed palette. It captures the visible phase of blinking text.
 

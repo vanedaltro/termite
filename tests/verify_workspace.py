@@ -273,6 +273,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "theme-derivatives")
     verify_replay(stage, sys.argv[2], "theme-paint-tokens")
     verify_replay(stage, sys.argv[2], "stylesheet-text-attributes")
+    verify_replay(stage, sys.argv[2], "stylesheet-text-inheritance")
     verify_replay(stage, sys.argv[2], "inline-text-attributes")
     verify_replay(stage, sys.argv[2], "stylesheet-colors")
     verify_replay(stage, sys.argv[2], "stylesheet-alpha")

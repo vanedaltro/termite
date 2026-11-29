@@ -1,0 +1,13 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":16,"rows":5}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":16,"rows":5}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"id":"root","children":[{"kind":"label","key":2,"text":"Ancestor"},{"kind":"column","key":3,"id":"branch","children":[{"kind":"label","key":4,"text":"Branch"},{"kind":"button","key":5,"text":"First","action":5}]},{"kind":"button","key":6,"id":"reset","text":"Second","action":6},{"kind":"label","key":7,"id":"local","text":"Local","style":{"foreground":1,"background":0,"bold":false}}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#root { text-style: bold dim uu; underline-color: cyan; } #branch { text-style: not dim italic; } #branch:focus-within { text-style: not dim italic strike; } #branch > label { text-style: reverse; } #reset { text-style: none; underline-color: initial; } #local { text-style: overline; }"},"expect":null}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"symbol":"A","bold":true,"attributes":{"dim":true,"italic":false,"underline":"double","underline_color":2}}}
+{"request":{"op":"inspect_cell","column":0,"row":1,"attributes":true},"expect":{"symbol":"B","bold":true,"attributes":{"dim":false,"italic":true,"reverse":true,"strike":true,"underline":"double","underline_color":2}}}
+{"request":{"op":"inspect_cell","column":1,"row":3,"attributes":true},"expect":{"bold":false,"attributes":{"dim":false,"italic":false,"underline":"none","underline_color":0}}}
+{"request":{"op":"inspect_cell","column":0,"row":4,"attributes":true},"expect":{"symbol":"L","bold":false,"attributes":{"dim":true,"overline":true,"underline":"double","underline_color":2}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"tab","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{}}
+{"request":{"op":"inspect_cell","column":0,"row":1,"attributes":true},"expect":{"symbol":"B","bold":true,"attributes":{"dim":false,"italic":true,"reverse":true,"strike":false,"underline":"double","underline_color":2}}}
+{"request":{"op":"stylesheet","css":"#branch { text-style: not dim italic; }"},"expect":null}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"bold":false,"attributes":{"dim":false,"underline":"none","underline_color":0}}}
