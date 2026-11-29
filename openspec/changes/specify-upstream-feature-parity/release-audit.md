@@ -443,6 +443,12 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `7cc86a7`, the installed suite ran with Python 3.9.24 on
+macOS 26.7 arm64. All six APIs matched 5,281 replies across 124
+fixtures, including the installed capability check and five rebuilt
+ABI 1.0 clients. The downloaded Python archive matched the published
+SHA-256. [Python 3.9.24 distribution](https://github.com/astral-sh/python-build-standalone/releases/tag/20251028)
+
 At `8ab0c55`, the installed Python, Go and Lua packages matched
 all 63 names and bit values in the installed C header, including
 dashboard and interaction documents. Each loaded mask matched the
@@ -1162,3 +1168,23 @@ prefixes for both current and legacy clients. All six installed
 APIs matched 5,277 replies across 124 replays. Current and ABI 1.0
 foreign clients passed the separate lifecycle and restoration checks.
 Hosted Ubuntu 24.04 and macOS 15 runs remain pending.
+
+### Loading the original library
+
+The reverse pairing was probed on macOS 26.7 arm64 with the
+current sources at `7cc86a7`. The library was built with Rust 1.88
+from the original ABI 1.0 archive at `8a1fe87`. The current C, C++
+and Python counters each produced the expected 14 action and frame
+replies. C and C++ used only the original counter symbols.
+The Python binding reported ABI `0x00010000` and a zero capability
+mask. Dashboard and transport-option requests raised the expected
+unavailable-operation errors.
+
+The current Go and Lua clients failed to link to that original
+library because it does not export `termite_capabilities`,
+`termite_open_with_options`, `termite_runtime`, or
+`termite_runtime_reply`. This records the boundary for newer
+bindings loading older libraries. The supported ABI 1.0 client
+direction uses the original bindings with the newer library and is
+tested by the archive-mode suite.
+[Original C header](https://github.com/vanedaltro/termite/blob/8a1fe877226a322fd0f538199b5d2c310c087dcc/crates/termite-ffi/include/termite.h)

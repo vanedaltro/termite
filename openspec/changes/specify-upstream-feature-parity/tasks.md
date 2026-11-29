@@ -233,6 +233,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
   - [x] Run the shared consumer suite from a committed source archive with independent installs and record local evidence. [Installation verification](release-audit.md#isolated-consumer-installation)
   - [x] Document and run the source-archive install commands in all six languages using independent consumers on the local host. [Install guide](../../../docs/install.md) · [Command verification](release-audit.md#documented-source-installation)
   - [x] Verify the installed Python, Go and Lua capability names, bit values, and loaded mask against the public C and C++ header. [Capability verifier](../../../tests/verify_capabilities.py)
+  - [x] Verify the documented Python 3.9 series and measure current bindings against the original ABI 1.0 library. [Python installation evidence](release-audit.md#isolated-consumer-installation) · [Original-library probe](release-audit.md#loading-the-original-library)
   - [ ] Review the [named document feature design](design.md#proposed-named-document-features) before assigning discovery identifiers to capabilities beyond the existing mask.
   - [x] Rebuild the pinned ABI 1.0 clients against the candidate in archive-mode CI and record local compatibility evidence. [Backward compatibility](release-audit.md#backward-compatibility)
 - [ ] 5.3 Validate the OpenSpec artifacts, publish the support matrix and archive the change only after the applicable acceptance checks pass.

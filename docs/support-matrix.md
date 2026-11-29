@@ -16,8 +16,8 @@ the expected frames and actions. The full archive-mode suite passed
 on the same commit with spaces in the current and legacy install paths.
 [Installation evidence](../openspec/changes/specify-upstream-feature-parity/release-audit.md#documented-source-installation)
 
-The source archive at `8ab0c55` passed the [installed consumer suite](../tests/verify-consumers.sh)
-on macOS 26.7 arm64 with Rust 1.88, Go 1.24.13, and Lua 5.4.9. Rust, C,
+The source archive at `7cc86a7` passed the [installed consumer suite](../tests/verify-consumers.sh)
+on macOS 26.7 arm64 with Rust 1.88, Python 3.9.24, Go 1.24.13, and Lua 5.4.9. Rust, C,
 C++, Python, Go, and Lua each matched 5,281 expected replies across 124
 shared replays. The separate counter, dashboard, ABI and live PTY checks
 also passed. Five ABI 1.0 clients were rebuilt from their original
@@ -113,7 +113,7 @@ so every requirement has an entry.
 | Live stylesheet and diagnostics | Valid reload, rejection with retained styles, and file diagnostics | Six APIs in the [dashboard contract](../tests/verify_dashboard.py). Native [file watcher tests](../crates/termite/tests/authoring.rs) |
 | Authoring and integration helpers | Per-language view construction with matching frames | Six APIs in [authoring replay](../tests/fixtures/authoring.ndjson) and [public helper guide](transport-protocol.md#compose-a-view) |
 | Feature and API coverage | Expected action, state and frame comparisons across independently built consumers | Six APIs in the [source-archive verifier](../tests/verify-consumers.sh). Full case-level release validation remains open in the [catalog evidence](../openspec/changes/specify-upstream-feature-parity/catalog-evidence.md) |
-| Compatibility and installed artifacts | Original ABI 1.0 clients rebuilt against the candidate's ABI 1.71 library, unsupported status, isolated installs, and 63 named capability flags | Five legacy foreign APIs in [foundation compatibility](../tests/verify_foundation.py). Six current APIs in [installed verification](../tests/verify-consumers.sh). [Installed capability catalog](../tests/verify_capabilities.py) |
+| Compatibility and installed artifacts | Original ABI 1.0 clients rebuilt against the candidate's ABI 1.71 library, unsupported status, isolated installs, and 63 named capability flags | Five legacy foreign APIs in [foundation compatibility](../tests/verify_foundation.py). Six current APIs in [installed verification](../tests/verify-consumers.sh). [Installed capability catalog](../tests/verify_capabilities.py) · [Original-library probe](../openspec/changes/specify-upstream-feature-parity/release-audit.md#loading-the-original-library) |
 | Upstream integrations and assets | Language bindings for composition and actions, native drawing, diagnostics, and original examples | See the [integration profiles and evidence](#upstream-integration-profiles) |
 
 The workspace manifests, lockfile, and 11 locked Cargo graphs passed the

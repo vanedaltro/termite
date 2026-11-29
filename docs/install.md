@@ -139,3 +139,16 @@ The headless counters emit styled frames and action outcomes. Use the
 full comparison and live terminal checks. The
 [dashboard protocol](dashboard-protocol.md) shows how to submit a view
 through the installed bindings.
+
+## ABI compatibility
+
+The candidate shared library can run clients built from the original
+ABI 1.0 headers and bindings. For current applications, use the
+library and bindings from the same source archive.
+
+In a local check with the original ABI 1.0 library, current C and C++
+counters could use the original counter API. Current Python also
+ran that counter and reported zero document capabilities. It
+rejected dashboard requests and transport options before calling
+the newer symbols. Current Go and Lua need those symbols when
+linking. [Compatibility evidence](../openspec/changes/specify-upstream-feature-parity/release-audit.md#loading-the-original-library)
