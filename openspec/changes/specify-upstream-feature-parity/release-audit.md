@@ -443,6 +443,16 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `04f5f0c`, the installed suite matched 5,281 replies across 124
+fixtures in all six APIs. Fixed and inline PTYs verified that real
+outside motion and release clear hover and that a later unmatched
+release inside cannot activate the prior button. A native routing
+test verified that a captured scrollbar follows the outside drag
+and releases capture on mouse-up. The all-feature check, local
+Chromium and optional terminal profiles, 11 Ratatui-free dependency
+graphs, and five rebuilt ABI 1.0 clients passed.
+[PTY verifier](../../../tests/verify_transport.py) · [Native routing test](../../../crates/termite/src/routing.rs)
+
 At `7cc86a7`, the installed suite ran with Python 3.9.24 on
 macOS 26.7 arm64. All six APIs matched 5,281 replies across 124
 fixtures, including the installed capability check and five rebuilt
