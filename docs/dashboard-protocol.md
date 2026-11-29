@@ -829,6 +829,13 @@ Structural nodes include `header`, `footer`, `separator`,
 `welcome` with `title` and `subtitle`. `set_title` changes the title
 shown in headers. Footers display the current winning keyboard bindings.
 
+ABI 1.63 advertises `TERMITE_CAP_FOOTER_ACTIONS`. A primary-button press
+on a visible footer hint returns the binding's `action` as the routed
+input outcome. The current focus stays in place, including when the
+chosen binding is scoped to that component. Hint separators and clipped
+glyphs have no action. Applications can use `text_at` to inspect the
+action target on a visible hint.
+
 ABI 1.19 advertises `TERMITE_CAP_SESSION_SUBTITLE`. Send `set_subtitle`
 with a `subtitle` string to update it and `subtitle` to read it back.
 The subtitle is shared by session headers across screens. Headers display

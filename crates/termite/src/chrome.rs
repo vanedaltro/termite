@@ -1,6 +1,13 @@
 //! Structural widgets shared by application shells.
 
-use crate::{KeyBinding, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle};
+use crate::{
+    ActionId, KeyBinding, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle, TextTarget,
+};
+
+pub(crate) struct KeyHint {
+    text: String,
+    action: ActionId,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Chrome {
@@ -29,7 +36,7 @@ impl Chrome {
         width: u16,
         title: &str,
         subtitle: &str,
-        hints: &[String],
+        hints: &[KeyHint],
     ) -> RichText {
         let bold = TextStyle {
             bold: Some(true),
@@ -46,9 +53,21 @@ impl Chrome {
                 }
                 spans
             }
-            Self::Footer => vec![TextSpan::plain(hints.join("  "))],
+            Self::Footer => {
+                let mut spans = Vec::new();
+                for hint in hints {
+                    if !spans.is_empty() {
+                        spans.push(TextSpan::plain("  "));
+                    }
+                    spans.push(
+                        TextSpan::plain(&hint.text).targeted(TextTarget::Action(hint.action)),
+                    );
+                }
+                spans
+            }
             Self::KeyPanel { .. } | Self::HelpPanel { .. } => {
-                vec![TextSpan::plain(hints.join("\n"))]
+                let lines: Vec<_> = hints.iter().map(|hint| hint.text.as_str()).collect();
+                vec![TextSpan::plain(lines.join("\n"))]
             }
             Self::Separator => vec![TextSpan::plain("─".repeat(usize::from(width)))],
             Self::Placeholder(text) => vec![TextSpan::plain(text).styled(TextStyle {
@@ -71,7 +90,7 @@ impl Chrome {
     }
 }
 
-pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<String> {
+pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<KeyHint> {
     let mut output = Vec::new();
     for binding in bindings.iter().filter(|binding| !binding.label.is_empty()) {
         let modifiers = binding.shortcut.modifiers;
@@ -95,7 +114,10 @@ pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<String> {
             other => format!("{other:?}"),
         };
         chord.push_str(&key);
-        output.push(format!("{chord} {}", binding.label));
+        output.push(KeyHint {
+            text: format!("{chord} {}", binding.label),
+            action: binding.action,
+        });
     }
     output
 }

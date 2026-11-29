@@ -364,7 +364,13 @@ impl Session {
         } else {
             let scrollbar = self.routing.capture_owner().is_none()
                 && self.route_scroll_pointer(target, &input)?;
+            let footer_action = if scrollbar {
+                None
+            } else {
+                self.footer_action(target, &input)?
+            };
             let handled = scrollbar
+                || footer_action.is_some()
                 || match target {
                     Some(key) => {
                         self.route_widget(key, &input)?
@@ -375,7 +381,10 @@ impl Session {
                     None => false,
                 };
             match input {
-                InteractionInput::Pointer { .. } => target.map_or(Event::Updated, Event::Targeted),
+                InteractionInput::Pointer { .. } => footer_action.map_or_else(
+                    || target.map_or(Event::Updated, Event::Targeted),
+                    Event::Action,
+                ),
                 InteractionInput::TerminalFocus { focused: false } => {
                     self.reset_pointer();
                     Event::Updated
@@ -407,6 +416,34 @@ impl Session {
             },
             boundaries,
         )))
+    }
+
+    fn footer_action(
+        &mut self,
+        target: Option<Key>,
+        input: &InteractionInput,
+    ) -> Result<Option<crate::ActionId>, Error> {
+        let InteractionInput::Pointer {
+            column,
+            row,
+            pointer: PointerKind::Down(crate::PointerButton::Left),
+            ..
+        } = input
+        else {
+            return Ok(None);
+        };
+        let Some(key) = target else {
+            return Ok(None);
+        };
+        if self.routing.capture_owner().is_some()
+            || self.component(key).map(|node| node.kind) != Some(crate::ComponentKind::Footer)
+        {
+            return Ok(None);
+        }
+        Ok(match self.refresh_frame()?.text_target(*column, *row) {
+            Some((owner, crate::TextTarget::Action(action))) if owner == key => Some(*action),
+            _ => None,
+        })
     }
 
     fn target_for(&mut self, input: &InteractionInput) -> Result<Option<Key>, Error> {

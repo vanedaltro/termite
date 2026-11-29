@@ -1,3 +1,19 @@
+## MODIFIED Requirements
+
+### Requirement: Labels and structural widgets
+Termite SHALL provide labels, static content, clickable links, placeholders, headers, footers, separators, numeric display and a welcome view. Headers and footers SHALL expose relevant application title and binding information.
+
+#### Scenario: Labels and structural widgets conformance
+- GIVEN an application changes title and active key scope while a placeholder remains
+- WHEN the next frame is drawn
+- THEN the header and footer update and the placeholder does not create a false action
+
+#### Scenario: Footer hints dispatch their current binding
+- GIVEN the active focus selects a binding shown in a footer hint
+- WHEN the user presses the primary pointer button on a visible glyph in the hint
+- THEN the routed outcome is the current binding's action and focus stays on its current component
+- AND separators, clipped glyphs, and a footer behind a modal cannot dispatch an action
+
 ## ADDED Requirements
 
 ### Requirement: Tab strip presentation and keyed navigation

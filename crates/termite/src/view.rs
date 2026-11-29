@@ -525,7 +525,9 @@ impl Node {
                 let row = u16::try_from(i32::from(row) - geometry.bounds.y).ok()?;
                 choice.pointer_shape(row)
             }
-            Kind::RichText(_) | Kind::Widget(Widget::Markdown(_)) => {
+            Kind::RichText(_)
+            | Kind::Widget(Widget::Markdown(_))
+            | Kind::Chrome(Chrome::Footer) => {
                 let (column, row) = cell?;
                 frame
                     .text_target(column, row)

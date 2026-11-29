@@ -1009,7 +1009,7 @@ impl Frame {
 pub(crate) struct Details<'a> {
     pub title: &'a str,
     pub subtitle: &'a str,
-    pub hints: &'a [String],
+    pub hints: &'a [crate::chrome::KeyHint],
     pub contextual_help: Option<&'a str>,
     pub selectors: SelectorContext<'a>,
     pub hover_cell: Option<(u16, u16)>,
