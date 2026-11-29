@@ -268,6 +268,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-variables")
     verify_replay(stage, sys.argv[2], "theme-palettes")
     verify_replay(stage, sys.argv[2], "theme-derivatives")
+    verify_replay(stage, sys.argv[2], "theme-paint-tokens")
     verify_replay(stage, sys.argv[2], "stylesheet-colors")
     verify_replay(stage, sys.argv[2], "stylesheet-alpha")
     verify_replay(stage, sys.argv[2], "stylesheet-surfaces")

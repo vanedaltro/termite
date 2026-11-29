@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::{Color, Error, Session, Style};
+use crate::{Color, Error, Session, Style, stylesheet::PaintColor};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
@@ -196,6 +196,120 @@ pub(crate) fn derive_tokens(
             }
         }
     }
+    if appearance.is_some() {
+        derive_widget_colors(tokens);
+    }
+}
+
+fn derive_widget_colors(tokens: &mut BTreeMap<String, Color>) {
+    for (name, source) in [
+        ("block-cursor-background", "primary"),
+        ("block-cursor-blurred-foreground", "foreground"),
+        ("border", "primary"),
+        ("scrollbar-active", "primary"),
+        ("scrollbar-background", "background-darken-1"),
+        ("scrollbar-corner-color", "scrollbar-background"),
+        ("scrollbar-background-hover", "scrollbar-background"),
+        ("scrollbar-background-active", "scrollbar-background"),
+        ("link-background-hover", "primary"),
+        ("footer-foreground", "foreground"),
+        ("footer-background", "panel"),
+        ("footer-key-foreground", "accent"),
+        ("footer-description-foreground", "foreground"),
+        ("input-cursor-background", "foreground"),
+        ("input-cursor-foreground", "background"),
+        ("input-selection-foreground", "foreground"),
+        ("markdown-h1-color", "primary"),
+        ("markdown-h2-color", "primary"),
+        ("markdown-h3-color", "primary"),
+        ("markdown-h4-color", "foreground"),
+        ("markdown-h5-color", "foreground"),
+        ("button-foreground", "foreground"),
+    ] {
+        if let Some(&color) = tokens.get(source) {
+            tokens.entry(name.to_owned()).or_insert(color);
+        }
+    }
+    if let Some(&surface) = tokens.get("surface") {
+        for (name, delta) in [("border-blurred", -2.5), ("surface-active", 6.0)] {
+            tokens
+                .entry(name.to_owned())
+                .or_insert_with(|| change_lightness(surface, delta));
+        }
+    }
+    if let (Some(&background), Some(&primary)) =
+        (tokens.get("background-darken-1"), tokens.get("primary"))
+    {
+        for (name, amount) in [("scrollbar", 0.4), ("scrollbar-hover", 0.5)] {
+            tokens
+                .entry(name.to_owned())
+                .or_insert_with(|| blend(background, primary, amount));
+        }
+    }
+}
+
+pub(crate) fn derive_paint_tokens(
+    tokens: &BTreeMap<String, Color>,
+) -> BTreeMap<&'static str, PaintColor> {
+    let mut paints = BTreeMap::new();
+    let foreground = tokens.get("foreground").copied();
+    let terminal_foreground = matches!(foreground, Some(Color::Default | Color::Indexed(_)));
+    for (name, opacity) in [("text", 222), ("text-muted", 153), ("text-disabled", 97)] {
+        let paint = if terminal_foreground {
+            Color::Default.into()
+        } else {
+            PaintColor::automatic(foreground.unwrap_or(Color::White), opacity)
+        };
+        paints.insert(name, paint);
+    }
+
+    for (name, source, opacity) in [
+        ("foreground-muted", "foreground", 153),
+        ("foreground-disabled", "foreground", 97),
+        ("block-cursor-blurred-background", "primary", 77),
+        ("block-hover-background", "boost", 26),
+        ("input-selection-background", "primary-lighten-1", 102),
+        ("screen-selection-background", "primary", 128),
+    ] {
+        if let Some(&color) = tokens.get(source) {
+            paints.insert(name, PaintColor::from(color).with_opacity(opacity));
+        }
+    }
+
+    for (name, source) in [
+        ("block-cursor-foreground", "text"),
+        ("link-color", "text"),
+        ("link-color-hover", "text"),
+        ("button-color-foreground", "text"),
+        ("markdown-h6-color", "foreground-muted"),
+    ] {
+        if let Some(paint) = tokens
+            .get(source)
+            .copied()
+            .map(PaintColor::from)
+            .or_else(|| paints.get(source).copied())
+        {
+            paints.insert(name, paint);
+        }
+    }
+    for name in [
+        "link-background",
+        "footer-key-background",
+        "footer-description-background",
+        "footer-item-background",
+        "markdown-h1-background",
+        "markdown-h2-background",
+        "markdown-h3-background",
+        "markdown-h4-background",
+        "markdown-h5-background",
+        "markdown-h6-background",
+        "ansi-background",
+        "ansi-foreground",
+        "screen-selection-foreground",
+    ] {
+        paints.insert(name, PaintColor::from(Color::Default).with_opacity(0));
+    }
+    paints
 }
 
 fn blend(from: Color, to: Color, amount: f64) -> Color {

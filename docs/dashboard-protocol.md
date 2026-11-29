@@ -201,6 +201,20 @@ token changes. Explicit derivative tokens take precedence over generated
 values. Indexed and terminal default shades keep their terminal colors.
 `theme_state` includes these values before color-depth quantization.
 
+Named palettes also provide widget color roles such as `border`,
+`scrollbar-active`, `footer-foreground`, and `markdown-h1-color`.
+The `text`, `text-muted`, and `text-disabled` tokens select a
+contrasting foreground against the painted background and apply the
+role's opacity. `foreground-muted` and `foreground-disabled` use the
+palette foreground with reduced opacity. Generated selection fills,
+blurred cursors, link colors, and transparent background roles use the
+same resolver. A percentage following a role multiplies its opacity.
+Palette or session color tokens with the same names take precedence.
+
+The `theme_state.tokens` color map contains the opaque values and
+override inputs. Registering that palette regenerates its automatic
+and translucent roles.
+
 `theme_state` returns colors before terminal quantization. To register a saved state with a non-null appearance, pass its `appearance`, `styles`, and `tokens` to `register_theme` under a name. The saved token map includes any session overrides. Rust exposes the same operations through `Session` and uses `ThemePalette` for custom definitions.
 
 Stylesheet colors accept CSS names, RGB and RGBA hex, `rgb()`, `rgba()`, `hsl()`, `hsla()`, and `transparent`. A trailing percentage multiplies the color's opacity. Named ANSI colors such as `ansi_bright_blue` and `indexed(0)` through `indexed(255)` retain their index when opaque. `default` and `ansi_default` use the terminal default.

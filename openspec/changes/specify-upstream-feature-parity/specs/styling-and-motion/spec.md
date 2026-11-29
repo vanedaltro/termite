@@ -48,6 +48,14 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - AND an explicit derivative in the palette or session takes precedence over the generated value
 - AND indexed and terminal default shades retain their terminal color before export and quantization
 
+#### Scenario: Semantic paint roles use the current background
+- GIVEN a named palette exposes automatic, attenuated, and translucent paint roles
+- WHEN widgets reference those roles over contrasting or layered backgrounds
+- THEN automatic foreground roles choose contrast before applying opacity
+- AND a declaration percentage multiplies the role opacity
+- AND explicit overrides and terminal defaults take precedence where specified
+- AND the installed clients report the resulting cells and preserve their text targets
+
 #### Scenario: Palette registration and serialization
 - GIVEN a caller registers a named palette with widget styles, an appearance and semantic colors
 - WHEN the caller selects the palette and reads the current theme state

@@ -58,6 +58,7 @@ pub(crate) struct Styles {
     pub(crate) tokens: BTreeMap<String, Color>,
     pub(crate) palette_tokens: BTreeMap<String, Color>,
     resolved_tokens: BTreeMap<String, Color>,
+    resolved_paint_tokens: BTreeMap<&'static str, PaintColor>,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) depth: ColorDepth,
     uses_layout_styles: bool,
@@ -436,6 +437,14 @@ impl From<Color> for PaintColor {
 }
 
 impl PaintColor {
+    pub(crate) fn automatic(color: Color, opacity: u8) -> Self {
+        Self {
+            color,
+            opacity,
+            automatic: true,
+        }
+    }
+
     pub(crate) fn with_opacity(mut self, opacity: u8) -> Self {
         self.opacity = ((u16::from(self.opacity) * u16::from(opacity) + 127) / 255) as u8;
         self
@@ -2006,8 +2015,12 @@ impl Styles {
         }
     }
 
-    fn token(&self, name: &str) -> Option<Color> {
-        self.resolved_tokens.get(name).copied()
+    fn token(&self, name: &str) -> Option<PaintColor> {
+        self.resolved_tokens
+            .get(name)
+            .copied()
+            .map(PaintColor::from)
+            .or_else(|| self.resolved_paint_tokens.get(name).copied())
     }
 
     pub(crate) fn refresh_tokens(&mut self) {
@@ -2018,6 +2031,11 @@ impl Styles {
                 .map(|(name, &color)| (name.clone(), color)),
         );
         crate::theme::derive_tokens(&mut self.resolved_tokens, self.appearance);
+        self.resolved_paint_tokens = if self.appearance.is_some() {
+            crate::theme::derive_paint_tokens(&self.resolved_tokens)
+        } else {
+            BTreeMap::new()
+        };
     }
 
     pub(crate) fn effective_tokens(&self) -> BTreeMap<String, Color> {
@@ -2027,16 +2045,11 @@ impl Styles {
     fn color(&self, value: &Value, default: PaintColor) -> PaintColor {
         match value {
             Value::Color(color) => *color,
-            Value::Token(token, opacity) => PaintColor {
-                color: self.token(token).unwrap_or(default.color),
-                opacity: *opacity,
-                automatic: false,
-            },
-            Value::AutoColor(opacity) => PaintColor {
-                automatic: true,
-                opacity: *opacity,
-                ..default
-            },
+            Value::Token(token, opacity) => self
+                .token(token)
+                .unwrap_or_else(|| PaintColor::from(default.color))
+                .with_opacity(*opacity),
+            Value::AutoColor(opacity) => PaintColor::automatic(default.color, *opacity),
             _ => default,
         }
     }
