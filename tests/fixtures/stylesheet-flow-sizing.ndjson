@@ -44,3 +44,31 @@
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":104}}
 {"request":{"op":"inject_interaction","input":{"kind":"pointer","column":8,"row":6,"pointer":"move"}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":102}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":31,"rows":31}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":31,"rows":31}}}
+{"request":{"op":"stylesheet","css":".part { width: 50%; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"row","id":"rounding","key":110,"children":[{"kind":"label","id":"a","key":111,"classes":["part"],"text":"A"},{"kind":"label","id":"b","key":112,"classes":["part"],"text":"B"}]}},"expect":{}}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,15,31]},{"key":112,"bounds":[15,0,16,31]}]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"A"],[15,0,"B"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":15,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":112}}
+{"request":{"op":"stylesheet","css":".part { width: 50%; margin: 0 1; }"},"expect":null}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[1,0,14,31]},{"key":112,"bounds":[16,0,15,31]}]}}
+{"request":{"op":"stylesheet","css":"#rounding { overflow-x: auto; scrollbar-visibility: hidden; } .part { width: 75%; }"},"expect":null}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,23,31]},{"key":112,"bounds":[23,0,23,31]}]}}
+{"request":{"op":"scroll_state","key":110},"expect":{"max_x":15}}
+{"request":{"op":"stylesheet","css":".part { height: 50%; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","id":"rounding","key":110,"children":[{"kind":"label","id":"a","key":111,"classes":["part"],"text":"A"},{"kind":"label","id":"b","key":112,"classes":["part"],"text":"B"}]}},"expect":{}}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,31,15]},{"key":112,"bounds":[0,15,31,16]}]}}
+{"request":{"op":"stylesheet","css":".part { height: 1fr; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","id":"rounding","key":110,"children":[{"kind":"label","id":"a","key":111,"classes":["part"],"text":"A"},{"kind":"label","id":"b","key":112,"classes":["part"],"text":"B"},{"kind":"label","id":"c","key":113,"classes":["part"],"text":"C"}]}},"expect":{}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":31,"rows":17}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":31,"rows":17}}}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,31,5]},{"key":112,"bounds":[0,5,31,6]},{"key":113,"bounds":[0,11,31,6]}]}}
+{"request":{"op":"stylesheet","css":"#a { width: 25%; } #b { width: 1fr; } #c { width: 2fr; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"row","id":"rounding","key":110,"children":[{"kind":"label","id":"a","key":111,"classes":["part"],"text":"A"},{"kind":"label","id":"b","key":112,"classes":["part"],"text":"B"},{"kind":"label","id":"c","key":113,"classes":["part"],"text":"C"}]}},"expect":{}}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,7,17]},{"key":112,"bounds":[7,0,8,17]},{"key":113,"bounds":[15,0,16,17]}]}}
+{"request":{"op":"stylesheet","css":"#a { width: 25%; } #b { width: 1fr; max-width: 5; } #c { width: 2fr; }"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":28,"rows":17}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":28,"rows":17}}}
+{"request":{"op":"inspect","selector":".part"},"expect":{"geometry":[{"key":111,"bounds":[0,0,7,17]},{"key":112,"bounds":[7,0,5,17]},{"key":113,"bounds":[12,0,16,17]}]}}

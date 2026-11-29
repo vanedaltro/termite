@@ -2176,21 +2176,19 @@ impl<'view> Painter<'_, 'view> {
             };
             let length = match main.fraction(flex_default) {
                 Some(weight) if !main_natural || fill_main => {
-                    let min = if main_natural && weight > 0.0 {
-                        main.constrain(measure())
-                    } else {
-                        main.min
-                    };
+                    let (mut min, max) = main.flow_limits();
+                    if main_natural && weight > 0.0 {
+                        min = min.max(f64::from(measure()));
+                    }
                     FlowLength::Flexible {
                         weight,
                         min,
-                        max: main.max,
+                        max,
                         extra: main.fraction_insets,
                     }
                 }
-                Some(weight) if weight > 0.0 => FlowLength::Fixed(main.constrain(measure())),
-                Some(_) => FlowLength::Fixed(main.constrain(main.fraction_insets)),
-                None => FlowLength::Fixed(main.resolve(None, measure)),
+                Some(0.0) => FlowLength::Fixed(main.flow_fixed(|| main.fraction_insets)),
+                _ => FlowLength::Fixed(main.flow_fixed(measure)),
             };
             lengths.push(length);
             items.push((child, available, margin, gap, height, known_width));

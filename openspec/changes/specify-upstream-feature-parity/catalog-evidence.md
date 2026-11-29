@@ -613,6 +613,11 @@ spare fractional cells to the first eligible children. Textual places
 using accumulated boundaries. Its matching and differing outcomes form
 the regression cases for the [cumulative rounding design](design.md#proposed-cumulative-rounding-for-stylesheet-flow).
 
+The cumulative-edge implementation matches the table's pinned results in
+the linked Rust replay. It also checks the shared boundary's painted cell
+and pointer target, the 15-cell overflow extent, and keyed viewport resize.
+[Flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L47)
+
 ### Pseudo-class reconciliation
 
 Termite accepts 17 of the 19 names in the pinned Textual selector

@@ -1047,27 +1047,45 @@ impl AxisAlignment {
 enum BoxLength {
     Default,
     Auto,
-    Cells(u16),
+    Cells(BoxCells),
     Fraction(f64),
+}
+
+#[derive(Clone, Copy)]
+struct BoxCells {
+    rounded: u16,
+    exact: f64,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct BoxAxis {
     length: BoxLength,
-    pub(crate) min: u16,
-    pub(crate) max: u16,
+    min: BoxCells,
+    max: BoxCells,
     pub(crate) fraction_insets: u16,
 }
 
 impl BoxAxis {
     pub(crate) fn constrain(self, size: u16) -> u16 {
-        size.max(self.min).min(self.max)
+        size.max(self.min.rounded).min(self.max.rounded)
+    }
+
+    pub(crate) fn flow_limits(self) -> (f64, f64) {
+        (self.min.exact, self.max.exact)
+    }
+
+    pub(crate) fn flow_fixed(self, intrinsic: impl FnOnce() -> u16) -> f64 {
+        let size = match self.length {
+            BoxLength::Cells(cells) => cells.exact,
+            _ => f64::from(intrinsic()),
+        };
+        size.max(self.min.exact).min(self.max.exact)
     }
 
     /// Measure an automatic track before a fractional allocation is known.
     pub(crate) fn measure_track(self, intrinsic: impl FnOnce() -> u16) -> u16 {
         self.constrain(match self.length {
-            BoxLength::Cells(size) => size,
+            BoxLength::Cells(size) => size.rounded,
             _ => intrinsic(),
         })
     }
@@ -1076,7 +1094,7 @@ impl BoxAxis {
         self.constrain(match self.length {
             BoxLength::Default => default.unwrap_or_else(intrinsic),
             BoxLength::Auto => intrinsic(),
-            BoxLength::Cells(size) => size,
+            BoxLength::Cells(size) => size.rounded,
             BoxLength::Fraction(weight) => {
                 let basis = default.unwrap_or_else(intrinsic);
                 ((weight * f64::from(basis)).round_ties_even() as u16)
@@ -1505,15 +1523,25 @@ impl Styles {
             let insets = crate::decoration::extent(insets);
             let resolve = |length: OffsetAmount| {
                 let cells = length.cells(axis, parent, viewport) as u16;
-                if content_box {
-                    cells.saturating_add(insets)
+                let limit = f64::from(u16::MAX);
+                let exact = length.scaled(axis, parent, viewport).clamp(0.0, limit);
+                let exact_insets = f64::from(insets);
+                let (rounded, exact) = if content_box {
+                    (
+                        cells.saturating_add(insets),
+                        (exact + exact_insets).min(limit),
+                    )
                 } else {
-                    cells.max(insets)
-                }
+                    (cells.max(insets), exact.max(exact_insets))
+                };
+                BoxCells { rounded, exact }
             };
-            let limit = |property: Property, fallback| match values[property as usize] {
+            let limit = |property: Property, fallback: u16| match values[property as usize] {
                 Some((_, Value::Offset(length))) => resolve(*length),
-                _ => fallback,
+                _ => BoxCells {
+                    rounded: fallback,
+                    exact: f64::from(fallback),
+                },
             };
             BoxAxis {
                 length: match values[property as usize] {

@@ -164,33 +164,31 @@ fn measure_grid_spans(
 
 #[derive(Clone, Copy)]
 pub(crate) enum FlowLength {
-    Fixed(u16),
+    Fixed(f64),
     Flexible {
         weight: f64,
-        min: u16,
-        max: u16,
+        min: f64,
+        max: f64,
         extra: u16,
     },
 }
 
+impl FlowLength {
+    fn at(self, unit: f64) -> f64 {
+        match self {
+            Self::Fixed(cells) => cells,
+            Self::Flexible {
+                weight,
+                min,
+                max,
+                extra,
+            } => (weight * unit + f64::from(extra)).max(min).min(max),
+        }
+    }
+}
+
 pub(crate) fn resolve_flow_lengths(lengths: &[FlowLength], available: u16) -> Vec<u16> {
-    // Compare totals before rounding so fractional remainders can follow authored order.
-    let total_at = |unit: f64| {
-        lengths
-            .iter()
-            .map(|length| match *length {
-                FlowLength::Fixed(cells) => f64::from(cells),
-                FlowLength::Flexible {
-                    weight,
-                    min,
-                    max,
-                    extra,
-                } => (weight * unit + f64::from(extra))
-                    .max(f64::from(min))
-                    .min(f64::from(max)),
-            })
-            .sum::<f64>()
-    };
+    let total_at = |unit: f64| lengths.iter().map(|length| length.at(unit)).sum::<f64>();
     let goal = f64::from(available);
     let unit = if total_at(0.0) >= goal {
         0.0
@@ -212,39 +210,18 @@ pub(crate) fn resolve_flow_lengths(lengths: &[FlowLength], available: u16) -> Ve
         }
         high
     };
-    let mut spare = usize::from(available);
-    let mut rounded: Vec<_> = lengths
+    let mut offset = 0.0;
+    let mut start = 0.0;
+    lengths
         .iter()
         .map(|length| {
-            let result = match *length {
-                FlowLength::Fixed(cells) => (cells, false),
-                FlowLength::Flexible {
-                    weight,
-                    min,
-                    max,
-                    extra,
-                } => {
-                    let exact = (weight * unit + f64::from(extra))
-                        .max(f64::from(min))
-                        .min(f64::from(max));
-                    let cells = (exact + 1e-7).floor() as u16;
-                    (cells, exact > f64::from(cells) + 1e-7)
-                }
-            };
-            spare = spare.saturating_sub(usize::from(result.0));
-            result
+            offset += length.at(unit);
+            let end = (offset + 1e-7).floor();
+            let cells = (end - start) as u16;
+            start = end;
+            cells
         })
-        .collect();
-    for (cells, fractional) in &mut rounded {
-        if spare == 0 {
-            break;
-        }
-        if *fractional {
-            *cells += 1;
-            spare -= 1;
-        }
-    }
-    rounded.into_iter().map(|(cells, _)| cells).collect()
+        .collect()
 }
 
 impl Tracks {

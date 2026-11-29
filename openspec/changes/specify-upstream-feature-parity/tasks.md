@@ -74,7 +74,8 @@
   - [x] Measure structural text and update intrinsic layout when the title, shortcuts, or contextual help change. [Shared structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson)
   - [x] Verify nested parent and viewport units, min/max dimensions and resized hit targets. [Relative sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L33)
   - [x] Compare fixed caps, deliberate overflow, equal fractions, mixed sizing and margins on both stylesheet flow axes. [Rounding cases](catalog-evidence.md#stylesheet-flow-rounding-cases)
-  - [ ] Review the [cumulative cell-edge design](design.md#proposed-cumulative-rounding-for-stylesheet-flow) and implement and verify it across all six installed APIs.
+  - [x] Implement the approved [cumulative cell-edge design](design.md#proposed-cumulative-rounding-for-stylesheet-flow) and verify geometry, overflow and pointer hits in Rust. [Flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L47)
+  - [ ] Verify cumulative cell edges across all six installed APIs.
   - [x] Measure fractional and automatic extrema on both axes with fixed and flexible children. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
   - [ ] Review the [fractional bounds design](design.md#proposed-fractional-size-bounds), then verify shared units, explicit overflow, zero caps and hit geometry across all six APIs.
   - [x] Measure multi-track children with fixed contributions, gutters, automatic tracks and intrinsic fractional sizing. [Shared span-sizing replay](../../../tests/fixtures/grid-span-sizing.ndjson)

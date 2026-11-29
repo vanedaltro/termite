@@ -66,6 +66,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | Capability discovery | [Named document features](#proposed-named-document-features) | Agree on a discovery path for features beyond the legacy mask and how older libraries report its availability. |
 
 The proposed delivery order starts with layout and text geometry.
+The maintainer approved the layout and placement group for implementation.
 Overlay placement supports floating Select, rendered tab geometry
 supports the editor, and the shared raster supports chart markers.
 Independent work can proceed within the scope of each reviewed design.
