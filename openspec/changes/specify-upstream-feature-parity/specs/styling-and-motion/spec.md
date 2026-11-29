@@ -135,6 +135,12 @@ Termite SHALL support built-in light and dark themes, custom palettes and semant
 - THEN both blink speeds SHALL retain their phase across the updates
 - AND reduced-motion mode SHALL display both glyphs steadily
 
+#### Scenario: Clip SVG glyph ink to its allocated cells
+- GIVEN a static export contains an italic glyph or a wide grapheme beside blank cells
+- WHEN the snapshot renders to SVG
+- THEN each glyph SHALL paint only inside its allocated cells
+- AND a wide grapheme SHALL remain one text element spanning its complete allocation
+
 #### Scenario: Inline overrides follow grapheme boundaries
 - GIVEN a rich-text or markup run overrides an inherited attribute and a grapheme crosses a span boundary
 - WHEN the app wraps, clips or scrolls the run

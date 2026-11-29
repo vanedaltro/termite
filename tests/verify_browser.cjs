@@ -6,6 +6,49 @@ const {once} = require("node:events");
 const {createInterface} = require("node:readline");
 const path = require("node:path");
 
+function replayReplies(replay, requests) {
+    const result = spawnSync(replay, [], {
+        input: requests.map((step) => JSON.stringify(step)).join("\n") + "\n",
+        encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim().split("\n").map(JSON.parse);
+}
+
+async function verifySvgClipping(page, replay) {
+    const style = {bold: true};
+    const attributes = {italic: true};
+    const replies = replayReplies(replay, [
+        {op: "submit", root: {kind: "rich_text", key: 1, spans: [
+            {text: " "}, {text: "f", style, attributes},
+            {text: " "}, {text: "界", style, attributes},
+        ]}},
+        {op: "snapshot_svg"},
+    ]);
+    const ink = await page.evaluate(async (svg) => {
+        const image = new Image();
+        image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = 48;
+        canvas.height = 16;
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+        const {data} = context.getImageData(0, 0, canvas.width, canvas.height);
+        const cells = Array(6).fill(false);
+        for (let offset = 0; offset < data.length; offset += 4) {
+            if (data[offset] || data[offset + 1] || data[offset + 2]) {
+                const column = (offset / 4) % canvas.width;
+                cells[Math.floor(column / 8)] = true;
+            }
+        }
+        return cells;
+    }, replies.at(-1).svg);
+    const [before, narrow, between, wideLeft, wideRight, after] = ink;
+    assert.deepEqual([before, narrow, between, after], [false, true, false, false]);
+    assert.ok(wideLeft || wideRight, "the exported wide glyph has visible ink");
+}
+
 function headlessFrame(replay) {
     const scene = {key: 1, kind: "column", children: [
         {key: 2, kind: "header", id: "heading", options: {expand_on_click: true}},
@@ -44,12 +87,7 @@ function headlessFrame(replay) {
         requests.push({op: "inject_interaction", input}, {op: "poll_interaction", timeout_ms: 0});
     }
     requests.push({op: "snapshot_attributed"});
-    const result = spawnSync(replay, [], {
-        input: requests.map((step) => JSON.stringify(step)).join("\n") + "\n",
-        encoding: "utf8",
-    });
-    assert.equal(result.status, 0, result.stderr);
-    const outputs = result.stdout.trim().split("\n").map(JSON.parse);
+    const outputs = replayReplies(replay, requests);
     assert.ok(outputs.some((reply) => reply && reply.outcome && reply.outcome.action === 42));
     assert.ok(outputs.some((reply) => reply?.target === 5 && reply.outcome?.action === 43));
     const snapshot = outputs.at(-1);
@@ -125,6 +163,7 @@ async function verify() {
         const args = process.argv[4] === "--chromium-single-process" ? ["--single-process"] : [];
         browser = await chromium.launch({args});
         const page = await browser.newPage({viewport: {width: 640, height: 256}, reducedMotion: "no-preference"});
+        await verifySvgClipping(page, path.resolve(process.argv[3]));
         await page.addInitScript(() => {
             window.termiteFrames = [];
             document.addEventListener("termite:frame", (event) => {
@@ -261,7 +300,7 @@ async function verify() {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
-        console.log("Chromium input, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
+        console.log("Chromium SVG glyph clipping, input, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
     } finally {
         if (browser) await browser.close();
         output.close();

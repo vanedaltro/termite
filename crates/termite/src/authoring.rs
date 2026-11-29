@@ -232,7 +232,8 @@ impl Frame {
                     } else {
                         ""
                     };
-                    write!(svg, "<text x=\"{x}\" y=\"{}\" fill=\"{fill}\" font-family=\"monospace\" font-size=\"14\" font-weight=\"{weight}\"{italic} textLength=\"{width}\" lengthAdjust=\"spacingAndGlyphs\">", y + 13).expect("String write");
+                    write!(svg, "<clipPath id=\"termite-cell-{column}-{row}-{width}\"><rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{CELL_HEIGHT}\"/></clipPath>").expect("String write");
+                    write!(svg, "<text clip-path=\"url(#termite-cell-{column}-{row}-{width})\" x=\"{x}\" y=\"{}\" fill=\"{fill}\" font-family=\"monospace\" font-size=\"14\" font-weight=\"{weight}\"{italic} textLength=\"{width}\" lengthAdjust=\"spacingAndGlyphs\">", y + 13).expect("String write");
                     escape_xml(&mut svg, &cell.symbol);
                     svg.push_str("</text>");
                 }

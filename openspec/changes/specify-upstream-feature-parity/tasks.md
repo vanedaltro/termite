@@ -93,6 +93,7 @@
   - [x] Verify title and subtitle inline flag overrides, wide continuation cells and styled clipping in all six installed consumers. [Attributed captions](../../../tests/fixtures/border-captions.ndjson#L37)
   - [x] Verify terminal output and documented fallbacks for double underline, conceal, blink, overline, and underline color. Verify Chromium conceal and reduced-motion behavior locally. [Terminal harness](../../../tests/verify_transport.py) · [Chromium harness](../../../tests/verify_browser.cjs)
   - [x] Verify both browser blink rates reach their visible and invisible phases during consecutive editor repaints. [Chromium harness](../../../tests/verify_browser.cjs)
+  - [x] Rasterize an SVG snapshot and verify italic and wide glyph ink stays within its allocated cells. [Chromium harness](../../../tests/verify_browser.cjs)
   - [ ] Verify attributed Chromium rendering on the hosted profile.
   - [x] Compare mounted inline label markup in Textual Button, Label, Static, OptionList, Tree and Tab against the corresponding Termite scene fields. [Widget label probe](catalog-evidence.md#widget-label-markup)
   - [x] Compare mounted Select preview, option, and empty prompt attributes and SelectionList first-line attributes across selection changes. [Choice label probe](catalog-evidence.md#widget-label-markup)

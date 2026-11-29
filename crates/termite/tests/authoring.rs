@@ -69,6 +69,11 @@ fn svg_escapes_text_and_represents_wide_cells_without_their_continuations() {
     assert!(svg.contains("&lt;"));
     assert!(svg.contains("&amp;"));
     assert!(svg.contains("textLength=\"16\" lengthAdjust=\"spacingAndGlyphs\">界"));
+    assert!(svg.contains(
+        r#"<clipPath id="termite-cell-1-0-16"><rect x="8" y="0" width="16" height="16"/></clipPath>"#
+    ));
+    assert!(svg.contains(r#"<text clip-path="url(#termite-cell-1-0-16)" x="8" y="13""#));
+    assert!(!svg.contains("termite-cell-2-0-"));
     assert_eq!(svg.matches("<text ").count(), 3);
 }
 
