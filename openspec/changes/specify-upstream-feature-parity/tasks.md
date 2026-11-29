@@ -52,9 +52,9 @@
   - [x] Implement the approved [expansion design](design.md#proposed-optimal-width-expansion) and verify nested widths, resize, mixed fractions and grid measurements in Rust. [Width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
   - [ ] Verify width expansion across all six installed APIs.
   - [x] Observe generic screen promotion, overlap routing, scroll translation, and per-axis constraints in pinned Textual. [Mounted overlay and constraint probes](catalog-evidence.md#screen-overlays-and-placement-constraints)
-  - [ ] Review the [overlay placement design](design.md#proposed-screen-overlays-and-placement-constraints), then implement and verify geometry and hit routing across installed APIs and display profiles.
+  - [ ] Implement the approved [overlay placement design](design.md#proposed-screen-overlays-and-placement-constraints) and verify geometry and hit routing across installed APIs and display profiles.
   - [x] Observe stream sizing, layer reservations, resize and append in pinned Textual. [Mounted stream probes](catalog-evidence.md#stylesheet-stream-layout)
-  - [ ] Review the [stream layout design](design.md#proposed-stylesheet-stream-layout), then implement retained placements and verify geometry and routing across installed APIs.
+  - [ ] Implement retained placements from the approved [stream layout design](design.md#proposed-stylesheet-stream-layout) and verify geometry and routing across installed APIs.
   - [x] Route wheel and keyboard scrolling, reveal descendants through nested viewports, and persist resize-clamped offsets. [Shared scroll replay](../../../tests/fixtures/scroll-regions.ndjson)
   - [x] Support forced programmatic offsets and reveal across locked overflow axes, and route diagonal wheel axes independently through nested viewports. [Shared scroll policy replay](../../../tests/fixtures/scroll-policy.ndjson)
   - [x] Route unused wheel axes from fields and wrapped or unwrapped editors to their enclosing scroll regions. [Editor wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L34)
@@ -76,10 +76,10 @@
   - [x] Verify nested parent and viewport units, min/max dimensions and resized hit targets. [Relative sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L33)
   - [x] Compare fixed caps, deliberate overflow, equal fractions, mixed sizing and margins on both stylesheet flow axes. [Rounding cases](catalog-evidence.md#stylesheet-flow-rounding-cases)
   - [x] Implement the approved [cumulative cell-edge design](design.md#proposed-cumulative-rounding-for-stylesheet-flow) and verify geometry, overflow and pointer hits in Rust. [Flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L47)
-  - [ ] Verify cumulative cell edges across all six installed APIs.
+  - [x] Verify cumulative cell edges across all six installed APIs. [Installed layout verification](release-audit.md#isolated-consumer-installation)
   - [x] Measure fractional and automatic extrema on both axes with fixed and flexible children. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
   - [x] Implement the approved [fractional bounds design](design.md#proposed-fractional-size-bounds) and verify shared units, explicit overflow, zero caps and hit geometry in Rust. [Fractional bounds replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L75)
-  - [ ] Verify fractional bounds across all six installed APIs.
+  - [x] Verify fractional bounds across all six installed APIs. [Installed layout verification](release-audit.md#isolated-consumer-installation)
   - [x] Measure multi-track children with fixed contributions, gutters, automatic tracks and intrinsic fractional sizing. [Shared span-sizing replay](../../../tests/fixtures/grid-span-sizing.ndjson)
   - [x] Size automatic grid tracks from definite child boxes and fit styled children within explicit track and dock reservations. [Shared slot-sizing replay](../../../tests/fixtures/grid-slot-sizing.ndjson)
   - [x] Render proportional scrollbars with configurable thickness, visibility, stable gutters, and track paging. [Shared scrollbar replay](../../../tests/fixtures/scrollbars.ndjson)

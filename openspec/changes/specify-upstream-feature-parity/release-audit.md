@@ -443,6 +443,17 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `ed39bb7`, each installed API matched 5,377 replies across 124
+fixtures. The 59 added replies cover cumulative flow edges and fractional
+bounds, including resize, overflow and pointer hits. The terminal lifecycle
+suite and all five rebuilt ABI 1.0 clients passed.
+[Flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L47)
+
+At `04716ec`, the Rust workspace replay passed all 120 fixtures,
+including the width expansion checks for nested auto widths, mixed
+fractions, definite and fractional tracks, resize and reset.
+[Width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
+
 At `783d95a`, the locked Rust 1.88 workspace suite passed 98 tests
 across 32 compiled test targets on macOS 26.7 arm64. The two tests
 marked for a live PTY passed through the installed consumer suite at
