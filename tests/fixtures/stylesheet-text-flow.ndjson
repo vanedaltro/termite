@@ -28,3 +28,14 @@
 {"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":0,"pointer":"move"}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":31}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,0,"aaaaaa  "],[0,1,"bbb     "],[0,2,"ccccc   "],[0,3,"After"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":4,"rows":8}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":4,"rows":8}}}
+{"request":{"op":"submit","root":{"key":40,"kind":"column","children":[{"key":41,"kind":"label","id":"clip","text":"   abcde"},{"key":42,"kind":"label","id":"ellipsis","text":"   abcde"},{"key":43,"kind":"rich_text","id":"fold","spans":[{"text":"   ","style":{"foreground":2}},{"text":"éfghi","target":{"action":11}}]},{"key":44,"kind":"label","text":"End"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#clip { text-wrap: wrap; text-overflow: clip; } #ellipsis { text-wrap: wrap; text-overflow: ellipsis; } #fold { text-wrap: wrap; text-overflow: fold; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{"geometry":[{"key":40},{"key":41,"bounds":[0,0,4,1]},{"key":42,"bounds":[0,1,4,1]},{"key":43,"bounds":[0,2,4,2]},{"key":44,"bounds":[0,4,4,1]}]},"cells":[[0,0,"   a"],[0,1,"   …"],[0,2,"   "],[0,3,"fghi"],[0,4,"End"]],"cell_styles":[[0,2,{"symbol":" ","foreground":2}],[3,2,{"symbol":"é","width":1}]]}
+{"request":{"op":"text_at","column":2,"row":2},"expect":null}
+{"request":{"op":"text_at","column":3,"row":2},"expect":{"key":43,"target":{"action":11}}}
+{"request":{"op":"text_at","column":0,"row":3},"expect":{"key":43,"target":{"action":11}}}
+{"request":{"op":"submit","root":{"key":45,"kind":"rich_text","id":"fold","spans":[{"text":"  "},{"text":"界abc","target":{"action":12}}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"  "],[0,1,"abc"]],"cell_styles":[[2,0,{"symbol":"界","width":2}],[3,0,{"symbol":"","width":0}]]}
+{"request":{"op":"text_at","column":3,"row":0},"expect":{"key":45,"target":{"action":12}}}

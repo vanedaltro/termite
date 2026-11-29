@@ -187,6 +187,16 @@ settings. [Pinned Textual app](https://github.com/Textualize/textual/blob/5e5b7e
 
 ## Style cases
 
+At four columns, pinned Textual measured one row for clipped and
+ellipsized `   abcde` and two rows for folded text. The
+[text flow replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L31)
+asserts those heights and painted rows, and checks styled indentation,
+combined and wide glyphs, and their action targets. The probe also found
+differences in literal-tab expansion, breaking at nonbreaking spaces,
+ellipsis with overflowing trailing spaces, and wide-glyph folding in
+nowrap mode. Those cases need separate review.
+[Pinned overflow rules](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/styles/text_overflow.md)
+
 | Pinned style names or behavior | Evidence or implementation surface | Remaining checks |
 | --- | --- | --- |
 | `color`, `background`, `text_style` | The [stylesheet attribute replay](../../../tests/fixtures/stylesheet-text-attributes.ndjson) verifies exact legacy and extended snapshots. [Display profile evidence](../../../docs/transport-protocol.md#text-attributes-by-profile) records attribute fallbacks. | Verify the final hosted profiles and remaining widget-specific inline styles |

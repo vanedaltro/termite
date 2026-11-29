@@ -287,6 +287,7 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - WHEN the stylesheet changes or a state selector changes an overflow rule
 - THEN the column measures the wrapped text with the same rules used to paint it
 - AND clipping, folding and ellipsis preserve grapheme boundaries
+- AND leading spaces use their columns on the first line before overflow is applied
 - AND justified paragraphs distribute space on soft lines while the final line retains start alignment
 - AND visible link and action targets follow the laid-out text, with no target on a generated ellipsis
 

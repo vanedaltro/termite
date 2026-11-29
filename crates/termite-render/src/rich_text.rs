@@ -524,7 +524,11 @@ fn flow_lines<'a>(
     let mut gap = None;
     while fit < line.len() {
         let glyph = line[fit];
-        if flow.word_wrap && fit > 0 && breakable_space(glyph.0) {
+        if flow.word_wrap
+            && fit > 0
+            && breakable_space(glyph.0)
+            && !breakable_space(line[fit - 1].0)
+        {
             let end = fit;
             while fit < line.len() && breakable_space(line[fit].0) {
                 columns += line[fit].1;
