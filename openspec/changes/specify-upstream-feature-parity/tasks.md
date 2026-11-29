@@ -6,6 +6,8 @@
 - [ ] 1.4 Reconcile the inventory against Textual 8.2.8's terminal UI documentation and built-in exports. Add any omitted observable behaviors and link each to an implementation task and release case.
   - [x] Compare the 65 documented style properties and all 103 pinned declaration handlers against the Termite parser. Record supported names separately from verified behavior. [Declaration reconciliation](catalog-evidence.md#stylesheet-declaration-reconciliation)
   - [ ] Review implementation scope for per-axis constraints, generic screen overlays, optimal expansion, per-line padding, stylesheet-triggered transitions and stream layout.
+  - [x] Reconcile the 19 pinned pseudo-class names and verify inline query and paint behavior in terminal PTYs and headless replays. [Selector reconciliation](catalog-evidence.md#pseudo-class-reconciliation)
+  - [ ] Review the capability and color semantics for `:can-focus`, `:ansi`, and `:nocolor`.
 
 ## 2. Extend the runtime and compositor
 

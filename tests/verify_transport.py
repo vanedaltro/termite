@@ -134,6 +134,19 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
 
         wait(b'}\n')
         plain = snapshot_bytes()
+        inline_keys = b'{"keys":[1]}' if kind == "inline" else b'{"keys":[]}'
+        request({"op": "stylesheet", "css": "#body:inline { text-style: italic; }"}, b"null")
+        request({"op": "query", "selector": "#body:inline"}, inline_keys)
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        assert snapshot_bytes() == plain
+        italic = b'"italic":true' if kind == "inline" else b'"italic":false'
+        request({"op": "inspect_cell", "column": 0, "row": 0, "attributes": True}, italic)
+        wait(b'}\n')
+        request({"op": "stylesheet", "css": ""}, b"null")
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+
         request({"op": "stylesheet", "css": "#body { text-style: italic; }"}, b"null")
         request({"op": "draw"}, b'"snapshot"')
         wait(b'}\n')
@@ -159,6 +172,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         assert termios.tcgetattr(slave) == before
         assert all(mode in output for mode in (b"\x1b[?1000l", b"\x1b[?1004l", b"\x1b[?2004l"))
         assert (b"\x1b[?1049l" in output) == (kind == "fullscreen")
+        request({"op": "query", "selector": "#body:inline"}, inline_keys)
         request({"op": "suspend_terminal"}, b'{"changed":false}')
         request({"op": "terminal_suspended"}, b'{"suspended":true}')
         request({"op": "poll_interaction", "timeout_ms": 0}, b"null")

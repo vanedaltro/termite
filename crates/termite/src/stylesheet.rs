@@ -128,6 +128,7 @@ enum State {
     Disabled,
     Enabled,
     Empty,
+    Inline,
     Appearance(ThemeAppearance),
     Sibling(SiblingSelector),
 }
@@ -241,6 +242,7 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) components: &'a Components,
     pub(crate) siblings: Option<&'a SiblingPositions>,
     pub(crate) appearance: Option<ThemeAppearance>,
+    pub(crate) inline: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -2443,6 +2445,7 @@ impl Compound {
                 State::Disabled => node.disabled_for_style(),
                 State::Enabled => !node.disabled_for_style(),
                 State::Empty => !node.has_displayed_children(),
+                State::Inline => context.inline,
                 State::Appearance(appearance) => context.appearance == Some(*appearance),
                 State::Sibling(selector) => context
                     .siblings
@@ -2606,6 +2609,7 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
                     "disabled" => State::Disabled,
                     "enabled" => State::Enabled,
                     "empty" => State::Empty,
+                    "inline" => State::Inline,
                     "light" => State::Appearance(ThemeAppearance::Light),
                     "dark" => State::Appearance(ThemeAppearance::Dark),
                     "first-child" => State::Sibling(SiblingSelector::First),

@@ -21,6 +21,12 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - AND layout is recomputed if the state changes a scrollbar gutter
 - AND terminal blur or disabling mouse reports clears hover
 
+#### Scenario: Scope a rule to the inline viewport
+- GIVEN a stylesheet and component query use an inline state selector
+- WHEN the same view is drawn in inline, fixed, fullscreen and headless viewports
+- THEN only the inline viewport applies the rule and returns the inline query matches
+- AND suspending or resuming the inline terminal preserves the selector state
+
 #### Scenario: Structural selectors follow displayed siblings
 - GIVEN a view contains siblings of different component types and a pane switcher
 - WHEN a caller reorders the siblings or selects another pane

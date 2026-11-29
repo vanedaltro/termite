@@ -39,3 +39,8 @@
 {"request":{"op":"configure_input_modes","modes":{}},"expect":{"mouse":false}}
 {"request":{"op":"query","selector":":hover"},"expect":{"keys":[]}}
 {"request":{"op":"draw"},"expect":{"focus":4},"cell_styles":[[0,1,{"foreground":20137045}]]}
+{"request":{"op":"submit","root":{"kind":"label","key":100,"id":"inline_only","text":"Viewport"}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#inline_only { color: blue; } #inline_only:inline { color: red; }"},"expect":null}
+{"request":{"op":"query","selector":"#inline_only:inline"},"expect":{"keys":[]}}
+{"request":{"op":"query","selector":"#inline_only"},"expect":{"keys":[100]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Viewport"]],"cell_styles":[[0,0,{"foreground":16777471}]]}

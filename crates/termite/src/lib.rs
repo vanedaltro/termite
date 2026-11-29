@@ -817,6 +817,12 @@ impl Session {
             components: &self.components,
             siblings: None,
             appearance: self.styles.appearance,
+            inline: match &self.mode {
+                Mode::Live(terminal) | Mode::Suspended(terminal) => {
+                    matches!(terminal.viewport(), Viewport::Inline { .. })
+                }
+                Mode::Headless | Mode::Closed => false,
+            },
         }
     }
 

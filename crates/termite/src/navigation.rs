@@ -469,7 +469,7 @@ impl Session {
                         hovered: None,
                         components,
                         siblings: None,
-                        appearance: details.selectors.appearance,
+                        ..details.selectors
                     },
                     scroll_pointer: Default::default(),
                     hover_cell: None,
