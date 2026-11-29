@@ -68,6 +68,7 @@
   - [x] Join thin, heavy and double keylines around visible children without changing layout. [Shared keyline replay](../../../tests/fixtures/stylesheet-keylines.ndjson)
   - [x] Composite widget opacity and fade content foreground independently, including nested widgets and modals. [Shared opacity replay](../../../tests/fixtures/stylesheet-opacity.ndjson)
   - [x] Resolve base and hover styles over inline action runs with cell-level pointer routing. [Shared link style replay](../../../tests/fixtures/stylesheet-links.ndjson)
+  - [x] Verify standalone URL link styling and activation. Preserve resolved text attributes in OSC 8 draws and repainting after opt-out. [Standalone link replay](../../../tests/fixtures/standalone-link.ndjson) · [Transport PTY](../../../tests/verify_transport.py)
 - [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
 
 ## 3. Build the application and widget catalog

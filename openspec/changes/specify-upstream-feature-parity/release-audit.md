@@ -128,6 +128,16 @@ A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked
 
 ## Isolated consumer installation
 
+At `1c9d6c2`, six independently installed consumers each matched 3,799
+expected replies across 107 replays on macOS 26.7 arm64 with Rust 1.88.
+All 28 [standalone link checkpoints](../../../tests/fixtures/standalone-link.ndjson)
+passed. The Crossterm and optional terminal PTYs verified OSC 8 opt-in,
+style transitions between adjacent linked glyphs, a wide glyph, and style
+retention after opt-out. Five ABI 1.0 clients passed against ABI 1.58. The
+90-test workspace suite, two separately executed PTY probes, all-features
+check, browser-host protocol, embedded build, and all 11 Ratatui-free
+dependency profiles passed.
+
 At `e586031`, six independently installed consumers each matched 3,771
 expected replies across 106 replays on macOS 26.7 arm64 with Rust 1.88.
 All 42 [list viewport checkpoints](../../../tests/fixtures/list-viewport.ndjson)
