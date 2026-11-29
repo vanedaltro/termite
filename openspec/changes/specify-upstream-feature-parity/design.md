@@ -79,5 +79,6 @@ representation at the renderer and export boundary.
   edges, attribute removal in consecutive frames, and a link action over
   an attributed span.
 
-The public Rust shape, extended snapshot encoding, and backend support
-table are pending maintainer review before implementation.
+The maintainer approved this compatibility design for implementation. The
+implementation will document the public Rust types, extended snapshot
+encoding and backend support table alongside the verified behavior.

@@ -132,7 +132,11 @@ At `6bcb486`, six independently installed consumers each matched 3,579
 expected replies across 98 replays on macOS 26.7 arm64 with Rust 1.88.
 All 19 semantic theme paint checkpoints passed. Live Crossterm and five
 ABI 1.0 client checks passed against ABI 1.55. Locked workspace tests and
-the Rust 1.88 all-features check also passed.
+the Rust 1.88 all-features check also passed. Termina, Termion and
+Termwiz PTYs passed, as did browser host origin and protocol checks,
+the embedded build for `thumbv7em-none-eabihf`, and three host-side
+alloc-only equivalence tests. Cargo manifests, the lockfile, and the
+all-feature, all-target workspace graph contained no Ratatui packages.
 
 At `2a5e366`, six independently installed consumers each matched 3,560
 expected replies across 97 replays on macOS 26.7 arm64 with Rust 1.88.
