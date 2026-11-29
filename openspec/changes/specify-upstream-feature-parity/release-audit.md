@@ -443,6 +443,14 @@ verification in the task list.
 
 ## Isolated consumer installation
 
+At `391fd30`, all six installed APIs matched 5,053 replies across
+124 replays. The 18 new template checkpoints cover single-slot
+deletion inside a required group, literal and later-slot retention,
+the incomplete validation result, and restoration of the content
+and caret on undo. The rebuilt ABI 1.0 clients and installed
+terminal checks also passed. The [group keyboard proposal](design.md#proposed-template-group-commands)
+remains open for review. [Template replay](../../../tests/fixtures/input-template.ndjson#L105)
+
 At `c3f6821`, all six installed APIs matched 5,035 replies across
 124 replays. The 17 added template checkpoints verify that a
 line-number setting leaves the template's pointer origin aligned

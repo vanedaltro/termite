@@ -179,8 +179,8 @@ field, whose painted bounds start at the first text cell.
 
 In the pinned Textual field `12-34-56`, Ctrl+Left moved from offset 8
 through 6, 3, and 0. Ctrl+Right followed those boundaries in reverse.
-The shifted variants moved between the same boundaries and collapsed
-the selection in the mounted probe. Ctrl+W at offset 6 cleared the
+The shifted variants moved between the same boundaries and left
+a collapsed selection in the mounted probe. Ctrl+W at offset 6 cleared the
 middle two slots. Ctrl+Backspace and Alt+Backspace at offset 3 cleared
 the same two slots. In every deletion case the stored value was
 `12-  -56` and the display was `12-__-56`. Ctrl+Delete left that field
