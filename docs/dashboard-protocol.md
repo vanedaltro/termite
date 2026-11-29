@@ -886,6 +886,14 @@ place. The mounted state survives a keyed update with the same options.
 `changed`. Rust exposes `HeaderOptions`, `Node::header`, and the two
 session methods.
 
+ABI 1.69 adds an optional header `action` with a single-line `label`
+and an action ID. The label appears before the title. Pressing and
+releasing the primary button on it dispatches that action and keeps
+the current focus and height. A header can use the same action ID as a
+keyboard binding and footer hint, as the workspace demo does for its
+command palette. Rust exposes `HeaderAction` and
+`Node::header_with_action`.
+
 ABI 1.20 advertises `TERMITE_CAP_TERMINAL_SUSPENSION`. On a live session,
 `suspend_terminal` releases terminal input and display modes so the host
 can run a command or interactive program. `resume_terminal` reapplies the

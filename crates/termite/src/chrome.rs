@@ -15,6 +15,20 @@ pub struct HeaderOptions {
     pub expand_on_click: bool,
 }
 
+/// A visible action at the start of a session header.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeaderAction {
+    pub label: String,
+    pub action: ActionId,
+}
+
+impl HeaderAction {
+    pub(crate) fn valid(&self) -> bool {
+        !self.label.trim().is_empty() && !self.label.chars().any(char::is_control)
+    }
+}
+
 /// Presentation options for a footer that displays key bindings.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -85,11 +99,24 @@ impl Footer {
 pub(crate) struct Header {
     pub options: HeaderOptions,
     pub tall: bool,
+    pub action: Option<HeaderAction>,
 }
 
 impl Header {
     pub(crate) fn rows(&self) -> u16 {
         if self.tall { 3 } else { 1 }
+    }
+
+    pub(crate) fn display(&self, title: &str, subtitle: &str) -> RichText {
+        let mut text = Chrome::Header.display(0, title, subtitle, &[]);
+        if let Some(action) = &self.action {
+            let icon = TextSpan::plain(&action.label).targeted(TextTarget::Action(action.action));
+            if !title.is_empty() || !subtitle.is_empty() {
+                text.spans.insert(0, TextSpan::plain(" "));
+            }
+            text.spans.insert(0, icon);
+        }
+        text
     }
 }
 

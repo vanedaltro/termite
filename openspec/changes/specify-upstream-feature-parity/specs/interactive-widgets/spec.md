@@ -49,6 +49,12 @@ Termite SHALL provide labels, static content, clickable links, placeholders, hea
 - AND focus stays in place and equivalent keyed submissions preserve the current height
 - AND releasing outside the header or dragging does not toggle it
 
+#### Scenario: A header action shares the command palette binding
+- GIVEN an actionable label in a header uses the same action as the command palette keyboard binding and visible footer hint
+- WHEN the user presses and releases on the header action
+- THEN the application receives the same action ID without changing header height or focus
+- AND standard layout, clipping, and modal routing constrain the active cells
+
 ## ADDED Requirements
 
 ### Requirement: Tab strip presentation and keyed navigation

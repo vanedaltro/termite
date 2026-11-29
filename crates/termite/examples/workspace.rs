@@ -1,9 +1,10 @@
 use std::time::Duration;
 
 use termite::{
-    BindingScope, CommandEntry, Error, Event, InputModes, InteractionInput, KeyBinding, KeyPhase,
-    KeySymbol, Modifiers, NavigationEvent, Node, Overlay, OverlayKind, PointerButton, PointerKind,
-    Property, Rect, RoutedInput, ScreenKind, Session, Shortcut, Style, Theme, Update,
+    BindingScope, Chrome, CommandEntry, Error, Event, HeaderAction, HeaderOptions, InputModes,
+    InteractionInput, KeyBinding, KeyPhase, KeySymbol, Modifiers, NavigationEvent, Node, Overlay,
+    OverlayKind, PointerButton, PointerKind, Property, Rect, RoutedInput, ScreenKind, Session,
+    Shortcut, Style, Theme, Update,
 };
 
 const EDITOR: u64 = 2;
@@ -28,7 +29,14 @@ fn workspace_view() -> Node {
     Node::column(
         1,
         vec![
-            Node::label(9, "Termite Workspace"),
+            Node::header_with_action(
+                9,
+                HeaderOptions::default(),
+                HeaderAction {
+                    label: "⌘".into(),
+                    action: OPEN_PALETTE,
+                },
+            ),
             Node::label(EDITOR, "Editor: "),
             Node::row(
                 6,
@@ -39,6 +47,7 @@ fn workspace_view() -> Node {
                 ],
             ),
             Node::label(STATUS, "Ctrl+K commands   Ctrl+G capture   Ctrl+H help"),
+            Node::chrome(8, Chrome::Footer),
         ],
     )
 }
@@ -343,6 +352,7 @@ fn main() -> Result<(), Error> {
         eprintln!("modes: {:?}", session.input_modes()?);
     }
     session.name_screen("workspace")?;
+    session.set_title("Termite Workspace")?;
     session.submit(workspace_view())?;
     session.set_text_recipient(EDITOR, true)?;
     session.focus(EDITOR)?;

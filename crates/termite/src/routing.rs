@@ -89,11 +89,17 @@ impl FocusNotifications {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct HeaderPress {
+    owner: ComponentId,
+    action: Option<crate::ActionId>,
+}
+
 #[derive(Default)]
 pub(crate) struct Routing {
     capture: Option<ComponentId>,
     pub(crate) editor_capture: Option<ComponentId>,
-    header_press: Option<ComponentId>,
+    header_press: Option<HeaderPress>,
     hovered: Option<ComponentId>,
     pub(crate) hover_cell: Option<(u16, u16)>,
     pub(crate) table_hover: bool,
@@ -143,7 +149,7 @@ impl Routing {
         if self.editor_capture == Some(id) {
             self.editor_capture = None;
         }
-        if self.header_press == Some(id) {
+        if self.header_press.is_some_and(|press| press.owner == id) {
             self.header_press = None;
         }
         if self.hovered == Some(id) {
@@ -370,14 +376,14 @@ impl Session {
         } else {
             let scrollbar = self.routing.capture_owner().is_none()
                 && self.route_scroll_pointer(target, &input)?;
-            self.route_header_click(target.filter(|_| !scrollbar), &input)?;
-            let footer_action = if scrollbar {
+            let header_action = self.route_header_click(target.filter(|_| !scrollbar), &input)?;
+            let pointer_action = if scrollbar {
                 None
             } else {
-                self.footer_action(target, &input)?
+                header_action.or(self.footer_action(target, &input)?)
             };
             let handled = scrollbar
-                || footer_action.is_some()
+                || pointer_action.is_some()
                 || match target {
                     Some(key) => {
                         self.route_widget(key, &input)?
@@ -388,7 +394,7 @@ impl Session {
                     None => false,
                 };
             match input {
-                InteractionInput::Pointer { .. } => footer_action.map_or_else(
+                InteractionInput::Pointer { .. } => pointer_action.map_or_else(
                     || target.map_or(Event::Updated, Event::Targeted),
                     Event::Action,
                 ),
@@ -429,43 +435,63 @@ impl Session {
         &mut self,
         target: Option<Key>,
         input: &InteractionInput,
-    ) -> Result<(), Error> {
-        let InteractionInput::Pointer { pointer, .. } = *input else {
-            return Ok(());
+    ) -> Result<Option<crate::ActionId>, Error> {
+        let InteractionInput::Pointer {
+            column,
+            row,
+            pointer,
+            ..
+        } = *input
+        else {
+            return Ok(None);
         };
         if pointer == PointerKind::Drag(PointerButton::Left) {
             self.routing.header_press = None;
-            return Ok(());
+            return Ok(None);
         }
         if !matches!(
             pointer,
             PointerKind::Down(PointerButton::Left) | PointerKind::Up(PointerButton::Left)
         ) {
-            return Ok(());
+            return Ok(None);
         }
         let header = target
             .filter(|_| {
                 self.routing.capture_owner().is_none()
                     && self.routing.scroll_pointer.capture().is_none()
             })
-            .filter(|&key| {
-                self.root.as_ref().and_then(|root| root.find(key)).is_some_and(|node| {
-                    matches!(&node.kind, Kind::Header(header) if header.options.expand_on_click)
-                })
-            })
             .and_then(|key| self.component(key))
+            .filter(|component| component.kind == crate::ComponentKind::Header)
             .map(|component| component.id);
+        let hit = if let Some(owner) = header {
+            let action = match self.refresh_frame()?.text_target(column, row) {
+                Some((key, crate::TextTarget::Action(action))) if key == owner.key => Some(*action),
+                _ => None,
+            };
+            let expandable = self
+                .root
+                .as_ref()
+                .and_then(|root| root.find(owner.key))
+                .is_some_and(|node| matches!(&node.kind, Kind::Header(header) if header.options.expand_on_click));
+            (action.is_some() || expandable).then_some(HeaderPress { owner, action })
+        } else {
+            None
+        };
         if pointer == PointerKind::Down(PointerButton::Left) {
-            self.routing.header_press = header;
+            self.routing.header_press = hit;
         } else if let Some(pressed) = self
             .routing
             .header_press
             .take()
-            .filter(|&pressed| Some(pressed) == header)
+            .filter(|&pressed| Some(pressed) == hit)
         {
-            self.set_header_tall(pressed.key, !self.header_tall(pressed.key)?)?;
+            if let Some(action) = pressed.action {
+                return Ok(Some(action));
+            }
+            let key = pressed.owner.key;
+            self.set_header_tall(key, !self.header_tall(key)?)?;
         }
-        Ok(())
+        Ok(None)
     }
 
     fn footer_action(

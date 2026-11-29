@@ -1117,6 +1117,7 @@ enum SceneLayout {
     Header {
         #[serde(default)]
         options: crate::HeaderOptions,
+        action: Option<crate::HeaderAction>,
     },
     Footer {
         #[serde(default)]
@@ -1574,7 +1575,7 @@ impl SceneLayout {
                 property,
                 child,
             } => Node::animated(key, transition, property, child.build()?),
-            Self::Header { options } => Node::header(key, options),
+            Self::Header { options, action } => Node::header_with_action(key, options, action),
             Self::Footer { options } => Node::footer_with_presentation(
                 key,
                 crate::FooterOptions {

@@ -55,7 +55,7 @@ pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use choice::{Choice, ChoiceItem, ChoiceKind};
-pub use chrome::{Chrome, FooterOptions, FooterPresentation, HeaderOptions};
+pub use chrome::{Chrome, FooterOptions, FooterPresentation, HeaderAction, HeaderOptions};
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use drawing::{Drawing, DrawingCommand, DrawingShape, Point};

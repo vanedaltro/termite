@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use termite::{
-    CommandEntry, Error, Event, FocusEvent, Input, InteractionInput, KeyPhase, KeySymbol,
-    Modifiers, NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind,
-    ScreenTitles, Session, Size, Style, Theme, ViewError,
+    CommandEntry, Error, Event, FocusEvent, HeaderAction, HeaderOptions, Input, InteractionInput,
+    KeyPhase, KeySymbol, Modifiers, NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect,
+    ScreenKind, ScreenTitles, Session, Size, Style, Theme, ViewError,
 };
 
 fn setup() -> Session {
@@ -32,6 +32,36 @@ fn modal() -> Node {
 
 fn nav(session: &mut Session) -> Vec<NavigationEvent> {
     std::iter::from_fn(|| session.poll_navigation().unwrap()).collect()
+}
+
+#[test]
+fn invalid_header_action_preserves_the_visible_header() {
+    let mut session = setup();
+    let mut command = HeaderAction {
+        label: "Open".into(),
+        action: 81,
+    };
+    session
+        .submit(Node::header_with_action(
+            9,
+            HeaderOptions::default(),
+            command.clone(),
+        ))
+        .unwrap();
+
+    command.label = "Two\nlines".into();
+    assert!(matches!(
+        session.submit(Node::header_with_action(
+            9,
+            HeaderOptions::default(),
+            command
+        )),
+        Err(Error::InvalidView(ViewError::InvalidWidget(9)))
+    ));
+    assert_eq!(
+        session.draw().unwrap().text_target(0, 0),
+        Some((9, &termite::TextTarget::Action(81)))
+    );
 }
 
 #[test]

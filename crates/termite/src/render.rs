@@ -2396,7 +2396,14 @@ impl<'view> Painter<'_, 'view> {
             Kind::Sparkline(plot) => plot.columns,
             Kind::Widget(widget) => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
-            Kind::Header(_) => self.intrinsic_chrome_columns(&crate::Chrome::Header),
+            Kind::Header(header) => {
+                self.frame.chrome_measurements.header = true;
+                span_columns(
+                    &header
+                        .display(self.details.title, self.details.subtitle)
+                        .spans,
+                )
+            }
             Kind::Footer(footer) => {
                 self.frame.chrome_measurements.hints = true;
                 span_columns(&footer.display(self.details.hints).spans)
@@ -3394,12 +3401,7 @@ impl<'view> Painter<'_, 'view> {
         }
         match &node.kind {
             Kind::Header(header) => {
-                let mut text = crate::Chrome::Header.display(
-                    bounds.width,
-                    self.details.title,
-                    self.details.subtitle,
-                    self.details.hints,
-                );
+                let mut text = header.display(self.details.title, self.details.subtitle);
                 if header.tall
                     && bounds.height > 1
                     && self.content_alignment()[1] == AxisAlignment::Start

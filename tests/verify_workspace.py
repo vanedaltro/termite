@@ -120,7 +120,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
     api = _load()
     capabilities = api.termite_capabilities()
     assert api.termite_abi_version() >> 16 == 1
-    assert api.termite_abi_version() & 0xFFFF >= 68
+    assert api.termite_abi_version() & 0xFFFF >= 69
     assert capabilities & 0b11 == 0b11
     assert capabilities & CAP_POINTER_BOUNDARIES
     assert capabilities & CAP_FOCUS_EVENTS
@@ -233,7 +233,8 @@ def verify_terminal(stage, enhanced):
             os.kill(process.pid, signal.SIGWINCH)
             report_contains(b"Resize { columns: 40, rows: 10 }")
 
-            os.write(master, b"\x1b[107;5:1u")
+            os.write(master, b"\x1b[<0;1;1M\x1b[<0;1;1m")
+            report_contains(b"target: Some(9), outcome: Action(10)")
             report_contains(b'Resumed { screen: "commands" }')
             draw_contains(b"Open secondary")
             os.write(master, b"notif\t\r")
@@ -265,9 +266,9 @@ if __name__ == "__main__":
     from termite_tui import Session
 
     with Session(headless=True, columns=1, rows=1) as session:
-        assert session.abi_version >> 16 == 1 and session.abi_version & 0xFFFF >= 68
+        assert session.abi_version >> 16 == 1 and session.abi_version & 0xFFFF >= 69
     subprocess.run([sys.argv[2], "-e", 'local abi = require("termite").abi_version(); '
-                    'assert(abi >> 16 == 1 and abi & 0xffff >= 68)'],
+                    'assert(abi >> 16 == 1 and abi & 0xffff >= 69)'],
                    cwd=stage, timeout=15, check=True)
     verify_replay(stage, sys.argv[2])
     verify_replay(stage, sys.argv[2], "focus")
@@ -316,6 +317,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "header-expansion")
     verify_replay(stage, sys.argv[2], "footer-animation")
     verify_replay(stage, sys.argv[2], "footer-presentation")
+    verify_replay(stage, sys.argv[2], "header-action")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-attributes")

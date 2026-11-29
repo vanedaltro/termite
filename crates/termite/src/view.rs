@@ -177,11 +177,20 @@ impl Node {
     }
 
     pub fn header(key: Key, options: crate::HeaderOptions) -> Self {
+        Self::header_with_action(key, options, None)
+    }
+
+    pub fn header_with_action(
+        key: Key,
+        options: crate::HeaderOptions,
+        action: impl Into<Option<crate::HeaderAction>>,
+    ) -> Self {
         Self::new(
             key,
             Kind::Header(crate::chrome::Header {
                 options,
                 tall: options.tall,
+                action: action.into(),
             }),
         )
     }
@@ -460,6 +469,11 @@ impl Node {
                 Kind::Sparkline(plot) if !plot.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
+                Kind::Header(header)
+                    if header.action.as_ref().is_some_and(|action| !action.valid()) =>
+                {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
                 Kind::Button {
                     action,
                     enabled: true,
@@ -561,7 +575,10 @@ impl Node {
                 let row = u16::try_from(i32::from(row) - geometry.bounds.y).ok()?;
                 choice.pointer_shape(row)
             }
-            Kind::RichText(_) | Kind::Widget(Widget::Markdown(_)) | Kind::Footer(_) => {
+            Kind::RichText(_)
+            | Kind::Widget(Widget::Markdown(_))
+            | Kind::Header(_)
+            | Kind::Footer(_) => {
                 let (column, row) = cell?;
                 frame
                     .text_target(column, row)
