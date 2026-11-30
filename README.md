@@ -4,7 +4,13 @@ Termite is a Rust terminal UI runtime with C, C++, Python, Go, and Lua bindings.
 
 ## Screenshot gallery
 
-These captures show Termite's bundled examples running in a terminal.
+These captures show UIs rendered by Termite.
+
+### Array 07 signal monitor
+
+A Milestone 6 preview showing simulated telemetry in two Braille plots. The dashboard pairs a two-series latency chart with a custom throughput trace. [Milestone 6 roadmap](openspec/roadmap.md)
+
+![Array 07 signal monitor showing three metrics, a two-series Braille latency chart, and a custom throughput trace](docs/screenshots/showcase-signals.png)
 
 ### Dashboard
 
