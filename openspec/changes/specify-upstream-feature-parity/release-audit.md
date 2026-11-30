@@ -458,6 +458,20 @@ The tested frames now match the equivalent in-range line and exclude
 the outside segment at both widths. The six staged APIs passed all
 33 subcell replies and the existing chart and drawing replays.
 
+The [reversed-segment replay](../../../tests/fixtures/subcell-markers.ndjson#L34)
+checks a descending segment that enters at the fractional data
+coordinate `x = 14 / 3` and a vertical segment wholly outside the
+horizontal range. Both sizes matched independent rational clipping.
+A separate 150-segment comparison against a rational reference
+matched every rendered Braille cell across both directions and
+varying viewport sizes.
+
+The local `5810c94` source archive passed all 40 subcell checkpoints
+and 6,236 replies across 137 replays per installed API on Rust 1.88.
+All five ABI 1.0 clients passed. The all-feature workspace suite and
+11 dependency profiles passed locally. Both Array 07 examples
+regenerated the SVG frames used for the existing screenshots.
+
 ### Empty switcher and ABI 1.74 installation
 
 The local ABI 1.74 snapshot `65d873b` passed the source-archive install
