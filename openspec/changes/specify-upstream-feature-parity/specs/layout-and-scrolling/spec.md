@@ -197,6 +197,13 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - AND hiding or suspending it removes its hit regions without changing its mounted identity
 - AND the overlay SHALL retain the opacity of its mounted ancestors when composited against the raised backdrop
 
+#### Scenario: Raised paint covers a focused editor's caret
+- GIVEN a raised opaque surface covers a focused editor's visible caret
+- WHEN the user types and later hides the raised surface
+- THEN the overlay SHALL cover the rendered caret while it is visible
+- AND the editor SHALL keep keyboard focus and retain the edit
+- AND the uncovered editor SHALL paint its updated caret
+
 #### Scenario: Raise a child inside a collapsed layout container
 - GIVEN an otherwise empty auto-sized container has a screen overlay as a descendant
 - WHEN the container's ordinary footprint collapses to zero rows

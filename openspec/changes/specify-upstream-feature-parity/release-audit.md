@@ -398,6 +398,13 @@ keyed scene change. The Rust setter uses a positive `NonZeroU16`
 width. Scene validation rejects invalid widths and modes and options
 on field editors.
 
+All six staged consumers passed 122 editor-tab replies after adding
+the [narrow horizontal crop case](../../../tests/fixtures/editor-tabs.ndjson#L106).
+It resizes an unwrapped editor and pans a tab followed by a wide glyph.
+The frame clears the clipped half of the wide glyph. Clicking the
+next visible character uses its UTF-8 byte offset and paints the caret
+at the clicked column while retaining the original tab in the document.
+
 ### Paragraph wrap trimming
 
 The 28 [paragraph checkpoints](../../../tests/fixtures/paragraph-wrap-trim.ndjson)
@@ -442,6 +449,14 @@ passed through the six staged consumers. Chromium checked both
 positions and both Braille columns across resize. Fullscreen Crossterm
 PTYs passed for all six consumers, along with native Termina, Termion,
 and Termwiz PTYs.
+
+The [extreme-coordinate regression](../../../tests/fixtures/subcell-markers.ndjson#L27)
+uses endpoints near both ends of the signed 64-bit coordinate range.
+Before clipping in data space, the visible Braille line changed slope
+and another segment appeared even though it passed above the plot.
+The tested frames now match the equivalent in-range line and exclude
+the outside segment at both widths. The six staged APIs passed all
+33 subcell replies and the existing chart and drawing replays.
 
 ### Empty switcher and ABI 1.74 installation
 
@@ -691,6 +706,17 @@ Termite now blends against the raised backdrop at the effective
 opacity, using its existing 8-bit color rounding. The shared replay
 checks two collapsed parents and zero-opacity backdrop and hit geometry.
 Chromium checked the raised text color with a translucent parent.
+
+The local verification snapshot `3a600cf` passed all 94 overlay
+checkpoints from a clean source archive with Rust 1.88. The
+[focused editor case](../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L85)
+checks paint order over the caret, keyboard delivery to the focused
+editor, and the visible caret after removing the cover. Across the
+entire suite, each of the six installed APIs matched 6,205 replies
+in 137 replays, and all five ABI 1.0 clients passed. Workspace
+all-feature tests, native terminal profiles, Chromium, the embedded
+build and all 11 dependency profiles also passed locally. The
+verification branch is local pending GitHub write access.
 
 ### Stream layout and width expansion
 

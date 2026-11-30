@@ -21,7 +21,7 @@ Termite needs a reviewable contract for the graphical and application features p
 
 ### Modified Capabilities
 
-- **styling-and-motion** Extend the delivered transitions with the remaining cascade, theme, and decoration contracts.
+- **styling-and-motion** Extend the delivered transitions with the remaining cascade, theme, decoration, and widget part styling contracts.
 - **content-and-editing** Add TextArea syntax profiles, incremental Markdown, and selection and copy across mounted content.
 
 - **input-and-navigation** Extend the delivered workspace behavior with pointer and focus notifications, consecutive click counts, screen modes, widget maximize and restore, reusable help panels, and managed timed notifications. Add binding tables with namespace titles, grouped aliases, and inline help.

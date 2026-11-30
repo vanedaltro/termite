@@ -115,7 +115,8 @@
   - [x] Compare mounted inline label markup in Textual Button, Label, Static, OptionList, Tree and Tab against the corresponding Termite scene fields. [Widget label probe](catalog-evidence.md#widget-label-markup)
   - [x] Compare mounted Select preview, option, and empty prompt attributes and SelectionList first-line attributes across selection changes. [Choice label probe](catalog-evidence.md#widget-label-markup)
   - [ ] Review the [styled widget label design](design.md#proposed-styled-widget-labels), then implement and verify measurement, state, and inline and enclosing actions across all six installed APIs.
-  - [ ] Continue auditing widget-specific inline styles outside the covered markup, table, log, caption and label cases.
+  - [x] Audit named component styles in the pinned widget catalog and track covered and open paint regions. [Widget part evidence](catalog-evidence.md#widget-part-styling)
+  - [ ] Review the [widget part styling design](design.md#proposed-widget-part-styles), then verify independent regions, state precedence, and editor bracket and active-line paint across installed consumers.
   - [x] Compare pinned Header and Footer inline style and verify one-line footer hints. [Mounted chrome probe](catalog-evidence.md#header-and-footer-inline-style)
   - [ ] Review the [inline chrome design](design.md#proposed-inline-header-and-footer-styles), then verify styled title runs and independently spaced shortcut and description regions.
   - [x] Compare pinned toggle and disclosure labels and verify opt-in trailing indicators, clipping, and retained activation across the six installed APIs. [Toggle evidence](catalog-evidence.md#toggle-labels-and-indicator-order)

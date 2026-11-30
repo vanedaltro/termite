@@ -21,18 +21,102 @@ impl ChartRange {
     }
 
     fn project(self, value: i64, cells: i32) -> i32 {
+        self.project_unclamped(value, cells)
+            .clamp(i128::from(i32::MIN / 2), i128::from(i32::MAX / 2)) as i32
+    }
+
+    fn project_unclamped(self, value: i64, cells: i32) -> i128 {
         let delta = i128::from(value) - i128::from(self.min);
         let range = i128::from(self.max) - i128::from(self.min);
         let limit = i128::from(cells.saturating_sub(1));
         let scaled = delta * limit / range;
-        let scaled = if value < self.min {
+        if value < self.min {
             scaled.min(-1)
         } else if value > self.max {
             scaled.max(limit + 1)
         } else {
             scaled
+        }
+    }
+
+    fn clip_parameters(self, from: i64, to: i64) -> Option<[LineParameter; 2]> {
+        let length = from.abs_diff(to);
+        if length == 0 {
+            return self
+                .contains(from)
+                .then_some([LineParameter::START, LineParameter::END]);
+        }
+        let distance = |a, b| i128::from(a) - i128::from(b);
+        let (entry, exit) = if from < to {
+            (distance(self.min, from), distance(self.max, from))
+        } else {
+            (distance(from, self.max), distance(from, self.min))
         };
-        scaled.clamp(i128::from(i32::MIN / 2), i128::from(i32::MAX / 2)) as i32
+        (entry <= i128::from(length) && exit >= 0).then(|| {
+            [
+                LineParameter {
+                    numerator: entry.max(0) as u64,
+                    denominator: length,
+                },
+                LineParameter {
+                    numerator: exit.min(i128::from(length)) as u64,
+                    denominator: length,
+                },
+            ]
+        })
+    }
+
+    fn project_at(self, from: i64, to: i64, parameter: LineParameter, cells: i32) -> i32 {
+        if parameter.numerator == 0 {
+            return self.project(from, cells);
+        }
+        if parameter.numerator == parameter.denominator {
+            return self.project(to, cells);
+        }
+        // Split whole and fractional offsets before scaling to cells.
+        // Both endpoint distances can span the full i64 range.
+        let distance = u128::from(from.abs_diff(to)) * u128::from(parameter.numerator);
+        let denominator = u128::from(parameter.denominator);
+        let whole = (distance / denominator) as i128;
+        let fraction = distance % denominator;
+        let start = i128::from(from) - i128::from(self.min);
+        let (whole, fraction) = if from <= to {
+            (start + whole, fraction)
+        } else if fraction == 0 {
+            (start - whole, 0)
+        } else {
+            (start - whole - 1, denominator - fraction)
+        };
+        let limit = (cells - 1) as u128;
+        let span = u128::from(self.min.abs_diff(self.max));
+        let fraction = fraction * limit;
+        let scaled = whole as u128 * limit + fraction / denominator;
+        // Round at half a cell using the remainder from both divisions.
+        let twice_remainder =
+            (scaled % span) * 2 + u128::from((fraction % denominator) * 2 >= denominator);
+        (scaled / span + u128::from(twice_remainder >= span)) as i32
+    }
+}
+
+#[derive(Clone, Copy)]
+struct LineParameter {
+    numerator: u64,
+    denominator: u64,
+}
+
+impl LineParameter {
+    const START: Self = Self {
+        numerator: 0,
+        denominator: 1,
+    };
+    const END: Self = Self {
+        numerator: 1,
+        denominator: 1,
+    };
+
+    fn precedes(self, other: Self) -> bool {
+        u128::from(self.numerator) * u128::from(other.denominator)
+            < u128::from(other.numerator) * u128::from(self.denominator)
     }
 }
 
@@ -189,6 +273,45 @@ impl Chart {
         modes.len() <= self.series.len() && modes.iter().flatten().all(|mode| mode.valid())
     }
 
+    fn project_line(
+        &self,
+        from: ChartPoint,
+        to: ChartPoint,
+        (width, height): (i32, i32),
+    ) -> Option<[(i32, i32); 2]> {
+        let projected = [from, to].map(|point| {
+            [
+                self.x.project_unclamped(point.x, width),
+                self.y.project_unclamped(point.y, height),
+            ]
+        });
+        let safe = i128::from(i32::MIN / 2)..=i128::from(i32::MAX / 2);
+        if projected.iter().flatten().all(|value| safe.contains(value)) {
+            return Some(projected.map(|[x, y]| (x as i32, height - 1 - y as i32)));
+        }
+        let [x_entry, x_exit] = self.x.clip_parameters(from.x, to.x)?;
+        let [y_entry, y_exit] = self.y.clip_parameters(from.y, to.y)?;
+        let entry = if x_entry.precedes(y_entry) {
+            y_entry
+        } else {
+            x_entry
+        };
+        let exit = if x_exit.precedes(y_exit) {
+            x_exit
+        } else {
+            y_exit
+        };
+        if exit.precedes(entry) {
+            return None;
+        }
+        Some([entry, exit].map(|at| {
+            (
+                self.x.project_at(from.x, to.x, at, width),
+                height - 1 - self.y.project_at(from.y, to.y, at, height),
+            )
+        }))
+    }
+
     fn plot_series(
         &self,
         plot: &mut MarkerRaster,
@@ -217,12 +340,9 @@ impl Chart {
             }
             SeriesKind::Line => {
                 for points in series.points.windows(2) {
-                    line_points(
-                        size,
-                        project(points[0]),
-                        project(points[1]),
-                        &mut draw_point,
-                    );
+                    if let Some([from, to]) = self.project_line(points[0], points[1], size) {
+                        line_points(size, from, to, &mut draw_point);
+                    }
                 }
                 if let [point] = series.points.as_slice()
                     && self.x.contains(point.x)

@@ -59,7 +59,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | Group | Designs | Decisions to review |
 | --- | --- | --- |
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints), [aligned reveal and scroll motion](#proposed-aligned-reveal-and-scroll-motion) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
-| Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [paragraph trimming](#proposed-paragraph-wrap-trimming), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [field completions](#proposed-field-completion-providers), [template placeholders](#proposed-template-placeholders), [template group commands](#proposed-template-group-commands), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
+| Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [paragraph trimming](#proposed-paragraph-wrap-trimming), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [field completions](#proposed-field-completion-providers), [template placeholders](#proposed-template-placeholders), [template group commands](#proposed-template-group-commands), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies), [widget part styles](#proposed-widget-part-styles) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [structured list items](#proposed-structured-list-items), [inline chrome styles](#proposed-inline-header-and-footer-styles), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
 | Pointer, screen and content | [Click chains](#proposed-click-chains), [maximize and restore](#proposed-screen-maximize-and-restore), [incremental Markdown](#proposed-incremental-markdown), [cross-widget selection](#proposed-cross-widget-selection-and-copy), [bulk tree expansion](#proposed-bulk-tree-sibling-expansion) | Agree on chain resets, retained focus and presentation, scroll anchoring, clipboard text order, and multiple directory requests. |
 | Tooltips, notifications, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [timed notifications](#proposed-timed-notifications), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer routing, expiry and dismissal, cover blocking, wall-time replay, and rule and digit layout and selection. |
@@ -367,6 +367,35 @@ style, wide glyph hits, runtime replacement and inline click behavior.
   that a new Select commit replaces the preview's attributes, clearing
   selects the configured prompt, and multi-select toggles retain the
   first line's inline attributes.
+
+## Proposed widget part styles
+
+The [component class audit](catalog-evidence.md#widget-part-styling)
+maps the pinned public widget parts to current Termite presentation
+and open cases. Expose the equivalent paint and geometry in the
+Termite stylesheet and shared scene without introducing mounted child
+components for paint-only regions.
+
+- Resolve a part's styles in its owner's active state, with existing
+  color tokens, per-flag overrides and atomic stylesheet reload.
+  Preserve widget-wide defaults when a part has no explicit style.
+  Keep existing scoped designs for footer, tab track, progress,
+  sparkline, binding panels and notifications.
+- Add independent editor styles for caret, selection, placeholder,
+  suggestion, gutter, active line and matching bracket. Derive matching
+  and active line from the current document and cursor. Keep cursor
+  and source offsets stable under style reload; use arranged editor
+  geometry so soft wrap and tabs preserve the correct hit targets.
+- Style toggle indicators and sliders, choice rows and selection
+  markers, tree guides, directory labels, table band intersections,
+  and Markdown inline and table regions. Specify each region's paint
+  precedence, with text spans preserving their supported flags and
+  cursor or hover states applying their configured part overrides.
+  Include option separators in the same measurement and hit model.
+- Replay defaults, overrides, style reload, hover and cursor changes,
+  wrapped or clipped text, selection and resize across the six installed
+  APIs. Verify representative styled frames in Chromium and terminal
+  transports.
 
 ## Proposed structured list items
 

@@ -906,7 +906,9 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   `scatter`), `points` with `x` and `y` coordinates, and optional `marker`
   using a single-width cell glyph. Labels require five visible rows and
   legends require six. Closely spaced bars share a group offset for each
-  bar series. Out-of-range segments clip to the plot.
+  bar series. Out-of-range segments clip to the plot. Extreme
+  integer coordinates clip in data space before projection so they
+  retain the line's direction when entering or leaving the plot.
   ABI 1.72 adds optional `marker_modes` on the node alongside `chart`.
   Each entry selects the marker mode for the corresponding dataset.
   Use `null` or omit trailing entries to retain the dataset's existing

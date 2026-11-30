@@ -103,3 +103,20 @@
 {"request":{"op":"inject_interaction","input":{"kind":"pointer","pointer":{"up":"left"},"column":2,"row":1}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":31}}
 {"request":{"op":"widget_state","key":31},"expect":{"cursor":1}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":18,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":18,"rows":4}}}
+{"request":{"op":"submit","root":{"kind":"editor","key":40,"mode":"document","value":"Q\t界Z0123","rows":4,"options":{"tab_width":8}}},"expect":{}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"end","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":40}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":4,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":4,"rows":4}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":0,"pointer":{"wheel":{"x":-3,"y":0}}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":40}}
+{"request":{"op":"widget_state","key":40},"expect":{"cursor":10,"scroll":[9,0]}}
+{"request":{"op":"draw"},"expect":{"focus":40},"cells":[[0,0," Z01"]],"cell_styles":[[0,0,{"symbol":" ","width":1}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":40}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":0,"pointer":{"up":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":40}}
+{"request":{"op":"widget_state","key":40},"expect":{"cursor":5,"selection":[5,5],"scroll":[9,0],"value":"Q\t界Z0123"}}
+{"request":{"op":"draw"},"expect":{"focus":40},"cells":[[0,0," Z01"]],"cell_styles":[[1,0,{"symbol":"Z","background":260}]]}

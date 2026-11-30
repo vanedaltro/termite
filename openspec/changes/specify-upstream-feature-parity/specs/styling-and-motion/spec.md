@@ -302,6 +302,20 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND a zero-opacity modal preserves complete backdrop glyphs and their attributes across its clip boundary while keeping suspended text targets inactive
 - AND zero text opacity hides complete graphemes and their text targets while keeping their background
 
+#### Scenario: Paint widget parts with independent styles
+- GIVEN a widget has style overrides for named parts
+- WHEN its cursor, focus, hover or selection changes or a stylesheet reloads
+- THEN each part SHALL resolve its own style against the current widget state
+- AND paint, measurement and pointer targeting SHALL use the same arranged geometry
+- AND applying paint overrides SHALL preserve the mounted identity and retained widget state
+
+#### Scenario: Highlight an editor's active line and matching bracket
+- GIVEN an editor has distinct active-line and matching-bracket treatments
+- WHEN the caret moves onto a bracket and then to another line
+- THEN the editor SHALL paint the active line and matching bracket using their configured styles
+- AND moving away SHALL clear the old match and move the active-line treatment
+- AND both treatments SHALL preserve selection and grapheme geometry across resize
+
 #### Scenario: Action links repaint independently on hover
 - GIVEN a rich-text widget contains multiple inline actions and an external URL
 - WHEN the pointer moves from one action to another inside the widget

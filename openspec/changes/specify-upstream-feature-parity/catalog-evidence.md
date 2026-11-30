@@ -45,6 +45,40 @@ equivalent, a narrower existing behavior, or a proposed capability.
 | Monthly and CalendarEventStore | Gallery 61–65 checks leap-day selection and featured-date styling. [Calendar events](../../../tests/fixtures/calendar-events.ndjson) checks per-date styles, replacement and removal, retained selection, and events on another month. [Calendar presentation](../../../tests/fixtures/calendar-presentation.ndjson) checks independently styled headers, adjacent-month dates, layered day and event styles, compact layout, pointer navigation, and supported date bounds. [Native calendar tests](../../../crates/termite/tests/visuals.rs) check invalid-date rollback | Verify the release installs on the declared hosts |
 | Logo, Mascot and Block | Custom drawing and cell-buffer paths provide building blocks for original artwork and framed content | Document the branded equivalents and verify the remaining titled border cases |
 
+### Widget part styling
+
+The Textual 8.2.8 export audit loaded all 42 public widget classes.
+Twelve expose named component classes after excluding the shared
+scrollbar parts. Several more compose public-facing internal parts
+such as the footer shortcut, progress bar, and tab underline. The
+table records functional equivalents and the cases still to deliver.
+[Pinned exports](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/__init__.py#L52)
+
+| Pinned component parts | Termite evidence and remaining scope |
+| --- | --- |
+| Input, MaskedInput and TextArea cursor, selection, placeholder, suggestion, gutter, cursor line and matching bracket | [Editor replays](../../../tests/fixtures/editor-soft-wrap.ndjson) cover focus and selection paint, line numbers, syntax colors and resize. The [editor label probe](#editor-part-styling) identifies the independently configurable parts and matching state to add. |
+| Checkbox, RadioButton and Switch button, label and slider | [Toggle replay](../../../tests/fixtures/toggle-position.ndjson) covers indicator order and existing label display. [Widget parts](design.md#proposed-widget-part-styles) tracks independent indicator and slider paint. |
+| OptionList and SelectionList options, separator, hover, disabled and selection indicators | [Choice viewport](../../../tests/fixtures/choice-viewport.ndjson) and [paging](../../../tests/fixtures/choice-paging.ndjson) cover state and routing. [Widget parts](design.md#proposed-widget-part-styles) tracks explicit separators and independently styled rows and indicators. |
+| Tree and DirectoryTree cursor, guides, labels, files, folders, extensions and hidden entries | [Tree navigation](../../../tests/fixtures/tree-navigation.ndjson) covers keyed navigation, branch state, and provider results. [Widget parts](design.md#proposed-widget-part-styles) tracks configurable guides and directory segment paint. |
+| DataTable header, pinned bands, cursor, hover and stripes | [Table cursor style](../../../tests/fixtures/data-table-cursor-style.ndjson), [hover](../../../tests/fixtures/data-table-hover.ndjson), and [headers and stripes](../../../tests/fixtures/data-table-header-and-stripes.ndjson) cover the corresponding paint bands. [Widget parts](design.md#proposed-widget-part-styles) tracks independent styles at band intersections. |
+| Sparkline minimum and maximum colors, ProgressBar track and state, and loading cover | [Sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson) verifies per-sample paint. [Sparkline summaries](design.md#proposed-sparkline-bucket-summaries), [progress presentation](design.md#proposed-progress-bar-gradient-and-status), and [loading cover](design.md#proposed-loading-indicators-and-component-covers) track configurable bounds, gradients and status treatments. |
+| Footer shortcut and description, KeyPanel subsections, tab track, and toast title | The [inline chrome](design.md#proposed-inline-header-and-footer-styles), [binding tables](design.md#proposed-key-and-help-binding-tables), [tab track](design.md#proposed-animated-tab-track-and-active-tab-reveal), and [notification](design.md#proposed-timed-notifications) designs cover these parts. |
+| Markdown emphasis, inline code, and table header and lines | [Markdown attributes](../../../tests/fixtures/markdown-attributes.ndjson) checks styled inline runs. [Widget parts](design.md#proposed-widget-part-styles) tracks configurable inline and table paint. |
+
+### Editor part styling
+
+A mounted Textual Input painted its placeholder in red while the
+cursor kept its own style. A TextArea containing `f(a)` showed a
+green active line and a blue matching close bracket when the caret
+landed on the open bracket. Moving to the second line removed the
+bracket highlight and moved the green background to the new active
+line. Termite uses a shared selection and caret style and preserves
+literal placeholder text, but the independently configurable regions
+and matching-bracket paint are open. The native Termite replay accepted
+the two nested part selector declarations and produced the identical
+frame before and after the stylesheet change.
+[Pinned Input](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_input.py#L171) · [Pinned TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L197)
+
 ### Consecutive clicks and canceled gestures
 
 A mounted Textual 8.2.8 app received timed mouse events through
