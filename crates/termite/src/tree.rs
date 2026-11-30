@@ -398,13 +398,16 @@ impl Tree {
         };
         let suffix = match (&entry.children, expanded) {
             (NodeChildren::Pending { .. }, true) => " (loading)".to_owned(),
-            (NodeChildren::Failed { message, .. }, true) => format!(" (error: {message})"),
+            (NodeChildren::Failed { message, .. }, true) => {
+                let first_line = message.lines().next().unwrap_or("");
+                format!(" (error: {first_line})")
+            }
             _ => String::new(),
         };
         format!(
             "{}{marker} {}{suffix}",
             "  ".repeat(visible.depth),
-            entry.label
+            entry.label.lines().next().unwrap_or("")
         )
     }
 

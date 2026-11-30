@@ -53,7 +53,7 @@
   - [x] Report known and indeterminate worker progress from hosts and native threads and reject updates after completion or cancellation. [Shared progress replay](../../../tests/fixtures/worker-progress.ndjson)
   - [x] Route structured application messages through active mounted components and expose scoped default actions with explicit propagation control. [Shared message replay](../../../tests/fixtures/messages.ndjson)
   - [x] Add atomic validated state transactions, computed values, and mounted watcher actions. [Shared reactive replay](../../../tests/fixtures/reactive-state.ndjson)
-- [x] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior. [Layout release evidence](release-audit.md#screen-placement-constraints)
+- [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior. [Layout release evidence](release-audit.md#screen-placement-constraints)
   - [x] Observe optimal width expansion separately from final fractional allocation in pinned flow and grid layouts. [Mounted sizing probes](catalog-evidence.md#optimal-width-expansion)
   - [x] Implement the approved [expansion design](design.md#proposed-optimal-width-expansion) and verify nested widths, resize, mixed fractions and grid measurements in Rust. [Width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
   - [x] Verify width expansion across all six installed APIs. [Installed consumer evidence](release-audit.md#stream-layout-and-width-expansion)
@@ -63,6 +63,8 @@
   - [x] Implement retained placements from the approved [stream layout design](design.md#proposed-stylesheet-stream-layout) and verify geometry and routing across installed APIs. [Installed consumer evidence](release-audit.md#stream-layout-and-width-expansion) · [Raised item reload and reveal](../../../tests/fixtures/stylesheet-stream.ndjson#L39)
   - [x] Route wheel and keyboard scrolling, reveal descendants through nested viewports, and persist resize-clamped offsets. [Shared scroll replay](../../../tests/fixtures/scroll-regions.ndjson)
   - [x] Support forced programmatic offsets and reveal across locked overflow axes, and route diagonal wheel axes independently through nested viewports. [Shared scroll policy replay](../../../tests/fixtures/scroll-policy.ndjson)
+  - [x] Compare pinned aligned reveal and general scroll motion, and verify existing nearest reveal and explicit offsets across installed APIs. [Mounted scroll probe](catalog-evidence.md#aligned-reveal-and-scroll-motion)
+  - [ ] Review the [aligned reveal and scroll motion design](design.md#proposed-aligned-reveal-and-scroll-motion), then verify aligned and timed movements through installed APIs and display profiles.
   - [x] Route unused wheel axes from fields and wrapped or unwrapped editors to their enclosing scroll regions. [Editor wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L34)
   - [x] Forward unused wheel axes from lists, trees, Markdown views, logs, and tables. Verify diagonal table input and preserve the selected Markdown link when its viewport stays put. [Collection and viewer wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L58)
   - [x] Bound a log's horizontal wheel to the retained cell width. Verify parent handoff, independent diagonal axes, explicit horizontal crop, and persistence of the vertical tail state. [Log wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L128)
@@ -200,13 +202,14 @@
   - [x] Verify the pinned footer palette action across scope changes, scrolling, clipping, and live pointer invocation. [Footer palette replay](../../../tests/fixtures/footer-palette.ndjson)
   - [x] Verify divider sizing, active underline, wraparound keys and pointer routing in the configurable single-row strip. [Tab strip replay](../../../tests/fixtures/tab-strip.ndjson)
   - [x] Verify custom collapsible title symbols, keyed title updates, wide-cell clipping and keyboard and pointer toggling across the six installed APIs. [Collapsible replay](../../../tests/fixtures/collapsible-symbols.ndjson)
+  - [x] Compare mounted multiline captions and verify Termite's plain one-row behavior. [Tab and disclosure probe](catalog-evidence.md#multiline-tab-and-disclosure-captions)
   - [x] Verify an opt-in empty switcher, keyed additions without reveal, focus recovery, and retained edits across the six installed APIs. [Empty switcher replay](../../../tests/fixtures/switcher-empty.ndjson)
   - [x] Keep long-list cursor reveal and wheel panning within the allocated viewport. Verify retained and removed selection keys after replacement. [List viewport replay](../../../tests/fixtures/list-viewport.ndjson)
   - [x] Compare mounted ListItem children and multiline geometry against Termite. [Structured item probe](catalog-evidence.md#structured-list-item-content)
   - [ ] Review the [structured list item design](design.md#proposed-structured-list-items), then implement mounted children and verify measured heights, selection and live input across the release profiles.
   - [x] Verify tree paging, parent and sibling movement, branch toggling, and lazy directory tickets in all six APIs and live Chromium and terminal input. [Tree verification](release-audit.md#tree-navigation-in-abi-177)
   - [ ] Review the [bulk tree expansion design](design.md#proposed-bulk-tree-sibling-expansion), then verify Shift+Space and multiple directory tickets across installed APIs.
-  - [ ] Review the proposed animated indicator row and horizontal reveal design, then verify it across the release profiles.
+  - [ ] Review the [animated tab track and active-tab reveal design](design.md#proposed-animated-tab-track-and-active-tab-reveal), then verify it across the release profiles.
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
   - [x] Activate the current table cursor coordinate by pointer when enabled. [Shared click activation replay](../../../tests/fixtures/data-table-click-activation.ndjson)
   - [x] Animate table reveal on the shared clock with resize, interruption, and reduced motion. [Shared animated table replay](../../../tests/fixtures/data-table-animated-reveal.ndjson)
@@ -273,7 +276,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 ## Milestone 6 execution order
 
 - [x] Audit the inventory rows against the five delivered milestones. [First-pass audit](release-audit.md)
-- [ ] Review the release scope, design and task order with the maintainer. Confirm the declared host profiles.
+- [ ] Review the [release scope, design and task order](design.md#maintainer-review) with the maintainer. Confirm the declared host profiles.
 - [x] Replace Ratatui terminal output and verify dependency removal before the release conformance run. [Local rendering profiles](release-audit.md#termite-owned-terminal-output)
 - [ ] Close application model and navigation gaps and verify routed events, owner teardown, mode restoration and help through staged consumers.
 - [ ] Close geometry, scrolling, cascade, theme and decoration gaps and verify constrained, overlapping and resized scenes on all six APIs.

@@ -1,14 +1,14 @@
 {"request":{"op":"inject_interaction","input":{"kind":"resize","columns":16,"rows":4}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":16,"rows":4}}}
-{"request":{"op":"submit","root":{"kind":"panes","key":1,"mode":"collapsible","items":[{"label":"Original","node":{"kind":"label","key":2,"text":"Details"}}]}},"expect":{}}
+{"request":{"op":"submit","root":{"kind":"panes","key":1,"mode":"collapsible","items":[{"label":"Original\r\nHidden line","node":{"kind":"label","key":2,"text":"Details"}}]}},"expect":{}}
 {"request":{"op":"draw"},"expect":{"focus":1},"cells":[[0,0,"▸ Original"],[0,1,"       "]]}
-{"request":{"op":"submit","root":{"kind":"panes","key":1,"mode":"collapsible","collapsible_symbols":{"collapsed":"界+","expanded":"−"},"items":[{"label":"Original","node":{"kind":"label","key":2,"text":"Details"}}]}},"expect":{"lifecycle":[]}}
+{"request":{"op":"submit","root":{"kind":"panes","key":1,"mode":"collapsible","collapsible_symbols":{"collapsed":"界+","expanded":"−"},"items":[{"label":"Original\r\nHidden line","node":{"kind":"label","key":2,"text":"Details"}}]}},"expect":{"lifecycle":[]}}
 {"request":{"op":"draw"},"expect":{"focus":1},"cells":[[2,0,"+ Original"]],"cell_styles":[[0,0,{"symbol":"界","width":2}],[1,0,{"symbol":"","width":0}]]}
 {"request":{"op":"inject_interaction","input":{"kind":"pointer","pointer":{"down":"left"},"column":1,"row":0}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
 {"request":{"op":"poll_widget"},"expect":{"key":1,"outcome":{"kind":"pane_changed","pane":2}}}
 {"request":{"op":"draw"},"expect":{"focus":1},"cells":[[0,0,"− Original"],[0,1,"Details"]]}
-{"request":{"op":"submit","root":{"kind":"panes","key":1,"mode":"collapsible","collapsible_symbols":{"collapsed":"界+","expanded":"v"},"items":[{"label":"Updated","node":{"kind":"label","key":2,"text":"Details"}}]}},"expect":{"lifecycle":[]}}
+{"request":{"op":"submit","root":{"kind":"panes","key":1,"mode":"collapsible","collapsible_symbols":{"collapsed":"界+","expanded":"v"},"items":[{"label":"Updated\nHidden line","node":{"kind":"label","key":2,"text":"Details"}}]}},"expect":{"lifecycle":[]}}
 {"request":{"op":"active_pane","key":1},"expect":{"pane":2}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,0,"v Updated"],[0,1,"Details"]]}
 {"request":{"op":"inject_interaction","input":{"kind":"key","key":"enter","phase":"press"}},"expect":{"accepted":true}}
@@ -17,7 +17,7 @@
 {"request":{"op":"inject_interaction","input":{"kind":"resize","columns":1,"rows":4}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":1,"rows":4}}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,0," "],[0,1," "]]}
-{"request":{"op":"submit","root":{"kind":"panes","key":1,"mode":"collapsible","collapsible_symbols":{"collapsed":""},"items":[{"label":"Updated","node":{"kind":"label","key":2,"text":"Details"}}]}},"expect":{"lifecycle":[]}}
+{"request":{"op":"submit","root":{"kind":"panes","key":1,"mode":"collapsible","collapsible_symbols":{"collapsed":""},"items":[{"label":"Updated\nHidden line","node":{"kind":"label","key":2,"text":"Details"}}]}},"expect":{"lifecycle":[]}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,0,"U"]]}
 {"request":{"op":"set_pane","key":1,"pane":2},"expect":{"changed":true}}
 {"request":{"op":"poll_widget"},"expect":{"key":1,"outcome":{"kind":"pane_changed","pane":2}}}

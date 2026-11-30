@@ -704,6 +704,7 @@ impl Session {
         force: bool,
     ) -> Result<bool, Error> {
         let mut changed = false;
+        let mut inner_clips: Vec<(Key, Option<Key>)> = Vec::new();
         for owner in self.scroll_ancestors(key, false) {
             let Some(frame) = &self.frame else { break };
             let Some(target) = frame.arranged_bounds(key) else {
@@ -723,9 +724,24 @@ impl Session {
             if child.is_some_and(|key| frame.is_fixed_flow_child(key)) {
                 continue;
             }
+            // Only the part an inner viewport can display is relevant to an outer reveal.
+            let target = inner_clips
+                .iter()
+                .filter_map(|&(owner, child)| {
+                    child
+                        .and_then(|key| frame.layer_viewport(key))
+                        .or_else(|| frame.scroll_layout(owner).map(|layout| layout.viewport))
+                })
+                .fold(target, Rect::intersection);
+            if target.empty() {
+                break;
+            }
             let viewport = raised
                 .or_else(|| child.and_then(|key| frame.layer_viewport(key)))
                 .unwrap_or(layout.viewport);
+            if raised.is_none() {
+                inner_clips.push((owner, child));
+            }
             let dx = reveal_delta(viewport.x, viewport.right(), target.x, target.right());
             let dy = reveal_delta(viewport.y, viewport.bottom(), target.y, target.bottom());
             let (x, y) = layout.state.offset(dx, dy);

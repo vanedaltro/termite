@@ -297,6 +297,25 @@ same paint and state transitions, clicks on wide continuation cells,
 resize clipping, optional prefixes, and programmatic activation.
 [Pinned Collapsible guide](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/widgets/collapsible.md) · [Shared replay](../../../tests/fixtures/collapsible-symbols.ndjson)
 
+### Multiline tab and disclosure captions
+
+In a mounted Textual 8.2.8 app, a tab labeled `A\nHidden long line`
+painted `A` in a one-row slot. The slot was 18 cells wide, including
+padding, because the second line contributed to its width. In the same
+app, a collapsible title labeled `First\nSecond` occupied two rows.
+A primary click on the second title row expanded the body and moved
+the following label down.
+[Pinned Tab](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tabs.py#L95) · [Pinned CollapsibleTitle](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_collapsible.py#L18)
+
+Termite's plain captions reserve one row and measure their first line.
+The tab replay checks that an LF in the first caption preserves the
+divider and later caption's hit cells. The disclosure replay checks a
+CRLF caption and a keyed LF title replacement with the existing content
+origin and open state. All six staged APIs matched the 38 tab and
+24 disclosure checkpoints. The [styled label design](design.md#proposed-styled-widget-labels)
+tracks opt-in measurement and routing for the pinned behavior.
+[Tab replay](../../../tests/fixtures/tab-strip.ndjson) · [Disclosure replay](../../../tests/fixtures/collapsible-symbols.ndjson)
+
 ### Empty ContentSwitcher selection
 
 A mounted Textual 8.2.8 ContentSwitcher with no initial ID showed no
@@ -306,6 +325,39 @@ empty. Revealing the first input again restored its edited value.
 Termite's opt-in empty switcher uses the same visibility and
 retention outcomes. The existing default selects the first item.
 [Pinned ContentSwitcher implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_content_switcher.py) · [Shared replay](../../../tests/fixtures/switcher-empty.ndjson)
+
+### Aligned reveal and scroll motion
+
+A mounted Textual 8.2.8 scroll region had six visible rows and
+a two-row target starting at content row 10. Nearest reveal
+stopped at offset 6, centered reveal at 8, and top alignment
+at 10. A separate linear scroll to offset 16 produced an
+intermediate offset and called the completion callback once.
+[Pinned reveal](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L3525) · [Pinned scroll timing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L2859)
+
+Termite's `reveal_component` reached the same nearest-edge offset.
+Explicit `scroll_to` requests at offsets 8 and 10 produced the same
+centered and leading-edge frames. The current general scroll API
+requires callers to calculate those offsets and moves immediately.
+All six staged APIs passed the 44 scroll-region checkpoints.
+The [aligned reveal and motion design](design.md#proposed-aligned-reveal-and-scroll-motion)
+tracks the missing calculation and timing. Existing widget-specific
+animations cover [table reveal](../../../tests/fixtures/data-table-animated-reveal.ndjson),
+[log tail following](../../../tests/fixtures/log-animated-scroll.ndjson),
+and [footer wheel movement](../../../tests/fixtures/footer-animation.ndjson).
+[Shared scroll replay](../../../tests/fixtures/scroll-regions.ndjson#L32)
+
+In a second Textual 8.2.8 probe, the target was below a three-row
+locked inner viewport. Ordinary reveal returned false and both owners
+stayed at offset 0. Forced reveal moved the inner viewport to offset 4
+and left the outer at 0. The corresponding Termite replay initially
+moved the outer owner during ordinary reveal. Reveal now carries the
+inner viewport's visible slice outward, while preserving the promoted
+screen clip for raised descendants.
+All 58 scroll-region checkpoints passed across the six staged APIs.
+The overlay and named-layer replays and local Chromium suite passed
+on the same runtime.
+[Nested reveal regression](../../../tests/fixtures/scroll-regions.ndjson#L45)
 
 ### Collection viewport height
 
@@ -362,6 +414,13 @@ the highlight to the root when there was no next branch. Shift+Left
 selects the parent and Shift+Up selects the preceding sibling or
 the parent. The Termite replay checks these keys, recalculates the
 page size after resize, and exercises the directory result ticket.
+
+A mounted tree also rendered the first line of a multiline label and
+kept the following entry on the next row. Clicking that row selected
+the following entry. The Termite replay exercises a CRLF label and a
+multiline directory error, then checks paint and pointer selection on
+the next row.
+[Pinned label processing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L852) · [Tree row replay](../../../tests/fixtures/tree-navigation.ndjson#L89)
 
 The pinned Shift+Space action expanded two collapsed sibling
 branches together and collapsed both on the next press, keeping

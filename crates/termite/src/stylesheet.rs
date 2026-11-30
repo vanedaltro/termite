@@ -2107,6 +2107,25 @@ impl Styles {
         style
     }
 
+    pub(crate) fn raised_opacity(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        mut opacity: u8,
+    ) -> u8 {
+        for end in (1..path.len()).rev() {
+            if opacity == 0 {
+                break;
+            }
+            if let Some((_, Value::Opacity(ancestor))) =
+                self.winners(&path[..end], context)[Property::Opacity as usize]
+            {
+                opacity = ((u16::from(opacity) * u16::from(*ancestor) + 127) / 255) as u8;
+            }
+        }
+        opacity
+    }
+
     pub(crate) fn surface(
         &self,
         path: &[&Node],

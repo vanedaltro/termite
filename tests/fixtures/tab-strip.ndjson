@@ -1,6 +1,6 @@
 {"request":{"op":"inject_interaction","input":{"kind":"resize","columns":16,"rows":4}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":16,"rows":4}}}
-{"request":{"op":"submit","root":{"kind":"panes","key":10,"id":"tabs","mode":"tabs","tab_strip":{"divider":"界","active_underline":"single"},"items":[{"label":"A","node":{"kind":"label","key":11,"text":"Alpha"}},{"label":"表","node":{"kind":"label","key":12,"text":"Middle"}},{"label":"Z","node":{"kind":"label","key":13,"text":"Last"}}]}},"expect":{}}
+{"request":{"op":"submit","root":{"kind":"panes","key":10,"id":"tabs","mode":"tabs","tab_strip":{"divider":"界","active_underline":"single"},"items":[{"label":"A\nHidden long line","node":{"kind":"label","key":11,"text":"Alpha"}},{"label":"表","node":{"kind":"label","key":12,"text":"Middle"}},{"label":"Z","node":{"kind":"label","key":13,"text":"Last"}}]}},"expect":{}}
 {"request":{"op":"draw"},"expect":{"focus":10},"cells":[[0,1,"Alpha"]]}
 {"request":{"op":"inspect_cell","column":1,"row":0,"attributes":true},"expect":{"symbol":"A","bold":true,"foreground":2,"background":260,"attributes":{"underline":"single"}}}
 {"request":{"op":"inspect_cell","column":2,"row":0,"attributes":true},"expect":{"symbol":" ","background":260,"attributes":{"underline":"none"}}}

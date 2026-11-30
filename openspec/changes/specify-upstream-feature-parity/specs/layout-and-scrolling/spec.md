@@ -195,6 +195,7 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - AND the normal siblings and scroll extent exclude the raised footprints
 - AND the later visible overlay paints and owns hits above the earlier overlay
 - AND hiding or suspending it removes its hit regions without changing its mounted identity
+- AND the overlay SHALL retain the opacity of its mounted ancestors when composited against the raised backdrop
 
 #### Scenario: Raise a child inside a collapsed layout container
 - GIVEN an otherwise empty auto-sized container has a screen overlay as a descendant
@@ -223,6 +224,21 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 ### Requirement: Scrollable regions
 Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scrollbar position and size, gutter reservation and visibility, programmatic reveal, and clamped offsets after resize or content changes.
 
+#### Scenario: Reveal a descendant using explicit alignment
+- GIVEN a target is mounted inside nested scrollable owners
+- WHEN the caller requests center or start alignment on an enabled axis
+- THEN the runtime SHALL calculate offsets from arranged bounds and effective viewports
+- AND each offset SHALL respect the applicable overflow policy and clamp to the current extent
+- AND the existing reveal operation SHALL continue to use nearest placement
+
+#### Scenario: Retain geometry during an animated scroll
+- GIVEN a mounted scroll region starts a timed scroll with an optional completion action
+- WHEN the clock advances, the extent changes, or one axis receives a replacement request
+- THEN sampled offsets SHALL determine paint, pointer targets, and scrollbar state
+- AND the destination SHALL clamp to available content and an unchanged axis SHALL keep moving
+- AND normal completion SHALL dispatch the action once while removed owners SHALL discard it
+- AND reduced motion SHALL reach the destination immediately
+
 #### Scenario: Hand unused widget wheel axes to enclosing regions
 - GIVEN a field, editor, choice list, tree, table, Markdown view, or log is mounted inside a scroll region
 - WHEN pointer wheel input reaches the widget and an axis cannot move its viewport
@@ -249,6 +265,13 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - GIVEN a child is focused beyond the lower edge of a scrolling container
 - WHEN the runtime reveals the focused child and the container then grows
 - THEN the child is visible and the new scroll offset remains within the new bounds
+
+#### Scenario: Reveal uses the visible slice of an inner viewport
+- GIVEN a target lies entirely outside a locked inner viewport inside an outer scrolling region
+- WHEN the runtime performs an ordinary reveal
+- THEN it SHALL retain both scroll offsets
+- AND a forced reveal SHALL move the inner viewport within its extent
+- AND outer reveal SHALL use only the slice the inner viewport can display
 
 #### Scenario: Reserve a scrollbar gutter
 

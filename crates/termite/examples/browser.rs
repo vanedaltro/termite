@@ -31,7 +31,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error> {
     session.set_stylesheet(
         "#clip { width: 8; height: 3; overflow-y: auto; scrollbar-visibility: hidden; }
-         #raised { overlay: screen; width: 8; height: 1; offset: 12 1; constrain: inside; }
+         #stage { background: black; }
+         #veil { opacity: 50%; }
+         #raised { overlay: screen; width: 8; height: 1; offset: 12 1; constrain: inside; color: white; }
          #tail { height: 5; }",
     )?;
     let shapes = [Color::Indexed(1), Color::Indexed(4)]
@@ -92,7 +94,7 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
     let tree = Tree::new(
         vec![TreeEntry {
             key: 101,
-            label: "Root".into(),
+            label: "Root\nFolder description".into(),
             children: TreeChildren::Branch(
                 ["Alpha", "Beta"]
                     .into_iter()
@@ -107,44 +109,48 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
         }],
         3,
     );
-    session.submit(Node::column(
-        1,
-        vec![
-            Node::column(
-                2,
-                vec![
-                    Node::label(3, "Anchor"),
-                    Node::column(11, vec![Node::button(4, "Raised", 52).identified("raised")]),
-                    Node::label(5, "Tail").identified("tail"),
-                ],
-            )
-            .identified("clip"),
-            Node::label(6, "Mode\tOverlay"),
-            drawing,
-            chart,
-            Node::widget(
-                9,
-                Widget::Choice(Choice::new(
-                    ChoiceKind::Options,
-                    "ABCDE"
-                        .chars()
-                        .enumerate()
-                        .map(|(index, label)| ChoiceItem {
-                            key: index as u64 + 1,
-                            label: if label == 'B' {
-                                "B\nDetails".into()
-                            } else {
-                                label.to_string()
-                            },
-                            disabled: index == 3,
-                        })
-                        .collect(),
-                    3,
-                )),
-            ),
-            Node::widget(10, Widget::tree(tree)),
-        ],
-    ))
+    session.submit(
+        Node::column(
+            1,
+            vec![
+                Node::column(
+                    2,
+                    vec![
+                        Node::label(3, "Anchor"),
+                        Node::column(11, vec![Node::button(4, "Raised", 52).identified("raised")])
+                            .identified("veil"),
+                        Node::label(5, "Tail").identified("tail"),
+                    ],
+                )
+                .identified("clip"),
+                Node::label(6, "Mode\tOverlay"),
+                drawing,
+                chart,
+                Node::widget(
+                    9,
+                    Widget::Choice(Choice::new(
+                        ChoiceKind::Options,
+                        "ABCDE"
+                            .chars()
+                            .enumerate()
+                            .map(|(index, label)| ChoiceItem {
+                                key: index as u64 + 1,
+                                label: if label == 'B' {
+                                    "B\nDetails".into()
+                                } else {
+                                    label.to_string()
+                                },
+                                disabled: index == 3,
+                            })
+                            .collect(),
+                        3,
+                    )),
+                ),
+                Node::widget(10, Widget::tree(tree)),
+            ],
+        )
+        .identified("stage"),
+    )
 }
 
 fn configure_workspace(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {

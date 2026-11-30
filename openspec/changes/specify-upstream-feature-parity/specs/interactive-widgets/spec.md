@@ -254,8 +254,8 @@ stroke, and a formatted three-row display that retains its source value.
 ### Requirement: Styled control and collection labels
 
 Termite SHALL support opt-in attributed labels in buttons, choice rows,
-selected value previews, tree entries and tab captions while preserving
-plain-string labels.
+selected value previews, tree entries, tab captions, and collapsible
+titles while preserving plain-string labels.
 
 #### Scenario: A styled label preserves keyed state and visible hit geometry
 
@@ -285,6 +285,14 @@ plain-string labels.
 - THEN the control SHALL emit the text activation and preserve its ordinary outcome
 - AND a disabled button SHALL suppress both outcomes
 - AND an explicit inline target on a disabled option in an enabled list SHALL stay actionable while the option remains unselectable
+
+#### Scenario: Measure a multiline attributed pane caption
+- GIVEN an opt-in tab caption and a collapsible title each contain more than one line
+- WHEN the pane is arranged or resized
+- THEN the tab SHALL measure its widest line while painting its first line in the tab bar
+- AND the collapsible SHALL reserve space for the title's wrapped rows ahead of the body
+- AND an ordinary click on any visible title row SHALL toggle the same pane
+- AND the plain caption API SHALL retain its one-row geometry
 
 ### Requirement: Attributed headers and independently styled footer hints
 An opt-in header SHALL render attributed title and subtitle content.
@@ -346,6 +354,8 @@ occupy more than one row. It SHALL preserve the single-row plain item API.
 
 ### Requirement: Tree navigation and branch gestures
 Trees SHALL support cursor paging, parent and sibling traversal, and expand or collapse the current branch by keyboard.
+Each visible entry SHALL occupy one row, using the first line of its
+plain label and any directory error summary for measurement and paint.
 
 #### Scenario: Navigate visible tree branches and load directories from the keyboard
 - GIVEN a tree has expanded branches, collapsed branches and a lazily loaded directory

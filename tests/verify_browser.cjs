@@ -399,6 +399,10 @@ async function verifyScreenOverlay(page) {
                     .map((cell) => cell.symbol).join("") === "Raised";
         }, [columns, column, row]);
         await raisedAt(24, 12, 2);
+        assert.equal(await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[2 * columns + 12].foreground;
+        }), "#808080");
         assert.equal(await page.evaluate(() =>
             window.lastTermiteFrame.cells.slice(72, 87).map((cell) => cell.symbol).join("")),
             "Mode    Overlay");

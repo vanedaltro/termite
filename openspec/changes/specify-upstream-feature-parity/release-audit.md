@@ -181,6 +181,27 @@ still needs a hosted candidate run.
 
 ## Verified baseline results
 
+GitHub Actions verified `48ca463` on remote `main`. The Ubuntu 24.04
+Chromium step ran the attributed frame comparison, SVG clipping and
+decoration raster checks, conceal, blink, and reduced-motion assertions
+from that commit. The Ubuntu and macOS 15 jobs passed the installed
+consumers and Ratatui dependency checks.
+[Baseline job results](https://github.com/vanedaltro/termite/actions/runs/46327827883)
+
+The later candidate `f700e9d` is saved on the local
+`verify/milestone-6-f700e9d` branch. It passed strict OpenSpec
+validation and the local Chromium verifier with Rust 1.88 and
+single-process Chromium. The clean source install built the same
+commit with Rust 1.88 on macOS arm64. Rust, C, C++, Python, Go and Lua
+each matched 6,149 replies across 137 replays. The installation suite
+passed the current fullscreen, fixed and inline PTYs and the five
+ABI 1.0 client checks. The local workflow commands also passed
+workspace tests, all-feature and all-target compilation, the three
+optional fullscreen backends, the bare-metal build, and all 11
+Ratatui dependency profiles. Hosted candidate verification remains
+open because the GitHub push requires working write credentials.
+[Consumer runner](../../../tests/verify-consumers.sh) · [Hosted workflow](../../../.github/workflows/foundation.yml)
+
 The [main-branch CI run for `84e2653`](https://github.com/vanedaltro/termite/actions/runs/46092292110) passed workspace tests, staged consumer checks and optional fullscreen backend PTYs on Ubuntu 24.04 and macOS 15. The Ubuntu job also passed its Chromium transport check and the bare-metal build. The workflow gates those last two checks to Linux.
 
 A local rerun of `tests/verify-consumers.sh` passed against the same tracked implementation on macOS 26.7 arm64 with Rust 1.99.1, Go 1.27.4 and Homebrew Lua 5.4. Each language matched the counter and dashboard checks and all 95 workspace, 191 gallery, 22 transport and four authoring replay replies. The run passed its ABI probes and live terminal checks, including Crossterm fullscreen, fixed and inline. An external Cargo project using a local path dependency built and ran the counter offline and passed seven action checkpoints.
@@ -463,7 +484,7 @@ fixture. Rust 1.88 checked the workspace with all features and targets.
 
 ### Tree navigation in ABI 1.77
 
-All 88 [tree checkpoints](../../../tests/fixtures/tree-navigation.ndjson)
+The original 88 [tree checkpoints](../../../tests/fixtures/tree-navigation.ndjson)
 passed in each of the six staged APIs. The replay checks branch
 movement, overlap when paging, cursor reveal after resize, retained
 expansion on a keyed update, and ticketed directory loading.
@@ -471,6 +492,12 @@ Local [Chromium](../../../tests/verify_browser.cjs) verified Space,
 Shift+Arrow and Page Down. The [fullscreen PTY verifier](../../../tests/verify_transport.py)
 sent Space, Down and Shift+Down and checked item outcomes in all six
 Crossterm consumers. The Rust 1.88 all-features, all-targets check passed.
+
+All 99 tree checkpoints passed in the six staged APIs after adding the
+[single-row regression](../../../tests/fixtures/tree-navigation.ndjson#L89).
+The replay checks the next entry's cell and pointer selection after a
+multiline label and after a multiline directory error. Local Chromium
+also passed tree expansion and navigation with a multiline root label.
 
 ### ABI 1.77 isolated install and local profiles
 
@@ -654,6 +681,16 @@ passed the stream, grid, dock, constraint and scroll fixtures. The
 Rust 1.88 all-feature workspace suite passed 101 tests, with two live
 terminal checks exercised separately by the consumer suite.
 [Collapsed overlay replay](../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L58)
+
+All six staged consumers matched 84 overlay replies after adding the
+[ancestor opacity cases](../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L77).
+A mounted Textual 8.2.8 label outside its two ancestors' ordinary
+clips reported 25% effective opacity when both parents were at 50%.
+Setting the outer opacity to zero kept the label's arranged bounds.
+Termite now blends against the raised backdrop at the effective
+opacity, using its existing 8-bit color rounding. The shared replay
+checks two collapsed parents and zero-opacity backdrop and hit geometry.
+Chromium checked the raised text color with a translucent parent.
 
 ### Stream layout and width expansion
 

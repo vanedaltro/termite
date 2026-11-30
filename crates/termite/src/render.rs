@@ -1640,7 +1640,7 @@ impl<'view> Painter<'_, 'view> {
                     clip,
                 });
             }
-            Some(self.begin_surface(node, bounds, clip, Some(parent_clip)))
+            Some(self.begin_surface(node, bounds, clip, Some(parent_clip), promoted))
         } else {
             None
         };
@@ -1727,7 +1727,7 @@ impl<'view> Painter<'_, 'view> {
         self.path.push(node);
         let previous_order = self.layer_order;
         self.set_child_layer_order();
-        let surface = self.begin_surface(node, position.bounds, position.clip, None);
+        let surface = self.begin_surface(node, position.bounds, position.clip, None, false);
         let content = self.frame.content_geometry_for(*position);
         self.paint_leaf(node, content.bounds, content.clip);
         let previous = self.animated_style;
@@ -1767,6 +1767,7 @@ impl<'view> Painter<'_, 'view> {
         bounds: Rect,
         clip: Rect,
         shadow_clip: Option<Rect>,
+        promoted: bool,
     ) -> SurfacePaint<'view> {
         let parent = self.background;
         let inherited = self.background.own || self.background.inherited;
@@ -1782,11 +1783,18 @@ impl<'view> Painter<'_, 'view> {
         let surface = self
             .styles
             .surface(&self.path, self.details.selectors, tint_base);
+        // Promotion paints after the ancestor opacity scopes finish.
+        let opacity = if promoted {
+            self.styles
+                .raised_opacity(&self.path, self.details.selectors, surface.opacity)
+        } else {
+            surface.opacity
+        };
         if let (Some(shadow), Some(parent_clip)) = (surface.shadow, shadow_clip) {
             self.frame
-                .paint_shadow(bounds, parent_clip, shadow, surface.opacity);
+                .paint_shadow(bounds, parent_clip, shadow, opacity);
         }
-        let opacity = self.frame.begin_opacity(clip, surface.opacity);
+        let opacity = self.frame.begin_opacity(clip, opacity);
         let edge_backdrop = (!clip.empty()
             && !self.frame.paint_effects.hidden
             && surface

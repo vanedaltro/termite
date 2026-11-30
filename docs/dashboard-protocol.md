@@ -166,7 +166,8 @@ Its anchor follows the surrounding layout and scrolling, and its paint and
 hit regions can extend to the active screen or modal clip. Sibling flow and
 scroll extents exclude the raised widget. An auto-sized ancestor can collapse
 to zero rows while its raised child stays visible, including with absolute
-positioning. Later authored overlays paint and receive hits first at overlaps.
+positioning. Raised paint combines the mounted ancestors' opacity over
+its screen backdrop. Later authored overlays paint and receive hits first at overlaps.
 `overlay: none` or `initial` restores ordinary
 placement. [Screen overlay replay](../tests/fixtures/stylesheet-screen-overlays.ndjson)
 
@@ -426,6 +427,10 @@ ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its c
 Offsets clamp after an arranged viewport grows or content shrinks. The clamped position is retained on later resizes. Public frame geometry continues to report visible entries, including clipped edges.
 
 ABI 1.18 advertises `TERMITE_CAP_FORCE_SCROLL`. The `force` boolean defaults to `false`. Set it to `true` to move along locked axes within their geometric limits while keeping the stylesheet overflow policy in effect. Native Rust provides `Session::scroll_to_forced` and `Session::reveal_component_forced`. A diagonal wheel event routes each axis to the nearest enclosing region whose offset can move in that direction.
+
+Reveal works from the inner owner outward. Each outer owner reveals the
+part of the target that can fit within the inner viewports. A target fully
+clipped by a locked inner viewport leaves the outer offset alone.
 
 ABI 1.12 advertises `TERMITE_CAP_SCROLLBARS`. A `scroll` node can include a `scrollbars` object. It accepts `horizontal` and `vertical` settings with `visibility` of `hidden`, `auto`, or `always` and a `thickness` in cells. The default hides both scrollbars. `stable_gutter: true` reserves space for an enabled axis even when its automatic bar is hidden. Right and bottom gutters reduce the reported content viewport, and occupied cells are clipped to that viewport. A small viewport always retains at least one content cell per axis.
 
@@ -709,7 +714,7 @@ unloaded directory reports `directory_requested` with its item, path, and
 ticket. The application supplies the result using `finish_directory` with the
 tree's `key`, the `ticket`, and `result` of `{"entries":[...]}` or
 `{"error":"message"}`. The result is accepted once on the active tree.
-To retry an error, collapse and expand the directory again. The tree uses its allocated rows for painting, cursor reveal, wheel offsets, and pointer hits.
+To retry an error, collapse and expand the directory again. The tree uses its allocated rows for painting, cursor reveal, wheel offsets, and pointer hits. Each entry label and directory error summary displays its first line, so each visible entry occupies one row.
 
 ABI 1.77 adds Space to toggle the current branch, plus Page Up and
 Page Down to move through visible nodes with one row of overlap.
@@ -971,6 +976,8 @@ Right select tabs. Enter or Space toggles the focused disclosure. Use
 `set_pane` with the container's `key` and `pane` to change its selection
 and `active_pane` with `key` to inspect it. Changes queue `pane_changed`.
 Inactive content retains its state and leaves the focus traversal.
+Plain tab captions and collapsible titles use the first line of each
+label for their single-row headers.
 
 ABI 1.74 adds `allow_empty_selection: true` for `mode: "switcher"`.
 With this option, omitting `active` or setting it to `null` initially

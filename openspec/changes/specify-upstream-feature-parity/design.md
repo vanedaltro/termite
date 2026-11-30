@@ -58,7 +58,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 
 | Group | Designs | Decisions to review |
 | --- | --- | --- |
-| Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
+| Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints), [aligned reveal and scroll motion](#proposed-aligned-reveal-and-scroll-motion) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
 | Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [paragraph trimming](#proposed-paragraph-wrap-trimming), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [field completions](#proposed-field-completion-providers), [template placeholders](#proposed-template-placeholders), [template group commands](#proposed-template-group-commands), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
 | Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [structured list items](#proposed-structured-list-items), [inline chrome styles](#proposed-inline-header-and-footer-styles), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
 | Pointer, screen and content | [Click chains](#proposed-click-chains), [maximize and restore](#proposed-screen-maximize-and-restore), [incremental Markdown](#proposed-incremental-markdown), [cross-widget selection](#proposed-cross-widget-selection-and-copy), [bulk tree expansion](#proposed-bulk-tree-sibling-expansion) | Agree on chain resets, retained focus and presentation, scroll anchoring, clipboard text order, and multiple directory requests. |
@@ -329,6 +329,14 @@ style, wide glyph hits, runtime replacement and inline click behavior.
 - Preserve the indicator order in checkbox and radio labels, and the
   configured disclosure symbols on a Collapsible title. Use the first
   line for toggle labels and keep their visible attributes.
+- In the opt-in caption path, keep a Tab on one row while measuring
+  its label's widest authored line. A Collapsible title measures
+  its wrapped rows at the available width and reserves their height
+  before arranging the body. All visible title rows share one
+  focus and toggle target. The configured symbol belongs to the
+  first row. Plain tab and disclosure captions keep their existing
+  first-line contract.
+  [Mounted caption comparison](catalog-evidence.md#multiline-tab-and-disclosure-captions)
 - Accept an optional plain or attributed prompt for the Select preview
   when there is no committed value. The existing default reads `Choose`.
   Updating the prompt under the same key refreshes the closed preview
@@ -985,6 +993,34 @@ caret without changing document offsets or undo history. Expose the same
 settings through Rust and the versioned document API for C, C++, Python,
 Go and Lua.
 
+## Proposed aligned reveal and scroll motion
+
+The [mounted scroll probe](catalog-evidence.md#aligned-reveal-and-scroll-motion)
+distinguishes nearest-edge reveal, centered and leading-edge reveal,
+and clock-driven motion for an ordinary scroll owner. Keep the current
+immediate commands and their defaults.
+
+- Let a new reveal option select nearest, center, or start on each
+  enabled axis. Use the target's arranged rectangle and the effective
+  viewport after fixed edges, gutters, and clipping. When the target is
+  larger than the viewport, keep its leading edge visible by default.
+  Honor overflow locks unless forced. For nested owners, calculate the
+  final inner placement first and use it for the outer owner's destination.
+- Let callers opt into absolute, relative, and reveal motions with an
+  easing curve, duration or speed, and optional completion action.
+  Reuse the session clock and reduced-motion policy. Keep each requested
+  axis independent so replacing one destination leaves the other
+  moving. Use the sampled cell offset for painting, pointer routing,
+  inspection, and scrollbar state.
+- Bind motion to the mounted owner. Clamp each destination after
+  resize and keep it within the new extent. Scrollbar drag and direct
+  scrolling supersede motion on the affected axes. Dropping the owner
+  cancels its pending completion.
+- Verify centered and leading-edge reveal, nearest defaults, nested
+  clipping, locked axes, intermediate and final frames, interruption,
+  resize, completion and reduced motion through all six installed APIs.
+  Check pointer targets during movement in Chromium and PTYs.
+
 ## Proposed stylesheet stream layout
 
 Add `layout: stream` as a vertical layout for a long sequence of
@@ -1141,6 +1177,8 @@ the existing placement and render pipeline.
   Traverse collapsed layout ancestors to keep the anchor when they
   have no ordinary footprint. Absolute placement retains the raised
   box's measured height inside a collapsed parent.
+  Blend raised paint against the screen backdrop using the opacity
+  of its mounted ancestors, including collapsed parents.
 - Paint raised subtrees after ordinary content in the active scope.
   Use authored paint order to break ties, with later overlays on top.
   Route input to the same visible cells and keep component, focus and

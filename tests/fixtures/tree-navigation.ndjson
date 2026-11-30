@@ -86,3 +86,14 @@
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
 {"request":{"op":"poll_widget"},"expect":{"key":2,"outcome":{"kind":"tree_expanded","item":21,"expanded":false}}}
 {"request":{"op":"widget_state","key":2},"expect":{"cursor":21,"expanded":[]}}
+{"request":{"op":"submit","root":{"kind":"tree","key":3,"rows":4,"entries":[{"key":31,"label":"Project\r\nFolder description","children":{"directory":"project"}},{"key":33,"label":"Other"}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,0,"▸ Project"],[0,1,"· Other"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":" "},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"directory_requested","item":31,"path":"project","ticket":2}}}
+{"request":{"op":"finish_directory","key":3,"ticket":2,"result":{"error":"Deny\nMore detail"}},"expect":{"accepted":true}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,0,"▾ Project (error: Deny)"],[0,1,"· Other"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":4,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3}}
+{"request":{"op":"poll_widget"},"expect":{"key":3,"outcome":{"kind":"cursor","item":33}}}
+{"request":{"op":"widget_state","key":3},"expect":{"cursor":33,"expanded":[31]}}
