@@ -414,12 +414,13 @@ fn footer_text(
             continue;
         }
         let target = TextTarget::Action(hint.action);
+        let (chord, label) = hint.text.split_at(hint.chord_len);
+        let label = label.lines().next().unwrap_or("");
         if presentation.compact {
-            let (chord, label) = hint.text.split_at(hint.chord_len);
             spans.push(TextSpan::plain(chord).styled(bold).targeted(target.clone()));
             spans.push(TextSpan::plain(label).targeted(target));
         } else {
-            spans.push(TextSpan::plain(&hint.text).targeted(target));
+            spans.push(TextSpan::plain(format!("{chord}{label}")).targeted(target));
         }
     }
     one_line(spans)

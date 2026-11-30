@@ -356,14 +356,19 @@ impl Widget {
         }
     }
 
-    pub(crate) fn display(&self, focused: bool, bounds: Rect) -> RichText {
-        match self {
+    pub(crate) fn display(&self, focused: bool, bounds: Rect) -> (RichText, Option<(u16, u16)>) {
+        let text = match self {
             Self::Editor(widget) => {
                 let rows = bounds.height.min(widget.rows);
-                let (x, y) = widget.unwrapped_scroll(bounds.width, rows);
-                widget
-                    .editor
-                    .display_for_widget(EDITOR_SELECTION, x, y, rows, focused)
+                let scroll = widget.unwrapped_scroll(bounds.width, rows);
+                let text = widget.editor.display_for_widget(
+                    EDITOR_SELECTION,
+                    scroll,
+                    bounds.width,
+                    rows,
+                    focused,
+                );
+                return (text, Some(scroll));
             }
             Self::Choice(widget) => widget.display(focused, bounds.height),
             Self::Tree(tree) => tree.display(focused, bounds.height),
@@ -372,7 +377,8 @@ impl Widget {
             Self::Chart(chart) => chart.display(bounds.width, bounds.height),
             Self::Markdown(view) => view.display(focused, view.scroll()).into_text(),
             Self::Log { view, rows } => view.display((*rows).min(bounds.height)),
-        }
+        };
+        (text, None)
     }
 
     fn wheel(
@@ -458,10 +464,8 @@ impl Widget {
                 _ => None,
             },
             Self::Tree(tree) => match input {
-                InteractionInput::Key { key, modifiers, .. }
-                    if *modifiers == crate::Modifiers::default() =>
-                {
-                    tree.key(key, ticket, bounds.height)
+                InteractionInput::Key { key, modifiers, .. } => {
+                    tree.key(key, *modifiers, ticket, bounds.height)
                 }
                 InteractionInput::Pointer {
                     row,
@@ -600,7 +604,7 @@ impl Session {
     /// Read a widget on the active view.
     pub fn widget(&self, key: Key) -> Option<&Widget> {
         match &self.root.as_ref()?.find(key)?.kind {
-            Kind::Widget(widget) => Some(widget),
+            Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => Some(widget),
             _ => None,
         }
     }
@@ -666,13 +670,17 @@ impl Session {
         self.ensure_open()?;
         self.refresh_stylesheet();
         let frame = self.refresh_frame()?;
-        let columns = frame
-            .content_geometry(key)
-            .map_or(0, |item| item.bounds.width);
-        let flow = frame
-            .markdown_viewports
-            .get(&key)
-            .and_then(|layout| layout.flow);
+        let (columns, flow) = frame.markdown_viewports.get(&key).map_or_else(
+            || {
+                (
+                    frame
+                        .content_geometry(key)
+                        .map_or(0, |item| item.bounds.width),
+                    None,
+                )
+            },
+            |layout| (layout.columns, layout.flow),
+        );
         let Some(Widget::Markdown(view)) = self.widget_mut(key) else {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
         };
@@ -1116,6 +1124,7 @@ impl Session {
                     scroll_pointer: snapshot.routing.scroll_pointer,
                     timeline: &snapshot.timeline,
                     now: std::time::Duration::ZERO,
+                    stream_cache: None,
                 },
             );
             options.resolve(viewport, preferred, minimum)
@@ -1576,6 +1585,10 @@ impl Session {
             (widget, _, _) => widget.input(input, bounds, ticket),
         };
         let Some(outcome) = outcome else {
+            if matches!(widget, Widget::Choice(choice) if choice.handles_page_key(input)) {
+                self.invalidate(Invalidation::Paint);
+                return Ok(true);
+            }
             return Ok(false);
         };
         let rows_changed = widget.rows() != before;

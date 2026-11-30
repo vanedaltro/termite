@@ -68,7 +68,36 @@ The editor SHALL support selection, editing, clipboard integration where availab
 - AND insertion is a single undoable edit and focus mode preserves the document
 - AND an invalid width leaves the previous configuration intact
 
+### Requirement: Markup links and Markdown
+
+Termite SHALL render escaped and trusted markup, actions and hyperlinks, Markdown headings, lists, tables, code and links, and provide a scrollable viewer with navigation and a table of contents. Applications SHALL be able to append Markdown fragments to a mounted document.
+
+#### Scenario: Markup links and Markdown conformance
+
+- GIVEN a Markdown document contains a heading and a link and the terminal lacks hyperlink support
+- WHEN the user jumps to the heading and activates a focused link
+- THEN the heading becomes visible, link text remains readable, and a semantic link event identifies its target
+
+#### Scenario: Stream Markdown with markup split across writes
+
+- GIVEN a mounted Markdown view has existing content and receives several successive fragments
+- WHEN the fragments complete an emphasis span or a link and the producer finishes
+- THEN the final document SHALL paint the completed markup and expose the correct link target
+- AND a view scrolled away from an optional tail anchor SHALL retain its reading position
+
 ## ADDED Requirements
+
+### Requirement: Select text across mounted components
+
+The application SHALL be able to enable or disable selection in read-only content and retrieve or copy the displayed text selected across multiple mounted components.
+
+#### Scenario: Copy a selection spanning two content nodes
+
+- GIVEN two selectable text nodes contain styled spans and the first wraps across lines
+- WHEN the user drags from the first node into the second and requests a copy
+- THEN the frame SHALL highlight the selected graphemes and the session SHALL return their plain text in visual reading order
+- AND copying preserves authored hard breaks, ignores soft wrap boundaries, and separates successive nodes with a newline
+- AND selection SHALL update with scroll clipping and clear when its owning screen is removed
 
 ### Requirement: Field validation diagnostics
 Text fields SHALL support multiple ordered validators and expose their

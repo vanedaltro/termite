@@ -72,6 +72,8 @@ pub(crate) struct Styles {
     pub(crate) uses_visibility: bool,
     pub(crate) uses_display: bool,
     uses_offsets: bool,
+    uses_constraints: bool,
+    pub(crate) uses_screen_overlays: bool,
     uses_layer_rules: bool,
     pub(crate) uses_shadows: bool,
     pub(crate) uses_overflow: bool,
@@ -309,6 +311,9 @@ enum Property {
     Pointer,
     OffsetX,
     OffsetY,
+    ConstrainX,
+    ConstrainY,
+    ScreenOverlay,
     Visibility,
     Display,
     Layer,
@@ -349,6 +354,7 @@ enum Property {
     TextAlign,
     TextWrap,
     TextOverflow,
+    LinePad,
     Hatch,
     Keyline,
     OutlineTop,
@@ -431,6 +437,9 @@ impl Property {
                 Self::TextAlign
                     | Self::OffsetX
                     | Self::OffsetY
+                    | Self::ConstrainX
+                    | Self::ConstrainY
+                    | Self::ScreenOverlay
                     | Self::Visibility
                     | Self::Display
                     | Self::Layer
@@ -461,6 +470,7 @@ impl Property {
                     | Self::RowSpan
                     | Self::TextWrap
                     | Self::TextOverflow
+                    | Self::LinePad
                     | Self::ScrollbarHorizontalSize
                     | Self::ScrollbarVerticalSize
                     | Self::ScrollbarVisibility
@@ -912,6 +922,8 @@ enum Value {
     Cells(u16),
     Spacing(i16),
     Offset(OffsetAmount),
+    Constraint(PlacementConstraint),
+    ScreenOverlay(bool),
     AutoSize,
     BoxFraction(f64),
     WidthExpansion(WidthExpansion),
@@ -1026,6 +1038,7 @@ pub(crate) struct GridStyle<'a> {
 pub(crate) enum LayoutKind {
     Horizontal,
     Vertical,
+    Stream,
     Grid,
 }
 
@@ -1177,6 +1190,56 @@ pub(crate) enum FlowEdge {
 pub(crate) struct PlacementStyle {
     pub visible: Option<bool>,
     pub offset: (i32, i32),
+    pub constraints: [PlacementConstraint; 2],
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ResolvedTextFlow {
+    pub flow: TextFlow,
+    line_pad: u16,
+}
+
+impl ResolvedTextFlow {
+    fn padding(self, width: u16) -> u16 {
+        self.line_pad.min(width.saturating_sub(1) / 2)
+    }
+
+    pub(crate) fn width(self, width: u16) -> u16 {
+        width - 2 * self.padding(width)
+    }
+
+    pub(crate) fn inset(self, bounds: crate::Rect) -> crate::Rect {
+        crate::Rect {
+            x: bounds
+                .x
+                .saturating_add(i32::from(self.padding(bounds.width))),
+            width: self.width(bounds.width),
+            ..bounds
+        }
+    }
+
+    pub(crate) fn intrinsic_width(self, columns: u16) -> u16 {
+        columns.saturating_add(self.line_pad.saturating_mul(2))
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum PlacementConstraint {
+    #[default]
+    None,
+    Inside,
+    Inflect,
+}
+
+impl PlacementConstraint {
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "none" => Some(Self::None),
+            "inside" => Some(Self::Inside),
+            "inflect" => Some(Self::Inflect),
+            _ => None,
+        }
+    }
 }
 
 impl Value {
@@ -1269,6 +1332,20 @@ impl Styles {
             .any(|declaration| {
                 matches!(declaration.property, Property::OffsetX | Property::OffsetY)
             });
+        self.uses_constraints =
+            rules
+                .iter()
+                .flat_map(|rule| &rule.declarations)
+                .any(|declaration| {
+                    matches!(
+                        declaration.property,
+                        Property::ConstrainX | Property::ConstrainY
+                    )
+                });
+        self.uses_screen_overlays = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::ScreenOverlay);
         self.uses_layer_rules = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1344,7 +1421,10 @@ impl Styles {
             .any(|declaration| {
                 matches!(
                     declaration.property,
-                    Property::TextAlign | Property::TextWrap | Property::TextOverflow
+                    Property::TextAlign
+                        | Property::TextWrap
+                        | Property::TextOverflow
+                        | Property::LinePad
                 )
             });
         self.uses_action_links = self.uses_action_link_hover
@@ -1525,6 +1605,14 @@ impl Styles {
             )
     }
 
+    pub(crate) fn screen_overlay(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
+        self.uses_screen_overlays
+            && matches!(
+                self.winners(path, context)[Property::ScreenOverlay as usize],
+                Some((_, Value::ScreenOverlay(true)))
+            )
+    }
+
     pub(crate) fn flow_edge(
         &self,
         path: &[&Node],
@@ -1626,6 +1714,37 @@ impl Styles {
                 },
             }
         })
+    }
+
+    pub(crate) fn stream_height_limits(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> (u16, u16) {
+        if !self.uses_box_dimensions {
+            return (0, u16::MAX);
+        }
+        let values = self.winners(path, context);
+        let insets = crate::decoration::extent(Self::resolved_content_insets(&values).vertical());
+        let content_box = matches!(
+            values[Property::BoxSizing as usize],
+            Some((_, Value::ContentBox(true)))
+        );
+        let limit = |property: Property, fallback| match values[property as usize] {
+            Some((_, Value::Offset(length))) if matches!(length.unit, OffsetUnit::Cells) => {
+                let cells = length.value.round_ties_even() as u16;
+                if content_box {
+                    cells.saturating_add(insets)
+                } else {
+                    cells.max(insets)
+                }
+            }
+            _ => fallback,
+        };
+        (
+            limit(Property::MinHeight, 0),
+            limit(Property::MaxHeight, u16::MAX),
+        )
     }
 
     pub(crate) fn alignment(
@@ -1736,7 +1855,8 @@ impl Styles {
         context: SelectorContext<'_>,
         align: TextAlign,
         overflow: TextOverflow,
-    ) -> Option<TextFlow> {
+        default_wrap: bool,
+    ) -> Option<ResolvedTextFlow> {
         if !self.uses_text_flow {
             return None;
         }
@@ -1744,24 +1864,41 @@ impl Styles {
         let text_align = winners[Property::TextAlign as usize];
         let text_wrap = winners[Property::TextWrap as usize];
         let text_overflow = winners[Property::TextOverflow as usize];
-        if text_align.is_none() && text_wrap.is_none() && text_overflow.is_none() {
+        let line_pad = match winners[Property::LinePad as usize] {
+            Some((_, Value::Cells(cells)))
+                if !matches!(text_wrap, Some((_, Value::WordWrap(false)))) =>
+            {
+                *cells
+            }
+            _ => 0,
+        };
+        if line_pad == 0 && text_align.is_none() && text_wrap.is_none() && text_overflow.is_none() {
             return None;
         }
         let align = match text_align {
             Some((_, Value::Align(align))) => *align,
             _ => align,
         };
-        Some(TextFlow {
-            align,
-            overflow: match text_overflow {
-                Some((_, Value::Overflow(overflow))) => *overflow,
-                _ if matches!(text_wrap, Some((_, Value::WordWrap(true)))) => TextOverflow::Wrap,
-                _ => overflow,
-            },
-            word_wrap: match text_wrap {
-                Some((_, Value::WordWrap(wrap))) => *wrap,
-                None => align == TextAlign::Justify && overflow == TextOverflow::Wrap,
-                Some(_) => false,
+        Some(ResolvedTextFlow {
+            line_pad,
+            flow: TextFlow {
+                align,
+                overflow: match text_overflow {
+                    Some((_, Value::Overflow(overflow))) => *overflow,
+                    _ if line_pad > 0 || matches!(text_wrap, Some((_, Value::WordWrap(true)))) => {
+                        TextOverflow::Wrap
+                    }
+                    _ => overflow,
+                },
+                word_wrap: match text_wrap {
+                    Some((_, Value::WordWrap(wrap))) => *wrap,
+                    _ if line_pad > 0 => true,
+                    None => {
+                        (default_wrap || align == TextAlign::Justify)
+                            && overflow == TextOverflow::Wrap
+                    }
+                    Some(_) => false,
+                },
             },
         })
     }
@@ -1817,6 +1954,29 @@ impl Styles {
 
     fn winners(&self, path: &[&Node], context: SelectorContext<'_>) -> Winners<'_> {
         self.winners_for(path, context, self.rules.iter().enumerate())
+    }
+
+    pub(crate) fn stream_layout_signature(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        output: &mut Vec<(usize, usize)>,
+    ) {
+        let winners = self.winners(path, context);
+        output.push((usize::MAX, usize::from(self.displayed(path, context))));
+        output.extend(self.rules.iter().enumerate().flat_map(|(rule, value)| {
+            value
+                .declarations
+                .iter()
+                .enumerate()
+                .filter_map(move |(index, declaration)| {
+                    let current = winners[declaration.property as usize]?;
+                    (declaration.property.affects_layout()
+                        && current.0.2 == rule
+                        && current.0.3 == index)
+                        .then_some((rule, index))
+                })
+        }));
     }
 
     fn winners_for<'a>(
@@ -2088,7 +2248,7 @@ impl Styles {
         viewport: crate::Size,
     ) -> PlacementStyle {
         let visible = self.visibility(path, context);
-        if !self.uses_offsets {
+        if !self.uses_offsets && !self.uses_constraints {
             return PlacementStyle {
                 visible,
                 ..PlacementStyle::default()
@@ -2105,6 +2265,12 @@ impl Styles {
                 offset(Property::OffsetX, bounds.width),
                 offset(Property::OffsetY, bounds.height),
             ),
+            constraints: [Property::ConstrainX, Property::ConstrainY].map(|property| match winners
+                [property as usize]
+            {
+                Some((_, Value::Constraint(constraint))) => *constraint,
+                _ => PlacementConstraint::None,
+            }),
         }
     }
 
@@ -2929,6 +3095,26 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 .collect(),
         );
     }
+    if property == "constrain" {
+        let axes = if value == "initial" {
+            [Value::Initial, Value::Initial]
+        } else {
+            let mut fields = value.split_ascii_whitespace();
+            let x = PlacementConstraint::parse(fields.next()?)?;
+            let y = fields.next().map_or(Some(x), PlacementConstraint::parse)?;
+            if fields.next().is_some() {
+                return None;
+            }
+            [Value::Constraint(x), Value::Constraint(y)]
+        };
+        return Some(
+            [Property::ConstrainX, Property::ConstrainY]
+                .into_iter()
+                .zip(axes)
+                .map(|(property, value)| declaration(property, value))
+                .collect(),
+        );
+    }
     let spacing = match property {
         "padding" => Some(Property::PADDING),
         "margin" => Some(Property::MARGIN),
@@ -3006,6 +3192,9 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "pointer" => Property::Pointer,
         "offset-x" => Property::OffsetX,
         "offset-y" => Property::OffsetY,
+        "constrain-x" => Property::ConstrainX,
+        "constrain-y" => Property::ConstrainY,
+        "overlay" => Property::ScreenOverlay,
         "visibility" => Property::Visibility,
         "display" => Property::Display,
         "layer" => Property::Layer,
@@ -3046,6 +3235,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         "text-align" => Property::TextAlign,
         "text-wrap" => Property::TextWrap,
         "text-overflow" => Property::TextOverflow,
+        "line-pad" => Property::LinePad,
         "hatch" => Property::Hatch,
         "keyline" => Property::Keyline,
         "outline-top" => Property::OutlineTop,
@@ -3103,12 +3293,17 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Keyline => parse_keyline(value)?,
             Property::Pointer => Value::Pointer(parse_pointer_shape(value)?),
             Property::OffsetX | Property::OffsetY => Value::Offset(OffsetAmount::parse(value)?),
+            Property::ConstrainX | Property::ConstrainY => {
+                Value::Constraint(PlacementConstraint::parse(value)?)
+            }
+            Property::ScreenOverlay => Value::ScreenOverlay(keyword(value, "screen", "none")?),
             Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
             Property::Display => Value::Visible(keyword(value, "block", "none")?),
             Property::Position => Value::Absolute(keyword(value, "absolute", "relative")?),
             Property::Layout => Value::Layout(match value {
                 "horizontal" => LayoutKind::Horizontal,
                 "vertical" => LayoutKind::Vertical,
+                "stream" => LayoutKind::Stream,
                 "grid" => LayoutKind::Grid,
                 _ => return None,
             }),
@@ -3209,6 +3404,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 "justify" => TextAlign::Justify,
                 _ => return None,
             }),
+            Property::LinePad => Value::Cells(value.parse::<std::num::NonZeroU16>().ok()?.get()),
             Property::TextWrap => Value::WordWrap(keyword(value, "wrap", "nowrap")?),
             Property::TextOverflow => Value::Overflow(match value {
                 "fold" => TextOverflow::Wrap,

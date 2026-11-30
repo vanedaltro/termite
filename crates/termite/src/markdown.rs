@@ -256,6 +256,7 @@ pub struct MarkdownView {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MarkdownViewport {
     pub flow: Option<TextFlow>,
+    pub columns: u16,
     pub scroll: u16,
     max_scroll: u16,
     pub height: u16,
@@ -318,6 +319,7 @@ impl MarkdownView {
             .unwrap_or_else(|| self.scroll().min(max_scroll));
         MarkdownViewport {
             flow,
+            columns: bounds.width,
             scroll,
             max_scroll,
             height,

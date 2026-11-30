@@ -374,8 +374,101 @@ async function verify() {
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /ClientDisconnected/);
         console.log("Chromium SVG glyph clipping and decoration colors, input, pointer exit and cancellation, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
+        await verifyScreenOverlay(page);
     } finally {
         if (browser) await browser.close();
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyScreenOverlay(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--screen-overlays"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 128});
+        await page.goto(url);
+        const raisedAt = (columns, column, row) => page.waitForFunction(([columns, column, row]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns &&
+                frame.cells.slice(row * columns + column, row * columns + column + 6)
+                    .map((cell) => cell.symbol).join("") === "Raised";
+        }, [columns, column, row]);
+        await raisedAt(24, 12, 2);
+        assert.equal(await page.evaluate(() =>
+            window.lastTermiteFrame.cells.slice(72, 87).map((cell) => cell.symbol).join("")),
+            "Mode    Overlay");
+        const stop = page.locator("#screen > span").filter({hasText: /^O$/}).first();
+        assert.deepEqual(await stop.evaluate((cell) => [cell.style.left, cell.style.top]),
+            ["64px", "48px"]);
+        const halfBlocks = () => page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return [cells[4 * columns], cells[5 * columns + 1]]
+                .map(({symbol, foreground, background}) => [symbol, foreground, background]);
+        });
+        const expected = [["▀", "#800000", "#000080"], ["▀", "#008080", "#800080"]];
+        assert.deepEqual(await halfBlocks(), expected);
+        const groupedBars = (column) => page.evaluate((column) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(5 * columns + column, 5 * columns + column + 2)
+                .map(({symbol}) => symbol).join("");
+        }, column);
+        assert.equal(await groupedBars(7), "⢸•");
+        await page.mouse.move(4, 19);
+        await page.mouse.wheel(0, 80);
+        await raisedAt(24, 12, 1);
+        await page.setViewportSize({width: 128, height: 128});
+        await raisedAt(16, 8, 1);
+        assert.deepEqual(await halfBlocks(), expected);
+        assert.equal(await groupedBars(4), "⡇•");
+        await page.mouse.click(9 * 8 + 4, 19);
+        await page.waitForFunction(() => window.termiteFrames.some((event) =>
+            event.target === 4 && event.outcome.action === 52));
+        await page.setViewportSize({width: 128, height: 176});
+        const highlightedChoice = (symbol) => page.waitForFunction((symbol) => {
+            const {cells, columns, rows} = window.lastTermiteFrame;
+            return rows === 11 && [8, 9, 10].some((row) => {
+                const cell = cells[row * columns + 4];
+                return cell.symbol === symbol && cell.bold;
+            });
+        }, symbol);
+        await page.waitForFunction(() => window.lastTermiteFrame.rows === 11);
+        assert.equal(await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[10 * columns + 4].symbol;
+        }), "C");
+        await page.mouse.click(4 * 8 + 4, 8 * 16 + 8);
+        await highlightedChoice("A");
+        await page.keyboard.press("PageDown");
+        await highlightedChoice("E");
+        await page.keyboard.press("Home");
+        await highlightedChoice("A");
+        await page.setViewportSize({width: 128, height: 224});
+        const highlightedTree = (symbol, column, row) => page.waitForFunction(([symbol, column, row]) => {
+            const {cells, columns, rows} = window.lastTermiteFrame;
+            const cell = cells[row * columns + column];
+            return rows === 14 && cell.symbol === symbol && cell.bold;
+        }, [symbol, column, row]);
+        await page.waitForFunction(() => window.lastTermiteFrame.rows === 14);
+        await page.mouse.click(2 * 8 + 4, 11 * 16 + 8);
+        await highlightedTree("R", 2, 11);
+        await page.keyboard.press("Space");
+        await page.keyboard.press("ArrowDown");
+        await highlightedTree("A", 4, 12);
+        await page.keyboard.press("Shift+ArrowDown");
+        await highlightedTree("B", 4, 13);
+        await page.keyboard.press("Shift+ArrowLeft");
+        await highlightedTree("R", 2, 11);
+        await page.keyboard.press("PageDown");
+        await highlightedTree("B", 4, 13);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, and choice and tree navigation");
+    } finally {
         output.close();
         if (host.exitCode === null) host.kill();
     }

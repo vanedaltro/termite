@@ -405,6 +405,7 @@ impl Session {
     }
 
     fn take_screen_view(&mut self) -> ScreenView {
+        self.stream_cache.get_mut().clear();
         let same_generation = Components::starting_at(self.components.generation());
         self.invalidate(Invalidation::Layout);
         ScreenView {
@@ -420,6 +421,7 @@ impl Session {
     }
 
     fn restore_screen_view(&mut self, mut view: ScreenView) {
+        self.stream_cache.get_mut().clear();
         view.components
             .raise_generation(self.components.generation());
         self.root = view.root;
@@ -477,6 +479,7 @@ impl Session {
                     },
                     scroll_pointer: Default::default(),
                     hover_cell: None,
+                    stream_cache: None,
                     ..details
                 }
             } else {

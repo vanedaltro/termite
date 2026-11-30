@@ -60,9 +60,10 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | --- | --- | --- |
 | Layout and placement | [Cumulative cell edges](#proposed-cumulative-rounding-for-stylesheet-flow), [fractional size bounds](#proposed-fractional-size-bounds), [width expansion](#proposed-optimal-width-expansion), [stream layout](#proposed-stylesheet-stream-layout), [screen overlays and constraints](#proposed-screen-overlays-and-placement-constraints) | Agree on rounding and fractional constraints, nested width measurement, stream append and retained scrolling, and active-screen bounds and hit order. |
 | Text, styles and editor | [Line padding](#proposed-stylesheet-line-padding), [rendered tabs](#proposed-tab-stops-in-rendered-text), [paragraph trimming](#proposed-paragraph-wrap-trimming), [TextArea tabs and focus](#proposed-textarea-tab-stops-and-tab-key-modes), [TextArea grammars and themes](#proposed-textarea-syntax-profiles), [field completions](#proposed-field-completion-providers), [template placeholders](#proposed-template-placeholders), [template group commands](#proposed-template-group-commands), [stylesheet transitions](#proposed-stylesheet-transitions), [terminal color policy](#proposed-terminal-color-policies) | Agree on the measurement and source-offset rules, optional grammar catalog and trusted registration, transition timing and reduced motion, and final color conversion and snapshot compatibility. |
-| Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
+| Interaction and contextual help | [Radio modes](#proposed-standalone-radio-buttons-and-radio-sets), [floating Select](#proposed-floating-select-menu), [tab indicator and reveal](#proposed-animated-tab-track-and-active-tab-reveal), [KeyPanel and HelpPanel](#proposed-key-and-help-binding-tables), [styled widget labels](#proposed-styled-widget-labels), [structured list items](#proposed-structured-list-items), [inline chrome styles](#proposed-inline-header-and-footer-styles), [output subscriptions](#proposed-application-output-subscriptions), [clipboard export and bell](#proposed-clipboard-export-and-terminal-bell) | Agree on selection and dismissal, tab geometry, scoped metadata and availability, label action routing, capture delivery, and transport effects. |
+| Pointer, screen and content | [Click chains](#proposed-click-chains), [maximize and restore](#proposed-screen-maximize-and-restore), [incremental Markdown](#proposed-incremental-markdown), [cross-widget selection](#proposed-cross-widget-selection-and-copy), [bulk tree expansion](#proposed-bulk-tree-sibling-expansion) | Agree on chain resets, retained focus and presentation, scroll anchoring, clipboard text order, and multiple directory requests. |
 | Tooltips, notifications, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [timed notifications](#proposed-timed-notifications), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer routing, expiry and dismissal, cover blocking, wall-time replay, and rule and digit layout and selection. |
-| Drawing and charts | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets) | Agree on occupancy and color composition, the compatible scene representation, tick and legend layout, fractional projection and filled area baselines. |
+| Visualization | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets), [sparkline summaries](#proposed-sparkline-bucket-summaries), [progress colors and statuses](#proposed-progress-bar-gradient-and-status) | Agree on occupancy and color composition, tick and legend layout, fractional projection, bucket reducers, gradient fill and status slots. |
 | Capability discovery | [Named document features](#proposed-named-document-features) | Agree on a discovery path for features beyond the legacy mask and how older libraries report its availability. |
 
 The proposed delivery order starts with layout and text geometry.
@@ -80,6 +81,84 @@ macOS 15, with Chromium on Ubuntu and a dedicated
 records local checks separately from hosted results. Release and
 archive depend on implemented acceptance cases, hosted verification,
 and confirmation of the archived change on remote `main`.
+
+## Proposed bulk tree sibling expansion
+
+Use Shift+Space to expand all eligible siblings of the current node
+when they are all collapsed. Otherwise collapse the siblings. Keep
+the current node selected and reveal it after the layout changes.
+Reuse individual branch state and let each unloaded directory
+request its own provider ticket. Keep results keyed to each mounted
+owner and reject stale tickets after removal or incompatible
+replacement. Verify multiple pending requests, failure and retry,
+mixed expanded state, resize, and mounted keyboard input.
+[Mounted comparison](catalog-evidence.md#tree-branch-navigation-and-sibling-expansion)
+
+## Proposed click chains
+
+Track one in-progress press and the last completed chain in the
+active screen's pointer routing state. Use the session clock and a
+configurable interval defaulting to 500 ms. Match the button, mounted
+target generation and release cell when counting consecutive clicks.
+A wrong-button release, drag, release off the target, capture change
+or screen teardown clears the chain.
+
+Expose the completed click, including its count and mounted target,
+through an additive Rust and document poll operation. Preserve
+button activation and existing routed inputs. Validate consecutive
+counts, exact threshold behavior, movement within a component,
+different buttons, cancellation, keyed replacement and modal
+isolation through the six APIs and live pointer input.
+[Mounted comparison](catalog-evidence.md#consecutive-clicks-and-canceled-gestures)
+
+## Proposed screen maximize and restore
+
+Store a maximized component generation in the active screen. Expose
+maximize and restore through Rust and the shared document. Allow
+direct selection or selection of an eligible ancestor. Compose the
+same retained subtree in the screen's presentation area and keep
+docked footer chrome available. Limit hits and Tab traversal to the
+displayed surface, and resolve the layout again on resize.
+
+Restore normal layout without remounting widgets or clearing edits.
+Keep focus if it is still valid and reconcile it when the maximized
+owner leaves the view. Verify direct and ancestor requests, rejected
+requests, hidden sibling hits, focus order, resize, modal isolation and
+remembered state across installed APIs and live transports.
+[Mounted comparison](catalog-evidence.md#screen-maximize-and-restore)
+
+## Proposed incremental Markdown
+
+Add append and finish operations for a mounted Markdown viewer.
+Retain source in the viewer and parse successive writes as one
+document. Recompute the unfinished suffix and any earlier content
+whose meaning changes when new references or block syntax complete.
+Keep earlier rendered blocks when their meaning stays stable.
+
+Preserve the reader's scroll anchor. Advance an optional tail anchor
+only while it remains engaged. Keep heading navigation, styled cells
+and visible link targets in sync with the completed parse. Scope
+updates to the viewer's mounted generation. Verify split emphasis
+and links, headings, keyed replacement, reading away from the tail,
+and completion across the installed APIs.
+[Mounted comparison](catalog-evidence.md#streamed-markdown-and-split-inline-markup)
+
+## Proposed cross-widget selection and copy
+
+Allow read-only text components to opt into selection. Track the
+active screen's pointer range by mounted component generation and
+source grapheme boundaries. Resolve endpoints from the same clipping
+and text layout used to paint. Highlight the selected visible
+graphemes and serialize plain text in visible node order. Preserve
+authored hard breaks, join successive nodes with a newline, and
+preserve soft wraps as display geometry. Expose inspection and copy
+through the existing clipboard state and an additive document operation.
+
+Exercise styled and wide spans, wrapped rows, reversed drags, resize,
+scroll clipping, and screen teardown. Keep editable selections and
+ordinary link clicks routed through their existing owners. Verify
+selection paint and copied text through installed APIs and live input.
+[Mounted comparison](catalog-evidence.md#cross-widget-selection-and-copy)
 
 ## Proposed named document features
 
@@ -204,10 +283,30 @@ boundaries, and delivers each write to every matching subscriber.
   and verify scoped Python capture without touching terminal protocol
   output.
 
+## Empty ContentSwitcher selection
+
+Offer an opt-in empty selection on switchers, using the same mounted
+panes and optional selection keys as collapsible content. Hiding a
+child keeps it mounted, excludes it from layout and focus traversal,
+and lets the application restore it by key. Ordinary switchers keep
+the default first-item selection. [Mounted comparison](catalog-evidence.md#empty-contentswitcher-selection)
+
+## Collapsible header symbols
+
+Let applications supply optional printable collapsed and expanded
+prefixes while using the pane's existing title, focus, and keyed
+selection. Measure and paint the header through the current
+grapheme-aware text path. A blank prefix removes its separator.
+Keep the disclosure header's existing keyboard and pointer region.
+[Mounted comparison](catalog-evidence.md#collapsible-title-and-symbols)
+
 ## Proposed styled widget labels
 
 Use the existing attributed text core for opt-in labels in Button,
-choice rows, tree entries and tab captions. Label and Static can already
+choice rows, tree entries, tab captions and Collapsible titles.
+The [toggle label probe](catalog-evidence.md#toggle-labels-and-indicator-order)
+also establishes first-line markup for Checkbox and RadioButton.
+Label and Static can already
 use an explicit markup node for styled standalone content. The
 [mounted label probes](catalog-evidence.md#widget-label-markup) confirm
 style, wide glyph hits, runtime replacement and inline click behavior.
@@ -227,6 +326,9 @@ style, wide glyph hits, runtime replacement and inline click behavior.
   and measurement in the selected value preview, open option row, or
   active tab as applicable. Preserve tab padding, tree branch marks,
   selection indicators and disabled visuals.
+- Preserve the indicator order in checkbox and radio labels, and the
+  configured disclosure symbols on a Collapsible title. Use the first
+  line for toggle labels and keep their visible attributes.
 - Accept an optional plain or attributed prompt for the Select preview
   when there is no committed value. The existing default reads `Choose`.
   Updating the prompt under the same key refreshes the closed preview
@@ -257,6 +359,48 @@ style, wide glyph hits, runtime replacement and inline click behavior.
   that a new Select commit replaces the preview's attributes, clearing
   selects the configured prompt, and multi-select toggles retain the
   first line's inline attributes.
+
+## Proposed structured list items
+
+Add an opt-in list item with retained children. Keep the existing
+plain item keys, labels, and one-row geometry available through the
+current Rust and scene APIs. The [mounted ListView probe](catalog-evidence.md#structured-list-item-content)
+covers styled descendants, variable height and item activation.
+
+- Model each item as a keyed owner under the list. Lay out its children
+  with the existing container and stylesheet paths, and measure its
+  full height at the allocated width. Use the same item rectangles
+  for clipping, cursor reveal, click routing, and scroll extent.
+- Keep list cursor and activation events keyed by item. Skip disabled
+  items and suppress activation within them. A press on ordinary
+  content can activate the containing item. A descendant with its own
+  focus or pointer action handles the interaction through normal routes.
+- Retain selected keys and matching mounted children when items move
+  or reflow. Validate a replacement before applying it and tear down
+  removed owners and their descendants through the existing lifecycle.
+- Verify resize and scroll with styled children, disabled rows, both
+  item and descendant actions, and selection and focus under replacement.
+  Replay through all six installed APIs and exercise live pointer and
+  key input in Chromium and PTYs.
+
+## Proposed inline header and footer styles
+
+The [mounted chrome probe](catalog-evidence.md#header-and-footer-inline-style)
+separates literal titles and descriptions from opt-in presentation.
+Preserve default title inheritance, compact settings, bindings, and
+existing Rust and scene inputs.
+
+- Allow opt-in attributed title and subtitle content through the shared
+  rich text representation. Reuse screen title inheritance and resolve
+  content through the existing header alignment and slot geometry.
+  Measure narrow and expanded headers using the painted spans.
+- Allow the footer to style the chord and description independently
+  and configure their horizontal padding. Measure the styled runs
+  before computing scroll limits. Preserve alias and grouping behavior.
+  Share measured run extents with hit testing, including colored padding
+  attached to a binding and clipped wide glyphs.
+- Replay title inheritance, scoped hints, compact and regular footer
+  spacing, resize, and pointer clicks through all six installed APIs.
 
 ## Proposed standalone radio buttons and radio sets
 
@@ -493,6 +637,51 @@ the automatic hover tooltip.
   modal restoration. Include narrow layout and wheel overflow in the
   shared replay across the six installed APIs, plus a live pointer check.
 
+## Proposed sparkline bucket summaries
+
+Add an opt-in summary presentation for a full time series. Partition
+the samples using the allocated track width and recompute the buckets
+on resize. The [pinned Sparkline cases](catalog-evidence.md#sparkline-bucket-summaries)
+exercise maximum, minimum and mean. Preserve exact fractional means
+until scaling and use the available source samples for the shared
+numeric extent, subject to explicit bounds.
+
+- Keep the existing windowing modes for applications that want visible
+  individual samples. In summary mode, distinguish an empty source,
+  a singleton, and a wider viewport than the data. Define missing-sample
+  and bucket styling rules alongside the existing absent-sample behavior.
+- Expose the documented reducers through Rust and the versioned
+  document API. Define the bucket ranges so applications with custom
+  reduction logic can produce matching per-bucket values.
+- Compare the pinned rows at two widths. Cover fractional means,
+  missing samples, right-to-left paint, configured bounds, and keyed
+  changes through all six installed APIs.
+
+## Proposed progress bar gradient and status
+
+Add an opt-in progress presentation with independent track, percentage
+and ETA slots. Reuse the existing progress and line-gauge rendering
+primitives where their cell geometry applies. Preserve the current
+integer progress scene and caller-supplied phase.
+
+- Accept finite fractional positions and totals. Use an indeterminate
+  track for an absent total and a complete track for an explicit zero.
+  Resolve partial-cell fill and label reservations from the current
+  viewport width.
+- Allow a gradient across the track, sampling its configured stops for
+  filled and partially filled cells. Keep the unfilled track style and
+  pass resolved colors through the display profile's color conversion.
+- Make percentage and ETA visibility independent of the track and each
+  other. Display unknown placeholders when the available data cannot
+  determine the values. Sample progress on the shared clock and clear
+  the ETA estimate when the total changes or becomes indeterminate.
+- Verify mounted replacement, resize, color precedence, subcell fill,
+  optional slots, and timed ETA with a controlled clock through all
+  six installed APIs. Verify terminal and browser presentation.
+
+The [mounted probe](catalog-evidence.md#progress-bar-gradient-and-status)
+records gradient color precedence, status slots, and total handling.
+
 ## Proposed loading indicators and component covers
 
 Termite's busy progress display takes a caller-supplied phase. The
@@ -721,7 +910,11 @@ the shared scene API. Keep the default indentation-preserving behavior.
 Resolve trimming during line composition so measurement, visual row
 offsets, styled snapshots, and inline hit targets use the same lines.
 Preserve the authored spans and apply the policy only when word wrapping
-is enabled.
+is enabled. Strip leading breakable whitespace before fitting a row.
+Keep one visible row for an authored blank or whitespace-only hard
+line and preserve nonbreaking spaces. Enabling the policy enables
+word wrapping for the default fold overflow, subject to stylesheet
+wrap overrides.
 
 Verify the [pinned Paragraph case](catalog-evidence.md#static-content-and-paragraph-viewports)
 in all six installed APIs. Compare leading spaces, continuation
@@ -945,6 +1138,9 @@ the existing placement and render pipeline.
   sibling flow, track sizing and scroll extent. Translate the anchor with
   its scrolling ancestors. Clip raised content to the active screen or
   modal viewport so it can extend beyond the original parent clip.
+  Traverse collapsed layout ancestors to keep the anchor when they
+  have no ordinary footprint. Absolute placement retains the raised
+  box's measured height inside a collapsed parent.
 - Paint raised subtrees after ordinary content in the active scope.
   Use authored paint order to break ties, with later overlays on top.
   Route input to the same visible cells and keep component, focus and
@@ -1151,7 +1347,7 @@ The pinned Ratatui Canvas and Chart use the same marker catalog. Dot,
 Block, Bar and Custom occupy one cell. HalfBlock occupies two vertical
 positions and can encode two independently colored halves. Quadrant,
 Sextant, Braille and Octant use occupancy patterns with a single foreground
-per cell. [Pinned marker catalog](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-core/src/symbols/marker.rs) · [Pinned canvas raster](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/canvas.rs)
+per cell. [Pinned marker catalog](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-core/src/symbols/marker.rs) · [Pinned canvas probe](catalog-evidence.md#canvas-subcell-occupancy-and-color)
 
 - Add an opt-in marker batch to drawing. A batch has one marker mode and
   combines the subcells painted by ordered points, lines, rectangles,
@@ -1170,17 +1366,17 @@ per cell. [Pinned marker catalog](https://github.com/ratatui/ratatui/blob/e665c3
   recent color independently for each half and encode both colors when
   both are present. Treat the one-cell Block marker as a filled background
   when used in a marker batch, so a later foreground mark can show on top.
-- Add Rust entry points and a capability-gated scene representation for
-  C, C++, Python, Go and Lua. Preserve the existing Rust struct literals
-  and foreign document shapes. Document the font dependency for
+- Add Rust entry points and a scene representation gated on ABI 1.72
+  or later for C, C++, Python, Go and Lua. Preserve the existing Rust
+  struct literals and foreign document shapes. Document the font dependency for
   Sextant and Octant and let applications select another mode when needed.
 - Verify the character maps independently against Unicode, then replay
   all modes through mounted drawing and chart nodes. Include clipping,
   resize, equal and mixed half-block colors, overlapping datasets,
   transparent unoccupied cells, and clearing an occupied cell.
 
-Maintainer review is pending for the shared raster, batching, and
-cross-language API contract.
+The approved shared raster, batching and cross-language API are
+verified in the [subcell release audit](release-audit.md#subcell-raster-and-chart-markers).
 
 ## Proposed chart axes, legends and datasets
 

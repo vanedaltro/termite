@@ -335,6 +335,14 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND justified paragraphs distribute space on soft lines while the final line retains start alignment
 - AND visible link and action targets follow the laid-out text, with no target on a generated ellipsis
 
+#### Scenario: Opt into paragraph wrap trimming
+- GIVEN a rich-text paragraph has leading whitespace and enables wrap trimming
+- WHEN it is wrapped, resized, or scrolled by visual rows
+- THEN each displayed row starts at the first non-whitespace glyph or nonbreaking space
+- AND each authored blank hard line keeps one row
+- AND measurement, attributed cells, and inline targets follow the trimmed rows
+- AND the original spans remain available when a matching nowrap rule disables trimming
+
 #### Scenario: Expand literal tabs in rendered text
 - GIVEN plain and attributed content contain literal tabs after ASCII, wide, or combining graphemes
 - WHEN the content is measured and painted in an unconstrained box or reflowed into a narrower viewport

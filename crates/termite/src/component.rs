@@ -172,6 +172,10 @@ impl Components {
         self.indices.get(&key).map(|&index| self.mounted[index])
     }
 
+    pub(crate) fn authored_index(&self, key: Key) -> Option<usize> {
+        self.indices.get(&key).copied()
+    }
+
     pub(crate) fn list(&self) -> &[MountedComponent] {
         &self.mounted
     }

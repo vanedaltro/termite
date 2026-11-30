@@ -161,6 +161,24 @@ Declare `layers` as a space-separated list from back to front and use `layer` to
 
 On a row or column with stylesheet layout or edge placement, each named layer arranges its own flow and reserves space for its own splits and docks. When overflow is enabled, layers share a scroll offset and each layer clips its scrolling content to the area inside its fixed edges. The scroll extent covers the layer that needs the most space, and programmatic reveal uses the target layer's viewport.
 
+Use `overlay: screen` to raise a mounted widget above ordinary scene content.
+Its anchor follows the surrounding layout and scrolling, and its paint and
+hit regions can extend to the active screen or modal clip. Sibling flow and
+scroll extents exclude the raised widget. An auto-sized ancestor can collapse
+to zero rows while its raised child stays visible, including with absolute
+positioning. Later authored overlays paint and receive hits first at overlaps.
+`overlay: none` or `initial` restores ordinary
+placement. [Screen overlay replay](../tests/fixtures/stylesheet-screen-overlays.ndjson)
+
+Use `constrain: inside` to keep a widget's margin box inside the active screen
+or modal. `inflect` shifts an overflowing axis inward by the widget's size plus
+the larger margin before applying the same clamp. Supply one value for both
+axes or two values in horizontal and vertical order. `constrain-x` and
+`constrain-y` can override either axis. `none` and `initial` clear the constraint.
+Constraints apply after offsets and scrolling and preserve the widget's size
+and flow space. Ordinary widgets keep their ancestor clip, and raised widgets
+use the active viewport clip. [Placement replay](../tests/fixtures/stylesheet-constraints.ndjson)
+
 Use `shadow: 2 1 #000000 50%` to tint the cells below and to the right of a widget. The shadow paints the translated box outside the widget's own bounds and clips to its containing viewport. A quoted single-cell glyph before the color, as in `shadow: 2 1 "░" #000000`, paints a symbol fill. Tinting preserves the underlying glyphs and text targets, including complete wide glyphs. Symbol fill replaces covered glyphs and their text targets. Shadows follow layer order and widget opacity. `shadow: none` or `initial` clears the effect.
 
 On a `scroll` node, `overflow` accepts one mode for both axes or two modes in horizontal, vertical order. `overflow-x` and `overflow-y` can override each axis. The `auto` mode shows a scrollbar when content overflows, and `scroll` reserves a bar even if content fits. `hidden` removes the bar and locks that axis at its current, clamped offset. Wheel, keyboard, focus reveal, and ordinary programmatic scroll respect that lock. `scroll_state` reports the geometric extent. Use `scrollbar-visibility: hidden` to hide the indicators while allowing scrolling.
@@ -171,7 +189,15 @@ Children of stylesheet rows and columns can use `split` or `dock` with `top`, `r
 
 For these edge children, `width` and `height` accept cells, percentages, and viewport-relative lengths. The edge thickness defaults to the child's measured extent. A split fills its strip across the other axis, and a dock can specify its size along both axes.
 
-The `layout` declaration can change any mounted row or column to `horizontal`, `vertical`, or `grid`. The same keyed children keep their widget state and focus. Scroll offsets clamp to the new extent. Use `layout: initial` to restore the authored direction.
+The `layout` declaration can change any mounted row or column to `horizontal`, `vertical`, `grid`, or `stream`. The same keyed children keep their widget state and focus. Scroll offsets clamp to the new extent. Use `layout: initial` to restore the authored direction.
+
+Use `layout: stream; overflow-y: auto;` for a long sequence of content-sized
+children. Each child fills the width after side margins. Adjacent vertical
+margins collapse. Content and box insets determine the height, bounded by
+cell-valued `min-height` and `max-height`. Docked and split children reserve
+space before stream rows. Appending keyed children retains the current
+offset, including at the previous end. Use `scroll_to` or `reveal_component`
+to reach a new entry. [Stream replay](../tests/fixtures/stylesheet-stream.ndjson)
 
 A stylesheet grid places its flow children in authored order. `grid-size` takes a column count and an optional row count. Omitting the row count lets placement determine it. `grid-columns` and `grid-rows` take repeating lists of cell lengths, fractional weights, percentages, viewport lengths, or `auto` tracks. `grid-gutter` takes a row gap and an optional column gap. With one value it sets both. Set `column-span` or `row-span` on children to occupy multiple tracks. Their margins and explicit dimensions apply within the grid cell. Edge children reserve space before grid placement, and overflow moves the grid while keeping those edges fixed.
 
@@ -281,9 +307,30 @@ Use `link-color`, `link-background`, and `link-style` to style inline action tar
 
 Labels, rich text, markup, and button captions support `text-align` with `start`, `left`, `center`, `end`, `right`, or `justify`. Use `text-wrap: wrap` to break between words and `nowrap` to skip word wrapping. Leading spaces remain part of the first line's text. `text-overflow` selects grapheme-aware `fold`, `clip`, or `ellipsis` for long lines or words. Ellipsis mode also marks overflow caused by spaces at the end of a paragraph. Soft-wrapped lines can justify, and the final line of a paragraph starts at the left. A matching alignment declaration overrides the text value's alignment, and `initial` restores it. An explicit rich-text row reservation still controls the widget height. Text targets follow their painted cells, and an ellipsis has no target.
 
+ABI 1.72 adds `trim_wrap: true` on a `rich_text` node to word-wrap a paragraph and remove leading breakable whitespace from each displayed line. This preserves authored line breaks, nonbreaking spaces, and the styles and targets on visible text. An explicit `text-wrap: nowrap` skips trimming. In Rust, use `AttributedRichText::with_wrap_trim(true)` with `Node::attributed_text`.
+
+Use `line-pad: 2` to leave two cells on both sides of each wrapped line
+in a label, button caption, rich-text surface, or Markdown view. The pads
+contribute to intrinsic width alongside box padding and borders. At
+narrow widths the pads shrink symmetrically to leave a content column.
+The inner width controls wrapping, alignment, and Markdown heading jumps.
+Inline links and actions use painted glyph cells. `text-wrap: nowrap`
+removes line padding for that surface, and `line-pad: initial` clears the
+declaration. [Line-padding replay](../tests/fixtures/stylesheet-line-padding.ndjson)
+
+Literal tabs in rendered text advance to the next eight-cell stop on the
+source line. Wide graphemes count by display width, and a hard line break
+resets the stop. Wrapping, alignment and clipping use the expanded positions.
+Visible tab cells carry the source tab's style and inline target.
+[Rendered-tab replay](../tests/fixtures/rendered-tabs.ndjson)
+
 Markdown viewers use these rules for their viewport and scroll limits. A heading jump remains anchored through reflow until the user scrolls. Keyboard link navigation follows the visible links in reading order, so a clipped or hidden link cannot take focus.
 
 Multiline editors can enable soft wrapping with `options.soft_wrap: true` or a matching `text-wrap: wrap` declaration. A matching `nowrap` declaration overrides the option. Wrapping preserves the document's original newlines and byte offsets. Up and Down use display cells and keep the preferred column across short rows in either wrapping mode. With soft wrap, Page Up and Page Down also move through visual rows. Clicks and drags map visible cells back to grapheme boundaries. If line numbers are enabled, continuations leave the gutter blank. When space is too narrow for complete line numbers and a text cell, the soft-wrapped editor hides the gutter. Widening the editor restores the gutter and updates pointer mapping. Soft wrapping defaults to false for existing document configurations.
+
+In ABI 1.72, document editors display literal tabs at four-cell stops by default. Set `options.tab_width` to an integer from 1 through 65,535 to change the spacing. Stops are measured from the start of each source line, including on wrapped rows. A tab wider than a wrapped row is clipped to that row. Carets, selection, clicks and scrolling use these same cells. The document value, byte offsets, clipboard and undo history retain literal tabs.
+
+Set `options.tab_mode` to `indent` (the default) to insert the configured indent, `literal` to insert a tab byte, `spaces` to insert spaces through the next stop, or `focus` to move focus with Tab and Shift+Tab. In the Rust API, use `Editor::set_document_tabs` with a positive width and a `DocumentTabMode`.
 
 After keyboard caret movement or an edit, an unwrapped editor keeps
 the caret visible when its viewport changes size. Horizontal scrolling
@@ -498,8 +545,19 @@ outcome includes the selected keys in view order.
   `rows`. Arrow keys skip disabled items and reveal the cursor. The
   wheel pans without moving the cursor or changing selection. A click
   uses the displayed row and blank rows do not activate hidden items.
-  A multi-select prompt uses its first line for measurement and paint.
+  A plain label uses its first line for measurement and paint, including
+  the committed Select preview. Additional lines do not consume choice rows.
   Replacing a mounted choice retains enabled cursor and selection keys.
+  In ABI 1.75, option lists and multi-select lists use Home and End to
+  highlight the first and last enabled options. Page Up and Page Down
+  advance by the allocated row count and skip disabled options in the
+  direction of travel. If no enabled option remains in that direction,
+  the highlight clears and the committed selection is retained. The
+  next Page Up or Page Down starts at the first or last enabled option.
+  ABI 1.76 lets checkbox and radio controls set `button_first: false`
+  to put the indicator after the first line of the label. It removes
+  trailing whitespace from that line and keeps the entire row
+  clickable. Rust exposes `Choice::with_button_first`.
 
 | Motion operation | Request fields besides `op` | Reply |
 | --- | --- | --- |
@@ -652,6 +710,14 @@ ticket. The application supplies the result using `finish_directory` with the
 tree's `key`, the `ticket`, and `result` of `{"entries":[...]}` or
 `{"error":"message"}`. The result is accepted once on the active tree.
 To retry an error, collapse and expand the directory again. The tree uses its allocated rows for painting, cursor reveal, wheel offsets, and pointer hits.
+
+ABI 1.77 adds Space to toggle the current branch, plus Page Up and
+Page Down to move through visible nodes with one row of overlap.
+Shift+Left moves to the parent, Shift+Up moves to the previous
+sibling or parent, and Shift+Down moves to the next sibling or the
+parent's next sibling. Shift+Right moves directly to the parent's
+next sibling. A missing branch destination returns the cursor to the
+first visible node when the navigation resolves through a parent.
 
 A `table` takes `columns` with `key`, `header`, `width`, and optional
 `footer`, plus `rows` with `key` and a `cells` object keyed by column ID.
@@ -836,6 +902,16 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   using a single-width cell glyph. Labels require five visible rows and
   legends require six. Closely spaced bars share a group offset for each
   bar series. Out-of-range segments clip to the plot.
+  ABI 1.72 adds optional `marker_modes` on the node alongside `chart`.
+  Each entry selects the marker mode for the corresponding dataset.
+  Use `null` or omit trailing entries to retain the dataset's existing
+  cell marker. Each dataset is projected at its selected resolution.
+  Grouped bars with different marker widths share a cell column before
+  their series offsets are applied. A subcell bar retains its position
+  within the assigned cell.
+  Compatible datasets combine occupied positions in the same cell.
+  Later incompatible marks replace the cell's glyph and can leave an
+  earlier filled background visible. In Rust, use `Node::chart_with_markers`.
 - `calendar` takes `date` and optional `featured` dates as `year`, `month`,
   and `day`. Arrow keys move by day or week, Page Up and Page Down change
   month, and Enter activates the selected date. Date changes queue
@@ -873,6 +949,20 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   combine into a cell glyph. Later commands replace the cells they cover.
   A map projects `points` in world coordinates
   between `min` and `max`, with world y increasing upward.
+  ABI 1.72 adds `marker_batch` as an entry in the same command sequence.
+  Set its `mode` to `dot`, `block`, `bar`, `half_block`, `quadrant`,
+  `sextant`, `braille`, `octant`, or an object such as `{"custom":"+"}`.
+  The `shapes` array takes `geometry` and optional `style` for each point,
+  point list, line, rectangle, circle or map. Coordinates start at the
+  upper-left subcell, with the same upward world y projection for maps.
+  Half blocks use 1 × 2 positions, quadrants 2 × 2, sextants 2 × 3,
+  and Braille and octants 2 × 4. Half blocks can retain one color per
+  half. Other subcell modes combine occupied positions and use the
+  latest shape's foreground. A block fills the cell background, so
+  later markers can paint over it. A later ordinary clear erases the
+  batch's cells. Terminals and browsers need fonts with sextant and
+  octant glyphs for those modes. Rust exposes `Node::drawing_with_steps`,
+  `DrawingStep`, `MarkerBatch`, `MarkerShape`, and `MarkerMode`.
 
 A `panes` node takes `mode` (`tabs`, `switcher`, or `collapsible`) and
 `items` with `label` and `node`. Set `active` to a child node's key. A
@@ -881,6 +971,21 @@ Right select tabs. Enter or Space toggles the focused disclosure. Use
 `set_pane` with the container's `key` and `pane` to change its selection
 and `active_pane` with `key` to inspect it. Changes queue `pane_changed`.
 Inactive content retains its state and leaves the focus traversal.
+
+ABI 1.74 adds `allow_empty_selection: true` for `mode: "switcher"`.
+With this option, omitting `active` or setting it to `null` initially
+shows no child. `set_pane` with a null pane hides the current child.
+Hidden items stay mounted and retain their state. An empty item list
+is valid and can be populated by a keyed scene replacement. Without
+the option, a switcher still opens the first item by default. In Rust,
+use `Node::switcher_allowing_empty`.
+
+ABI 1.73 adds optional `collapsible_symbols` for `mode: "collapsible"`.
+Set `collapsed` and `expanded` to printable single-line strings. An
+empty string removes the prefix for that state. Omitted fields use
+the existing arrow symbols. A keyed replacement updates the title
+and symbols while retaining the pane's open state. Rust exposes
+`Node::with_collapsible_symbols` and `CollapsibleSymbols`.
 
 ABI 1.58 advertises `TERMITE_CAP_TAB_STRIP`. For `mode: "tabs"`, set
 `tab_strip.divider` to place a printable separator between labels and
@@ -921,6 +1026,8 @@ separator cell between hints and draws the shortcut in bold.
 `deduplicate_actions` displays the first visible hint for each action
 while every registered shortcut retains its keyboard behavior. Hint
 widths, scroll limits and pointer targets use the resulting layout.
+The footer displays the first line of each binding description and
+keeps the remaining hints on the same row.
 Rust exposes `FooterPresentation` and `Node::footer_with_presentation`.
 
 ABI 1.70 lets `footer.options.groups` contain objects with a single-line
@@ -1022,6 +1129,9 @@ activates it. `widget_state` returns headings and the scroll position.
 view using the current viewport width.
 
 Editors optionally highlight Rust or JSON tokens with the `syntax` option.
+
+### Session clipboard
+
 Copy and cut from unmasked fields populate the session clipboard. The host
 can read it with `clipboard` or set it with `set_clipboard` and a
 `value` of text or `null`. Ctrl+V pastes session clipboard text. Terminal

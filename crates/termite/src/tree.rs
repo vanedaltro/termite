@@ -214,13 +214,28 @@ impl Tree {
     pub(crate) fn key(
         &mut self,
         key: &KeySymbol,
+        modifiers: crate::Modifiers,
         ticket: u64,
         allocated_rows: u16,
     ) -> Option<WidgetOutcome> {
         let cursor = self.cursor?;
         let visible = self.visible();
         let index = visible.iter().position(|row| row.entry.key == cursor)?;
-        let scroll = self.displayed_offset(&visible, self.rows.min(allocated_rows));
+        let rows = self.rows.min(allocated_rows);
+        let scroll = self.displayed_offset(&visible, rows);
+        if modifiers
+            == (crate::Modifiers {
+                shift: true,
+                ..crate::Modifiers::default()
+            })
+        {
+            let target = branch_target(&visible, index, key)?;
+            return self.select(visible[target].entry.key, scroll);
+        }
+        if modifiers != crate::Modifiers::default() {
+            return None;
+        }
+        let page = usize::from(rows.saturating_sub(1));
         match key {
             KeySymbol::Up => self.select(visible[index.saturating_sub(1)].entry.key, scroll),
             KeySymbol::Down => self.select(
@@ -229,6 +244,11 @@ impl Tree {
             ),
             KeySymbol::Home => self.select(visible.first()?.entry.key, scroll),
             KeySymbol::End => self.select(visible.last()?.entry.key, scroll),
+            KeySymbol::PageUp => self.select(visible[index.saturating_sub(page)].entry.key, scroll),
+            KeySymbol::PageDown => {
+                let target = (index + page).min(visible.len() - 1);
+                self.select(visible[target].entry.key, scroll)
+            }
             KeySymbol::Left if !self.expanded.contains(&cursor) => {
                 self.select(visible[index].parent?, scroll)
             }
@@ -240,8 +260,10 @@ impl Tree {
             KeySymbol::Enter if matches!(visible[index].entry.children, NodeChildren::Leaf) => {
                 Some(WidgetOutcome::Activated { item: cursor })
             }
-            KeySymbol::Enter if self.expanded.contains(&cursor) => self.collapse(cursor, scroll),
-            KeySymbol::Enter => self.expand(cursor, ticket),
+            KeySymbol::Enter | KeySymbol::Character(' ') if self.expanded.contains(&cursor) => {
+                self.collapse(cursor, scroll)
+            }
+            KeySymbol::Enter | KeySymbol::Character(' ') => self.expand(cursor, ticket),
             _ => None,
         }
     }
@@ -421,6 +443,31 @@ impl Tree {
             rows: Some(rows),
             ..RichText::default()
         }
+    }
+}
+
+fn branch_target(visible: &[Visible<'_>], index: usize, key: &KeySymbol) -> Option<usize> {
+    let owner = visible[index].parent;
+    let parent = owner.and_then(|key| visible.iter().position(|row| row.entry.key == key));
+    let next_sibling = |from: usize| {
+        visible[from + 1..]
+            .iter()
+            .position(|row| row.parent == visible[from].parent)
+            .map(|offset| from + 1 + offset)
+    };
+    let next_branch = || parent.map(|from| next_sibling(from).unwrap_or(0));
+    match key {
+        KeySymbol::Left => parent,
+        KeySymbol::Right => next_branch(),
+        KeySymbol::Up => Some(
+            visible[..index]
+                .iter()
+                .rposition(|row| row.parent == owner)
+                .or(parent)
+                .unwrap_or(0),
+        ),
+        KeySymbol::Down => next_sibling(index).or_else(next_branch),
+        _ => None,
     }
 }
 

@@ -6,9 +6,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
-    Calendar, CalendarDate, Chart, Chrome, Drawing, DrawingCommand, DrawingShape, Pane, PaneMode,
-    Progress, ProgressKind, ScreenTitles, Table, TableColumn, TableOptions, TableRow, Tree,
-    TreeEntry, sparkline,
+    Calendar, CalendarDate, Chart, Chrome, DrawingCommand, DrawingShape, Pane, PaneMode, Progress,
+    ProgressKind, ScreenTitles, Table, TableColumn, TableOptions, TableRow, Tree, TreeEntry,
+    sparkline,
 };
 
 use crate::{
@@ -1091,6 +1091,8 @@ enum SceneLayout {
         #[serde(default)]
         overflow: TextOverflow,
         #[serde(default)]
+        trim_wrap: bool,
+        #[serde(default)]
         scroll_x: u16,
         #[serde(default)]
         scroll_y: u16,
@@ -1147,6 +1149,9 @@ enum SceneLayout {
         active: Option<Key>,
         items: Vec<ScenePane>,
         tab_strip: Option<crate::TabStrip>,
+        collapsible_symbols: Option<crate::CollapsibleSymbols>,
+        #[serde(default)]
+        allow_empty_selection: bool,
     },
     Progress {
         label: String,
@@ -1176,6 +1181,8 @@ enum SceneLayout {
     },
     Chart {
         chart: Chart,
+        #[serde(default)]
+        marker_modes: Vec<Option<crate::MarkerMode>>,
     },
     Calendar {
         date: CalendarDate,
@@ -1188,7 +1195,7 @@ enum SceneLayout {
     Drawing {
         columns: u16,
         rows: u16,
-        commands: Vec<SceneDrawingCommand>,
+        commands: Vec<SceneDrawingStep>,
     },
     Table {
         columns: Vec<SceneTableColumn>,
@@ -1253,6 +1260,7 @@ enum SceneLayout {
         #[serde(default = "one")]
         rows: u16,
         selected: Option<Vec<Key>>,
+        button_first: Option<bool>,
     },
     Button {
         text: String,
@@ -1306,6 +1314,8 @@ struct SceneEditorOptions {
     template: Option<String>,
     line_numbers: bool,
     soft_wrap: bool,
+    tab_width: Option<std::num::NonZeroU16>,
+    tab_mode: Option<crate::DocumentTabMode>,
     syntax: Option<EditorSyntax>,
     indent: Option<String>,
     suggestions: Vec<String>,
@@ -1325,6 +1335,13 @@ impl SceneEditorOptions {
         }
         editor.line_numbers = self.line_numbers;
         editor.soft_wrap = self.soft_wrap;
+        if self.tab_width.is_some() || self.tab_mode.is_some() {
+            editor.set_document_tabs(
+                self.tab_width
+                    .unwrap_or(crate::editor::DEFAULT_DOCUMENT_TAB_WIDTH),
+                self.tab_mode.unwrap_or_default(),
+            )?;
+        }
         editor.syntax = self.syntax;
         if let Some(indent) = self.indent {
             editor.indent = indent;
@@ -1425,6 +1442,56 @@ struct SceneDrawingCommand {
     marker: Option<char>,
     #[serde(default)]
     style: SceneTextStyle,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneDrawingStep {
+    Command(SceneDrawingCommand),
+    Markers(SceneMarkerBatchCommand),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneMarkerBatchCommand {
+    marker_batch: SceneMarkerBatch,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneMarkerBatch {
+    mode: crate::MarkerMode,
+    shapes: Vec<SceneMarkerShape>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneMarkerShape {
+    geometry: DrawingShape,
+    #[serde(default)]
+    style: SceneTextStyle,
+}
+
+impl SceneDrawingStep {
+    fn build(self) -> Result<crate::DrawingStep, DocumentError> {
+        Ok(match self {
+            Self::Command(command) => crate::DrawingStep::Command(command.build()?),
+            Self::Markers(command) => crate::DrawingStep::Markers(crate::MarkerBatch {
+                mode: command.marker_batch.mode,
+                shapes: command
+                    .marker_batch
+                    .shapes
+                    .into_iter()
+                    .map(|shape| {
+                        Ok(crate::MarkerShape {
+                            geometry: shape.geometry,
+                            style: shape.style.build()?,
+                        })
+                    })
+                    .collect::<Result<_, DocumentError>>()?,
+            }),
+        })
+    }
 }
 
 impl SceneDrawingCommand {
@@ -1534,6 +1601,7 @@ impl SceneLayout {
                 spans,
                 align,
                 overflow,
+                trim_wrap,
                 scroll_x,
                 scroll_y,
                 rows,
@@ -1541,6 +1609,7 @@ impl SceneLayout {
                 key,
                 attributed_spans(spans)?
                     .with_flow(align, overflow)
+                    .with_wrap_trim(trim_wrap)
                     .with_viewport(scroll_x, scroll_y, rows),
             ),
             Self::Markup { source, rows } => {
@@ -1603,6 +1672,8 @@ impl SceneLayout {
                 active,
                 items,
                 tab_strip,
+                collapsible_symbols,
+                allow_empty_selection,
             } => {
                 let items = items
                     .into_iter()
@@ -1613,13 +1684,23 @@ impl SceneLayout {
                         })
                     })
                     .collect::<Result<_, DocumentError>>()?;
-                if let Some(strip) = tab_strip {
+                let node = if allow_empty_selection {
+                    if mode != PaneMode::Switcher || tab_strip.is_some() {
+                        return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
+                    }
+                    Node::switcher_allowing_empty(key, items, active)
+                } else if let Some(strip) = tab_strip {
                     if mode != PaneMode::Tabs {
                         return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
                     }
                     Node::tabs_with_strip(key, items, active, strip)
                 } else {
                     Node::panes(key, mode, items, active)
+                };
+                if let Some(symbols) = collapsible_symbols {
+                    node.with_collapsible_symbols(symbols)
+                } else {
+                    node
                 }
             }
             Self::Progress {
@@ -1701,7 +1782,16 @@ impl SceneLayout {
                     )
                 }
             },
-            Self::Chart { chart } => Node::widget(key, Widget::chart(chart)),
+            Self::Chart {
+                chart,
+                marker_modes,
+            } => {
+                if marker_modes.is_empty() {
+                    Node::widget(key, Widget::chart(chart))
+                } else {
+                    Node::chart_with_markers(key, chart, marker_modes)
+                }
+            }
             Self::Calendar {
                 date,
                 featured,
@@ -1724,16 +1814,13 @@ impl SceneLayout {
                 columns,
                 rows,
                 commands,
-            } => Node::drawing(
+            } => Node::drawing_with_steps(
                 key,
-                Drawing {
-                    columns,
-                    rows,
-                    commands: commands
-                        .into_iter()
-                        .map(SceneDrawingCommand::build)
-                        .collect::<Result<_, _>>()?,
-                },
+                Size::new(columns, rows),
+                commands
+                    .into_iter()
+                    .map(SceneDrawingStep::build)
+                    .collect::<Result<_, _>>()?,
             ),
             Self::Table {
                 columns,
@@ -1850,8 +1937,10 @@ impl SceneLayout {
                 items,
                 rows,
                 selected,
+                button_first,
             } => {
-                let choice = Choice::new(control, items, rows);
+                let choice = Choice::new(control, items, rows)
+                    .with_button_first(button_first.unwrap_or(true));
                 let choice = if let Some(keys) = selected {
                     choice.initially_selected(keys)
                 } else {

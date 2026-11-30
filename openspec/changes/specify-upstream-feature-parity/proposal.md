@@ -22,10 +22,10 @@ Termite needs a reviewable contract for the graphical and application features p
 ### Modified Capabilities
 
 - **styling-and-motion** Extend the delivered transitions with the remaining cascade, theme, and decoration contracts.
-- **content-and-editing** Add TextArea grammar and query highlighting, named syntax themes, and runtime switching through all six APIs.
+- **content-and-editing** Add TextArea syntax profiles, incremental Markdown, and selection and copy across mounted content.
 
-- **input-and-navigation** Extend the delivered workspace behavior with pointer and focus notifications, screen modes, reusable help panels, and managed timed notifications. Add binding tables with namespace titles, grouped aliases, and inline help.
-- **interactive-widgets** Extend the header with an optional formatted clock and deterministic wall-time source. Add opt-in styled labels, oriented rules and formatted large digits.
+- **input-and-navigation** Extend the delivered workspace behavior with pointer and focus notifications, consecutive click counts, screen modes, widget maximize and restore, reusable help panels, and managed timed notifications. Add binding tables with namespace titles, grouped aliases, and inline help.
+- **interactive-widgets** Extend the header with an optional formatted clock and deterministic wall-time source. Add opt-in styled labels, structured list items, inline header and footer styles, oriented rules and formatted large digits.
 - **visualization-widgets** Add opt-in chart axes, overlay legends, fractional dataset coordinates and filled-area series.
 - **rendering-and-platforms** Deliver Termite-owned terminal output while preserving supported backends, viewport semantics, and public frame behavior.
 
@@ -57,6 +57,7 @@ the remaining designs, their sequencing, and the declared host profiles.
 - Use the [first-pass audit](release-audit.md) to prioritize implementation and pinpoint where existing suites need stronger assertions.
 - Complete the pinned color-state selectors through a shared session policy, with native palette and grayscale behavior verified against the supported display profiles. The [terminal color policy design](design.md#proposed-terminal-color-policies) is ready for maintainer review.
 - Add standalone loading indicators and owner-bound component covers with reduced motion, visual customization and covered input handling. The [loading cover design](design.md#proposed-loading-indicators-and-component-covers) is ready for maintainer review.
+- Add optional fractional gradient progress bars and independent status slots. The [progress presentation design](design.md#proposed-progress-bar-gradient-and-status) records the proposed behavior and release checks.
 - Cover the standalone boolean radio and separate radio-set cursor and commit behavior through opt-in choice modes. The [radio interaction design](design.md#proposed-standalone-radio-buttons-and-radio-sets) is ready for maintainer review.
 - Expand literal tabs in rendered text with consistent display-cell measurement, paint and hit targets. The [rendered-tab design](design.md#proposed-tab-stops-in-rendered-text) is ready for maintainer review.
 - Add per-line stylesheet padding to intrinsic measurement, wrapping, paint and hit geometry. The [line padding design](design.md#proposed-stylesheet-line-padding) is ready for maintainer review.
@@ -65,4 +66,4 @@ the remaining designs, their sequencing, and the declared host profiles.
 - Add explicit optimal and greedy width expansion, sharing measurement and allocation with the existing flow and grid solvers. The [expansion design](design.md#proposed-optimal-width-expansion) is ready for maintainer review.
 - Add clock-driven stylesheet transitions for cascaded paint and geometry with defined timing, interruption and discrete values. The [transition design](design.md#proposed-stylesheet-transitions) is ready for maintainer review.
 - Add delayed automatic tooltips for mounted components, with inherited content and viewport-aware placement. The [tooltip design](design.md#proposed-automatic-hover-tooltips) is ready for maintainer review.
-- Extend canvas and chart drawing to the remaining pinned subcell marker modes. Share the occupancy and color rules across shapes and plotted series. The [subcell raster design](design.md#proposed-subcell-raster-for-drawing-and-charts) and implementation tasks are ready for maintainer review.
+- Extend canvas and chart drawing to the remaining pinned subcell marker modes. Share the occupancy and color rules across shapes and plotted series. The [subcell raster design](design.md#proposed-subcell-raster-for-drawing-and-charts) has [local language and display evidence](release-audit.md#subcell-raster-and-chart-markers).

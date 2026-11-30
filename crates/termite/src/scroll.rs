@@ -712,17 +712,19 @@ impl Session {
             let Some(layout) = frame.scroll_layout(owner) else {
                 continue;
             };
+            let mut raised = None;
             let child = self
                 .components
                 .ancestors_including(Some(key))
                 .take_while(|component| component.id.key != owner)
-                .last()
-                .map(|child| child.id.key);
+                .map(|component| component.id.key)
+                .inspect(|&key| raised = raised.or_else(|| frame.raised_viewport(key)))
+                .last();
             if child.is_some_and(|key| frame.is_fixed_flow_child(key)) {
                 continue;
             }
-            let viewport = child
-                .and_then(|key| frame.layer_viewport(key))
+            let viewport = raised
+                .or_else(|| child.and_then(|key| frame.layer_viewport(key)))
                 .unwrap_or(layout.viewport);
             let dx = reveal_delta(viewport.x, viewport.right(), target.x, target.right());
             let dy = reveal_delta(viewport.y, viewport.bottom(), target.y, target.bottom());

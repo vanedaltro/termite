@@ -1,7 +1,7 @@
 {"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":5}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":5}}}
 {"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"label","key":2,"text":"Tool"},{"kind":"row","key":6,"children":[{"kind":"button","key":3,"text":"Read","action":1},{"kind":"button","key":4,"text":"Write","action":2}]},{"kind":"footer","key":5,"id":"hints","options":{"compact":true,"deduplicate_actions":true}}]}},"expect":{}}
-{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"a"}},"label":"Run","action":31}},"expect":null}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"a"}},"label":"Run\r\nLonger description","action":31}},"expect":null}
 {"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"b"}},"label":"Alias","action":31}},"expect":null}
 {"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"x"}},"label":"Quit界","action":33}},"expect":null}
 {"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,2,"a Run x Quit"]],"cell_styles":[[0,2,{"bold":true}],[2,2,{"bold":false}],[6,2,{"bold":true}],[12,2,{"symbol":"界","width":2}],[14,2,{"symbol":" "}]]}

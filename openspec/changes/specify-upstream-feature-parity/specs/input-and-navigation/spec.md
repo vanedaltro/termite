@@ -31,6 +31,13 @@ Termite SHALL normalize reported key codes, text, modifiers and key phases, poin
 - THEN hover SHALL clear on an uncaptured exit
 - AND cancellation or outside release SHALL end the press without emitting its click action
 
+#### Scenario: Count consecutive clicks on a component
+
+- GIVEN the same button completes successive clicks at the same cell on the same mounted target within the configured interval
+- WHEN the client reads the normalized click events
+- THEN the events SHALL report the consecutive counts one, two, and three
+- AND a timeout, target change, or canceled press SHALL start a new sequence
+
 ### Requirement: Scoped shortcuts and focus
 
 Termite SHALL support explicit focus, traversal past disabled controls, scoped shortcut priorities, and hints that reflect the active winning bindings. The runtime SHALL report component focus and blur and notify ancestors when descendant focus changes.
@@ -62,6 +69,13 @@ Termite SHALL support named screens, suspend and resume events, modal dialogs wi
 - GIVEN two modes have distinct stacks and focus targets
 - WHEN the application switches from one mode to the other and back
 - THEN the restored mode SHALL present its previous stack and valid focus target
+
+#### Scenario: Maximize and restore a mounted component
+
+- GIVEN a screen contains an eligible widget with focus and retained state
+- WHEN the application maximizes the widget or its eligible ancestor and then restores it
+- THEN the maximized subtree SHALL use the screen's presentation area while unrelated siblings leave its hit and focus order
+- AND restoring SHALL return the original layout and keep valid focus and widget state
 
 #### Scenario: Show contextual tooltip content after hover
 

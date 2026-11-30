@@ -26,8 +26,9 @@ Milestones 1–5 are complete. **Milestone 6 is the feature-parity release**, wi
 
 Milestone 6 starts with a [release scope](changes/specify-upstream-feature-parity/proposal.md) and [first-pass evidence audit](changes/specify-upstream-feature-parity/release-audit.md). The audit identifies runtime, layout, style and navigation work and shows where case-level or installed-consumer evidence is still required.
 
-- **Remove Ratatui.** Replace the terminal buffer, drawing, and backend adapter usage. Run the existing viewport and backend tests, then verify every release dependency graph and the workspace lockfile.
-- **Complete Textual TUI coverage.** Reconcile the inventory against the pinned built-in widget, style, layout, input, and application behavior catalogs. Implement gaps, then verify rendered cells and interactions through the six installed language APIs.
+- **Termite-owned terminal output.** Main at `48ca463` passed the dependency verifier and the hosted Ubuntu and macOS conformance workflow. Repeat those checks on the final parity candidate. [Hosted baseline](https://github.com/vanedaltro/termite/actions/runs/46327827883)
+- **Complete Textual TUI coverage.** Retained stream layout, width expansion, and screen overlays and constraints have passing local replays through all six staged APIs. The remaining stylesheet and widget cases are tracked in the active change. [Layout evidence](changes/specify-upstream-feature-parity/release-audit.md#screen-placement-constraints) · [Parity tasks](changes/specify-upstream-feature-parity/tasks.md)
+- **Shared content and visualization.** Configurable editor tabs, optional paragraph trimming, and shared subcell drawing and chart markers pass local replays in all six languages. The subcell cases also pass live Chromium and terminal checks. [Editor tabs](changes/specify-upstream-feature-parity/release-audit.md#document-tab-geometry-and-input) · [Paragraph trimming](changes/specify-upstream-feature-parity/release-audit.md#paragraph-wrap-trimming) · [Shared marker raster](changes/specify-upstream-feature-parity/release-audit.md#subcell-raster-and-chart-markers)
 
 ## Review and release checks
 

@@ -1,13 +1,153 @@
 use std::io::{self, Write};
 
 use termite::{
-    AttributedRichText, BindingScope, EditMode, Editor, Event, FooterGroup, FooterOptions,
-    FooterPresentation, HeaderOptions, KeyBinding, KeySymbol, Modifiers, Node, Session, Shortcut,
-    Size, Theme, Widget, browser::BrowserHost,
+    AttributedRichText, BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Choice,
+    ChoiceItem, ChoiceKind, Color, DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup,
+    FooterOptions, FooterPresentation, HeaderOptions, KeyBinding, KeySymbol, MarkerBatch,
+    MarkerMode, MarkerShape, Modifiers, Node, Point, SeriesKind, Session, Shortcut, Size,
+    TextStyle, Theme, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session = Session::headless(Size::new(60, 16), Theme::default())?;
+    if std::env::args().any(|argument| argument == "--screen-overlays") {
+        configure_screen_overlay(&mut session)?;
+    } else {
+        configure_workspace(&mut session)?;
+    }
+    let host = BrowserHost::bind()?;
+    println!("{}", host.url());
+    io::stdout().flush()?;
+    let exit = host.serve(session, |_, routed| {
+        if let Event::Action(action) = routed.outcome {
+            eprintln!("Action({action})");
+        }
+        Ok(())
+    })?;
+    eprintln!("{exit:?}");
+    Ok(())
+}
+
+fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_stylesheet(
+        "#clip { width: 8; height: 3; overflow-y: auto; scrollbar-visibility: hidden; }
+         #raised { overlay: screen; width: 8; height: 1; offset: 12 1; constrain: inside; }
+         #tail { height: 5; }",
+    )?;
+    let shapes = [Color::Indexed(1), Color::Indexed(4)]
+        .into_iter()
+        .enumerate()
+        .map(|(offset, color)| MarkerShape {
+            geometry: DrawingShape::Point {
+                at: Point {
+                    x: 0,
+                    y: offset as i32,
+                },
+            },
+            style: TextStyle {
+                foreground: Some(color),
+                ..TextStyle::default()
+            },
+        })
+        .collect();
+    let drawing = Node::drawing_with_steps(
+        7,
+        Size::new(8, 1),
+        vec![DrawingStep::Markers(MarkerBatch {
+            mode: MarkerMode::HalfBlock,
+            shapes,
+        })],
+    );
+    let chart = Node::chart_with_markers(
+        8,
+        Chart {
+            x: ChartRange { min: 0, max: 100 },
+            y: ChartRange { min: 0, max: 3 },
+            rows: 3,
+            legend: false,
+            x_label: None,
+            y_label: None,
+            series: [
+                (SeriesKind::Scatter, 0, 3),
+                (SeriesKind::Scatter, 0, 2),
+                (SeriesKind::Bar, 35, 3),
+                (SeriesKind::Bar, 35, 3),
+            ]
+            .into_iter()
+            .map(|(kind, x, y)| ChartSeries {
+                name: String::new(),
+                kind,
+                points: vec![ChartPoint { x, y }],
+                marker: None,
+            })
+            .collect(),
+        },
+        vec![
+            Some(MarkerMode::HalfBlock),
+            Some(MarkerMode::HalfBlock),
+            Some(MarkerMode::Braille),
+            Some(MarkerMode::Dot),
+        ],
+    );
+    let tree = Tree::new(
+        vec![TreeEntry {
+            key: 101,
+            label: "Root".into(),
+            children: TreeChildren::Branch(
+                ["Alpha", "Beta"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, label)| TreeEntry {
+                        key: 102 + index as u64,
+                        label: label.into(),
+                        children: TreeChildren::Leaf,
+                    })
+                    .collect(),
+            ),
+        }],
+        3,
+    );
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::column(
+                2,
+                vec![
+                    Node::label(3, "Anchor"),
+                    Node::column(11, vec![Node::button(4, "Raised", 52).identified("raised")]),
+                    Node::label(5, "Tail").identified("tail"),
+                ],
+            )
+            .identified("clip"),
+            Node::label(6, "Mode\tOverlay"),
+            drawing,
+            chart,
+            Node::widget(
+                9,
+                Widget::Choice(Choice::new(
+                    ChoiceKind::Options,
+                    "ABCDE"
+                        .chars()
+                        .enumerate()
+                        .map(|(index, label)| ChoiceItem {
+                            key: index as u64 + 1,
+                            label: if label == 'B' {
+                                "B\nDetails".into()
+                            } else {
+                                label.to_string()
+                            },
+                            disabled: index == 3,
+                        })
+                        .collect(),
+                    3,
+                )),
+            ),
+            Node::widget(10, Widget::tree(tree)),
+        ],
+    ))
+}
+
+fn configure_workspace(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {
     session.set_title("Termite browser · A界")?;
     let editor = Editor::new(EditMode::Field, "");
     session.submit(Node::column(
@@ -63,15 +203,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     session
         .set_stylesheet("#heading { text-style: italic uu overline; underline-color: cyan; }")?;
-    let host = BrowserHost::bind()?;
-    println!("{}", host.url());
-    io::stdout().flush()?;
-    let exit = host.serve(session, |_, routed| {
-        if let Event::Action(action) = routed.outcome {
-            eprintln!("Action({action})");
-        }
-        Ok(())
-    })?;
-    eprintln!("{exit:?}");
     Ok(())
 }

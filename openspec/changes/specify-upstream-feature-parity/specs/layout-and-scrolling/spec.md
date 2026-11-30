@@ -107,6 +107,13 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - AND explicitly revealing the appended child scrolls it into view
 - AND resizing or changing an earlier row invalidates affected placements and recomputes the extent
 
+#### Scenario: Promote and restore a mounted stream item
+- GIVEN a scrolled stream contains a focused item that still has its mounted identity
+- WHEN a stylesheet promotes the item to a screen overlay
+- THEN the stream SHALL exclude its footprint and clamp the previous scroll offset
+- AND explicit reveal and pointer input SHALL address the raised item through the screen clip
+- AND resetting the overlay SHALL restore flow placement with the same mounted identity and focus
+
 ### Requirement: Grid and docking
 Grid SHALL support explicit rows and columns, track sizing, gutters and cell spans. Docked and split panes SHALL reserve edges before laying out remaining flow content.
 
@@ -188,6 +195,14 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - AND the normal siblings and scroll extent exclude the raised footprints
 - AND the later visible overlay paints and owns hits above the earlier overlay
 - AND hiding or suspending it removes its hit regions without changing its mounted identity
+
+#### Scenario: Raise a child inside a collapsed layout container
+- GIVEN an otherwise empty auto-sized container has a screen overlay as a descendant
+- WHEN the container's ordinary footprint collapses to zero rows
+- THEN the overlay SHALL retain its anchored screen geometry and pointer hits
+- AND absolute positioning SHALL use the parent's anchor and preserve the raised box's height
+- AND the collapsed ancestors SHALL remain absent from painted and hit regions
+- AND excluding an ancestor from display SHALL remove the overlay
 
 #### Scenario: Resolve per-axis viewport constraints
 - GIVEN a widget with margins and a positioned offset crosses two viewport edges

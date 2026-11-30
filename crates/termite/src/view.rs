@@ -5,9 +5,11 @@ use std::{
 };
 
 use crate::{
-    AttributedRichText, CellBuffer, ChoiceKind, Chrome, ComponentKind, Dock, DrawText, Drawing,
-    Grid, Layer, MotionProperty, Pane, PaneMode, RichText, Size, Style, TransitionId, Widget,
+    AttributedRichText, CellBuffer, Chart, ChoiceKind, Chrome, ComponentKind, Dock, DrawText,
+    Drawing, DrawingStep, Grid, Layer, MarkerMode, MotionProperty, Pane, PaneMode, RichText, Size,
+    Style, TransitionId, Widget,
     component::ComponentDescription,
+    drawing::DrawingView,
     panes::{Panes, pane_header_column},
 };
 
@@ -36,6 +38,10 @@ pub(crate) enum Kind {
     LineGauge(Box<crate::LineGauge>),
     Sparkline(Box<crate::Sparkline>),
     Widget(Widget),
+    MarkedChart {
+        widget: Widget,
+        modes: Vec<Option<MarkerMode>>,
+    },
     Panes(Panes),
     Header(crate::chrome::Header),
     Footer(crate::chrome::Footer),
@@ -63,7 +69,7 @@ pub(crate) enum Kind {
     },
     Canvas(Vec<DrawText>),
     Buffer(CellBuffer),
-    Drawing(Drawing),
+    Drawing(DrawingView),
     Button {
         text: String,
         action: ActionId,
@@ -236,6 +242,22 @@ impl Node {
         Self::new(key, Kind::Panes(Panes::new(mode, items, active)))
     }
 
+    /// Build a content switcher that can display no child.
+    pub fn switcher_allowing_empty(key: Key, items: Vec<Pane>, active: Option<Key>) -> Self {
+        let mut panes = Panes::new(PaneMode::Switcher, items, active);
+        panes.allow_empty_selection = true;
+        panes.active = active;
+        Self::new(key, Kind::Panes(panes))
+    }
+
+    /// Configure the header symbols of a collapsible pane node.
+    pub fn with_collapsible_symbols(mut self, symbols: crate::CollapsibleSymbols) -> Self {
+        if let Kind::Panes(panes) = &mut self.kind {
+            panes.collapsible_symbols = Some(symbols);
+        }
+        self
+    }
+
     pub fn tabs_with_strip(
         key: Key,
         items: Vec<Pane>,
@@ -327,7 +349,30 @@ impl Node {
     }
 
     pub fn drawing(key: Key, drawing: Drawing) -> Self {
-        Self::new(key, Kind::Drawing(drawing))
+        Self::new(key, Kind::Drawing(drawing.into()))
+    }
+
+    /// Draw cell commands and marker batches in their supplied order.
+    pub fn drawing_with_steps(key: Key, size: Size, steps: Vec<DrawingStep>) -> Self {
+        Self::new(
+            key,
+            Kind::Drawing(DrawingView {
+                columns: size.columns,
+                rows: size.rows,
+                steps,
+            }),
+        )
+    }
+
+    /// Apply the given named markers to chart series in dataset order.
+    pub fn chart_with_markers(key: Key, chart: Chart, modes: Vec<Option<MarkerMode>>) -> Self {
+        Self::new(
+            key,
+            Kind::MarkedChart {
+                widget: Widget::chart(chart),
+                modes,
+            },
+        )
     }
 
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
@@ -479,6 +524,12 @@ impl Node {
                     );
                 }
                 Kind::Widget(widget) if !widget.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::MarkedChart {
+                    widget: Widget::Chart(chart),
+                    modes,
+                } if !chart.valid() || !chart.valid_marker_modes(modes) => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::Footer(footer) if !footer.valid() => {
@@ -762,7 +813,7 @@ impl Node {
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,
             Kind::Widget(Widget::Table(_)) => ComponentKind::Table,
             Kind::Widget(Widget::Calendar(_)) => ComponentKind::Calendar,
-            Kind::Widget(Widget::Chart(_)) => ComponentKind::Chart,
+            Kind::Widget(Widget::Chart(_)) | Kind::MarkedChart { .. } => ComponentKind::Chart,
             Kind::Widget(Widget::Markdown(_)) => ComponentKind::Markdown,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Panes(_) => ComponentKind::Panes,
@@ -817,9 +868,9 @@ impl Node {
                 .iter()
                 .map(|child| measure(child, width))
                 .fold(0, u16::saturating_add),
-            Kind::RichText(text) => text.as_text().desired_rows(width),
+            Kind::RichText(text) => text.desired_rows(width, None),
             Kind::Sparkline(plot) => plot.rows,
-            Kind::Widget(widget) => widget.rows(),
+            Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {
                 let header = u16::from(panes.has_header());
                 header.saturating_add(panes.child().map_or(0, |child| measure(child, width)))

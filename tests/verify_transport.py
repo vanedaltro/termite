@@ -238,7 +238,70 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         request({"op": "transport_capabilities"}, f'"backend":"{backend}"'.encode())
         width, height = dimensions
         request({"op": "inspect", "selector": "#body"}, f'"bounds":[0,0,{width},{height}]'.encode())
+        if kind == "fullscreen" and backend == "crossterm":
+            request({"op": "submit", "root": {"kind": "label", "key": 49, "text": "Tab\tStop"}},
+                    b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            assert b"Tab     Stop" in output
+            wait(b'}\n')
+            request({"op": "stylesheet", "css":
+                     "#clip { width: 4; height: auto; }"
+                     "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")
+            request({"op": "submit", "root": {"kind": "column", "key": 50, "children": [
+                {"kind": "column", "key": 51, "id": "clip", "children": [
+                    {"kind": "button", "key": 52, "id": "raised", "text": "Raised", "action": 53},
+                ]},
+            ]}}, b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            assert b"Raised" in output
+            wait(b'}\n')
+            for report, marker in [(b"\x1b[<0;9;2M", b'"target":52'),
+                                   (b"\x1b[<0;9;2m", b'"action":53')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                # Let the document reader hand the terminal to the mouse poll.
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+            request({"op": "stylesheet", "css": ""}, b"null")
+            paging = Path(__file__).parent / "fixtures" / "choice-paging.ndjson"
+            choice = next(step["request"] for step in map(json.loads, paging.read_text().splitlines())
+                          if step["request"]["op"] == "submit")
+            choice["root"]["rows"] = 3
+            request(choice, b'"lifecycle"')
+            for sequence, item in [(b"\x1b[6~", 6), (b"\x1b[H", 2)]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, f'"item":{item}'.encode())
+            tree_navigation = Path(__file__).parent / "fixtures" / "tree-navigation.ndjson"
+            tree = next(step["request"] for step in map(json.loads, tree_navigation.read_text().splitlines())
+                        if step["request"]["op"] == "submit")
+            request(tree, b'"lifecycle"')
+            for sequence, item in [(b" ", 11), (b"\x1b[B", 12), (b"\x1b[1;2B", 15)]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, f'"item":{item}'.encode())
         if kind == "fullscreen":
+            marker_fixture = Path(__file__).parent / "fixtures" / "subcell-markers.ndjson"
+            marker_cases = [step["request"] for step in map(json.loads, marker_fixture.read_text().splitlines())
+                            if step["request"]["op"] == "submit"]
+            request(marker_cases[0], b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            assert "▀".encode() in output and "⢁".encode() in output
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background":260')
+            request(marker_cases[1], b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            request({"op": "inspect_cell", "column": 1, "row": 0}, b'"background":261')
+            request(marker_cases[3], b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            request({"op": "inspect_cell", "column": 7, "row": 0}, '"symbol":"⢸"'.encode())
+            request({"op": "inspect_cell", "column": 8, "row": 0}, '"symbol":"•"'.encode())
             request({"op": "submit", "root": {"kind": "column", "key": 2, "children": [
                 {"kind": "header", "key": 1},
                 {"kind": "log", "key": 3, "rows": 2, "limit": 8, "follow_tail": True},

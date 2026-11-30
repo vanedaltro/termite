@@ -15,6 +15,14 @@ Termite SHALL provide progress bars, gauges, inline gauges and determinate and i
 - AND the track renders the configured symbols and styles and clamps progress to the total
 - AND an invalid segment symbol leaves the previous mounted scene intact
 
+#### Scenario: Render a fractional gradient progress bar with separate status slots
+- GIVEN a progress presentation has a gradient, fractional progress and a configured track style
+- WHEN it is drawn or its available width changes
+- THEN the visible filled and partially filled cells use gradient colors and the unfilled cells use the track style
+- AND the percentage and ETA can be enabled independently of one another and of the track
+- AND a missing total displays unknown progress while a zero total displays completion
+- AND changing the total resets the ETA estimate
+
 #### Scenario: Automatically animate an indicator with a reduced-motion fallback
 - GIVEN a standalone loading indicator or a default loading cover is visible
 - WHEN the clock advances through animation phases
@@ -30,7 +38,7 @@ Termite SHALL provide progress bars, gauges, inline gauges and determinate and i
 - AND unmounting and replacing the owner does not transfer the old cover
 
 ### Requirement: Charts and sparklines
-Termite SHALL provide bar and grouped bar charts, sparklines, and line and scatter series with axes, labels, bounds, legends and selectable cell marker styles.
+Termite SHALL provide bar and grouped bar charts, sparklines, and line and scatter series with axes, labels, bounds, legends and selectable cell and subcell marker modes.
 
 #### Scenario: Charts and sparklines conformance
 - GIVEN a chart contains multiple series and points outside configured axis bounds
@@ -53,6 +61,13 @@ Termite SHALL provide bar and grouped bar charts, sparklines, and line and scatt
 - AND the legend SHALL show only named datasets when it fits and be hidden when it exceeds either limit
 - AND toggling the legend within one viewport SHALL leave dataset projection unchanged
 
+#### Scenario: Rebucket a sparkline when the viewport changes
+- GIVEN a sparkline selects maximum, minimum, or mean for a series longer than its allocated width
+- WHEN it is drawn and resized
+- THEN each column represents the reducer applied to its corresponding bucket across the full source
+- AND the fractional mean is preserved when calculating the bar height
+- AND existing individual-sample views retain their original display
+
 #### Scenario: Plot fractional data with a configurable area baseline
 
 - GIVEN a chart has finite fractional bounds and line and area series with the same points
@@ -60,3 +75,26 @@ Termite SHALL provide bar and grouped bar charts, sparklines, and line and scatt
 - THEN both series SHALL use the same projected geometry
 - AND the area fill SHALL extend from each visible segment toward the configured baseline within the plot clip
 - AND invalid bounds or non-finite coordinates SHALL leave the existing scene intact
+
+#### Scenario: Compose marked datasets in plot order
+- GIVEN compatible datasets use the same subcell mode and a later dataset uses a different mode
+- WHEN the chart projects their values into the visible plot and resizes
+- THEN compatible datasets combine occupied positions with later colors taking precedence
+- AND incompatible markers replace the glyph where they land
+- AND series without a named mode use their existing cell glyph
+
+### Requirement: Canvas and drawing primitives
+Termite SHALL provide a cell canvas for points, lines, rectangles, circles, maps, labels, layers and supported subcell markers, along with fill and clear operations.
+
+#### Scenario: Canvas and drawing primitives conformance
+- GIVEN a layered canvas draws intersecting shapes and text over an existing scene
+- WHEN a clipped region is filled and another is cleared
+- THEN cells and styles match the defined operation order without changes outside the clipped region
+
+#### Scenario: Paint a marker batch over an existing drawing
+- GIVEN a canvas has ordered marker batches and ordinary drawing commands
+- WHEN colored positions overlap inside one cell
+- THEN half blocks retain each half's latest color
+- AND other subcell patterns combine occupied positions with the latest foreground
+- AND a later glyph can use a previously painted block as its background
+- AND an ordinary clear removes a batch's occupied glyphs within its bounds

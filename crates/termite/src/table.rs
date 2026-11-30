@@ -8,8 +8,6 @@ use std::ops::Range;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, Key, KeySymbol, Rect, RichText, TextAlign,
@@ -437,10 +435,11 @@ impl Table {
                 row_labels
                     .labels
                     .values()
-                    .flat_map(|label| label.split(['\r', '\n']).map(UnicodeWidthStr::width))
+                    .flat_map(|label| label.split(['\r', '\n']))
+                    .map(crate::render::text_columns)
                     .max()
                     .unwrap_or_default()
-                    .clamp(1, usize::from(u16::MAX)) as u16
+                    .max(1)
             });
         } else {
             self.label_width = 0;
@@ -1342,11 +1341,10 @@ fn pad(text: &str, width: u16, padding: [u16; 2]) -> String {
     let mut used = 0;
     let [left, right] = padding.map(usize::from);
     let mut value = " ".repeat(left);
-    for glyph in text
-        .graphemes(true)
-        .take_while(|glyph| !glyph.contains(['\r', '\n']))
-    {
-        let width = glyph.width();
+    for (offset, glyph, width) in termite_render::rendered_graphemes(text) {
+        if text[offset..].starts_with(['\r', '\n']) {
+            break;
+        }
         if used + width > available {
             break;
         }

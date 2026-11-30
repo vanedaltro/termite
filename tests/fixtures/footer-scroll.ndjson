@@ -1,7 +1,7 @@
 {"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":4}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":8,"rows":4}}}
 {"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"button","key":2,"text":"Body","action":1},{"kind":"footer","key":5}]}},"expect":{}}
-{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"a"}},"label":"Alpha","action":31}},"expect":null}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"a"}},"label":"Alpha\nDetails","action":31}},"expect":null}
 {"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"b"}},"label":"Wide界","action":32}},"expect":null}
 {"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"c"}},"label":"Last","action":33}},"expect":null}
 {"request":{"op":"scroll_state","key":5},"expect":{"x":0,"y":0,"max_x":17,"max_y":0,"columns":8,"rows":1}}

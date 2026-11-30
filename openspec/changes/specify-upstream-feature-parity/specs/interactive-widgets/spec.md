@@ -15,6 +15,13 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - AND a drag, pointer capture, blur, hidden button, changed action, or screen replacement cancels a pending activation
 - AND a disabled button or a release over a different target produces no action
 
+#### Scenario: Place a checkbox or radio indicator after its label
+- GIVEN a checkbox or radio choice opts into a trailing indicator
+- WHEN it is measured, drawn, updated under the same key, or activated
+- THEN the indicator follows the first label line without trailing label whitespace
+- AND the allocated width and clipped indicator agree with the painted text
+- AND pointer and keyboard activation continue to update the same selection keys
+
 #### Scenario: Toggle a standalone radio button
 - GIVEN a standalone radio button starts unchecked and receives focus
 - WHEN the user presses Space and then Enter
@@ -50,6 +57,13 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - AND wheel panning preserves the cursor and selected keys
 - AND hit testing and pointer hints follow the resolved visible row
 - AND disabled or unpainted items cannot activate by pointer
+
+#### Scenario: Page through option and multi-select lists
+- GIVEN an option list or multi-select list is shorter than the configured row budget and has disabled options
+- WHEN the user presses Home, End, Page Up, or Page Down
+- THEN endpoints use the first and last enabled options and paging uses the allocated row count
+- AND paging skips disabled options in the direction of travel and clears the cursor if no enabled option remains in that direction
+- AND cursor navigation leaves committed selection intact and consumes the key inside a nested scroll region
 
 #### Scenario: Keep multi-select prompt paint aligned with row activation
 - GIVEN a multi-select item has a multiline prompt and another item follows it
@@ -100,6 +114,28 @@ Buttons, checkboxes, switches, radio buttons and groups, single-select menus, op
 - AND the committed value SHALL remain until ordinary activation
 - AND a nonmatching query SHALL leave the current cursor in place
 - AND a 700 ms idle period or closing the menu SHALL clear the query
+
+### Requirement: Tabs and content containers
+Tabs, tab panes, content switchers and collapsible sections SHALL provide keyboard selection, semantic change events, retained state, and focus recovery when content is hidden.
+
+#### Scenario: Tabs and content containers conformance
+- GIVEN a collapsed panel contains the currently focused control
+- WHEN the panel is collapsed
+- THEN focus moves to a visible eligible target while panel state survives re-expansion
+
+#### Scenario: Keep custom disclosure symbols in sync with keyed state
+- GIVEN a collapsible pane has different printable symbols for its two states
+- WHEN the user toggles it by keyboard or pointer and the application resubmits its title and symbols under the same key
+- THEN the header displays the current state's symbol and the updated title
+- AND the revealed content and committed state keep their keys
+- AND the header clips wide symbols at complete glyph boundaries
+
+#### Scenario: Keep content retained while a switcher shows no child
+- GIVEN a content switcher opts into an empty selection and contains an editable child
+- WHEN the application hides the selected child, updates the collection, and later selects the same child
+- THEN the empty switcher occupies no content rows and leaves the hidden child out of focus traversal
+- AND the application can add unselected content while the switcher is empty
+- AND the previously selected child retains its edits when revived by key
 
 ### Requirement: Labels and structural widgets
 Termite SHALL provide labels, static content, clickable links, placeholders, headers, footers, separators, numeric display and a welcome view. Headers and footers SHALL expose relevant application title and binding information.
@@ -250,6 +286,23 @@ plain-string labels.
 - AND a disabled button SHALL suppress both outcomes
 - AND an explicit inline target on a disabled option in an enabled list SHALL stay actionable while the option remains unselectable
 
+### Requirement: Attributed headers and independently styled footer hints
+An opt-in header SHALL render attributed title and subtitle content.
+An opt-in footer SHALL support separate style and horizontal padding
+for the shortcut and its description.
+
+#### Scenario: A styled title inherits through screen changes
+- GIVEN an app supplies an attributed title and a screen overrides its subtitle
+- WHEN the user switches screens or narrows the viewport
+- THEN the header SHALL resolve each field using the same inheritance rules as a plain header
+- AND the visible glyphs SHALL retain their attributes through clipping and expansion
+
+#### Scenario: Styled footer descriptions stay on their assigned row
+- GIVEN a footer contains scoped shortcut hints with independent shortcut and description styles
+- WHEN the hints are rendered and scrolled
+- THEN the first line of each description SHALL occupy its hint's row
+- AND paint, scroll limits and pointer targets SHALL use the same padded run extents
+
 ### Requirement: Tab strip presentation and keyed navigation
 Tabbed panes SHALL support an optional display-width divider and an active label underline in the existing header row.
 
@@ -271,6 +324,36 @@ A list SHALL use its allocated viewport for scrolling and cursor reveal, retain 
 - AND wheel panning displays the list tail while preserving the current cursor and selection
 - AND subsequent keyboard movement resumes cursor reveal
 - AND pointer activation addresses the item rendered on the hit row
+- AND each plain label uses its first line so it occupies exactly one item row
+
+### Requirement: Structured list item content
+A list SHALL allow opt-in keyed items containing mounted content that can
+occupy more than one row. It SHALL preserve the single-row plain item API.
+
+#### Scenario: Styled children reflow within one item
+- GIVEN a list item contains a styled heading and a detail that wraps at narrow widths
+- WHEN the viewport narrows
+- THEN the item SHALL grow to include the reflowed detail
+- AND cursor reveal, wheel scrolling, and the positions of subsequent items SHALL use the measured heights
+- AND activating any visible noninteractive child SHALL address the enclosing item's key
+
+#### Scenario: Skip disabled items and retain mounted children
+- GIVEN a list has a disabled item and a selected item with mounted content
+- WHEN the user moves through the list and replaces or reorders items under stable keys
+- THEN navigation SHALL skip the disabled item
+- AND still-enabled selection keys and compatible mounted child state SHALL be retained
+- AND explicit descendant interactions SHALL address the descendant without also activating its item
+
+### Requirement: Tree navigation and branch gestures
+Trees SHALL support cursor paging, parent and sibling traversal, and expand or collapse the current branch by keyboard.
+
+#### Scenario: Navigate visible tree branches and load directories from the keyboard
+- GIVEN a tree has expanded branches, collapsed branches and a lazily loaded directory
+- WHEN the user pages, uses modified arrow keys, or presses Space
+- THEN paging uses the allocated rows and keeps one row of overlap
+- AND modified arrows follow parent and sibling relationships among visible entries
+- AND Space toggles a branch or requests directory children using the existing ticketed path
+- AND Enter still activates a leaf
 
 ### Requirement: Table row labels and cursor visibility
 Tables SHALL support a pinned label band keyed by data row and allow

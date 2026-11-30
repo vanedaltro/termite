@@ -40,6 +40,7 @@ pub struct Choice {
     follow_cursor: bool,
     expanded: bool,
     rows: u16,
+    button_first: bool,
 }
 
 impl Choice {
@@ -63,6 +64,7 @@ impl Choice {
             follow_cursor: true,
             expanded: false,
             rows: rows.max(1),
+            button_first: true,
         }
     }
 
@@ -83,6 +85,12 @@ impl Choice {
 
     pub fn kind(&self) -> ChoiceKind {
         self.kind
+    }
+
+    /// Place the indicator before or after the label of a checkbox or radio.
+    pub fn with_button_first(mut self, button_first: bool) -> Self {
+        self.button_first = button_first;
+        self
     }
 
     pub fn selected(&self) -> impl Iterator<Item = Key> + '_ {
@@ -132,6 +140,7 @@ impl Choice {
             && (self.kind != ChoiceKind::Radio || !self.enabled() || !self.selected.is_empty())
             && (!matches!(self.kind, ChoiceKind::Checkbox | ChoiceKind::Switch)
                 || self.items.len() == 1)
+            && (self.button_first || matches!(self.kind, ChoiceKind::Checkbox | ChoiceKind::Radio))
     }
 
     pub(crate) fn enabled(&self) -> bool {
@@ -173,10 +182,17 @@ impl Choice {
         if self.kind != old.kind {
             return;
         }
-        self.cursor = old
-            .cursor
-            .filter(|&key| self.contains_enabled(key))
-            .or(self.cursor);
+        if matches!(self.kind, ChoiceKind::Options | ChoiceKind::MultiSelect)
+            && old.cursor.is_none()
+            && old.enabled()
+        {
+            self.cursor = None;
+        } else {
+            self.cursor = old
+                .cursor
+                .filter(|&key| self.contains_enabled(key))
+                .or(self.cursor);
+        }
         self.selected = old
             .selected
             .iter()
@@ -230,6 +246,7 @@ impl Choice {
                 KeySymbol::Up | KeySymbol::Down | KeySymbol::Left | KeySymbol::Right => {
                     self.step(matches!(key, KeySymbol::Up | KeySymbol::Left), rows)
                 }
+                _ if self.handles_page_key(input) => self.navigate_page(key, rows),
                 KeySymbol::Enter | KeySymbol::Character(' ') => self.activate_cursor(),
                 KeySymbol::Escape if self.dismiss() => {
                     Some(WidgetOutcome::Cursor { item: self.cursor })
@@ -238,6 +255,15 @@ impl Choice {
             },
             _ => None,
         }
+    }
+
+    pub(crate) fn handles_page_key(&self, input: &InteractionInput) -> bool {
+        matches!(self.kind, ChoiceKind::Options | ChoiceKind::MultiSelect)
+            && matches!(input, InteractionInput::Key {
+                key: KeySymbol::Home | KeySymbol::End | KeySymbol::PageUp | KeySymbol::PageDown,
+                phase: KeyPhase::Press | KeyPhase::Repeat,
+                modifiers,
+            } if *modifiers == crate::Modifiers::default())
     }
 
     fn step(&mut self, backward: bool, rows: u16) -> Option<WidgetOutcome> {
@@ -252,12 +278,12 @@ impl Choice {
         }
         let old = self
             .cursor
-            .and_then(|key| enabled.iter().position(|&candidate| candidate == key))
-            .unwrap_or(0);
-        let next = if backward {
-            (old + enabled.len() - 1) % enabled.len()
-        } else {
-            (old + 1) % enabled.len()
+            .and_then(|key| enabled.iter().position(|&candidate| candidate == key));
+        let next = match (old, backward) {
+            (Some(old), true) => (old + enabled.len() - 1) % enabled.len(),
+            (Some(old), false) => (old + 1) % enabled.len(),
+            (None, true) => enabled.len() - 1,
+            (None, false) => 0,
         };
         self.cursor = Some(enabled[next]);
         self.follow_cursor = true;
@@ -267,6 +293,38 @@ impl Choice {
         } else {
             Some(WidgetOutcome::Cursor { item: self.cursor })
         }
+    }
+
+    fn navigate_page(&mut self, key: &KeySymbol, rows: u16) -> Option<WidgetOutcome> {
+        let current = self
+            .cursor
+            .and_then(|key| self.items.iter().position(|item| item.key == key));
+        let (items, from_end) = match (key, current) {
+            (KeySymbol::PageUp, Some(index)) => (
+                &self.items[..=index.saturating_sub(usize::from(rows))],
+                true,
+            ),
+            (KeySymbol::PageDown, Some(index)) => {
+                let target = (index + usize::from(rows)).min(self.items.len() - 1);
+                (&self.items[target..], false)
+            }
+            _ => (
+                self.items.as_slice(),
+                matches!(key, KeySymbol::End | KeySymbol::PageDown),
+            ),
+        };
+        let mut enabled = items.iter().filter(|item| !item.disabled);
+        let next = if from_end {
+            enabled.next_back()
+        } else {
+            enabled.next()
+        }
+        .map(|item| item.key);
+        let changed = self.cursor != next;
+        self.cursor = next;
+        self.follow_cursor = true;
+        self.scroll = self.revealed_offset(rows);
+        changed.then_some(WidgetOutcome::Cursor { item: next })
     }
 
     fn reveal_cursor(&mut self) {
@@ -354,10 +412,20 @@ impl Choice {
     }
 
     fn row_label<'a>(&self, item: &'a ChoiceItem) -> &'a str {
-        if self.kind == ChoiceKind::MultiSelect {
-            item.label.lines().next().unwrap_or("")
+        let label = item.label.lines().next().unwrap_or("");
+        if !self.button_first {
+            label.trim_end()
         } else {
-            &item.label
+            label
+        }
+    }
+
+    fn row_text(&self, item: &ChoiceItem, indicator: &str) -> String {
+        let label = self.row_label(item);
+        if self.button_first {
+            format!("{indicator} {label}")
+        } else {
+            format!("{label} {indicator}")
         }
     }
 
@@ -365,7 +433,7 @@ impl Choice {
         let widest = self
             .items
             .iter()
-            .map(|item| crate::render::text_columns(&format!("    {}", self.row_label(item))))
+            .map(|item| crate::render::text_columns(&self.row_text(item, "   ")))
             .max()
             .unwrap_or(0);
         if self.kind == ChoiceKind::Select {
@@ -383,7 +451,7 @@ impl Choice {
                 .items
                 .iter()
                 .find(|item| self.selected.contains(&item.key))
-                .map_or("Choose", |item| item.label.as_str());
+                .map_or("Choose", |item| self.row_label(item));
             spans.push(TextSpan::plain(format!("▾ {current}")));
         } else {
             for (index, item) in self
@@ -416,9 +484,7 @@ impl Choice {
                     bold: cursor.then_some(true),
                     ..TextStyle::default()
                 };
-                spans.push(
-                    TextSpan::plain(format!("{prefix} {}", self.row_label(item))).styled(style),
-                );
+                spans.push(TextSpan::plain(self.row_text(item, prefix)).styled(style));
             }
         }
         RichText {

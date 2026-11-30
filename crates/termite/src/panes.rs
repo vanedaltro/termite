@@ -31,12 +31,40 @@ pub struct TabStrip {
     pub active_underline: Underline,
 }
 
+/// Leading symbols for the closed and open states of a collapsible pane.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CollapsibleSymbols {
+    pub collapsed: String,
+    pub expanded: String,
+}
+
+impl Default for CollapsibleSymbols {
+    fn default() -> Self {
+        Self {
+            collapsed: "▸".into(),
+            expanded: "▾".into(),
+        }
+    }
+}
+
+impl CollapsibleSymbols {
+    fn valid(&self) -> bool {
+        [&self.collapsed, &self.expanded].into_iter().all(|symbol| {
+            !symbol.chars().any(char::is_control)
+                && (symbol.is_empty() || crate::render::text_columns(symbol) > 0)
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Panes {
     pub mode: PaneMode,
     pub items: Vec<Pane>,
     pub active: Option<Key>,
     pub(crate) tab_strip: TabStrip,
+    pub(crate) collapsible_symbols: Option<CollapsibleSymbols>,
+    pub(crate) allow_empty_selection: bool,
 }
 
 pub(crate) fn pane_header_column(frame: &Frame, key: Key, column: u16, row: u16) -> Option<u16> {
@@ -64,13 +92,20 @@ impl Panes {
             items,
             active,
             tab_strip: TabStrip::default(),
+            collapsible_symbols: None,
+            allow_empty_selection: false,
         }
     }
 
     pub fn valid(&self) -> bool {
-        !self.items.is_empty()
+        (!self.items.is_empty() || self.allow_empty_selection)
+            && (!self.allow_empty_selection || self.mode == PaneMode::Switcher)
             && (self.mode != PaneMode::Collapsible || self.items.len() == 1)
             && self.can_select(self.active)
+            && self
+                .collapsible_symbols
+                .as_ref()
+                .is_none_or(|symbols| self.mode == PaneMode::Collapsible && symbols.valid())
             && self.tab_strip.divider.as_ref().is_none_or(|divider| {
                 !divider.chars().any(char::is_control) && crate::render::text_columns(divider) > 0
             })
@@ -79,7 +114,7 @@ impl Panes {
     pub fn can_select(&self, key: Option<Key>) -> bool {
         match key {
             Some(key) => self.items.iter().any(|pane| pane.node.key == key),
-            None => self.mode == PaneMode::Collapsible,
+            None => self.mode == PaneMode::Collapsible || self.allow_empty_selection,
         }
     }
 
@@ -164,9 +199,21 @@ impl Panes {
                 .items
                 .first()
                 .map(|pane| {
-                    let symbol = if self.active.is_some() { "▾" } else { "▸" };
+                    let expanded = self.active.is_some();
+                    let symbol = match (&self.collapsible_symbols, expanded) {
+                        (Some(symbols), true) => &symbols.expanded,
+                        (Some(symbols), false) => &symbols.collapsed,
+                        (None, true) => "▾",
+                        (None, false) => "▸",
+                    };
+                    let label = clean_label(pane);
+                    let title = if symbol.is_empty() {
+                        label.to_owned()
+                    } else {
+                        format!("{symbol} {label}")
+                    };
                     vec![
-                        TextSpan::plain(format!("{symbol} {}", clean_label(pane)))
+                        TextSpan::plain(title)
                             .styled(TextStyle {
                                 foreground: focused.then_some(Color::Cyan),
                                 bold: focused.then_some(true),

@@ -2,8 +2,14 @@
 
 - [ ] 1.1 Review the pinned feature inventory, architecture and scenarios. Confirm the supported platform and runtime profiles. [Maintainer review](design.md#maintainer-review)
 - [x] 1.2 Accept and implement the foundation change before exposing dependent features. [Foundation verification](../archive/2026-11-27-establish-termite-foundation/tasks.md)
-- [ ] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures.
+- [x] 1.3 Plan focused implementation changes and preserve a link from each inventory entry to its acceptance fixtures. [Sequencing](design.md#milestone-6-implementation-and-verification) · [Inventory acceptance links](feature-inventory.md) · [Traceability audit](release-audit.md#inventory-acceptance-traceability)
 - [ ] 1.4 Reconcile the inventory against Textual 8.2.8's terminal UI documentation and built-in exports. Add any omitted observable behaviors and link each to an implementation task and release case.
+  - [x] Compare pinned click timing, cell and button changes, canceled gestures, maximize eligibility, focus, resize and restoration. [Click probe](catalog-evidence.md#consecutive-clicks-and-canceled-gestures) · [Maximize probe](catalog-evidence.md#screen-maximize-and-restore)
+  - [ ] Review the [click chain design](design.md#proposed-click-chains), then implement and verify it across installed APIs and live pointer input.
+  - [ ] Review the [maximize and restore design](design.md#proposed-screen-maximize-and-restore), then implement and verify it across installed APIs and display profiles.
+  - [x] Compare pinned split Markdown fragments and cross-widget clipboard order, including soft wrapping and retained scroll. [Stream probe](catalog-evidence.md#streamed-markdown-and-split-inline-markup) · [Selection probe](catalog-evidence.md#cross-widget-selection-and-copy)
+  - [ ] Review the [incremental Markdown design](design.md#proposed-incremental-markdown), then implement and verify it across the installed APIs.
+  - [ ] Review the [cross-widget selection design](design.md#proposed-cross-widget-selection-and-copy), then implement and verify it across installed APIs and live input.
   - [x] Cross-check all 42 pinned public widget exports against the named evidence table. [Widget cases](catalog-evidence.md#widget-cases)
   - [x] Measure automatic tooltip delay, inherited content, live updates and edge placement. [Tooltip probe](catalog-evidence.md#tooltip-hover-behavior)
   - [ ] Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips), then implement and verify the lifecycle across installed APIs and displays.
@@ -17,7 +23,7 @@
   - [x] Observe pinned stylesheet transition sampling, delay, reversal, reduced motion and discrete declarations. [Mounted transition probes](catalog-evidence.md#stylesheet-triggered-transitions)
   - [ ] Review the [stylesheet transition design](design.md#proposed-stylesheet-transitions), then implement and verify cascade-triggered motion across installed APIs and display profiles.
   - [x] Compare pinned line padding behavior across width, alignment, nowrap, and intrinsic measurement. [Mounted probes](catalog-evidence.md#stylesheet-line-padding)
-  - [ ] Review the [line padding design](design.md#proposed-stylesheet-line-padding), then implement and verify line padding across installed APIs.
+  - [x] Review the [line padding design](design.md#proposed-stylesheet-line-padding), then implement and verify line padding across installed APIs. [Consumer evidence](release-audit.md#stylesheet-line-padding)
   - [x] Reconcile the 19 pinned pseudo-class names and verify inline query and paint behavior in terminal PTYs and headless replays. [Selector reconciliation](catalog-evidence.md#pseudo-class-reconciliation)
   - [x] Verify `:can-focus` for disabled controls and registered text recipients, including geometry updates and generation cleanup. [State replay](../../../tests/fixtures/stylesheet-states.ndjson)
   - [x] Verify disabled checkbox and switch selectors, geometry, activation and keyed enablement. [Toggle selector replay](../../../tests/fixtures/stylesheet-states.ndjson#L65)
@@ -47,14 +53,14 @@
   - [x] Report known and indeterminate worker progress from hosts and native threads and reject updates after completion or cancellation. [Shared progress replay](../../../tests/fixtures/worker-progress.ndjson)
   - [x] Route structured application messages through active mounted components and expose scoped default actions with explicit propagation control. [Shared message replay](../../../tests/fixtures/messages.ndjson)
   - [x] Add atomic validated state transactions, computed values, and mounted watcher actions. [Shared reactive replay](../../../tests/fixtures/reactive-state.ndjson)
-- [ ] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior.
+- [x] 2.2 Define and implement integer geometry, layout constraints, docking, layers and scroll behavior. [Layout release evidence](release-audit.md#screen-placement-constraints)
   - [x] Observe optimal width expansion separately from final fractional allocation in pinned flow and grid layouts. [Mounted sizing probes](catalog-evidence.md#optimal-width-expansion)
   - [x] Implement the approved [expansion design](design.md#proposed-optimal-width-expansion) and verify nested widths, resize, mixed fractions and grid measurements in Rust. [Width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
-  - [ ] Verify width expansion across all six installed APIs.
+  - [x] Verify width expansion across all six installed APIs. [Installed consumer evidence](release-audit.md#stream-layout-and-width-expansion)
   - [x] Observe generic screen promotion, overlap routing, scroll translation, and per-axis constraints in pinned Textual. [Mounted overlay and constraint probes](catalog-evidence.md#screen-overlays-and-placement-constraints)
-  - [ ] Implement the approved [overlay placement design](design.md#proposed-screen-overlays-and-placement-constraints) and verify geometry and hit routing across installed APIs and display profiles.
+  - [x] Implement the approved [overlay placement design](design.md#proposed-screen-overlays-and-placement-constraints) and verify geometry and hit routing across installed APIs and display profiles. [Placement and overlay verification](release-audit.md#screen-placement-constraints)
   - [x] Observe stream sizing, layer reservations, resize and append in pinned Textual. [Mounted stream probes](catalog-evidence.md#stylesheet-stream-layout)
-  - [ ] Implement retained placements from the approved [stream layout design](design.md#proposed-stylesheet-stream-layout) and verify geometry and routing across installed APIs.
+  - [x] Implement retained placements from the approved [stream layout design](design.md#proposed-stylesheet-stream-layout) and verify geometry and routing across installed APIs. [Installed consumer evidence](release-audit.md#stream-layout-and-width-expansion) · [Raised item reload and reveal](../../../tests/fixtures/stylesheet-stream.ndjson#L39)
   - [x] Route wheel and keyboard scrolling, reveal descendants through nested viewports, and persist resize-clamped offsets. [Shared scroll replay](../../../tests/fixtures/scroll-regions.ndjson)
   - [x] Support forced programmatic offsets and reveal across locked overflow axes, and route diagonal wheel axes independently through nested viewports. [Shared scroll policy replay](../../../tests/fixtures/scroll-policy.ndjson)
   - [x] Route unused wheel axes from fields and wrapped or unwrapped editors to their enclosing scroll regions. [Editor wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L34)
@@ -108,9 +114,12 @@
   - [x] Compare mounted Select preview, option, and empty prompt attributes and SelectionList first-line attributes across selection changes. [Choice label probe](catalog-evidence.md#widget-label-markup)
   - [ ] Review the [styled widget label design](design.md#proposed-styled-widget-labels), then implement and verify measurement, state, and inline and enclosing actions across all six installed APIs.
   - [ ] Continue auditing widget-specific inline styles outside the covered markup, table, log, caption and label cases.
+  - [x] Compare pinned Header and Footer inline style and verify one-line footer hints. [Mounted chrome probe](catalog-evidence.md#header-and-footer-inline-style)
+  - [ ] Review the [inline chrome design](design.md#proposed-inline-header-and-footer-styles), then verify styled title runs and independently spaced shortcut and description regions.
+  - [x] Compare pinned toggle and disclosure labels and verify opt-in trailing indicators, clipping, and retained activation across the six installed APIs. [Toggle evidence](catalog-evidence.md#toggle-labels-and-indicator-order)
   - [x] Verify keyed static-text reflow under wrapping and automatic sizing, and document styled paragraph viewports. [Static content and paragraph replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L47)
   - [x] Recompute measured text bounds and pointer hits when a stylesheet reload or hover changes content alignment. [Content alignment replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L72)
-  - [ ] Review the [paragraph wrap-trimming design](design.md#proposed-paragraph-wrap-trimming), then verify it against the [pinned comparison](catalog-evidence.md#static-content-and-paragraph-viewports).
+  - [x] Review the [paragraph wrap-trimming design](design.md#proposed-paragraph-wrap-trimming), then verify it against the [pinned comparison](catalog-evidence.md#static-content-and-paragraph-viewports). [Installed replay](release-audit.md#paragraph-wrap-trimming)
   - [x] Add selectable light, dark and custom palettes, appearance selectors and theme state serialization. [Shared theme palette replay](../../../tests/fixtures/theme-palettes.ndjson)
   - [x] Resolve opaque CSS, ANSI and indexed color forms and automatic foreground contrast. [Shared stylesheet color replay](../../../tests/fixtures/stylesheet-colors.ndjson)
   - [x] Composite stylesheet alpha colors on painted cells across layers, modal backdrops and scrollbar interaction states. [Shared stylesheet alpha replay](../../../tests/fixtures/stylesheet-alpha.ndjson)
@@ -128,10 +137,10 @@
   - [x] Match popover hit targets and cursor hints at viewport and modal edges after resize. [Pointer bounds replay](../../../tests/fixtures/pointer-defaults.ndjson#L73)
   - [x] Verify standalone URL link styling and activation. Preserve resolved text attributes in OSC 8 draws and repainting after opt-out. [Standalone link replay](../../../tests/fixtures/standalone-link.ndjson) · [Transport PTY](../../../tests/verify_transport.py)
   - [x] Verify Termwiz uses the same cyan and attribute fallbacks when drawing ordinary cells, enabling OSC 8, and repainting after opt-out. [Transport PTY](../../../tests/verify_transport.py)
-- [ ] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
+- [x] 2.4 Expose custom components and batched drawing through the shared frame and buffer contracts.
   - [x] Verify native buffer painting and shared drawing produce the same legacy and attributed snapshots and cursor through keyed updates. [Native equivalence](../../../crates/termite/tests/alloc_profile.rs)
   - [x] Verify styled wide cells, ordered clearing, generation retention and cursor bounds through the six installed APIs. [Drawing replay](../../../tests/fixtures/drawing-markers.ndjson#L10)
-  - [ ] Complete the [proposed subcell drawing and dataset work](#proposed-canvas-and-chart-marker-work).
+  - [x] Complete the [subcell drawing and dataset work](#proposed-canvas-and-chart-marker-work).
 
 ## 3. Build the application and widget catalog
 
@@ -171,6 +180,7 @@
 - [ ] 3.3 Implement choice controls, lists, trees, tables, tabs and structural widgets.
   - [x] Dismiss a select on Escape, Tab, programmatic focus or pointer focus transfer. Verify committed value, restored cursor, reflow and event routing. [Select dismissal replay](../../../tests/fixtures/select-dismissal.ndjson)
   - [x] Reveal the choices within allocated rows. Verify OptionList, multi-selection, expanded Select and radio hit testing, wheel panning and disabled cursor hints. [Choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson)
+  - [x] Verify OptionList and SelectionList endpoint and page keys, disabled targets, retained selection, and nested scroll routing across installed APIs, Chromium and terminal input. [Paging evidence](release-audit.md#choice-paging-and-abi-175-installation)
   - [x] Compare standalone radio and radio-set behavior against the existing radio choice. [Radio interaction evidence](catalog-evidence.md#radio-buttons-and-radio-sets)
   - [ ] Review the [radio interaction design](design.md#proposed-standalone-radio-buttons-and-radio-sets) before implementing the opt-in modes.
   - [ ] Verify both modes and the legacy radio contract through the six installed APIs with keyboard, pointer, programmatic and keyed updates.
@@ -189,7 +199,13 @@
   - [x] Verify named footer groups, single-member fallback, alias behavior, and independent click targets after scrolling. [Footer group replay](../../../tests/fixtures/footer-groups.ndjson)
   - [x] Verify the pinned footer palette action across scope changes, scrolling, clipping, and live pointer invocation. [Footer palette replay](../../../tests/fixtures/footer-palette.ndjson)
   - [x] Verify divider sizing, active underline, wraparound keys and pointer routing in the configurable single-row strip. [Tab strip replay](../../../tests/fixtures/tab-strip.ndjson)
+  - [x] Verify custom collapsible title symbols, keyed title updates, wide-cell clipping and keyboard and pointer toggling across the six installed APIs. [Collapsible replay](../../../tests/fixtures/collapsible-symbols.ndjson)
+  - [x] Verify an opt-in empty switcher, keyed additions without reveal, focus recovery, and retained edits across the six installed APIs. [Empty switcher replay](../../../tests/fixtures/switcher-empty.ndjson)
   - [x] Keep long-list cursor reveal and wheel panning within the allocated viewport. Verify retained and removed selection keys after replacement. [List viewport replay](../../../tests/fixtures/list-viewport.ndjson)
+  - [x] Compare mounted ListItem children and multiline geometry against Termite. [Structured item probe](catalog-evidence.md#structured-list-item-content)
+  - [ ] Review the [structured list item design](design.md#proposed-structured-list-items), then implement mounted children and verify measured heights, selection and live input across the release profiles.
+  - [x] Verify tree paging, parent and sibling movement, branch toggling, and lazy directory tickets in all six APIs and live Chromium and terminal input. [Tree verification](release-audit.md#tree-navigation-in-abi-177)
+  - [ ] Review the [bulk tree expansion design](design.md#proposed-bulk-tree-sibling-expansion), then verify Shift+Space and multiple directory tickets across installed APIs.
   - [ ] Review the proposed animated indicator row and horizontal reveal design, then verify it across the release profiles.
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
   - [x] Activate the current table cursor coordinate by pointer when enabled. [Shared click activation replay](../../../tests/fixtures/data-table-click-activation.ndjson)
@@ -212,6 +228,10 @@
   - [ ] Review the [chart axes, legends and datasets design](design.md#proposed-chart-axes-legends-and-datasets), then implement and verify the opt-in presentation across installed APIs and display profiles.
   - [x] Verify cell markers and explicit Braille occupancy through all six installed consumers. [Drawing marker replay](../../../tests/fixtures/drawing-markers.ndjson)
   - [x] Verify multi-row sparkline scaling, direction, styled and absent samples, custom glyphs, and the legacy one-row path. [Sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson)
+  - [x] Compare the pinned Sparkline's bucket reducers, sparse data and resize against the current Termite sample-window modes. [Mounted sparkline probe](catalog-evidence.md#sparkline-bucket-summaries)
+  - [ ] Review the [sparkline summary design](design.md#proposed-sparkline-bucket-summaries), then implement and verify bucket reducers, scaling and resize through all six installed APIs.
+  - [x] Compare the pinned progress bar's gradient, fractional fill, independent status slots and missing or zero totals. [Mounted progress probe](catalog-evidence.md#progress-bar-gradient-and-status)
+  - [ ] Review the [progress presentation design](design.md#proposed-progress-bar-gradient-and-status), then implement and verify configured gradients, status slots and determinate states through all six APIs and display profiles.
   - [x] Probe the pinned indicator's repaint, reduced-motion, custom cover, geometry and input behavior. [Loading indicator evidence](catalog-evidence.md#loading-indicator-and-component-cover)
   - [ ] Review the [loading cover design](design.md#proposed-loading-indicators-and-component-covers), including input behavior for already focused descendants.
   - [ ] Implement standalone loading and owner-bound covers through all six APIs. Verify deterministic phases, clipped resize, input blocking, retained state and generation teardown across profiles.
@@ -262,10 +282,10 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 
 ### Proposed canvas and chart marker work
 
-- [ ] Review the [subcell raster design](design.md#proposed-subcell-raster-for-drawing-and-charts) and confirm drawing batch and chart dataset semantics.
-- [ ] Implement marker occupancy and Unicode mapping, including independently colored half-block positions and compositing with existing cells.
-- [ ] Expose drawing batches and dataset marker modes through Rust and the versioned shared scene.
-- [ ] Verify marker output, colors, clipping, resizing and clearing through installed consumers and the terminal and browser renderers.
+- [x] Review the [subcell raster design](design.md#proposed-subcell-raster-for-drawing-and-charts) and confirm drawing batch and chart dataset semantics.
+- [x] Implement marker occupancy and Unicode mapping, including independently colored half-block positions and compositing with existing cells. [Pinned probe](catalog-evidence.md#canvas-subcell-occupancy-and-color)
+- [x] Expose drawing batches and dataset marker modes through Rust and the versioned shared scene. [ABI 1.72](../../../docs/dashboard-protocol.md#content-choice-controls-and-motion)
+- [x] Verify marker output, colors, clipping, resizing and clearing through installed consumers and the terminal and browser renderers. [Release audit](release-audit.md#subcell-raster-and-chart-markers)
 
 ### Proposed TextArea syntax work
 
@@ -281,15 +301,15 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 ### Proposed tab stops in rendered text
 
 - [x] Compare literal tab expansion, styling and auto-width sizing in pinned Textual and Termite. [Mounted probes and native replay](catalog-evidence.md#literal-tabs-in-rendered-text)
-- [ ] Review the [rendered-tab design](design.md#proposed-tab-stops-in-rendered-text), including consistent widths for styled and plain text.
-- [ ] Share tab expansion across intrinsic width, row measurement, paint and hit testing. Verify retained content and all six installed APIs, plus alloc-only, terminal and browser profiles.
+- [x] Review the [rendered-tab design](design.md#proposed-tab-stops-in-rendered-text), including consistent widths for styled and plain text. [Rendered-tab verification](release-audit.md#rendered-tab-stops)
+- [x] Share tab expansion across intrinsic width, row measurement, paint and hit testing. Verify retained content and all six installed APIs, plus alloc-only, terminal and browser profiles. [Rendered-tab verification](release-audit.md#rendered-tab-stops)
 
 ### Proposed document tab behavior
 
 - [x] Verify literal tab painting, pointer mapping and Tab key modes in pinned Textual. [Upstream tab evidence](release-audit.md#pinned-textarea-tab-behavior)
-- [ ] Review the [tab stop, wrap and input design](design.md#proposed-textarea-tab-stops-and-tab-key-modes).
-- [ ] Reuse common tab geometry for paint, scrolling, wrap, navigation and hits. Expose the width and input modes through Rust and the versioned document API.
-- [ ] Verify wide graphemes, tabs wider than the viewport, tab selection and clipboard, focus routing, undo and retained state across all six installed APIs.
+- [x] Review the [tab stop, wrap and input design](design.md#proposed-textarea-tab-stops-and-tab-key-modes).
+- [x] Reuse common tab geometry for paint, scrolling, wrap, navigation and hits. Expose the width and input modes through Rust and the versioned document API. [Document tab evidence](release-audit.md#document-tab-geometry-and-input)
+- [x] Verify wide graphemes, tabs wider than the viewport, tab selection and clipboard, focus routing, undo and retained state across all six installed APIs. [Shared editor replay](../../../tests/fixtures/editor-tabs.ndjson)
 
 ### Proposed floating Select menu
 

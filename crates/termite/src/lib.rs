@@ -61,8 +61,10 @@ pub use chrome::{
 };
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
-pub use drawing::{Drawing, DrawingCommand, DrawingShape, Point};
-pub use editor::{EditEvent, EditMode, Editor, Validation};
+pub use drawing::{
+    Drawing, DrawingCommand, DrawingShape, DrawingStep, MarkerBatch, MarkerShape, Point,
+};
+pub use editor::{DocumentTabMode, EditEvent, EditMode, Editor, Validation};
 pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
@@ -87,7 +89,8 @@ use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandQuery};
-pub use panes::{Pane, PaneMode, TabStrip};
+pub use panes::{CollapsibleSymbols, Pane, PaneMode, TabStrip};
+pub use raster::MarkerMode;
 pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
     ReactiveExpression, ReactiveNotification, ReactiveRule, ReactiveTerm, Update,
@@ -250,6 +253,7 @@ pub struct Session {
     styles: Styles,
     root: Option<Node>,
     frame: Option<Frame>,
+    stream_cache: std::cell::RefCell<render::StreamCache>,
     dirty: Invalidation,
     components: Components,
     scheduler: Scheduler,
@@ -339,6 +343,7 @@ impl Session {
             mode,
             root: None,
             frame: None,
+            stream_cache: Default::default(),
             dirty: Invalidation::Layout,
             components: Components::default(),
             buttons: HashMap::new(),
@@ -386,6 +391,7 @@ impl Session {
             .map_err(Error::InvalidView)?;
         for change in &changes {
             if let Lifecycle::Unmounted(component) = change {
+                self.stream_cache.get_mut().unmount(component.id);
                 self.scheduler.unmount(component.id);
                 self.output.unmount(component.id);
                 self.messages.unmount(component.id);
@@ -399,9 +405,20 @@ impl Session {
             }
         }
         self.buttons = buttons.into_iter().collect();
-        self.root = Some(root);
+        let previous = self.root.replace(root);
         self.reactive.acknowledge_composition(&self.components);
         self.reconcile_focus();
+        if self.focus_reveal
+            && let (Some(previous), Some(current), Some(key), Some(frame)) = (
+                previous.as_ref(),
+                self.root.as_ref(),
+                self.focus,
+                self.frame.as_ref(),
+            )
+            && render::appended_stream_focus(previous, current, key, frame)
+        {
+            self.focus_reveal = false;
+        }
         self.invalidate(Invalidation::Layout);
         Ok(changes)
     }
@@ -781,6 +798,7 @@ impl Session {
         let filtered_presentation = self.styles.filters_presentation();
         let had_overflow = self.styles.uses_overflow;
         let invalidation = self.styles.replace(css).map_err(Error::InvalidStyle)?;
+        self.stream_cache.get_mut().clear();
         self.invalidate(invalidation);
         if filtered_presentation || self.styles.filters_presentation() {
             self.reconcile_visibility();
@@ -1003,6 +1021,7 @@ impl Session {
                 scroll_pointer: self.routing.scroll_pointer,
                 timeline: &self.timeline,
                 now,
+                stream_cache: Some(&self.stream_cache),
             };
             let mut frame = if self.navigation.is_modal() {
                 self.draw_modal_stack(details)?
@@ -1012,6 +1031,7 @@ impl Session {
                     && !self.styles.uses_visibility
                     && !self.styles.uses_shadows
                     && !self.styles.uses_flow_edges
+                    && !self.styles.uses_screen_overlays
                 {
                     render::repaint(
                         previous,
@@ -1159,6 +1179,7 @@ impl Session {
         self.palette = Palette::default();
         self.root = None;
         self.frame = None;
+        self.stream_cache.get_mut().clear();
         self.components.clear();
         self.scheduler.close();
         self.output.close();
