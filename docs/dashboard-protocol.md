@@ -561,6 +561,17 @@ outcome includes the selected keys in view order.
   value places the cursor at its end. Submitting a new placeholder for a
   mounted field keeps its value, cursor, selection, validation state and
   undo history. Without a placeholder, template fields paint as before.
+
+  ABI 1.NEXT adds group commands to template fields. A run of
+  separators divides the template into editable groups. Ctrl+Left and
+  Ctrl+Right move between the start of the value, each group start,
+  and the end of the stored value. Add Shift to extend the selection.
+  Ctrl+W clears slots back to the current group start, or clears the
+  previous group from a group start. Ctrl+Backspace and Alt+Backspace
+  clear slots to the end of the current group. A selection is cleared
+  instead when present. Each deletion keeps separators, makes one undo
+  entry and respects `read_only`. Registered key bindings for the same
+  shortcut take precedence.
 - ABI 1.32 advertises `TERMITE_CAP_VALIDATION_EVENTS`. Set a field's
   `validate_on` to any combination of `changed`, `blur`, and
   `submitted`. The next `poll_widget` events include

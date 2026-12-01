@@ -489,6 +489,9 @@ impl Editor {
     }
 
     fn key(&mut self, key: &KeySymbol, modifiers: Modifiers) -> EditEvent {
+        if let Some(event) = self.template_group_key(key, modifiers) {
+            return event;
+        }
         if modifiers.control || modifiers.super_key {
             return self.shortcut(key, modifiers.shift);
         }
@@ -537,6 +540,88 @@ impl Editor {
             | KeySymbol::Down => self.move_cursor(key, modifiers.shift),
             _ => EditEvent::Ignored,
         }
+    }
+
+    /// Group navigation and deletion between template separator runs.
+    fn template_group_key(&mut self, key: &KeySymbol, modifiers: Modifiers) -> Option<EditEvent> {
+        if self.template.is_none() || modifiers.super_key || modifiers.meta || modifiers.hyper {
+            return None;
+        }
+        let only_control = modifiers.control && !modifiers.alt;
+        Some(match key {
+            KeySymbol::Left | KeySymbol::Right if only_control => {
+                self.move_group(*key == KeySymbol::Right, modifiers.shift)
+            }
+            KeySymbol::Character('w' | 'W') if only_control && !modifiers.shift => {
+                self.clear_group(true)
+            }
+            KeySymbol::Backspace if modifiers.control != modifiers.alt && !modifiers.shift => {
+                self.clear_group(false)
+            }
+            _ => return None,
+        })
+    }
+
+    /// Byte offsets of the start, each editable group start, and the end.
+    fn group_boundaries(&self) -> Vec<usize> {
+        let Some(template) = &self.template else {
+            return Vec::new();
+        };
+        let text = self.value();
+        let mut boundaries: Vec<usize> = std::iter::once(0)
+            .chain(
+                template
+                    .group_starts()
+                    .map(|index| template_offset(text, index)),
+            )
+            .chain(std::iter::once(text.len()))
+            .collect();
+        boundaries.dedup();
+        boundaries
+    }
+
+    fn move_group(&mut self, forward: bool, extend: bool) -> EditEvent {
+        let cursor = self.cursor();
+        let boundaries = self.group_boundaries();
+        let position = if forward {
+            boundaries.into_iter().find(|&offset| offset > cursor)
+        } else {
+            boundaries.into_iter().rev().find(|&offset| offset < cursor)
+        };
+        self.move_to(position.unwrap_or(cursor), extend);
+        EditEvent::Selection
+    }
+
+    /// Clear slots back to the group start, or forward to the group end.
+    fn clear_group(&mut self, backward: bool) -> EditEvent {
+        let selection = self.selection();
+        if !selection.is_empty() {
+            return self.replace(selection, "");
+        }
+        let Some(template) = &self.template else {
+            return EditEvent::Ignored;
+        };
+        let text = self.value();
+        let cursor = self.cursor();
+        let index = text[..cursor].graphemes(true).count();
+        let start = if backward {
+            let mut starts = template.group_starts().filter(|&start| start <= index);
+            let current = starts.next_back();
+            match current {
+                Some(start) if start < index => start,
+                Some(_) => starts.next_back().unwrap_or(index),
+                None => index,
+            }
+        } else {
+            index
+        };
+        let end = if backward {
+            index
+        } else {
+            template.group_end(index)
+        };
+        let range = template_offset(text, start)..template_offset(text, end);
+        self.replace(range, "")
     }
 
     fn insert_tab(&mut self) -> EditEvent {
@@ -1389,6 +1474,13 @@ fn normalize(mode: EditMode, text: &str) -> String {
         EditMode::Field => normalized.replace('\n', " "),
         EditMode::Document => normalized,
     }
+}
+
+/// Byte offset of a template cell, clamped to the stored value.
+fn template_offset(text: &str, index: usize) -> usize {
+    text.grapheme_indices(true)
+        .nth(index)
+        .map_or(text.len(), |(offset, _)| offset)
 }
 
 fn previous_boundary(text: &str, offset: usize) -> usize {

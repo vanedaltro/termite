@@ -204,6 +204,21 @@ impl InputTemplate {
         index
     }
 
+    /// Cell indices that start a run of editable slots.
+    pub(crate) fn group_starts(&self) -> impl DoubleEndedIterator<Item = usize> + '_ {
+        (0..self.cells.len())
+            .filter(|&index| self.editable(index) && (index == 0 || !self.editable(index - 1)))
+    }
+
+    /// The cell after the editable group at or following `index`.
+    pub(crate) fn group_end(&self, index: usize) -> usize {
+        let mut index = self.next_editable(index);
+        while self.editable(index) {
+            index += 1;
+        }
+        index
+    }
+
     pub(crate) fn next_editable_offset(&self, value: &str, offset: usize) -> usize {
         let index = value[..offset].graphemes(true).count();
         value
