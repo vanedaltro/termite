@@ -89,7 +89,7 @@ notifications. The `inspect_cell` reply can report an overlay glyph and the
 underlying semantic target in the same cell. With terminal hyperlinks
 enabled, OSC 8 sequences apply only to visible link glyphs.
 
-ABI 1.NEXT adds managed, timed notifications beside the explicit
+ABI 1.82 adds managed, timed notifications beside the explicit
 notification overlay. `notify` accepts a `body` given as plain text, an
 array of attributed spans, or `{"markup":"..."}`. `severity` is
 `information` (the default), `warning`, or `error`, and selects the theme's

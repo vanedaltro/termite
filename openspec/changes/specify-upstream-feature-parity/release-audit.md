@@ -892,6 +892,51 @@ After the merge into `verify/milestone-6-handoff`, native replay of all
 --locked` passed 119 tests with 0 failures, `cargo fmt --all -- --check`
 was clean, and `openspec validate --all --strict` passed 13 of 13.
 
+### Timed notifications in ABI 1.82
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Timed notifications were verified at commit `5b063bc` on top of
+`verify/milestone-6-handoff`. The shared replay
+[`tests/fixtures/notifications.ndjson`](../../../tests/fixtures/notifications.ndjson)
+has 102 steps and is registered in `tests/verify_workspace.py`. It covers
+deadline boundaries and expiry while idle, the size limits of the toast
+stack, newest-lowest ordering, information, warning and error colors with
+styled spans, inline action and link clicks, focus staying put, clear-all,
+screen changes and owner lifetime, and compatibility with explicit
+overlays.
+
+Gates:
+
+- Native replay: all 140 registered fixtures passed (0 failed).
+- `cargo test --workspace --all-targets --locked`: 36 suites, 117 tests,
+  0 failures. This includes
+  [`crates/termite/tests/notifications.rs`](../../../crates/termite/tests/notifications.rs)
+  (6 tests: rejected notifications leave the stack unchanged, closing a
+  modal releases notifications owned by its components, and worker
+  threads queue notifications for delivery on the owner thread) and a
+  scheduler unit test for native-worker notifications.
+- Live Crossterm PTY (`verify_suspension`, fullscreen, 26x8): passed. It
+  sends a real SGR click to a toast's inline action, checks that it is
+  dispatched as action 7 with focus kept and the toast dismissed once,
+  and checks that a 300 ms toast expires on the realtime clock without
+  input.
+- Chromium: passed ("Chromium verified managed notification placement,
+  inline action clicks, focus retention, idle expiry and resize").
+- `cargo fmt --check`: clean.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: passed.
+- `openspec validate --all --strict`: 13 of 13 passed.
+- `tests/verify_dependency_profiles.py`: passed (alloc-only renderer: 11
+  packages; all features: 142 packages; Ratatui absent).
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+141 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 125 tests in 37 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13
+of 13.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
