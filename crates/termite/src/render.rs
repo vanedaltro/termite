@@ -52,6 +52,29 @@ pub struct Frame {
     paint_backdrop: Option<PaintBackdrop>,
     paint_effects: PaintEffects,
     select_menu: Option<SelectMenu>,
+    notifications: Arc<Vec<NotificationRegion>>,
+}
+
+/// The painted, input-consuming region of a managed notification and the
+/// inline targets inside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct NotificationRegion {
+    id: u64,
+    clip: Rect,
+    targets: Vec<(usize, TextTarget)>,
+}
+
+/// One managed notification composed over a frame.
+pub(crate) struct NotificationPaint<'a> {
+    pub(crate) id: u64,
+    pub(crate) surface: Rect,
+    pub(crate) clip: Rect,
+    pub(crate) base: Style,
+    pub(crate) accent: Style,
+    pub(crate) title: Option<&'a str>,
+    pub(crate) body: Vec<(TextGlyph<'a>, crate::TextAttributeOverrides)>,
+    /// The body area inside the accent bar and padding.
+    pub(crate) content: Rect,
 }
 
 /// The composed surface of an open floating select. Painting, hit testing
@@ -424,6 +447,9 @@ impl Frame {
 
     /// Find the topmost component whose visible area contains the cell.
     pub fn hit_test(&self, column: u16, row: u16) -> Option<Key> {
+        if self.notification_at(column, row).is_some() {
+            return None;
+        }
         if let Some(menu) = self.select_menu
             && menu.clip.contains(i32::from(column), i32::from(row))
         {
@@ -577,6 +603,99 @@ impl Frame {
 
     pub(crate) fn select_menu(&self) -> Option<SelectMenu> {
         self.select_menu
+    }
+
+    /// The managed notification painted at a cell. Its cells consume pointer
+    /// input, so no component is hit there.
+    pub fn notification_at(&self, column: u16, row: u16) -> Option<u64> {
+        self.notification_region(column, row)
+            .map(|region| region.id)
+    }
+
+    fn notification_region(&self, column: u16, row: u16) -> Option<&NotificationRegion> {
+        self.notifications
+            .iter()
+            .rev()
+            .find(|region| region.clip.contains(i32::from(column), i32::from(row)))
+    }
+
+    /// The notification and the inline target painted at a cell.
+    pub(crate) fn notification_hit(
+        &self,
+        column: u16,
+        row: u16,
+    ) -> Option<(u64, Option<TextTarget>)> {
+        let region = self.notification_region(column, row)?;
+        let index = self.index(column, row);
+        let target = region
+            .targets
+            .iter()
+            .find(|(cell, _)| *cell == index)
+            .map(|(_, target)| target.clone());
+        Some((region.id, target))
+    }
+
+    /// Paint a toast with its accent bar, title and wrapped body.
+    pub(crate) fn paint_notification(&mut self, toast: NotificationPaint<'_>) {
+        let NotificationPaint {
+            id,
+            surface,
+            clip,
+            base,
+            accent,
+            title,
+            body,
+            content,
+        } = toast;
+        if clip.empty() {
+            return;
+        }
+        let blank = " ".repeat(usize::from(surface.width));
+        for row in 0..surface.height {
+            let y = surface.y + i32::from(row);
+            self.write_text(surface.x, y, clip, &blank, base);
+            self.write_text(surface.x, y, clip, "▌", accent);
+        }
+        let inner = Rect::new(
+            surface.x + 2,
+            surface.y + 1,
+            surface.width.saturating_sub(3),
+            surface.height.saturating_sub(2),
+        )
+        .intersection(clip);
+        if let Some(title) = title {
+            self.write_text(
+                inner.x,
+                inner.y,
+                inner,
+                title,
+                Style {
+                    bold: true,
+                    ..accent
+                },
+            );
+        }
+        let body_clip = content.intersection(inner);
+        let mut targets = Vec::new();
+        for (glyph, attributes) in body {
+            let x = content.x + i32::from(glyph.column);
+            let y = content.y + i32::from(glyph.row);
+            if !body_clip.contains(x, y) || x + i32::from(glyph.width) > body_clip.right() {
+                continue;
+            }
+            let style = PaintStyle::from(glyph.style.apply(base)).apply_attributes(attributes);
+            let start = self.index(x as u16, y as u16);
+            let left = self.index(body_clip.x as u16, y as u16);
+            let right = left + usize::from(body_clip.width);
+            if self.replace_cells(start, &glyph.text, glyph.width, style, left..right)
+                && let Some(target) = glyph.target
+            {
+                targets.extend(
+                    (start..start + usize::from(glyph.width)).map(|cell| (cell, target.clone())),
+                );
+            }
+        }
+        Arc::make_mut(&mut self.notifications).push(NotificationRegion { id, clip, targets });
     }
 
     /// Paint an open floating select over the composed screen and record its input rectangle.
@@ -1233,6 +1352,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
         select_menu: None,
+        notifications: Arc::default(),
     }
 }
 
@@ -1316,6 +1436,7 @@ pub(crate) fn repaint(
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
         select_menu: None,
+        notifications: Arc::default(),
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();

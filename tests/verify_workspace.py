@@ -197,6 +197,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "focus")
     verify_replay(stage, sys.argv[2], "screen-modes")
     verify_replay(stage, sys.argv[2], "screen-maximize")
+    verify_replay(stage, sys.argv[2], "notifications")
     verify_replay(stage, sys.argv[2], "help-panels")
     verify_replay(stage, sys.argv[2], "messages")
     verify_replay(stage, sys.argv[2], "reactive-state")

@@ -284,7 +284,9 @@ impl Session {
         if let Some(owner) = self.routing.capture {
             return Ok(Some(owner));
         }
-        if !self.navigation.permits_pointer(self.size, column, row) {
+        if self.notification_at(column, row)?.is_some()
+            || !self.navigation.permits_pointer(self.size, column, row)
+        {
             return Ok(None);
         }
         let key = match self.overlays.pointer_target(column, row) {
@@ -497,7 +499,9 @@ impl Session {
         &mut self,
         timeout: Duration,
     ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {
-        let Some(next) = self.next_input(timeout)? else {
+        let next = self.next_input(timeout)?;
+        self.expire_notifications();
+        let Some(next) = next else {
             return Ok(None);
         };
         if matches!(&self.mode, Mode::Headless)
@@ -516,6 +520,8 @@ impl Session {
         self.reconcile_hidden_focus();
         let target = self.target_for(&input, outside_viewport)?;
         self.track_click(&input, outside_viewport)?;
+        // Resolve toast clicks against the frame that produced the target.
+        let notification_action = self.route_notification_pointer(&input, outside_viewport)?;
         if let InteractionInput::Pointer { column, row, .. } = input {
             self.routing.pointer_cell = (!outside_viewport).then_some((column, row));
         }
@@ -588,7 +594,8 @@ impl Session {
                 None
             } else {
                 click_action.or(self.footer_action(hit, &input)?)
-            };
+            }
+            .or(notification_action);
             let handled = scrollbar
                 || pointer_action.is_some()
                 || match target {
@@ -765,6 +772,7 @@ impl Session {
                 {
                     Some(owner.key)
                 } else if !outside_viewport
+                    && self.notification_at(*column, *row)?.is_none()
                     && self.navigation.permits_pointer(self.size, *column, *row)
                 {
                     match self.overlays.pointer_target(*column, *row) {

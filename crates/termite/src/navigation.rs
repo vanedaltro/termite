@@ -232,6 +232,9 @@ impl Session {
             .ok_or(Error::InvalidScreen)?;
         for screen in mode.stack.iter().chain(std::iter::once(&mode.active)) {
             for component in screen.view.components.list() {
+                if self.notifications.unmount(component.id) {
+                    self.dirty = self.dirty.max(crate::Invalidation::Paint);
+                }
                 self.scheduler.unmount(component.id);
                 self.output.unmount(component.id);
                 self.messages.unmount(component.id);
@@ -381,6 +384,7 @@ impl Session {
         }
         self.palette.cancel();
         for component in self.components.list() {
+            self.notifications.unmount(component.id);
             self.scheduler.unmount(component.id);
             self.output.unmount(component.id);
             self.messages.unmount(component.id);

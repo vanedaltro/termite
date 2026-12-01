@@ -1,0 +1,102 @@
+{"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 40, "rows": 10}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 40, "rows": 10}}}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "button", "key": 10, "text": "Button 0 ..............................", "action": 100}, {"kind": "button", "key": 11, "text": "Button 1 ..............................", "action": 101}, {"kind": "button", "key": 12, "text": "Button 2 ..............................", "action": 102}, {"kind": "button", "key": 13, "text": "Button 3 ..............................", "action": 103}, {"kind": "button", "key": 14, "text": "Button 4 ..............................", "action": 104}, {"kind": "button", "key": 15, "text": "Button 5 ..............................", "action": 105}, {"kind": "button", "key": 16, "text": "Button 6 ..............................", "action": 106}, {"kind": "button", "key": 17, "text": "Button 7 ..............................", "action": 107}, {"kind": "button", "key": 18, "text": "Button 8 ..............................", "action": 108}, {"kind": "button", "key": 19, "text": "Button 9 ..............................", "action": 109}]}}, "expect": {}}
+{"request": {"op": "switch_theme", "name": "dark"}, "expect": null}
+{"request": {"op": "focus", "key": 10}, "expect": null}
+{"request": {"op": "notify", "title": "Saved", "body": "Draft stored", "timeout_ms": 4000}, "expect": {"id": 1}}
+{"request": {"op": "notify", "title": "Disk", "severity": "warning", "body": [{"text": "Low space "}, {"text": "undo", "target": {"action": 7}, "attributes": {"underline": "single"}}]}, "expect": {"id": 2}}
+{"request": {"op": "notifications"}, "expect": [{"id": 1, "title": "Saved", "severity": "information", "owner": null, "remaining_ms": 4000}, {"id": 2, "title": "Disk", "severity": "warning", "owner": null, "remaining_ms": 5000}]}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[0, 0, "Button 0 .............................."], [0, 1, "Button 1 ...........▌                   "], [20, 2, "▌ Saved            "], [20, 3, "▌ Draft stored     "], [20, 4, "▌                  "], [0, 5, "Button 5 .............................. "], [20, 6, "▌                  "], [20, 7, "▌ Disk             "], [20, 8, "▌ Low space undo   "], [20, 9, "▌                  "]]}
+{"request": {"op": "inspect_cell", "column": 20, "row": 2}, "expect": {"symbol": "▌", "foreground": 25286295, "background": 19412295, "owner": null, "notification": {"id": 1, "target": null}}}
+{"request": {"op": "inspect_cell", "column": 22, "row": 7}, "expect": {"symbol": "D", "bold": true, "foreground": 32686958, "background": 19412295, "notification": {"id": 2, "target": null}}}
+{"request": {"op": "inspect_cell", "column": 32, "row": 8, "attributes": true}, "expect": {"symbol": "u", "bold": false, "attributes": {"underline": "single"}, "owner": null, "text_target": null, "notification": {"id": 2, "target": {"action": 7}}}}
+{"request": {"op": "inspect_cell", "column": 25, "row": 5}, "expect": {"symbol": ".", "owner": 15}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 25, "row": 8, "pointer": "move"}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": null, "outcome": {"kind": "updated"}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 32, "row": 8, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": null, "outcome": {"kind": "updated"}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 32, "row": 8, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": null, "outcome": {"kind": "action", "action": 7}}}
+{"request": {"op": "poll_notification"}, "expect": {"id": 2, "target": {"action": 7}}}
+{"request": {"op": "poll_notification"}, "expect": null}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[0, 1, "Button 1 .............................. "], [0, 4, "Button 4 .............................. "], [20, 6, "▌                  "], [20, 7, "▌ Saved            "], [20, 8, "▌ Draft stored     "], [20, 9, "▌                  "]]}
+{"request": {"op": "text_at", "column": 25, "row": 8}, "expect": null}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 25, "row": 8, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": null, "outcome": {"kind": "updated"}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 25, "row": 8, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": null, "outcome": {"kind": "updated"}}}
+{"request": {"op": "poll_notification"}, "expect": {"id": 1, "target": null}}
+{"request": {"op": "poll_notification"}, "expect": null}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[0, 6, "Button 6 .............................. "], [0, 8, "Button 8 .............................. "], [0, 9, "Button 9 .............................. "]]}
+{"request": {"op": "notify", "body": "Hold"}, "expect": {"id": 3}}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[20, 7, "▌                  "], [20, 8, "▌ Hold             "], [20, 9, "▌                  "], [0, 6, "Button 6 .............................. "]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 25, "row": 8, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": null, "outcome": {"kind": "updated"}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 8, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 18, "outcome": {"kind": "targeted", "key": 18}}}
+{"request": {"op": "poll_notification"}, "expect": null}
+{"request": {"op": "dismiss_notification", "id": 3}, "expect": {"removed": true}}
+{"request": {"op": "dismiss_notification", "id": 3}, "expect": {"removed": false}}
+{"request": {"op": "clear_notifications"}, "expect": {"cleared": 0}}
+{"request": {"op": "notify", "title": "Fast", "body": "gone soon", "timeout_ms": 200}, "expect": {"id": 4}}
+{"request": {"op": "notify", "title": "Err", "severity": "error", "body": {"markup": "[bold]bad[/] [link=https://example.com]docs[/]"}}, "expect": {"id": 5}}
+{"request": {"op": "push_screen", "name": "modal", "screen": {"modal": {"bounds": {"x": 2, "y": 2, "width": 12, "height": 3}}}, "root": {"kind": "button", "key": 90, "text": "Modal", "action": 99}}, "expect": null}
+{"request": {"op": "draw"}, "expect": {"focus": 90}, "cells": [[0, 2, "BuModal       ......▌ Fast              "], [20, 3, "▌ gone soon         "], [20, 7, "▌ Err               "], [20, 8, "▌ bad docs          "]]}
+{"request": {"op": "inspect_cell", "column": 20, "row": 7}, "expect": {"foreground": 33525650}}
+{"request": {"op": "inspect_cell", "column": 22, "row": 8}, "expect": {"symbol": "b", "bold": true}}
+{"request": {"op": "advance_clock", "millis": 199}, "expect": null}
+{"request": {"op": "draw"}, "expect": {"focus": 90}, "cells": [[20, 2, "▌ Fast              "]]}
+{"request": {"op": "advance_clock", "millis": 1}, "expect": null}
+{"request": {"op": "notifications"}, "expect": [{"id": 5, "title": "Err", "severity": "error", "owner": null, "remaining_ms": 4800}]}
+{"request": {"op": "draw"}, "expect": {"focus": 90}, "cells": [[0, 1, "Button 1 .............................. "], [0, 2, "BuModal       ......................... "], [20, 6, "▌                   "], [20, 7, "▌ Err               "]]}
+{"request": {"op": "inspect_cell", "column": 26, "row": 8}, "expect": {"symbol": "d", "notification": {"id": 5, "target": {"link": "https://example.com"}}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 26, "row": 8, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": null, "outcome": {"kind": "updated"}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 26, "row": 8, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": null, "outcome": {"kind": "updated"}}}
+{"request": {"op": "poll_notification"}, "expect": {"id": 5, "target": {"link": "https://example.com"}}}
+{"request": {"op": "draw"}, "expect": {"focus": 90}, "cells": [[0, 8, "Button 8 .............................. "]]}
+{"request": {"op": "notify", "title": "Kept", "body": "across screens", "timeout_ms": 1000}, "expect": {"id": 6}}
+{"request": {"op": "advance_clock", "millis": 400}, "expect": null}
+{"request": {"op": "pop_screen"}, "expect": null}
+{"request": {"op": "notifications"}, "expect": [{"id": 6, "title": "Kept", "remaining_ms": 600}]}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[0, 2, "Button 2 .............................. "], [20, 7, "▌ Kept              "]]}
+{"request": {"op": "clear_notifications"}, "expect": {"cleared": 1}}
+{"request": {"op": "notify", "body": "default"}, "expect": {"id": 7}}
+{"request": {"op": "advance_clock", "millis": 4999}, "expect": null}
+{"request": {"op": "notifications"}, "expect": [{"id": 7, "title": null, "severity": "information", "remaining_ms": 1}]}
+{"request": {"op": "advance_clock", "millis": 1}, "expect": null}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": null}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[0, 8, "Button 8 .............................. "]]}
+{"request": {"op": "notifications"}, "expect": []}
+{"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 30, "rows": 9}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 30, "rows": 9}}}
+{"request": {"op": "notify", "title": "N0", "body": "x"}, "expect": {"id": 8}}
+{"request": {"op": "notify", "title": "N1", "body": "x"}, "expect": {"id": 9}}
+{"request": {"op": "notify", "title": "N2", "body": "x"}, "expect": {"id": 10}}
+{"request": {"op": "notify", "title": "N3", "body": "x"}, "expect": {"id": 11}}
+{"request": {"op": "notify", "title": "N4", "body": "x"}, "expect": {"id": 12}}
+{"request": {"op": "notify", "title": "N5", "body": "x"}, "expect": {"id": 13}}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[0, 0, "Button 0 ......▌             ."], [15, 1, "▌ N4          "], [15, 2, "▌ x           "], [0, 4, "Button 4 ....................."], [15, 6, "▌ N5          "], [15, 7, "▌ x           "], [15, 8, "▌             "]]}
+{"request": {"op": "dismiss_notification", "id": 13}, "expect": {"removed": true}}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[15, 1, "▌ N3          "], [15, 6, "▌ N4          "]]}
+{"request": {"op": "clear_notifications"}, "expect": {"cleared": 5}}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[0, 1, "Button 1 ....................."], [0, 6, "Button 6 ....................."]]}
+{"request": {"op": "notify", "body": "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho"}, "expect": {"id": 14}}
+{"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[15, 0, "▌             "], [15, 1, "▌ alpha beta  "], [15, 2, "▌ gamma delta "], [15, 7, "▌ lambda mu   "], [15, 8, "▌             "]]}
+{"request": {"op": "clear_notifications"}, "expect": {"cleared": 1}}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "label", "key": 50, "text": "Owner"}]}}, "expect": {}}
+{"request": {"op": "notify", "body": "owned", "owner": 50}, "expect": {"id": 15}}
+{"request": {"op": "notify", "body": "app"}, "expect": {"id": 16}}
+{"request": {"op": "notifications"}, "expect": [{"id": 15, "owner": 50}, {"id": 16, "owner": null}]}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "label", "key": 51, "text": "Other"}]}}, "expect": {}}
+{"request": {"op": "notifications"}, "expect": [{"id": 16, "owner": null}]}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "Other"], [15, 2, "              "], [15, 7, "▌ app         "]]}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "button", "key": 60, "text": "Under", "action": 61}]}}, "expect": {}}
+{"request": {"op": "show_overlay", "id": 1, "overlay": "notification", "bounds": {"x": 0, "y": 0, "width": 8, "height": 1}, "text": "Overlay!", "style": {}}, "expect": null}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "Overlay!"], [15, 7, "▌ app         "]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 2, "row": 0, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 60}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 2, "row": 0, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 60, "outcome": {"kind": "action", "action": 61}}}
+{"request": {"op": "notifications"}, "expect": [{"id": 16}]}

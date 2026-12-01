@@ -659,6 +659,40 @@ verifies timeout, stack order, inline actions and screen transitions.
   compatibility with explicit overlays. Compare cells and outcomes
   in installed replays and exercise live PTY and browser input.
 
+Implementation notes:
+
+- The rack follows the pinned probe geometry. It leaves one column at
+  each side of the frame. Each toast takes half the rack width, at most
+  60 columns, with a left accent bar, one cell of padding and one blank
+  row between toasts. A titled one-line toast takes four rows, so the
+  newer toast starts five rows below the older one. Every toast has the
+  same width rather than shrinking to its content. A viewport whose
+  toast would be narrower than four columns paints no toast but keeps
+  the records.
+- The stack is placed in the whole frame rather than a modal's bounds,
+  since notifications belong to the application. Toast cells consume
+  pointer input even outside the modal bounds. Only whole toasts are
+  stacked, and only the newest toast is clipped to the viewport height.
+- Information uses the `success` token, warning `warning`, and error
+  `error`. The background uses `panel` and the text uses `foreground`.
+  Without a theme palette, the accents fall back to indexed green,
+  yellow and red and the base colors come from the session theme.
+- Expiry is inclusive. A record disappears once the session clock reaches
+  its deadline. Pruning runs on `poll`, `poll_interaction`, each frame
+  refresh and the listing, dismissal and clear operations. Live hosts
+  and the browser heartbeat therefore remove it without input. A zero
+  timeout or an unknown owner is rejected.
+- A click needs a primary press and release on the same toast. The
+  dispatched target is the action or link under both cells, and links are
+  reported only through `poll_notification` with the toast ID. Pointer
+  capture takes precedence over toasts. The click and hover state of the
+  scene beneath sees no component there. The `inspect_cell` reply gains
+  a `notification` object. OSC 8 output is not emitted for toast links.
+- `NotificationSender` is the native-worker queue. It allocates IDs from
+  the same counter as `Session::notify` and is delivered at the next poll
+  or draw. A missing owner at delivery drops the record. Foreign
+  languages use the document operations on the owner thread.
+
 ## Proposed oriented rules and formatted digits
 
 The [mounted structural widget probe](catalog-evidence.md#rules-and-formatted-digits)

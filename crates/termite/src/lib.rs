@@ -23,6 +23,7 @@ mod maximize;
 mod message;
 mod motion;
 mod navigation;
+mod notification;
 mod output;
 mod overlay;
 mod palette;
@@ -89,6 +90,10 @@ pub use motion::{
 };
 use navigation::Navigation;
 pub use navigation::{NavigationEvent, ScreenKind, ScreenTitles};
+pub use notification::{
+    DEFAULT_NOTIFICATION_TIMEOUT, Notification, NotificationClick, NotificationInfo,
+    NotificationSender, NotificationSeverity,
+};
 pub use output::{OutputSender, OutputStream};
 use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
@@ -286,6 +291,7 @@ pub struct Session {
     shortcuts: Shortcuts,
     navigation: Navigation,
     overlays: Overlays,
+    notifications: notification::Notifications,
     palette: Palette,
     headless_modes: InputModes,
     requested_input: InputModes,
@@ -371,6 +377,7 @@ impl Session {
             shortcuts: Shortcuts::default(),
             navigation: Navigation::default(),
             overlays: Overlays::default(),
+            notifications: notification::Notifications::default(),
             palette: Palette::default(),
             headless_modes: InputModes::default(),
             requested_input: InputModes::default(),
@@ -408,6 +415,7 @@ impl Session {
                 self.routing.unmount(component.id);
                 self.shortcuts.unmount(component.id);
                 self.overlays.unmount(component.id);
+                self.unmount_notifications(component.id);
                 if self.focus == Some(component.id.key) {
                     self.focus = None;
                 }
@@ -872,6 +880,9 @@ impl Session {
     }
 
     pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
+        if !matches!(&self.mode, Mode::Closed) {
+            self.expire_notifications();
+        }
         self.reconcile_hidden_focus();
         match self.next_input(timeout)? {
             None | Some(QueuedInput::OutsidePointer(_)) => Ok(Event::Idle),
@@ -1008,6 +1019,7 @@ impl Session {
     }
 
     fn paint_frame_at(&mut self, now: Duration) -> Result<bool, Error> {
+        self.expire_notifications();
         self.reconcile_maximized();
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
@@ -1066,6 +1078,7 @@ impl Session {
                 self.overlays.paint(&mut frame, None);
                 frame
             };
+            self.compose_notifications(&mut frame);
             frame.quantize(&self.styles);
             self.routing.scroll_pointer.retain_visible_bars(&frame);
             self.frame = Some(frame);
@@ -1133,7 +1146,9 @@ impl Session {
             owner.key
         } else {
             let (column, row) = cell?;
-            if !self.navigation.permits_pointer(frame.size(), column, row) {
+            if frame.notification_at(column, row).is_some()
+                || !self.navigation.permits_pointer(frame.size(), column, row)
+            {
                 return None;
             }
             self.overlays
@@ -1192,6 +1207,7 @@ impl Session {
         self.shortcuts = Shortcuts::default();
         self.navigation = Navigation::default();
         self.overlays = Overlays::default();
+        self.notifications = notification::Notifications::default();
         self.palette = Palette::default();
         self.root = None;
         self.frame = None;

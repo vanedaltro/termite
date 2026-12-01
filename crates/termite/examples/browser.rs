@@ -1,11 +1,15 @@
-use std::io::{self, Write};
+use std::{
+    io::{self, Write},
+    time::Duration,
+};
 
 use termite::{
     AttributedRichText, BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Choice,
     ChoiceItem, ChoiceKind, Color, DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup,
     FooterOptions, FooterPresentation, HeaderOptions, KeyBinding, KeySymbol, MarkerBatch,
-    MarkerMode, MarkerShape, Modifiers, Node, Point, SelectPresentation, SeriesKind, Session,
-    Shortcut, Size, TextStyle, Theme, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
+    MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity, Point, RichText,
+    SelectPresentation, SeriesKind, Session, Shortcut, Size, TextSpan, TextStyle, TextTarget,
+    Theme, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -14,6 +18,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         configure_screen_overlay(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--maximize") {
         configure_maximize(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--notifications") {
+        configure_notifications(&mut session)?;
     } else {
         configure_workspace(&mut session)?;
     }
@@ -30,8 +36,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 (RESTORE_ACTION, _) => {
                     session.restore_maximized()?;
                 }
+                (NOTIFY_ACTION, _) => {
+                    session.notify(
+                        Notification::new(RichText::new(vec![
+                            TextSpan::plain("ok").targeted(TextTarget::Action(7)),
+                        ]))
+                        .with_title("Hi")
+                        .with_severity(NotificationSeverity::Warning)
+                        .with_timeout(Duration::from_secs(60)),
+                    )?;
+                }
+                (BRIEF_ACTION, _) => {
+                    session.notify(
+                        Notification::new(RichText::plain("brief"))
+                            .with_timeout(Duration::from_millis(400)),
+                    )?;
+                }
                 _ => {}
             }
+        }
+        while let Some(click) = session.poll_notification()? {
+            eprintln!(
+                "NotificationClick(id={}, target={:?})",
+                click.id, click.target
+            );
         }
         while let Some(click) = session.poll_click()? {
             eprintln!(
@@ -42,6 +70,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(())
     })?;
     eprintln!("{exit:?}");
+    Ok(())
+}
+
+const NOTIFY_ACTION: u64 = 72;
+const BRIEF_ACTION: u64 = 73;
+
+fn configure_notifications(session: &mut Session) -> Result<(), termite::Error> {
+    session.submit(Node::column(
+        1,
+        (0..8)
+            .map(|index| {
+                Node::button(
+                    10 + index,
+                    format!("Button {index} {}", ".".repeat(20)),
+                    100 + index,
+                )
+            })
+            .collect(),
+    ))?;
+    session.focus(10)?;
+    for (function, label, action) in [(5, "Toast", NOTIFY_ACTION), (6, "Brief", BRIEF_ACTION)] {
+        session.bind_key(
+            BindingScope::Global,
+            KeyBinding {
+                shortcut: Shortcut {
+                    key: KeySymbol::Function(function),
+                    modifiers: Modifiers::default(),
+                },
+                action,
+                label: label.into(),
+                priority: 0,
+                repeat: false,
+            },
+        )?;
+    }
     Ok(())
 }
 
