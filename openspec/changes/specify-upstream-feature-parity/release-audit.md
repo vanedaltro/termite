@@ -1307,6 +1307,65 @@ After the merge into `verify/milestone-6-handoff`, native replay of all
 -- --check` was clean, and `openspec validate --all --strict` passed 13 of
 13.
 
+### Template group commands in ABI 1.89
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+At 085cc99, template fields move and clear editable groups. Native
+replay passed 147 of 147 registered replays, about 7,361 checkpoints
+across 146 fixture files. The new
+[`input-template-groups`](../../../tests/fixtures/input-template-groups.ndjson)
+replay has 234 checkpoints, all expected values checked by hand. Its
+field `12-34-56` matches the pinned Textual probe
+([masked input group commands](catalog-evidence.md#masked-input-group-commands)):
+Ctrl+Left goes 8→6→3→0 and Ctrl+Right goes back 0→3→6→8. Shift extends
+the selection between the same boundaries. Ctrl+W at offset 6 and
+Ctrl+Backspace or Alt+Backspace at offset 3 each store `12-  -56`, paint
+`12-__-56`, report `template_incomplete`, and are restored by a single
+undo. Ctrl+W inside a group clears back to the group start. A selection
+is cleared instead of the group range. Ctrl+Delete leaves the field
+unchanged.
+
+The replay also covers these cases:
+
+- Boundaries clamped on the partial value `12-3`.
+- The adjacent separators `-/`.
+- Byte offsets with the wide glyph `界`.
+- A read-only field that moves but reports `read_only` on deletion.
+- Global and component bindings that take precedence for Ctrl+W and
+  Ctrl+Left.
+- A field without a template that leaves the keys unclaimed.
+
+Two native Rust tests in
+[`crates/termite/tests/editor.rs`](../../../crates/termite/tests/editor.rs)
+cover the edge cases: a leading separator, clearing the only group to an
+empty value, unclaimed Ctrl+Alt, Ctrl+Shift+W and Ctrl+Delete
+combinations, and read-only handling.
+
+Branch evidence:
+
+- `cargo fmt` was clean.
+- `cargo test --workspace --all-targets --locked` ran 40 suites, 152
+  tests.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13/13.
+- `verify_dependency_profiles.py` passed.
+- Clippy reported no new warnings in the touched files.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
+The branch adds no scene field or capability and marked the protocol
+entry "ABI 1.NEXT". The merge assigned ABI 1.89.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+150 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 157 tests in 40 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

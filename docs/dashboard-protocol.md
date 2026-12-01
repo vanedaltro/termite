@@ -562,7 +562,7 @@ outcome includes the selected keys in view order.
   mounted field keeps its value, cursor, selection, validation state and
   undo history. Without a placeholder, template fields paint as before.
 
-  ABI 1.NEXT adds group commands to template fields. A run of
+  ABI 1.89 adds group commands to template fields. A run of
   separators divides the template into editable groups. Ctrl+Left and
   Ctrl+Right move between the start of the value, each group start,
   and the end of the stored value. Add Shift to extend the selection.
