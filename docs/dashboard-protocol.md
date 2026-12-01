@@ -1201,7 +1201,10 @@ Editors optionally highlight Rust or JSON tokens with the `syntax` option.
 Copy and cut from unmasked fields populate the session clipboard. The host
 can read it with `clipboard` or set it with `set_clipboard` and a
 `value` of text or `null`. Ctrl+V pastes session clipboard text. Terminal
-paste reports deliver pasted text directly.
+paste reports deliver pasted text directly. In ABI 1.NEXT,
+`copy_to_clipboard` also replaces the session clipboard and, after
+`set_clipboard_export`, exports it to the host. `bell` requests a terminal
+bell. See [clipboard export and terminal bell](transport-protocol.md#clipboard-export-and-terminal-bell).
 
 Use `set_hyperlinks` with `enabled: true` to emit OSC 8 on a known capable
 terminal. `hyperlinks` reports the setting. Semantic link events remain

@@ -126,6 +126,10 @@ pub struct TransportCapabilities {
     pub scrollback: bool,
     pub scrolling_regions: bool,
     pub hyperlinks: bool,
+    /// Copies are exported to the host clipboard. Browser clients write only during a gesture.
+    pub clipboard_export: bool,
+    /// A bell request reaches the live terminal.
+    pub bell: bool,
 }
 
 impl Session {
@@ -258,6 +262,8 @@ impl Session {
             scrollback: !suspended && matches!(viewport, Viewport::Inline { .. }),
             scrolling_regions,
             hyperlinks: !suspended && self.hyperlinks && backend != Backend::Memory,
+            clipboard_export: self.clipboard_export_available(),
+            bell: self.bell_available(),
         })
     }
 

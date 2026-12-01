@@ -229,6 +229,14 @@ impl LiveTerminal {
         Ok(())
     }
 
+    /// Write a control sequence after the last flushed frame on the owning adapter.
+    pub(crate) fn write_effect(&mut self, command: &[u8]) -> io::Result<()> {
+        match self.surface.as_mut().expect("terminal is open") {
+            Surface::Fullscreen(renderer) => renderer.write_control(command),
+            Surface::Panel(panel) => panel.write_control(command),
+        }
+    }
+
     pub(crate) fn configure_input_modes(
         &mut self,
         requested: InputModes,

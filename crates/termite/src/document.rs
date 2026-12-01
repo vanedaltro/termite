@@ -408,6 +408,14 @@ enum Request {
     SetClipboard {
         value: Option<String>,
     },
+    ClipboardExport,
+    SetClipboardExport {
+        enabled: bool,
+    },
+    CopyToClipboard {
+        text: String,
+    },
+    Bell,
     JumpMarkdown {
         key: Key,
         heading: usize,
@@ -2725,6 +2733,13 @@ impl Request {
                 session.set_clipboard(value)?;
                 Value::Null
             }
+            Self::ClipboardExport => json!({"enabled": session.clipboard_export()?}),
+            Self::SetClipboardExport { enabled } => {
+                session.set_clipboard_export(enabled)?;
+                Value::Null
+            }
+            Self::CopyToClipboard { text } => transport_effect(session.copy_to_clipboard(text)?),
+            Self::Bell => transport_effect(session.bell()?),
             Self::JumpMarkdown { key, heading } => {
                 json!({"scroll":session.jump_markdown(key, heading)?})
             }
@@ -3024,6 +3039,15 @@ impl Request {
                         "focus": session.focused_key() })
             }
         })
+    }
+}
+
+pub(crate) fn transport_effect(effect: crate::TransportEffect) -> Value {
+    match effect {
+        crate::TransportEffect::Emitted => json!({"effect": "emitted"}),
+        crate::TransportEffect::Unavailable(reason) => {
+            json!({"effect": "unavailable", "reason": reason})
+        }
     }
 }
 

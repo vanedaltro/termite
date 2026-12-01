@@ -169,6 +169,8 @@ impl BrowserHost {
                 "browser needs an in-memory session",
             ));
         }
+        // Clipboard exports reach the page only from a gesture-triggered dispatch.
+        session.browser_effects = Some(Default::default());
         let mut client = ClientState::default();
         let mut last_activity = Instant::now();
         loop {
@@ -302,10 +304,18 @@ impl ClientState {
         };
         let pointer = session.pointer_shape_for(&frame);
         self.last_view = Some((frame, cursor));
-        Ok(json!({
+        let clipboard = session
+            .browser_effects
+            .as_mut()
+            .and_then(|effects| effects.clipboard.take());
+        let mut payload = json!({
             "version": 1, "sequence": self.sequence, "input": session.input_modes().map_err(io::Error::other)?,
             "frame": view, "routed": result, "pointer": pointer,
-        }).to_string().into_bytes())
+        });
+        if let Some(text) = clipboard {
+            payload["clipboard"] = Value::String(text);
+        }
+        Ok(payload.to_string().into_bytes())
     }
 }
 
@@ -341,7 +351,23 @@ fn apply(
     let Some(routed) = session.poll_interaction(Duration::ZERO)? else {
         return Ok(Value::Null);
     };
-    dispatch(session, &routed)?;
+    // Chromium grants clipboard writes after a key press or pointer button activation.
+    let gesture = match &routed.input {
+        InteractionInput::Key { phase, .. } => *phase != crate::KeyPhase::Release,
+        InteractionInput::Pointer { pointer, .. } => matches!(
+            pointer,
+            crate::PointerKind::Down(_) | crate::PointerKind::Up(_)
+        ),
+        _ => false,
+    };
+    if let Some(effects) = &mut session.browser_effects {
+        effects.gesture = gesture;
+    }
+    let dispatched = dispatch(session, &routed);
+    if let Some(effects) = &mut session.browser_effects {
+        effects.gesture = false;
+    }
+    dispatched?;
     Ok(
         json!({"input": routed.input, "target": routed.target, "outcome": crate::document::event(routed.outcome)}),
     )
