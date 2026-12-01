@@ -112,6 +112,29 @@ different buttons, cancellation, keyed replacement and modal
 isolation through the six APIs and live pointer input.
 [Mounted comparison](catalog-evidence.md#consecutive-clicks-and-canceled-gestures)
 
+Implementation notes:
+
+- The document operations are `poll_click` and `set_click_interval`
+  (`interval_ms`). Rust exposes `Session::poll_click`,
+  `Session::click_interval` and `Session::set_click_interval`. A zero
+  interval is rejected with the existing timing error. Each click reports
+  its `component`, `button`, release `column` and `row`, release
+  `modifiers` and `count`. The session keeps the latest 64 clicks, the
+  same limit as focus transitions.
+- The click owner is the application capture owner. Without one, it is
+  the uncaptured hit at the cell, so editor and scrollbar drags do not
+  redirect it. A release must find the same owner under the same
+  application capture. The release with `poll_interaction` records the
+  click, so routing and button activation are unchanged.
+- Following the pinned upstream behavior, a click exactly at the interval
+  continues the chain, and moves without a pressed button do not reset it.
+  A press that no component owns, such as one outside a modal's bounds, also
+  clears the chain. Disabled mouse reports, terminal blur and removal of
+  the owner clear it through the existing pointer reset.
+- Each screen's view keeps its own chain state. Pushing, popping or
+  switching screens releases it, so a modal and the screen beneath it never
+  share a chain.
+
 ## Proposed screen maximize and restore
 
 Store a maximized component generation in the active screen. Expose

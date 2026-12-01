@@ -75,7 +75,7 @@ pub use field_validation::{
 };
 pub use input::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerBoundary, PointerButton,
-    PointerKind, RoutedInput,
+    PointerClick, PointerKind, RoutedInput,
 };
 pub use input_template::InputTemplate;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
@@ -277,6 +277,7 @@ pub struct Session {
     messages: message::Messages,
     reactive: reactive::ReactiveState,
     focus_notifications: routing::FocusNotifications,
+    clicks: routing::Clicks,
     focus_reveal: bool,
     input: VecDeque<QueuedInput>,
     routing: Routing,
@@ -360,6 +361,7 @@ impl Session {
             messages: message::Messages::default(),
             reactive: reactive::ReactiveState::default(),
             focus_notifications: routing::FocusNotifications::default(),
+            clicks: routing::Clicks::default(),
             focus_reveal: false,
             input: VecDeque::new(),
             routing: Routing::default(),
@@ -1179,6 +1181,7 @@ impl Session {
         self.clipboard = None;
         self.authoring = authoring::Authoring::default();
         self.routing = Routing::default();
+        self.clicks.ready.clear();
         self.shortcuts = Shortcuts::default();
         self.navigation = Navigation::default();
         self.overlays = Overlays::default();
