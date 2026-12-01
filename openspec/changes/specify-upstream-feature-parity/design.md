@@ -958,6 +958,35 @@ records the four combinations.
   policy and opt-in environment cases in native terminal PTYs, and report
   any backend-level suppression separately from logical frame results.
 
+Implementation notes:
+
+- The shared operation is `color_policy`. Each request replaces the whole
+  policy, so omitted fields return to native handling, no preference, and
+  no override. `color_policy_state` reads the policy without changing it.
+  Both replies report the explicit or sampled preference and the current
+  `:ansi` and `:nocolor` matches. The operation is documented for
+  ABI 1.NEXT. The integrator assigns the version and any capability bit.
+- The 16-entry override uses RGB color codes from the protocol's color
+  encoding. It is stored in either mode but only applies to RGB handling.
+  Named white and cyan resolve through slots 15 and 14, matching the
+  export palette and the bright ANSI colors that backends emit for them.
+- Grayscale uses integer arithmetic with halves rounded up. At indexed
+  depth it maps to the nearest neutral among the cube diagonal (16, 59,
+  102, 145, 188, 231) and the gray ramp (232 to 255), preferring the lower
+  index on ties. Slots 0 to 15 are skipped because their RGB values depend
+  on the terminal palette.
+- `set_color_depth` also reconciles selector states when switching into or
+  out of monochrome changes the `:nocolor` match. The conversion then
+  reaches the frame in the same draw.
+- Termite's RGB handling uses its fixed export palette, so native red
+  becomes `#800000` instead of the Textual theme's `#f4005f`. The native
+  test supplies `#f4005f` through the override and reproduces the pinned
+  `#3b3b3b` and `#b6b6b6` no-color shades.
+- The live Crossterm check samples an empty `NO_COLOR` value, which
+  Crossterm does not act on. A second run with `NO_COLOR=1` verifies that
+  Crossterm drops SGR colors itself while `inspect_cell` still reports the
+  projected grayscale.
+
 ## Proposed TextArea syntax profiles
 
 The pinned TextArea offers an optional language catalog, caller-provided

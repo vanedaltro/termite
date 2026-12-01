@@ -8,6 +8,7 @@ mod calendar;
 mod chart;
 mod choice;
 mod chrome;
+mod color_policy;
 mod component;
 mod decoration;
 pub mod document;
@@ -64,6 +65,7 @@ pub use chrome::{
     Chrome, FooterGroup, FooterOptions, FooterPalette, FooterPresentation, HeaderAction,
     HeaderOptions,
 };
+pub use color_policy::{ColorPolicy, ColorPolicyState, NoColorPreference, PaletteHandling};
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use drawing::{
@@ -833,13 +835,6 @@ impl Session {
         Ok(())
     }
 
-    pub fn set_color_depth(&mut self, depth: ColorDepth) -> Result<(), Error> {
-        self.ensure_open()?;
-        self.styles.depth = depth;
-        self.invalidate(Invalidation::Paint);
-        Ok(())
-    }
-
     fn selector_context(&self) -> stylesheet::SelectorContext<'_> {
         stylesheet::SelectorContext {
             focus: self.focus,
@@ -855,6 +850,8 @@ impl Session {
                 }
                 Mode::Headless | Mode::Closed => false,
             },
+            ansi: self.styles.ansi_state(),
+            no_color: self.styles.no_color_state(),
         }
     }
 

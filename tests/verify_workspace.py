@@ -90,6 +90,10 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
                 assert document.tag == "{http://www.w3.org/2000/svg}svg"
                 spans = [node.text for node in document if node.tag.endswith("}text")]
                 assert spans == step["svg_spans"], (name, index, spans)
+            if "svg_fills" in step:
+                document = ET.fromstring(reply["svg"])
+                fills = sorted({node.get("fill") for node in document.iter() if node.get("fill")})
+                assert fills == step["svg_fills"], (name, index, fills)
         if reference is None:
             reference = replies
         else:
@@ -197,6 +201,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "focus")
     verify_replay(stage, sys.argv[2], "screen-modes")
     verify_replay(stage, sys.argv[2], "screen-maximize")
+    verify_replay(stage, sys.argv[2], "color-policy")
     verify_replay(stage, sys.argv[2], "help-panels")
     verify_replay(stage, sys.argv[2], "messages")
     verify_replay(stage, sys.argv[2], "reactive-state")

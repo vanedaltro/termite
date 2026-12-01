@@ -104,6 +104,14 @@ enum Request {
     ColorDepth {
         depth: SceneDepth,
     },
+    ColorPolicy {
+        #[serde(default)]
+        palette: ScenePaletteHandling,
+        #[serde(default)]
+        no_color: SceneNoColor,
+        ansi_palette: Option<[u32; 16]>,
+    },
+    ColorPolicyState {},
     AdvanceClock {
         millis: u64,
     },
@@ -601,6 +609,54 @@ impl From<SceneMotionTiming> for MotionTiming {
             SceneMotionTiming::Speed(units_per_second) => Self::Speed(units_per_second),
         }
     }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum ScenePaletteHandling {
+    #[default]
+    Native,
+    Rgb,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneNoColor {
+    Explicit(bool),
+    Sample(SceneNoColorSource),
+}
+
+impl Default for SceneNoColor {
+    fn default() -> Self {
+        Self::Explicit(false)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneNoColorSource {
+    Environment,
+}
+
+fn color_policy_state(state: crate::ColorPolicyState) -> Value {
+    let policy = state.policy;
+    json!({
+        "palette": match policy.palette {
+            crate::PaletteHandling::Native => "native",
+            crate::PaletteHandling::Rgb => "rgb",
+        },
+        "no_color": match policy.no_color {
+            crate::NoColorPreference::Disabled => json!(false),
+            crate::NoColorPreference::Enabled => json!(true),
+            crate::NoColorPreference::Environment => json!("environment"),
+        },
+        "ansi_palette": policy.ansi_palette.map(|palette| {
+            palette.map(|rgb| crate::render::encode_color(Color::Rgb(rgb[0], rgb[1], rgb[2])))
+        }),
+        "no_color_preference": state.no_color_preference,
+        "ansi": state.ansi,
+        "nocolor": state.no_color,
+    })
 }
 
 #[derive(Deserialize)]
@@ -2351,6 +2407,36 @@ impl Request {
                 })?;
                 json!(null)
             }
+            Self::ColorPolicy { palette, no_color, ansi_palette } => {
+                let ansi_palette = ansi_palette
+                    .map(|codes| {
+                        let mut palette = [[0; 3]; 16];
+                        for (slot, code) in palette.iter_mut().zip(codes) {
+                            let Color::Rgb(red, green, blue) = color(code)? else {
+                                return Err(DocumentError::InvalidColor(code));
+                            };
+                            *slot = [red, green, blue];
+                        }
+                        Ok(palette)
+                    })
+                    .transpose()?;
+                let policy = crate::ColorPolicy {
+                    palette: match palette {
+                        ScenePaletteHandling::Native => crate::PaletteHandling::Native,
+                        ScenePaletteHandling::Rgb => crate::PaletteHandling::Rgb,
+                    },
+                    no_color: match no_color {
+                        SceneNoColor::Explicit(false) => crate::NoColorPreference::Disabled,
+                        SceneNoColor::Explicit(true) => crate::NoColorPreference::Enabled,
+                        SceneNoColor::Sample(SceneNoColorSource::Environment) => {
+                            crate::NoColorPreference::Environment
+                        }
+                    },
+                    ansi_palette,
+                };
+                color_policy_state(session.set_color_policy(policy)?)
+            }
+            Self::ColorPolicyState {} => color_policy_state(session.color_policy()?),
             Self::AdvanceClock { millis } => {
                 session.advance_clock(Duration::from_millis(millis))?;
                 json!(null)

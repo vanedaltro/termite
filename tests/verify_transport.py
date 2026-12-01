@@ -118,6 +118,75 @@ def verify_text_effects(request, wait, output, backend):
     assert b'"hidden":true' in output and b'"dim":true' in output, (backend, output)
 
 
+def color_policy_scene():
+    fixture = Path(__file__).parent / "fixtures" / "color-policy.ndjson"
+    requests = [step["request"] for step in map(json.loads, fixture.read_text().splitlines())]
+    return (next(item for item in requests if item["op"] == "submit"),
+            next(item for item in requests if item["op"] == "stylesheet"))
+
+
+def verify_color_policy_environment(command, stage):
+    """Sample an opt-in NO_COLOR value in a live Crossterm terminal."""
+    scene, stylesheet = color_policy_scene()
+    gray = f'"foreground":{0x011b1b1b},'.encode()
+    for value in ("", "1"):
+        master, slave = pty.openpty()
+        process = None
+        try:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 26, 0, 0))
+            options = {"version": 1, "options": {"backend": "crossterm",
+                                                 "viewport": {"kind": "fullscreen"}}}
+            environment = os.environ.copy()
+            environment["NO_COLOR"] = value
+            process = subprocess.Popen(
+                [*command, json.dumps(options)], cwd=stage, stdin=slave, stdout=slave,
+                stderr=subprocess.PIPE, start_new_session=True, env=environment,
+            )
+            output = bytearray()
+            deadline = time.monotonic() + 8
+
+            def request(payload, marker):
+                output.clear()
+                os.write(master, json.dumps(payload).encode() + b"\n")
+                wait_for(master, output, marker, deadline)
+
+            wait_for(master, output, b"\x1b[?25l", deadline)
+            request(scene, b'"lifecycle"')
+            request(stylesheet, b"null")
+            # The session ignores the environment until a policy update asks for a sample.
+            request({"op": "query", "selector": ":nocolor"}, b'{"keys":[]}')
+            request({"op": "draw"}, b'"focus":3')
+            wait_for(master, output, b'}\n', deadline)
+            request({"op": "color_policy", "palette": "rgb", "no_color": "environment"},
+                    b'"no_color_preference":true')
+            request({"op": "query", "selector": "#hue:nocolor"}, b'{"keys":[3]}')
+            request({"op": "draw"}, b'"focus":4')
+            wait_for(master, output, b'}\n', deadline)
+            # Crossterm itself drops SGR colors for a nonempty NO_COLOR. The logical
+            # frame still carries the projected grayscale in both cases.
+            painted = b"\x1b[38;2;27;27;27m" in output and b"\x1b[48;2;182;182;182m" in output
+            assert painted == (value == ""), (value, bytes(output))
+            assert (b"\x1b[38;2;" in output) == (value == ""), (value, bytes(output))
+            request({"op": "inspect_cell", "column": 0, "row": 0}, gray)
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"G"')
+            request({"op": "color_policy", "no_color": False}, b'"nocolor":false')
+            request({"op": "draw"}, b'"focus":4')
+            wait_for(master, output, b'}\n', deadline)
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"foreground":257,')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"H"')
+            request({"op": "suspend_terminal"}, b'{"changed":true}')
+            os.write(master, b"\x04")
+            assert process.wait(timeout=4) == 0, process.stderr.read()
+        finally:
+            if process is not None:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                process.stderr.close()
+            os.close(master)
+            os.close(slave)
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -404,6 +473,31 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "draw"}, b'"focus":13')
             wait(b'}\n')
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"a"')
+            # Explicit color policies restyle, hide and recolor the committed cells.
+            scene, stylesheet = color_policy_scene()
+            request(scene, b'"lifecycle"')
+            request(stylesheet, b"null")
+            request({"op": "draw"}, b'"focus":3')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"foreground":257,')
+            request({"op": "color_policy", "palette": "rgb", "no_color": True}, b'"nocolor":true')
+            request({"op": "draw"}, b'"focus":4')
+            wait(b'}\n')
+            assert b"\x1b[38;2;27;27;27m" in output and b"\x1b[48;2;182;182;182m" in output, output
+            request({"op": "inspect_cell", "column": 0, "row": 0, "attributes": True},
+                    f'"underline_color":{0x01363636}'.encode())
+            request({"op": "inspect_cell", "column": 0, "row": 1}, f'"foreground":{0x01929292},'.encode())
+            request({"op": "color_policy", "no_color": True}, b'"ansi":true')
+            request({"op": "draw"}, b'"focus":4')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background":0,')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"foreground":0,')
+            request({"op": "color_policy"}, b'"nocolor":false')
+            request({"op": "draw"}, b'"focus":4')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, f'"background":{0x0100ff00},'.encode())
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"H"')
+            verify_color_policy_environment(command, stage)
         if kind == "fullscreen":
             marker_fixture = Path(__file__).parent / "fixtures" / "subcell-markers.ndjson"
             marker_cases = [step["request"] for step in map(json.loads, marker_fixture.read_text().splitlines())
