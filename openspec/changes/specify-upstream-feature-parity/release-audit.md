@@ -1252,6 +1252,61 @@ After the merge into `verify/milestone-6-handoff`, native replay of all
 the terminal effects and live scroll motion blocks together, and
 `verify_dependency_profiles.py` also passed on the merged tree.
 
+### Template placeholders in ABI 1.88
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Template placeholders follow the pinned Textual 8.2.8 probe
+([masked input placeholders](catalog-evidence.md#masked-input-placeholders)).
+With template `99-99;_`, value `12-` and placeholder `ab-cd`, the field
+displays `12-cd`. A click on the last unfilled slot and Right both keep
+the cursor at 3. Typing 8 gives value `12-8` and display `12-8d`.
+Replacing the placeholder with `XY` repaints `12-8_` and keeps the value,
+cursor and selection [3,4], the `template_incomplete` validation and the
+undo/redo history. Ctrl+Z restores `12-`, and later edits complete the
+field as valid.
+
+The fixture
+[`tests/fixtures/template-placeholders.ndjson`](../../../tests/fixtures/template-placeholders.ndjson)
+(91 steps) also covers these cases:
+
+- A field without a placeholder keeps the default-colored blank marker.
+- Wide placeholders `年月日時` in a 4-cell field scroll to [1,0] after
+  `abc`, and pointer hits on the continuation of a wide placeholder
+  resolve to the value end.
+- An interior empty slot (`a c`) shows its wide placeholder, and clicks
+  before, on and after it map to cursors 1, 2 and 3.
+- A live replacement on the scrolled field shows `abc.`.
+
+Branch evidence:
+
+- Native replay of all 147 registered fixtures passed (147 passed, 0
+  failed).
+- `cargo test --workspace --all-targets --locked` ran 40 suites, 151
+  passed, 0 failed. The new native test in
+  [`crates/termite/tests/editor.rs`](../../../crates/termite/tests/editor.rs)
+  covers interior-slot styling, fallback for control and zero-width
+  graphemes, and fallback when a placeholder would join a
+  regional-indicator separator.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` is clean.
+- `openspec validate --all --strict`: 13/13.
+- `verify_dependency_profiles.py` passed (alloc-only checked 11
+  packages).
+
+The fixture replays through all six installed APIs in the release
+suite. That suite was not run here.
+
+The branch left the ABI number unchanged and marked the protocol entry
+"ABI 1.NEXT". The merge assigned ABI 1.88.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+149 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 155 tests in 40 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

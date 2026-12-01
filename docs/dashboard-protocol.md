@@ -549,7 +549,7 @@ outcome includes the selected keys in view order.
   template or the password `mask` option. Rust exposes
   `InputTemplate::parse` and `Editor::set_template`.
 
-  ABI 1.NEXT shows a template field's `placeholder` by position. Its
+  ABI 1.88 shows a template field's `placeholder` by position. Its
   graphemes are indexed by template position, counting separators, and
   each empty editable slot shows the grapheme at its position in a
   subdued color. Separators always come from the template, and slots

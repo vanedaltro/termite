@@ -1624,7 +1624,7 @@ Implementation notes:
 - [Placeholder replay](../../../tests/fixtures/template-placeholders.ndjson)
   covers the pinned `12-` probe, interior empty slots, wide placeholders
   in a scrolled four-cell field, live replacement and undo. The protocol
-  entry is documented as ABI 1.NEXT.
+  entry is documented as ABI 1.88.
 
 ## Proposed template group commands
 
