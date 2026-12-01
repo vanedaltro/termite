@@ -79,17 +79,41 @@ impl InputTemplate {
     }
 
     pub(crate) fn display(&self, value: &str) -> String {
-        let mut value = value.graphemes(true);
+        self.display_with(value, "")
+    }
+
+    /// Format `value` for display, showing the grapheme at the same template
+    /// position of `placeholder` in each empty editable slot.
+    ///
+    /// Slots beyond the placeholder, and placeholder graphemes that cannot
+    /// occupy a cell on their own, show the blank marker. When a placeholder
+    /// grapheme would join a neighbouring cell into one grapheme, the whole
+    /// field falls back to blank markers so every display grapheme keeps
+    /// addressing exactly one template position.
+    pub(crate) fn display_with(&self, value: &str, placeholder: &str) -> String {
+        let mut hints = placeholder.graphemes(true);
+        let mut graphemes = value.graphemes(true);
         let mut shown = String::new();
+        let mut hinted = false;
         for cell in &self.cells {
-            let grapheme = value.next();
+            let grapheme = graphemes.next();
+            let hint = hints.next();
             match cell {
                 Cell::Literal(ch) => shown.push(*ch),
                 Cell::Slot { .. } => match grapheme {
                     Some(text) if text != " " => shown.push_str(text),
-                    _ => shown.push(self.blank),
+                    _ => match hint.filter(|hint| placeholder_glyph(hint)) {
+                        Some(hint) => {
+                            hinted = true;
+                            shown.push_str(hint);
+                        }
+                        None => shown.push(self.blank),
+                    },
                 },
             }
+        }
+        if hinted && shown.graphemes(true).count() != self.cells.len() {
+            return self.display(value);
         }
         shown
     }
@@ -187,6 +211,10 @@ impl InputTemplate {
             .nth(self.next_editable(index))
             .map_or(value.len(), |(offset, _)| offset)
     }
+}
+
+fn placeholder_glyph(grapheme: &str) -> bool {
+    grapheme.width() > 0 && !grapheme.chars().any(char::is_control)
 }
 
 fn matches_slot(kind: char, grapheme: &str) -> bool {

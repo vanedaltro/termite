@@ -1576,6 +1576,31 @@ UTF-8 cursor and selection, validation state and undo history.
 Verify partial values, short and wide placeholders, live replacement,
 narrow or scrolled fields, and continued edits across all six APIs.
 
+Implementation notes:
+
+- The opt-in is a non-empty `placeholder` on a template field. Without
+  one, the display, cell styles and hit mapping match the previous
+  template behavior, so no new option or Rust builder is added; Rust
+  callers set `Editor::placeholder` as before.
+- The subdued style is the foreground `Indexed(8)` already used by
+  placeholder chrome. It applies to every empty slot, including blank
+  markers, only while a placeholder is set. The caret and selection
+  styles still take precedence.
+- Interior slots cleared to the stored space also count as empty, so a
+  value such as `12- 4` with placeholder `ab-cd` displays `12-c4`.
+- A placeholder grapheme that is a control character or has no width
+  shows the blank marker. If any shown placeholder grapheme would join
+  a neighbouring value or separator into one grapheme, the whole field
+  falls back to blank markers so each display grapheme still addresses
+  one template position.
+- Pointer hits on a template field now walk the shared display instead
+  of the stored text, so clicks after a wide placeholder in an interior
+  empty slot land on the painted position.
+- [Placeholder replay](../../../tests/fixtures/template-placeholders.ndjson)
+  covers the pinned `12-` probe, interior empty slots, wide placeholders
+  in a scrolled four-cell field, live replacement and undo. The protocol
+  entry is documented as ABI 1.NEXT.
+
 ## Proposed template group commands
 
 A separator run divides a template into editable groups. Derive each

@@ -237,6 +237,11 @@ impl Editor {
         Ok(())
     }
 
+    /// The template display shared by measurement, paint, scrolling and hits.
+    fn template_display(&self, template: &crate::InputTemplate) -> String {
+        template.display_with(self.value(), &self.placeholder)
+    }
+
     fn template_caret(&self, template: &crate::InputTemplate, display: &str) -> usize {
         let index = self.value()[..self.cursor()].graphemes(true).count();
         let editable = template.next_editable(index);
@@ -655,7 +660,7 @@ impl Editor {
 
     pub(crate) fn caret_cells(&self) -> (u16, u16, u16) {
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let display = template.display(self.value());
+            let display = self.template_display(template);
             let offset = self.template_caret(template, &display);
             let width = display[offset..]
                 .graphemes(true)
@@ -689,7 +694,7 @@ impl Editor {
 
     pub(crate) fn scroll_limits(&self, columns: u16, rows: u16) -> (u16, u16) {
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let width = template.display(self.value()).width().saturating_add(1);
+            let width = self.template_display(template).width().saturating_add(1);
             return (
                 u16::try_from(width.saturating_sub(usize::from(columns))).unwrap_or(u16::MAX),
                 1u16.saturating_sub(rows),
@@ -792,17 +797,19 @@ impl Editor {
         } = viewport;
         let selection = self.selection();
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let display = template.display(self.value());
+            let display = self.template_display(template);
             let caret = self.template_caret(template, &display);
             let mut source = self.value().grapheme_indices(true);
             let mut spans = Vec::new();
-            for (offset, grapheme) in display.grapheme_indices(true) {
-                let selected = source
-                    .next()
-                    .is_some_and(|(offset, _)| selection.contains(&offset));
+            for (index, (offset, grapheme)) in display.grapheme_indices(true).enumerate() {
+                let stored = source.next();
+                let selected = stored.is_some_and(|(offset, _)| selection.contains(&offset));
+                let empty = template.editable(index) && stored.is_none_or(|(_, text)| text == " ");
                 let span = TextSpan::plain(editor_display_glyph(grapheme));
                 spans.push(if selected || (focused && offset == caret) {
                     span.styled(selection_style)
+                } else if empty && !self.placeholder.is_empty() {
+                    span.styled(TEMPLATE_PLACEHOLDER)
                 } else {
                     span
                 });
@@ -1047,6 +1054,13 @@ struct EditorViewport {
 }
 
 // The editor uses its own document and caret geometry.
+/// Subdued style for empty template slots when a field has a placeholder.
+const TEMPLATE_PLACEHOLDER: TextStyle = TextStyle {
+    foreground: Some(crate::Color::Indexed(8)),
+    background: None,
+    bold: None,
+};
+
 fn editor_display_glyph(grapheme: &str) -> &str {
     if grapheme == "\t" {
         termite_render::display_symbol(grapheme)
@@ -1270,18 +1284,32 @@ impl EditorLayout {
 
 impl Editor {
     pub(crate) fn hit_unwrapped(&self, row: usize, column: usize) -> usize {
+        if let Some(template) = &self.template {
+            if row > 0 {
+                return self.value().len();
+            }
+            let mut start = 0;
+            let index = self
+                .template_display(template)
+                .graphemes(true)
+                .position(|glyph| {
+                    start += termite_render::display_symbol(glyph).width();
+                    start > column
+                });
+            let offset = index
+                .and_then(|index| self.value().grapheme_indices(true).nth(index))
+                .map_or(self.value().len(), |(offset, _)| offset);
+            return template.next_editable_offset(self.value(), offset);
+        }
         let mut base = 0;
         for (index, line) in self.value().split('\n').enumerate() {
             if index == row {
-                let gutter = if self.line_numbers && self.template.is_none() {
+                let gutter = if self.line_numbers {
                     (index + 1).to_string().len() + 3
                 } else {
                     0
                 };
-                let offset = base + self.offset_at_column(line, column.saturating_sub(gutter));
-                return self.template.as_ref().map_or(offset, |template| {
-                    template.next_editable_offset(self.value(), offset)
-                });
+                return base + self.offset_at_column(line, column.saturating_sub(gutter));
             }
             base += line.len() + 1;
         }
