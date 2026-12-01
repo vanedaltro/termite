@@ -1424,6 +1424,51 @@ impl Session {
             .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))
     }
 
+    /// Snapshot the outstanding completion request for a mounted field's current value.
+    ///
+    /// Each value revision has at most one request. Repeating the call returns the
+    /// same ticket until the host finishes it or the value changes.
+    pub fn begin_field_completion(
+        &self,
+        key: Key,
+    ) -> Result<Option<crate::FieldCompletionRequest>, Error> {
+        self.ensure_open()?;
+        let editor = self.widget_value(key)?;
+        if editor.completion().is_none() {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        }
+        let generation = self.task_owner(key)?.generation;
+        Ok(editor.completion_request(generation))
+    }
+
+    /// Publish the host's completion for a pending ticket. `None` reports no
+    /// completion. Tickets from an earlier mount, provider or value revision return false.
+    pub fn finish_field_completion(
+        &mut self,
+        key: Key,
+        ticket: crate::FieldCompletionTicket,
+        completion: Option<String>,
+    ) -> Result<bool, Error> {
+        self.ensure_open()?;
+        if self
+            .component(key)
+            .is_none_or(|component| component.id.generation != ticket.generation)
+        {
+            return Ok(false);
+        }
+        let Some(Widget::Editor(widget)) = self.widget_mut(key) else {
+            return Ok(false);
+        };
+        let accepted = widget
+            .editor
+            .finish_completion(ticket, completion)
+            .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))?;
+        if accepted {
+            self.invalidate(Invalidation::Paint);
+        }
+        Ok(accepted)
+    }
+
     pub(crate) fn widget_mut(&mut self, key: Key) -> Option<&mut Widget> {
         match &mut self.root.as_mut()?.find_mut(key)?.kind {
             Kind::Widget(widget) => Some(widget),

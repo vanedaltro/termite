@@ -1117,6 +1117,7 @@ dependencies = [
  "termite-render",
  "termwiz",
  "tiny_http",
+ "unicase",
  "unicode-segmentation",
  "unicode-width",
 ]

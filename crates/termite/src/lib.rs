@@ -14,6 +14,7 @@ pub mod document;
 mod drawing;
 mod editor;
 mod effects;
+mod field_completion;
 mod field_validation;
 mod input;
 mod input_template;
@@ -76,6 +77,10 @@ pub use drawing::{
 };
 pub use editor::{DocumentTabMode, EditEvent, EditMode, Editor, Validation};
 pub use effects::{EffectUnavailable, TransportEffect};
+pub use field_completion::{
+    FieldCompletion, FieldCompletionRequest, FieldCompletionState, FieldCompletionTicket,
+    MAX_COMPLETION_CACHE,
+};
 pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,

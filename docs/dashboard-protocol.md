@@ -606,6 +606,44 @@ outcome includes the selected keys in view order.
   validator ID and supplied detail. Edits, undo, and validator changes
   invalidate earlier results. Host calls use the session owner thread
   and may evaluate the snapshot on a separate worker.
+- ABI 1.NEXT adds host completion providers. Set a field's `completion`
+  option to `{"provider":7}`, optionally with `case_sensitive` (default
+  `true`) and `cache`, the number of values to remember (default `0`,
+  at most 256). Static `suggestions` and `apply_editor_suggestion`
+  are unchanged. `begin_field_completion` takes the field key and
+  returns `{"ticket":{"generation":2,"provider":7,"revision":3},"value":"ab"}`
+  for the current nonempty value, or null when nothing is pending.
+  Repeated calls return the same ticket until the value changes, so each
+  revision has at most one request. Send `finish_field_completion` with
+  the key, ticket and `completion` text, or null for no completion.
+  Results from an earlier value revision, provider or mount return
+  `accepted: false` and leave the current preview intact.
+
+  The runtime compares the completion with the value exactly or with
+  full Unicode case folding. A match must end on a grapheme boundary of
+  the completion. A result that does not match, or equals the value,
+  clears the preview. Line breaks in the completion become spaces, and
+  text over the field limit is rejected without consuming the ticket.
+  A focused field paints the remaining suffix in subdued text after its
+  value, with the caret on the first suffix cell. Masked fields paint
+  the mask for each suffix grapheme. The stored value and its
+  validation are unchanged. With a cache, results for a value,
+  including empty results, are reused for any later value with the same
+  normalized text, so `begin_field_completion` returns null.
+  `widget_state` adds `completion` with `provider`, `revision`,
+  `pending`, the canonical `completion`, the painted `suffix`, and
+  whether the result is `cached`.
+
+  Right with a collapsed caret at the end of the value accepts a visible
+  completion and stores its canonical text as one undoable edit. The
+  field reveals the new caret. An application shortcut bound to Right
+  takes precedence. Shift+Right, a read-only field, or a caret before
+  the end keep ordinary caret movement. Resubmitting a field with the
+  same provider options keeps the pending ticket and cache. Changing
+  them starts a new revision. A field with a `template` or in document
+  mode rejects the option. Rust exposes `FieldCompletion`,
+  `Editor::set_completion`, `Session::begin_field_completion`, and
+  `Session::finish_field_completion`.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.

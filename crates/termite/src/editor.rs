@@ -11,6 +11,12 @@ use crate::{
 };
 
 const HISTORY_LIMIT: usize = 64;
+/// Subdued text for the suffix of a provider completion.
+const COMPLETION_PREVIEW: TextStyle = TextStyle {
+    foreground: Some(crate::Color::Indexed(8)),
+    background: None,
+    bold: None,
+};
 const DOCUMENT_LIMIT: usize = 1 << 20;
 pub(crate) const DEFAULT_DOCUMENT_TAB_WIDTH: NonZeroU16 = NonZeroU16::new(4).unwrap();
 
@@ -99,6 +105,10 @@ pub struct Editor {
     undo: VecDeque<Snapshot>,
     redo: Vec<Snapshot>,
     suggestions: Vec<String>,
+    completion: Option<crate::field_completion::Completion>,
+    /// Highest completion revision ever issued, kept across provider removal
+    /// so a re-added provider never reuses a revision an old ticket carries.
+    completion_revision: u64,
     pub read_only: bool,
     pub validation: Validation,
     validators: Vec<crate::FieldValidator>,
@@ -138,6 +148,8 @@ impl Editor {
             undo: VecDeque::new(),
             redo: Vec::new(),
             suggestions: Vec::new(),
+            completion: None,
+            completion_revision: 0,
             read_only: false,
             validation: Validation::None,
             validators: Vec::new(),
@@ -188,18 +200,53 @@ impl Editor {
         {
             self.host_validation.invalidate();
         }
-        if self.mode != previous.mode || self.template != previous.template {
-            return;
+        if self.mode == previous.mode && self.template == previous.template {
+            self.state = previous.state.clone();
+            self.undo = previous.undo.clone();
+            self.redo = previous.redo.clone();
+            self.scroll_anchor = previous.scroll_anchor;
+            self.preferred_column = if self.tab_width == previous.tab_width {
+                previous.preferred_column
+            } else {
+                None
+            };
         }
-        self.state = previous.state.clone();
-        self.undo = previous.undo.clone();
-        self.redo = previous.redo.clone();
-        self.scroll_anchor = previous.scroll_anchor;
-        self.preferred_column = if self.tab_width == previous.tab_width {
-            previous.preferred_column
-        } else {
-            None
+        self.retain_completion(previous);
+    }
+
+    /// Keep an unchanged provider's revision, pending request and cache. A
+    /// replaced or re-added provider starts after every revision issued
+    /// before, so earlier tickets stay stale.
+    fn retain_completion(&mut self, previous: &Self) {
+        self.completion_revision = previous.issued_completion_revision();
+        let Some(config) = self.completion.as_ref().map(|state| state.config()) else {
+            return;
         };
+        match &previous.completion {
+            Some(old) if old.config() == config => self.completion = Some(old.clone()),
+            _ => {
+                self.completion = Some(crate::field_completion::Completion::new(
+                    config,
+                    self.next_completion_revision(),
+                    &self.state.text,
+                ));
+            }
+        }
+    }
+
+    /// The highest completion revision this editor has issued.
+    fn issued_completion_revision(&self) -> u64 {
+        self.completion
+            .as_ref()
+            .map_or(self.completion_revision, |state| {
+                state.revision().max(self.completion_revision)
+            })
+    }
+
+    fn next_completion_revision(&self) -> u64 {
+        self.issued_completion_revision()
+            .checked_add(1)
+            .expect("completion revisions exhausted")
     }
 
     pub fn value(&self) -> &str {
@@ -217,6 +264,9 @@ impl Editor {
     pub fn set_template(&mut self, template: crate::InputTemplate) -> Result<(), &'static str> {
         if self.mode != EditMode::Field || self.mask.is_some() {
             return Err("templates require a field without password masking");
+        }
+        if self.completion.is_some() {
+            return Err("completion providers require a field without a template");
         }
         if self.template.as_ref() == Some(&template) {
             return Ok(());
@@ -370,6 +420,80 @@ impl Editor {
         template.into_iter().chain(legacy).chain(configured)
     }
 
+    /// Configure an opt-in host completion provider for a field.
+    ///
+    /// Reconfiguring an identical provider keeps its pending request and cache.
+    pub fn set_completion(
+        &mut self,
+        completion: Option<crate::FieldCompletion>,
+    ) -> Result<(), &'static str> {
+        let Some(config) = completion else {
+            self.completion_revision = self.issued_completion_revision();
+            self.completion = None;
+            return Ok(());
+        };
+        if self.mode != EditMode::Field || self.template.is_some() {
+            return Err("completion providers require a field without a template");
+        }
+        if !config.valid() {
+            return Err("completion cache exceeds its limit");
+        }
+        if self
+            .completion
+            .as_ref()
+            .is_some_and(|state| state.config() == config)
+        {
+            return Ok(());
+        }
+        let revision = self.next_completion_revision();
+        self.completion = Some(crate::field_completion::Completion::new(
+            config,
+            revision,
+            self.value(),
+        ));
+        Ok(())
+    }
+
+    /// The configured completion provider.
+    pub fn completion(&self) -> Option<crate::FieldCompletion> {
+        self.completion.as_ref().map(|state| state.config())
+    }
+
+    /// The current provider result, its revision and the displayed suffix.
+    pub fn completion_state(&self) -> Option<crate::FieldCompletionState> {
+        self.completion.as_ref().map(|state| state.state())
+    }
+
+    pub(crate) fn completion_request(
+        &self,
+        generation: u64,
+    ) -> Option<crate::FieldCompletionRequest> {
+        self.completion.as_ref()?.request(generation, self.value())
+    }
+
+    pub(crate) fn finish_completion(
+        &mut self,
+        ticket: crate::FieldCompletionTicket,
+        completion: Option<String>,
+    ) -> Result<bool, ()> {
+        let completion = completion.map(|text| normalize(self.mode, &text));
+        if completion
+            .as_ref()
+            .is_some_and(|text| text.len() > DOCUMENT_LIMIT)
+        {
+            return Err(());
+        }
+        let Some(state) = &mut self.completion else {
+            return Ok(false);
+        };
+        Ok(state.finish(ticket, &self.state.text, completion))
+    }
+
+    /// The canonical completion and painted suffix of a visible preview.
+    fn completion_preview(&self) -> Option<(&str, &str)> {
+        self.completion.as_ref()?.visible()
+    }
+
     pub fn set_suggestions(&mut self, suggestions: Vec<String>) {
         self.suggestions = suggestions;
     }
@@ -421,7 +545,7 @@ impl Editor {
             self.redo.clear();
             self.state.text = text;
             self.move_to(position, false);
-            self.host_validation.invalidate();
+            self.value_changed();
             return EditEvent::Changed;
         }
         if self.state.text.len() - range.len() + pending.len() > DOCUMENT_LIMIT {
@@ -436,8 +560,15 @@ impl Editor {
         let position = range.start + pending.len();
         // Insertion can merge adjacent graphemes, so recheck the new boundary.
         self.move_to(boundary_at_or_after(&self.state.text, position), false);
-        self.host_validation.invalidate();
+        self.value_changed();
         EditEvent::Changed
+    }
+
+    fn value_changed(&mut self) {
+        self.host_validation.invalidate();
+        if let Some(completion) = &mut self.completion {
+            completion.invalidate(&self.state.text);
+        }
     }
 
     fn push_undo(&mut self, state: Snapshot) {
@@ -454,7 +585,7 @@ impl Editor {
         if let Some(previous) = self.undo.pop_back() {
             self.redo.push(std::mem::replace(&mut self.state, previous));
             self.preferred_column = None;
-            self.host_validation.invalidate();
+            self.value_changed();
             EditEvent::Changed
         } else {
             EditEvent::Ignored
@@ -469,7 +600,7 @@ impl Editor {
             let previous = std::mem::replace(&mut self.state, next);
             self.push_undo(previous);
             self.preferred_column = None;
-            self.host_validation.invalidate();
+            self.value_changed();
             EditEvent::Changed
         } else {
             EditEvent::Ignored
@@ -531,6 +662,17 @@ impl Editor {
             }
             KeySymbol::Tab if self.mode == EditMode::Document && !modifiers.shift => {
                 self.insert_tab()
+            }
+            KeySymbol::Right
+                if !modifiers.shift
+                    && !self.read_only
+                    && self.selection().is_empty()
+                    && cursor == self.value().len()
+                    && self.completion_preview().is_some() =>
+            {
+                let (completion, _) = self.completion_preview().expect("visible completion");
+                let completion = completion.to_owned();
+                self.replace(0..self.value().len(), &completion)
             }
             KeySymbol::Left
             | KeySymbol::Right
@@ -955,7 +1097,27 @@ impl Editor {
                 spans.push(TextSpan::plain(format!("{line} │ ")));
             }
         }
-        if focused && self.cursor() == self.value().len() {
+        let preview = self.completion_preview().filter(|_| focused);
+        let caret = focused && self.cursor() == self.value().len();
+        if let Some((_, suffix)) = preview {
+            // Caret reveal assumes a one-cell caret, so a wide first suffix
+            // grapheme keeps the plain caret cell in front of the preview.
+            let mut caret = caret;
+            for (index, grapheme) in suffix.graphemes(true).enumerate() {
+                let value: String = self
+                    .mask
+                    .map_or_else(|| editor_display_glyph(grapheme).into(), String::from);
+                if caret && index == 0 && termite_render::display_symbol(&value).width() != 1 {
+                    spans.push(TextSpan::plain(" ").styled(selection_style));
+                    caret = false;
+                }
+                spans.push(TextSpan::plain(value).styled(if caret && index == 0 {
+                    selection_style
+                } else {
+                    COMPLETION_PREVIEW
+                }));
+            }
+        } else if caret {
             spans.push(TextSpan::plain(" ").styled(selection_style));
         }
         RichText {

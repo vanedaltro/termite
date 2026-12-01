@@ -564,6 +564,14 @@ enum Request {
         ticket: crate::FieldValidationTicket,
         results: Vec<crate::FieldValidationResult>,
     },
+    BeginFieldCompletion {
+        key: Key,
+    },
+    FinishFieldCompletion {
+        key: Key,
+        ticket: crate::FieldCompletionTicket,
+        completion: Option<String>,
+    },
     SortTable {
         key: Key,
         columns: Vec<crate::TableSort>,
@@ -1447,6 +1455,7 @@ struct SceneEditorOptions {
     syntax: Option<EditorSyntax>,
     indent: Option<String>,
     suggestions: Vec<String>,
+    completion: Option<crate::FieldCompletion>,
 }
 
 impl SceneEditorOptions {
@@ -1475,6 +1484,7 @@ impl SceneEditorOptions {
             editor.indent = indent;
         }
         editor.set_suggestions(self.suggestions);
+        editor.set_completion(self.completion)?;
         Ok(editor)
     }
 }
@@ -2931,12 +2941,16 @@ impl Request {
                 match session.widget(key) {
                 Some(Widget::Editor(widget)) => {
                     let editor = &widget.editor;
-                    json!({
+                    let mut state = json!({
                         "kind": "editor", "value": editor.value(), "cursor": editor.cursor(),
                         "selection": [editor.selection().start, editor.selection().end],
                         "scroll": [widget.scroll_x, widget.scroll_y],
                         "suggestions": editor.suggestions().collect::<Vec<_>>(),
-                    })
+                    });
+                    if let Some(completion) = editor.completion_state() {
+                        state["completion"] = json!(completion);
+                    }
+                    state
                 }
                 Some(Widget::Choice(choice)) => {
                     let mut state = json!({
@@ -3003,6 +3017,14 @@ impl Request {
             Self::BeginFieldValidation { key } => json!(session.begin_field_validation(key)?),
             Self::FinishFieldValidation { key, ticket, results } => json!({
                 "accepted": session.finish_field_validation(key, ticket, results)?,
+            }),
+            Self::BeginFieldCompletion { key } => json!(session.begin_field_completion(key)?),
+            Self::FinishFieldCompletion {
+                key,
+                ticket,
+                completion,
+            } => json!({
+                "accepted": session.finish_field_completion(key, ticket, completion)?,
             }),
             Self::ApplyEditorSuggestion { key, index } => {
                 json!(session.apply_editor_suggestion(key, index)?)
