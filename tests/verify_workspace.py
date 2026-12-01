@@ -203,6 +203,8 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "reactive-state")
     verify_replay(stage, sys.argv[2], "reactive-refresh")
     verify_replay(stage, sys.argv[2], "scroll-regions")
+    verify_replay(stage, sys.argv[2], "aligned-reveal")
+    verify_replay(stage, sys.argv[2], "scroll-motion")
     verify_replay(stage, sys.argv[2], "scrollbars")
     verify_replay(stage, sys.argv[2], "scrollbar-styles")
     verify_replay(stage, sys.argv[2], "stylesheet-nesting")

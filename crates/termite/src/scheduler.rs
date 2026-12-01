@@ -92,6 +92,8 @@ pub enum RuntimeEvent {
         owner: ComponentId,
         result: WorkResult,
     },
+    /// Every axis of an animated scroll or reveal reached its destination.
+    ScrollComplete { owner: ComponentId, action: u64 },
 }
 
 /// Worker grouping and replacement policy.
@@ -690,12 +692,17 @@ impl Scheduler {
         true
     }
 
+    pub(crate) fn push_ready(&mut self, event: RuntimeEvent) {
+        self.ready.push_back(event);
+    }
+
     pub(crate) fn unmount(&mut self, owner: ComponentId) {
         self.timers.retain(|_, timer| timer.owner != owner);
         self.worker_states
             .retain(|event| event.worker.owner != owner || event.state == WorkerStatus::Cancelled);
         self.ready.retain(|event| match event {
-            RuntimeEvent::Timer { owner: source, .. } => *source != owner,
+            RuntimeEvent::Timer { owner: source, .. }
+            | RuntimeEvent::ScrollComplete { owner: source, .. } => *source != owner,
             RuntimeEvent::Worker {
                 owner: source,
                 result,

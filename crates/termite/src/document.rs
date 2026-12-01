@@ -201,15 +201,27 @@ enum Request {
     },
     ScrollTo {
         key: Key,
-        x: u16,
-        y: u16,
+        x: Option<u16>,
+        y: Option<u16>,
         #[serde(default)]
         force: bool,
+        motion: Option<SceneScrollMotion>,
+    },
+    ScrollBy {
+        key: Key,
+        x: Option<i32>,
+        y: Option<i32>,
+        #[serde(default)]
+        force: bool,
+        motion: Option<SceneScrollMotion>,
     },
     RevealComponent {
         key: Key,
         #[serde(default)]
         force: bool,
+        #[serde(default)]
+        align: crate::RevealAlignment,
+        motion: Option<SceneScrollMotion>,
     },
     Input {
         input: SceneInput,
@@ -621,6 +633,26 @@ enum SceneInput {
 enum SceneMotionTiming {
     Millis(u64),
     Speed(f64),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneScrollMotion {
+    timing: SceneMotionTiming,
+    #[serde(default)]
+    easing: Easing,
+    action: Option<u64>,
+}
+
+fn scroll_options(force: bool, motion: Option<SceneScrollMotion>) -> crate::ScrollOptions {
+    crate::ScrollOptions {
+        force,
+        motion: motion.map(|motion| crate::ScrollMotion {
+            timing: motion.timing.into(),
+            easing: motion.easing,
+            action: motion.action,
+        }),
+    }
 }
 
 impl From<SceneMotionTiming> for MotionTiming {
@@ -2516,17 +2548,17 @@ impl Request {
             }
             Self::PendingRecomposition => json!(session.pending_recomposition()?),
             Self::ScrollState { key } => json!(session.scroll_state(key)?),
-            Self::ScrollTo { key, x, y, force } => {
-                if force {
-                    session.scroll_to_forced(key, x, y)?;
-                } else {
-                    session.scroll_to(key, x, y)?;
-                }
+            Self::ScrollTo { key, x, y, force, motion } => {
+                session.scroll_to_with(key, x, y, scroll_options(force, motion))?;
                 Value::Null
             }
-            Self::RevealComponent { key, force } => {
-                let changed = if force { session.reveal_component_forced(key)? }
-                    else { session.reveal_component(key)? };
+            Self::ScrollBy { key, x, y, force, motion } => {
+                session.scroll_by(key, x, y, scroll_options(force, motion))?;
+                Value::Null
+            }
+            Self::RevealComponent { key, force, align, motion } => {
+                let changed =
+                    session.reveal_component_with(key, align, scroll_options(force, motion))?;
                 json!({ "changed": changed })
             }
             Self::Input { input } => {
@@ -3172,5 +3204,9 @@ fn runtime_event(event: RuntimeEvent) -> Value {
             json!({ "kind": "worker", "ticket": id, "owner": owner.key,
                     "generation": owner.generation, "outcome": outcome })
         }
+        RuntimeEvent::ScrollComplete { owner, action } => json!({
+            "kind": "scroll_complete", "owner": owner.key,
+            "generation": owner.generation, "action": action
+        }),
     }
 }

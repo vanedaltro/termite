@@ -310,6 +310,7 @@ impl Session {
         self.ensure_open()?;
         self.timeline.reduced_motion = reduced;
         let now = self.scheduler.now();
+        self.advance_scroll_motion(now, true);
         if self.timeline.settle(now) {
             self.invalidate(crate::Invalidation::Layout);
         }

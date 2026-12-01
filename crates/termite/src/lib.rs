@@ -35,6 +35,7 @@ mod render;
 mod routing;
 mod scheduler;
 mod scroll;
+mod scroll_motion;
 mod select_menu;
 mod selection;
 mod shortcuts;
@@ -117,6 +118,7 @@ pub use scheduler::{
     WorkerStatus, WorkerStatusEvent, WorkerTotal,
 };
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
+pub use scroll_motion::{RevealAlignment, RevealPlacement, ScrollMotion, ScrollOptions};
 pub use selection::{TextSelection, TextSelectionPoint};
 use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
@@ -277,6 +279,7 @@ pub struct Session {
     timeline: Timeline,
     motion_frame_time: Option<Duration>,
     has_widget_motion: bool,
+    scroll_motion: scroll_motion::ScrollMotions,
     buttons: HashMap<Key, ActionId>,
     widget_events: VecDeque<WidgetEvent>,
     clipboard: Option<String>,
@@ -358,6 +361,7 @@ impl Session {
             timeline: Timeline::default(),
             motion_frame_time: None,
             has_widget_motion: false,
+            scroll_motion: Default::default(),
             mode,
             root: None,
             frame: None,
@@ -415,6 +419,7 @@ impl Session {
             if let Lifecycle::Unmounted(component) = change {
                 self.stream_cache.get_mut().unmount(component.id);
                 self.scheduler.unmount(component.id);
+                self.scroll_motion.unmount(component.id);
                 self.output.unmount(component.id);
                 self.messages.unmount(component.id);
                 self.reactive.unmount(component.id);
@@ -801,6 +806,7 @@ impl Session {
     /// Read one ready timer or worker event without blocking terminal input.
     pub fn poll_runtime(&mut self) -> Result<Option<RuntimeEvent>, Error> {
         self.ensure_open()?;
+        self.advance_scroll_motion(self.scheduler.now(), false);
         Ok(self.scheduler.poll())
     }
 
@@ -809,6 +815,7 @@ impl Session {
         &mut self,
     ) -> Result<Option<(RuntimeEvent, Option<TimerTick>)>, Error> {
         self.ensure_open()?;
+        self.advance_scroll_motion(self.scheduler.now(), false);
         Ok(self.scheduler.poll_detailed(true))
     }
 
@@ -1010,7 +1017,9 @@ impl Session {
         if std::mem::take(&mut self.focus_reveal)
             && let Some(key) = self.focus
         {
-            painted |= self.reveal_arranged_component(key, false)?;
+            let moves = self.reveal_arranged_component(key, RevealAlignment::NEAREST, false)?;
+            self.supersede_reveal(&moves);
+            painted |= !moves.is_empty();
         }
         if painted {
             self.flush_log_writes()?;
@@ -1028,6 +1037,7 @@ impl Session {
 
     fn paint_frame_at(&mut self, now: Duration) -> Result<bool, Error> {
         self.expire_notifications();
+        self.advance_scroll_motion(now, false);
         self.reconcile_maximized();
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
@@ -1223,6 +1233,7 @@ impl Session {
         self.palette = Palette::default();
         self.root = None;
         self.frame = None;
+        self.scroll_motion.clear();
         self.stream_cache.get_mut().clear();
         self.components.clear();
         self.scheduler.close();

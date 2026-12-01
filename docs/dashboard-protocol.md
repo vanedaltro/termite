@@ -53,7 +53,7 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `cancel_workers` | `owner` node key and optional `group` | Cancelled `tickets` in ticket order |
 | `finish_worker` | `ticket`, and `outcome` of `{"kind":"completed","value":42}` or `{"kind":"failed","message":"reason"}` | `accepted`. False means that ticket can no longer publish |
 | `cancel_task` | `ticket` | `cancelled` |
-| `poll_runtime` | Optional `timer_details` | One timer or worker event, or `null` |
+| `poll_runtime` | Optional `timer_details` | One timer, worker or scroll completion event, or `null` |
 | `input` | `input` object with `kind` and its fields | `null`. Headless sessions only |
 | `poll` | `timeout_ms` | One input event |
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
@@ -424,8 +424,9 @@ ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its c
 | Operation | Fields besides `op` | Reply |
 | --- | --- | --- |
 | `scroll_state` | Scroll node `key` | Effective `x`, `y`, `max_x`, `max_y` and viewport `columns` and `rows` |
-| `scroll_to` | Scroll node `key`, `x`, `y`, optional `force` | `null`. Sets the absolute offset within the current limits |
-| `reveal_component` | Descendant `key`, optional `force` | `changed`. Whether an enclosing region moved |
+| `scroll_to` | Scroll node `key`, `x`, `y`, optional `force` and `motion` | `null`. Sets the absolute offset within the current limits |
+| `scroll_by` | Scroll node `key`, optional signed `x` and `y`, `force` and `motion` | `null`. Moves relative to the current offset |
+| `reveal_component` | Descendant `key`, optional `force`, `align` and `motion` | `changed`. Whether an enclosing region moved or will move |
 
 Offsets clamp after an arranged viewport grows or content shrinks. The clamped position is retained on later resizes. Public frame geometry continues to report visible entries, including clipped edges.
 
@@ -434,6 +435,44 @@ ABI 1.18 advertises `TERMITE_CAP_FORCE_SCROLL`. The `force` boolean defaults to 
 Reveal works from the inner owner outward. Each outer owner reveals the
 part of the target that can fit within the inner viewports. A target fully
 clipped by a locked inner viewport leaves the outer offset alone.
+
+ABI 1.NEXT adds aligned reveal and timed scrolling. `align` sets `x` and
+`y` to `nearest`, `center`, or `start`; both default to `nearest`, which
+is the existing reveal. Placement uses the target's arranged bounds and
+each owner's effective viewport. A target larger than the viewport keeps
+its leading edge visible. Centering rounds a half-cell remainder toward
+the leading edge. With nested owners, the inner destination is computed
+first and the outer owner places the part of the target that remains
+visible. Locked axes stay put unless `force` is set.
+
+In `scroll_to` and `scroll_by`, `x` and `y` are optional, and an omitted
+axis is left unchanged. `scroll_by` adds signed deltas to the current
+offset, including the sampled offset of a moving axis.
+Add `motion` to move over time on the session clock:
+`{"timing": {"millis": 300}}` or `{"timing": {"speed": 20}}` in cells per
+second over the largest axis change, with an optional `easing` (`linear`,
+`ease_in`, `ease_out`, or `ease_in_out`) and an optional `action`. Each
+axis moves independently: a new request replaces only the axes it
+names, and any other axis continues. Paint, pointer targets,
+`scroll_state` and scrollbars use the sampled offset. A resize or
+content change clamps destinations to the new extent. Wheel, keyboard
+and scrollbar input, an immediate `scroll_to` or `scroll_by`, and a reveal
+that moves an axis stop motion on the axes they change. Reduced motion or
+a zero duration moves immediately.
+
+When every axis started by a request reaches its destination, the
+`action` is queued once for `poll_runtime` as
+`{"kind":"scroll_complete","owner":...,"generation":...,"action":...}`.
+The owner is the scroll node for `scroll_to` and `scroll_by`, and the
+revealed descendant for `reveal_component`. A request that moves nothing
+completes immediately. If any of its axes is replaced or stopped, or its
+owner or a moving region unmounts, the action is discarded. A region on
+an inactive screen is not sampled. When the screen returns, its motion
+continues on the session clock. Native Rust provides
+`Session::scroll_to_with`, `Session::scroll_by`, and
+`Session::reveal_component_with`, using `ScrollOptions`, `ScrollMotion`,
+`RevealAlignment` and `RevealPlacement`. Completion arrives as
+`RuntimeEvent::ScrollComplete`.
 
 ABI 1.12 advertises `TERMITE_CAP_SCROLLBARS`. A `scroll` node can include a `scrollbars` object. It accepts `horizontal` and `vertical` settings with `visibility` of `hidden`, `auto`, or `always` and a `thickness` in cells. The default hides both scrollbars. `stable_gutter: true` reserves space for an enabled axis even when its automatic bar is hidden. Right and bottom gutters reduce the reported content viewport, and occupied cells are clipped to that viewport. A small viewport always retains at least one content cell per axis.
 

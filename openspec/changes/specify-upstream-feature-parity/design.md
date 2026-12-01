@@ -1282,6 +1282,31 @@ immediate commands and their defaults.
   resize, completion and reduced motion through all six installed APIs.
   Check pointer targets during movement in Chromium and PTYs.
 
+Implementation notes:
+
+- `reveal_component` accepts `align` with `x` and `y` placements, and
+  `scroll_to`, the new `scroll_by` and `reveal_component` accept `motion`.
+  Rust exposes `reveal_component_with`, `scroll_to_with` and `scroll_by`
+  with `ScrollOptions`, `ScrollMotion` and `RevealAlignment`. The existing
+  operations and replies are unchanged.
+- Centering floors half-cell remainders, so an odd gap leaves the target
+  one cell nearer the leading edge. The pinned probe had an even gap.
+- Animated reveal calculates every owner's final offset with the
+  immediate inner-to-outer algorithm. It then restores the current
+  offsets and moves each changed axis.
+- Motion is owned by mounted scroll regions and sampled once per clock
+  reading before layout. Sampling is also run by `poll_runtime`, so
+  completion does not require drawing. A region on an inactive screen is
+  not sampled until it returns.
+- The completion action is reported once through `poll_runtime` as
+  `scroll_complete`, with the requesting owner: the region for
+  absolute or relative scrolling, or the revealed component. One request
+  can cover several owners and axes. Replacing or stopping any of its
+  axes discards the action, as does unmounting the owner or a moving
+  region. A request with nothing to move completes immediately.
+- `scroll_by` starts from the current sampled offset. Speed timing uses
+  the largest change across the request, so all axes finish together.
+
 ## Proposed stylesheet stream layout
 
 Add `layout: stream` as a vertical layout for a long sequence of
