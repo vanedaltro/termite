@@ -306,3 +306,48 @@ fn removing_the_provider_clears_the_preview_and_requests() {
         EditEvent::Selection
     );
 }
+
+#[test]
+fn a_re_added_provider_rejects_tickets_issued_before_its_removal() {
+    let mut session = session(field("a", FieldCompletion::new(7)));
+    let old = session.begin_field_completion(1).unwrap().unwrap();
+    type_text(&mut session, "b");
+    // Resubmit without the provider, then restore the same provider.
+    session
+        .submit(Node::widget(
+            1,
+            Widget::editor(Editor::new(EditMode::Field, "ignored"), 1),
+        ))
+        .unwrap();
+    session
+        .submit(field("ignored", FieldCompletion::new(7)))
+        .unwrap();
+    let current = session.begin_field_completion(1).unwrap().unwrap();
+    assert_eq!(current.value, "ab");
+    assert!(current.ticket.revision > old.ticket.revision + 1);
+    assert!(
+        !session
+            .finish_field_completion(1, old.ticket, Some("abacus".into()))
+            .unwrap()
+    );
+    let state = session.widget_value(1).unwrap().completion_state().unwrap();
+    assert!(state.pending);
+    assert_eq!(state.suffix, None);
+    assert!(
+        session
+            .finish_field_completion(1, current.ticket, Some("abc".into()))
+            .unwrap()
+    );
+
+    // The Rust API keeps the same monotonic revision across removal.
+    let mut editor = Editor::new(EditMode::Field, "a");
+    editor
+        .set_completion(Some(FieldCompletion::new(7)))
+        .unwrap();
+    let first = editor.completion_state().unwrap().revision;
+    editor.set_completion(None).unwrap();
+    editor
+        .set_completion(Some(FieldCompletion::new(7)))
+        .unwrap();
+    assert!(editor.completion_state().unwrap().revision > first);
+}

@@ -106,6 +106,9 @@ pub struct Editor {
     redo: Vec<Snapshot>,
     suggestions: Vec<String>,
     completion: Option<crate::field_completion::Completion>,
+    /// Highest completion revision ever issued, kept across provider removal
+    /// so a re-added provider never reuses a revision an old ticket carries.
+    completion_revision: u64,
     pub read_only: bool,
     pub validation: Validation,
     validators: Vec<crate::FieldValidator>,
@@ -146,6 +149,7 @@ impl Editor {
             redo: Vec::new(),
             suggestions: Vec::new(),
             completion: None,
+            completion_revision: 0,
             read_only: false,
             validation: Validation::None,
             validators: Vec::new(),
@@ -211,30 +215,38 @@ impl Editor {
     }
 
     /// Keep an unchanged provider's revision, pending request and cache. A
-    /// replaced provider starts after the previous revision so earlier tickets stay stale.
+    /// replaced or re-added provider starts after every revision issued
+    /// before, so earlier tickets stay stale.
     fn retain_completion(&mut self, previous: &Self) {
+        self.completion_revision = previous.issued_completion_revision();
         let Some(config) = self.completion.as_ref().map(|state| state.config()) else {
             return;
         };
         match &previous.completion {
             Some(old) if old.config() == config => self.completion = Some(old.clone()),
-            Some(old) => {
+            _ => {
                 self.completion = Some(crate::field_completion::Completion::new(
                     config,
-                    old.revision()
-                        .checked_add(1)
-                        .expect("completion revisions exhausted"),
-                    &self.state.text,
-                ));
-            }
-            None => {
-                self.completion = Some(crate::field_completion::Completion::new(
-                    config,
-                    1,
+                    self.next_completion_revision(),
                     &self.state.text,
                 ));
             }
         }
+    }
+
+    /// The highest completion revision this editor has issued.
+    fn issued_completion_revision(&self) -> u64 {
+        self.completion
+            .as_ref()
+            .map_or(self.completion_revision, |state| {
+                state.revision().max(self.completion_revision)
+            })
+    }
+
+    fn next_completion_revision(&self) -> u64 {
+        self.issued_completion_revision()
+            .checked_add(1)
+            .expect("completion revisions exhausted")
     }
 
     pub fn value(&self) -> &str {
@@ -411,6 +423,7 @@ impl Editor {
         completion: Option<crate::FieldCompletion>,
     ) -> Result<(), &'static str> {
         let Some(config) = completion else {
+            self.completion_revision = self.issued_completion_revision();
             self.completion = None;
             return Ok(());
         };
@@ -427,12 +440,7 @@ impl Editor {
         {
             return Ok(());
         }
-        let revision = self.completion.as_ref().map_or(1, |state| {
-            state
-                .revision()
-                .checked_add(1)
-                .expect("completion revisions exhausted")
-        });
+        let revision = self.next_completion_revision();
         self.completion = Some(crate::field_completion::Completion::new(
             config,
             revision,
@@ -1000,10 +1008,17 @@ impl Editor {
         let preview = self.completion_preview().filter(|_| focused);
         let caret = focused && self.cursor() == self.value().len();
         if let Some((_, suffix)) = preview {
+            // Caret reveal assumes a one-cell caret, so a wide first suffix
+            // grapheme keeps the plain caret cell in front of the preview.
+            let mut caret = caret;
             for (index, grapheme) in suffix.graphemes(true).enumerate() {
-                let value = self
+                let value: String = self
                     .mask
                     .map_or_else(|| editor_display_glyph(grapheme).into(), String::from);
+                if caret && index == 0 && termite_render::display_symbol(&value).width() != 1 {
+                    spans.push(TextSpan::plain(" ").styled(selection_style));
+                    caret = false;
+                }
                 spans.push(TextSpan::plain(value).styled(if caret && index == 0 {
                     selection_style
                 } else {
