@@ -1,0 +1,193 @@
+use std::time::Duration;
+
+use termite::{
+    BindingAvailability, BindingRegistration, BindingScope, Error, Event, InteractionInput,
+    KeyBinding, KeyPhase, KeySymbol, Modifiers, Node, RichText, Session, Shortcut, Size, Theme,
+};
+
+fn view(with_editor: bool) -> Node {
+    let mut children = vec![Node::button(3, "Other", 3)];
+    if with_editor {
+        children.insert(0, Node::button(2, "Edit", 2));
+    }
+    Node::column(1, children)
+}
+
+fn setup() -> Session {
+    let mut session = Session::headless(Size::new(32, 10), Theme::default()).unwrap();
+    session.submit(view(true)).unwrap();
+    session.focus(2).unwrap();
+    session
+}
+
+fn shortcut(character: char) -> Shortcut {
+    Shortcut {
+        key: KeySymbol::Character(character),
+        modifiers: Modifiers::default(),
+    }
+}
+
+fn binding(character: char, action: u64, label: &str) -> KeyBinding {
+    KeyBinding {
+        shortcut: shortcut(character),
+        action,
+        priority: 0,
+        label: label.into(),
+        repeat: false,
+    }
+}
+
+fn press(session: &mut Session, character: char) -> Event {
+    assert!(
+        session
+            .inject_interaction(InteractionInput::Key {
+                key: KeySymbol::Character(character),
+                modifiers: Modifiers::default(),
+                phase: KeyPhase::Press,
+            })
+            .unwrap()
+    );
+    session
+        .poll_interaction(Duration::ZERO)
+        .unwrap()
+        .unwrap()
+        .outcome
+}
+
+#[test]
+fn invalid_presentation_and_unknown_owners_are_rejected() {
+    let mut session = setup();
+    for registration in [
+        BindingRegistration::new(binding('a', 1, "A")).display("  "),
+        BindingRegistration::new(binding('a', 1, "A")).display("a\nb"),
+        BindingRegistration::new(binding('a', 1, "A")).tooltip("tip\u{7}"),
+        BindingRegistration::new(binding('a', 1, "A")).description(RichText::plain("x\ty")),
+    ] {
+        assert!(matches!(
+            session.register_binding(BindingScope::Global, registration),
+            Err(Error::InvalidCommand)
+        ));
+    }
+    assert!(
+        session
+            .register_binding(
+                BindingScope::Component(99),
+                BindingRegistration::new(binding('a', 1, "A")),
+            )
+            .is_err()
+    );
+    for heading in ["", "   ", "Edit\nor"] {
+        assert!(matches!(
+            session.set_binding_heading(BindingScope::Global, Some(heading.into())),
+            Err(Error::InvalidCommand)
+        ));
+    }
+    assert!(matches!(
+        session.set_binding_availability(
+            BindingScope::Global,
+            &shortcut('z'),
+            BindingAvailability::Hidden,
+        ),
+        Err(Error::InvalidCommand)
+    ));
+    assert!(session.binding_table().unwrap().is_empty());
+}
+
+#[test]
+fn availability_updates_keep_presentation_order_and_fall_through() {
+    let mut session = setup();
+    session
+        .register_binding(
+            BindingScope::Component(2),
+            BindingRegistration::new(binding('k', 10, "Keep"))
+                .display("K")
+                .tooltip("tip"),
+        )
+        .unwrap();
+    session
+        .bind_key(BindingScope::Global, binding('g', 20, "Go"))
+        .unwrap();
+    session
+        .bind_key(BindingScope::Global, binding('k', 30, "App keep"))
+        .unwrap();
+    assert_eq!(press(&mut session, 'k'), Event::Action(10));
+
+    session
+        .set_binding_availability(
+            BindingScope::Component(2),
+            &shortcut('k'),
+            BindingAvailability::Listed,
+        )
+        .unwrap();
+    assert_eq!(press(&mut session, 'k'), Event::Action(30));
+    let table = session.binding_table().unwrap();
+    assert_eq!(table.len(), 2);
+    assert_eq!(table[0].rows[0].keys, ["K"]);
+    assert_eq!(table[0].rows[0].tooltip.as_deref(), Some("tip"));
+    assert!(!table[0].rows[0].available);
+    assert_eq!(session.key_hints().unwrap()[0].action, 10);
+
+    session
+        .set_binding_availability(
+            BindingScope::Component(2),
+            &shortcut('k'),
+            BindingAvailability::Hidden,
+        )
+        .unwrap();
+    assert_eq!(press(&mut session, 'k'), Event::Action(30));
+    let hints: Vec<_> = session
+        .key_hints()
+        .unwrap()
+        .into_iter()
+        .map(|binding| binding.action)
+        .collect();
+    assert_eq!(hints, [30, 20]);
+
+    session
+        .set_binding_availability(
+            BindingScope::Component(2),
+            &shortcut('k'),
+            BindingAvailability::Enabled,
+        )
+        .unwrap();
+    let table = session.binding_table().unwrap();
+    assert_eq!(table[0].rows[0].action, 10);
+    assert_eq!(table[0].rows[0].keys, ["K"]);
+    assert!(table[0].rows[0].available);
+    assert_eq!(press(&mut session, 'k'), Event::Action(10));
+}
+
+#[test]
+fn component_headings_and_metadata_end_with_their_mount() {
+    let mut session = setup();
+    session
+        .set_binding_heading(BindingScope::Component(2), Some("Editor".into()))
+        .unwrap();
+    session
+        .register_binding(
+            BindingScope::Component(2),
+            BindingRegistration::new(binding('e', 10, "Edit")).display("E"),
+        )
+        .unwrap();
+    session
+        .register_binding(
+            BindingScope::Global,
+            BindingRegistration::new(binding('s', 11, "Save")).system(true),
+        )
+        .unwrap();
+    let table = session.binding_table().unwrap();
+    assert_eq!(table.len(), 1);
+    assert_eq!(table[0].heading.as_deref(), Some("Editor"));
+
+    session.submit(view(false)).unwrap();
+    session.submit(view(true)).unwrap();
+    session.focus(2).unwrap();
+    assert!(session.binding_table().unwrap().is_empty());
+    session
+        .bind_key(BindingScope::Component(2), binding('e', 10, "Edit"))
+        .unwrap();
+    let table = session.binding_table().unwrap();
+    assert_eq!(table[0].heading, None);
+    assert_eq!(table[0].rows[0].keys, ["e"]);
+    assert_eq!(press(&mut session, 's'), Event::Action(11));
+}
