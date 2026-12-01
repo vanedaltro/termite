@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     Color, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers,
-    PointerButton, PointerKind, Rect, Session, Size, Style, ViewError, view::Kind,
+    PointerButton, PointerKind, Rect, RevealAlignment, ScrollMotion, ScrollOptions, Session, Size,
+    Style, ViewError, view::Kind,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -420,57 +421,241 @@ impl Session {
 
     /// Move to an absolute position, clamped to the current content extent.
     pub fn scroll_to(&mut self, key: Key, x: u16, y: u16) -> Result<(), Error> {
-        self.scroll_to_with_policy(key, x, y, false)
+        self.scroll_to_with(key, Some(x), Some(y), ScrollOptions::default())
     }
 
     /// Move to a clamped position even when stylesheet overflow locks an axis.
     pub fn scroll_to_forced(&mut self, key: Key, x: u16, y: u16) -> Result<(), Error> {
-        self.scroll_to_with_policy(key, x, y, true)
+        self.scroll_to_with(key, Some(x), Some(y), ScrollOptions::default().forced())
     }
 
-    fn scroll_to_with_policy(
+    /// Move the requested axes to absolute offsets, immediately or over time.
+    /// An omitted axis keeps its offset and any motion already in progress.
+    pub fn scroll_to_with(
         &mut self,
         key: Key,
-        x: u16,
-        y: u16,
-        force: bool,
+        x: Option<u16>,
+        y: Option<u16>,
+        options: ScrollOptions,
+    ) -> Result<(), Error> {
+        self.scroll_owner_with(key, options, |_| [x, y])
+    }
+
+    /// Move the requested axes relative to their current, sampled offsets.
+    pub fn scroll_by(
+        &mut self,
+        key: Key,
+        x: Option<i32>,
+        y: Option<i32>,
+        options: ScrollOptions,
+    ) -> Result<(), Error> {
+        self.scroll_owner_with(key, options, |state| {
+            let shift = |offset: u16, delta: Option<i32>| {
+                delta.map(|delta| {
+                    (i64::from(offset) + i64::from(delta)).clamp(0, i64::from(u16::MAX)) as u16
+                })
+            };
+            [shift(state.x, x), shift(state.y, y)]
+        })
+    }
+
+    fn scroll_owner_with(
+        &mut self,
+        key: Key,
+        options: ScrollOptions,
+        destination: impl FnOnce(ScrollState) -> [Option<u16>; 2],
     ) -> Result<(), Error> {
         self.ensure_open()?;
+        if let Some(motion) = options.motion {
+            motion.duration_for(0)?;
+        }
         let layout = self
             .refresh_frame()?
             .scroll_layout(key)
             .ok_or(Error::InvalidView(ViewError::UnsupportedProperty(key)))?;
-        let (x, y) = layout.clamped_offset(x, y, force);
-        if let Some(footer) = self.footer_mut(key) {
+        let state = layout.state;
+        let requested = destination(state);
+        let (x, y) = layout.clamped_offset(
+            requested[0].unwrap_or(state.x),
+            requested[1].unwrap_or(state.y),
+            options.force,
+        );
+        let axes = [requested[0].is_some(), requested[1].is_some()];
+        if axes[0]
+            && let Some(footer) = self.footer_mut(key)
+        {
             footer.motion = None;
         }
-        if self.store_scroll_offset(key, x, y) {
-            self.invalidate(Invalidation::Layout);
+        match options.motion {
+            None => {
+                self.scroll_motion.cancel_axes(key, axes);
+                if self.store_scroll_offset(key, x, y) {
+                    self.invalidate(Invalidation::Layout);
+                }
+            }
+            Some(motion) => {
+                let moves = [
+                    axes[0].then_some((state.x, x)),
+                    axes[1].then_some((state.y, y)),
+                ];
+                self.start_scroll_motion(key, &[(key, moves)], motion)?;
+            }
         }
         Ok(())
     }
 
     /// Adjust enclosing scroll regions from inner to outer to reveal a mounted component.
     pub fn reveal_component(&mut self, key: Key) -> Result<bool, Error> {
-        self.reveal_with_policy(key, false)
+        self.reveal_component_with(key, RevealAlignment::NEAREST, ScrollOptions::default())
     }
 
     /// Reveal a mounted component through enclosing scroll regions, including locked axes.
     pub fn reveal_component_forced(&mut self, key: Key) -> Result<bool, Error> {
-        self.reveal_with_policy(key, true)
+        self.reveal_component_with(
+            key,
+            RevealAlignment::NEAREST,
+            ScrollOptions::default().forced(),
+        )
     }
 
-    fn reveal_with_policy(&mut self, key: Key, force: bool) -> Result<bool, Error> {
+    /// Reveal a mounted component with per-axis placement, immediately or over time.
+    /// Returns whether any enclosing region moved or will move.
+    pub fn reveal_component_with(
+        &mut self,
+        key: Key,
+        alignment: RevealAlignment,
+        options: ScrollOptions,
+    ) -> Result<bool, Error> {
         self.ensure_open()?;
         if self.component(key).is_none() {
             return Err(Error::InvalidView(ViewError::UnknownComponent(key)));
         }
-        self.refresh_frame()?;
-        let changed = self.reveal_arranged_component(key, force)?;
-        if changed {
-            self.flush_log_writes()?;
+        if let Some(motion) = options.motion {
+            motion.duration_for(0)?;
         }
+        self.refresh_frame()?;
+        let moves = self.reveal_arranged_component(key, alignment, options.force)?;
+        let changed = !moves.is_empty();
+        let Some(motion) = options.motion else {
+            self.supersede_reveal(&moves);
+            if changed {
+                self.flush_log_writes()?;
+            }
+            return Ok(changed);
+        };
+        // Restore the current offsets, then travel to the calculated destinations.
+        for &(owner, from, _) in &moves {
+            self.store_scroll_offset(owner, from.0, from.1);
+        }
+        if changed {
+            self.invalidate(Invalidation::Layout);
+        }
+        let moves: Vec<_> = moves
+            .into_iter()
+            .map(|(owner, from, to)| {
+                (
+                    owner,
+                    [
+                        (from.0 != to.0).then_some((from.0, to.0)),
+                        (from.1 != to.1).then_some((from.1, to.1)),
+                    ],
+                )
+            })
+            .collect();
+        self.start_scroll_motion(key, &moves, motion)?;
         Ok(changed)
+    }
+
+    /// Start one request over several owners and axes; `None` leaves an axis untouched.
+    fn start_scroll_motion(
+        &mut self,
+        requester: Key,
+        moves: &[(Key, AxisMoves)],
+        motion: ScrollMotion,
+    ) -> Result<(), Error> {
+        let distance = moves
+            .iter()
+            .flat_map(|(_, axes)| axes.iter().flatten())
+            .map(|&(from, to)| from.abs_diff(to))
+            .max()
+            .unwrap_or(0);
+        let duration = motion.duration_for(distance)?;
+        let now = self.scheduler.now();
+        let immediate = self.timeline.reduced_motion || duration.is_zero();
+        let requester = self
+            .component(requester)
+            .map(|component| component.id)
+            .ok_or(Error::InvalidView(ViewError::UnknownComponent(requester)))?;
+        let request = self
+            .scroll_motion
+            .begin(motion.action.map(|action| (requester, action)));
+        let mut changed = false;
+        for &(key, axes) in moves {
+            let Some(owner) = self.component(key).map(|component| component.id) else {
+                continue;
+            };
+            for (axis, movement) in axes.into_iter().enumerate() {
+                let Some((from, to)) = movement else {
+                    continue;
+                };
+                let selected = [axis == 0, axis == 1];
+                if immediate || from == to {
+                    self.scroll_motion.cancel_axes(key, selected);
+                    if let Some((x, y)) = self.scroll_offset(key) {
+                        let (x, y) = if axis == 0 { (to, y) } else { (x, to) };
+                        changed |= self.store_scroll_offset(key, x, y);
+                    }
+                } else {
+                    self.scroll_motion.start_axis(
+                        key,
+                        owner,
+                        axis,
+                        (from, to),
+                        now,
+                        duration,
+                        motion.easing,
+                        request,
+                    );
+                }
+            }
+        }
+        if let Some((owner, action)) = self.scroll_motion.settle_request(request) {
+            self.scheduler
+                .push_ready(crate::RuntimeEvent::ScrollComplete { owner, action });
+        }
+        if changed {
+            self.invalidate(Invalidation::Layout);
+        }
+        Ok(())
+    }
+
+    /// Sample scroll motion once per clock reading, or again when forced.
+    pub(crate) fn advance_scroll_motion(&mut self, now: std::time::Duration, force: bool) {
+        if self.scroll_motion.is_empty() || !force && self.scroll_motion.sampled == Some(now) {
+            return;
+        }
+        self.scroll_motion.sampled = Some(now);
+        let components = &self.components;
+        let sample = self
+            .scroll_motion
+            .sample(now, self.timeline.reduced_motion, |key| {
+                components.get(key).map(|component| component.id)
+            });
+        let mut changed = false;
+        for (key, [x, y]) in sample.offsets {
+            let Some(current) = self.scroll_offset(key) else {
+                continue;
+            };
+            changed |=
+                self.store_scroll_offset(key, x.unwrap_or(current.0), y.unwrap_or(current.1));
+        }
+        for (owner, action) in sample.completed {
+            self.scheduler
+                .push_ready(crate::RuntimeEvent::ScrollComplete { owner, action });
+        }
+        if changed {
+            self.invalidate(Invalidation::Layout);
+        }
     }
 
     pub(crate) fn route_scroll(
@@ -522,6 +707,8 @@ impl Session {
             };
             let (x, y) = layout.clamped_offset(x, y, false);
             if (x, y) != (state.x, state.y) {
+                self.scroll_motion
+                    .cancel_axes(key, [x != state.x, y != state.y]);
                 changes.push((key, x, y, animate.then_some(layout.state.x)));
                 if map_vertical {
                     break;
@@ -607,6 +794,8 @@ impl Session {
         let thumb_end = axis.select(bar.thumb.right(), bar.thumb.bottom());
         let direction = page_direction(position, thumb_start, thumb_end);
         if direction == 0 {
+            self.scroll_motion
+                .cancel_axes(hit.owner.key, axis.select([true, false], [false, true]));
             self.routing.scroll_pointer.drag = Some(Drag {
                 hit,
                 pointer_start: position,
@@ -621,7 +810,7 @@ impl Session {
             );
             let (dx, dy) = axis.select((delta.0, 0), (0, delta.1));
             let (x, y) = state.offset(dx, dy);
-            self.move_scrollbar(hit.owner.key, x, y);
+            self.move_scrollbar(hit.owner.key, axis, x, y);
         }
         Ok(true)
     }
@@ -682,11 +871,13 @@ impl Session {
                 as u16
         };
         let (x, y) = axis.replace_offset(layout.state, offset);
-        self.move_scrollbar(key, x, y);
+        self.move_scrollbar(key, axis, x, y);
         Ok(())
     }
 
-    fn move_scrollbar(&mut self, key: Key, x: u16, y: u16) {
+    fn move_scrollbar(&mut self, key: Key, axis: Axis, x: u16, y: u16) {
+        self.scroll_motion
+            .cancel_axes(key, axis.select([true, false], [false, true]));
         if self.store_scroll_offset(key, x, y) {
             self.invalidate(Invalidation::Layout);
         }
@@ -698,12 +889,14 @@ impl Session {
         }
     }
 
+    /// Reveal from inner to outer owners, returning each moved owner's old and new offsets.
     pub(crate) fn reveal_arranged_component(
         &mut self,
         key: Key,
+        alignment: RevealAlignment,
         force: bool,
-    ) -> Result<bool, Error> {
-        let mut changed = false;
+    ) -> Result<Vec<RevealMove>, Error> {
+        let mut moves = Vec::new();
         let mut inner_clips: Vec<(Key, Option<Key>)> = Vec::new();
         for owner in self.scroll_ancestors(key, false) {
             let Some(frame) = &self.frame else { break };
@@ -742,17 +935,29 @@ impl Session {
             if raised.is_none() {
                 inner_clips.push((owner, child));
             }
-            let dx = reveal_delta(viewport.x, viewport.right(), target.x, target.right());
-            let dy = reveal_delta(viewport.y, viewport.bottom(), target.y, target.bottom());
+            let (dx, dy) = alignment.delta(viewport, target);
             let (x, y) = layout.state.offset(dx, dy);
             let (x, y) = layout.clamped_offset(x, y, force);
+            let from = (layout.state.x, layout.state.y);
             if self.store_scroll_offset(owner, x, y) {
-                changed = true;
+                moves.push((owner, from, (x, y)));
                 self.invalidate(Invalidation::Layout);
                 self.paint_frame_cache()?;
             }
         }
-        Ok(changed)
+        Ok(moves)
+    }
+
+    /// Stop motion on the axes an immediate reveal moved.
+    pub(crate) fn supersede_reveal(&mut self, moves: &[RevealMove]) {
+        for &(owner, from, to) in moves {
+            self.scroll_motion
+                .cancel_axes(owner, [from.0 != to.0, from.1 != to.1]);
+        }
+    }
+
+    fn scroll_offset(&self, key: Key) -> Option<(u16, u16)> {
+        node_offset(self.root.as_ref()?.find(key)?)
     }
 
     pub(crate) fn clamp_scroll_offsets(&mut self) {
@@ -761,6 +966,8 @@ impl Session {
             return;
         };
         for &(key, layout) in frame.scroll_regions() {
+            self.scroll_motion
+                .clamp(key, [layout.state.max_x, layout.state.max_y]);
             if let Some(node) = root.find_mut(key) {
                 if let Kind::Footer(footer) = &mut node.kind {
                     footer.clamp_motion(layout.state.max_x, layout.state.x, now);
@@ -815,11 +1022,16 @@ fn store_node_offset(node: &mut crate::Node, x: u16, y: u16) -> bool {
     true
 }
 
-fn reveal_delta(start: i32, end: i32, low: i32, high: i32) -> i32 {
-    if low < start || high - low > end - start {
-        low - start
-    } else {
-        (high - end).max(0)
+type RevealMove = (Key, (u16, u16), (u16, u16));
+
+/// Start and destination offsets for each requested axis.
+type AxisMoves = [Option<(u16, u16)>; 2];
+
+fn node_offset(node: &crate::Node) -> Option<(u16, u16)> {
+    match &node.kind {
+        Kind::Scroll { x, y, .. } => Some((*x, *y)),
+        Kind::Row(_) | Kind::Column(_) | Kind::Footer(_) => Some(node.flow_scroll),
+        _ => None,
     }
 }
 

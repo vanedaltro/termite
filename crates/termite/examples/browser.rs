@@ -8,9 +8,9 @@ use termite::{
     ChoiceItem, ChoiceKind, Color, DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup,
     FooterOptions, FooterPresentation, HeaderOptions, InteractionInput, KeyBinding, KeySymbol,
     MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity,
-    Point, PointerButton, PointerKind, RichText, SelectPresentation, SeriesKind, Session, Shortcut,
-    Size, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions, Tree, TreeChildren, TreeEntry,
-    Widget, browser::BrowserHost,
+    Point, PointerButton, PointerKind, RichText, RuntimeEvent, ScrollMotion, ScrollOptions,
+    SelectPresentation, SeriesKind, Session, Shortcut, Size, TextSpan, TextStyle, TextTarget,
+    Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
 };
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
@@ -44,6 +44,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--screen-overlays") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--scroll-motion") {
+        session = Session::headless(Size::new(16, 8), Theme::default())?;
+        configure_scroll_motion(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--maximize") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_maximize(&mut session)?;
@@ -87,6 +90,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     )?;
                 }
                 _ => {}
+            }
+        }
+        while let Some(event) = session.poll_runtime()? {
+            if let RuntimeEvent::ScrollComplete { owner, action } = event {
+                eprintln!("ScrollComplete(owner={}, action={action})", owner.key);
             }
         }
         while let Some(click) = session.poll_notification()? {
@@ -214,6 +222,31 @@ fn configure_notifications(session: &mut Session) -> Result<(), termite::Error> 
 
 const MAXIMIZE_ACTION: u64 = 70;
 const RESTORE_ACTION: u64 = 71;
+const SCROLL_DONE_ACTION: u64 = 91;
+
+/// A slow, timed scroll that starts with the session clock on connection.
+fn configure_scroll_motion(session: &mut Session) -> Result<(), termite::Error> {
+    session.submit(Node::scroll(
+        60,
+        Size::new(16, 30),
+        0,
+        0,
+        Node::column(
+            61,
+            (0..30)
+                .map(|row| Node::label(100 + row, format!("M{row:02}")))
+                .collect(),
+        ),
+    ))?;
+    // Two rows over six seconds keep the intermediate offset for three seconds.
+    let motion = ScrollMotion::duration(Duration::from_secs(6)).with_action(SCROLL_DONE_ACTION);
+    session.scroll_to_with(
+        60,
+        None,
+        Some(2),
+        ScrollOptions::default().with_motion(motion),
+    )
+}
 
 fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {
     let field =

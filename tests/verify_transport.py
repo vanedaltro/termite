@@ -185,6 +185,43 @@ def verify_terminal_effects(request, wait, output, snapshot_bytes):
     request({"op": "set_clipboard_export", "enabled": True}, b"null")
 
 
+def verify_live_scroll_motion(master, send, request, wait, output):
+    """Route a real pointer press against a timed scroll's sampled offset."""
+    rows = [{"kind": "label", "key": 100 + row, "text": f"M{row:02}"} for row in range(30)]
+    request({"op": "submit", "root": {"kind": "scroll", "key": 60, "columns": 26, "rows": 30,
+                                      "content": {"kind": "column", "key": 61, "children": rows}}},
+            b'"lifecycle"')
+    # Two rows over four seconds keep the intermediate offset for two seconds.
+    request({"op": "scroll_to", "key": 60, "y": 2,
+             "motion": {"timing": {"millis": 4000}, "action": 62}}, b"null")
+    time.sleep(1.2)
+    request({"op": "scroll_state", "key": 60}, b'"y":1')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"1"')
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x1b[<0;2;2M")
+    wait(b'"target":102')
+    wait(b'}\n')
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x1b[<0;2;2m")
+    wait(b'"target":102')
+    wait(b'}\n')
+    request({"op": "poll_runtime"}, b"null")
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    request({"op": "scroll_state", "key": 60}, b'"y":2')
+    request({"op": "poll_runtime"}, b'"kind":"scroll_complete"')
+    wait(b'}\n')
+    assert b'"action":62' in output and b'"owner":60' in output, output
+    request({"op": "poll_runtime"}, b"null")
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"2"')
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -579,6 +616,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"R"')
         if kind == "fullscreen" and backend == "crossterm":
             verify_live_tooltip(master, send, request, wait, output)
+            verify_live_scroll_motion(master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

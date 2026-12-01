@@ -375,6 +375,7 @@ async function verify() {
         assert.match(trace, /ClientDisconnected/);
         console.log("Chromium SVG glyph clipping and decoration colors, input, pointer exit and cancellation, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
         await verifyScreenOverlay(page);
+        await verifyScrollMotion(page);
         await verifyMaximize(page);
         await verifyNotifications(page);
         await verifyClipboard(page);
@@ -560,6 +561,70 @@ async function verifyScreenOverlay(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, and cross-widget text selection and copy");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyScrollMotion(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--scroll-motion"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 128, height: 128});
+        await page.goto(url);
+        // Pair each routed pointer event with the frame drawn at the same clock reading.
+        await page.evaluate(() => {
+            window.scrollMotionPairs = [];
+            document.addEventListener("termite:frame", (event) => {
+                if (event.detail.routed) {
+                    window.scrollMotionPairs.push({
+                        routed: event.detail.routed,
+                        frame: event.detail.frame || window.lastTermiteFrame,
+                    });
+                }
+            }, true);
+        });
+        const firstRow = (text) => page.waitForFunction((text) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 16 &&
+                frame.cells.slice(0, 3).map((cell) => cell.symbol).join("") === text;
+        }, text, {timeout: 15000});
+        await firstRow("M01");
+        await page.mouse.click(4, 16 + 8);
+        await page.waitForFunction(() => window.scrollMotionPairs.some(({routed}) =>
+            routed.input.kind === "pointer" && routed.input.pointer.up === "left"));
+        const presses = await page.evaluate(() => window.scrollMotionPairs
+            .filter(({routed}) => routed.input.kind === "pointer" && routed.input.pointer.down)
+            .map(({routed, frame}) => [routed.target,
+                frame.cells.slice(frame.columns, frame.columns + 3).map((cell) => cell.symbol).join("")]));
+        assert.equal(presses.length, 1);
+        // The press hits the row painted under it while the region is between offsets.
+        assert.deepEqual(presses[0], [102, "M02"]);
+        // The final row is painted before the six-second motion completes.
+        await firstRow("M02");
+        // The host reports completion from its dispatch, so keep routing pointer moves.
+        const deadline = Date.now() + 10000;
+        for (let step = 0; !/ScrollComplete/.test(trace); step += 1) {
+            assert.ok(Date.now() < deadline, trace);
+            const moved = await page.evaluate(() => window.scrollMotionPairs.length);
+            await page.mouse.move(4, 40 + step % 2);
+            await page.waitForFunction((moved) => window.scrollMotionPairs.slice(moved).some(({routed}) =>
+                routed.input.kind === "pointer" && routed.input.pointer === "move"), moved);
+            await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+        await firstRow("M02");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /ScrollComplete\(owner=60, action=91\)/);
+        assert.equal(trace.match(/ScrollComplete/g).length, 1);
+        console.log("Chromium verified timed scroll paint, pointer targets during motion and completion");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();
