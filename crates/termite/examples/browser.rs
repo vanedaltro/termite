@@ -9,19 +9,45 @@ use termite::{
     FooterOptions, FooterPresentation, HeaderOptions, InteractionInput, KeyBinding, KeySymbol,
     MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity,
     Point, PointerButton, PointerKind, RichText, SelectPresentation, SeriesKind, Session, Shortcut,
-    Size, TextSpan, TextStyle, TextTarget, Theme, Tree, TreeChildren, TreeEntry, Widget,
-    browser::BrowserHost,
+    Size, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions, Tree, TreeChildren, TreeEntry,
+    Widget, browser::BrowserHost,
 };
 
+/// Automatic tooltips over a button whose hits remain reachable beneath the surface.
+fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
+    let mut session = Session::headless(Size::new(40, 8), Theme::default())?;
+    session.set_tooltip_options(TooltipOptions {
+        delay: Duration::from_millis(200),
+        ..TooltipOptions::default()
+    })?;
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::label(2, "Hover for help").with_tooltip(AttributedRichText::from_markup(
+                "[bold]Styled[/] hint over the button",
+            )?),
+            Node::button(3, "Action", 42),
+        ],
+    ))?;
+    session.set_stylesheet("Tooltip { background: #102030; color: #e0e0ff; }")?;
+    Ok(session)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut session = Session::headless(Size::new(60, 16), Theme::default())?;
-    if std::env::args().any(|argument| argument == "--screen-overlays") {
+    let mut session;
+    if std::env::args().any(|argument| argument == "--tooltips") {
+        session = tooltips()?;
+    } else if std::env::args().any(|argument| argument == "--screen-overlays") {
+        session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--maximize") {
+        session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_maximize(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
+        session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
     } else {
+        session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_workspace(&mut session)?;
     }
     let host = BrowserHost::bind()?;

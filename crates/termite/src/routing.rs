@@ -234,6 +234,7 @@ impl Session {
         let repaint_links = self.styles.uses_action_link_hover && self.routing.hover_cell.is_some();
         self.clear_scroll_pointer();
         self.routing.release_pointer();
+        self.clear_tooltip();
         if repaint_links {
             self.invalidate(Invalidation::Paint);
         }
@@ -407,6 +408,9 @@ impl Session {
     pub fn capture_pointer(&mut self, owner: Option<Key>) -> Result<(), Error> {
         self.ensure_open()?;
         self.routing.capture = owner.map(|key| self.task_owner(key)).transpose()?;
+        if self.routing.capture.is_some() {
+            self.clear_tooltip();
+        }
         self.routing.pointer_press = None;
         self.routing.clear_clicks();
         self.clear_table_hover();
@@ -568,6 +572,7 @@ impl Session {
             {
                 self.invalidate(Invalidation::Paint);
             }
+            self.hover_tooltip(hovered, (column, row));
             self.routing.pointer_boundaries(hovered)
         } else {
             Vec::new()
@@ -638,6 +643,14 @@ impl Session {
             }
         ) {
             self.routing.editor_capture = None;
+        }
+        if self
+            .routing
+            .capture_owner()
+            .or(self.routing.scroll_pointer.capture())
+            .is_some()
+        {
+            self.clear_tooltip();
         }
         Ok(Some((
             RoutedInput {

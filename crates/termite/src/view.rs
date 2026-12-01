@@ -26,6 +26,7 @@ pub struct Node {
     pub(crate) help: Option<String>,
     pub(crate) border_title: Option<AttributedRichText>,
     pub(crate) border_subtitle: Option<AttributedRichText>,
+    pub(crate) tooltip: Option<AttributedRichText>,
     pub(crate) flow_scroll: (u16, u16),
     pub(crate) maximizable: Option<bool>,
     pub(crate) text_selection: bool,
@@ -473,6 +474,13 @@ impl Node {
         self
     }
 
+    /// Show styled content in an automatic tooltip after the pointer dwells over this
+    /// component or a descendant without content of its own.
+    pub fn with_tooltip(mut self, tooltip: impl Into<AttributedRichText>) -> Self {
+        self.tooltip = Some(tooltip.into());
+        self
+    }
+
     fn new(key: Key, kind: Kind) -> Self {
         Self {
             key,
@@ -483,6 +491,7 @@ impl Node {
             help: None,
             border_title: None,
             border_subtitle: None,
+            tooltip: None,
             flow_scroll: (0, 0),
             maximizable: None,
             text_selection: false,
