@@ -5,12 +5,13 @@ use std::{
 
 use termite::{
     AttributedRichText, BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Choice,
-    ChoiceItem, ChoiceKind, Color, DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup,
-    FooterOptions, FooterPresentation, HeaderOptions, InteractionInput, KeyBinding, KeySymbol,
-    MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity,
-    Point, PointerButton, PointerKind, RichText, RuntimeEvent, ScrollMotion, ScrollOptions,
-    SelectPresentation, SeriesKind, Session, Shortcut, Size, TextSpan, TextStyle, TextTarget,
-    Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
+    ChoiceItem, ChoiceKind, ClockFormat, Color, DrawingShape, DrawingStep, EditMode, Editor, Event,
+    FooterGroup, FooterOptions, FooterPresentation, HeaderAction, HeaderClock, HeaderOptions,
+    InteractionInput, KeyBinding, KeySymbol, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node,
+    Notification, NotificationSeverity, Point, PointerButton, PointerKind, RichText, RuntimeEvent,
+    ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut, Size, TextSpan,
+    TextStyle, TextTarget, Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget,
+    browser::BrowserHost,
 };
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
@@ -50,6 +51,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--maximize") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_maximize(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--header-clock") {
+        session = Session::headless(Size::new(40, 4), Theme::default())?;
+        configure_header_clock(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
@@ -246,6 +250,29 @@ fn configure_scroll_motion(session: &mut Session) -> Result<(), termite::Error> 
         Some(2),
         ScrollOptions::default().with_motion(motion),
     )
+}
+
+/// An expandable header whose clock shows the host's local time.
+fn configure_header_clock(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_title("Clock")?;
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::header_with_action(
+                2,
+                HeaderOptions {
+                    expand_on_click: true,
+                    ..HeaderOptions::default()
+                },
+                HeaderAction {
+                    label: "Menu".into(),
+                    action: 71,
+                },
+            )
+            .with_header_clock(HeaderClock::new(ClockFormat::parse("%H:%M:%S")?)),
+            Node::label(3, "Body"),
+        ],
+    ))
 }
 
 fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {

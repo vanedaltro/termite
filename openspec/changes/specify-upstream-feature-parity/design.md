@@ -927,6 +927,36 @@ the reserved slot, time refresh, format changes, and narrow geometry.
   Chromium check and confirm that Rust alloc-only callers can render a
   supplied clock value without platform time services.
 
+Implementation notes:
+
+- The scene adds `clock` with `format` (default `%X`), `width` (default
+  10) and `show` (default `true`) to `header`. The document operations
+  are `header_clock`, `set_header_clock` (an object or `null`, which
+  removes the slot), `wall_time` and `set_wall_time`. Rust exposes
+  `HeaderClock` with `new`, `blank`, `with_format`, `with_width` and
+  `shown`, `Node::with_header_clock`, and the matching session methods.
+  `HeaderOptions` and the existing constructors are unchanged.
+- A runtime clock change persists across keyed submissions that supply
+  the same clock as the mounted one, like the header height mode, and a
+  different submitted clock replaces it.
+- `WallTime` and `ClockFormat` live in `termite-render`, so the
+  alloc-only profile formats a supplied value. A fixed start uses
+  `YYYY-MM-DDTHH:MM:SS±HH:MM` with whole seconds; `Z` and fractional
+  seconds are rejected, and local dates stay within years 1 to 9999.
+  Headless `%Z` is `UTC` for a zero offset and `UTC±HH:MM` otherwise.
+  Live zone data comes from `localtime_r` on Linux, Android, Apple
+  platforms and FreeBSD; other hosts use UTC.
+- The directive set is `%a %A %b %h %B %c %C %d %D %e %F %g %G %H %I %j
+  %k %l %m %M %p %r %R %S %T %u %U %V %w %W %x %X %y %Y %z %Z %%`.
+  `%n`, `%t` and other control characters are rejected because the slot
+  is one line.
+- With a slot, the title line uses ellipsis overflow, including when the
+  slot is blank, so both report the same title cells. The clock text is
+  clipped at the slot's right edge when it is wider than the slot.
+- A live poll that waits longer than the next second boundary wakes at
+  it and redraws only when the sampled time differs from the painted
+  one. A refocus report redraws a stale clock before it is returned.
+
 ## Proposed key and help binding tables
 
 Add a binding-table presentation to both panels. Keep existing panel

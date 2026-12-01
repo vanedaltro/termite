@@ -40,6 +40,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `token` | `name` without leading dashes, `color` | `null` |
 | `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
 | `advance_clock` | `millis` | `null`. Headless sessions only |
+| `wall_time` |  | `time` as `YYYY-MM-DDTHH:MM:SS±HH:MM` and its `zone` abbreviation |
+| `set_wall_time` | `time` as `YYYY-MM-DDTHH:MM:SS±HH:MM` | `null`. Headless sessions only |
 | `timer` | `owner` node key, `delay_ms`, `action`, optional `repeat_ms`, `ticks`, `paused`, `missed_ticks`, and `name` | `ticket` |
 | `timer_state` | `ticket` | Pending timer details or `null` |
 | `control_timer` | `ticket`, and `control` of `pause`, `resume`, or `reset` | `changed` |
@@ -1198,6 +1200,52 @@ the current focus and height. A header can use the same action ID as a
 keyboard binding and footer hint, as the workspace demo does for its
 command palette. Rust exposes `HeaderAction` and
 `Node::header_with_action`.
+
+ABI 1.NEXT adds an optional header `clock` that reserves a right-hand
+slot. It takes `format` (default `%X`), a positive column `width`
+(default 10), and `show` (default `true`). A slot with `show: false`
+stays blank. Without `clock`, a header keeps its previous layout and
+snapshot. The slot is reserved before the title is measured, so the
+title and leading action keep the same bounds with a blank or visible
+clock. When the header is narrower, the slot is clipped to the header and
+the title and action use the remaining cells, possibly none. With a slot,
+a title that no longer fits ends in an ellipsis. The clock is centered in
+its slot on the row the title uses, which is the middle row of a tall
+header. Its cells carry no action target, and a click on them follows
+the header's `expand_on_click` behavior. `header_clock` with `key`
+returns the active screen's header clock or `null`. `set_header_clock`
+with `key` and `clock` (an object or `null`) replaces it and reports
+`changed`. The change lasts until the header unmounts or a keyed update
+supplies a different clock. A request with an unsupported format, a zero
+width, or an unknown field fails before anything changes.
+
+Formats use a fixed English locale. Supported directives are `%a`, `%A`,
+`%b`, `%h`, `%B`, `%c`, `%C`, `%d`, `%D`, `%e`, `%F`, `%g`, `%G`, `%H`,
+`%I`, `%j`, `%k`, `%l`, `%m`, `%M`, `%p`, `%r`, `%R`, `%S`, `%T`, `%u`,
+`%U`, `%V`, `%w`, `%W`, `%x`, `%X`, `%y`, `%Y`, `%z`, `%Z`, and `%%`.
+`%c` is `%a %b %e %H:%M:%S %Y`, `%D` and `%x` are `%m/%d/%y`, `%F` is
+`%Y-%m-%d`, `%r` is `%I:%M:%S %p`, `%R` is `%H:%M`, and `%T` and `%X` are
+`%H:%M:%S`. `%p` is `AM` or `PM`, `%z` is `±HHMM`, `%V`, `%G`, and `%g`
+use ISO 8601 weeks, and `%U` and `%W` count weeks from the first Sunday
+or Monday. Other directives, a trailing `%`, and control characters are
+rejected.
+
+Clocks read the session's wall time, which is separate from the
+scheduler clock. Live terminals and the browser host sample the host's
+local date, time, UTC offset, and zone abbreviation. A live terminal
+whose frame shows a clock repaints it at each second boundary while a
+poll waits, without delivering an input, and samples the current time
+when it resumes or regains focus. The browser host refreshes on its
+existing heartbeat. A headless session starts at
+`1970-01-01T00:00:00+00:00` and follows `advance_clock`. `set_wall_time`
+restarts the headless wall time from the given value at the current
+scheduler instant, so timers, animations, and earlier advances keep
+their elapsed time. Headless `%Z` is `UTC` for a zero offset and
+`UTC±HH:MM` otherwise. Rust exposes `HeaderClock`, `ClockFormat`,
+`WallTime`, `Node::with_header_clock`, and the `header_clock`,
+`set_header_clock`, `wall_time`, and `set_wall_time` session methods.
+Alloc-only callers can format a supplied `WallTime` with the
+`termite-render` `ClockFormat`.
 
 ABI 1.20 advertises `TERMITE_CAP_TERMINAL_SUSPENSION`. On a live session,
 `suspend_terminal` releases terminal input and display modes so the host

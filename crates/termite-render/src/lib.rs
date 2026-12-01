@@ -4,6 +4,7 @@
 extern crate alloc;
 
 mod buffer;
+mod clock;
 mod geometry;
 mod markup;
 mod rich_text;
@@ -12,6 +13,7 @@ mod style;
 mod visual;
 
 pub use buffer::{CellBuffer, replace_cells};
+pub use clock::{ClockFormat, ClockFormatError, WallTime, WallTimeError};
 pub use geometry::{Rect, Size};
 pub use markup::{MarkupError, escape_markup};
 pub use rich_text::{

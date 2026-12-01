@@ -2,12 +2,13 @@
 
 use std::{
     collections::{HashMap, HashSet},
+    num::NonZeroU16,
     time::Duration,
 };
 
 use crate::{
-    ActionId, Error, Invalidation, Key, KeyBinding, KeySymbol, RichText, Session, Shortcut,
-    TextOverflow, TextSpan, TextStyle, TextTarget, ViewError, view::Kind,
+    ActionId, ClockFormat, Error, Invalidation, Key, KeyBinding, KeySymbol, RichText, Session,
+    Shortcut, TextOverflow, TextSpan, TextStyle, TextTarget, ViewError, WallTime, view::Kind,
 };
 
 /// Initial height and pointer behavior for a session header.
@@ -29,6 +30,68 @@ pub struct HeaderAction {
 impl HeaderAction {
     pub(crate) fn valid(&self) -> bool {
         !self.label.trim().is_empty() && !self.label.chars().any(char::is_control)
+    }
+}
+
+/// A right-hand header slot that displays wall time or stays blank.
+///
+/// The slot is reserved at its width before the title is measured, so a blank
+/// slot leaves the title and leading action with the same bounds as a clock.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeaderClock {
+    pub format: ClockFormat,
+    pub width: NonZeroU16,
+    pub show: bool,
+}
+
+impl Default for HeaderClock {
+    /// A ten-column slot showing `%X`.
+    fn default() -> Self {
+        Self {
+            format: ClockFormat::default(),
+            width: Self::DEFAULT_WIDTH,
+            show: true,
+        }
+    }
+}
+
+impl HeaderClock {
+    pub const DEFAULT_WIDTH: NonZeroU16 = NonZeroU16::new(10).expect("nonzero");
+
+    /// A displayed clock with the given format in the default slot width.
+    pub fn new(format: ClockFormat) -> Self {
+        Self {
+            format,
+            ..Self::default()
+        }
+    }
+
+    /// A reserved slot that displays nothing.
+    pub fn blank() -> Self {
+        Self {
+            show: false,
+            ..Self::default()
+        }
+    }
+
+    pub fn with_format(mut self, format: ClockFormat) -> Self {
+        self.format = format;
+        self
+    }
+
+    pub fn with_width(mut self, width: NonZeroU16) -> Self {
+        self.width = width;
+        self
+    }
+
+    pub fn shown(mut self, show: bool) -> Self {
+        self.show = show;
+        self
+    }
+
+    /// The text this clock displays at `time`, or `None` for a blank slot.
+    pub fn text(&self, time: &WallTime) -> Option<String> {
+        self.show.then(|| self.format.format(time))
     }
 }
 
@@ -186,6 +249,9 @@ pub(crate) struct Header {
     pub options: HeaderOptions,
     pub tall: bool,
     pub action: Option<HeaderAction>,
+    /// The clock slot as submitted, which decides whether runtime changes persist.
+    pub submitted_clock: Option<HeaderClock>,
+    pub clock: Option<HeaderClock>,
 }
 
 impl Header {
@@ -193,8 +259,16 @@ impl Header {
         if self.tall { 3 } else { 1 }
     }
 
+    /// Columns reserved on the right for the clock slot.
+    pub(crate) fn clock_columns(&self) -> u16 {
+        self.clock.as_ref().map_or(0, |clock| clock.width.get())
+    }
+
     pub(crate) fn display(&self, title: &str, subtitle: &str) -> RichText {
         let mut text = Chrome::Header.display(0, title, subtitle, &[]);
+        if self.clock.is_some() {
+            text.overflow = TextOverflow::Ellipsis;
+        }
         if let Some(action) = &self.action {
             let icon = TextSpan::plain(&action.label).targeted(TextTarget::Action(action.action));
             if !title.is_empty() || !subtitle.is_empty() {
@@ -220,6 +294,53 @@ impl Session {
             Some(_) => Err(Error::InvalidView(ViewError::UnsupportedProperty(key))),
             None => Err(Error::InvalidView(ViewError::UnknownComponent(key))),
         }
+    }
+
+    /// Read the clock slot of a header in the active screen.
+    pub fn header_clock(&self, key: Key) -> Result<Option<HeaderClock>, Error> {
+        self.ensure_open()?;
+        match self
+            .root
+            .as_ref()
+            .and_then(|root| root.find(key))
+            .map(|node| &node.kind)
+        {
+            Some(Kind::Header(header)) => Ok(header.clock.clone()),
+            Some(_) => Err(Error::InvalidView(ViewError::UnsupportedProperty(key))),
+            None => Err(Error::InvalidView(ViewError::UnknownComponent(key))),
+        }
+    }
+
+    /// Replace or remove the clock slot of a header in the active screen,
+    /// returning whether it changed. The change lasts until the header unmounts
+    /// or a submission supplies a different clock.
+    pub fn set_header_clock(
+        &mut self,
+        key: Key,
+        clock: impl Into<Option<HeaderClock>>,
+    ) -> Result<bool, Error> {
+        self.ensure_open()?;
+        let clock = clock.into();
+        let node = self
+            .root
+            .as_mut()
+            .and_then(|root| root.find_mut(key))
+            .ok_or(Error::InvalidView(ViewError::UnknownComponent(key)))?;
+        let Kind::Header(header) = &mut node.kind else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        if header.clock == clock {
+            return Ok(false);
+        }
+        let slot = |clock: &Option<HeaderClock>| clock.as_ref().map(|clock| clock.width);
+        let invalidation = if slot(&header.clock) == slot(&clock) {
+            Invalidation::Paint
+        } else {
+            Invalidation::Layout
+        };
+        header.clock = clock;
+        self.invalidate(invalidation);
+        Ok(true)
     }
 
     /// Set the header height mode, returning whether its layout changed.

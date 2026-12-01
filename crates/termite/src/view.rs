@@ -208,8 +208,19 @@ impl Node {
                 options,
                 tall: options.tall,
                 action: action.into(),
+                submitted_clock: None,
+                clock: None,
             }),
         )
+    }
+
+    /// Reserve a right-hand clock slot on a header. Has no effect on other nodes.
+    pub fn with_header_clock(mut self, clock: impl Into<Option<crate::HeaderClock>>) -> Self {
+        if let Kind::Header(header) = &mut self.kind {
+            header.submitted_clock = clock.into();
+            header.clock = header.submitted_clock.clone();
+        }
+        self
     }
 
     pub fn footer(key: Key, options: crate::FooterOptions) -> Self {
@@ -815,8 +826,13 @@ impl Node {
             match (&mut root.kind, previous.map(|node| &node.kind)) {
                 (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
                 (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
-                (Kind::Header(new), Some(Kind::Header(old))) if new.options == old.options => {
-                    new.tall = old.tall;
+                (Kind::Header(new), Some(Kind::Header(old))) => {
+                    if new.options == old.options {
+                        new.tall = old.tall;
+                    }
+                    if new.submitted_clock == old.submitted_clock {
+                        new.clock = old.clock.clone();
+                    }
                 }
                 (Kind::Footer(new), Some(Kind::Footer(old))) => {
                     root.flow_scroll = previous.map_or((0, 0), |node| node.flow_scroll);
