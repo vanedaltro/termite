@@ -35,8 +35,12 @@ fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session;
+    let clipboard = std::env::args().any(|argument| argument == "--clipboard");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
+    } else if clipboard {
+        session = Session::headless(Size::new(60, 16), Theme::default())?;
+        configure_clipboard(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--screen-overlays") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
@@ -54,6 +58,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", host.url());
     io::stdout().flush()?;
     let exit = host.serve(session, |session, routed| {
+        if clipboard {
+            return clipboard_effects(session, routed);
+        }
         if let Event::Action(action) = routed.outcome {
             eprintln!("Action({action})");
             match (action, session.focused_key()) {
@@ -106,6 +113,67 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(())
     })?;
     eprintln!("{exit:?}");
+    Ok(())
+}
+
+const COPY_ACTION: u64 = 74;
+const BELL_ACTION: u64 = 75;
+const LOCAL_COPY_ACTION: u64 = 76;
+
+fn configure_clipboard(session: &mut Session) -> Result<(), termite::Error> {
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::widget(2, Widget::editor(Editor::new(EditMode::Field, ""), 1)),
+            Node::button(3, "Copy", COPY_ACTION),
+        ],
+    ))?;
+    session.focus(2)?;
+    session.set_clipboard_export(true)?;
+    for (function, label, action) in [
+        (7, "Copy", COPY_ACTION),
+        (8, "Bell", BELL_ACTION),
+        (9, "Local", LOCAL_COPY_ACTION),
+    ] {
+        session.bind_key(
+            BindingScope::Global,
+            KeyBinding {
+                shortcut: Shortcut {
+                    key: KeySymbol::Function(function),
+                    modifiers: Modifiers::default(),
+                },
+                action,
+                label: label.into(),
+                priority: 0,
+                repeat: false,
+            },
+        )?;
+    }
+    Ok(())
+}
+
+fn clipboard_effects(
+    session: &mut Session,
+    routed: &termite::RoutedInput,
+) -> Result<(), termite::Error> {
+    let effect = match routed.outcome {
+        // A resize is not a user gesture, so the browser cannot write the clipboard.
+        Event::Resized(_) => session.copy_to_clipboard("resized")?,
+        Event::Action(COPY_ACTION) => session.copy_to_clipboard("Grüße 界\n\u{7}")?,
+        Event::Action(BELL_ACTION) => session.bell()?,
+        Event::Action(LOCAL_COPY_ACTION) => {
+            session.set_clipboard_export(false)?;
+            let effect = session.copy_to_clipboard("local")?;
+            session.set_clipboard_export(true)?;
+            effect
+        }
+        _ => return Ok(()),
+    };
+    eprintln!(
+        "Effect({:?}, {effect:?}, clipboard={:?})",
+        routed.outcome,
+        session.clipboard()?
+    );
     Ok(())
 }
 

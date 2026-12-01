@@ -415,6 +415,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "click-chains")
     verify_replay(stage, sys.argv[2], "tooltip-lifecycle")
     verify_replay(stage, sys.argv[2], "tooltip-placement")
+    verify_replay(stage, sys.argv[2], "clipboard-bell")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

@@ -418,6 +418,32 @@ identifies the emitted commands and the local clipboard behavior.
   state across all six consumers. Check actual command bytes in PTYs
   and browser routing on its supported gesture path.
 
+### Implementation notes
+
+- The operations are `set_clipboard_export`, `clipboard_export`,
+  `copy_to_clipboard` and `bell`. Rust exposes the same methods on
+  `Session`, returning `TransportEffect::Emitted` or
+  `TransportEffect::Unavailable` with a `disabled`, `headless`,
+  `suspended`, `gesture` or `unsupported` reason.
+- OSC 52 ends with ST (`ESC \`) like the existing OSC 8 and OSC 22
+  output, rather than Textual's BEL terminator. A BEL byte therefore
+  always means a bell request, and the payload stays exact.
+- Effects are written immediately after the last flushed frame rather
+  than queued for the next draw. Termwiz flushes its own buffer first.
+  The bell needs no opt-in, matching Textual's `bell()`.
+- An empty copy leaves the session clipboard as an empty string, which
+  is distinct from `set_clipboard` with `null`.
+- `transport_capabilities` gains `clipboard_export` and `bell`, which
+  are true only while the effect would be written.
+- The browser host treats key presses and repeats and pointer
+  presses and releases as gestures. A copy made during that dispatch is
+  attached to the response and written with `navigator.clipboard`.
+  Copies made at other times report `gesture`. The browser reports the
+  bell as `unsupported`, because there is no audible fallback.
+- Headless sessions cannot suspend, so the suspended case is verified
+  in the PTY profiles rather than in the shared replay. Rejections for closed
+  sessions and malformed requests are native Rust tests.
+
 ## Proposed application output subscriptions
 
 Keep the existing `route_output`, `write_output` and Rust sender

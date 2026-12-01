@@ -152,6 +152,39 @@ def verify_live_tooltip(master, send, request, wait, output):
     request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
 
 
+def verify_terminal_effects(request, wait, output, snapshot_bytes):
+    """Clipboard export and bell write their exact commands without repainting the frame."""
+    import base64
+
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    before = snapshot_bytes()
+    request({"op": "transport_capabilities"}, b'"clipboard_export":false')
+    assert b'"bell":true' in output, output
+    text = "Grüße 界\n\x07"
+    request({"op": "copy_to_clipboard", "text": text}, b'"reason":"disabled"')
+    assert b"\x1b]52;" not in output, output
+    request({"op": "set_clipboard_export", "enabled": True}, b"null")
+    request({"op": "transport_capabilities"}, b'"clipboard_export":true')
+    request({"op": "copy_to_clipboard", "text": text}, b'{"effect":"emitted"}')
+    command = b"\x1b]52;c;" + base64.b64encode(text.encode()) + b"\x1b\\"
+    assert output.count(b"\x1b]52;") == 1 and output.startswith(command), output
+    request({"op": "clipboard"}, json.dumps(text, ensure_ascii=False).encode())
+    request({"op": "bell"}, b'{"effect":"emitted"}')
+    assert output.startswith(b"\x07") and output.count(b"\x07") == 1, output
+    request({"op": "copy_to_clipboard", "text": ""}, b'{"effect":"emitted"}')
+    assert output.startswith(b"\x1b]52;c;\x1b\\") and output.count(b"\x1b]52;") == 1, output
+    request({"op": "clipboard"}, b'""')
+    request({"op": "set_clipboard_export", "enabled": False}, b"null")
+    request({"op": "copy_to_clipboard", "text": "local"}, b'"reason":"disabled"')
+    assert b"\x1b]52;" not in output, output
+    request({"op": "clipboard"}, b'"local"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert snapshot_bytes() == before
+    request({"op": "set_clipboard_export", "enabled": True}, b"null")
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -244,6 +277,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
                 b'"lifecycle"')
         request({"op": "draw"}, b'"snapshot"')
         wait(b'}\n')
+        verify_terminal_effects(request, wait, output, snapshot_bytes)
 
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         check_terminal_modes("suspension", raw=False)
@@ -252,6 +286,13 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         request({"op": "query", "selector": "#body:inline"}, inline_keys)
         request({"op": "suspend_terminal"}, b'{"changed":false}')
         request({"op": "terminal_suspended"}, b'{"suspended":true}')
+        # A suspended session keeps the copy local and writes no terminal effects.
+        request({"op": "copy_to_clipboard", "text": "held"}, b'"reason":"suspended"')
+        request({"op": "bell"}, b'"reason":"suspended"')
+        assert b"\x1b]52;" not in output and b"\x07" not in output, output
+        request({"op": "transport_capabilities"}, b'"clipboard_export":false')
+        assert b'"bell":false' in output, output
+        request({"op": "clipboard"}, b'"held"')
         request({"op": "poll_interaction", "timeout_ms": 0}, b"null")
         request({"op": "set_title", "title": "Resumed"}, b"null")
         request({"op": "draw"}, b'"snapshot"')
@@ -269,6 +310,8 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         assert (b"\x1b[?1049h" in output) == (kind == "fullscreen")
         request({"op": "resume_terminal"}, b'{"changed":false}')
         request({"op": "terminal_suspended"}, b'{"suspended":false}')
+        request({"op": "bell"}, b'{"effect":"emitted"}')
+        assert output.startswith(b"\x07"), output
         request({"op": "transport_capabilities"}, f'"backend":"{backend}"'.encode())
         width, height = dimensions
         request({"op": "inspect", "selector": "#body"}, f'"bounds":[0,0,{width},{height}]'.encode())

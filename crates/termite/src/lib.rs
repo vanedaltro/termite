@@ -13,6 +13,7 @@ mod decoration;
 pub mod document;
 mod drawing;
 mod editor;
+mod effects;
 mod field_validation;
 mod input;
 mod input_template;
@@ -73,6 +74,7 @@ pub use drawing::{
     Drawing, DrawingCommand, DrawingShape, DrawingStep, MarkerBatch, MarkerShape, Point,
 };
 pub use editor::{DocumentTabMode, EditEvent, EditMode, Editor, Validation};
+pub use effects::{EffectUnavailable, TransportEffect};
 pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
@@ -280,6 +282,8 @@ pub struct Session {
     buttons: HashMap<Key, ActionId>,
     widget_events: VecDeque<WidgetEvent>,
     clipboard: Option<String>,
+    clipboard_export: bool,
+    browser_effects: Option<effects::BrowserEffects>,
     hyperlinks: bool,
     terminal_pointer_shapes: bool,
     next_directory_ticket: u64,
@@ -367,6 +371,8 @@ impl Session {
             buttons: HashMap::new(),
             widget_events: VecDeque::new(),
             clipboard: None,
+            clipboard_export: false,
+            browser_effects: None,
             hyperlinks: false,
             terminal_pointer_shapes: false,
             next_directory_ticket: 1,
@@ -1212,6 +1218,7 @@ impl Session {
         self.input.clear();
         self.widget_events.clear();
         self.clipboard = None;
+        self.browser_effects = None;
         self.authoring = authoring::Authoring::default();
         self.routing = Routing::default();
         self.clicks.ready.clear();

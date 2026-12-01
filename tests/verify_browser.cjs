@@ -377,6 +377,7 @@ async function verify() {
         await verifyScreenOverlay(page);
         await verifyMaximize(page);
         await verifyNotifications(page);
+        await verifyClipboard(page);
     } finally {
         if (browser) await browser.close();
         output.close();
@@ -746,6 +747,61 @@ async function verifyAutomaticTooltip() {
         console.log("Chromium automatic tooltip dwell, styled paint, pointer transparency, resize and exit verified");
     } finally {
         if (browser) await browser.close();
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyClipboard(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--clipboard"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        const origin = new URL(url).origin;
+        await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {origin});
+        await page.setViewportSize({width: 192, height: 128});
+        await page.goto(url);
+        await page.evaluate(() => {
+            window.termiteClipboard = [];
+            document.addEventListener("termite:clipboard", (event) => {
+                window.termiteClipboard.push(event.detail);
+            }, true);
+        });
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 24);
+        await page.evaluate(() => navigator.clipboard.writeText("before"));
+        // The connect resize is not a gesture: the session keeps the copy and the page is untouched.
+        assert.match(trace, /Effect\(Resized\(Size \{ columns: 24, rows: 8 \}\), Unavailable\(Gesture\), clipboard=Some\("resized"\)\)/);
+        const copied = "Grüße 界\n\u0007";
+        await page.keyboard.press("F7");
+        await page.waitForFunction(() => window.termiteClipboard.length === 1);
+        assert.deepEqual(await page.evaluate(() => window.termiteClipboard), [{text: copied, written: true}]);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), copied);
+        // A pointer click on the copy button is also a gesture.
+        await page.evaluate(() => navigator.clipboard.writeText("before"));
+        await page.mouse.click(2 * 8 + 4, 1 * 16 + 8);
+        await page.waitForFunction(() => window.termiteClipboard.length === 2);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), copied);
+        // The browser client has no bell, and disabled export keeps the copy local.
+        await page.keyboard.press("F8");
+        await page.keyboard.press("F9");
+        const deadline = Date.now() + 5000;
+        while (!/Some\("local"\)/.test(trace) && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.match(trace, /Effect\(Action\(75\), Unavailable\(Unsupported\), clipboard=Some\("Grüße 界\\n\\u\{7\}"\)\)/);
+        assert.match(trace, /Effect\(Action\(76\), Unavailable\(Disabled\), clipboard=Some\("local"\)\)/);
+        assert.equal(await page.evaluate(() => window.termiteClipboard.length), 2);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), copied);
+        assert.equal((trace.match(/Emitted/g) || []).length, 2);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified gesture-gated clipboard export, Unicode payload, local fallback and unsupported bell");
+    } finally {
         output.close();
         if (host.exitCode === null) host.kill();
     }
