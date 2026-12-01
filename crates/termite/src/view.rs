@@ -27,6 +27,7 @@ pub struct Node {
     pub(crate) border_title: Option<AttributedRichText>,
     pub(crate) border_subtitle: Option<AttributedRichText>,
     pub(crate) flow_scroll: (u16, u16),
+    pub(crate) text_selection: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -407,6 +408,35 @@ impl Node {
         self
     }
 
+    /// Allow pointer selection of a label's or rich text's displayed text.
+    /// A selection can span successive selectable nodes on the same screen.
+    /// Submitting this on any other kind of node is rejected.
+    pub fn with_text_selection(mut self, enabled: bool) -> Self {
+        self.text_selection = enabled;
+        self
+    }
+
+    /// The source text that a pointer selection covers, when this node opted in.
+    pub(crate) fn selectable_text(&self) -> Option<std::borrow::Cow<'_, str>> {
+        if !self.text_selection {
+            return None;
+        }
+        match &self.kind {
+            Kind::Label(text) => Some(text.as_str().into()),
+            Kind::RichText(text) => match text.as_text().spans.as_slice() {
+                [span] => Some(span.text.as_str().into()),
+                spans => Some(
+                    spans
+                        .iter()
+                        .map(|span| span.text.as_str())
+                        .collect::<String>()
+                        .into(),
+                ),
+            },
+            _ => None,
+        }
+    }
+
     /// Draw a single line of rich text on the top border edge.
     pub fn with_border_title(self, title: RichText) -> Self {
         self.with_attributed_border_title(title.into())
@@ -438,6 +468,7 @@ impl Node {
             border_title: None,
             border_subtitle: None,
             flow_scroll: (0, 0),
+            text_selection: false,
         }
     }
 
@@ -452,6 +483,9 @@ impl Node {
             }
             if !keys.insert(node.key) {
                 return Err(ViewError::DuplicateKey(node.key));
+            }
+            if node.text_selection && !matches!(node.kind, Kind::Label(_) | Kind::RichText(_)) {
+                return Err(ViewError::UnsupportedProperty(node.key));
             }
             components.push(ComponentDescription {
                 key: node.key,

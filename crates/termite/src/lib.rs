@@ -34,6 +34,7 @@ mod routing;
 mod scheduler;
 mod scroll;
 mod select_menu;
+mod selection;
 mod shortcuts;
 mod stylesheet;
 mod syntax;
@@ -109,6 +110,7 @@ pub use scheduler::{
     WorkerStatus, WorkerStatusEvent, WorkerTotal,
 };
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
+pub use selection::{TextSelection, TextSelectionPoint};
 use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
 use stylesheet::Styles;
@@ -1012,6 +1014,7 @@ impl Session {
             self.advance_widget_motion(now, !layout_changed);
         }
         if self.dirty != Invalidation::None || self.frame.is_none() {
+            self.routing.text_selection.refresh(self.root.as_ref());
             let hints = chrome::format_hints(&self.key_hints()?);
             let (title, subtitle) = self.navigation.titles.resolve(&self.title, &self.subtitle);
             let details = render::Details {

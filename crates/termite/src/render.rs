@@ -18,6 +18,7 @@ use crate::{
     },
     markdown::MarkdownViewport,
     motion::Timeline,
+    selection::SelectionGlyph,
     stylesheet::{
         AxisAlignment, BoxAxis, CaptionStyle, FlowEdge, GridStyle, GridTrack, Hatch, Keyline,
         LayoutKind, LineEdge, PaintColor, PaintStyle, PlacementConstraint, ResolvedTextFlow,
@@ -47,6 +48,7 @@ pub struct Frame {
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
     pub(crate) unwrapped_editor_scrolls: Arc<HashMap<Key, (u16, u16)>>,
+    selection_glyphs: Arc<HashMap<Key, Vec<SelectionGlyph>>>,
     widget_viewports: Arc<HashMap<Key, Rect>>,
     pub(crate) chrome_measurements: ChromeMeasurements,
     paint_backdrop: Option<PaintBackdrop>,
@@ -434,6 +436,11 @@ impl Frame {
             .rev()
             .find(|entry| entry.clip.contains(i32::from(column), i32::from(row)))
             .map(|entry| entry.key)
+    }
+
+    /// Painted graphemes of a selectable text node, in layout order.
+    pub(crate) fn selection_glyphs(&self, key: Key) -> &[SelectionGlyph] {
+        self.selection_glyphs.get(&key).map_or(&[], Vec::as_slice)
     }
 
     /// The semantic link or inline action hit by input at a terminal cell.
@@ -1224,6 +1231,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         unwrapped_editor_scrolls: Arc::default(),
+        selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
         chrome_measurements: ChromeMeasurements::default(),
         paint_backdrop: None,
@@ -1261,6 +1269,7 @@ fn with_painter<T>(
             visible: true,
             layer_order: None,
             screen_overlays: BTreeMap::new(),
+            selection_paint: None,
         },
         root,
     )
@@ -1307,6 +1316,7 @@ pub(crate) fn repaint(
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         unwrapped_editor_scrolls: Arc::default(),
+        selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
         chrome_measurements: previous.chrome_measurements,
         paint_backdrop: None,
@@ -1335,6 +1345,7 @@ pub(crate) fn repaint(
             visible: true,
             layer_order: None,
             screen_overlays: BTreeMap::new(),
+            selection_paint: None,
         }
         .repaint_node(root, &positions);
     }
@@ -1354,6 +1365,8 @@ struct Painter<'frame, 'view> {
     visible: bool,
     layer_order: Option<&'view [String]>,
     screen_overlays: BTreeMap<usize, ScreenOverlay<'view>>,
+    /// The selectable node being painted and its selected source bytes.
+    selection_paint: Option<(Key, Option<Range<usize>>)>,
 }
 
 struct ScreenOverlay<'a> {
@@ -4021,11 +4034,107 @@ impl<'view> Painter<'_, 'view> {
             } else {
                 style
             };
+            let style = match self.select_glyph(key, bounds, clip, &glyph) {
+                true => style.apply(crate::selection::TEXT_SELECTION),
+                false => style,
+            };
             let style = self
                 .color_for(style)
                 .text_opacity(self.background.text_opacity);
             self.frame
                 .write_styled_glyph(key, bounds, clip, glyph, style);
+        }
+    }
+
+    /// Record a visible glyph of the selectable node being painted and report
+    /// whether its source grapheme is selected.
+    fn select_glyph(&mut self, key: Key, bounds: Rect, clip: Rect, glyph: &TextGlyph<'_>) -> bool {
+        let Some((owner, selected)) = &self.selection_paint else {
+            return false;
+        };
+        let Some(source) = glyph.source.filter(|_| *owner == key) else {
+            return false;
+        };
+        let selected = selected
+            .as_ref()
+            .is_some_and(|range| range.contains(&source));
+        let column = bounds.x + i32::from(glyph.column);
+        let row = bounds.y + i32::from(glyph.row);
+        self.record_selection_glyph(key, clip, column, row, glyph.width, source);
+        selected
+    }
+
+    fn record_selection_glyph(
+        &mut self,
+        key: Key,
+        clip: Rect,
+        column: i32,
+        row: i32,
+        width: u16,
+        source: usize,
+    ) {
+        if clip.contains(column, row) && column + i32::from(width) <= clip.right() {
+            Arc::make_mut(&mut self.frame.selection_glyphs)
+                .entry(key)
+                .or_default()
+                .push(SelectionGlyph {
+                    column,
+                    row,
+                    width,
+                    source,
+                });
+        }
+    }
+
+    /// Paint a single-row label like `write_text`, recording each grapheme's
+    /// source offset and highlighting the selected ones.
+    fn paint_selectable_label(
+        &mut self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        text: &str,
+        style: PaintStyle,
+    ) {
+        let selected = self
+            .selection_paint
+            .as_ref()
+            .and_then(|(_, selected)| selected.clone());
+        let y = bounds.y;
+        if y < clip.y || y >= clip.bottom() || clip.empty() {
+            return;
+        }
+        let mut column = bounds.x;
+        for (offset, symbol, width) in termite_render::rendered_graphemes(text) {
+            if text[offset..].starts_with(['\r', '\n']) {
+                break;
+            }
+            let Ok(width) = u16::try_from(width) else {
+                break;
+            };
+            if width == 0 {
+                continue;
+            }
+            let end = column + i32::from(width);
+            if end > clip.right() {
+                break;
+            }
+            if column >= clip.x {
+                let style = if selected
+                    .as_ref()
+                    .is_some_and(|range| range.contains(&offset))
+                {
+                    style.apply(crate::selection::TEXT_SELECTION)
+                } else {
+                    style
+                };
+                let style = self
+                    .color_for(style)
+                    .text_opacity(self.background.text_opacity);
+                self.frame.write_text(column, y, clip, symbol, style);
+                self.record_selection_glyph(key, clip, column, y, width, offset);
+            }
+            column = end;
         }
     }
 
@@ -4070,6 +4179,22 @@ impl<'view> Painter<'_, 'view> {
         if !self.visible || clip.empty() || self.frame.paint_effects.hidden {
             return;
         }
+        if node.text_selection {
+            let selected = self
+                .details
+                .selectors
+                .routing
+                .text_selection
+                .selected_range(node.key);
+            self.selection_paint = Some((node.key, selected));
+            self.paint_leaf_content(node, bounds, clip);
+            self.selection_paint = None;
+        } else {
+            self.paint_leaf_content(node, bounds, clip);
+        }
+    }
+
+    fn paint_leaf_content(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         match &node.kind {
             Kind::Header(header) => {
                 let mut text = header.display(self.details.title, self.details.subtitle);
@@ -4419,6 +4544,9 @@ impl<'view> Painter<'_, 'view> {
                         flow.map(|flow| flow.flow),
                         base,
                     );
+                } else if node.text_selection {
+                    let style = self.glyph_style(base);
+                    self.paint_selectable_label(node.key, bounds, clip, text, style);
                 } else {
                     self.frame.write_text(
                         bounds.x,

@@ -387,6 +387,8 @@ async function verifyScreenOverlay(page) {
         stdio: ["ignore", "pipe", "pipe"],
     });
     const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
     const output = createInterface({input: host.stdout});
     try {
         const [url] = await once(output, "line");
@@ -503,9 +505,31 @@ async function verifyScreenOverlay(page) {
         });
         await page.keyboard.press("Enter");
         await frameRow(14, 0, "▾ West");
+        // Drag a text selection from the tab in the first label into the last,
+        // skipping the widgets between them, then copy it on release.
+        const selected = (row, column) => page.evaluate(([row, column]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[row * columns + column].background === "#000080";
+        }, [row, column]);
+        await page.mouse.move(4 * 8 + 4, 3 * 16 + 8);
+        await page.mouse.down();
+        await page.mouse.move(3 * 8 + 4, 15 * 16 + 8);
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[15 * columns + 2].background === "#000080";
+        });
+        await page.mouse.up();
+        const copied = 'Copied("\\tOverlay\\nAft")';
+        for (let attempt = 0; attempt < 50 && !trace.includes(copied); attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        assert.ok(trace.includes(copied), trace);
+        assert.deepEqual(await Promise.all([[3, 3], [3, 4], [3, 8], [15, 0], [15, 2], [15, 3]]
+            .map(([row, column]) => selected(row, column))), [false, true, true, true, true, false]);
+        assert.equal(await rowText(15, 0, 5), "After");
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, and the floating select");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, and cross-widget text selection and copy");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

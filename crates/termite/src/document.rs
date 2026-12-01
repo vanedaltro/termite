@@ -383,6 +383,9 @@ enum Request {
     SetClipboard {
         value: Option<String>,
     },
+    TextSelection,
+    CopyTextSelection,
+    ClearTextSelection,
     JumpMarkdown {
         key: Key,
         heading: usize,
@@ -1069,6 +1072,8 @@ struct SceneNode {
     help: Option<String>,
     border_title: Option<SceneInlineText>,
     border_subtitle: Option<SceneInlineText>,
+    #[serde(default)]
+    selectable: bool,
     #[serde(flatten)]
     layout: SceneLayout,
 }
@@ -1572,6 +1577,7 @@ impl SceneNode {
             help,
             border_title,
             border_subtitle,
+            selectable,
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -1592,6 +1598,9 @@ impl SceneNode {
         }
         if let Some(subtitle) = border_subtitle {
             node = node.with_attributed_border_subtitle(subtitle.build()?);
+        }
+        if selectable {
+            node = node.with_text_selection(true);
         }
         Ok(node)
     }
@@ -2604,6 +2613,9 @@ impl Request {
                 Value::Null
             }
             Self::Clipboard => json!(session.clipboard()?),
+            Self::TextSelection => json!({ "selection": session.text_selection()? }),
+            Self::CopyTextSelection => json!({ "text": session.copy_text_selection()? }),
+            Self::ClearTextSelection => json!({ "cleared": session.clear_text_selection()? }),
             Self::SuspendTerminal => json!({"changed": session.suspend_terminal()?}),
             Self::ResumeTerminal => json!({"changed": session.resume_terminal()?}),
             Self::TerminalSuspended => json!({"suspended": session.terminal_suspended()?}),

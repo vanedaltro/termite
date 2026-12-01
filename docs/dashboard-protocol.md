@@ -1190,3 +1190,39 @@ Use `set_hyperlinks` with `enabled: true` to emit OSC 8 on a known capable
 terminal. `hyperlinks` reports the setting. Semantic link events remain
 available with the setting on or off. Targets with control characters remain
 semantic-only.
+
+### Text selection across components
+
+ABI 1.NEXT adds `selectable: true` on `label`, `rich_text` and `markup`
+nodes. Submitting it on any other node is rejected; `false` is accepted
+everywhere and is the default, so existing scenes are unchanged. Pressing the
+primary button on a selectable node starts a selection, and dragging moves
+its end over any selectable node on the active screen. Nodes without the
+option are skipped and do not move the end. Each end is the caret before the
+grapheme under the pointer. Beyond the end of a row, the caret follows that
+row's last grapheme, and on a row without text it moves to the next painted
+grapheme. A release without movement, or a press anywhere else, clears the
+selection. Selection never consumes the input, so links, editors, buttons and
+scrollbars still receive it.
+
+Selected graphemes use the editor selection style (background color 4, bold)
+without changing geometry. Ends are stored as source offsets of mounted
+component generations, so resizing, scrolling and stylesheet changes repaint
+the same text. Only visible cells are highlighted.
+
+`text_selection` returns `{"selection": null}` or `{"selection": {"start":
+{"component": {"key", "generation"}, "offset"}, "end": {...}, "text"}}`.
+Offsets count graphemes in the node's source text, and `start` precedes `end`
+in visible node order whichever way the drag went. The text keeps authored
+line breaks and tabs, adds nothing at soft wraps, and joins successive nodes
+with one newline. Clipped and scrolled-out text between the ends is included.
+`copy_text_selection` writes that text to the session clipboard and returns
+`{"text": ...}`, or `{"text": null}` without changing the clipboard.
+`clear_text_selection` returns `{"cleared": true}` when text was selected.
+
+Each screen keeps its own selection. A pushed screen starts empty, the
+covered screen's selection returns when the screen above it is popped, and
+popping a screen discards its selection. Unmounting either end clears the
+selection, and later text updates clamp the ends to the new text. In Rust, use
+`Node::with_text_selection`, `Session::text_selection`,
+`Session::copy_text_selection` and `Session::clear_text_selection`.
