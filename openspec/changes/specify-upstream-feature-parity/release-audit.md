@@ -937,6 +937,54 @@ After the merge into `verify/milestone-6-handoff`, native replay of all
 -- --check` was clean, and `openspec validate --all --strict` passed 13
 of 13.
 
+### Cross-widget selection and copy in ABI 1.83
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Read-only `label`, `rich_text` and `markup` nodes can opt in with
+`selectable: true` (or `Node::with_text_selection(true)` in Rust). A
+primary-button drag selects source graphemes across successive selectable
+nodes on the active screen. The selection is painted with the editor
+selection style. It survives resize, scroll clipping and suspension of a
+covered screen, and it is discarded when its screen is popped or an
+endpoint unmounts. `text_selection`, `copy_text_selection` (writes the
+session clipboard) and `clear_text_selection` inspect, copy and clear it.
+Copied text keeps authored hard breaks and tabs, ignores soft wraps and
+joins nodes with a newline.
+
+Verification on commit `4fd50d8`:
+
+- `cargo fmt --all --check` is clean.
+- `cargo test --workspace --all-targets --locked`: 35 suites, 111 tests
+  passed, 0 failed. This includes 5 tests in
+  [`crates/termite/tests/text_selection.rs`](../../../crates/termite/tests/text_selection.rs)
+  (Rust builders, rejection on other node kinds, tab preservation and
+  clamping after shorter text, focus loss and unmount clearing, wide
+  graphemes and hard breaks) and the selection unit tests.
+- Native replay of all 138 registered fixtures passed with 0 failures.
+  That includes
+  [`tests/fixtures/cross-widget-selection.ndjson`](../../../tests/fixtures/cross-widget-selection.ndjson):
+  188 requests, 48 injected interactions each followed by a poll, 39
+  `inspect_cell` checks, 26 `text_selection` checks, 3 copy and 2
+  clipboard checks, plus resize (`draw`), `scroll_to` and push/pop screen.
+- Live checks: the PTY fullscreen Crossterm 26x8 `verify_suspension` drag
+  passed natively, and the Chromium `verify_browser.cjs` run reported
+  "cross-widget text selection and copy" verified.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13 passed, 0 failed.
+- `tests/verify_dependency_profiles.py` passed (alloc-only renderer: 11
+  packages; workspace with all features: 142 packages; Ratatui absent).
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+142 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 132 tests in 38 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13
+of 13. The live PTY `verify_suspension` run (fullscreen Crossterm, 26x8)
+and the Chromium verifier also passed after the merge, as did the Rust
+1.88 check and the dependency profile check.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
