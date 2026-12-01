@@ -320,8 +320,8 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [x] Verify the pinned Select overlay's anchor geometry, vertical clamping, width clipping and resize while open. [Upstream popup evidence](release-audit.md#pinned-select-overlay-geometry)
 - [x] Verify the pinned Select search ranking, Rich label matching, timeout, opt-out, dismissal and commit. [Upstream keyboard evidence](release-audit.md#pinned-select-type-to-search)
 - [x] Verify the pinned compact and bordered geometry, clear-row changes, and required-value validation. [Upstream presentation and value evidence](release-audit.md#pinned-select-compact-and-empty-value-behavior)
-- [ ] Review the [floating Select specification and input design](design.md#proposed-floating-select-menu).
-- [ ] Share popup rows and owner generations across composition, anchor tracking, keyboard reveal, scrolling and pointer routing.
-- [ ] Expose floating select mode through Rust and the versioned scene API. Verify inline compatibility and floating geometry across installed clients, Chromium and PTYs.
-- [ ] Expose opt-in search in both presentations and verify ranking, enabled rows, Unicode, idle reset, and commit through all six installed APIs and live keyboard input.
-- [ ] Expose compact and bordered floating appearances and opt-in clearable and required value policies. Verify clear-only menus, keyed replacement, rejected updates and live activation across the release profiles.
+- [x] Review the [floating Select specification and input design](design.md#proposed-floating-select-menu). [Implementation notes](design.md#proposed-floating-select-menu)
+- [x] Share popup rows and owner generations across composition, anchor tracking, keyboard reveal, scrolling and pointer routing. [Floating select replay](../../../tests/fixtures/select-floating.ndjson)
+- [x] Expose floating select mode through Rust and the versioned scene API. Verify inline compatibility and floating geometry across installed clients, Chromium and PTYs. [ABI 1.78 evidence](release-audit.md#floating-select-in-abi-178)
+- [x] Expose opt-in search in both presentations and verify ranking, enabled rows, Unicode, idle reset, and commit through all six installed APIs and live keyboard input. [Search replay](../../../tests/fixtures/select-search.ndjson)
+- [x] Expose compact and bordered floating appearances and opt-in clearable and required value policies. Verify clear-only menus, keyed replacement, rejected updates and live activation across the release profiles. [Value replay](../../../tests/fixtures/select-values.ndjson) · [Native rejections](../../../crates/termite/tests/select_menu.rs)

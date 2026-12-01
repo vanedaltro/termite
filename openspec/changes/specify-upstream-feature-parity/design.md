@@ -1385,6 +1385,22 @@ timeout boundaries, reopen, and explicit commit in keyboard replays.
 Verify compact and bordered layout, clear-only menus, repeat clearing,
 required-value errors and keyed updates through the same profiles.
 
+Implementation notes for ABI 1.78:
+
+- The session composes the menu after drawing the active screen and
+  before explicit overlays, so it appears in terminal, browser, snapshot
+  and SVG frames. The frame records the menu rectangle, which hit
+  testing checks before arranged geometry.
+- A floating `rows` value is the surface height including borders. A
+  bordered surface shorter than three rows drops its border.
+- Up or Down opens a closed floating select. Clicking the open control
+  closes it without committing.
+- Wheel input over the open menu never scrolls the content beneath,
+  even when the menu cannot move further.
+- Space adds to a non-empty search query and otherwise activates.
+- A cleared value emits `select_cleared`. Keyed commits keep the
+  existing `chosen` outcome.
+
 ## Proposed animated tab track and active-tab reveal
 
 Add an optional indicator row beneath the existing tab labels. An active

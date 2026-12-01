@@ -616,6 +616,46 @@ An empty option list could not open. The [proposed Select options](design.md#pro
 cover the clear row, required selection and bordered geometry.
 [Pinned Select implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L513) · [Pinned compact OptionList styles](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_option_list.py#L139)
 
+### Floating Select in ABI 1.78
+
+The local source archive `a1d0427` passed the isolated install suite on
+macOS arm64 with Rust 1.88. Rust, C, C++, Python, Go and Lua each
+matched 6,590 replies across 140 replays, identical to native Rust. The
+original ABI 1.0 clients passed against the new library.
+
+- The [floating replay](../../../tests/fixtures/select-floating.ndjson)
+  covers:
+  - menu placement over a sibling whose arranged bounds stay fixed
+  - disabled rows skipped and revealed, and wheel panning
+  - pointer shapes and disabled-row clicks
+  - edge shifting across the control, and resize with a pending cursor
+  - narrow screens and modal bounds
+  - closing on Escape, a click on the control, Tab, a pushed screen,
+    unmounting and scrolling the control out of view
+- The [search replay](../../../tests/fixtures/select-search.ndjson)
+  repeats the pinned probe: `Alp` ranks `ALPine` first, `é` finds
+  `Éclair`, and the query resets at exactly 700 ms. It also covers
+  inline search and the disabled option.
+- The [value replay](../../../tests/fixtures/select-values.ndjson)
+  covers:
+  - the pinned three-row bordered control with a five-row menu
+  - border clicks, and a single clear followed by a repeat clear
+  - clear-only menus and keyed replacement in both policies
+- [Native tests](../../../crates/termite/tests/select_menu.rs) reject
+  invalid required and non-select configurations without disturbing an
+  open menu. They also check SVG export of the subdued clear row.
+
+All six installed APIs passed the crossterm fullscreen PTY steps. Real
+Enter, arrow and SGR mouse input opened compact, bordered and clearable
+menus, ignored border clicks, committed rows drawn over a button and
+cleared a value. Termina, Termion and Termwiz passed their PTY cases.
+Chromium in single-process mode verified the menu shifting over its
+control near the bottom edge. It also ignored a disabled-row click,
+committed by pointer and searched with typed keys before Enter. The
+Rust 1.88 all-feature workspace check, the workspace tests and strict
+OpenSpec validation passed. The hosted Ubuntu and macOS workflow
+remains a release gate.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
