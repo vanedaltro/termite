@@ -711,6 +711,63 @@ failed. Native replay passed all 121 registered fixtures. `RUSTUP_TOOLCHAIN=1.88
 cargo check --workspace --all-features --all-targets --locked` passed,
 and `openspec validate --all --strict` passed 13 items.
 
+### Click chains in ABI 1.79
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Click chains are implemented in Rust (`Session::poll_click`,
+`Session::set_click_interval`) and in the shared document (`poll_click`,
+`set_click_interval`). The
+[replay fixture](../../../tests/fixtures/click-chains.ndjson) has 184
+steps and 33 click polls. It covers:
+
+- counts 1, 2, 3 with release modifiers
+- the exact 500 ms threshold continuing the chain, and 501 ms resetting
+  it
+- another cell in the same component starting a new chain, while hover
+  moves do not reset it
+- drag cancellation
+- separate chains per button, and a wrong-button release cancelling the
+  click
+- a release off the target clearing the chain
+- button activation still emitting action 7 while counting clicks
+- keyed replacement (generation 3 to 5)
+- capture changes
+- a configured 1000 ms interval
+- modal isolation: a press carried over a `push_screen`, clicks outside
+  the modal bounds, separate chains per screen, and a reset after
+  `pop_screen`
+
+The fixture is registered in
+[the workspace verifier](../../../tests/verify_workspace.py). Native
+replay of all 138 registered fixtures passed. A
+[native Rust test](../../../crates/termite/tests/input_routing.rs)
+covers:
+
+- the default interval
+- zero-interval rejection through Rust and the document
+- interval changes
+- cancellation when the owner unmounts or mouse reports are disabled
+- the 64-click retention limit
+- errors after close
+
+Live PTY (fullscreen crossterm, 26x8): after the raised-button click,
+the next clicks report counts 2 and 3 for key 52 while action 53 still
+fires. A press released at another cell resets the next click to 1.
+Passed natively.
+
+Chromium (`--screen-overlays`): the "After" label reports Left1, Left2,
+Left3; another cell reports Left1; a drag-cancelled press is followed by
+Left1; a right click reports Right1, then Left1. Passed natively with
+`--chromium-single-process`.
+
+Other gates: `cargo test --workspace --all-targets --locked` had 0
+failures. `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+--all-features --all-targets --locked` is clean. `openspec validate
+--all --strict` passed 13 of 13, and `verify_dependency_profiles.py`
+passed. Not yet run: the six-API release suite and hosted CI.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
