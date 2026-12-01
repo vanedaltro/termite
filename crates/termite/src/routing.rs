@@ -789,7 +789,12 @@ impl Session {
     }
 
     pub(crate) fn focusable(&self, key: Key) -> bool {
-        if !self.styled_visible(key) {
+        self.within_maximized(key) && self.focusable_in_layout(key)
+    }
+
+    /// Focus eligibility in the screen's normal arrangement.
+    pub(crate) fn focusable_in_layout(&self, key: Key) -> bool {
+        if !self.layout_visible(key) {
             return false;
         }
         if let Some(widget) = self.widget(key) {
@@ -809,7 +814,7 @@ impl Session {
             })
     }
 
-    fn scroll_container(&self, key: Key) -> bool {
+    pub(crate) fn scroll_container(&self, key: Key) -> bool {
         use crate::ComponentKind;
         match self.component(key).map(|node| node.kind) {
             Some(ComponentKind::Scroll) => true,
@@ -826,6 +831,11 @@ impl Session {
     }
 
     pub(crate) fn styled_visible(&self, key: Key) -> bool {
+        self.layout_visible(key) && self.presented(key)
+    }
+
+    /// Visibility in the screen's normal arrangement, ignoring maximization.
+    pub(crate) fn layout_visible(&self, key: Key) -> bool {
         let Some(root) = &self.root else { return false };
         if !self.styles.filters_presentation() {
             return root.visible(key);

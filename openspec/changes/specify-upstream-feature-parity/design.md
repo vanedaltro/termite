@@ -151,6 +151,36 @@ requests, hidden sibling hits, focus order, resize, modal isolation and
 remembered state across installed APIs and live transports.
 [Mounted comparison](catalog-evidence.md#screen-maximize-and-restore)
 
+Implementation notes:
+
+- Each screen view stores the maximized `ComponentId`. Rust exposes
+  `Session::maximize`, `Session::maximize_container`,
+  `Session::restore_maximized` and `Session::maximized`. The document
+  adds `maximize` with an optional `container` flag, `restore_maximized`
+  and `maximized`.
+- Eligibility follows Textual's default and override. Focusable
+  components qualify, but scroll containers do not, matching Textual's
+  `ScrollableContainer`. The scene field `maximizable` and the
+  `Node::maximizable` method set the eligibility explicitly. A container
+  request requires an eligible component, then picks its nearest
+  eligible ancestor or falls back to the component. Unmounted, hidden or
+  ineligible requests return an error and leave the state unchanged.
+  Textual returns `False` for these requests.
+- The footer chrome that remains is the `footer` nodes that are children
+  of the maximized component's ancestors. This corresponds to Textual's
+  default `ALLOW_IN_MAXIMIZED_VIEW = "Footer"` for screen children. The
+  footers keep their natural height at the bottom edge.
+- The maximized component receives the remaining area in the same way as
+  a screen root. Paint keeps its real ancestor path, so selectors resolve
+  as they do in the normal layout. Textual keeps a configured height such
+  as an Input's three rows. Termite has no comparable intrinsic height
+  for the maximized root.
+- Textual's `-maximized` classes and Escape-to-minimize binding are not
+  included. Applications can bind their own restore action.
+- When the maximized mounting is unmounted, replaced or hidden, the
+  normal layout returns. Restoring reveals the focused component, like
+  Textual's `minimize`.
+
 ## Proposed incremental Markdown
 
 Add append and finish operations for a mounted Markdown viewer.

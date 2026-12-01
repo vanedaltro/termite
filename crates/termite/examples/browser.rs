@@ -12,6 +12,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session = Session::headless(Size::new(60, 16), Theme::default())?;
     if std::env::args().any(|argument| argument == "--screen-overlays") {
         configure_screen_overlay(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--maximize") {
+        configure_maximize(&mut session)?;
     } else {
         configure_workspace(&mut session)?;
     }
@@ -21,6 +23,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let exit = host.serve(session, |session, routed| {
         if let Event::Action(action) = routed.outcome {
             eprintln!("Action({action})");
+            match (action, session.focused_key()) {
+                (MAXIMIZE_ACTION, Some(key)) => {
+                    session.maximize_container(key)?;
+                }
+                (RESTORE_ACTION, _) => {
+                    session.restore_maximized()?;
+                }
+                _ => {}
+            }
         }
         while let Some(click) = session.poll_click()? {
             eprintln!(
@@ -31,6 +42,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(())
     })?;
     eprintln!("{exit:?}");
+    Ok(())
+}
+
+const MAXIMIZE_ACTION: u64 = 70;
+const RESTORE_ACTION: u64 = 71;
+
+fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {
+    let field =
+        |key, value| Node::widget(key, Widget::editor(Editor::new(EditMode::Field, value), 1));
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::row(10, vec![field(11, "alpha"), field(12, "beta")]).maximizable(true),
+            field(13, "outside"),
+            Node::label(14, "Label"),
+            Node::footer(15, FooterOptions::default()),
+        ],
+    ))?;
+    for (function, label, action) in [(5, "Max", MAXIMIZE_ACTION), (6, "Restore", RESTORE_ACTION)] {
+        session.bind_key(
+            BindingScope::Global,
+            KeyBinding {
+                shortcut: Shortcut {
+                    key: KeySymbol::Function(function),
+                    modifiers: Modifiers::default(),
+                },
+                action,
+                label: label.into(),
+                priority: 0,
+                repeat: false,
+            },
+        )?;
+    }
     Ok(())
 }
 

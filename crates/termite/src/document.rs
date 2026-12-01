@@ -236,6 +236,13 @@ enum Request {
     Focus {
         key: Key,
     },
+    Maximize {
+        key: Key,
+        #[serde(default)]
+        container: bool,
+    },
+    RestoreMaximized,
+    Maximized,
     PollFocusEvents,
     PollClick,
     SetClickInterval {
@@ -1071,6 +1078,7 @@ struct SceneNode {
     classes: Vec<String>,
     style: Option<SceneStyle>,
     help: Option<String>,
+    maximizable: Option<bool>,
     border_title: Option<SceneInlineText>,
     border_subtitle: Option<SceneInlineText>,
     #[serde(flatten)]
@@ -1574,6 +1582,7 @@ impl SceneNode {
             classes,
             style,
             help,
+            maximizable,
             border_title,
             border_subtitle,
             layout,
@@ -1590,6 +1599,9 @@ impl SceneNode {
         }
         if let Some(help) = help {
             node = node.with_help(help);
+        }
+        if let Some(allowed) = maximizable {
+            node = node.maximizable(allowed);
         }
         if let Some(title) = border_title {
             node = node.with_attributed_border_title(title.build()?);
@@ -2461,6 +2473,16 @@ impl Request {
                 session.focus(key)?;
                 json!(null)
             }
+            Self::Maximize { key, container } => {
+                let maximized = if container {
+                    session.maximize_container(key)?
+                } else {
+                    session.maximize(key)?
+                };
+                json!({ "maximized": maximized })
+            }
+            Self::RestoreMaximized => json!({ "restored": session.restore_maximized()? }),
+            Self::Maximized => json!(session.maximized()?),
             Self::PollFocusEvents => json!(session.poll_focus_events()?),
             Self::PollClick => json!(session.poll_click()?),
             Self::SetClickInterval { interval_ms } => {

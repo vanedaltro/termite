@@ -1128,6 +1128,7 @@ impl Session {
                     timeline: &snapshot.timeline,
                     now: std::time::Duration::ZERO,
                     stream_cache: None,
+                    maximized: None,
                 },
             );
             options.resolve(viewport, preferred, minimum)

@@ -64,6 +64,9 @@ owner-routed popovers do not activate the button beneath them.
 | `active_screen_mode` | None | Active mode name |
 | `screen_modes` | None | Registered mode names in sorted order |
 | `poll_navigation` | None | One `suspended`, `resumed`, or `modal_result` event, or `null` |
+| `maximize` | Component `key`, optional `container` | `maximized` key |
+| `restore_maximized` | None | `restored` key, or `null` when nothing was maximized |
+| `maximized` | None | Maximized key on the active screen, or `null` |
 | `show_overlay` | `id`, `overlay`, `bounds`, `text`, `style`, optional `owner` | `null` |
 | `dismiss_overlay` | Overlay `id` | `removed` |
 | `overlays` | None | Active overlays in paint order |
@@ -87,6 +90,28 @@ reported pointer position falls outside the viewport, even when a
 popover still spans those coordinates.
 
 ABI 1.7 advertises `TERMITE_CAP_SCREEN_MODES`. Every session starts in the `default` mode. Each mode holds its own screen names, stack, and focus. A switch can suspend a modal and restores it on return. The switch emits the existing screen suspend and resume events, releases pointer capture, and cancels the active command query. Adding an inactive mode leaves the visible screen and focus in place. Removing one releases its owners, shortcuts, and timers. Existing screen commands address the active mode.
+
+ABI 1.NEXT adds screen maximize and restore. `maximize` presents a
+mounted component in the active screen's whole presentation area, or the
+modal's bounds on a modal. Footer nodes that are children of the
+component's ancestors stay at the bottom edge in their natural height.
+The component keeps its stylesheet ancestry, so selectors resolve as in the
+normal layout. Other components leave pointer hits and Tab traversal, and
+focus outside the maximized subtree moves to its first eligible control.
+Resizing rearranges the maximized view. By default a focusable component
+other than a scroll container may be maximized. Set `maximizable` on any
+scene node to `true` or `false` to override that. With `container: true`,
+an eligible component selects its nearest eligible ancestor instead, or
+itself when no ancestor qualifies. An unmounted key, a hidden component,
+or an ineligible component rejects the request and leaves the current
+state unchanged. `restore_maximized` returns the normal arrangement
+without remounting, keeps valid focus, and reveals it. Each screen
+remembers its maximized component while suspended, so a modal cannot
+maximize the screen beneath it. Removing, replacing, or hiding the
+maximized component restores the layout. Rust exposes
+`Session::maximize`, `Session::maximize_container`,
+`Session::restore_maximized`, `Session::maximized`, and
+`Node::maximizable`.
 
 ABI 1.8 advertises `TERMITE_CAP_HELP_PANELS`. Mount a `key_panel` or `help_panel` node with a reserved `rows` count. Both automatically show the labeled bindings returned by `key_hints`, one per line. `help_panel` also shows the nearest nonempty `help` Markdown from the focused node or its ancestors. The panels follow focus and binding changes and clip to their available rows. Rust applications use `Chrome::KeyPanel`, `Chrome::HelpPanel`, and `Node::with_help`.
 

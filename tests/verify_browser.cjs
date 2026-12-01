@@ -375,6 +375,7 @@ async function verify() {
         assert.match(trace, /ClientDisconnected/);
         console.log("Chromium SVG glyph clipping and decoration colors, input, pointer exit and cancellation, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
         await verifyScreenOverlay(page);
+        await verifyMaximize(page);
     } finally {
         if (browser) await browser.close();
         output.close();
@@ -535,6 +536,64 @@ async function verifyScreenOverlay(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, and click chains");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyMaximize(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--maximize"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 96});
+        await page.goto(url);
+        const rows = (columns, expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every(([row, text]) =>
+                frame.cells.slice(row * columns, row * columns + text.length)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        const blank = (width) => " ".repeat(width);
+        await rows(24, [[0, "alpha       beta"], [1, "outside"], [2, "Label"], [3, "F5 Max  F6 Restore"]]);
+        await page.mouse.click(4, 8);
+        await page.keyboard.press("End");
+        await page.keyboard.type("!");
+        await rows(24, [[0, "alpha!      beta"]]);
+        // The row is the nearest eligible ancestor of the focused field.
+        await page.keyboard.press("F5");
+        await rows(24, [[0, "alpha!      beta        "], [1, blank(24)], [4, blank(24)],
+            [5, "F5 Max  F6 Restore"]]);
+        // Tab cycles between the visible peers and never reaches the hidden field.
+        await page.keyboard.press("Tab");
+        await page.keyboard.type("x");
+        await rows(24, [[0, "alpha!      betax"]]);
+        await page.keyboard.press("Tab");
+        await page.keyboard.type("y");
+        await rows(24, [[0, "alpha!y     betax"], [1, blank(24)]]);
+        // The hidden field's former cells belong to the maximized row.
+        const start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(4, 24);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 11), start);
+        assert.equal(await page.evaluate((start) => window.termiteFrames.slice(start)
+            .some((event) => event.target === 13 || event.target === 14), start), false);
+        await page.setViewportSize({width: 240, height: 80});
+        await rows(30, [[0, "alpha!y        betax"], [1, blank(30)], [4, "F5 Max  F6 Restore"]]);
+        // Restore keeps edits and the new size, and Tab reaches the outside field again.
+        await page.keyboard.press("F6");
+        await rows(30, [[0, "alpha!y        betax"], [1, "outside"], [2, "Label"], [3, "F5 Max"]]);
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        await page.keyboard.type("z");
+        await rows(30, [[1, "outsidez"]]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified maximize and restore with live Tab, pointer, resize and retained edits");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();
