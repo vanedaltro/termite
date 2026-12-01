@@ -51,6 +51,20 @@ pub struct Frame {
     pub(crate) chrome_measurements: ChromeMeasurements,
     paint_backdrop: Option<PaintBackdrop>,
     paint_effects: PaintEffects,
+    select_menu: Option<SelectMenu>,
+}
+
+/// The composed surface of an open floating select. Painting, hit testing
+/// and menu input all use these rectangles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SelectMenu {
+    pub(crate) key: Key,
+    /// The whole surface after vertical clamping, before horizontal clipping.
+    pub(crate) surface: Rect,
+    /// The visible part of the surface.
+    pub(crate) clip: Rect,
+    /// Option rows inside the border.
+    pub(crate) items: Rect,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -410,6 +424,11 @@ impl Frame {
 
     /// Find the topmost component whose visible area contains the cell.
     pub fn hit_test(&self, column: u16, row: u16) -> Option<Key> {
+        if let Some(menu) = self.select_menu
+            && menu.clip.contains(i32::from(column), i32::from(row))
+        {
+            return Some(menu.key);
+        }
         self.geometry
             .iter()
             .rev()
@@ -554,6 +573,58 @@ impl Frame {
         }
         self.cells = composed.cells;
         self.attributes = composed.attributes;
+    }
+
+    pub(crate) fn select_menu(&self) -> Option<SelectMenu> {
+        self.select_menu
+    }
+
+    /// Paint an open floating select over the composed screen and record its input rectangle.
+    pub(crate) fn paint_select_menu(
+        &mut self,
+        menu: SelectMenu,
+        lines: &[crate::TextSpan],
+        base: Style,
+        bordered: bool,
+    ) {
+        let SelectMenu {
+            surface,
+            clip,
+            items,
+            ..
+        } = menu;
+        let blank = " ".repeat(usize::from(surface.width));
+        let rule = "─".repeat(usize::from(surface.width.saturating_sub(2)));
+        for row in 0..surface.height {
+            let y = surface.y + i32::from(row);
+            self.write_text(surface.x, y, clip, &blank, base);
+            if bordered {
+                let last = row + 1 == surface.height;
+                if row == 0 || last {
+                    let (left, right) = if row == 0 {
+                        ("┌", "┐")
+                    } else {
+                        ("└", "┘")
+                    };
+                    self.write_text(surface.x, y, clip, &format!("{left}{rule}{right}"), base);
+                    continue;
+                }
+                self.write_text(surface.x, y, clip, "│", base);
+                self.write_text(surface.right() - 1, y, clip, "│", base);
+            }
+        }
+        for (offset, line) in lines.iter().enumerate().take(usize::from(items.height)) {
+            let text = crate::choice::fit_columns(&line.text, usize::from(items.width));
+            let y = items.y + offset as i32;
+            self.write_text(
+                items.x,
+                y,
+                clip.intersection(items),
+                &text,
+                line.style.apply(base),
+            );
+        }
+        self.select_menu = Some(menu);
     }
 
     pub(crate) fn paint_overlay(
@@ -1157,6 +1228,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         chrome_measurements: ChromeMeasurements::default(),
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
+        select_menu: None,
     }
 }
 
@@ -1239,6 +1311,7 @@ pub(crate) fn repaint(
         chrome_measurements: previous.chrome_measurements,
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
+        select_menu: None,
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();

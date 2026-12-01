@@ -33,6 +33,7 @@ mod render;
 mod routing;
 mod scheduler;
 mod scroll;
+mod select_menu;
 mod shortcuts;
 mod stylesheet;
 mod syntax;
@@ -54,7 +55,10 @@ use std::{
 pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
-pub use choice::{Choice, ChoiceItem, ChoiceKind};
+pub use choice::{
+    Choice, ChoiceItem, ChoiceKind, FLOATING_SELECT_ROWS, SELECT_SEARCH_TIMEOUT, SelectAppearance,
+    SelectPresentation, SelectValuePolicy,
+};
 pub use chrome::{
     Chrome, FooterGroup, FooterOptions, FooterPalette, FooterPresentation, HeaderAction,
     HeaderOptions,
@@ -1049,6 +1053,7 @@ impl Session {
                         details,
                     )?
                 };
+                self.compose_select_menu(&mut frame, self.focus, self.transient_viewport());
                 self.overlays.paint(&mut frame, None);
                 frame
             };
@@ -1060,6 +1065,7 @@ impl Session {
             self.sync_editor_scrolls();
             self.motion_frame_time = Some(now);
             self.dirty = Invalidation::None;
+            self.reconcile_select_menu();
             if layout_changed && self.has_widget_motion {
                 // Resizing can change the destination of an in-flight log scroll.
                 // Sample against the newly arranged viewport before returning.

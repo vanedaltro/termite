@@ -13,8 +13,9 @@ use crate::{
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Blink, Choice, ChoiceItem, ChoiceKind, Easing,
-    EditMode, Editor, EditorSyntax, LogHighlight, LogHighlightRule, LogScroll, LogView, LogWidth,
-    MarkdownDocument, MarkdownView, Motion, MotionProperty, MotionTiming, MotionValue, RichText,
+    EditMode, Editor, EditorSyntax, FLOATING_SELECT_ROWS, LogHighlight, LogHighlightRule,
+    LogScroll, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion, MotionProperty,
+    MotionTiming, MotionValue, RichText, SelectAppearance, SelectPresentation, SelectValuePolicy,
     TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, TextTarget, Underline,
     Validation, ViewError, Widget,
 };
@@ -1257,10 +1258,15 @@ enum SceneLayout {
     Choice {
         control: ChoiceKind,
         items: Vec<ChoiceItem>,
-        #[serde(default = "one")]
-        rows: u16,
+        rows: Option<u16>,
         selected: Option<Vec<Key>>,
         button_first: Option<bool>,
+        presentation: Option<SelectPresentation>,
+        appearance: Option<SelectAppearance>,
+        value_policy: Option<SelectValuePolicy>,
+        #[serde(default)]
+        search: bool,
+        prompt: Option<String>,
     },
     Button {
         text: String,
@@ -1938,14 +1944,44 @@ impl SceneLayout {
                 rows,
                 selected,
                 button_first,
+                presentation,
+                appearance,
+                value_policy,
+                search,
+                prompt,
             } => {
-                let choice = Choice::new(control, items, rows)
-                    .with_button_first(button_first.unwrap_or(true));
-                let choice = if let Some(keys) = selected {
-                    choice.initially_selected(keys)
-                } else {
-                    choice
-                };
+                let select_options = presentation.is_some()
+                    || appearance.is_some()
+                    || value_policy.is_some()
+                    || search
+                    || prompt.is_some();
+                let invalid = || Error::InvalidView(ViewError::InvalidWidget(key));
+                if select_options && control != ChoiceKind::Select {
+                    return Err(invalid().into());
+                }
+                let presentation = presentation.unwrap_or_default();
+                // A required select cannot be submitted with an explicitly empty value.
+                if value_policy == Some(SelectValuePolicy::Required)
+                    && selected.as_ref().is_some_and(Vec::is_empty)
+                {
+                    return Err(invalid().into());
+                }
+                let rows = rows.unwrap_or(match presentation {
+                    SelectPresentation::Floating => FLOATING_SELECT_ROWS,
+                    SelectPresentation::Inline => 1,
+                });
+                let mut choice = Choice::new(control, items, rows)
+                    .with_button_first(button_first.unwrap_or(true))
+                    .with_presentation(presentation)
+                    .with_appearance(appearance.unwrap_or_default())
+                    .with_search(search);
+                if let Some(prompt) = prompt {
+                    choice = choice.with_prompt(prompt);
+                }
+                if let Some(keys) = selected {
+                    choice = choice.initially_selected(keys);
+                }
+                let choice = choice.with_value_policy(value_policy.unwrap_or_default());
                 Node::widget(key, Widget::Choice(choice))
             }
             Self::Button {
@@ -2670,10 +2706,24 @@ impl Request {
                         "suggestions": editor.suggestions().collect::<Vec<_>>(),
                     })
                 }
-                Some(Widget::Choice(choice)) => json!({
-                    "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
-                    "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
-                }),
+                Some(Widget::Choice(choice)) => {
+                    let mut state = json!({
+                        "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
+                        "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
+                    });
+                    if choice.value_policy() == SelectValuePolicy::Clearable {
+                        state["blank_highlighted"] = json!(choice.blank_highlighted());
+                    }
+                    if choice.search_enabled() {
+                        state["query"] = json!(choice.search_query(session.scheduler.now()));
+                    }
+                    if choice.presentation() == SelectPresentation::Floating {
+                        state["menu"] = json!(session.select_menu_bounds(key)?.map(|menu| {
+                            json!({"x": menu.x, "y": menu.y, "width": menu.width, "height": menu.height})
+                        }));
+                    }
+                    state
+                }
                 Some(Widget::Markdown(view)) => json!({
                     "kind":"markdown_viewer", "scroll":view.scroll(), "headings":headings(view.headings()),
                 }),

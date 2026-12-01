@@ -655,6 +655,18 @@ impl Node {
             }
             Kind::Widget(Widget::Choice(choice)) => {
                 let (column, row) = cell?;
+                if let Some(menu) = frame.select_menu().filter(|menu| menu.key == self.key)
+                    && menu.clip.contains(i32::from(column), i32::from(row))
+                {
+                    let items = menu.items.intersection(menu.clip);
+                    if !items.contains(i32::from(column), i32::from(row)) {
+                        return None;
+                    }
+                    let row = u16::try_from(i32::from(row) - menu.items.y).ok()?;
+                    return choice
+                        .menu_row_enabled(row, menu.items.height)
+                        .map(|enabled| if enabled { "pointer" } else { "not-allowed" });
+                }
                 let geometry = frame.widget_geometry(self.key)?;
                 if !geometry.clip.contains(i32::from(column), i32::from(row)) {
                     return None;

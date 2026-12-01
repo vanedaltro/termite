@@ -370,7 +370,7 @@ impl Widget {
                 );
                 return (text, Some(scroll));
             }
-            Self::Choice(widget) => widget.display(focused, bounds.height),
+            Self::Choice(widget) => widget.display(focused, bounds.height, bounds.width),
             Self::Tree(tree) => tree.display(focused, bounds.height),
             Self::Table(table) => table.display(focused, bounds, None, None).into_text(),
             Self::Calendar(calendar) => calendar.display(focused),
@@ -407,6 +407,7 @@ impl Widget {
         input: &InteractionInput,
         bounds: Rect,
         ticket: u64,
+        now: std::time::Duration,
     ) -> Option<WidgetOutcome> {
         match self {
             Self::Editor(widget) => {
@@ -485,7 +486,7 @@ impl Widget {
                     }
                     _ => None,
                 };
-                widget.input(input, hit_row, bounds.height)
+                widget.input(input, hit_row, bounds.height, now)
             }
         }
     }
@@ -516,6 +517,8 @@ pub enum WidgetOutcome {
         item: Key,
         selected: Vec<Key>,
     },
+    /// A clearable select committed its clear row and now has no value.
+    SelectCleared {},
     Activated {
         item: Key,
     },
@@ -1389,7 +1392,7 @@ impl Session {
             .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))
     }
 
-    fn widget_mut(&mut self, key: Key) -> Option<&mut Widget> {
+    pub(crate) fn widget_mut(&mut self, key: Key) -> Option<&mut Widget> {
         match &mut self.root.as_mut()?.find_mut(key)?.kind {
             Kind::Widget(widget) => Some(widget),
             _ => None,
@@ -1470,6 +1473,9 @@ impl Session {
             .routing
             .editor_capture
             .is_some_and(|owner| owner.key == key);
+        if let Some(handled) = self.route_select_menu(key, input)? {
+            return Ok(handled);
+        }
         let frame = self.refresh_frame()?;
         if let InteractionInput::Pointer { column, row, .. } = input
             && !editor_captured
@@ -1573,6 +1579,7 @@ impl Session {
         }).map(|value| InteractionInput::Paste { text: value.clone() });
         let input = paste.as_ref().unwrap_or(input);
         let ticket = self.next_directory_ticket;
+        let now = self.scheduler.now();
         let widget = self.widget_mut(key).expect("widget was checked");
         let before = widget.rows();
         let outcome = match (&mut *widget, markdown, wrapped_editor) {
@@ -1582,10 +1589,10 @@ impl Session {
             (Widget::Editor(editor), _, Some(viewport)) => {
                 editor.wrapped_input(input, bounds, viewport)
             }
-            (widget, _, _) => widget.input(input, bounds, ticket),
+            (widget, _, _) => widget.input(input, bounds, ticket, now),
         };
         let Some(outcome) = outcome else {
-            if matches!(widget, Widget::Choice(choice) if choice.handles_page_key(input)) {
+            if matches!(widget, Widget::Choice(choice) if choice.consumes_key(input)) {
                 self.invalidate(Invalidation::Paint);
                 return Ok(true);
             }

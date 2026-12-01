@@ -105,6 +105,14 @@ impl Navigation {
         }
     }
 
+    /// The bounds that transient surfaces on the active screen may occupy.
+    pub(crate) fn active_bounds(&self, size: Size) -> Rect {
+        match self.kind {
+            ScreenKind::Screen => Rect::new(0, 0, size.columns, size.rows),
+            ScreenKind::Modal { bounds } => bounds,
+        }
+    }
+
     pub(crate) fn is_modal(&self) -> bool {
         matches!(self.kind, ScreenKind::Modal { .. })
     }
@@ -405,6 +413,10 @@ impl Session {
     }
 
     fn take_screen_view(&mut self) -> ScreenView {
+        // A suspended screen keeps its committed choice but not an open menu.
+        if let Some(key) = self.focus {
+            self.dismiss_select(key);
+        }
         self.stream_cache.get_mut().clear();
         let same_generation = Components::starting_at(self.components.generation());
         self.invalidate(Invalidation::Layout);
@@ -505,6 +517,9 @@ impl Session {
                     frame
                 }
             };
+            if suspended.is_none() {
+                self.compose_select_menu(&mut frame, focus, self.transient_viewport());
+            }
             match kind {
                 ScreenKind::Screen => overlays.paint(&mut frame, None),
                 ScreenKind::Modal { bounds } => overlays.paint(&mut frame, Some(bounds)),

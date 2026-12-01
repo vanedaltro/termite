@@ -563,6 +563,46 @@ outcome includes the selected keys in view order.
   to put the indicator after the first line of the label. It removes
   trailing whitespace from that line and keeps the entire row
   clickable. Rust exposes `Choice::with_button_first`.
+- ABI 1.78 adds optional fields for `select` choices. Other controls
+  reject them. The default `presentation: "inline"` keeps the existing
+  reflowing menu. `presentation: "floating"` keeps the arranged control
+  in place and draws the open menu over the active screen, starting
+  below the control. The menu uses the control's width. It shifts up,
+  across the control if needed, to stay inside the screen or modal and
+  is clipped to it horizontally. For a floating select, `rows` is the
+  menu height including any border and defaults to 12. The same visible
+  rectangle receives clicks, wheel movement and pointer shapes. Clicks
+  on borders or disabled rows do not commit, and a click on the control
+  closes the menu. The menu closes without committing when focus moves,
+  the control scrolls out of view, its screen is suspended or the
+  control is unmounted. `widget_state` reports the visible `menu` bounds
+  or `null`.
+  `appearance: "bordered"` draws a one-cell border around the floating
+  control and its menu, making the control three rows tall. The default
+  `compact` uses one row and no borders.
+  `search: true` works in both presentations. While the menu is open,
+  printable keys without Control, Alt or Super extend a case-insensitive
+  substring search of option labels. The cursor moves to the enabled
+  match that starts earliest in its label, then the first in menu order.
+  A query with no match leaves the cursor in place. The committed value
+  changes only on Enter or click. Space adds to a non-empty query and
+  otherwise activates. The query resets 700 ms after its last key on the
+  session clock, and whenever the menu opens or closes. `widget_state`
+  reports the active `query`.
+  `prompt` replaces the "Choose" text shown when no value is committed.
+  `value_policy: "clearable"` adds a first menu row that shows the
+  prompt in a subdued color. Committing it removes the value, closes the
+  menu and emits one `select_cleared` outcome. Committing it again only
+  closes the menu. A clearable select with no options opens with just
+  that row. `widget_state` reports `blank_highlighted` when the cursor is
+  on it. `value_policy: "required"` commits the requested option, or the
+  first enabled one, and offers no clear row. A required select rejects
+  an explicit empty `selected` and option lists without an enabled
+  option. Replacing the options keeps a committed key while it is still
+  enabled. Otherwise a required select commits its first enabled
+  option and a clearable select clears its value. Rust exposes
+  `Choice::with_presentation`, `with_appearance`, `with_search`,
+  `with_prompt` and `with_value_policy`.
 
 | Motion operation | Request fields besides `op` | Reply |
 | --- | --- | --- |

@@ -4,8 +4,8 @@ use termite::{
     AttributedRichText, BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Choice,
     ChoiceItem, ChoiceKind, Color, DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup,
     FooterOptions, FooterPresentation, HeaderOptions, KeyBinding, KeySymbol, MarkerBatch,
-    MarkerMode, MarkerShape, Modifiers, Node, Point, SeriesKind, Session, Shortcut, Size,
-    TextStyle, Theme, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
+    MarkerMode, MarkerShape, Modifiers, Node, Point, SelectPresentation, SeriesKind, Session,
+    Shortcut, Size, TextStyle, Theme, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -147,6 +147,28 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                     )),
                 ),
                 Node::widget(10, Widget::tree(tree)),
+                Node::widget(
+                    12,
+                    Widget::Choice(
+                        Choice::new(
+                            ChoiceKind::Select,
+                            ["North", "East", "South", "West"]
+                                .into_iter()
+                                .enumerate()
+                                .map(|(index, label)| ChoiceItem {
+                                    key: index as u64 + 1,
+                                    label: label.into(),
+                                    disabled: index == 1,
+                                })
+                                .collect(),
+                            termite::FLOATING_SELECT_ROWS,
+                        )
+                        .with_presentation(SelectPresentation::Floating)
+                        .with_search(true)
+                        .initially_selected([1]),
+                    ),
+                ),
+                Node::label(13, "After"),
             ],
         )
         .identified("stage"),

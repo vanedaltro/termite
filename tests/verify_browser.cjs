@@ -469,9 +469,43 @@ async function verifyScreenOverlay(page) {
         await highlightedTree("R", 2, 11);
         await page.keyboard.press("PageDown");
         await highlightedTree("B", 4, 13);
+        // A floating select near the bottom edge shifts its menu up over the anchor.
+        await page.setViewportSize({width: 128, height: 272});
+        const rowText = (row, column, length) => page.evaluate(([row, column, length]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(row * columns + column, row * columns + column + length)
+                .map((cell) => cell.symbol).join("");
+        }, [row, column, length]);
+        const frameRow = (row, column, text) => page.waitForFunction(([row, column, text]) => {
+            const {cells, columns, rows} = window.lastTermiteFrame;
+            return rows === 17 && cells.slice(row * columns + column, row * columns + column + text.length)
+                .map((cell) => cell.symbol).join("") === text;
+        }, [row, column, text]);
+        await frameRow(14, 0, "▾ North");
+        await frameRow(15, 0, "After");
+        await page.mouse.click(1 * 8 + 4, 14 * 16 + 8);
+        await frameRow(13, 4, "North");
+        assert.deepEqual(await Promise.all([14, 15, 16].map((row) => rowText(row, 4, 5))),
+            ["East ", "South", "West "]);
+        // The disabled row stays open; an enabled row commits and restores the label beneath.
+        await page.mouse.click(4 * 8 + 4, 14 * 16 + 8);
+        await frameRow(14, 4, "East");
+        await page.mouse.click(4 * 8 + 4, 15 * 16 + 8);
+        await frameRow(14, 0, "▾ South");
+        await frameRow(15, 0, "After");
+        // Live keyboard search highlights without committing until Enter.
+        await page.keyboard.press("Enter");
+        await frameRow(16, 4, "West");
+        await page.keyboard.type("we");
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[16 * columns + 4].symbol === "W" && cells[16 * columns + 4].bold;
+        });
+        await page.keyboard.press("Enter");
+        await frameRow(14, 0, "▾ West");
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, and choice and tree navigation");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, and the floating select");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

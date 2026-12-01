@@ -1,6 +1,9 @@
 //! Keyed choice and list state shared by the terminal controls.
 
-use std::collections::{BTreeSet, HashSet};
+use std::{
+    collections::{BTreeSet, HashSet},
+    time::Duration,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +22,54 @@ pub enum ChoiceKind {
     Options,
     MultiSelect,
     List,
+}
+
+/// Where an open select menu is drawn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectPresentation {
+    /// Expand the menu in place and reflow the following controls.
+    #[default]
+    Inline,
+    /// Draw the menu over the active screen below the arranged anchor.
+    Floating,
+}
+
+/// Frame for a floating select anchor and its menu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectAppearance {
+    /// A one-row anchor and a borderless menu.
+    #[default]
+    Compact,
+    /// Add a one-cell border around the anchor and the menu.
+    Bordered,
+}
+
+/// Whether a select may hold no committed value.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectValuePolicy {
+    /// Start empty and keep a committed value once one is chosen.
+    #[default]
+    Legacy,
+    /// Offer a first menu row that clears the committed value.
+    Clearable,
+    /// Always commit an enabled option.
+    Required,
+}
+
+/// The search query resets when no search key arrives within this interval.
+pub const SELECT_SEARCH_TIMEOUT: Duration = Duration::from_millis(700);
+
+/// Default menu surface height of a floating select, including borders.
+pub const FLOATING_SELECT_ROWS: u16 = 12;
+
+/// A menu entry: the clear row of a clearable select or a keyed option.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Slot {
+    Blank,
+    Item(Key),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -41,6 +92,14 @@ pub struct Choice {
     expanded: bool,
     rows: u16,
     button_first: bool,
+    presentation: SelectPresentation,
+    appearance: SelectAppearance,
+    value_policy: SelectValuePolicy,
+    search: bool,
+    prompt: String,
+    blank_cursor: bool,
+    query: String,
+    query_at: Option<Duration>,
 }
 
 impl Choice {
@@ -65,7 +124,198 @@ impl Choice {
             expanded: false,
             rows: rows.max(1),
             button_first: true,
+            presentation: SelectPresentation::Inline,
+            appearance: SelectAppearance::Compact,
+            value_policy: SelectValuePolicy::Legacy,
+            search: false,
+            prompt: "Choose".to_owned(),
+            blank_cursor: false,
+            query: String::new(),
+            query_at: None,
         }
+    }
+
+    /// Draw an open select menu inline or over the active screen.
+    pub fn with_presentation(mut self, presentation: SelectPresentation) -> Self {
+        self.presentation = presentation;
+        self
+    }
+
+    /// Choose the compact or bordered floating frame.
+    pub fn with_appearance(mut self, appearance: SelectAppearance) -> Self {
+        self.appearance = appearance;
+        self
+    }
+
+    /// Allow a select to clear its value, or require an enabled value.
+    pub fn with_value_policy(mut self, policy: SelectValuePolicy) -> Self {
+        self.value_policy = policy;
+        self.normalize_value();
+        self
+    }
+
+    /// Let printable keys highlight a matching option while the menu is open.
+    pub fn with_search(mut self, search: bool) -> Self {
+        self.search = search;
+        self
+    }
+
+    /// Text shown when no value is committed, also used by the clear row.
+    pub fn with_prompt(mut self, prompt: impl Into<String>) -> Self {
+        self.prompt = prompt.into();
+        self
+    }
+
+    pub fn presentation(&self) -> SelectPresentation {
+        self.presentation
+    }
+
+    pub fn appearance(&self) -> SelectAppearance {
+        self.appearance
+    }
+
+    pub fn value_policy(&self) -> SelectValuePolicy {
+        self.value_policy
+    }
+
+    pub fn search_enabled(&self) -> bool {
+        self.search
+    }
+
+    /// True when a clearable select highlights its clear row.
+    pub fn blank_highlighted(&self) -> bool {
+        self.blank_cursor
+    }
+
+    /// The active search text at a session time. It is empty after the idle timeout.
+    pub fn search_query(&self, now: Duration) -> &str {
+        match self.query_at {
+            Some(at) if now.saturating_sub(at) < SELECT_SEARCH_TIMEOUT => &self.query,
+            _ => "",
+        }
+    }
+
+    fn select_options_default(&self) -> bool {
+        self.presentation == SelectPresentation::Inline
+            && self.appearance == SelectAppearance::Compact
+            && self.value_policy == SelectValuePolicy::Legacy
+            && !self.search
+            && self.prompt == "Choose"
+    }
+
+    fn blank(&self) -> bool {
+        self.kind == ChoiceKind::Select && self.value_policy == SelectValuePolicy::Clearable
+    }
+
+    pub(crate) fn floating(&self) -> bool {
+        self.kind == ChoiceKind::Select && self.presentation == SelectPresentation::Floating
+    }
+
+    pub(crate) fn floating_open(&self) -> bool {
+        self.floating() && self.expanded
+    }
+
+    pub(crate) fn bordered(&self) -> bool {
+        self.floating() && self.appearance == SelectAppearance::Bordered
+    }
+
+    fn first_enabled(&self) -> Option<Key> {
+        self.items
+            .iter()
+            .find(|item| !item.disabled)
+            .map(|item| item.key)
+    }
+
+    /// Restore the closed cursor and apply the required or clearable value policy.
+    fn normalize_value(&mut self) {
+        if self.kind != ChoiceKind::Select {
+            return;
+        }
+        if self.value_policy == SelectValuePolicy::Required
+            && self.selected.is_empty()
+            && let Some(first) = self.first_enabled()
+        {
+            self.selected.insert(first);
+            self.cursor = Some(first);
+        }
+        if !self.expanded {
+            self.blank_cursor = self.blank() && self.selected.is_empty();
+            self.cursor = if self.blank_cursor {
+                None
+            } else {
+                self.selected
+                    .first()
+                    .copied()
+                    .or_else(|| self.first_enabled())
+            };
+        }
+        self.follow_cursor = true;
+        self.reveal_cursor();
+    }
+
+    fn entry_count(&self) -> usize {
+        self.items.len() + usize::from(self.blank())
+    }
+
+    fn entry(&self, index: usize) -> Option<(Slot, bool)> {
+        if self.blank() {
+            if index == 0 {
+                return Some((Slot::Blank, false));
+            }
+            return self
+                .items
+                .get(index - 1)
+                .map(|item| (Slot::Item(item.key), item.disabled));
+        }
+        self.items
+            .get(index)
+            .map(|item| (Slot::Item(item.key), item.disabled))
+    }
+
+    fn cursor_slot(&self) -> Option<Slot> {
+        if self.blank_cursor {
+            Some(Slot::Blank)
+        } else {
+            self.cursor.map(Slot::Item)
+        }
+    }
+
+    fn cursor_index(&self) -> Option<usize> {
+        match self.cursor_slot()? {
+            Slot::Blank => Some(0),
+            Slot::Item(key) => self
+                .items
+                .iter()
+                .position(|item| item.key == key)
+                .map(|index| index + usize::from(self.blank())),
+        }
+    }
+
+    fn set_cursor(&mut self, slot: Slot) {
+        match slot {
+            Slot::Blank => {
+                self.blank_cursor = true;
+                self.cursor = None;
+            }
+            Slot::Item(key) => {
+                self.blank_cursor = false;
+                self.cursor = Some(key);
+            }
+        }
+        self.follow_cursor = true;
+    }
+
+    fn eligible(&self) -> Vec<Slot> {
+        self.blank()
+            .then_some(Slot::Blank)
+            .into_iter()
+            .chain(
+                self.items
+                    .iter()
+                    .filter(|item| !item.disabled)
+                    .map(|item| Slot::Item(item.key)),
+            )
+            .collect()
     }
 
     /// Set the initial selected keys before mounting this control.
@@ -80,6 +330,7 @@ impl Choice {
             self.cursor = Some(first.key);
             self.reveal_cursor();
         }
+        self.normalize_value();
         self
     }
 
@@ -113,23 +364,40 @@ impl Choice {
             return false;
         }
         self.expanded = false;
-        self.cursor = self.selected.first().copied().or_else(|| {
-            self.items
-                .iter()
-                .find(|item| !item.disabled)
-                .map(|item| item.key)
-        });
-        self.follow_cursor = true;
-        self.reveal_cursor();
+        self.clear_query();
+        self.blank_cursor = false;
+        self.cursor = self
+            .selected
+            .first()
+            .copied()
+            .or_else(|| self.first_enabled());
+        self.normalize_value();
         true
     }
 
+    fn clear_query(&mut self) {
+        self.query.clear();
+        self.query_at = None;
+    }
+
     pub(crate) fn rows(&self) -> u16 {
-        if self.kind == ChoiceKind::Select && !self.expanded {
+        if self.floating() {
+            if self.bordered() { 3 } else { 1 }
+        } else if self.kind == ChoiceKind::Select && !self.expanded {
             1
         } else {
             self.rows
         }
+    }
+
+    /// Height of the floating menu surface before viewport clamping, including borders.
+    pub(crate) fn menu_surface_rows(&self) -> u16 {
+        let border = if self.bordered() { 2 } else { 0 };
+        let entries = u16::try_from(self.entry_count()).unwrap_or(u16::MAX);
+        entries
+            .max(1)
+            .saturating_add(border)
+            .min(self.rows.max(1 + border))
     }
 
     pub(crate) fn valid(&self) -> bool {
@@ -141,10 +409,13 @@ impl Choice {
             && (!matches!(self.kind, ChoiceKind::Checkbox | ChoiceKind::Switch)
                 || self.items.len() == 1)
             && (self.button_first || matches!(self.kind, ChoiceKind::Checkbox | ChoiceKind::Radio))
+            && (self.kind == ChoiceKind::Select || self.select_options_default())
+            && (self.value_policy != SelectValuePolicy::Required || self.selected.len() == 1)
+            && !self.prompt.contains(['\n', '\r'])
     }
 
     pub(crate) fn enabled(&self) -> bool {
-        self.items.iter().any(|item| !item.disabled)
+        self.blank() || self.items.iter().any(|item| !item.disabled)
     }
 
     pub(crate) fn pointer_shape(&self, row: u16, allocated_rows: u16) -> Option<&'static str> {
@@ -153,7 +424,7 @@ impl Choice {
             return None;
         }
         match self.kind {
-            ChoiceKind::Select if !self.expanded => Some(if self.enabled() {
+            ChoiceKind::Select if !self.expanded || self.floating() => Some(if self.enabled() {
                 "pointer"
             } else {
                 "not-allowed"
@@ -208,19 +479,105 @@ impl Choice {
         self.expanded = old.expanded;
         self.scroll = old.scroll;
         self.follow_cursor = old.follow_cursor || self.cursor != old.cursor;
+        if self.kind == ChoiceKind::Select {
+            if self.expanded && self.blank() && old.blank_cursor {
+                self.set_cursor(Slot::Blank);
+            }
+            if self.expanded && self.search && old.search {
+                self.query = old.query.clone();
+                self.query_at = old.query_at;
+            }
+            let opted_in = self.floating() || self.value_policy != SelectValuePolicy::Legacy;
+            if opted_in && (!self.expanded || self.selected.is_empty()) {
+                self.normalize_value();
+            }
+        }
         if self.follow_cursor {
             self.reveal_cursor();
         }
     }
 
+    /// Append a printable key to the search query and highlight the best enabled match.
+    fn search_key(&mut self, character: char, now: Duration) -> Option<WidgetOutcome> {
+        if self
+            .query_at
+            .is_some_and(|at| now.saturating_sub(at) >= SELECT_SEARCH_TIMEOUT)
+        {
+            self.query.clear();
+        }
+        self.query.push(character);
+        self.query_at = Some(now);
+        let needle = self.query.to_lowercase();
+        let found = self
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| !item.disabled)
+            .filter_map(|(index, item)| {
+                let label = self.row_label(item).to_lowercase();
+                let byte = label.find(&needle)?;
+                Some((label[..byte].chars().count(), index, item.key))
+            })
+            .min_by_key(|&(offset, index, _)| (offset, index))
+            .map(|(_, _, key)| key);
+        let key = found?;
+        if self.cursor_slot() == Some(Slot::Item(key)) {
+            return None;
+        }
+        self.set_cursor(Slot::Item(key));
+        Some(WidgetOutcome::Cursor { item: self.cursor })
+    }
+
+    fn searches(&self, input: &InteractionInput) -> Option<char> {
+        match input {
+            InteractionInput::Key {
+                key: KeySymbol::Character(character),
+                phase: KeyPhase::Press | KeyPhase::Repeat,
+                modifiers,
+            } if self.kind == ChoiceKind::Select
+                && self.search
+                && self.expanded
+                && !modifiers.control
+                && !modifiers.alt
+                && !modifiers.super_key
+                && !modifiers.hyper
+                && !modifiers.meta
+                && !character.is_control()
+                && (*character != ' ' || !self.query.is_empty()) =>
+            {
+                Some(*character)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether a key is consumed even when it produces no outcome.
+    pub(crate) fn consumes_key(&self, input: &InteractionInput) -> bool {
+        self.handles_page_key(input) || self.searches(input).is_some()
+    }
+
+    /// Close an open floating menu from its anchor without committing.
+    pub(crate) fn close_from_anchor(&mut self) -> Option<WidgetOutcome> {
+        self.dismiss()
+            .then_some(WidgetOutcome::Cursor { item: self.cursor })
+    }
+
+    /// Route input. `allocated_rows` is the visible menu row count for an
+    /// open floating select and `hit_row` is then relative to its first item row.
     pub(crate) fn input(
         &mut self,
         input: &InteractionInput,
         hit_row: Option<u16>,
         allocated_rows: u16,
+        now: Duration,
     ) -> Option<WidgetOutcome> {
         let rows = self.viewport_rows(allocated_rows);
         self.scroll = self.displayed_offset(rows);
+        if let Some(character) = self.searches(input) {
+            let outcome = self.search_key(character, now);
+            self.scroll = self.revealed_offset(rows);
+            return outcome;
+        }
         match input {
             InteractionInput::Pointer {
                 pointer: crate::PointerKind::Down(crate::PointerButton::Left),
@@ -230,12 +587,11 @@ impl Choice {
                 if self.kind == ChoiceKind::Select && !self.expanded {
                     return self.activate_cursor();
                 }
-                let item = self.items.get(self.scroll + usize::from(row))?;
-                if item.disabled {
+                let (slot, disabled) = self.entry(self.scroll + usize::from(row))?;
+                if disabled {
                     return None;
                 }
-                self.cursor = Some(item.key);
-                self.follow_cursor = true;
+                self.set_cursor(slot);
                 self.activate_cursor()
             }
             InteractionInput::Key {
@@ -243,6 +599,9 @@ impl Choice {
                 phase: KeyPhase::Press | KeyPhase::Repeat,
                 modifiers,
             } if *modifiers == crate::Modifiers::default() => match key {
+                KeySymbol::Up | KeySymbol::Down if self.floating() && !self.expanded => {
+                    self.activate_cursor()
+                }
                 KeySymbol::Up | KeySymbol::Down | KeySymbol::Left | KeySymbol::Right => {
                     self.step(matches!(key, KeySymbol::Up | KeySymbol::Left), rows)
                 }
@@ -267,26 +626,19 @@ impl Choice {
     }
 
     fn step(&mut self, backward: bool, rows: u16) -> Option<WidgetOutcome> {
-        let enabled: Vec<_> = self
-            .items
-            .iter()
-            .filter(|item| !item.disabled)
-            .map(|item| item.key)
-            .collect();
+        let enabled = self.eligible();
         if enabled.is_empty() {
             return None;
         }
-        let old = self
-            .cursor
-            .and_then(|key| enabled.iter().position(|&candidate| candidate == key));
+        let current = self.cursor_slot();
+        let old = current.and_then(|slot| enabled.iter().position(|&candidate| candidate == slot));
         let next = match (old, backward) {
             (Some(old), true) => (old + enabled.len() - 1) % enabled.len(),
             (Some(old), false) => (old + 1) % enabled.len(),
             (None, true) => enabled.len() - 1,
             (None, false) => 0,
         };
-        self.cursor = Some(enabled[next]);
-        self.follow_cursor = true;
+        self.set_cursor(enabled[next]);
         self.scroll = self.revealed_offset(rows);
         if self.kind == ChoiceKind::Radio {
             self.activate_cursor()
@@ -328,7 +680,13 @@ impl Choice {
     }
 
     fn reveal_cursor(&mut self) {
-        self.scroll = self.revealed_offset(self.rows);
+        let rows = if self.floating() {
+            self.menu_surface_rows()
+                .saturating_sub(if self.bordered() { 2 } else { 0 })
+        } else {
+            self.rows
+        };
+        self.scroll = self.revealed_offset(rows.max(1));
     }
 
     pub(crate) fn wheel(&mut self, distance: i8, allocated_rows: u16) -> Option<ScrollMovement> {
@@ -337,7 +695,7 @@ impl Choice {
         }
         let rows = self.viewport_rows(allocated_rows);
         let before = self.displayed_offset(rows);
-        let limit = self.items.len().saturating_sub(usize::from(rows));
+        let limit = self.entry_count().saturating_sub(usize::from(rows));
         let after = before
             .saturating_add_signed(isize::from(distance))
             .min(limit);
@@ -352,6 +710,10 @@ impl Choice {
     }
 
     fn viewport_rows(&self, allocated_rows: u16) -> u16 {
+        if self.floating() {
+            // Floating menus receive their visible item rows from the composed frame.
+            return allocated_rows.max(1);
+        }
         self.rows().min(allocated_rows).max(1)
     }
 
@@ -360,18 +722,15 @@ impl Choice {
             self.revealed_offset(rows)
         } else {
             self.scroll
-                .min(self.items.len().saturating_sub(usize::from(rows)))
+                .min(self.entry_count().saturating_sub(usize::from(rows)))
         }
     }
 
     fn revealed_offset(&self, rows: u16) -> usize {
         let height = usize::from(rows);
-        let tail = self.items.len().saturating_sub(height);
+        let tail = self.entry_count().saturating_sub(height);
         let mut scroll = self.scroll.min(tail);
-        if let Some(index) = self
-            .cursor
-            .and_then(|key| self.items.iter().position(|item| item.key == key))
-        {
+        if let Some(index) = self.cursor_index() {
             if index < scroll {
                 scroll = index;
             } else if index >= scroll + height {
@@ -382,6 +741,29 @@ impl Choice {
     }
 
     fn activate_cursor(&mut self) -> Option<WidgetOutcome> {
+        if self.kind == ChoiceKind::Select && !self.expanded {
+            if !self.enabled() {
+                return None;
+            }
+            self.expanded = true;
+            self.clear_query();
+            if self.cursor.is_none() && !self.blank_cursor {
+                self.cursor = self.first_enabled();
+            }
+            self.follow_cursor = true;
+            self.reveal_cursor();
+            return Some(WidgetOutcome::Cursor { item: self.cursor });
+        }
+        if self.kind == ChoiceKind::Select && self.blank_cursor {
+            let cleared = !self.selected.is_empty();
+            self.selected.clear();
+            self.dismiss();
+            return Some(if cleared {
+                WidgetOutcome::SelectCleared {}
+            } else {
+                WidgetOutcome::Cursor { item: None }
+            });
+        }
         let key = self.cursor?;
         match self.kind {
             ChoiceKind::Checkbox | ChoiceKind::Switch | ChoiceKind::MultiSelect => {
@@ -389,15 +771,15 @@ impl Choice {
                     self.selected.insert(key);
                 }
             }
-            ChoiceKind::Select if !self.expanded => {
-                self.expanded = true;
-                self.reveal_cursor();
-                return Some(WidgetOutcome::Cursor { item: self.cursor });
+            ChoiceKind::Radio => {
+                self.selected.clear();
+                self.selected.insert(key);
             }
-            ChoiceKind::Radio | ChoiceKind::Select => {
+            ChoiceKind::Select => {
                 self.selected.clear();
                 self.selected.insert(key);
                 self.expanded = false;
+                self.clear_query();
             }
             ChoiceKind::Options | ChoiceKind::List => {
                 self.selected.clear();
@@ -436,34 +818,38 @@ impl Choice {
             .map(|item| crate::render::text_columns(&self.row_text(item, "   ")))
             .max()
             .unwrap_or(0);
-        if self.kind == ChoiceKind::Select {
-            widest.max(crate::render::text_columns("▾ Choose"))
-        } else {
-            widest
+        if self.kind != ChoiceKind::Select {
+            return widest;
         }
+        let prompt = crate::render::text_columns(&format!("▾ {}", self.prompt));
+        let blank = if self.blank() {
+            crate::render::text_columns(&format!("    {}", self.prompt))
+        } else {
+            0
+        };
+        let border = if self.bordered() { 2 } else { 0 };
+        widest.max(prompt).max(blank).saturating_add(border)
     }
 
-    pub(crate) fn display(&self, focused: bool, allocated_rows: u16) -> RichText {
-        let mut spans = Vec::new();
-        let rows = self.viewport_rows(allocated_rows);
-        if self.kind == ChoiceKind::Select && !self.expanded {
-            let current = self
-                .items
-                .iter()
-                .find(|item| self.selected.contains(&item.key))
-                .map_or("Choose", |item| self.row_label(item));
-            spans.push(TextSpan::plain(format!("▾ {current}")));
-        } else {
-            for (index, item) in self
-                .items
-                .iter()
-                .skip(self.displayed_offset(rows))
-                .take(usize::from(rows))
-                .enumerate()
-            {
-                if index > 0 {
-                    spans.push(TextSpan::plain("\n"));
-                }
+    fn preview(&self) -> String {
+        let current = self
+            .items
+            .iter()
+            .find(|item| self.selected.contains(&item.key))
+            .map_or(self.prompt.as_str(), |item| self.row_label(item));
+        format!("▾ {current}")
+    }
+
+    fn entry_line(&self, slot: Slot, focused: bool) -> TextSpan {
+        let cursor = focused && self.cursor_slot() == Some(slot);
+        let (text, disabled) = match slot {
+            Slot::Blank => (format!("    {}", self.prompt), false),
+            Slot::Item(key) => {
+                let item = self
+                    .items
+                    .iter()
+                    .find(|item| item.key == key)
+                    .expect("menu entries name existing items");
                 let selected = self.selected.contains(&item.key);
                 let prefix = match (self.kind, selected) {
                     (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, true) => "[x]",
@@ -474,17 +860,78 @@ impl Choice {
                     (ChoiceKind::Radio, false) => "( )",
                     _ => "   ",
                 };
-                let cursor = focused && self.cursor == Some(item.key);
-                let style = TextStyle {
-                    foreground: if item.disabled {
-                        Some(Color::Indexed(8))
-                    } else {
-                        cursor.then_some(Color::Cyan)
-                    },
-                    bold: cursor.then_some(true),
-                    ..TextStyle::default()
-                };
-                spans.push(TextSpan::plain(self.row_text(item, prefix)).styled(style));
+                (self.row_text(item, prefix), item.disabled)
+            }
+        };
+        let style = TextStyle {
+            foreground: if disabled || (!cursor && slot == Slot::Blank) {
+                Some(Color::Indexed(8))
+            } else {
+                cursor.then_some(Color::Cyan)
+            },
+            bold: cursor.then_some(true),
+            ..TextStyle::default()
+        };
+        TextSpan::plain(text).styled(style)
+    }
+
+    fn entry_lines(&self, focused: bool, rows: u16) -> Vec<TextSpan> {
+        (self.displayed_offset(rows)..self.entry_count())
+            .take(usize::from(rows))
+            .filter_map(|index| self.entry(index))
+            .map(|(slot, _)| self.entry_line(slot, focused))
+            .collect()
+    }
+
+    /// Visible rows of an open floating menu, starting at its scroll offset.
+    pub(crate) fn menu_lines(&self, focused: bool, rows: u16) -> Vec<TextSpan> {
+        self.entry_lines(focused, rows.max(1))
+    }
+
+    /// Whether a visible floating menu row can be committed by pointer.
+    pub(crate) fn menu_row_enabled(&self, row: u16, rows: u16) -> Option<bool> {
+        if row >= rows {
+            return None;
+        }
+        self.entry(self.displayed_offset(rows) + usize::from(row))
+            .map(|(_, disabled)| !disabled)
+    }
+
+    pub(crate) fn display(&self, focused: bool, allocated_rows: u16, columns: u16) -> RichText {
+        let mut spans = Vec::new();
+        let rows = self.viewport_rows(allocated_rows);
+        if self.floating() {
+            let preview = TextSpan::plain(self.preview());
+            if self.bordered() {
+                let inner = usize::from(columns.saturating_sub(2));
+                let fitted = fit_columns(&preview.text, inner);
+                let padding =
+                    inner.saturating_sub(usize::from(crate::render::text_columns(&fitted)));
+                spans.push(TextSpan::plain(format!("┌{}┐\n│", "─".repeat(inner))));
+                spans.push(TextSpan::plain(fitted));
+                spans.push(TextSpan::plain(format!(
+                    "{}│\n└{}┘",
+                    " ".repeat(padding),
+                    "─".repeat(inner)
+                )));
+            } else {
+                spans.push(preview);
+            }
+            return RichText {
+                spans,
+                overflow: TextOverflow::Clip,
+                rows: Some(self.rows()),
+                ..RichText::default()
+            };
+        }
+        if self.kind == ChoiceKind::Select && !self.expanded {
+            spans.push(TextSpan::plain(self.preview()));
+        } else {
+            for (index, line) in self.entry_lines(focused, rows).into_iter().enumerate() {
+                if index > 0 {
+                    spans.push(TextSpan::plain("\n"));
+                }
+                spans.push(line);
             }
         }
         RichText {
@@ -494,4 +941,18 @@ impl Choice {
             ..RichText::default()
         }
     }
+}
+
+/// Keep the leading graphemes of one line that fit within `columns` cells.
+pub(crate) fn fit_columns(text: &str, columns: usize) -> String {
+    let mut used = 0;
+    let mut fitted = String::new();
+    for (_, glyph, width) in termite_render::rendered_graphemes(text) {
+        if used + width > columns {
+            break;
+        }
+        used += width;
+        fitted.push_str(glyph);
+    }
+    fitted
 }

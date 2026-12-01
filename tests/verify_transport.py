@@ -287,6 +287,73 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
                 wait(b'"target":1')
                 wait(b'}\n')
                 request({"op": "poll_widget"}, f'"item":{item}'.encode())
+            floating = Path(__file__).parent / "fixtures" / "select-floating.ndjson"
+            select = next(step["request"] for step in map(json.loads, floating.read_text().splitlines())
+                          if step["request"]["op"] == "submit")
+            request(select, b'"lifecycle"')
+            # Open with Enter, skip the disabled row, then commit a menu row drawn over the button.
+            for sequence, item in [(b"\r", 11), (b"\x1b[B", 13)]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, f'"item":{item}'.encode())
+            request({"op": "draw"}, b'"snapshot"')
+            assert "    Four".encode() in output
+            request({"op": "inspect_cell", "column": 4, "row": 1}, b'"owner":1')
+            # The press commits and closes the menu, so the release reaches the cell beneath.
+            for report, marker in [(b"\x1b[<0;6;5M", b'"target":1'), (b"\x1b[<0;6;5m", b'"target":')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+            request({"op": "poll_widget"}, b'"kind":"chosen","selected":[14]')
+            # The terminal writes only changed cells, so inspect the committed preview.
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"F"')
+            request({"op": "inspect_cell", "column": 4, "row": 1}, b'"owner":9')
+            values = Path(__file__).parent / "fixtures" / "select-values.ndjson"
+            value_scenes = [step["request"] for step in map(json.loads, values.read_text().splitlines())
+                            if step["request"]["op"] == "submit"]
+            reset = {"op": "submit", "root": {"kind": "label", "key": 8, "text": "Reset"}}
+
+            def select_key(sequence, marker):
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, marker)
+
+            # A bordered menu fills rows 3-7; its border ignores clicks and a row commits.
+            request(reset, b'"lifecycle"')
+            request(value_scenes[0], b'"lifecycle"')
+            select_key(b"\r", b'"item":12')
+            for report, marker in [(b"\x1b[<0;6;4M", b"null"), (b"\x1b[<0;6;5M", b'"selected":[11]')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, marker)
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 3, "row": 1}, b'"symbol":"A"')
+            request({"op": "inspect_cell", "column": 0, "row": 3}, b'"owner":9')
+            # The clear row commits once and restores the prompt.
+            clearable = next(scene for scene in value_scenes
+                             if scene["root"]["children"][0].get("prompt") == "Pick one")
+            request(reset, b'"lifecycle"')
+            request(clearable, b'"lifecycle"')
+            for sequence, marker in [(b"\r", b'"item":12'), (b"\x1b[A", b'"item":11'),
+                                     (b"\x1b[A", b'"item":null'), (b"\r", b'"select_cleared"')]:
+                select_key(sequence, marker)
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"P"')
         if kind == "fullscreen":
             marker_fixture = Path(__file__).parent / "fixtures" / "subcell-markers.ndjson"
             marker_cases = [step["request"] for step in map(json.loads, marker_fixture.read_text().splitlines())
