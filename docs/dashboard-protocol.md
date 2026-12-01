@@ -1165,6 +1165,47 @@ renders embedded terminal controls as inert text. The session accepts up
 to 128 pending records of 16 KiB each.
 When the queue is full, drain it by drawing the destination and retry.
 
+ABI 1.NEXT adds output subscriptions beside the direct route. Send
+`subscribe_output` with the `key` of a mounted component, a nonempty
+`streams` list, and an optional `delivery` of `event` (default) or `log`.
+Event delivery queues a nonbubbling widget event for the subscriber,
+`{"kind":"output","stream":"stderr","text":"..."}`, with the subscriber's
+`key` and mount `generation`. The text is the submitted data, controls
+included. Log delivery requires a mounted log and appends the record with
+the route's control handling. Subscribing the same component again
+replaces its streams and delivery and keeps its place in the delivery
+order. `unsubscribe_output` with a `key` replies `removed` and discards
+that component's pending records. Unmounting a subscriber cancels its
+subscription. Other subscribers and the direct routes stay active.
+
+Each `write_output` call is one record. It is queued once, counts once
+against the 128-record limit, and goes to the stream's route followed by
+matching subscribers in registration order. `accepted` is true when the
+stream has a route or a subscriber. `poll_widget` and `draw` deliver
+pending events in submission order, and `draw` also appends log
+deliveries. A record waits while its destination is on a saved screen and
+never reaches a component remounted at the same key. Rerouting a stream
+discards only the route's pending deliveries.
+
+Rust exposes `Session::subscribe_output` with `OutputSubscription` and
+`OutputDelivery`, `Session::unsubscribe_output`, and
+`Session::output_writer`. An `OutputWriter` is a thread-safe
+`std::io::Write` adapter. Each write call becomes one record of at most
+16 KiB, ending on a character boundary. The writer stays valid across
+reroutes until the session closes. Python provides
+`termite_tui.capture_output(session, stdout=True, stderr=True, tee=False)`.
+It replaces `sys.stdout` and `sys.stderr` within a `with` block, sends
+each write as one record, and restores the previous streams when the
+block exits, including by an exception. Writes from other threads wait
+until the next owner-thread write, flush, or exit. With `tee`, each write
+is also echoed to the replaced stream. After the session closes, a
+captured write raises `BrokenPipeError`. Writes with no destination are
+discarded. Go provides `NewOutputWriter`, an `io.Writer`. C provides
+`termite_document_write_output`. C++ provides `authoring::write_output`
+and `authoring::OutputBuffer`, a stream buffer that submits each flush.
+Lua provides `authoring.write_output` and `authoring.output_printer`.
+Writes to file descriptors 1 and 2 still go directly to the host.
+
 An `animated` node takes a numerical `transition` ID, a `child`, and a
 `property` of `position`, `x`, `y`, `width`, `height`, `foreground`,
 or `background`. `position` takes a position sample. The other geometry

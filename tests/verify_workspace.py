@@ -97,6 +97,82 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         print(f"{name}: all {len(steps)} {fixture} replies match")
 
 
+def verify_python_capture():
+    """Scoped Python print capture reaches stream subscribers in order."""
+    import io
+    import threading
+    from termite_tui import Session, capture_output
+
+    def request(session, document):
+        return json.loads(session.runtime(json.dumps(document)))
+
+    def events(session):
+        received = []
+        while (event := request(session, {"op": "poll_widget"})) is not None:
+            assert event["outcome"]["kind"] == "output", event
+            received.append((event["key"], event["outcome"]["stream"], event["outcome"]["text"]))
+        return received
+
+    scene = {"kind": "column", "key": 1, "children": [
+        {"kind": "log", "key": 3, "limit": 4, "rows": 2},
+        {"kind": "label", "key": 4, "text": "both"},
+        {"kind": "label", "key": 5, "text": "errors"},
+    ]}
+    host_out, host_err = sys.stdout, sys.stderr
+    with Session(headless=True, columns=12, rows=4) as session:
+        request(session, {"op": "submit", "root": scene})
+        request(session, {"op": "subscribe_output", "key": 4, "streams": ["stdout", "stderr"]})
+        request(session, {"op": "subscribe_output", "key": 5, "streams": ["stderr"]})
+        with capture_output(session) as capture:
+            print("a", "b")
+            sys.stderr.write("warn")
+            worker = threading.Thread(target=print, args=("thread",))
+            worker.start()
+            worker.join()
+            try:
+                sys.stdout.fileno()
+                raise AssertionError("captured stdout exposed a descriptor")
+            except io.UnsupportedOperation:
+                pass
+        assert sys.stdout is host_out and sys.stderr is host_err
+        assert capture.session is session
+        assert events(session) == [
+            (4, "stdout", "a"), (4, "stdout", " "), (4, "stdout", "b"), (4, "stdout", "\n"),
+            (4, "stderr", "warn"), (5, "stderr", "warn"),
+            (4, "stdout", "thread"), (4, "stdout", "\n"),
+        ], "Python capture order"
+        with capture_output(session, stderr=False):
+            sys.stdout.write("é" * 9000)
+        assert events(session) == [(4, "stdout", "é" * 8192), (4, "stdout", "é" * 808)]
+
+        request(session, {"op": "unsubscribe_output", "key": 4})
+        echo = io.StringIO()
+        sys.stderr = echo
+        try:
+            try:
+                with capture_output(session, stdout=False, tee=True):
+                    assert sys.stdout is host_out and sys.stderr is not echo
+                    print("tee", file=sys.stderr)
+                    raise KeyError("scope")
+            except KeyError:
+                pass
+            assert sys.stdout is host_out and sys.stderr is echo
+        finally:
+            sys.stderr = host_err
+        assert echo.getvalue() == "tee\n", echo.getvalue()
+        assert events(session) == [(5, "stderr", "tee"), (5, "stderr", "\n")]
+
+        with capture_output(session, stdout=False) as closing:
+            session.close()
+            try:
+                sys.stderr.write("closed")
+                raise AssertionError("closed session accepted captured output")
+            except BrokenPipeError:
+                pass
+        assert sys.stderr is host_err and closing.session is session
+    print("Python: scoped output capture matches stream subscribers")
+
+
 def verify_terminal(stage, enhanced):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -295,6 +371,8 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-chrome-sizing")
     verify_replay(stage, sys.argv[2], "session-subtitle")
     verify_replay(stage, sys.argv[2], "application-output")
+    verify_replay(stage, sys.argv[2], "output-subscriptions")
+    verify_python_capture()
     verify_replay(stage, sys.argv[2], "timer-control")
     verify_replay(stage, sys.argv[2], "timer-missed-ticks")
     verify_replay(stage, sys.argv[2], "timer-diagnostics")

@@ -282,3 +282,6 @@ class Session:
         reply = (ct.c_uint8 * length.value)()
         _check(self._lib.termite_runtime_reply(self._handle, reply, length, ct.byref(length)))
         return bytes(reply).decode("utf-8")
+
+
+from .capture import OutputCapture, capture_output  # noqa: E402

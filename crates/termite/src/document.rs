@@ -507,6 +507,15 @@ enum Request {
         stream: crate::OutputStream,
         text: String,
     },
+    SubscribeOutput {
+        key: Key,
+        streams: Vec<crate::OutputStream>,
+        #[serde(default)]
+        delivery: crate::OutputDelivery,
+    },
+    UnsubscribeOutput {
+        key: Key,
+    },
     ScrollLog {
         key: Key,
         x: u16,
@@ -2800,6 +2809,18 @@ impl Request {
                 Value::Null
             }
             Self::WriteOutput { stream, text } => json!({"accepted":session.write_output(stream, &text)?}),
+            Self::SubscribeOutput {
+                key,
+                streams,
+                delivery,
+            } => {
+                let subscription = crate::OutputSubscription::new(&streams).delivery(delivery);
+                session.subscribe_output(key, subscription)?;
+                Value::Null
+            }
+            Self::UnsubscribeOutput { key } => {
+                json!({ "removed": session.unsubscribe_output(key)? })
+            }
             Self::ScrollLog { key, x, y } => {
                 session.scroll_log(key, x, y)?;
                 Value::Null
