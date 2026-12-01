@@ -450,6 +450,41 @@ boundaries, and delivers each write to every matching subscriber.
   and verify scoped Python capture without touching terminal protocol
   output.
 
+Implementation notes:
+
+- Subscriptions use `subscribe_output` (`key`, `streams`, `delivery`
+  of `event` or `log`) and `unsubscribe_output`. Output events reuse the
+  widget event queue as `{"kind":"output","stream","text"}` with the
+  subscriber's key and mount generation. Widget events never bubble, so
+  this queue gives the nonbubbling delivery. `poll_widget` delivers
+  pending events without a draw. Log deliveries wait for the next draw,
+  like the direct route.
+- A record lists its destinations when it is submitted. The direct route
+  comes first, followed by the subscribers in registration order. A
+  replaced filter keeps the owner's position, as a Python dict update
+  does upstream. Its pending records drop streams the owner no longer
+  receives. `write_output` reports `accepted` when either a route or a
+  subscriber matches. Rerouting removes only route deliveries, so pending
+  subscriber deliveries stay queued.
+- `OutputSender` keeps its route-bound contract and also feeds matching
+  subscribers. The new `OutputWriter` is not bound to a route. It stays
+  valid until the session closes, and it discards writes that have no
+  destination. Its `io::Write` implementation submits the longest valid
+  UTF-8 prefix, up to 16 KiB, so a character split at the end of one
+  write waits for the next call.
+- The Python helper submits on the session owner thread. Writes from
+  worker threads wait in order until the next owner-thread write, flush,
+  or scope exit, because the Python session is owned by one thread.
+  Echoing to the replaced stream is the explicit `tee=True` option, not
+  automatic for headless sessions. Captured streams expose no
+  `fileno()`, so writes to descriptors 1 and 2 stay with the host.
+- The C, C++, and Lua adapters build `write_output` requests. C++ also
+  provides a flush-driven `std::streambuf`, and Lua provides a
+  print-compatible function. Go provides a goroutine-safe `io.Writer`.
+  The shared replay, Rust tests, and Python capture check run against
+  the installed library. The C, C++, and Lua adapters have only local
+  checks. No local Go toolchain was available to compile the Go adapter.
+
 ## Empty ContentSwitcher selection
 
 Offer an opt-in empty selection on switchers, using the same mounted

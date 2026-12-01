@@ -2,9 +2,12 @@
 #define TERMITE_AUTHORING_HPP
 
 #include "termite_authoring.h"
+#include <functional>
 #include <span>
+#include <streambuf>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace termite::authoring {
@@ -46,6 +49,48 @@ inline std::string table_row(uint64_t key, std::span<const TermiteTableCell> cel
 inline std::string submit(const std::string &root) {
     return detail::write([&](auto writer) { termite_document_submit(writer, root.c_str()); });
 }
+
+/// One captured write for "stdout" or "stderr" as a `write_output` request.
+inline std::string write_output(const std::string &stream, const std::string &text) {
+    return detail::write([&](auto writer) {
+        termite_document_write_output(writer, stream.c_str(), text.c_str());
+    });
+}
+
+/// A stream buffer that turns each flush of an attached std::ostream into one
+/// `write_output` request and hands it to `sink`, for example a lambda that
+/// calls Session::runtime. Text is buffered until the stream flushes.
+class OutputBuffer : public std::streambuf {
+public:
+    OutputBuffer(std::string stream, std::function<void(const std::string &)> sink)
+        : stream_(std::move(stream)), sink_(std::move(sink)) {}
+    ~OutputBuffer() override { try { sync(); } catch (...) {} }
+
+protected:
+    int_type overflow(int_type ch) override {
+        if (!traits_type::eq_int_type(ch, traits_type::eof()))
+            pending_.push_back(traits_type::to_char_type(ch));
+        return traits_type::not_eof(ch);
+    }
+
+    std::streamsize xsputn(const char *data, std::streamsize count) override {
+        pending_.append(data, static_cast<size_t>(count));
+        return count;
+    }
+
+    int sync() override {
+        if (pending_.empty()) return 0;
+        std::string text;
+        text.swap(pending_);
+        sink_(write_output(stream_, text));
+        return 0;
+    }
+
+private:
+    std::string stream_;
+    std::function<void(const std::string &)> sink_;
+    std::string pending_;
+};
 
 }
 #endif

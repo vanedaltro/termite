@@ -560,6 +560,11 @@ pub enum WidgetOutcome {
         path: String,
         ticket: u64,
     },
+    /// A captured write delivered to an output subscriber.
+    Output {
+        stream: crate::OutputStream,
+        text: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -648,6 +653,7 @@ impl Session {
 
     pub fn poll_widget(&mut self) -> Result<Option<WidgetEvent>, Error> {
         self.ensure_open()?;
+        self.deliver_output_events();
         Ok(self.widget_events.pop_front())
     }
 

@@ -96,7 +96,7 @@ pub use notification::{
     DEFAULT_NOTIFICATION_TIMEOUT, Notification, NotificationClick, NotificationInfo,
     NotificationSender, NotificationSeverity,
 };
-pub use output::{OutputSender, OutputStream};
+pub use output::{OutputDelivery, OutputSender, OutputStream, OutputSubscription, OutputWriter};
 use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
