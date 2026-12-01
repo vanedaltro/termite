@@ -837,6 +837,61 @@ After the merge into `verify/milestone-6-handoff`, native replay of all
 --locked` passed 111 tests in 35 suites with 0 failures, and `openspec
 validate --all --strict` passed 13 of 13.
 
+### Incremental Markdown in ABI 1.81
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Verified locally with native builds on macOS at commit `623c518`, whose
+base contains `f741f1d`. Local checks pass.
+
+The [markdown-stream replay fixture](../../../tests/fixtures/markdown-stream.ndjson)
+is registered in [the workspace verifier](../../../tests/verify_workspace.py).
+It covers these scenarios in one viewer:
+
+- Bold and a link split across writes. `inspect_cell` checks bold and the
+  link target `https://example.com/docs`, and keyboard focus and
+  activation reach that link.
+- A heading completed by a later write, checked through the headings list
+  and `jump_markdown`.
+- Finish, which reports `changed` true and then false.
+- Keyed resubmission: the same source keeps the stream, and a new source
+  replaces it with `retained_bytes` 0.
+
+A second, tail-anchored viewer covers reading away from the tail. An Up
+key keeps the reading position across an append, End engages the tail
+again, and the wheel releases and re-engages it.
+
+Native replay of all 138 registered fixtures on the branch passed (138
+passed, 0 failed).
+
+[`crates/termite/tests/markdown_stream.rs`](../../../crates/termite/tests/markdown_stream.rs)
+has 8 passing tests. They compare every two-part split and every
+per-character stream of a corpus, and 600 generated streams, with a
+complete parse. They also check that kept blocks are dropped when a
+reference definition appears, that appends are rejected after finish and
+for components that are not viewers, keyed resubmission, and the tail
+anchor release and re-engage.
+
+Gates:
+
+- `cargo test --workspace --all-targets --locked`: 35 suites, 112 tests,
+  0 failures.
+- `cargo fmt --all --check`: clean.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: passed with no warnings.
+- `openspec validate --all --strict`: 13 of 13 passed.
+- `tests/verify_dependency_profiles.py`: passed (alloc-only renderer: 11
+  packages; all features: 142 packages).
+
+No live profile was required. The six-API run happens in the release
+suite through the shared document ABI.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+140 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 119 tests with 0 failures, `cargo fmt --all -- --check`
+was clean, and `openspec validate --all --strict` passed 13 of 13.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

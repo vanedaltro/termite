@@ -1178,7 +1178,7 @@ activates it. `widget_state` returns headings and the scroll position.
 `jump_markdown` with `key` and zero-based `heading` brings a heading into
 view using the current viewport width.
 
-ABI 1.NEXT adds incremental Markdown. `append_markdown` with `key` and a
+ABI 1.81 adds incremental Markdown. `append_markdown` with `key` and a
 `source` fragment appends to the mounted viewer's retained source and parses
 it as one document, so emphasis, links and headings split across writes
 render once they complete. The reply's `retained_bytes` counts the leading

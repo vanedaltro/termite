@@ -197,7 +197,7 @@ and links, headings, keyed replacement, reading away from the tail,
 and completion across the installed APIs.
 [Mounted comparison](catalog-evidence.md#streamed-markdown-and-split-inline-markup)
 
-Implementation notes for ABI 1.NEXT:
+Implementation notes for ABI 1.81:
 
 - `MarkdownDocument` retains its source. An append keeps the rendered
   spans and headings before a checkpoint and parses the rest again. The
