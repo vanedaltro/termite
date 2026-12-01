@@ -396,6 +396,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "data-table-sort")
     verify_replay(stage, sys.argv[2], "field-validation")
     verify_replay(stage, sys.argv[2], "input-template")
+    verify_replay(stage, sys.argv[2], "input-template-groups")
     verify_replay(stage, sys.argv[2], "field-validation-events")
     verify_replay(stage, sys.argv[2], "field-patterns")
     verify_replay(stage, sys.argv[2], "host-field-validation")

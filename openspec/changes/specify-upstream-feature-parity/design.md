@@ -1601,6 +1601,23 @@ values, selection extension, application binding precedence,
 read-only, validation, and one-step undo across the installed APIs.
 [Pinned group probe](catalog-evidence.md#masked-input-group-commands)
 
+Implementation notes:
+
+- Group commands apply to every template field without a new option.
+  Fields without a template still leave these modified keys unclaimed.
+- Navigation boundaries also include offset 0, as the pinned field
+  does when no earlier separator exists. A leading separator therefore
+  has a boundary before it.
+- Ctrl+Left and Ctrl+Right start from the caret and collapse an
+  unextended selection. Ctrl+Alt, Super, Meta and Hyper combinations,
+  Ctrl+Shift+W and Ctrl+Shift+Backspace stay unclaimed.
+- From a separator, forward clearing covers the following group.
+  When nothing applies, the commands reuse the single-slot deletion
+  result and leave the value unchanged.
+- No scene field or capability is added. The shared document path
+  reaches the behavior through the existing editor key routing.
+  [Group replay](../../../tests/fixtures/input-template-groups.ndjson)
+
 ## Proposed floating Select menu
 
 Add an opt-in floating presentation to the existing single-select
