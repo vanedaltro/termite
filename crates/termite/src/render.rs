@@ -1142,6 +1142,7 @@ pub(crate) struct Details<'a> {
     pub title: &'a str,
     pub subtitle: &'a str,
     pub hints: &'a [crate::chrome::KeyHint],
+    pub binding_table: &'a [crate::BindingTableSection],
     pub contextual_help: Option<&'a str>,
     pub selectors: SelectorContext<'a>,
     pub hover_cell: Option<(u16, u16)>,
@@ -3041,10 +3042,22 @@ impl<'view> Painter<'_, 'view> {
             Chrome::Header => {
                 self.frame.chrome_measurements.header = true;
             }
-            Chrome::Footer | Chrome::KeyPanel { .. } | Chrome::HelpPanel { .. } => {
+            Chrome::Footer
+            | Chrome::KeyPanel { .. }
+            | Chrome::HelpPanel { .. }
+            | Chrome::BindingTable { .. } => {
                 self.frame.chrome_measurements.hints = true;
             }
             _ => {}
+        }
+        if let Chrome::BindingTable { help, .. } = chrome {
+            let width = crate::chrome::binding_table_columns(self.details.binding_table);
+            return match self.details.contextual_help.filter(|_| *help) {
+                Some(source) => width.max(span_columns(
+                    &crate::MarkdownDocument::parse(source).text().spans,
+                )),
+                None => width,
+            };
         }
         let width = span_columns(
             &chrome
@@ -4123,6 +4136,9 @@ impl<'view> Painter<'_, 'view> {
             Kind::Chrome(crate::Chrome::HelpPanel { .. }) => {
                 self.paint_help(node.key, bounds, clip)
             }
+            Kind::Chrome(crate::Chrome::BindingTable { help, .. }) => {
+                self.paint_binding_table(node, bounds, clip, *help)
+            }
             Kind::Chrome(chrome) => {
                 let text = chrome.display(
                     bounds.width,
@@ -4471,6 +4487,85 @@ impl<'view> Painter<'_, 'view> {
             }
             _ => {}
         }
+    }
+
+    fn paint_binding_table(&mut self, node: &Node, bounds: Rect, clip: Rect, help: bool) {
+        let table = self.details.binding_table;
+        let help = help
+            .then_some(self.details.contextual_help)
+            .flatten()
+            .map(|source| crate::MarkdownDocument::parse(source).into_attributed_text());
+        let (mut glyphs, mut attributes): (Vec<_>, Vec<_>) = help
+            .as_ref()
+            .map_or_else(Vec::new, |help| {
+                let limit = if table.is_empty() {
+                    bounds.height
+                } else {
+                    bounds.height.saturating_sub(1).div_ceil(2)
+                };
+                help.layout(bounds.width, limit, None)
+            })
+            .into_iter()
+            .unzip();
+        let help_rows = glyphs.last().map_or(0, |glyph| glyph.row + 1);
+        let area = Rect {
+            y: bounds.y + i32::from(help_rows),
+            height: bounds.height - help_rows,
+            ..bounds
+        };
+        let (settings, colors) = self.styles.resolve_scrollbars(
+            &self.path,
+            self.details.selectors,
+            crate::Scrollbars {
+                vertical: crate::ScrollbarAxis {
+                    visibility: crate::ScrollbarVisibility::Auto,
+                    thickness: 1,
+                },
+                ..crate::Scrollbars::default()
+            },
+        );
+        let mut width = area.width;
+        let (layout, table_glyphs) = loop {
+            let (table_glyphs, rows) = crate::chrome::binding_table_layout(table, width);
+            let layout = crate::scroll::ScrollLayout::new(
+                area,
+                Size::new(width, rows),
+                0,
+                node.flow_scroll.1,
+                settings,
+            );
+            if layout.viewport.width >= width || area.empty() {
+                break (layout, table_glyphs);
+            }
+            width = layout.viewport.width;
+        };
+        if self.frame.scroll_layout(node.key) != Some(layout) {
+            let regions = Arc::make_mut(&mut self.frame.scroll_regions);
+            if let Some((_, previous)) = regions.iter_mut().find(|(owner, _)| *owner == node.key) {
+                *previous = layout;
+            } else {
+                regions.push((node.key, layout));
+            }
+        }
+        let offset = layout.state.y;
+        let visible = layout.viewport.height;
+        for (mut glyph, attribute) in table_glyphs {
+            if glyph.row < offset || glyph.row - offset >= visible {
+                continue;
+            }
+            glyph.row = glyph.row - offset + help_rows;
+            glyphs.push(glyph);
+            attributes.push(attribute);
+        }
+        self.paint_glyphs_with_attributes(
+            node.key,
+            bounds,
+            clip,
+            self.theme.text,
+            glyphs,
+            &attributes,
+        );
+        self.paint_scrollbars(node.key, layout, &colors, clip);
     }
 
     fn paint_help(&mut self, key: Key, bounds: Rect, clip: Rect) {

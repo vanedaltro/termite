@@ -283,6 +283,24 @@ enum Request {
         binding: KeyBinding,
     },
     KeyHints,
+    RegisterBinding {
+        scope: BindingScope,
+        binding: KeyBinding,
+        #[serde(default)]
+        presentation: SceneBindingPresentation,
+        #[serde(default)]
+        availability: crate::BindingAvailability,
+    },
+    SetBindingAvailability {
+        scope: BindingScope,
+        shortcut: crate::Shortcut,
+        availability: crate::BindingAvailability,
+    },
+    SetBindingHeading {
+        scope: BindingScope,
+        heading: Option<String>,
+    },
+    BindingTable,
     HeaderTall {
         key: Key,
     },
@@ -942,6 +960,42 @@ impl SceneTableCursorStyle {
     }
 }
 
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneBindingPresentation {
+    display: Option<String>,
+    description: Option<SceneInlineText>,
+    tooltip: Option<String>,
+    #[serde(default)]
+    system: bool,
+}
+
+fn binding_table_reply(sections: &[crate::BindingTableSection]) -> Value {
+    Value::Array(
+        sections
+            .iter()
+            .map(|section| {
+                json!({
+                    "heading": section.heading,
+                    "rows": section.rows.iter().map(|row| json!({
+                        "action": row.action,
+                        "keys": row.keys,
+                        "description": row
+                            .description
+                            .as_text()
+                            .spans
+                            .iter()
+                            .map(|span| span.text.as_str())
+                            .collect::<String>(),
+                        "tooltip": row.tooltip,
+                        "available": row.available,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect(),
+    )
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum SceneInlineText {
@@ -1142,9 +1196,13 @@ enum SceneLayout {
     },
     KeyPanel {
         rows: u16,
+        #[serde(default)]
+        table: bool,
     },
     HelpPanel {
         rows: u16,
+        #[serde(default)]
+        table: bool,
     },
     Separator,
     Placeholder {
@@ -1681,8 +1739,22 @@ impl SceneLayout {
                 options.groups,
             )
             .with_footer_palette(options.palette),
-            Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
-            Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
+            Self::KeyPanel { rows, table } => Node::chrome(
+                key,
+                if table {
+                    Chrome::BindingTable { rows, help: false }
+                } else {
+                    Chrome::KeyPanel { rows }
+                },
+            ),
+            Self::HelpPanel { rows, table } => Node::chrome(
+                key,
+                if table {
+                    Chrome::BindingTable { rows, help: true }
+                } else {
+                    Chrome::HelpPanel { rows }
+                },
+            ),
             Self::Separator => Node::chrome(key, Chrome::Separator),
             Self::Placeholder { text } => Node::chrome(key, Chrome::Placeholder(text)),
             Self::Digits { value } => Node::chrome(key, Chrome::Digits(value)),
@@ -2515,6 +2587,37 @@ impl Request {
                 json!(null)
             }
             Self::KeyHints => json!(session.key_hints()?),
+            Self::RegisterBinding {
+                scope,
+                binding,
+                presentation,
+                availability,
+            } => {
+                let mut registration = crate::BindingRegistration::new(binding)
+                    .system(presentation.system)
+                    .availability(availability);
+                registration.display = presentation.display;
+                registration.tooltip = presentation.tooltip;
+                registration.description = presentation
+                    .description
+                    .map(SceneInlineText::build)
+                    .transpose()?;
+                session.register_binding(scope, registration)?;
+                json!(null)
+            }
+            Self::SetBindingAvailability {
+                scope,
+                shortcut,
+                availability,
+            } => {
+                session.set_binding_availability(scope, &shortcut, availability)?;
+                json!(null)
+            }
+            Self::SetBindingHeading { scope, heading } => {
+                session.set_binding_heading(scope, heading)?;
+                json!(null)
+            }
+            Self::BindingTable => binding_table_reply(&session.binding_table()?),
             Self::HeaderTall { key } => json!(session.header_tall(key)?),
             Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
             Self::NameScreen { name } => {

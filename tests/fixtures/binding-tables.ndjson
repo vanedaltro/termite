@@ -1,0 +1,49 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":30,"rows":24}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":30,"rows":24}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"help":"Root guide","children":[{"kind":"row","key":2,"children":[{"kind":"button","key":3,"text":"Edit","action":3,"help":"**Editor** guide"},{"kind":"button","key":4,"text":"View","action":4}]},{"kind":"key_panel","key":5,"rows":11,"table":true},{"kind":"help_panel","key":6,"rows":12,"table":true}]}},"expect":{}}
+{"request":{"op":"set_binding_heading","scope":{"component":3},"heading":"Editor"},"expect":null}
+{"request":{"op":"set_binding_heading","scope":{"component":2},"heading":"Pane"},"expect":null}
+{"request":{"op":"set_binding_heading","scope":"screen","heading":"Screen"},"expect":null}
+{"request":{"op":"set_binding_heading","scope":"global","heading":"App"},"expect":null}
+{"request":{"op":"register_binding","scope":{"component":3},"binding":{"shortcut":{"key":{"character":"x"}},"label":"Cut","action":40},"presentation":{"display":"X","description":[{"text":"Cut","style":{"bold":true}}],"tooltip":"clip"}},"expect":null}
+{"request":{"op":"register_binding","scope":{"component":3},"binding":{"shortcut":{"key":{"character":"x"},"modifiers":{"control":true}},"label":"Later","action":40},"presentation":{"display":"X","tooltip":"later"}},"expect":null}
+{"request":{"op":"register_binding","scope":{"component":3},"binding":{"shortcut":{"key":{"character":"y"}},"label":"Later","action":40},"presentation":{"display":"Y"}},"expect":null}
+{"request":{"op":"register_binding","scope":"screen","binding":{"shortcut":{"key":{"character":"p"}},"label":"Print","action":45,"priority":5}},"expect":null}
+{"request":{"op":"register_binding","scope":{"component":3},"binding":{"shortcut":{"key":{"character":"p"}},"label":"Paste","action":46}},"expect":null}
+{"request":{"op":"register_binding","scope":{"component":3},"binding":{"shortcut":{"key":{"character":"t"}},"label":"","action":41},"presentation":{"tooltip":"tip only"}},"expect":null}
+{"request":{"op":"register_binding","scope":{"component":3},"binding":{"shortcut":{"key":{"character":"k"}},"label":"Keep","action":60},"availability":"listed"},"expect":null}
+{"request":{"op":"register_binding","scope":{"component":2},"binding":{"shortcut":{"key":{"character":"c"}},"label":"Cut pane","action":40}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"k"}},"label":"App keep","action":61}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"q"}},"label":"Cut all","action":40}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"s"}},"label":"Save","action":42},"presentation":{"system":true}},"expect":null}
+{"request":{"op":"binding_table"},"expect":[{"heading":"Editor","rows":[{"action":40,"keys":["X","Y"],"description":"Cut","tooltip":"clip","available":true}]},{"heading":"Screen","rows":[{"action":45,"keys":["p"],"description":"Print","tooltip":null,"available":true}]},{"heading":"Editor","rows":[{"action":41,"keys":["t"],"description":"","tooltip":"tip only","available":true},{"action":60,"keys":["k"],"description":"Keep","tooltip":null,"available":false}]},{"heading":"Pane","rows":[{"action":40,"keys":["c"],"description":"Cut pane","tooltip":null,"available":true}]},{"heading":"App","rows":[{"action":40,"keys":["q"],"description":"Cut all","tooltip":null,"available":true}]}]}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"Editor"],[0,2,"X Y Cut clip"],[0,3,"Screen"],[0,4,"p   Print"],[0,5,"Editor"],[0,6,"t   tip only"],[0,7,"k   Keep"],[0,8,"Pane"],[0,9,"c   Cut pane"],[0,10,"App"],[0,11,"q   Cut all"],[0,12,"Editor guide"],[0,13,"Editor"],[0,14,"X Y Cut clip"],[0,23,"q   Cut all"]],"cell_styles":[[0,1,{"bold":true}],[0,2,{"bold":false}],[4,2,{"bold":true}],[8,2,{"bold":false}],[0,13,{"bold":true}]]}
+{"request":{"op":"inspect_cell","column":8,"row":2,"attributes":true},"expect":{"symbol":"c","attributes":{"dim":true}}}
+{"request":{"op":"inspect_cell","column":4,"row":6,"attributes":true},"expect":{"symbol":"t","attributes":{"dim":true}}}
+{"request":{"op":"inspect_cell","column":4,"row":7,"attributes":true},"expect":{"symbol":"K","attributes":{"dim":false}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"k"},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":61}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"s"},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":42}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"p"},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":45}}}
+{"request":{"op":"set_binding_availability","scope":{"component":3},"shortcut":{"key":{"character":"k"}},"availability":"hidden"},"expect":null}
+{"request":{"op":"binding_table"},"expect":[{"heading":"Editor","rows":[{"action":40,"keys":["X","Y"],"description":"Cut","tooltip":"clip","available":true}]},{"heading":"Screen","rows":[{"action":45,"keys":["p"],"description":"Print","tooltip":null,"available":true}]},{"heading":"Editor","rows":[{"action":41,"keys":["t"],"description":"","tooltip":"tip only","available":true}]},{"heading":"App","rows":[{"action":61,"keys":["k"],"description":"App keep","tooltip":null,"available":true}]},{"heading":"Pane","rows":[{"action":40,"keys":["c"],"description":"Cut pane","tooltip":null,"available":true}]},{"heading":"App","rows":[{"action":40,"keys":["q"],"description":"Cut all","tooltip":null,"available":true}]}]}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,7,"App     "],[0,8,"k   App keep"],[0,9,"Pane"],[29,1,"█"],[29,11,"░"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"k"},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":61}}}
+{"request":{"op":"set_binding_availability","scope":{"component":3},"shortcut":{"key":{"character":"k"}},"availability":"enabled"},"expect":null}
+{"request":{"op":"binding_table"},"expect":[{"heading":"Editor","rows":[{"action":40,"keys":["X","Y"],"description":"Cut","tooltip":"clip","available":true}]},{"heading":"Screen","rows":[{"action":45,"keys":["p"],"description":"Print","tooltip":null,"available":true}]},{"heading":"Editor","rows":[{"action":41,"keys":["t"],"description":"","tooltip":"tip only","available":true},{"action":60,"keys":["k"],"description":"Keep","tooltip":null,"available":true}]},{"heading":"Pane","rows":[{"action":40,"keys":["c"],"description":"Cut pane","tooltip":null,"available":true}]},{"heading":"App","rows":[{"action":40,"keys":["q"],"description":"Cut all","tooltip":null,"available":true}]}]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"k"},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":60}}}
+{"request":{"op":"push_screen","name":"modal","screen":{"modal":{"bounds":{"x":20,"y":0,"width":10,"height":1}}},"root":{"kind":"button","key":3,"text":"Modal","action":34}},"expect":null}
+{"request":{"op":"binding_table"},"expect":[{"heading":"App","rows":[{"action":61,"keys":["k"],"description":"App keep","tooltip":null,"available":true},{"action":40,"keys":["q"],"description":"Cut all","tooltip":null,"available":true}]}]}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[20,0,"Modal"],[0,1,"Editor"],[0,2,"X Y Cut clip"],[0,3,"Screen"],[0,4,"p   Print"],[0,5,"Editor"],[0,6,"t   tip only"],[0,7,"k   Keep"],[0,8,"Pane"],[0,9,"c   Cut pane"],[0,10,"App"],[0,11,"q   Cut all"],[0,12,"Editor guide"],[0,13,"Editor"],[0,14,"X Y Cut clip"],[0,23,"q   Cut all"]]}
+{"request":{"op":"pop_screen"},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"Editor"],[0,2,"X Y Cut clip"],[0,3,"Screen"],[0,4,"p   Print"],[0,5,"Editor"],[0,6,"t   tip only"],[0,7,"k   Keep"],[0,8,"Pane"],[0,9,"c   Cut pane"],[0,10,"App"],[0,11,"q   Cut all"],[0,12,"Editor guide"],[0,13,"Editor"],[0,14,"X Y Cut clip"],[0,23,"q   Cut all"]]}
+{"request":{"op":"focus","key":4},"expect":null}
+{"request":{"op":"binding_table"},"expect":[{"heading":"Screen","rows":[{"action":45,"keys":["p"],"description":"Print","tooltip":null,"available":true}]},{"heading":"App","rows":[{"action":61,"keys":["k"],"description":"App keep","tooltip":null,"available":true}]},{"heading":"Pane","rows":[{"action":40,"keys":["c"],"description":"Cut pane","tooltip":null,"available":true}]},{"heading":"App","rows":[{"action":40,"keys":["q"],"description":"Cut all","tooltip":null,"available":true}]}]}
+{"request":{"op":"draw"},"expect":{"focus":4},"cells":[[0,1,"Screen"],[0,2,"p Print"],[0,3,"App"],[0,4,"k App keep"],[0,5,"Pane"],[0,6,"c Cut pane"],[0,7,"App"],[0,8,"q Cut all"],[0,9,"                              "],[0,12,"Root guide"],[0,13,"Screen"],[0,20,"q Cut all"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"k"},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":61}}}
+{"request":{"op":"key_hints"},"expect":[{"label":"Print","action":45},{"label":"App keep","action":61},{"label":"Cut pane","action":40},{"label":"Cut all","action":40},{"label":"Save","action":42}]}

@@ -198,6 +198,8 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "screen-modes")
     verify_replay(stage, sys.argv[2], "screen-maximize")
     verify_replay(stage, sys.argv[2], "help-panels")
+    verify_replay(stage, sys.argv[2], "binding-tables")
+    verify_replay(stage, sys.argv[2], "binding-table-scroll")
     verify_replay(stage, sys.argv[2], "messages")
     verify_replay(stage, sys.argv[2], "reactive-state")
     verify_replay(stage, sys.argv[2], "reactive-refresh")

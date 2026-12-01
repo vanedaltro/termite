@@ -778,7 +778,10 @@ impl Session {
                 self.styles.uses_overflow
                     || matches!(
                         node.kind,
-                        crate::ComponentKind::Scroll | crate::ComponentKind::Footer
+                        crate::ComponentKind::Scroll
+                            | crate::ComponentKind::Footer
+                            | crate::ComponentKind::KeyPanel
+                            | crate::ComponentKind::HelpPanel
                     )
             })
             .map(|node| node.id.key)
@@ -803,7 +806,10 @@ impl Session {
 fn store_node_offset(node: &mut crate::Node, x: u16, y: u16) -> bool {
     let (old_x, old_y) = match &mut node.kind {
         Kind::Scroll { x, y, .. } => (x, y),
-        Kind::Row(_) | Kind::Column(_) | Kind::Footer(_) => {
+        Kind::Row(_)
+        | Kind::Column(_)
+        | Kind::Footer(_)
+        | Kind::Chrome(crate::Chrome::BindingTable { .. }) => {
             (&mut node.flow_scroll.0, &mut node.flow_scroll.1)
         }
         _ => return false,

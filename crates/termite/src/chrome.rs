@@ -259,18 +259,33 @@ impl KeyHint {
 pub enum Chrome {
     Header,
     Footer,
-    KeyPanel { rows: u16 },
-    HelpPanel { rows: u16 },
+    KeyPanel {
+        rows: u16,
+    },
+    HelpPanel {
+        rows: u16,
+    },
+    /// A key panel, or a help panel when `help` is set, that groups the active
+    /// bindings into a scrollable table with namespace headings.
+    BindingTable {
+        rows: u16,
+        help: bool,
+    },
     Separator,
     Placeholder(String),
     Digits(i64),
-    Welcome { title: String, subtitle: String },
+    Welcome {
+        title: String,
+        subtitle: String,
+    },
 }
 
 impl Chrome {
     pub(crate) fn rows(&self) -> u16 {
         match self {
-            Self::KeyPanel { rows } | Self::HelpPanel { rows } => *rows,
+            Self::KeyPanel { rows }
+            | Self::HelpPanel { rows }
+            | Self::BindingTable { rows, .. } => *rows,
             Self::Digits(_) => 3,
             Self::Welcome { .. } => 2,
             _ => 1,
@@ -300,7 +315,7 @@ impl Chrome {
                 spans
             }
             Self::Footer => return footer_text(hints, FooterPresentation::default(), &[], None),
-            Self::KeyPanel { .. } | Self::HelpPanel { .. } => {
+            Self::KeyPanel { .. } | Self::HelpPanel { .. } | Self::BindingTable { .. } => {
                 let lines: Vec<_> = hints
                     .iter()
                     .filter(|hint| hint.visible())
@@ -330,37 +345,43 @@ impl Chrome {
 }
 
 pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<KeyHint> {
-    let mut output = Vec::new();
-    for binding in bindings {
-        let modifiers = binding.shortcut.modifiers;
-        let mut chord = String::new();
-        for (enabled, prefix) in [
-            (modifiers.control, "Ctrl+"),
-            (modifiers.alt, "Alt+"),
-            (modifiers.shift, "Shift+"),
-            (modifiers.super_key, "Super+"),
-            (modifiers.hyper, "Hyper+"),
-            (modifiers.meta, "Meta+"),
-        ] {
-            if enabled {
-                chord.push_str(prefix);
+    bindings
+        .iter()
+        .map(|binding| {
+            let chord = chord_label(&binding.shortcut);
+            KeyHint {
+                text: format!("{chord} {}", binding.label),
+                chord_len: chord.len(),
+                action: binding.action,
+                shortcut: binding.shortcut.clone(),
             }
+        })
+        .collect()
+}
+
+/// The compact chord text used by key hints and binding tables.
+pub(crate) fn chord_label(shortcut: &Shortcut) -> String {
+    let modifiers = shortcut.modifiers;
+    let mut chord = String::new();
+    for (enabled, prefix) in [
+        (modifiers.control, "Ctrl+"),
+        (modifiers.alt, "Alt+"),
+        (modifiers.shift, "Shift+"),
+        (modifiers.super_key, "Super+"),
+        (modifiers.hyper, "Hyper+"),
+        (modifiers.meta, "Meta+"),
+    ] {
+        if enabled {
+            chord.push_str(prefix);
         }
-        let key = match &binding.shortcut.key {
-            KeySymbol::Character(' ') => "Space".to_owned(),
-            KeySymbol::Character(ch) => ch.to_string(),
-            KeySymbol::Function(number) => format!("F{number}"),
-            other => format!("{other:?}"),
-        };
-        chord.push_str(&key);
-        output.push(KeyHint {
-            text: format!("{chord} {}", binding.label),
-            chord_len: chord.len(),
-            action: binding.action,
-            shortcut: binding.shortcut.clone(),
-        });
     }
-    output
+    match &shortcut.key {
+        KeySymbol::Character(' ') => chord.push_str("Space"),
+        KeySymbol::Character(ch) => chord.push(*ch),
+        KeySymbol::Function(number) => chord.push_str(&format!("F{number}")),
+        other => chord.push_str(&format!("{other:?}")),
+    }
+    chord
 }
 
 fn footer_text(
@@ -467,4 +488,129 @@ fn digits(value: i64) -> String {
         })
         .collect();
     lines.join("\n")
+}
+
+/// Laid-out binding-table glyphs with their inline attributes.
+pub(crate) type TableGlyphs = Vec<(crate::TextGlyph<'static>, crate::TextAttributeOverrides)>;
+
+fn table_keys(row: &crate::BindingTableRow) -> String {
+    row.keys.join(" ")
+}
+
+fn table_description(row: &crate::BindingTableRow) -> crate::AttributedRichText {
+    let mut spans = row.description.clone().into_spans();
+    if let Some(tooltip) = &row.tooltip {
+        let described = spans.iter().any(|span| !span.span.text.is_empty());
+        spans.push(crate::AttributedTextSpan {
+            span: TextSpan::plain(if described {
+                format!(" {tooltip}")
+            } else {
+                tooltip.clone()
+            }),
+            attributes: crate::TextAttributeOverrides {
+                dim: Some(true),
+                ..crate::TextAttributeOverrides::default()
+            },
+        });
+    }
+    crate::AttributedRichText::new(spans).with_wrap_trim(true)
+}
+
+fn table_key_columns(sections: &[crate::BindingTableSection]) -> u16 {
+    sections
+        .iter()
+        .flat_map(|section| &section.rows)
+        .map(|row| crate::render::text_columns(&table_keys(row)))
+        .max()
+        .unwrap_or(0)
+}
+
+/// The single-line width of a binding table, used for intrinsic sizing.
+pub(crate) fn binding_table_columns(sections: &[crate::BindingTableSection]) -> u16 {
+    let keys = table_key_columns(sections);
+    sections
+        .iter()
+        .flat_map(|section| {
+            let heading = section
+                .heading
+                .as_deref()
+                .map_or(0, crate::render::text_columns);
+            section
+                .rows
+                .iter()
+                .map(move |row| {
+                    let description = table_description(row);
+                    keys.saturating_add(1)
+                        .saturating_add(crate::render::span_columns(&description.as_text().spans))
+                })
+                .chain(std::iter::once(heading))
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// Lay out namespace headings, a chord column and wrapped descriptions.
+///
+/// Rows are relative to the first table row and are not clipped vertically.
+pub(crate) fn binding_table_layout(
+    sections: &[crate::BindingTableSection],
+    width: u16,
+) -> (TableGlyphs, u16) {
+    let owned = |(glyph, attributes): (crate::TextGlyph<'_>, crate::TextAttributeOverrides),
+                 column: u16,
+                 row: u16| {
+        (
+            crate::TextGlyph {
+                column: glyph.column + column,
+                row: glyph.row + row,
+                text: glyph.text,
+                width: glyph.width,
+                style: glyph.style,
+                target: None,
+            },
+            attributes,
+        )
+    };
+    let keys = table_key_columns(sections).min(width);
+    let description_width = width.saturating_sub(keys.saturating_add(1));
+    let mut glyphs = Vec::new();
+    let mut row = 0u16;
+    for section in sections {
+        if let Some(heading) = &section.heading {
+            let heading = crate::AttributedRichText::from(RichText::new(vec![
+                TextSpan::plain(heading.clone()).styled(TextStyle {
+                    bold: Some(true),
+                    ..TextStyle::default()
+                }),
+            ]))
+            .with_wrap_trim(true);
+            let laid_out = heading.layout(width, u16::MAX, None);
+            let rows = laid_out.last().map_or(1, |glyph| glyph.0.row + 1);
+            glyphs.extend(laid_out.into_iter().map(|glyph| owned(glyph, 0, row)));
+            row = row.saturating_add(rows);
+        }
+        for entry in &section.rows {
+            let chord = crate::AttributedRichText::from(RichText::plain(table_keys(entry)))
+                .with_flow(crate::TextAlign::Start, TextOverflow::Clip);
+            glyphs.extend(
+                chord
+                    .layout(keys, 1, None)
+                    .into_iter()
+                    .map(|glyph| owned(glyph, 0, row)),
+            );
+            let mut rows = 1;
+            if description_width > 0 {
+                let description = table_description(entry);
+                let laid_out = description.layout(description_width, u16::MAX, None);
+                rows = laid_out.last().map_or(1, |glyph| glyph.0.row + 1);
+                glyphs.extend(
+                    laid_out
+                        .into_iter()
+                        .map(|glyph| owned(glyph, keys + 1, row)),
+                );
+            }
+            row = row.saturating_add(rows);
+        }
+    }
+    (glyphs, row)
 }

@@ -111,7 +111,10 @@ pub use scheduler::{
 };
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 use shortcuts::Shortcuts;
-pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
+pub use shortcuts::{
+    BindingAvailability, BindingRegistration, BindingScope, BindingTableRow, BindingTableSection,
+    KeyBinding, Shortcut,
+};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::{EditorSyntax, LogHighlight, LogHighlightRule};
@@ -1020,11 +1023,13 @@ impl Session {
         }
         if self.dirty != Invalidation::None || self.frame.is_none() {
             let hints = chrome::format_hints(&self.key_hints()?);
+            let binding_table = self.binding_table()?;
             let (title, subtitle) = self.navigation.titles.resolve(&self.title, &self.subtitle);
             let details = render::Details {
                 title,
                 subtitle,
                 hints: &hints,
+                binding_table: &binding_table,
                 contextual_help: contextual_help(self.root.as_ref(), &self.components, self.focus),
                 selectors: self.selector_context(),
                 hover_cell: self.routing.hover_cell,
