@@ -1181,6 +1181,77 @@ After the merge into `verify/milestone-6-handoff`, native replay of all
 single-process verifier, including `verifyClipboard` and the automatic
 tooltip check merged earlier, also passed on the merged tree.
 
+### Aligned reveal and scroll motion in ABI 1.87
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Two new shared replays are registered in `tests/verify_workspace.py`.
+
+[`aligned-reveal`](../../../tests/fixtures/aligned-reveal.ndjson) (44
+checkpoints) reproduces the pinned Textual 8.2.8 probe geometry: a
+six-row viewport with a two-row target at content row 10. Nearest
+reveal stops at 6, center at 8 and start at 10, and centering from
+offset 30 returns to 8. It also covers:
+
+- an eight-row target that keeps its leading edge visible at 12
+- horizontal nearest, center and start at x=10, 15 and 20
+- a locked inner owner: ordinary centered reveal leaves both owners at
+  0, forced reveal moves the inner owner to 4 (clamped) and the outer
+  to 2
+
+[`scroll-motion`](../../../tests/fixtures/scroll-motion.ndjson) (109
+checkpoints) covers:
+
+- an ease-out 0→16 scroll: offset 7 at 100 ms, scrollbar thumb and
+  painted rows at the sampled offset, pointer press and release hitting
+  the row painted at the sampled offset (key 109), one completion and
+  then null
+- independent axes: a vertical replacement at (5,5) leaves horizontal
+  motion running, giving (8,3) and then (10,0); only the replacement's
+  action fires
+- relative motion with speed timing (2, then 4)
+- wheel interruption that discards the completion
+- a resize that clamps the destination from 24 to 20 mid-flight
+- reduced motion, both immediate and mid-flight
+- a scrollbar track page that supersedes motion
+- unmount discarding the completion
+- an animated forced nested reveal moving both owners together (2/2,
+  then 4/4) with one completion owned by the revealed component
+- a locked axis completing at once without moving
+
+Gate results:
+
+- Native replay of all 146 registered fixtures passed.
+- `cargo test --workspace --all-targets --locked` passed, including
+  four new native tests in
+  [`crates/termite/tests/scroll_regions.rs`](../../../crates/termite/tests/scroll_regions.rs)
+  (rejections of unknown targets and invalid speeds with no movement,
+  document field rejections, clock sampling and completion without
+  drawing, pause and resume across a pushed screen).
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13/13.
+- `verify_dependency_profiles.py` passed (Ratatui-free, alloc-only
+  renderer checked).
+- The live PTY suspension check (26x8 crossterm) passed with the new
+  scroll-motion block.
+- The full Chromium suite passed with the new `verifyScrollMotion`.
+
+The six installed consumer APIs were not run here. The two fixtures
+reach them through the shared document ABI in the release suite.
+
+The branch left the ABI number unchanged and marked the new fields
+"ABI 1.NEXT". The merge assigned ABI 1.87.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+148 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 154 tests in 40 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13. The Crossterm fullscreen 26x8 PTY suspension check, which now runs
+the terminal effects and live scroll motion blocks together, and
+`verify_dependency_profiles.py` also passed on the merged tree.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
