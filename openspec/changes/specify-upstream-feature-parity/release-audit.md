@@ -768,6 +768,75 @@ failures. `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
 --all --strict` passed 13 of 13, and `verify_dependency_profiles.py`
 passed. Not yet run: the six-API release suite and hosted CI.
 
+### Screen maximize and restore in ABI 1.80
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Verified locally with native builds on macOS at commit `a8a7266`.
+
+The new [replay fixture](../../../tests/fixtures/screen-maximize.ndjson)
+has 66 steps and is registered in
+[the workspace verifier](../../../tests/verify_workspace.py). It covers:
+
+- Direct maximize of an edited field, with the footer kept at the bottom
+  edge (`text_at` returns the footer action) and the outside input's
+  former cell hitting the maximized field.
+- Tab staying on the field, then a resize from 24x6 to 30x5 that reflows
+  it with focus kept.
+- An ancestor (`container`) request that picks the eligible row, with Tab
+  and pointer input cycling between the two peers.
+- Restore at the new size with edits and geometry intact, after which Tab
+  reaches the outside input.
+- Focus moving into the maximized subtree when it was outside it.
+- Modal isolation: the modal reports `maximized` null, keeps its own Tab
+  order and can maximize its own button. The base screen's maximized
+  field comes back after pop.
+- A keyed resubmit keeping the maximized component, and a replacement
+  with a different kind clearing it.
+- A `#form .edited` background selector still applying to the maximized
+  field.
+
+A deliberately wrong expectation made the fixture fail, so the matcher is
+checking it. Native replay of all 138 registered fixtures passed (138
+passed, 0 failed).
+
+[`crates/termite/tests/maximize.rs`](../../../crates/termite/tests/maximize.rs)
+adds 6 Rust tests:
+
+- Rejections, including the default for scroll containers and plain
+  rows, which need the opt-in. These are: a label, `maximizable(false)`,
+  a scroll container, a row without opt-in, and an unknown key. Each
+  leaves the current state unchanged.
+- Fallback of a container request to the component itself.
+- Hidden siblings refusing focus, plus geometry and `hit_test` checks
+  before and after restore.
+- A modal being unable to maximize the suspended screen, which keeps its
+  state after pop.
+- A stylesheet-hidden or removed component restoring the layout.
+- A closed session rejecting all three operations.
+
+Gates:
+
+- `cargo test --workspace --all-targets --locked`: 35 suites, 110 tests,
+  0 failures.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: clean.
+- `openspec validate --all --strict`: 13 passed.
+- `tests/verify_dependency_profiles.py`: passed.
+- `cargo fmt --all`: applied.
+
+Live checks: the new PTY check in the 26x8 fullscreen Crossterm block of
+`verify_suspension` passed natively (a deliberately wrong expectation made
+it fail), and the new Chromium check `verifyMaximize` passed in the full
+`verify_browser.cjs` run. The installed-API replays for C, C++, Python, Go
+and Lua were not run; that happens in the release suite.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+139 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 111 tests in 35 suites with 0 failures, and `openspec
+validate --all --strict` passed 13 of 13.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

@@ -91,7 +91,7 @@ popover still spans those coordinates.
 
 ABI 1.7 advertises `TERMITE_CAP_SCREEN_MODES`. Every session starts in the `default` mode. Each mode holds its own screen names, stack, and focus. A switch can suspend a modal and restores it on return. The switch emits the existing screen suspend and resume events, releases pointer capture, and cancels the active command query. Adding an inactive mode leaves the visible screen and focus in place. Removing one releases its owners, shortcuts, and timers. Existing screen commands address the active mode.
 
-ABI 1.NEXT adds screen maximize and restore. `maximize` presents a
+ABI 1.80 adds screen maximize and restore. `maximize` presents a
 mounted component in the active screen's whole presentation area, or the
 modal's bounds on a modal. Footer nodes that are children of the
 component's ancestors stay at the bottom edge in their natural height.
