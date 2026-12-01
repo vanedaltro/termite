@@ -68,7 +68,24 @@ The editor SHALL support selection, editing, clipboard integration where availab
 - AND insertion is a single undoable edit and focus mode preserves the document
 - AND an invalid width leaves the previous configuration intact
 
+#### Scenario: Decorate the cursor line and matching bracket
+- GIVEN a document editor enables cursor-line highlighting, bracket matching and a blinking caret
+- WHEN the caret rests beside a bracket whose partner is in the document
+- THEN the cursor row and both brackets SHALL use their configured styles without changing geometry
+- AND an unmatched bracket or disabled option SHALL leave the cells unstyled
+- AND the caret SHALL alternate visibility on the session clock while focused, stay visible after input, and stay steady under reduced motion
+
 ## ADDED Requirements
+
+### Requirement: Field input restrictions
+Text fields SHALL optionally reject typed or pasted text that would exceed a maximum length, violate a numeric field type, or fail an application-supplied character pattern, independently of validation.
+
+#### Scenario: Reject restricted keystrokes and paste
+- GIVEN a field restricts its value to signed integers and a maximum length
+- WHEN the user types or pastes characters that would produce a disallowed value
+- THEN the field SHALL keep its previous value and caret and report one restricted event per rejected edit
+- AND accepted characters SHALL produce ordinary edit events and validation
+- AND the field SHALL emit a terminal bell for a rejected edit only when the application enables that response
 
 ### Requirement: Field validation diagnostics
 Text fields SHALL support multiple ordered validators and expose their

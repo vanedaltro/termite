@@ -145,6 +145,13 @@ Grid SHALL support explicit rows and columns, track sizing, gutters and cell spa
 - AND each layer clips to its own remaining viewport while fixed edges stay in place
 - AND changing layer order changes painting and hit testing while preserving the positions within each layer
 
+#### Scenario: Derive item grid columns from a minimum width
+- GIVEN an item grid has a minimum column width and more children than fit in one row
+- WHEN the container is laid out at several widths
+- THEN the column count SHALL be the largest count whose columns meet the minimum, with at least one column
+- AND children SHALL fill rows in order, and leftover cells SHALL be distributed across the columns
+- AND row heights SHALL stretch children to the tallest member unless stretching is disabled
+
 ### Requirement: Positioning and layer composition
 The compositor SHALL support offsets, overlay and flow positioning, ordered layers, visibility, excluded layout nodes, shadows and clipped painting; hit testing SHALL use the same visible stacking order.
 
@@ -281,3 +288,11 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - THEN the thumb SHALL use its active style during the drag
 - AND the offset SHALL clamp to the track's corresponding limit
 - AND the released pointer SHALL follow normal hit testing
+
+#### Scenario: Keep an anchored region at its end
+
+- GIVEN an application anchors a scroll region to its end
+- WHEN children are appended or grow
+- THEN the region SHALL keep its offset at the new end
+- AND a user or programmatic scroll away from the end SHALL release the anchor while keeping the position
+- AND returning to the end SHALL restore following
