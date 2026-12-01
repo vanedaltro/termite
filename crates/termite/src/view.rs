@@ -77,6 +77,7 @@ pub(crate) enum Kind {
         text: String,
         action: ActionId,
         enabled: bool,
+        styled: Option<Box<AttributedRichText>>,
     },
 }
 
@@ -291,6 +292,7 @@ impl Node {
                 text: text.into(),
                 action,
                 enabled: true,
+                styled: None,
             },
         )
     }
@@ -388,6 +390,25 @@ impl Node {
 
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
         Self::new(key, Kind::Canvas(commands))
+    }
+
+    /// Paint an attributed label on a button instead of its plain text.
+    /// Explicit inline actions in the label report text activation on a completed click.
+    pub fn with_styled_label(mut self, label: AttributedRichText) -> Self {
+        if let Kind::Button { styled, .. } = &mut self.kind {
+            *styled = Some(Box::new(label));
+        }
+        self
+    }
+
+    /// Paint an attributed caption for the pane with `pane` as its node key.
+    /// A collapsible title wraps its rows; a tab paints its first line in a
+    /// slot as wide as its widest line.
+    pub fn with_pane_styled_label(mut self, pane: Key, label: AttributedRichText) -> Self {
+        if let Kind::Panes(panes) = &mut self.kind {
+            panes.styled_labels.insert(pane, label);
+        }
+        self
     }
 
     pub fn disabled(mut self) -> Self {
@@ -586,6 +607,12 @@ impl Node {
                 Kind::Widget(widget) if !widget.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
+                Kind::Button {
+                    styled: Some(label),
+                    ..
+                } if !crate::label::valid(label) => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
                 Kind::MarkedChart {
                     widget: Widget::Chart(chart),
                     modes,
@@ -710,7 +737,13 @@ impl Node {
             Kind::Widget(Widget::Editor(_)) => Some("text"),
             Kind::Panes(panes) => {
                 let (column, row) = cell?;
-                let x = pane_header_column(frame, self.key, column, row)?;
+                let x = pane_header_column(
+                    frame,
+                    |width| panes.header_rows(width),
+                    self.key,
+                    column,
+                    row,
+                )?;
                 panes.click(x).map(|_| "pointer")
             }
             Kind::Widget(Widget::Choice(choice)) => {
@@ -968,7 +1001,7 @@ impl Node {
             Kind::Sparkline(plot) => plot.rows,
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {
-                let header = u16::from(panes.has_header());
+                let header = panes.header_rows(width);
                 header.saturating_add(panes.child().map_or(0, |child| measure(child, width)))
             }
 

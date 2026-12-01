@@ -292,6 +292,8 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-chrome-alignment")
     verify_replay(stage, sys.argv[2], "tab-strip")
     verify_replay(stage, sys.argv[2], "collapsible-symbols")
+    verify_replay(stage, sys.argv[2], "styled-labels")
+    verify_replay(stage, sys.argv[2], "styled-choices")
     verify_replay(stage, sys.argv[2], "switcher-empty")
     verify_replay(stage, sys.argv[2], "stylesheet-chrome-sizing")
     verify_replay(stage, sys.argv[2], "session-subtitle")

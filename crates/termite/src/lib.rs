@@ -16,6 +16,7 @@ mod editor;
 mod field_validation;
 mod input;
 mod input_template;
+mod label;
 mod layout;
 mod log_view;
 mod markdown;

@@ -535,6 +535,37 @@ style, wide glyph hits, runtime replacement and inline click behavior.
   selects the configured prompt, and multi-select toggles retain the
   first line's inline attributes.
 
+Implementation notes:
+
+- The scene uses one optional `styled_label` field on buttons, choice
+  items, tree entries and pane items, and `styled_prompt` on a select.
+  Each accepts a plain string, attributed spans or `{"markup": ...}`.
+  Rust keeps the existing struct literals; the labels are attached with
+  `Node::with_styled_label`, `Node::with_pane_styled_label`,
+  `Choice::with_styled_label`, `Choice::with_styled_prompt` and
+  `Tree::with_styled_label`, keyed by item, entry or pane node key.
+  A key that names no item is rejected at submit.
+- A styled button paints its first line, like the plain button. A
+  styled select prompt keeps the plain prompt's one-line contract.
+  Styled labels on tree entries apply to configured entries, not to
+  application-loaded directory listings.
+- Choices, trees and pane captions emit their ordinary outcome on the
+  primary press. To keep the text activation first and still require a
+  completed click, a press over an explicit inline target in one of
+  these labels defers the control's press outcome to the matching
+  release, where the control handles it as before. Releasing over a
+  different owner, item or target cancels both, matching the pinned
+  click semantics. Buttons already act on release and need no deferral.
+- The cursor, focus, active tab and disabled colors and weight replace
+  span colors; span attributes such as italic and underline remain. The
+  active tab underline is added to the styled caption's runs.
+- A styled collapsible title word-wraps. The floating Select menu now
+  clears inherited inline targets under its surface before painting its
+  own rows.
+- No live terminal or Chromium check was added for this unit because it
+  lists no required live profile; the shared replays cover the routed
+  pointer path through all six installed APIs.
+
 ## Proposed widget part styles
 
 The [component class audit](catalog-evidence.md#widget-part-styling)

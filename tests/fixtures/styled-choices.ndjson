@@ -1,0 +1,105 @@
+{"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 20, "rows": 12}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 20, "rows": 12}}}
+{"request": {"op": "stylesheet", "css": "#multi, #check { width: auto; }"}, "expect": null}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "choice", "key": 2, "id": "sel", "control": "select", "value_policy": "clearable", "rows": 4, "styled_prompt": {"markup": "[underline]Pick[/]"}, "items": [{"key": 11, "label": "one", "styled_label": {"markup": "[italic]界[/]1"}}, {"key": 12, "label": "two", "styled_label": {"markup": "[underline]u2[/]"}}]}, {"kind": "choice", "key": 3, "id": "multi", "control": "multi_select", "rows": 2, "items": [{"key": 21, "label": "m", "styled_label": {"markup": "[italic]界[/]ab  \nsecond line"}}, {"key": 22, "label": "[b]two[/b]"}]}, {"kind": "choice", "key": 4, "id": "check", "control": "checkbox", "button_first": false, "items": [{"key": 31, "label": "c", "styled_label": {"markup": "[bold]A[/]\tB  \nhidden"}}]}, {"kind": "choice", "key": 5, "control": "radio", "rows": 2, "button_first": false, "items": [{"key": 41, "label": "r", "styled_label": {"markup": "[italic]界[/] on"}}, {"key": 42, "label": "Two"}]}]}}, "expect": {}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "▾ Pick"], [0, 1, "[ ] "], [6, 1, "ab"], [0, 2, "[ ] [b]two[/b]"], [0, 3, "A       B [ ]"], [2, 4, " on (*)"], [0, 5, "Two ( )"]], "cell_styles": [[4, 1, {"symbol": "界", "width": 2}], [0, 4, {"symbol": "界", "width": 2}]]}
+{"request": {"op": "inspect_cell", "column": 2, "row": 0, "attributes": true}, "expect": {"symbol": "P", "attributes": {"underline": "single"}}}
+{"request": {"op": "inspect_cell", "column": 0, "row": 3, "attributes": true}, "expect": {"symbol": "A", "bold": true}}
+{"request": {"op": "inspect", "selector": "#multi"}, "expect": {"geometry": [{"key": 3, "bounds": [0, 1, 14, 2]}]}}
+{"request": {"op": "inspect", "selector": "#check"}, "expect": {"geometry": [{"key": 4, "bounds": [0, 3, 13, 1]}]}}
+{"request": {"op": "focus", "key": 2}, "expect": null}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "cursor"}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "    Pick"], [0, 1, "    "], [6, 1, "1"], [0, 2, "    u2"]], "cell_styles": [[4, 1, {"symbol": "界", "width": 2}]]}
+{"request": {"op": "inspect_cell", "column": 4, "row": 0, "attributes": true}, "expect": {"symbol": "P", "foreground": 2, "attributes": {"underline": "single"}}}
+{"request": {"op": "inspect_cell", "column": 4, "row": 1, "attributes": true}, "expect": {"symbol": "界", "attributes": {"italic": true}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 1, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "chosen", "item": 11, "selected": [11]}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "▾ "], [4, 0, "1"]], "cell_styles": [[2, 0, {"symbol": "界", "width": 2}]]}
+{"request": {"op": "inspect_cell", "column": 2, "row": 0, "attributes": true}, "expect": {"symbol": "界", "attributes": {"italic": true}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "cursor", "item": 11}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 2, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "chosen", "item": 12, "selected": [12]}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "▾ u2"]]}
+{"request": {"op": "inspect_cell", "column": 2, "row": 0, "attributes": true}, "expect": {"symbol": "u", "attributes": {"italic": false, "underline": "single"}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "cursor", "item": 12}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "select_cleared"}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "▾ Pick"]]}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "choice", "key": 2, "id": "sel", "control": "select", "value_policy": "clearable", "rows": 4, "styled_prompt": [{"text": "Ch", "attributes": {"italic": true}}, {"text": "oose"}], "items": [{"key": 11, "label": "one", "styled_label": {"markup": "[italic]界[/]1"}}, {"key": 12, "label": "two", "styled_label": {"markup": "[underline]u2[/]"}}]}, {"kind": "choice", "key": 3, "id": "multi", "control": "multi_select", "rows": 2, "items": [{"key": 21, "label": "m", "styled_label": {"markup": "[italic]界[/]ab  \nsecond line"}}, {"key": 22, "label": "[b]two[/b]"}]}, {"kind": "choice", "key": 4, "id": "check", "control": "checkbox", "button_first": false, "items": [{"key": 31, "label": "c", "styled_label": {"markup": "[bold]A[/]\tB  \nhidden"}}]}, {"kind": "choice", "key": 5, "control": "radio", "rows": 2, "button_first": false, "items": [{"key": 41, "label": "r", "styled_label": {"markup": "[italic]界[/] on"}}, {"key": 42, "label": "Two"}]}]}}, "expect": {"lifecycle": []}}
+{"request": {"op": "widget_state", "key": 2}, "expect": {"selected": []}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "▾ Choose"]]}
+{"request": {"op": "inspect_cell", "column": 2, "row": 0, "attributes": true}, "expect": {"symbol": "C", "attributes": {"italic": true}}}
+{"request": {"op": "inspect_cell", "column": 4, "row": 0, "attributes": true}, "expect": {"symbol": "o", "attributes": {"italic": false}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 1, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 3, "outcome": {"kind": "targeted", "key": 3}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 1, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 3, "outcome": {"kind": "targeted", "key": 3}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 3, "outcome": {"kind": "chosen", "item": 21, "selected": [21]}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 1, "[x] "], [6, 1, "ab"]], "cell_styles": [[4, 1, {"symbol": "界", "width": 2}]]}
+{"request": {"op": "inspect_cell", "column": 4, "row": 1, "attributes": true}, "expect": {"symbol": "界", "foreground": 2, "bold": true, "attributes": {"italic": true}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 1, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 3, "outcome": {"kind": "targeted", "key": 3}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 1, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 3, "outcome": {"kind": "targeted", "key": 3}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 3, "outcome": {"kind": "chosen", "item": 21, "selected": []}}}
+{"request": {"op": "inspect_cell", "column": 4, "row": 1, "attributes": true}, "expect": {"symbol": "界", "attributes": {"italic": true}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 12, "row": 3, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 4, "outcome": {"kind": "targeted", "key": 4}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 12, "row": 3, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 4, "outcome": {"kind": "targeted", "key": 4}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 4, "outcome": {"kind": "chosen", "item": 31, "selected": [31]}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 3, "A       B [x]"]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 5, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 5, "outcome": {"kind": "targeted", "key": 5}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 5, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 5, "outcome": {"kind": "targeted", "key": 5}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 5, "outcome": {"kind": "chosen", "item": 42, "selected": [42]}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 4, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 5, "outcome": {"kind": "targeted", "key": 5}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 4, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 5, "outcome": {"kind": "targeted", "key": 5}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 5, "outcome": {"kind": "chosen", "item": 41, "selected": [41]}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[2, 4, " on (*)"], [0, 5, "Two ( )"]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 16, "rows": 8}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 16, "rows": 8}}}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "choice", "key": 2, "control": "select", "presentation": "floating", "value_policy": "clearable", "styled_prompt": {"markup": "[italic]Pick[/]"}, "items": [{"key": 11, "label": "one", "styled_label": [{"text": "界", "target": {"action": 71}, "attributes": {"italic": true}}, {"text": "1"}]}, {"key": 12, "label": "two", "disabled": true, "styled_label": {"markup": "[action=72]no[/]"}}, {"key": 13, "label": "three", "styled_label": {"markup": "[underline]u3[/]"}}]}, {"kind": "label", "key": 3, "text": "below"}]}}, "expect": {}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "cursor"}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "▾ Pick"], [0, 1, "    Pick"], [0, 2, "    "], [6, 2, "1"], [0, 3, "    no"], [0, 4, "    u3"]], "cell_styles": [[4, 2, {"symbol": "界", "width": 2}]]}
+{"request": {"op": "inspect_cell", "column": 5, "row": 2, "attributes": true}, "expect": {"symbol": "", "owner": 2, "text_target": {"key": 2, "target": {"action": 71}}}}
+{"request": {"op": "inspect_cell", "column": 4, "row": 4, "attributes": true}, "expect": {"symbol": "u", "text_target": null, "attributes": {"italic": false, "underline": "single"}}}
+{"request": {"op": "inspect_cell", "column": 4, "row": 5, "attributes": true}, "expect": {"text_target": null}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 3, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 3, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "text_activated", "target": {"action": 72}}}}
+{"request": {"op": "poll_widget"}, "expect": null}
+{"request": {"op": "widget_state", "key": 2}, "expect": {"expanded": true, "selected": []}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 2, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 5, "row": 2, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "text_activated", "target": {"action": 71}}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "chosen", "item": 11, "selected": [11]}}}
+{"request": {"op": "poll_widget"}, "expect": null}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "▾ "], [4, 0, "1"], [0, 1, "below"]], "cell_styles": [[2, 0, {"symbol": "界", "width": 2}]]}
+{"request": {"op": "inspect_cell", "column": 2, "row": 0, "attributes": true}, "expect": {"symbol": "界", "attributes": {"italic": true}}}

@@ -1,15 +1,16 @@
 //! Keyed choice and list state shared by the terminal controls.
 
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Color, InteractionInput, Key, KeyPhase, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle,
-    WidgetOutcome, widget::ScrollMovement,
+    AttributedRichText, AttributedTextSpan, Color, InteractionInput, Key, KeyPhase, KeySymbol,
+    RichText, TextAlign, TextOverflow, TextSpan, TextStyle, WidgetOutcome, label,
+    widget::ScrollMovement,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -97,6 +98,8 @@ pub struct Choice {
     value_policy: SelectValuePolicy,
     search: bool,
     prompt: String,
+    styled_prompt: Option<AttributedRichText>,
+    styled_labels: BTreeMap<Key, AttributedRichText>,
     blank_cursor: bool,
     query: String,
     query_at: Option<Duration>,
@@ -129,6 +132,8 @@ impl Choice {
             value_policy: SelectValuePolicy::Legacy,
             search: false,
             prompt: "Choose".to_owned(),
+            styled_prompt: None,
+            styled_labels: BTreeMap::new(),
             blank_cursor: false,
             query: String::new(),
             query_at: None,
@@ -163,6 +168,18 @@ impl Choice {
     /// Text shown when no value is committed, also used by the clear row.
     pub fn with_prompt(mut self, prompt: impl Into<String>) -> Self {
         self.prompt = prompt.into();
+        self
+    }
+
+    /// Show an attributed prompt instead of the plain prompt text.
+    pub fn with_styled_prompt(mut self, prompt: AttributedRichText) -> Self {
+        self.styled_prompt = Some(prompt);
+        self
+    }
+
+    /// Show an attributed label for the item with `key` instead of its plain label.
+    pub fn with_styled_label(mut self, key: Key, label: AttributedRichText) -> Self {
+        self.styled_labels.insert(key, label);
         self
     }
 
@@ -201,6 +218,7 @@ impl Choice {
             && self.value_policy == SelectValuePolicy::Legacy
             && !self.search
             && self.prompt == "Choose"
+            && self.styled_prompt.is_none()
     }
 
     fn blank(&self) -> bool {
@@ -412,6 +430,18 @@ impl Choice {
             && (self.kind == ChoiceKind::Select || self.select_options_default())
             && (self.value_policy != SelectValuePolicy::Required || self.selected.len() == 1)
             && !self.prompt.contains(['\n', '\r'])
+            && self.styled_prompt.as_ref().is_none_or(|prompt| {
+                label::valid(prompt)
+                    && !prompt
+                        .as_text()
+                        .spans
+                        .iter()
+                        .any(|span| span.text.contains(['\n', '\r']))
+            })
+            && self
+                .styled_labels
+                .iter()
+                .all(|(key, text)| keys.contains(key) && label::valid(text))
     }
 
     pub(crate) fn enabled(&self) -> bool {
@@ -802,12 +832,35 @@ impl Choice {
         }
     }
 
-    fn row_text(&self, item: &ChoiceItem, indicator: &str) -> String {
-        let label = self.row_label(item);
+    /// The first label line, attributed when the item has a styled label.
+    fn row_label_spans(&self, item: &ChoiceItem, style: TextStyle) -> Vec<AttributedTextSpan> {
+        match self.styled_labels.get(&item.key) {
+            Some(text) => label::with_state(label::first_line(text, !self.button_first), style),
+            None => vec![label::plain(self.row_label(item), style)],
+        }
+    }
+
+    fn row_spans(
+        &self,
+        item: &ChoiceItem,
+        indicator: &str,
+        style: TextStyle,
+    ) -> Vec<AttributedTextSpan> {
+        let mut spans = Vec::new();
         if self.button_first {
-            format!("{indicator} {label}")
+            spans.push(label::plain(format!("{indicator} "), style));
+            spans.extend(self.row_label_spans(item, style));
         } else {
-            format!("{label} {indicator}")
+            spans.extend(self.row_label_spans(item, style));
+            spans.push(label::plain(format!(" {indicator}"), style));
+        }
+        spans
+    }
+
+    fn prompt_spans(&self, style: TextStyle) -> Vec<AttributedTextSpan> {
+        match &self.styled_prompt {
+            Some(prompt) => label::with_state(label::first_line(prompt, false), style),
+            None => vec![label::plain(self.prompt.as_str(), style)],
         }
     }
 
@@ -815,15 +868,17 @@ impl Choice {
         let widest = self
             .items
             .iter()
-            .map(|item| crate::render::text_columns(&self.row_text(item, "   ")))
+            .map(|item| label::columns(&self.row_spans(item, "   ", TextStyle::default())))
             .max()
             .unwrap_or(0);
         if self.kind != ChoiceKind::Select {
             return widest;
         }
-        let prompt = crate::render::text_columns(&format!("▾ {}", self.prompt));
+        let mut prompt = vec![label::plain("▾ ", TextStyle::default())];
+        prompt.extend(self.prompt_spans(TextStyle::default()));
+        let prompt = label::columns(&prompt);
         let blank = if self.blank() {
-            crate::render::text_columns(&format!("    {}", self.prompt))
+            prompt.saturating_add(2)
         } else {
             0
         };
@@ -831,38 +886,32 @@ impl Choice {
         widest.max(prompt).max(blank).saturating_add(border)
     }
 
-    fn preview(&self) -> String {
-        let current = self
+    fn preview(&self) -> Vec<AttributedTextSpan> {
+        let style = TextStyle::default();
+        let mut spans = vec![label::plain("▾ ", style)];
+        match self
             .items
             .iter()
             .find(|item| self.selected.contains(&item.key))
-            .map_or(self.prompt.as_str(), |item| self.row_label(item));
-        format!("▾ {current}")
+        {
+            Some(item) => spans.extend(self.row_label_spans(item, style)),
+            None => spans.extend(self.prompt_spans(style)),
+        }
+        spans
     }
 
-    fn entry_line(&self, slot: Slot, focused: bool) -> TextSpan {
+    fn entry_line(&self, slot: Slot, focused: bool) -> Vec<AttributedTextSpan> {
         let cursor = focused && self.cursor_slot() == Some(slot);
-        let (text, disabled) = match slot {
-            Slot::Blank => (format!("    {}", self.prompt), false),
-            Slot::Item(key) => {
-                let item = self
-                    .items
+        let item = match slot {
+            Slot::Blank => None,
+            Slot::Item(key) => Some(
+                self.items
                     .iter()
                     .find(|item| item.key == key)
-                    .expect("menu entries name existing items");
-                let selected = self.selected.contains(&item.key);
-                let prefix = match (self.kind, selected) {
-                    (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, true) => "[x]",
-                    (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, false) => "[ ]",
-                    (ChoiceKind::Switch, true) => "on ",
-                    (ChoiceKind::Switch, false) => "off",
-                    (ChoiceKind::Radio, true) => "(*)",
-                    (ChoiceKind::Radio, false) => "( )",
-                    _ => "   ",
-                };
-                (self.row_text(item, prefix), item.disabled)
-            }
+                    .expect("menu entries name existing items"),
+            ),
         };
+        let disabled = item.is_some_and(|item| item.disabled);
         let style = TextStyle {
             foreground: if disabled || (!cursor && slot == Slot::Blank) {
                 Some(Color::Indexed(8))
@@ -872,10 +921,25 @@ impl Choice {
             bold: cursor.then_some(true),
             ..TextStyle::default()
         };
-        TextSpan::plain(text).styled(style)
+        let Some(item) = item else {
+            let mut spans = vec![label::plain("    ", style)];
+            spans.extend(self.prompt_spans(style));
+            return spans;
+        };
+        let selected = self.selected.contains(&item.key);
+        let prefix = match (self.kind, selected) {
+            (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, true) => "[x]",
+            (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, false) => "[ ]",
+            (ChoiceKind::Switch, true) => "on ",
+            (ChoiceKind::Switch, false) => "off",
+            (ChoiceKind::Radio, true) => "(*)",
+            (ChoiceKind::Radio, false) => "( )",
+            _ => "   ",
+        };
+        self.row_spans(item, prefix, style)
     }
 
-    fn entry_lines(&self, focused: bool, rows: u16) -> Vec<TextSpan> {
+    fn entry_lines(&self, focused: bool, rows: u16) -> Vec<Vec<AttributedTextSpan>> {
         (self.displayed_offset(rows)..self.entry_count())
             .take(usize::from(rows))
             .filter_map(|index| self.entry(index))
@@ -884,7 +948,7 @@ impl Choice {
     }
 
     /// Visible rows of an open floating menu, starting at its scroll offset.
-    pub(crate) fn menu_lines(&self, focused: bool, rows: u16) -> Vec<TextSpan> {
+    pub(crate) fn menu_lines(&self, focused: bool, rows: u16) -> Vec<Vec<AttributedTextSpan>> {
         self.entry_lines(focused, rows.max(1))
     }
 
@@ -897,50 +961,93 @@ impl Choice {
             .map(|(_, disabled)| !disabled)
     }
 
-    pub(crate) fn display(&self, focused: bool, allocated_rows: u16, columns: u16) -> RichText {
-        let mut spans = Vec::new();
+    /// The item shown on a visible list row. `menu` names the rows of an open
+    /// floating menu; otherwise `row` is relative to the arranged control.
+    pub(crate) fn item_at_row(&self, row: u16, allocated_rows: u16, menu: bool) -> Option<Key> {
+        if self.floating() != menu || (self.kind == ChoiceKind::Select && !self.expanded) {
+            return None;
+        }
         let rows = self.viewport_rows(allocated_rows);
+        if row >= rows {
+            return None;
+        }
+        match self
+            .entry(self.displayed_offset(rows) + usize::from(row))?
+            .0
+        {
+            Slot::Item(key) => Some(key),
+            Slot::Blank => None,
+        }
+    }
+
+    pub(crate) fn has_styled_labels(&self) -> bool {
+        !self.styled_labels.is_empty() || self.styled_prompt.is_some()
+    }
+
+    pub(crate) fn display(&self, focused: bool, allocated_rows: u16, columns: u16) -> RichText {
+        self.display_attributed(focused, allocated_rows, columns)
+            .into_text()
+    }
+
+    pub(crate) fn display_attributed(
+        &self,
+        focused: bool,
+        allocated_rows: u16,
+        columns: u16,
+    ) -> AttributedRichText {
+        let mut spans: Vec<AttributedTextSpan> = Vec::new();
+        let rows = self.viewport_rows(allocated_rows);
+        let finish = |spans, rows| {
+            AttributedRichText::new(spans)
+                .with_flow(TextAlign::Start, TextOverflow::Clip)
+                .with_viewport(0, 0, Some(rows))
+        };
         if self.floating() {
-            let preview = TextSpan::plain(self.preview());
+            let preview = self.preview();
             if self.bordered() {
                 let inner = usize::from(columns.saturating_sub(2));
-                let fitted = fit_columns(&preview.text, inner);
-                let padding =
-                    inner.saturating_sub(usize::from(crate::render::text_columns(&fitted)));
-                spans.push(TextSpan::plain(format!("┌{}┐\n│", "─".repeat(inner))));
-                spans.push(TextSpan::plain(fitted));
-                spans.push(TextSpan::plain(format!(
-                    "{}│\n└{}┘",
-                    " ".repeat(padding),
-                    "─".repeat(inner)
-                )));
+                let fitted = fit_spans(preview, inner);
+                let padding = inner.saturating_sub(usize::from(label::columns(&fitted)));
+                spans.push(TextSpan::plain(format!("┌{}┐\n│", "─".repeat(inner))).into());
+                spans.extend(fitted);
+                spans.push(
+                    TextSpan::plain(format!("{}│\n└{}┘", " ".repeat(padding), "─".repeat(inner)))
+                        .into(),
+                );
             } else {
-                spans.push(preview);
+                spans.extend(preview);
             }
-            return RichText {
-                spans,
-                overflow: TextOverflow::Clip,
-                rows: Some(self.rows()),
-                ..RichText::default()
-            };
+            return finish(spans, self.rows());
         }
         if self.kind == ChoiceKind::Select && !self.expanded {
-            spans.push(TextSpan::plain(self.preview()));
+            spans.extend(self.preview());
         } else {
             for (index, line) in self.entry_lines(focused, rows).into_iter().enumerate() {
                 if index > 0 {
-                    spans.push(TextSpan::plain("\n"));
+                    spans.push(TextSpan::plain("\n").into());
                 }
-                spans.push(line);
+                spans.extend(line);
             }
         }
-        RichText {
-            spans,
-            overflow: TextOverflow::Clip,
-            rows: Some(rows),
-            ..RichText::default()
+        finish(spans, rows)
+    }
+}
+
+/// Keep the leading graphemes of attributed runs that fit within `columns` cells.
+pub(crate) fn fit_spans(spans: Vec<AttributedTextSpan>, columns: usize) -> Vec<AttributedTextSpan> {
+    let mut used = 0;
+    let mut fitted = Vec::new();
+    for mut span in spans {
+        let text = fit_columns(&span.span.text, columns.saturating_sub(used));
+        let full = text.len() == span.span.text.len();
+        used += usize::from(crate::render::text_columns(&text));
+        span.span.text = text;
+        fitted.push(span);
+        if !full {
+            break;
         }
     }
+    fitted
 }
 
 /// Keep the leading graphemes of one line that fit within `columns` cells.

@@ -64,7 +64,7 @@ impl Session {
                 clip,
                 items,
             },
-            &lines,
+            lines,
             self.theme.button,
             bordered,
         );

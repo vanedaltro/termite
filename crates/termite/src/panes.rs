@@ -1,12 +1,14 @@
 //! Keyed content containers with an optional navigable header.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, Error, Frame, InteractionInput, Invalidation,
     Key, KeyPhase, KeySymbol, Modifiers, Node, PointerButton, PointerKind, Session, TextAlign,
     TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, Underline, ViewError, WidgetOutcome,
-    view::Kind,
+    label, view::Kind,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -65,14 +67,23 @@ pub(crate) struct Panes {
     pub(crate) tab_strip: TabStrip,
     pub(crate) collapsible_symbols: Option<CollapsibleSymbols>,
     pub(crate) allow_empty_selection: bool,
+    pub(crate) styled_labels: BTreeMap<Key, AttributedRichText>,
 }
 
-pub(crate) fn pane_header_column(frame: &Frame, key: Key, column: u16, row: u16) -> Option<u16> {
+/// The header column under a cell, for any of the pane's visible header rows.
+pub(crate) fn pane_header_column(
+    frame: &Frame,
+    header_rows: impl FnOnce(u16) -> u16,
+    key: Key,
+    column: u16,
+    row: u16,
+) -> Option<u16> {
     if frame.pointer_hits_inset(key, column, row) {
         return None;
     }
     let geometry = frame.widget_geometry(key)?;
-    if geometry.bounds.y != i32::from(row)
+    let offset = i32::from(row) - geometry.bounds.y;
+    if !(0..i32::from(header_rows(geometry.bounds.width))).contains(&offset)
         || !geometry.clip.contains(i32::from(column), i32::from(row))
     {
         return None;
@@ -94,6 +105,7 @@ impl Panes {
             tab_strip: TabStrip::default(),
             collapsible_symbols: None,
             allow_empty_selection: false,
+            styled_labels: BTreeMap::new(),
         }
     }
 
@@ -109,6 +121,29 @@ impl Panes {
             && self.tab_strip.divider.as_ref().is_none_or(|divider| {
                 !divider.chars().any(char::is_control) && crate::render::text_columns(divider) > 0
             })
+            && (self.styled_labels.is_empty() || self.has_header())
+            && self.styled_labels.iter().all(|(key, text)| {
+                self.items.iter().any(|pane| pane.node.key == *key) && label::valid(text)
+            })
+    }
+
+    /// Rows reserved for the header at a content width. A styled collapsible
+    /// title wraps; every other header keeps one row.
+    pub(crate) fn header_rows(&self, width: u16) -> u16 {
+        if !self.has_header() {
+            return 0;
+        }
+        wrapped_header_rows(self.wrapped_header().as_ref(), width)
+    }
+
+    /// The wrapping title of a styled collapsible pane.
+    pub(crate) fn wrapped_header(&self) -> Option<AttributedRichText> {
+        (self.mode == PaneMode::Collapsible
+            && self
+                .items
+                .first()
+                .is_some_and(|pane| self.styled_labels.contains_key(&pane.node.key)))
+        .then(|| self.header(false))
     }
 
     pub fn can_select(&self, key: Option<Key>) -> bool {
@@ -176,12 +211,25 @@ impl Panes {
                     return None;
                 }
             }
-            end += usize::from(crate::render::text_columns(&title(pane)));
+            end += usize::from(self.caption_columns(pane));
             if usize::from(x) < end && self.mode == PaneMode::Tabs {
                 return Some(Some(pane.node.key));
             }
         }
         None
+    }
+
+    /// Width of a tab slot, including its padding.
+    fn caption_columns(&self, pane: &Pane) -> u16 {
+        match self.styled_labels.get(&pane.node.key) {
+            Some(text) => label::lines(text)
+                .iter()
+                .map(|line| label::columns(line))
+                .max()
+                .unwrap_or(0)
+                .saturating_add(2),
+            None => crate::render::text_columns(&title(pane)),
+        }
     }
 
     fn toggle(&self) -> Option<Key> {
@@ -194,7 +242,7 @@ impl Panes {
 
     pub fn header(&self, focused: bool) -> AttributedRichText {
         let spans = match self.mode {
-            PaneMode::Tabs => self.tab_spans(focused),
+            PaneMode::Tabs => (self.tab_spans(focused), false),
             PaneMode::Collapsible => self
                 .items
                 .first()
@@ -206,25 +254,36 @@ impl Panes {
                         (None, true) => "▾",
                         (None, false) => "▸",
                     };
+                    let style = TextStyle {
+                        foreground: focused.then_some(Color::Cyan),
+                        bold: focused.then_some(true),
+                        ..TextStyle::default()
+                    };
+                    if let Some(text) = self.styled_labels.get(&pane.node.key) {
+                        let mut spans = Vec::new();
+                        if !symbol.is_empty() {
+                            spans.push(label::plain(format!("{symbol} "), style));
+                        }
+                        spans.extend(label::with_state(text.clone().into_spans(), style));
+                        return (spans, true);
+                    }
                     let label = clean_label(pane);
                     let title = if symbol.is_empty() {
                         label.to_owned()
                     } else {
                         format!("{symbol} {label}")
                     };
-                    vec![
-                        TextSpan::plain(title)
-                            .styled(TextStyle {
-                                foreground: focused.then_some(Color::Cyan),
-                                bold: focused.then_some(true),
-                                ..TextStyle::default()
-                            })
-                            .into(),
-                    ]
+                    (vec![label::plain(title, style)], false)
                 })
                 .unwrap_or_default(),
-            PaneMode::Switcher => Vec::new(),
+            PaneMode::Switcher => (Vec::new(), false),
         };
+        let (spans, wrapped) = spans;
+        if wrapped {
+            return AttributedRichText::new(spans)
+                .with_flow(TextAlign::Start, TextOverflow::Wrap)
+                .with_wrap_trim(true);
+        }
         AttributedRichText::new(spans)
             .with_flow(TextAlign::Start, TextOverflow::Clip)
             .with_viewport(0, 0, Some(1))
@@ -244,7 +303,24 @@ impl Panes {
                 background: (active && focused).then_some(Color::Indexed(4)),
                 bold: active.then_some(true),
             };
-            if active && self.tab_strip.active_underline != Underline::None {
+            if let Some(text) = self.styled_labels.get(&pane.node.key) {
+                let line = label::first_line(text, false);
+                let padding = usize::from(
+                    self.caption_columns(pane)
+                        .saturating_sub(label::columns(&line))
+                        .saturating_sub(1),
+                );
+                let underline = (active && self.tab_strip.active_underline != Underline::None)
+                    .then_some(self.tab_strip.active_underline);
+                spans.push(label::plain(" ", style));
+                spans.extend(label::with_state(line, style).into_iter().map(|mut span| {
+                    if let Some(underline) = underline {
+                        span.attributes.underline = Some(underline);
+                    }
+                    span
+                }));
+                spans.push(label::plain(" ".repeat(padding), style));
+            } else if active && self.tab_strip.active_underline != Underline::None {
                 spans.push(TextSpan::plain(" ").styled(style).into());
                 spans.push(AttributedTextSpan {
                     span: TextSpan::plain(clean_label(pane)).styled(style),
@@ -260,6 +336,10 @@ impl Panes {
         }
         spans
     }
+}
+
+pub(crate) fn wrapped_header_rows(header: Option<&AttributedRichText>, width: u16) -> u16 {
+    header.map_or(1, |text| text.total_rows(width, None).max(1))
 }
 
 fn clean_label(pane: &Pane) -> &str {
@@ -316,8 +396,10 @@ impl Session {
                 pointer: PointerKind::Down(PointerButton::Left),
                 ..
             } => {
+                let header = panes.wrapped_header();
                 let frame = self.refresh_frame()?;
-                let Some(x) = pane_header_column(frame, key, *column, *row) else {
+                let rows = |width| wrapped_header_rows(header.as_ref(), width);
+                let Some(x) = pane_header_column(frame, rows, key, *column, *row) else {
                     return Ok(false);
                 };
                 self.set_focus(Some(key));
