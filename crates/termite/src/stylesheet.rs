@@ -2483,6 +2483,11 @@ impl Styles {
         }
     }
 
+    /// A resolved theme or stylesheet color token.
+    pub(crate) fn token_color(&self, name: &str) -> Option<Color> {
+        self.resolved_tokens.get(name).copied()
+    }
+
     fn token(&self, name: &str) -> Option<PaintColor> {
         self.resolved_tokens
             .get(name)

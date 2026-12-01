@@ -376,6 +376,7 @@ async function verify() {
         console.log("Chromium SVG glyph clipping and decoration colors, input, pointer exit and cancellation, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
         await verifyScreenOverlay(page);
         await verifyMaximize(page);
+        await verifyNotifications(page);
     } finally {
         if (browser) await browser.close();
         output.close();
@@ -594,6 +595,61 @@ async function verifyMaximize(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified maximize and restore with live Tab, pointer, resize and retained edits");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyNotifications(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--notifications"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 128});
+        await page.goto(url);
+        const textAt = (columns, column, row, text) => page.waitForFunction(([columns, column, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            const start = row * columns + column;
+            return frame?.columns === columns && frame.cells.slice(start, start + text.length)
+                .map((cell) => cell.symbol).join("") === text;
+        }, [columns, column, row, text]);
+        await textAt(24, 0, 6, "Button 6 ...............");
+        // The newest toast sits in the lower-right corner over the buttons.
+        await page.keyboard.press("F5");
+        await textAt(24, 12, 5, "▌ Hi       ");
+        await textAt(24, 12, 6, "▌ ok       ");
+        await textAt(24, 0, 6, "Button 6 ...");
+        const start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(14 * 8 + 4, 6 * 16 + 8);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === null && event.outcome.action === 7), start);
+        await textAt(24, 0, 6, "Button 6 ...............");
+        assert.equal(await page.evaluate((start) => window.termiteFrames.slice(start).some((event) =>
+            event.target === 16 || event.outcome.action === 106), start), false);
+        // The first button keeps focus through the toast click.
+        await page.keyboard.press("Enter");
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.outcome.action === 100), start);
+        // A short notification expires on the refresh heartbeat without input.
+        await page.keyboard.press("F6");
+        await textAt(24, 12, 6, "▌ brief    ");
+        await textAt(24, 0, 6, "Button 6 ...............");
+        // Resizing recomputes the toast placement and width.
+        await page.keyboard.press("F5");
+        await textAt(24, 12, 5, "▌ Hi       ");
+        await page.setViewportSize({width: 240, height: 128});
+        await textAt(30, 15, 5, "▌ Hi          ");
+        await textAt(30, 0, 5, "Button 5 ......");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /NotificationClick\(id=1, target=Some\(Action\(7\)\)\)/);
+        console.log("Chromium verified managed notification placement, inline action clicks, focus retention, idle expiry and resize");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

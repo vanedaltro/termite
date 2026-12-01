@@ -335,6 +335,20 @@ enum Request {
         id: u64,
     },
     Overlays,
+    Notify {
+        title: Option<String>,
+        #[serde(default)]
+        severity: crate::NotificationSeverity,
+        body: Option<SceneNotificationBody>,
+        timeout_ms: Option<u64>,
+        owner: Option<Key>,
+    },
+    DismissNotification {
+        id: u64,
+    },
+    ClearNotifications,
+    Notifications,
+    PollNotification,
     SetCommandProviders {
         providers: Vec<String>,
     },
@@ -954,6 +968,33 @@ impl SceneTableCursorStyle {
 enum SceneInlineText {
     Plain(String),
     Styled(Vec<SceneAttributedSpan>),
+}
+
+/// A notification body: plain text, attributed spans or explicit markup.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneNotificationBody {
+    Plain(String),
+    Styled(Vec<SceneAttributedSpan>),
+    Markup(SceneMarkup),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneMarkup {
+    markup: String,
+}
+
+impl SceneNotificationBody {
+    fn build(self) -> Result<AttributedRichText, DocumentError> {
+        match self {
+            Self::Plain(text) => Ok(RichText::plain(text).into()),
+            Self::Styled(spans) => attributed_spans(spans),
+            Self::Markup(SceneMarkup { markup }) => {
+                AttributedRichText::from_markup(&markup).map_err(DocumentError::Markup)
+            }
+        }
+    }
 }
 
 impl SceneInlineText {
@@ -2584,6 +2625,32 @@ impl Request {
                 json!(null)
             }
             Self::DismissOverlay { id } => json!({ "removed": session.dismiss_overlay(id)? }),
+            Self::Notify {
+                title,
+                severity,
+                body,
+                timeout_ms,
+                owner,
+            } => {
+                let body = body
+                    .map(SceneNotificationBody::build)
+                    .transpose()?
+                    .unwrap_or_default();
+                let notification = crate::Notification {
+                    title,
+                    severity,
+                    body,
+                    timeout: timeout_ms.map(Duration::from_millis),
+                    owner,
+                };
+                json!({ "id": session.notify(notification)? })
+            }
+            Self::DismissNotification { id } => {
+                json!({ "removed": session.dismiss_notification(id)? })
+            }
+            Self::ClearNotifications => json!({ "cleared": session.clear_notifications()? }),
+            Self::Notifications => json!(session.notifications()?),
+            Self::PollNotification => json!(session.poll_notification()?),
             Self::Overlays => {
                 let rows: Vec<_> = session
                     .overlays()?
@@ -2872,6 +2939,9 @@ impl Request {
                         "bold": cell.style.bold,
                         "owner": frame.hit_test(column, row), "text_target": target,
                     });
+                    if let Some((id, target)) = frame.notification_hit(column, row) {
+                        result["notification"] = json!({ "id": id, "target": target });
+                    }
                     if attributes {
                         let attr = frame.text_attributes(column, row).expect("visible frame cell");
                         result["attributes"] = json!({

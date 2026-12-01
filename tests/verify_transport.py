@@ -404,6 +404,41 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "draw"}, b'"focus":13')
             wait(b'}\n')
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"a"')
+            # A managed toast over buttons takes a real click on its inline action,
+            # dismisses once, and expires on the realtime clock without input.
+            toast_scene = {"op": "submit", "root": {"kind": "column", "key": 19, "children": [
+                {"kind": "button", "key": 20 + index, "text": f"Button {index} " + "." * 20,
+                 "action": 120 + index} for index in range(8)]}}
+            request(reset, b'"lifecycle"')
+            request(toast_scene, b'"lifecycle"')
+            request({"op": "focus", "key": 20}, b"null")
+            request({"op": "notify", "title": "Hi", "timeout_ms": 60000,
+                     "body": [{"text": "ok", "target": {"action": 7}}]}, b'"id":')
+            request({"op": "draw"}, b'"focus":20')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 13, "row": 4}, '"symbol":"▌"'.encode())
+            request({"op": "inspect_cell", "column": 15, "row": 6}, b'"target":{"action":7}}')
+            for report, marker in [(b"\x1b[<0;16;7M", b'"kind":"updated"'),
+                                   (b"\x1b[<0;16;7m", b'"outcome":{"action":7,"kind":"action"}')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+                assert b'"target":null' in output, output
+            request({"op": "poll_notification"}, b'"target":{"action":7}}')
+            request({"op": "draw"}, b'"focus":20')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 15, "row": 6}, b'"owner":26')
+            request({"op": "notify", "body": "brief", "timeout_ms": 300}, b'"id":')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 15, "row": 6}, b'"notification":')
+            time.sleep(0.5)
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 15, "row": 6}, b'"owner":26')
+            request({"op": "notifications"}, b"[]")
         if kind == "fullscreen":
             marker_fixture = Path(__file__).parent / "fixtures" / "subcell-markers.ndjson"
             marker_cases = [step["request"] for step in map(json.loads, marker_fixture.read_text().splitlines())

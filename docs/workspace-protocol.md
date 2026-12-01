@@ -70,6 +70,11 @@ owner-routed popovers do not activate the button beneath them.
 | `show_overlay` | `id`, `overlay`, `bounds`, `text`, `style`, optional `owner` | `null` |
 | `dismiss_overlay` | Overlay `id` | `removed` |
 | `overlays` | None | Active overlays in paint order |
+| `notify` | `body`, optional `title`, `severity`, `timeout_ms`, `owner` | Managed notification `id` |
+| `dismiss_notification` | Notification `id` | `removed` |
+| `clear_notifications` | None | `cleared` count |
+| `notifications` | None | Unexpired notifications, oldest first, with `id`, `title`, `severity`, `owner`, and `remaining_ms` |
+| `poll_notification` | None | One click-dismissed notification `id` with its inline `target`, or `null` |
 | `set_command_providers` | Ordered `providers` | `null` |
 | `begin_command_query` | Search `text` | Query `ticket`, `text`, and requested `providers` |
 | `publish_commands` | `ticket`, `provider`, `entries` | `accepted`. False for a stale or cancelled ticket |
@@ -83,6 +88,37 @@ Inline actions and links remain available to input beneath tooltips and
 notifications. The `inspect_cell` reply can report an overlay glyph and the
 underlying semantic target in the same cell. With terminal hyperlinks
 enabled, OSC 8 sequences apply only to visible link glyphs.
+
+ABI 1.NEXT adds managed, timed notifications beside the explicit
+notification overlay. `notify` accepts a `body` given as plain text, an
+array of attributed spans, or `{"markup":"..."}`. `severity` is
+`information` (the default), `warning`, or `error`, and selects the theme's
+`success`, `warning`, or `error` color for the accent bar and bold title.
+Each notification expires `timeout_ms` after submission on the session
+clock, five seconds by default. Expired notifications disappear during the
+next poll or draw, so a live host or browser refresh removes them without
+input. Notifications belong to the application, so screen pushes, pops,
+and mode switches keep unexpired ones without extending their deadlines.
+An `owner` ties one to that component's mount generation instead, and
+unmounting or closing the owner's screen removes it. A zero timeout or an
+unknown owner rejects the request.
+
+Toasts stack from the lower-right corner of the frame, newest lowest, one
+blank row apart and one column from the right edge. Each is half the
+frame width minus two columns, at most 60 columns, with an accent bar and
+one cell of padding. Bodies word-wrap. When the stack does not fit, the
+newest whole toasts stay visible and the newest is clipped to the viewport
+height. Toasts take no focus. Their cells consume pointer input, so the
+scene beneath receives no hit, hover, or click there, even outside a
+modal's bounds. A primary press and release on the same toast dismisses it
+once. When both land on the same inline action or link, the release
+reports that `action` outcome, and `poll_notification` reports the target.
+Pointer capture keeps routing to its owner. `inspect_cell` adds a
+`notification` field with the toast `id` and inline `target`. Rust exposes
+`Session::notify`, `dismiss_notification`, `clear_notifications`,
+`notifications`, `poll_notification`, `Frame::notification_at`, and a
+thread-safe `NotificationSender` from `Session::notification_sender` that
+delivers on the owner thread at the next poll or draw.
 
 Uncaptured pointer hits and cursor hints respect the viewport and the
 active modal's bounds. A resize clears the cursor hint when the last
