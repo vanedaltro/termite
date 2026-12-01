@@ -659,7 +659,8 @@ impl Node {
         match &self.kind {
             Kind::Button { enabled, .. } => !enabled,
             Kind::Widget(Widget::Choice(choice)) => {
-                matches!(choice.kind(), ChoiceKind::Checkbox | ChoiceKind::Switch)
+                (matches!(choice.kind(), ChoiceKind::Checkbox | ChoiceKind::Switch)
+                    || choice.radio_mode() == crate::RadioMode::Standalone)
                     && !choice.enabled()
             }
             _ => false,

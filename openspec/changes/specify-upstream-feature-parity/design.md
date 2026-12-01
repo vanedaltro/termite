@@ -702,6 +702,32 @@ found separate boolean and navigate-then-commit behavior in Textual.
   group navigation, clipped clicks and keyed updates. Verify decorated
   cells, outcomes and focus across the six installed APIs.
 
+Implementation notes:
+
+- The scene field is `radio_mode` (`legacy`, `standalone` or `set`)
+  and Rust uses `RadioMode` with `Choice::with_radio_mode`. The builder
+  order does not matter. Discovery uses the ABI minor that introduces
+  the field because the named document feature list is not available
+  yet. `widget_state` reports `radio_mode` only for opt-in radios.
+- The typed update is the `set_radio_value` operation and
+  `Session::set_radio_value`, with an optional mount `generation`. A
+  stale generation returns `changed: false`. An unknown item, a legacy
+  radio or another control is rejected and leaves state unchanged.
+  Checking a disabled member programmatically commits it, as in the
+  pinned probe, and leaves the cursor on its enabled row.
+- The cursor starts on the committed row when it is enabled and
+  otherwise on the first enabled row. Pinned Textual always starts on
+  the first enabled row. A click on the committed row while the cursor
+  is elsewhere emits only a `cursor` outcome. Arrow keys that leave the
+  cursor in place emit nothing.
+- The focused cursor reuses the existing cyan, bold choice cursor style
+  and the marker shows the committed value. Choices draw no frame, so
+  the radio set is always compact and needs no separate option.
+- When a keyed replacement disables the committed item, the item stays
+  committed and the cursor moves to the first enabled row. A standalone
+  radio whose only item is disabled is not focusable and uses the
+  `:disabled` style like a checkbox.
+
 ## Proposed automatic hover tooltips
 
 Keep the explicit tooltip overlay API and add an automatic tooltip

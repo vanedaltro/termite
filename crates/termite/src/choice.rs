@@ -59,6 +59,19 @@ pub enum SelectValuePolicy {
     Required,
 }
 
+/// How a radio choice moves its cursor and commits a value.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RadioMode {
+    /// Always commit an enabled item and commit on arrow movement.
+    #[default]
+    Legacy,
+    /// One item that Space, Enter and clicks toggle between checked and unchecked.
+    Standalone,
+    /// Arrow keys move a cursor and Space, Enter or a click commits it.
+    Set,
+}
+
 /// The search query resets when no search key arrives within this interval.
 pub const SELECT_SEARCH_TIMEOUT: Duration = Duration::from_millis(700);
 
@@ -100,6 +113,8 @@ pub struct Choice {
     blank_cursor: bool,
     query: String,
     query_at: Option<Duration>,
+    radio_mode: RadioMode,
+    auto_selected: bool,
 }
 
 impl Choice {
@@ -109,10 +124,12 @@ impl Choice {
             .find(|item| !item.disabled)
             .map(|item| item.key);
         let mut selected = BTreeSet::new();
+        let mut auto_selected = false;
         if kind == ChoiceKind::Radio
             && let Some(key) = cursor
         {
             selected.insert(key);
+            auto_selected = true;
         }
         Self {
             kind,
@@ -132,7 +149,86 @@ impl Choice {
             blank_cursor: false,
             query: String::new(),
             query_at: None,
+            radio_mode: RadioMode::Legacy,
+            auto_selected,
         }
+    }
+
+    /// Choose standalone or radio-set interaction for a radio choice.
+    /// Both opt-in modes start unchecked unless keys are selected.
+    pub fn with_radio_mode(mut self, mode: RadioMode) -> Self {
+        self.radio_mode = mode;
+        if mode != RadioMode::Legacy && self.auto_selected {
+            self.selected.clear();
+            self.auto_selected = false;
+        }
+        self.normalize_radio();
+        self
+    }
+
+    pub fn radio_mode(&self) -> RadioMode {
+        self.radio_mode
+    }
+
+    fn radio_opt_in(&self) -> bool {
+        self.kind == ChoiceKind::Radio && self.radio_mode != RadioMode::Legacy
+    }
+
+    fn contains(&self, key: Key) -> bool {
+        self.items.iter().any(|item| item.key == key)
+    }
+
+    /// Keep the first checked key in display order and place the cursor on an
+    /// enabled row, preferring the committed one.
+    fn normalize_radio(&mut self) {
+        if !self.radio_opt_in() {
+            return;
+        }
+        if self.selected.iter().all(|&key| self.contains(key)) {
+            self.selected = self.selected().take(1).collect();
+        }
+        self.cursor = self
+            .selected
+            .first()
+            .copied()
+            .filter(|&key| self.contains_enabled(key))
+            .or_else(|| self.first_enabled());
+        self.follow_cursor = true;
+        self.reveal_cursor();
+    }
+
+    /// Set the checked value of one item of a standalone radio or radio set.
+    /// In a set, checking an item replaces the committed key and unchecking
+    /// the committed item keeps it. Returns the committed change, if any.
+    pub(crate) fn set_radio_value(
+        &mut self,
+        item: Key,
+        value: bool,
+    ) -> Result<Option<WidgetOutcome>, ()> {
+        if !self.radio_opt_in() || !self.contains(item) {
+            return Err(());
+        }
+        let checked = self.selected.contains(&item);
+        if checked == value || (self.radio_mode == RadioMode::Set && !value) {
+            return Ok(None);
+        }
+        if self.radio_mode == RadioMode::Set {
+            self.selected.clear();
+            if self.contains_enabled(item) {
+                self.cursor = Some(item);
+                self.follow_cursor = true;
+                self.reveal_cursor();
+            }
+        }
+        if value {
+            self.selected.insert(item);
+        } else {
+            self.selected.remove(&item);
+        }
+        Ok(Some(WidgetOutcome::Chosen {
+            item,
+            selected: self.selected().collect(),
+        }))
     }
 
     /// Draw an open select menu inline or over the active screen.
@@ -322,6 +418,7 @@ impl Choice {
     /// The view rejects selections that do not fit the control.
     pub fn initially_selected(mut self, keys: impl IntoIterator<Item = Key>) -> Self {
         self.selected = keys.into_iter().collect();
+        self.auto_selected = false;
         if let Some(first) = self
             .items
             .iter()
@@ -331,6 +428,7 @@ impl Choice {
             self.reveal_cursor();
         }
         self.normalize_value();
+        self.normalize_radio();
         self
     }
 
@@ -402,10 +500,22 @@ impl Choice {
 
     pub(crate) fn valid(&self) -> bool {
         let mut keys = HashSet::new();
+        let opt_in = self.radio_opt_in();
         self.items.iter().all(|item| keys.insert(item.key))
-            && self.selected.iter().all(|&key| self.contains_enabled(key))
+            && self.selected.iter().all(|&key| {
+                if opt_in {
+                    self.contains(key)
+                } else {
+                    self.contains_enabled(key)
+                }
+            })
             && (self.kind == ChoiceKind::MultiSelect || self.selected.len() <= 1)
-            && (self.kind != ChoiceKind::Radio || !self.enabled() || !self.selected.is_empty())
+            && (self.kind != ChoiceKind::Radio
+                || opt_in
+                || !self.enabled()
+                || !self.selected.is_empty())
+            && (self.radio_mode == RadioMode::Legacy || self.kind == ChoiceKind::Radio)
+            && (self.radio_mode != RadioMode::Standalone || self.items.len() == 1)
             && (!matches!(self.kind, ChoiceKind::Checkbox | ChoiceKind::Switch)
                 || self.items.len() == 1)
             && (self.button_first || matches!(self.kind, ChoiceKind::Checkbox | ChoiceKind::Radio))
@@ -450,7 +560,26 @@ impl Choice {
     }
 
     pub(crate) fn retain(&mut self, old: &Self) {
-        if self.kind != old.kind {
+        if self.kind != old.kind || self.radio_mode != old.radio_mode {
+            return;
+        }
+        if self.radio_opt_in() {
+            self.selected = old
+                .selected
+                .iter()
+                .copied()
+                .filter(|&key| self.contains(key))
+                .collect();
+            self.normalize_radio();
+            self.cursor = old
+                .cursor
+                .filter(|&key| self.contains_enabled(key))
+                .or(self.cursor);
+            self.scroll = old.scroll;
+            self.follow_cursor = old.follow_cursor || self.cursor != old.cursor;
+            if self.follow_cursor {
+                self.reveal_cursor();
+            }
             return;
         }
         if matches!(self.kind, ChoiceKind::Options | ChoiceKind::MultiSelect)
@@ -591,8 +720,13 @@ impl Choice {
                 if disabled {
                     return None;
                 }
+                let moved = self.cursor_slot() != Some(slot);
                 self.set_cursor(slot);
-                self.activate_cursor()
+                let outcome = self.activate_cursor();
+                if outcome.is_none() && moved && self.radio_opt_in() {
+                    return Some(WidgetOutcome::Cursor { item: self.cursor });
+                }
+                outcome
             }
             InteractionInput::Key {
                 key,
@@ -601,6 +735,11 @@ impl Choice {
             } if *modifiers == crate::Modifiers::default() => match key {
                 KeySymbol::Up | KeySymbol::Down if self.floating() && !self.expanded => {
                     self.activate_cursor()
+                }
+                KeySymbol::Up | KeySymbol::Down | KeySymbol::Left | KeySymbol::Right
+                    if self.radio_mode == RadioMode::Standalone =>
+                {
+                    None
                 }
                 KeySymbol::Up | KeySymbol::Down | KeySymbol::Left | KeySymbol::Right => {
                     self.step(matches!(key, KeySymbol::Up | KeySymbol::Left), rows)
@@ -638,12 +777,14 @@ impl Choice {
             (None, true) => enabled.len() - 1,
             (None, false) => 0,
         };
+        let moved = current != Some(enabled[next]);
         self.set_cursor(enabled[next]);
         self.scroll = self.revealed_offset(rows);
-        if self.kind == ChoiceKind::Radio {
-            self.activate_cursor()
-        } else {
-            Some(WidgetOutcome::Cursor { item: self.cursor })
+        match (self.kind, self.radio_mode) {
+            (ChoiceKind::Radio, RadioMode::Legacy) => self.activate_cursor(),
+            // A radio set reports cursor movement and commits only on activation.
+            (ChoiceKind::Radio, _) => moved.then_some(WidgetOutcome::Cursor { item: self.cursor }),
+            _ => Some(WidgetOutcome::Cursor { item: self.cursor }),
         }
     }
 
@@ -770,6 +911,18 @@ impl Choice {
                 if !self.selected.remove(&key) {
                     self.selected.insert(key);
                 }
+            }
+            ChoiceKind::Radio if self.radio_mode == RadioMode::Standalone => {
+                if !self.selected.remove(&key) {
+                    self.selected.insert(key);
+                }
+            }
+            ChoiceKind::Radio if self.radio_mode == RadioMode::Set => {
+                if self.selected.contains(&key) {
+                    return None;
+                }
+                self.selected.clear();
+                self.selected.insert(key);
             }
             ChoiceKind::Radio => {
                 self.selected.clear();

@@ -15,9 +15,9 @@ use crate::{
     AttributedRichText, AttributedTextSpan, Blink, Choice, ChoiceItem, ChoiceKind, Easing,
     EditMode, Editor, EditorSyntax, FLOATING_SELECT_ROWS, LogHighlight, LogHighlightRule,
     LogScroll, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion, MotionProperty,
-    MotionTiming, MotionValue, RichText, SelectAppearance, SelectPresentation, SelectValuePolicy,
-    TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, TextTarget, Underline,
-    Validation, ViewError, Widget,
+    MotionTiming, MotionValue, RadioMode, RichText, SelectAppearance, SelectPresentation,
+    SelectValuePolicy, TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle,
+    TextTarget, Underline, Validation, ViewError, Widget,
 };
 use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
@@ -552,6 +552,12 @@ enum Request {
     PollWidget,
     WidgetState {
         key: Key,
+    },
+    SetRadioValue {
+        key: Key,
+        item: Key,
+        value: bool,
+        generation: Option<u64>,
     },
     ValidateField {
         key: Key,
@@ -1389,6 +1395,7 @@ enum SceneLayout {
         #[serde(default)]
         search: bool,
         prompt: Option<String>,
+        radio_mode: Option<RadioMode>,
     },
     Button {
         text: String,
@@ -2090,6 +2097,7 @@ impl SceneLayout {
                 value_policy,
                 search,
                 prompt,
+                radio_mode,
             } => {
                 let select_options = presentation.is_some()
                     || appearance.is_some()
@@ -2097,7 +2105,9 @@ impl SceneLayout {
                     || search
                     || prompt.is_some();
                 let invalid = || Error::InvalidView(ViewError::InvalidWidget(key));
-                if select_options && control != ChoiceKind::Select {
+                if (select_options && control != ChoiceKind::Select)
+                    || (radio_mode.is_some() && control != ChoiceKind::Radio)
+                {
                     return Err(invalid().into());
                 }
                 let presentation = presentation.unwrap_or_default();
@@ -2115,7 +2125,8 @@ impl SceneLayout {
                     .with_button_first(button_first.unwrap_or(true))
                     .with_presentation(presentation)
                     .with_appearance(appearance.unwrap_or_default())
-                    .with_search(search);
+                    .with_search(search)
+                    .with_radio_mode(radio_mode.unwrap_or_default());
                 if let Some(prompt) = prompt {
                     choice = choice.with_prompt(prompt);
                 }
@@ -2943,6 +2954,9 @@ impl Request {
                         "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
                         "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
                     });
+                    if choice.radio_mode() != RadioMode::Legacy {
+                        state["radio_mode"] = json!(choice.radio_mode());
+                    }
                     if choice.value_policy() == SelectValuePolicy::Clearable {
                         state["blank_highlighted"] = json!(choice.blank_highlighted());
                     }
@@ -2984,6 +2998,9 @@ impl Request {
                 }),
                 None => return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into()),
                 }
+            }
+            Self::SetRadioValue { key, item, value, generation } => {
+                json!({"changed": session.set_radio_value(key, item, value, generation)?})
             }
             Self::SortTable { key, columns } => json!({"changed": session.sort_table(key, &columns)?}),
             Self::MoveTableCursor { key, row, column, reveal, animate } => {

@@ -1241,6 +1241,35 @@ impl Session {
         };
         Ok(view)
     }
+    /// Check or uncheck one item of a standalone radio or radio set. With a
+    /// `generation`, an update for an earlier mount of `key` changes nothing.
+    /// A committed change queues a `chosen` widget event.
+    pub fn set_radio_value(
+        &mut self,
+        key: Key,
+        item: Key,
+        value: bool,
+        generation: Option<u64>,
+    ) -> Result<bool, Error> {
+        self.ensure_open()?;
+        let mounted = self.component(key).map(|owner| owner.id.generation);
+        let Some(Widget::Choice(choice)) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        if generation.is_some() && generation != mounted {
+            return Ok(false);
+        }
+        let outcome = choice
+            .set_radio_value(item, value)
+            .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))?;
+        let Some(outcome) = outcome else {
+            return Ok(false);
+        };
+        self.invalidate(Invalidation::Paint);
+        self.queue_widget(key, outcome);
+        Ok(true)
+    }
+
     /// Sort a mounted table by column keys and reveal its retained selection.
     pub fn sort_table(&mut self, key: Key, columns: &[crate::TableSort]) -> Result<bool, Error> {
         self.ensure_open()?;
