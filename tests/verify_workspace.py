@@ -259,6 +259,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "rendered-tabs")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-attributes")
+    verify_replay(stage, sys.argv[2], "markdown-stream")
     verify_replay(stage, sys.argv[2], "editor-soft-wrap")
     verify_replay(stage, sys.argv[2], "editor-tabs")
     verify_replay(stage, sys.argv[2], "editor-pointer-selection")

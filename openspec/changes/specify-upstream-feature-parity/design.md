@@ -143,6 +143,32 @@ and links, headings, keyed replacement, reading away from the tail,
 and completion across the installed APIs.
 [Mounted comparison](catalog-evidence.md#streamed-markdown-and-split-inline-markup)
 
+Implementation notes for ABI 1.NEXT:
+
+- `MarkdownDocument` retains its source. An append keeps the rendered
+  spans and headings before a checkpoint and parses the rest again. The
+  checkpoint is the line start of the last top-level block that begins
+  at or before the last complete line. That block stays open because a
+  later line can change its role, for example by making a paragraph
+  line into a table header or by completing a table row. A
+  document with link reference definitions is parsed again in full.
+  Native tests compare every split of a corpus and 600 generated
+  streams with a complete parse.
+- `append_markdown` replies with `retained_bytes`, the length of the
+  kept source prefix. `finish_markdown` replies with `changed`. An
+  append after finish, or to a key that is not a mounted viewer, is
+  rejected.
+- The tail anchor is opt-in through `tail_anchor` on the viewer and
+  `MarkdownView::with_tail_anchor`. It starts engaged. A heading jump
+  or scrolling above the last row releases it, and keys or the wheel
+  that reach the last row engage it again.
+- A keyed resubmission whose authored source matches the streamed
+  viewer's original source keeps the streamed document and its
+  viewport. A changed source replaces it. Updates go to the viewer
+  mounted under the key on the active screen.
+- The streamed text shows incomplete markup literally until a later
+  write completes it, as in the pinned upstream stream.
+
 ## Proposed cross-widget selection and copy
 
 Allow read-only text components to opt into selection. Track the

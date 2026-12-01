@@ -214,6 +214,25 @@ impl AttributedRichText {
         }
     }
 
+    /// Replace the spans from `start` onward and keep earlier spans, flow and viewport.
+    pub fn replace_spans_from(&mut self, start: usize, spans: Vec<AttributedTextSpan>) {
+        let start = start.min(self.text.spans.len());
+        self.text.spans.truncate(start);
+        self.attributes
+            .resize(start, TextAttributeOverrides::default());
+        for span in spans {
+            self.text.spans.push(span.span);
+            self.attributes.push(span.attributes);
+        }
+        if self
+            .attributes
+            .iter()
+            .all(|attributes| *attributes == TextAttributeOverrides::default())
+        {
+            self.attributes.clear();
+        }
+    }
+
     pub fn into_text(self) -> RichText {
         self.text
     }

@@ -387,6 +387,13 @@ enum Request {
         key: Key,
         heading: usize,
     },
+    AppendMarkdown {
+        key: Key,
+        source: String,
+    },
+    FinishMarkdown {
+        key: Key,
+    },
     SetTitle {
         title: String,
     },
@@ -1107,6 +1114,8 @@ enum SceneLayout {
         source: String,
         #[serde(default = "one")]
         rows: u16,
+        #[serde(default)]
+        tail_anchor: bool,
     },
     Markdown {
         source: String,
@@ -1623,9 +1632,16 @@ impl SceneLayout {
                     AttributedRichText::from_markup(&source).map_err(DocumentError::Markup)?;
                 Node::attributed_text(key, text.with_viewport(0, 0, rows))
             }
-            Self::MarkdownViewer { source, rows } => Node::widget(
+            Self::MarkdownViewer {
+                source,
+                rows,
+                tail_anchor,
+            } => Node::widget(
                 key,
-                Widget::markdown(MarkdownView::new(MarkdownDocument::parse(&source), rows)),
+                Widget::markdown(
+                    MarkdownView::new(MarkdownDocument::parse(&source), rows)
+                        .with_tail_anchor(tail_anchor),
+                ),
             ),
             Self::Markdown {
                 source,
@@ -2614,6 +2630,10 @@ impl Request {
             Self::JumpMarkdown { key, heading } => {
                 json!({"scroll":session.jump_markdown(key, heading)?})
             }
+            Self::AppendMarkdown { key, source } => {
+                json!({"retained_bytes":session.append_markdown(key, &source)?})
+            }
+            Self::FinishMarkdown { key } => json!({"changed":session.finish_markdown(key)?}),
             Self::SetTitle { title } => {
                 session.set_title(title)?;
                 Value::Null
@@ -2724,9 +2744,16 @@ impl Request {
                     }
                     state
                 }
-                Some(Widget::Markdown(view)) => json!({
-                    "kind":"markdown_viewer", "scroll":view.scroll(), "headings":headings(view.headings()),
-                }),
+                Some(Widget::Markdown(view)) => {
+                    let mut state = json!({
+                        "kind":"markdown_viewer", "scroll":view.scroll(), "headings":headings(view.headings()),
+                        "finished":view.document().is_finished(),
+                    });
+                    if let Some(engaged) = view.tail_engaged() {
+                        state["tail_engaged"] = json!(engaged);
+                    }
+                    state
+                }
                 Some(Widget::Calendar(calendar)) => {
                     json!({"kind":"calendar", "date":calendar.date()})
                 }
