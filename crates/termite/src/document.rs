@@ -237,6 +237,10 @@ enum Request {
         key: Key,
     },
     PollFocusEvents,
+    PollClick,
+    SetClickInterval {
+        interval_ms: u64,
+    },
     BindMessage {
         owner: Key,
         name: String,
@@ -2458,6 +2462,11 @@ impl Request {
                 json!(null)
             }
             Self::PollFocusEvents => json!(session.poll_focus_events()?),
+            Self::PollClick => json!(session.poll_click()?),
+            Self::SetClickInterval { interval_ms } => {
+                session.set_click_interval(Duration::from_millis(interval_ms))?;
+                json!(null)
+            }
             Self::BindMessage { owner, name, action } => {
                 session.bind_message(owner, name, action)?;
                 Value::Null

@@ -239,3 +239,105 @@ fn limited_transport_ignores_only_optional_reports() {
     dispatch(&mut session, tab);
     assert_eq!(session.focused_key(), Some(5));
 }
+
+fn click_at(session: &mut Session, column: u16, row: u16, button: PointerButton) {
+    for kind in [PointerKind::Down(button), PointerKind::Up(button)] {
+        dispatch(
+            session,
+            InteractionInput::Pointer {
+                column,
+                row,
+                pointer: kind,
+                modifiers: Modifiers::default(),
+            },
+        );
+    }
+}
+
+#[test]
+fn click_chains_count_consecutive_clicks_and_reject_a_zero_interval() {
+    let mut session = setup();
+    assert_eq!(
+        session.click_interval().unwrap(),
+        Duration::from_millis(500)
+    );
+    assert!(matches!(
+        session.set_click_interval(Duration::ZERO),
+        Err(Error::InvalidMotion)
+    ));
+    assert!(
+        termite::document::execute(
+            &mut session,
+            r#"{"op":"set_click_interval","interval_ms":0}"#
+        )
+        .is_err()
+    );
+    assert_eq!(
+        session.click_interval().unwrap(),
+        Duration::from_millis(500)
+    );
+
+    click_at(&mut session, 1, 0, PointerButton::Left);
+    session.advance_clock(Duration::from_millis(500)).unwrap();
+    click_at(&mut session, 1, 0, PointerButton::Left);
+    let first = session.poll_click().unwrap().unwrap();
+    let second = session.poll_click().unwrap().unwrap();
+    assert_eq!((first.count, second.count), (1, 2));
+    assert_eq!(first.component, second.component);
+    assert_eq!(second.component.key, 2);
+    assert_eq!(second.button, PointerButton::Left);
+    assert_eq!(session.poll_click().unwrap(), None);
+
+    session
+        .set_click_interval(Duration::from_millis(50))
+        .unwrap();
+    session.advance_clock(Duration::from_millis(51)).unwrap();
+    click_at(&mut session, 1, 0, PointerButton::Left);
+    assert_eq!(session.poll_click().unwrap().unwrap().count, 1);
+
+    // Unmounting the pressed component cancels its click.
+    dispatch(
+        &mut session,
+        pointer(PointerKind::Down(PointerButton::Left)),
+    );
+    session
+        .submit(Node::column(1, vec![Node::label(6, "editor")]))
+        .unwrap();
+    dispatch(&mut session, pointer(PointerKind::Up(PointerButton::Left)));
+    assert_eq!(session.poll_click().unwrap(), None);
+    click_at(&mut session, 1, 0, PointerButton::Left);
+    let replaced = session.poll_click().unwrap().unwrap();
+    assert_eq!((replaced.component.key, replaced.count), (6, 1));
+
+    // Disabling pointer reports clears an in-progress press and the chain.
+    let modes = session.input_modes().unwrap();
+    dispatch(
+        &mut session,
+        pointer(PointerKind::Down(PointerButton::Left)),
+    );
+    session
+        .set_headless_input_modes(InputModes::default())
+        .unwrap();
+    session.set_headless_input_modes(modes).unwrap();
+    dispatch(&mut session, pointer(PointerKind::Up(PointerButton::Left)));
+    assert_eq!(session.poll_click().unwrap(), None);
+    click_at(&mut session, 1, 0, PointerButton::Left);
+    assert_eq!(session.poll_click().unwrap().unwrap().count, 1);
+
+    // The session retains the most recent 64 clicks.
+    session.set_click_interval(Duration::from_secs(1)).unwrap();
+    for _ in 0..70 {
+        click_at(&mut session, 1, 0, PointerButton::Left);
+    }
+    let counts: Vec<_> = std::iter::from_fn(|| session.poll_click().unwrap())
+        .map(|click| click.count)
+        .collect();
+    assert_eq!(counts, (8..=71).collect::<Vec<_>>());
+
+    session.close().unwrap();
+    assert!(matches!(session.poll_click(), Err(Error::Closed)));
+    assert!(matches!(
+        session.set_click_interval(Duration::from_secs(1)),
+        Err(Error::Closed)
+    ));
+}

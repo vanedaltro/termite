@@ -387,6 +387,8 @@ async function verifyScreenOverlay(page) {
         stdio: ["ignore", "pipe", "pipe"],
     });
     const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
     const output = createInterface({input: host.stdout});
     try {
         const [url] = await once(output, "line");
@@ -503,9 +505,36 @@ async function verifyScreenOverlay(page) {
         });
         await page.keyboard.press("Enter");
         await frameRow(14, 0, "▾ West");
+        // Consecutive clicks on the "After" label form one chain per cell, button and press.
+        const clicks = () => [...trace.matchAll(/Click\(key=13, button=(\w+), count=(\d+)\)/g)]
+            .map((match) => `${match[1]}${match[2]}`);
+        const clickedTo = async (expected) => {
+            const deadline = Date.now() + 5000;
+            while (clicks().length < expected.length && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            assert.deepEqual(clicks(), expected);
+        };
+        const after = (column) => [column * 8 + 4, 15 * 16 + 8];
+        await page.mouse.move(...after(1));
+        for (let index = 0; index < 3; index++) {
+            await page.mouse.down();
+            await page.mouse.up();
+        }
+        await clickedTo(["Left1", "Left2", "Left3"]);
+        await page.mouse.click(...after(2));
+        await clickedTo(["Left1", "Left2", "Left3", "Left1"]);
+        await page.mouse.down();
+        await page.mouse.move(after(2)[0], 14 * 16 + 8);
+        await page.mouse.up();
+        await page.mouse.click(...after(2));
+        await clickedTo(["Left1", "Left2", "Left3", "Left1", "Left1"]);
+        await page.mouse.click(...after(2), {button: "right"});
+        await page.mouse.click(...after(2));
+        await clickedTo(["Left1", "Left2", "Left3", "Left1", "Left1", "Right1", "Left1"]);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, and the floating select");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, and click chains");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

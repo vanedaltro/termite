@@ -18,9 +18,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let host = BrowserHost::bind()?;
     println!("{}", host.url());
     io::stdout().flush()?;
-    let exit = host.serve(session, |_, routed| {
+    let exit = host.serve(session, |session, routed| {
         if let Event::Action(action) = routed.outcome {
             eprintln!("Action({action})");
+        }
+        while let Some(click) = session.poll_click()? {
+            eprintln!(
+                "Click(key={}, button={:?}, count={})",
+                click.component.key, click.button, click.count
+            );
         }
         Ok(())
     })?;
@@ -29,6 +35,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error> {
+    // Allow slow automated browsers to complete a click chain on the realtime clock.
+    session.set_click_interval(std::time::Duration::from_secs(2))?;
     session.set_stylesheet(
         "#clip { width: 8; height: 3; overflow-y: auto; scrollbar-visibility: hidden; }
          #stage { background: black; }

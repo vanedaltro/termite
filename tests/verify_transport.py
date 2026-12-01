@@ -263,6 +263,23 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
                 os.write(master, report)
                 wait(marker)
                 wait(b'}\n')
+            # Live clicks on the raised button form one chain; a canceled press clears it.
+            request({"op": "poll_click"}, b'"count":1')
+            assert b'"key":52' in output and b'"button":"left"' in output, output
+            request({"op": "set_click_interval", "interval_ms": 5000}, b"null")
+            for report, marker in [(b"\x1b[<0;9;2M", b'"target":52'), (b"\x1b[<0;9;2m", b'"action":53'),
+                                   (b"\x1b[<0;9;2M", b'"target":52'), (b"\x1b[<0;9;2m", b'"action":53'),
+                                   (b"\x1b[<0;9;2M", b'"target":52'), (b"\x1b[<0;1;1m", b'"target":'),
+                                   (b"\x1b[<0;9;2M", b'"target":52'), (b"\x1b[<0;9;2m", b'"action":53')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+            for count in (2, 3, 1):
+                request({"op": "poll_click"}, f'"count":{count}'.encode())
+                assert b'"key":52' in output and b'"button":"left"' in output, output
+            request({"op": "poll_click"}, b"null")
             request({"op": "stylesheet", "css": ""}, b"null")
             paging = Path(__file__).parent / "fixtures" / "choice-paging.ndjson"
             choice = next(step["request"] for step in map(json.loads, paging.read_text().splitlines())
