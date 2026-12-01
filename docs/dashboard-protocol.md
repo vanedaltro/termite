@@ -606,7 +606,7 @@ outcome includes the selected keys in view order.
   validator ID and supplied detail. Edits, undo, and validator changes
   invalidate earlier results. Host calls use the session owner thread
   and may evaluate the snapshot on a separate worker.
-- ABI 1.NEXT adds host completion providers. Set a field's `completion`
+- ABI 1.90 adds host completion providers. Set a field's `completion`
   option to `{"provider":7}`, optionally with `case_sensitive` (default
   `true`) and `cache`, the number of values to remember (default `0`,
   at most 256). Static `suggestions` and `apply_editor_suggestion`

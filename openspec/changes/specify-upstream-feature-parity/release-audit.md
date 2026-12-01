@@ -1366,6 +1366,63 @@ After the merge into `verify/milestone-6-handoff`, native replay of all
 -- --check` was clean, and `openspec validate --all --strict` passed 13 of
 13.
 
+### Field completion providers in ABI 1.90
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+At 01ebcfc, a text field can name a host completion provider with
+`completion: {"provider": n}`, optionally with `case_sensitive` and a
+`cache` of up to 256 values. `begin_field_completion` issues one ticket
+per value revision, and `finish_field_completion` accepts only the
+current ticket. A matching result paints its remaining suffix after the
+value, and Right at the end of the value accepts it as one undoable
+edit. The design is in
+[field completion providers](design.md#proposed-field-completion-providers),
+and the pinned Textual behavior is in
+[field completion evidence](catalog-evidence.md#field-completion-providers).
+
+The shared replays are
+[`field-completion`](../../../tests/fixtures/field-completion.ndjson)
+(94 lines) and
+[`field-completion-lifecycle`](../../../tests/fixtures/field-completion-lifecycle.ndjson)
+(33 lines). Ten native Rust tests in
+[`crates/termite/tests/field_completion.rs`](../../../crates/termite/tests/field_completion.rs)
+cover rejected configurations, stale tickets after provider removal or
+an editor mode change, oversized results, cache eviction, full Unicode
+case folding, read-only fields and selections, and single-undo
+acceptance after rapid edits.
+
+Branch evidence, as reported by the branch: only these checks ran:
+`cargo fmt --all -- --check` passes after `cargo fmt --all`, and the
+diff was reviewed by hand (2 files, +79/-19). None of the following ran
+on the branch because free disk was 2.6 GB, under the 3 GB stop rule:
+compile, workspace tests, `cargo test -p termite-tui --test
+field_completion`, native replay of the field completion fixtures, the
+Rust 1.88 all-features check, openspec strict, the PTY run, and the
+Chromium run. The branch code had not been compiled or tested before
+the merge.
+
+The branch marked the protocol entry "ABI 1.NEXT". The merge assigned
+ABI 1.90. The branch adds the `unicase` dependency to `termite-tui`.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 168 tests in
+  41 suites with 0 failures, including the 10 tests in
+  `field_completion.rs`.
+- Native replay of all 152 registered fixtures passed, including both
+  field completion replays.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check -p termite-tui --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The PTY and Chromium runs and replay through the six installed APIs
+were not run here. They are left to the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
