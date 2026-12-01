@@ -253,7 +253,7 @@ fn configure_scroll_motion(session: &mut Session) -> Result<(), termite::Error> 
 }
 
 /// An expandable header whose clock shows the host's local time.
-fn configure_header_clock(session: &mut Session) -> Result<(), termite::Error> {
+fn configure_header_clock(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {
     session.set_title("Clock")?;
     session.submit(Node::column(
         1,
@@ -272,7 +272,8 @@ fn configure_header_clock(session: &mut Session) -> Result<(), termite::Error> {
             .with_header_clock(HeaderClock::new(ClockFormat::parse("%H:%M:%S")?)),
             Node::label(3, "Body"),
         ],
-    ))
+    ))?;
+    Ok(())
 }
 
 fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {

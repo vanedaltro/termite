@@ -248,7 +248,7 @@ def verify_live_header_clock(request, send, wait, output):
     assert re.fullmatch(r"\d\d:\d\d:\d\d", "".join(symbols)), symbols
     request({"op": "inspect_cell", "column": 20, "row": 0}, b'"owner":60')
     # No input arrives, yet each passing second rewrites changed clock cells.
-    send({"op": "poll_interaction", "timeout_ms": 2500})
+    send({"op": "poll_interaction", "timeout_ms": 1500})
     wait(b"null")
     columns = {int(column) for column in re.findall(rb"\x1b\[1;(\d+)H", output)}
     assert columns & set(range(18, 26)), bytes(output)
