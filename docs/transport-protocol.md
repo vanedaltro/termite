@@ -81,7 +81,7 @@ terminal. The emulator determines how much scrollback it retains.
 
 ### Clipboard export and terminal bell
 
-ABI 1.NEXT adds explicit, write-only transport effects. Native Rust uses
+ABI 1.86 adds explicit, write-only transport effects. Native Rust uses
 `Session::set_clipboard_export`, `Session::copy_to_clipboard` and
 `Session::bell`, which return a `TransportEffect`.
 

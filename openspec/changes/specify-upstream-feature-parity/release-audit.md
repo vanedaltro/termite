@@ -1120,6 +1120,67 @@ After the merge into `verify/milestone-6-handoff`, native replay of all
 -- --check` was clean, and `openspec validate --all --strict` passed 13 of
 13.
 
+### Clipboard export and terminal bell in ABI 1.86
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+The new shared replay
+[`tests/fixtures/clipboard-bell.ndjson`](../../../tests/fixtures/clipboard-bell.ndjson)
+has 28 steps and is registered in `tests/verify_workspace.py`. It checks
+the default disabled export, the opt-in, that capabilities report
+`clipboard_export` and `bell` as false on a headless session, and that a
+disabled or headless copy keeps the exact Unicode value
+`"Grüße 界\n\u0007"` locally. It also checks the headless bell result,
+an empty copy leaving `""`, `set_clipboard` null, frames identical before
+and after the effects, unchanged editor state, and Ctrl+V pasting the
+copied text into a field. Native replay of all 142 registered fixtures
+passed, 0 failed.
+
+Native Rust tests in
+[`crates/termite/tests/clipboard_bell.rs`](../../../crates/termite/tests/clipboard_bell.rs)
+(4 tests) cover headless reasons, empty copy, unchanged frame, focus and
+editor state, closed-session rejection, that headless sessions cannot
+suspend, document replies, and 5 rejected malformed requests. A unit test
+checks the base64 encoder against the RFC 4648 vectors.
+`cargo test --workspace --all-targets --locked` passed.
+
+PTY: `verify_suspension` now runs `verify_terminal_effects` for every
+viewport. It asserts the exact OSC 52 bytes (base64 of UTF-8 text
+containing a newline and a BEL), exactly one OSC 52 per copy, one BEL per
+bell, an empty payload for `""`, no output when export is disabled,
+capability flags, and an unchanged snapshot. While suspended, it asserts
+copy and bell report `suspended` with no bytes written and the local
+value kept. After resume, the bell is emitted again. This passed natively
+for Crossterm fullscreen 26x8, fixed 12x3 and inline 3 rows, and through
+`--backends` for Termina, Termion and Termwiz fullscreen.
+
+Chromium (Playwright, single-process): all existing checks passed, plus
+`verifyClipboard`. It confirms that a non-gesture copy on connect reports
+`Gesture` and leaves the page clipboard alone. A key press (F7) and a
+button click each export the Unicode payload, read back exactly via
+`navigator.clipboard.readText`. The bell reports `Unsupported`, and a
+disabled copy stays local with the browser clipboard unchanged.
+
+Gate results:
+
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13 passed.
+- `verify_dependency_profiles.py` passed (alloc-only renderer and the
+  all-features workspace).
+
+The branch left the ABI number unchanged and marked the new operations
+"ABI 1.NEXT". The merge assigned ABI 1.86.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+146 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 150 tests in 40 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13. The Crossterm fullscreen 26x8 PTY suspension check and the Chromium
+single-process verifier, including `verifyClipboard` and the automatic
+tooltip check merged earlier, also passed on the merged tree.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
