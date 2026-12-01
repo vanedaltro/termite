@@ -696,6 +696,31 @@ impl Session {
         Ok(scroll)
     }
 
+    /// Append a fragment to the mounted Markdown viewer and parse its source as one document.
+    ///
+    /// Returns the number of leading source bytes whose rendered blocks were kept.
+    /// A finished stream rejects further fragments.
+    pub fn append_markdown(&mut self, key: Key, fragment: &str) -> Result<usize, Error> {
+        self.ensure_open()?;
+        let Some(Widget::Markdown(view)) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        let retained = view
+            .append(fragment)
+            .ok_or(Error::InvalidView(ViewError::InvalidWidget(key)))?;
+        self.invalidate_widget_width();
+        Ok(retained)
+    }
+
+    /// Mark the mounted Markdown viewer's stream complete. Returns whether it changed.
+    pub fn finish_markdown(&mut self, key: Key) -> Result<bool, Error> {
+        self.ensure_open()?;
+        let Some(Widget::Markdown(view)) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        Ok(view.finish())
+    }
+
     pub(crate) fn sync_markdown_viewports(&mut self) {
         let viewports = self
             .frame

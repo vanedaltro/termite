@@ -1178,6 +1178,22 @@ activates it. `widget_state` returns headings and the scroll position.
 `jump_markdown` with `key` and zero-based `heading` brings a heading into
 view using the current viewport width.
 
+ABI 1.NEXT adds incremental Markdown. `append_markdown` with `key` and a
+`source` fragment appends to the mounted viewer's retained source and parses
+it as one document, so emphasis, links and headings split across writes
+render once they complete. The reply's `retained_bytes` counts the leading
+source bytes whose rendered blocks were kept. The block holding the last
+complete line and everything after it are parsed again, and a document with
+link reference definitions is parsed again in full. `finish_markdown` marks
+the stream complete and replies with `changed`; later appends are rejected.
+`widget_state` reports `finished`. Appends keep the reader's scroll position,
+heading anchor and still-present selected link. A viewer with
+`tail_anchor: true` starts engaged and reports `tail_engaged`. While engaged
+it keeps the last row in view as content grows. Scrolling away from the end
+releases it and scrolling back to the last row engages it again. A keyed
+resubmission with the same authored `source` keeps the streamed document,
+and a different `source` replaces it.
+
 Editors optionally highlight Rust or JSON tokens with the `syntax` option.
 
 ### Session clipboard
