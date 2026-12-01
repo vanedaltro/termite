@@ -310,7 +310,7 @@ impl Session {
         self.ensure_open()?;
         self.timeline.reduced_motion = reduced;
         let now = self.scheduler.now();
-        if self.timeline.settle(now) {
+        if self.timeline.settle(now) || self.styles.motion.active() {
             self.invalidate(crate::Invalidation::Layout);
         }
         self.advance_widget_motion(

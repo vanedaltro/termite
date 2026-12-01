@@ -86,7 +86,9 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
          #stage { background: black; }
          #veil { opacity: 50%; }
          #raised { overlay: screen; width: 8; height: 1; offset: 12 1; constrain: inside; color: white; }
-         #tail { height: 5; }",
+         #tail { height: 5; }
+         #after { background: #000080; transition: background 600ms linear 100ms; }
+         #after:hover { background: #ff0000; }",
     )?;
     let shapes = [Color::Indexed(1), Color::Indexed(4)]
         .into_iter()
@@ -220,7 +222,7 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                         .initially_selected([1]),
                     ),
                 ),
-                Node::label(13, "After"),
+                Node::label(13, "After").identified("after"),
             ],
         )
         .identified("stage"),

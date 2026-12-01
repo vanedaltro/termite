@@ -849,12 +849,42 @@ impl Session {
             siblings: None,
             visible_parity: true,
             appearance: self.styles.appearance,
-            inline: match &self.mode {
-                Mode::Live(terminal) | Mode::Suspended(terminal) => {
-                    matches!(terminal.viewport(), Viewport::Inline { .. })
-                }
-                Mode::Headless | Mode::Closed => false,
-            },
+            inline: self.inline_viewport(),
+        }
+    }
+
+    fn inline_viewport(&self) -> bool {
+        match &self.mode {
+            Mode::Live(terminal) | Mode::Suspended(terminal) => {
+                matches!(terminal.viewport(), Viewport::Inline { .. })
+            }
+            Mode::Headless | Mode::Closed => false,
+        }
+    }
+
+    /// Start, retarget and sample stylesheet transitions for the next frame.
+    fn sync_style_transitions(&mut self, now: Duration) {
+        if !self.styles.has_transition_state() {
+            return;
+        }
+        let context = stylesheet::SelectorContext {
+            focus: self.focus,
+            hovered: self.routing.hovered_key(),
+            components: &self.components,
+            routing: &self.routing,
+            siblings: None,
+            visible_parity: true,
+            appearance: self.styles.appearance,
+            inline: self.inline_viewport(),
+        };
+        if self.styles.sync_transitions(
+            self.root.as_ref(),
+            context,
+            now,
+            self.timeline.reduced_motion,
+        ) {
+            self.stream_cache.get_mut().clear();
+            self.invalidate(Invalidation::Layout);
         }
     }
 
@@ -1004,13 +1034,15 @@ impl Session {
     }
 
     fn motion_layout_changed(&self, now: Duration) -> bool {
-        self.timeline.active() && self.motion_frame_time != Some(now)
+        (self.timeline.active() || self.styles.motion.active())
+            && self.motion_frame_time != Some(now)
     }
 
     fn paint_frame_at(&mut self, now: Duration) -> Result<bool, Error> {
         self.reconcile_maximized();
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
+        self.sync_style_transitions(now);
         if self.motion_layout_changed(now) {
             self.invalidate(Invalidation::Layout);
         }

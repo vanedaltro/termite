@@ -918,6 +918,32 @@ hyphenated text-wrap case skipped animation, and animating a discrete
 position value raised an error. Termite's proposed property resolution
 and discrete behavior address those cases explicitly.
 
+Implementation notes:
+
+- The cascade stays stateless. Before each frame the session walks the
+  mounted tree, compares each node's winning values for every property
+  named by any transition declaration, and stores sampled values that
+  the cascade overlays while the frame is drawn. A change therefore
+  starts its interval on the first frame that observes it, the same way
+  a browser waits for its next style recalculation. Replays draw after
+  the change before advancing the clock.
+- Easing names accept the pinned underscore spellings and hyphenated
+  equivalents. Shorthand names such as `padding`, `margin`, `offset`
+  and `border` expand to their longhands. Naming `transition` itself,
+  an empty entry, a negative duration or unknown unit, or more than
+  four fields rejects the stylesheet.
+- Lengths interpolate when both endpoints share a unit, so a percentage
+  or viewport width still resolves in its real layout context. Mixed
+  units, `auto` and fractional dimensions are discrete. Interpolated
+  integer channels truncate as in the pinned color blend.
+- A missing background, background tint, tint or link background fades
+  from or to the transparent form of the other color. A missing
+  foreground or other color is discrete. Theme tokens resolve to their
+  current color for comparison and interpolation, and the symbolic rule
+  wins again after completion.
+- Modal screens drawn from the navigation stack are not tracked, so
+  their stylesheet values apply without motion.
+
 ## Proposed terminal color policies
 
 Termite already preserves indexed colors at truecolor and indexed depths.

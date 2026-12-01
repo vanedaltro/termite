@@ -1,5 +1,5 @@
 /// The policy for combining two box-drawing cells at the same position.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) enum BorderMerge {
     Exact,
     Fuzzy,
