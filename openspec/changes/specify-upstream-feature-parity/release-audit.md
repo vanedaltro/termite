@@ -985,6 +985,66 @@ of 13. The live PTY `verify_suspension` run (fullscreen Crossterm, 26x8)
 and the Chromium verifier also passed after the merge, as did the Rust
 1.88 check and the dependency profile check.
 
+### Automatic hover tooltips in ABI 1.84
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Any node can carry an optional `tooltip` (a literal string or styled
+spans, or `Node::with_tooltip` in Rust), and the `tooltip` update property
+replaces or clears it. An uncaptured pointer move takes content from the
+hovered component or its nearest ancestor with one. After a dwell on the
+session clock (500 ms by default) the surface appears one row below the
+pointer, or above it at the bottom edge, clamped to the active screen or
+modal bounds and word-wrapped within `max_width` (40 cells by default).
+The surface is input-transparent. Leaving the content's path, capture,
+terminal blur, disabled mouse reports, screen transitions, remounts and
+cleared content remove it. `tooltip_options` and `tooltip` configure and
+inspect it.
+
+Verification on commit `802b3ee` (`m6/tooltips`, based on
+`verify/milestone-6-handoff`):
+
+- `cargo fmt --all --check` is clean.
+- `cargo test --workspace --all-targets --locked`: 119 tests passed, 0
+  failed. This includes 8 new tests in
+  [`crates/termite/tests/tooltips.rs`](../../../crates/termite/tests/tooltips.rs):
+  rejected width cap below three cells, hover without mouse reports,
+  closed-session calls, remount cancellation, hidden-owner clearing,
+  zero-delay reveal at the minimum width, Rust content replace and clear,
+  and lone `Tooltip` selector styling.
+- Two new replay fixtures are registered in `tests/verify_workspace.py`:
+  [`tests/fixtures/tooltip-lifecycle.ndjson`](../../../tests/fixtures/tooltip-lifecycle.ndjson)
+  (129 lines) and
+  [`tests/fixtures/tooltip-placement.ndjson`](../../../tests/fixtures/tooltip-placement.ndjson)
+  (64 lines). They cover dwell, queued-owner replacement, ancestor
+  fallback, live content change, narrow and edge placement, pointer
+  transparency and teardown. Native replay of all 141 registered fixtures
+  passed with 0 failures.
+- Live checks: `verify_live_tooltip` (fullscreen Crossterm, 26x8, inside
+  `verify_suspension`) passed natively. A real SGR pointer report shows
+  "Live hint" at bounds `{x:1,y:1,width:11,height:1}`, `inspect_cell`
+  confirms the paint and that hits still reach the underlying owner, and a
+  terminal blur clears it. The Chromium `verify_browser.cjs` run with
+  `--chromium-single-process` reported "automatic tooltip dwell, styled
+  paint, pointer transparency, resize and exit verified".
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13 passed, 0 failed.
+- `tests/verify_dependency_profiles.py` passed (alloc-only renderer: 11
+  packages; workspace with all features: 142 packages; Ratatui absent).
+
+The branch left the ABI number unchanged and marked the new fields "ABI
+1.NEXT". The merge assigned ABI 1.84.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+144 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 140 tests with 0 failures, `cargo fmt --all -- --check`
+was clean, and `openspec validate --all --strict` passed 13 of 13. The
+live PTY `verify_suspension` run (fullscreen Crossterm, 26x8), the
+Chromium verifier (including managed notifications and automatic
+tooltips) and the dependency profile check also passed after the merge.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
