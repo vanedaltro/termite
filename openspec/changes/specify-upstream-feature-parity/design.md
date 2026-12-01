@@ -1583,6 +1583,33 @@ late result after returning to an earlier value, remount, cache
 hits and misses, Unicode case folding, resize, masking, and
 application shortcut precedence. [Pinned completion probe](catalog-evidence.md#field-completion-providers)
 
+Implementation notes:
+
+- The provider is a field `completion` option with a `provider` ID,
+  `case_sensitive` (default true) and a `cache` size (default 0, at most
+  256). Hosts pull requests with `begin_field_completion`, as with custom
+  validation. The call returns the same ticket until the value changes,
+  which limits each revision to one request. An empty value makes no
+  request.
+- A ticket carries the mount generation, provider ID and value revision.
+  Every value change, including undo and redo, starts a new revision.
+  Changing the provider options on resubmission starts a later revision
+  and clears the cache, so tickets from a replaced provider stay stale.
+- Case folding uses full Unicode folding, so `STRASSE` matches `Straße`.
+  The suffix starts at the first grapheme boundary of the completion
+  whose folded prefix equals the folded value. A completion with no
+  remaining suffix clears the preview.
+- The cache is keyed by the folded value when matching is
+  case-insensitive. It stores empty and nonmatching results as misses,
+  evicts the least recently used entry, and records only accepted
+  results. `widget_state` reports whether the current result is cached.
+- Templates and document editors reject the option, because template
+  slots already own the cells after the value.
+- The caret at the end of the value covers the first suffix cell. Plain
+  Right accepts. Shift+Right, a read-only field and a caret before the
+  end keep ordinary movement. Shortcuts already route before focused
+  widgets, so a Right binding takes precedence without extra handling.
+
 ## Proposed template placeholders
 
 Use the existing field placeholder option as positional display text
