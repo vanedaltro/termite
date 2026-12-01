@@ -92,6 +92,7 @@ type StyledGlyph<'text, 'target> = (
     TextStyle,
     Option<&'target TextTarget>,
     usize,
+    usize,
 );
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -285,6 +286,9 @@ pub struct TextGlyph<'a> {
     pub width: u16,
     pub style: TextStyle,
     pub target: Option<&'a TextTarget>,
+    /// Byte offset of the source grapheme in the concatenated span text.
+    /// Synthetic glyphs such as an overflow ellipsis have no source.
+    pub source: Option<usize>,
 }
 
 impl RichText {
@@ -428,7 +432,7 @@ impl RichText {
             }
             first = false;
             let start = spans.len();
-            for &(symbol, _, style, target, index) in line {
+            for &(symbol, _, style, target, index, _) in line {
                 let attributes = attributes(index);
                 if spans.len() > start
                     && let Some(previous) = spans.last_mut()
@@ -483,7 +487,14 @@ impl RichText {
                 continue;
             }
             let (_, span, index) = ranges[span_index];
-            line.push((symbol, size, span.style, span.target.as_ref(), index));
+            line.push((
+                symbol,
+                size,
+                span.style,
+                span.target.as_ref(),
+                index,
+                offset,
+            ));
         }
         flow_lines(&line, width, flow, trim_wrap, &mut emit);
     }
@@ -511,7 +522,7 @@ impl RichText {
             0
         };
         let mut free = width.saturating_sub(length);
-        for (index, &(symbol, columns, style, target, span)) in line.iter().enumerate() {
+        for (index, &(symbol, columns, style, target, span, source)) in line.iter().enumerate() {
             if column >= start && column + columns <= limit {
                 emit(
                     TextGlyph {
@@ -521,6 +532,7 @@ impl RichText {
                         width: columns as u16,
                         style,
                         target,
+                        source: Some(source),
                     },
                     Some(span),
                 );
@@ -546,6 +558,7 @@ impl RichText {
                     width: 1,
                     style: TextStyle::default(),
                     target: None,
+                    source: None,
                 },
                 None,
             );

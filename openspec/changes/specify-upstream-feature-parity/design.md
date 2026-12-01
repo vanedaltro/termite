@@ -240,6 +240,35 @@ ordinary link clicks routed through their existing owners. Verify
 selection paint and copied text through installed APIs and live input.
 [Mounted comparison](catalog-evidence.md#cross-widget-selection-and-copy)
 
+Implementation notes:
+
+- The opt-in is `selectable: true` on `label`, `rich_text` and `markup`
+  nodes, or `Node::with_text_selection(true)` in Rust. Other nodes reject
+  it at submit. Selection is per node, not per screen. The drag, double-click
+  and triple-click screen selection in the follow-up design builds on it.
+- Each end is a component generation and a source byte offset on a grapheme
+  boundary. Rendered glyphs now carry the byte offset of their source
+  grapheme (`TextGlyph::source`). Painting records the visible glyphs of
+  selectable nodes, and the pointer maps to the caret before the grapheme
+  under it. That follows the pinned probe, which ends at the fifth-cell
+  boundary. Past the end of a row the caret follows the row's last
+  grapheme, and on an empty row it moves to the next painted grapheme.
+- Visible node order is the displayed pre-order of selectable nodes, so
+  inactive panes are skipped. Nodes between the ends are copied even when
+  scrolled or clipped out of view. Highlighting covers only painted cells.
+  Selected cells use the existing editor selection style.
+- Selection lives in the screen's routing state. A pushed screen starts
+  empty, the covered screen keeps its selection, and a popped screen's
+  selection is discarded. Unmounting an end clears it, and text updates
+  clamp the ends.
+- Selection never consumes pointer input. A press on a link still activates
+  it and leaves an empty selection. A press on any other component, including
+  an editor, clears the text selection.
+- Inspection and copy are application operations: `text_selection`,
+  `copy_text_selection`, which writes the session clipboard, and
+  `clear_text_selection`. No key is bound to copy by default, because
+  Ctrl+C already interrupts. The live checks copy on release from the host.
+
 ## Proposed documentation reconciliation follow-ups
 
 The [documentation reconciliation](catalog-evidence.md#documentation-and-export-reconciliation)

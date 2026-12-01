@@ -51,7 +51,7 @@ def main():
 
     api = termite_tui._load()
     version = api.termite_abi_version()
-    assert version >> 16 == 1 and (version & 0xFFFF) >= 82
+    assert version >> 16 == 1 and (version & 0xFFFF) >= 83
     python = {name: value for name, value in vars(termite_tui).items() if name.startswith("CAP_")}
     compare("Python", expected, dict(python, mask=api.termite_capabilities()))
 

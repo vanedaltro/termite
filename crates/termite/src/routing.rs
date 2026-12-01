@@ -143,6 +143,7 @@ pub(crate) struct Routing {
     pub(crate) pointer_cell: Option<(u16, u16)>,
     text_recipients: HashSet<ComponentId>,
     pub(crate) scroll_pointer: crate::scroll::ScrollPointer,
+    pub(crate) text_selection: crate::selection::TextSelectionState,
 }
 
 impl Routing {
@@ -164,6 +165,7 @@ impl Routing {
         self.table_hover = false;
         self.pointer_cell = None;
         self.scroll_pointer = Default::default();
+        self.text_selection.release_pointer();
     }
 
     fn pointer_boundaries(&mut self, next: Option<ComponentId>) -> Vec<PointerBoundary> {
@@ -191,6 +193,7 @@ impl Routing {
             self.clear_clicks();
         }
         self.scroll_pointer.unmount(id);
+        self.text_selection.unmount(id);
         if self.capture == Some(id) {
             self.capture = None;
         }
@@ -589,6 +592,7 @@ impl Session {
             let hit = target.filter(|_| !outside_viewport);
             let scrollbar =
                 self.routing.capture_owner().is_none() && self.route_scroll_pointer(hit, &input)?;
+            self.route_text_selection(&input, outside_viewport, scrollbar)?;
             let click_action = self.route_click(hit.filter(|_| !scrollbar), &input)?;
             let pointer_action = if scrollbar {
                 None

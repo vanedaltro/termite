@@ -6,10 +6,11 @@ use std::{
 use termite::{
     AttributedRichText, BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Choice,
     ChoiceItem, ChoiceKind, Color, DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup,
-    FooterOptions, FooterPresentation, HeaderOptions, KeyBinding, KeySymbol, MarkerBatch,
-    MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity, Point, RichText,
-    SelectPresentation, SeriesKind, Session, Shortcut, Size, TextSpan, TextStyle, TextTarget,
-    Theme, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
+    FooterOptions, FooterPresentation, HeaderOptions, InteractionInput, KeyBinding, KeySymbol,
+    MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity,
+    Point, PointerButton, PointerKind, RichText, SelectPresentation, SeriesKind, Session, Shortcut,
+    Size, TextSpan, TextStyle, TextTarget, Theme, Tree, TreeChildren, TreeEntry, Widget,
+    browser::BrowserHost,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -66,6 +67,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "Click(key={}, button={:?}, count={})",
                 click.component.key, click.button, click.count
             );
+        }
+        // Copy a finished text selection, as an application's copy command would.
+        if let InteractionInput::Pointer {
+            pointer: PointerKind::Up(PointerButton::Left),
+            ..
+        } = routed.input
+            && let Some(text) = session.copy_text_selection()?
+        {
+            eprintln!("Copied({text:?})");
         }
         Ok(())
     })?;
@@ -238,7 +248,7 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                     ],
                 )
                 .identified("clip"),
-                Node::label(6, "Mode\tOverlay"),
+                Node::label(6, "Mode\tOverlay").with_text_selection(true),
                 drawing,
                 chart,
                 Node::widget(
@@ -283,7 +293,7 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                         .initially_selected([1]),
                     ),
                 ),
-                Node::label(13, "After"),
+                Node::label(13, "After").with_text_selection(true),
             ],
         )
         .identified("stage"),

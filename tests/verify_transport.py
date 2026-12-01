@@ -439,6 +439,40 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             wait(b'}\n')
             request({"op": "inspect_cell", "column": 15, "row": 6}, b'"owner":26')
             request({"op": "notifications"}, b"[]")
+            # Drag a text selection across two opted-in nodes with live SGR mouse reports.
+            request(reset, b'"lifecycle"')
+            request({"op": "submit", "root": {"kind": "column", "key": 60, "children": [
+                {"kind": "rich_text", "key": 61, "selectable": True, "trim_wrap": True,
+                 "spans": [{"text": "Alpha", "style": {"bold": True}}, {"text": " beta gamma"}]},
+                {"kind": "label", "key": 62, "selectable": True, "text": "Delta epsilon"},
+            ]}}, b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            for report, marker in [(b"\x1b[<0;3;1M", b'"target":61'), (b"\x1b[<32;5;2M", b'"target":62'),
+                                   (b"\x1b[<0;5;2m", b'"target":62')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+            request({"op": "text_selection"}, b'"text":"pha beta gamma\\nDelt"')
+            request({"op": "copy_text_selection"}, b'{"text":"pha beta gamma\\nDelt"}')
+            request({"op": "clipboard"}, b'"pha beta gamma\\nDelt"')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 2, "row": 0}, b'"background":260')
+            request({"op": "inspect_cell", "column": 4, "row": 1}, b'"background":0')
+            # A click elsewhere in the terminal clears the selection.
+            for report in (b"\x1b[<0;20;6M", b"\x1b[<0;20;6m"):
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(b'"target":')
+                wait(b'}\n')
+            request({"op": "text_selection"}, b'{"selection":null}')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 2, "row": 0}, b'"background":0')
         if kind == "fullscreen":
             marker_fixture = Path(__file__).parent / "fixtures" / "subcell-markers.ndjson"
             marker_cases = [step["request"] for step in map(json.loads, marker_fixture.read_text().splitlines())
