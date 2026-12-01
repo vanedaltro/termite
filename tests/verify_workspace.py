@@ -331,6 +331,8 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "button-pointer")
     verify_replay(stage, sys.argv[2], "footer-groups")
     verify_replay(stage, sys.argv[2], "footer-palette")
+    verify_replay(stage, sys.argv[2], "inline-header-styles")
+    verify_replay(stage, sys.argv[2], "inline-footer-styles")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "paragraph-wrap-trim")
     verify_replay(stage, sys.argv[2], "stylesheet-line-padding")

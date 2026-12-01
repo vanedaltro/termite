@@ -6,8 +6,9 @@ use std::{
 };
 
 use crate::{
-    ActionId, Error, Invalidation, Key, KeyBinding, KeySymbol, RichText, Session, Shortcut,
-    TextOverflow, TextSpan, TextStyle, TextTarget, ViewError, view::Kind,
+    ActionId, AttributedRichText, AttributedTextSpan, Error, Invalidation, Key, KeyBinding,
+    KeySymbol, RichText, Session, Shortcut, TextAttributeOverrides, TextOverflow, TextSpan,
+    TextStyle, TextTarget, ViewError, view::Kind,
 };
 
 /// Initial height and pointer behavior for a session header.
@@ -30,6 +31,108 @@ impl HeaderAction {
     pub(crate) fn valid(&self) -> bool {
         !self.label.trim().is_empty() && !self.label.chars().any(char::is_control)
     }
+}
+
+/// Colors, weight and inline attributes laid over a header or footer run.
+///
+/// Unset fields keep the run's default presentation.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChromeTextStyle {
+    pub style: TextStyle,
+    pub attributes: TextAttributeOverrides,
+}
+
+impl ChromeTextStyle {
+    pub fn new(style: TextStyle) -> Self {
+        Self {
+            style,
+            ..Self::default()
+        }
+    }
+
+    pub fn with_attributes(mut self, attributes: TextAttributeOverrides) -> Self {
+        self.attributes = attributes;
+        self
+    }
+
+    fn over(self, base: TextStyle) -> TextStyle {
+        TextStyle {
+            foreground: self.style.foreground.or(base.foreground),
+            background: self.style.background.or(base.background),
+            bold: self.style.bold.or(base.bold),
+        }
+    }
+}
+
+/// Opt-in styles for the resolved header title and subtitle.
+///
+/// The text is still the literal session or screen value. The separator in
+/// front of the subtitle takes the subtitle colors but not its inline attributes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HeaderTitleStyles {
+    pub title: ChromeTextStyle,
+    pub subtitle: ChromeTextStyle,
+}
+
+/// Style and horizontal padding for the shortcut or description of a footer hint.
+///
+/// Padding cells take the run's colors and pointer target but not its inline attributes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FooterRunStyle {
+    pub text: ChromeTextStyle,
+    pub padding_left: u16,
+    pub padding_right: u16,
+}
+
+impl FooterRunStyle {
+    pub fn new(text: ChromeTextStyle) -> Self {
+        Self {
+            text,
+            ..Self::default()
+        }
+    }
+
+    pub fn with_padding(mut self, left: u16, right: u16) -> Self {
+        self.padding_left = left;
+        self.padding_right = right;
+        self
+    }
+
+    fn push(
+        self,
+        spans: &mut Vec<AttributedTextSpan>,
+        text: &str,
+        base: TextStyle,
+        target: Option<TextTarget>,
+    ) {
+        let style = self.text.over(base);
+        let padding = |columns: u16| TextSpan {
+            text: " ".repeat(usize::from(columns)),
+            style,
+            target: target.clone(),
+        };
+        if self.padding_left > 0 {
+            spans.push(padding(self.padding_left).into());
+        }
+        spans.push(AttributedTextSpan {
+            span: TextSpan {
+                text: text.to_owned(),
+                style,
+                target: target.clone(),
+            },
+            attributes: self.text.attributes,
+        });
+        if self.padding_right > 0 {
+            spans.push(padding(self.padding_right).into());
+        }
+    }
+}
+
+/// Opt-in, independent presentation for footer shortcuts and their descriptions.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FooterHintStyles {
+    pub key: FooterRunStyle,
+    pub description: FooterRunStyle,
 }
 
 /// Presentation options for a footer that displays key bindings.
@@ -66,7 +169,7 @@ pub struct FooterPalette {
 }
 
 impl FooterPalette {
-    fn display(&self, hint: &KeyHint) -> RichText {
+    fn display(&self, hint: &KeyHint, styles: Option<&FooterHintStyles>) -> AttributedRichText {
         let chord = self
             .key_display
             .as_deref()
@@ -79,6 +182,18 @@ impl FooterPalette {
                 .unwrap_or("palette")
         });
         let target = TextTarget::Action(hint.action);
+        if let Some(styles) = styles {
+            let mut spans = Vec::new();
+            styles
+                .key
+                .push(&mut spans, chord, BOLD, Some(target.clone()));
+            if !label.is_empty() {
+                styles
+                    .description
+                    .push(&mut spans, label, TextStyle::default(), Some(target));
+            }
+            return attributed_line(spans);
+        }
         let mut spans = vec![
             TextSpan::plain(chord)
                 .styled(TextStyle {
@@ -90,7 +205,7 @@ impl FooterPalette {
         if !label.is_empty() {
             spans.push(TextSpan::plain(format!(" {label}")).targeted(target));
         }
-        one_line(spans)
+        one_line(spans).into()
     }
 
     fn valid(&self) -> bool {
@@ -120,11 +235,15 @@ pub(crate) struct Footer {
     pub presentation: FooterPresentation,
     pub groups: Vec<FooterGroup>,
     pub palette: Option<FooterPalette>,
+    pub hint_styles: Option<FooterHintStyles>,
     pub motion: Option<FooterMotion>,
 }
 
 impl Footer {
-    pub(crate) fn display(&self, hints: &[KeyHint]) -> (RichText, Option<RichText>) {
+    pub(crate) fn display(
+        &self,
+        hints: &[KeyHint],
+    ) -> (AttributedRichText, Option<AttributedRichText>) {
         let pinned = self.palette.as_ref().and_then(|palette| {
             hints
                 .iter()
@@ -136,8 +255,13 @@ impl Footer {
             self.presentation,
             &self.groups,
             pinned.map(|(_, hint)| hint.action),
+            self.hint_styles.as_ref(),
         );
-        (text, pinned.map(|(palette, hint)| palette.display(hint)))
+        let styles = self.hint_styles.as_ref();
+        (
+            text,
+            pinned.map(|(palette, hint)| palette.display(hint, styles)),
+        )
     }
 
     pub(crate) fn valid(&self) -> bool {
@@ -186,6 +310,7 @@ pub(crate) struct Header {
     pub options: HeaderOptions,
     pub tall: bool,
     pub action: Option<HeaderAction>,
+    pub styles: Option<HeaderTitleStyles>,
 }
 
 impl Header {
@@ -193,16 +318,51 @@ impl Header {
         if self.tall { 3 } else { 1 }
     }
 
-    pub(crate) fn display(&self, title: &str, subtitle: &str) -> RichText {
+    /// The header line, optionally after a break that moves it to a tall header's middle row.
+    pub(crate) fn display(
+        &self,
+        title: &str,
+        subtitle: &str,
+        leading_break: bool,
+    ) -> AttributedRichText {
         let mut text = Chrome::Header.display(0, title, subtitle, &[]);
+        let fields = std::mem::take(&mut text.spans);
+        let mut spans: Vec<AttributedTextSpan> = Vec::with_capacity(fields.len() + 3);
+        if leading_break {
+            spans.push(TextSpan::plain("\n").into());
+        }
         if let Some(action) = &self.action {
             let icon = TextSpan::plain(&action.label).targeted(TextTarget::Action(action.action));
+            spans.push(icon.into());
             if !title.is_empty() || !subtitle.is_empty() {
-                text.spans.insert(0, TextSpan::plain(" "));
+                spans.push(TextSpan::plain(" ").into());
             }
-            text.spans.insert(0, icon);
         }
-        text
+        // The title is always the first field and the subtitle, when shown, the second.
+        let styles = self.styles.map(|styles| [styles.title, styles.subtitle]);
+        for (index, mut span) in fields.into_iter().enumerate() {
+            let Some(style) = styles.and_then(|styles| styles.get(index).copied()) else {
+                spans.push(span.into());
+                continue;
+            };
+            span.style = style.over(span.style);
+            // The separator takes the subtitle colors but not its inline attributes.
+            if index == 1
+                && let Some(subtitle) = span.text.strip_prefix(SUBTITLE_SEPARATOR)
+            {
+                let text = subtitle.to_owned();
+                span.text = SUBTITLE_SEPARATOR.to_owned();
+                spans.push(span.clone().into());
+                span.text = text;
+            }
+            spans.push(AttributedTextSpan {
+                span,
+                attributes: style.attributes,
+            });
+        }
+        AttributedRichText::new(spans)
+            .with_flow(text.align, text.overflow)
+            .with_viewport(text.scroll_x, text.scroll_y, text.rows)
     }
 }
 
@@ -292,14 +452,21 @@ impl Chrome {
             Self::Header => {
                 let mut spans = vec![TextSpan::plain(title).styled(bold)];
                 if !subtitle.is_empty() {
-                    spans.push(TextSpan::plain(format!(" — {subtitle}")).styled(TextStyle {
-                        bold: Some(false),
-                        ..TextStyle::default()
-                    }));
+                    spans.push(
+                        TextSpan::plain(format!("{SUBTITLE_SEPARATOR}{subtitle}")).styled(
+                            TextStyle {
+                                bold: Some(false),
+                                ..TextStyle::default()
+                            },
+                        ),
+                    );
                 }
                 spans
             }
-            Self::Footer => return footer_text(hints, FooterPresentation::default(), &[], None),
+            Self::Footer => {
+                return footer_text(hints, FooterPresentation::default(), &[], None, None)
+                    .into_text();
+            }
             Self::KeyPanel { .. } | Self::HelpPanel { .. } => {
                 let lines: Vec<_> = hints
                     .iter()
@@ -368,7 +535,8 @@ fn footer_text(
     presentation: FooterPresentation,
     groups: &[FooterGroup],
     pinned_action: Option<ActionId>,
-) -> RichText {
+    styles: Option<&FooterHintStyles>,
+) -> AttributedRichText {
     let groups_by_action: HashMap<_, _> = groups
         .iter()
         .enumerate()
@@ -384,17 +552,13 @@ fn footer_text(
             !deduplicate || seen.insert(hint.action)
         })
         .collect();
-    let mut spans = Vec::new();
+    let mut spans: Vec<AttributedTextSpan> = Vec::new();
     let gap = if presentation.compact { " " } else { "  " };
-    let bold = TextStyle {
-        bold: Some(true),
-        ..TextStyle::default()
-    };
     for run in hints.chunk_by(|left, right| {
         group_index(left).is_some_and(|index| Some(index) == group_index(right))
     }) {
         if !spans.is_empty() {
-            spans.push(TextSpan::plain(gap));
+            spans.push(TextSpan::plain(gap).into());
         }
         let hint = run[0];
         if let Some(index) = group_index(hint).filter(|_| run.len() > 1) {
@@ -402,28 +566,77 @@ fn footer_text(
             let key_gap = if group.compact { " " } else { "  " };
             for (index, hint) in run.iter().enumerate() {
                 if index > 0 {
-                    spans.push(TextSpan::plain(key_gap));
+                    spans.push(TextSpan::plain(key_gap).into());
                 }
-                spans.push(
-                    TextSpan::plain(&hint.text[..hint.chord_len])
-                        .styled(bold)
-                        .targeted(TextTarget::Action(hint.action)),
-                );
+                let chord = &hint.text[..hint.chord_len];
+                let target = TextTarget::Action(hint.action);
+                match styles {
+                    Some(styles) => styles.key.push(&mut spans, chord, BOLD, Some(target)),
+                    None => spans.push(TextSpan::plain(chord).styled(BOLD).targeted(target).into()),
+                }
             }
-            spans.push(TextSpan::plain(format!(" {}", group.label)));
+            match styles {
+                Some(styles) => {
+                    styles
+                        .description
+                        .push(&mut spans, &group.label, TextStyle::default(), None);
+                }
+                None => spans.push(TextSpan::plain(format!(" {}", group.label)).into()),
+            }
             continue;
         }
         let target = TextTarget::Action(hint.action);
         let (chord, label) = hint.text.split_at(hint.chord_len);
         let label = label.lines().next().unwrap_or("");
-        if presentation.compact {
-            spans.push(TextSpan::plain(chord).styled(bold).targeted(target.clone()));
-            spans.push(TextSpan::plain(label).targeted(target));
+        if let Some(styles) = styles {
+            let key_style = if presentation.compact {
+                BOLD
+            } else {
+                TextStyle::default()
+            };
+            styles
+                .key
+                .push(&mut spans, chord, key_style, Some(target.clone()));
+            let description = label.strip_prefix(' ').unwrap_or(label);
+            if !description.is_empty() {
+                styles.description.push(
+                    &mut spans,
+                    description,
+                    TextStyle::default(),
+                    Some(target),
+                );
+            }
+        } else if presentation.compact {
+            spans.push(
+                TextSpan::plain(chord)
+                    .styled(BOLD)
+                    .targeted(target.clone())
+                    .into(),
+            );
+            spans.push(TextSpan::plain(label).targeted(target).into());
         } else {
-            spans.push(TextSpan::plain(format!("{chord}{label}")).targeted(target));
+            spans.push(
+                TextSpan::plain(format!("{chord}{label}"))
+                    .targeted(target)
+                    .into(),
+            );
         }
     }
-    one_line(spans)
+    attributed_line(spans)
+}
+
+const SUBTITLE_SEPARATOR: &str = " — ";
+
+const BOLD: TextStyle = TextStyle {
+    foreground: None,
+    background: None,
+    bold: Some(true),
+};
+
+fn attributed_line(spans: Vec<AttributedTextSpan>) -> AttributedRichText {
+    AttributedRichText::new(spans)
+        .with_flow(crate::TextAlign::default(), TextOverflow::Clip)
+        .with_viewport(0, 0, Some(1))
 }
 
 fn one_line(spans: Vec<TextSpan>) -> RichText {

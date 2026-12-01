@@ -65,8 +65,8 @@ pub use choice::{
     SelectPresentation, SelectValuePolicy,
 };
 pub use chrome::{
-    Chrome, FooterGroup, FooterOptions, FooterPalette, FooterPresentation, HeaderAction,
-    HeaderOptions,
+    Chrome, ChromeTextStyle, FooterGroup, FooterHintStyles, FooterOptions, FooterPalette,
+    FooterPresentation, FooterRunStyle, HeaderAction, HeaderOptions, HeaderTitleStyles,
 };
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};

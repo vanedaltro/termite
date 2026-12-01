@@ -1055,7 +1055,7 @@ ABI 1.63 advertises `TERMITE_CAP_FOOTER_ACTIONS`. A primary-button press
 on a visible footer hint returns the binding's `action` as the routed
 input outcome. The current focus stays in place, including when the
 chosen binding is scoped to that component. Hint separators and clipped
-glyphs have no action. Applications can use `text_at` to inspect the
+glyphs have no action, except in the styled hints described below. Applications can use `text_at` to inspect the
 action target on a visible hint.
 
 ABI 1.65 adds horizontal scrolling to footers. A horizontal wheel event
@@ -1099,6 +1099,25 @@ action remain available from the keyboard. The separator between the
 two regions is inert. Rust exposes `FooterPalette` and
 `Node::with_footer_palette`.
 
+ABI 1.NEXT adds `footer.options.key_style` and
+`footer.options.description_style`. Supplying either one opts the footer
+into styled hints. Each object takes an optional `style` with
+`foreground`, `background` and `bold`, `attributes` like an attributed
+rich-text span, and `padding` as one cell count for both sides or a
+`[left, right]` pair. Unset style fields keep the default presentation,
+so compact shortcuts stay bold. The description shows the first line of
+the binding label without the usual leading space, and its padding is
+omitted when that line is empty. Padding cells use the run's colors
+but not its inline attributes, and they share the hint's pointer action.
+Group labels use the description style without an action, and the
+pinned palette entry uses both styles. Hint widths, scroll limits and
+`text_at` use the padded runs. When a styled hint's wide glyph is cut by
+either footer edge, its visible cell stays blank but keeps the hint's
+colors and action. The separators between hints and between grouped
+shortcuts stay inert. [Inline footer replay](../tests/fixtures/inline-footer-styles.ndjson)
+Rust exposes `FooterHintStyles`, `FooterRunStyle`, `ChromeTextStyle`
+and `Node::with_footer_hint_styles`.
+
 ABI 1.19 advertises `TERMITE_CAP_SESSION_SUBTITLE`. Send `set_subtitle`
 with a `subtitle` string to update it and `subtitle` to read it back.
 The subtitle is shared by session headers across screens. Headers display
@@ -1127,6 +1146,20 @@ A click routed from a popover to its header owner leaves header height unchanged
 `header_tall` reads the state, and `set_header_tall` sets it and reports
 `changed`. Rust exposes `HeaderOptions`, `Node::header`, and the two
 session methods.
+
+ABI 1.NEXT lets a `header` take `title_style` and `subtitle_style`.
+Each object takes an optional `style` with `foreground`, `background`
+and `bold`, and `attributes` like an attributed rich-text span.
+Supplying either one opts the header into styled fields. The styles apply
+to the resolved session or screen values, so inheritance, empty-string
+suppression and literal text are unchanged, and markup-like titles are
+never parsed. Unset fields keep the default bold title and normal-weight
+subtitle. The em dash separator takes the subtitle colors without its
+inline attributes. Glyphs keep their attributes when the header clips,
+expands, or moves its line to the middle row of a tall header.
+[Inline header replay](../tests/fixtures/inline-header-styles.ndjson)
+Rust exposes `HeaderTitleStyles`, `ChromeTextStyle` and
+`Node::with_header_title_styles`.
 
 ABI 1.69 adds an optional header `action` with a single-line `label`
 and an action ID. The label appears before the title. Pressing and

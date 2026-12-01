@@ -208,8 +208,20 @@ impl Node {
                 options,
                 tall: options.tall,
                 action: action.into(),
+                styles: None,
             }),
         )
+    }
+
+    /// Opt in to styled header title and subtitle runs. The text keeps its inheritance.
+    pub fn with_header_title_styles(
+        mut self,
+        styles: impl Into<Option<crate::HeaderTitleStyles>>,
+    ) -> Self {
+        if let Kind::Header(header) = &mut self.kind {
+            header.styles = styles.into();
+        }
+        self
     }
 
     pub fn footer(key: Key, options: crate::FooterOptions) -> Self {
@@ -237,6 +249,7 @@ impl Node {
                 presentation,
                 groups,
                 palette: None,
+                hint_styles: None,
                 motion: None,
             }),
         )
@@ -245,6 +258,17 @@ impl Node {
     pub fn with_footer_palette(mut self, palette: impl Into<Option<crate::FooterPalette>>) -> Self {
         if let Kind::Footer(footer) = &mut self.kind {
             footer.palette = palette.into();
+        }
+        self
+    }
+
+    /// Opt in to independent shortcut and description styles and padding.
+    pub fn with_footer_hint_styles(
+        mut self,
+        styles: impl Into<Option<crate::FooterHintStyles>>,
+    ) -> Self {
+        if let Kind::Footer(footer) = &mut self.kind {
+            footer.hint_styles = styles.into();
         }
         self
     }
@@ -824,6 +848,7 @@ impl Node {
                         && new.presentation == old.presentation
                         && new.groups == old.groups
                         && new.palette == old.palette
+                        && new.hint_styles == old.hint_styles
                     {
                         new.motion = old.motion;
                     }
