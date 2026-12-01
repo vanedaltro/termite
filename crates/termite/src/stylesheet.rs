@@ -87,6 +87,9 @@ pub(crate) struct Styles {
     uses_borders: bool,
     uses_padding: bool,
     pub(crate) uses_margins: bool,
+    /// Set once a submitted view contains a rule, whose default margins
+    /// take part in the cascade even without authored margins.
+    pub(crate) rule_margins: bool,
     pub(crate) uses_visibility: bool,
     pub(crate) uses_display: bool,
     uses_offsets: bool,
@@ -730,6 +733,10 @@ impl PaintStyle {
             ((u16::from(self.foreground.opacity) * u16::from(opacity) + 127) / 255) as u8;
         self.hide_glyphs |= opacity == 0;
         self
+    }
+
+    pub(crate) fn bold(self) -> bool {
+        self.bold
     }
 
     pub(crate) fn hides_glyphs(self) -> bool {
@@ -2318,12 +2325,30 @@ impl Styles {
         .combined(Self::spacing(winners, Property::PADDING))
     }
 
+    pub(crate) fn margins_enabled(&self) -> bool {
+        self.uses_margins || self.rule_margins
+    }
+
+    /// The resolved margin. A rule supplies orientation defaults for each
+    /// side that no matching declaration sets.
     pub(crate) fn margin(&self, path: &[&Node], context: SelectorContext<'_>) -> EdgeInsets {
-        if self.uses_margins {
-            Self::spacing(&self.winners(path, context), Property::MARGIN)
-        } else {
-            EdgeInsets::default()
+        let defaults = match path.last().map(|node| &node.kind) {
+            Some(crate::view::Kind::Chrome(crate::Chrome::Rule(rule))) => rule.default_margin(),
+            _ => [0; 4],
+        };
+        if !self.uses_margins {
+            return EdgeInsets::new(defaults);
         }
+        let winners = self.winners(path, context);
+        let mut sides = defaults;
+        for (side, property) in sides.iter_mut().zip(Property::MARGIN) {
+            match winners[property as usize] {
+                Some((_, Value::Spacing(cells))) => *side = i32::from(*cells),
+                Some(_) => *side = 0,
+                None => {}
+            }
+        }
+        EdgeInsets::new(sides)
     }
 
     pub(crate) fn placement(

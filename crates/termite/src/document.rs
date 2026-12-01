@@ -310,6 +310,10 @@ enum Request {
         key: Key,
         tall: bool,
     },
+    SetDigits {
+        key: Key,
+        text: String,
+    },
     NameScreen {
         name: String,
     },
@@ -1397,11 +1401,18 @@ enum SceneLayout {
         rows: u16,
     },
     Separator,
+    Rule {
+        #[serde(default)]
+        orientation: crate::RuleOrientation,
+        #[serde(default)]
+        stroke: crate::RuleStroke,
+    },
     Placeholder {
         text: String,
     },
     Digits {
-        value: i64,
+        value: Option<i64>,
+        text: Option<String>,
     },
     Welcome {
         title: String,
@@ -1971,7 +1982,21 @@ impl SceneLayout {
             Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
             Self::Separator => Node::chrome(key, Chrome::Separator),
             Self::Placeholder { text } => Node::chrome(key, Chrome::Placeholder(text)),
-            Self::Digits { value } => Node::chrome(key, Chrome::Digits(value)),
+            Self::Rule {
+                orientation,
+                stroke,
+            } => Node::rule(
+                key,
+                crate::Rule {
+                    orientation,
+                    stroke,
+                },
+            ),
+            Self::Digits { value, text } => match (value, text) {
+                (Some(value), None) => Node::chrome(key, Chrome::Digits(value)),
+                (None, Some(text)) => Node::formatted_digits(key, text),
+                _ => return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into()),
+            },
             Self::Welcome { title, subtitle } => {
                 Node::chrome(key, Chrome::Welcome { title, subtitle })
             }
@@ -2841,6 +2866,7 @@ impl Request {
             Self::KeyHints => json!(session.key_hints()?),
             Self::HeaderTall { key } => json!(session.header_tall(key)?),
             Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
+            Self::SetDigits { key, text } => json!({"changed": session.set_digits(key, text)?}),
             Self::NameScreen { name } => {
                 session.name_screen(name)?;
                 json!(null)

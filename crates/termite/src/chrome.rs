@@ -8,7 +8,7 @@ use std::{
 use crate::{
     ActionId, AttributedRichText, AttributedTextSpan, Error, Invalidation, Key, KeyBinding,
     KeySymbol, RichText, Session, Shortcut, TextAttributeOverrides, TextOverflow, TextSpan,
-    TextStyle, TextTarget, ViewError, view::Kind,
+    TextStyle, TextTarget, ViewError, structural::digits_layout, view::Kind,
 };
 
 /// Initial height and pointer behavior for a session header.
@@ -419,19 +419,30 @@ impl KeyHint {
 pub enum Chrome {
     Header,
     Footer,
-    KeyPanel { rows: u16 },
-    HelpPanel { rows: u16 },
+    KeyPanel {
+        rows: u16,
+    },
+    HelpPanel {
+        rows: u16,
+    },
     Separator,
     Placeholder(String),
     Digits(i64),
-    Welcome { title: String, subtitle: String },
+    Welcome {
+        title: String,
+        subtitle: String,
+    },
+    /// An oriented line with a configurable stroke.
+    Rule(crate::Rule),
+    /// Large digits showing a formatted string, which is retained exactly.
+    FormattedDigits(String),
 }
 
 impl Chrome {
     pub(crate) fn rows(&self) -> u16 {
         match self {
             Self::KeyPanel { rows } | Self::HelpPanel { rows } => *rows,
-            Self::Digits(_) => 3,
+            Self::Digits(_) | Self::FormattedDigits(_) => 3,
             Self::Welcome { .. } => 2,
             _ => 1,
         }
@@ -480,7 +491,17 @@ impl Chrome {
                 foreground: Some(crate::Color::Indexed(8)),
                 ..TextStyle::default()
             })],
-            Self::Digits(value) => vec![TextSpan::plain(digits(*value)).styled(bold)],
+            Self::Digits(value) => {
+                vec![TextSpan::plain(digits_layout(&value.to_string(), false).text).styled(bold)]
+            }
+            Self::FormattedDigits(text) => vec![TextSpan::plain(digits_layout(text, false).text)],
+            Self::Rule(rule) => {
+                let length = match rule.orientation {
+                    crate::RuleOrientation::Horizontal => usize::from(width),
+                    crate::RuleOrientation::Vertical => 1,
+                };
+                vec![TextSpan::plain(rule.glyph().to_string().repeat(length))]
+            }
             Self::Welcome { title, subtitle } => vec![
                 TextSpan::plain(title).styled(bold),
                 TextSpan::plain("\n"),
@@ -646,38 +667,4 @@ fn one_line(spans: Vec<TextSpan>) -> RichText {
         rows: Some(1),
         ..RichText::default()
     }
-}
-
-fn digits(value: i64) -> String {
-    const GLYPHS: [[&str; 3]; 11] = [
-        ["┌─┐", "│ │", "└─┘"],
-        [" ╷ ", " │ ", " ╵ "],
-        ["╶─┐", "┌─┘", "└─╴"],
-        ["╶─┐", " ─┤", "╶─┘"],
-        ["╷ ╷", "└─┤", "  ╵"],
-        ["┌─╴", "└─┐", "╶─┘"],
-        ["┌─╴", "├─┐", "└─┘"],
-        ["╶─┐", "  │", "  ╵"],
-        ["┌─┐", "├─┤", "└─┘"],
-        ["┌─┐", "└─┤", "╶─┘"],
-        ["   ", "───", "   "],
-    ];
-    let source = value.to_string();
-    let lines: Vec<String> = (0..3)
-        .map(|row| {
-            source
-                .bytes()
-                .map(|byte| {
-                    let index = if byte == b'-' {
-                        10
-                    } else {
-                        usize::from(byte - b'0')
-                    };
-                    GLYPHS[index][row]
-                })
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .collect();
-    lines.join("\n")
 }

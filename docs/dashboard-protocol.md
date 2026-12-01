@@ -230,9 +230,9 @@ The units `w` and `h` reference the available parent dimensions. The units
 
 `content-align` also positions the rendered content of editors, choice controls, trees, tables, calendars, Markdown viewers, and logs. Pointer selection follows the aligned rows and columns. Editors keep a cell for the caret so moving focus leaves the text in place. Aligned editors, Markdown viewers, and logs keep their configured visible row limits.
 
-Headers, footers, key panels, help panels, welcome text, digits, placeholders, and separators also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.
+Headers, footers, key panels, help panels, welcome text, digits, placeholders, separators, and rules also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.
 
-Structural text widgets use the measured width of their displayed content for `width: auto` and horizontal overflow. Mounted headers remeasure when the title changes. Footers and key or help panels remeasure when their shortcut hints or contextual help change. A separator spans its allocated box.
+Structural text widgets use the measured width of their displayed content for `width: auto` and horizontal overflow. Mounted headers remeasure when the title changes. Footers and key or help panels remeasure when their shortcut hints or contextual help change. A separator spans its allocated box. A horizontal rule spans its allocated width and a vertical rule measures one column.
 
 ## Terminal color policies
 
@@ -1197,6 +1197,42 @@ Structural nodes include `header`, `footer`, `separator`,
 `welcome` with `title` and `subtitle`. `set_title` changes the title
 shown in headers. Footers display the current winning keyboard bindings.
 
+ABI 1.NEXT adds oriented rules and formatted digits. A `rule` node takes
+`orientation` (`horizontal` by default, or `vertical`) and `stroke`
+(`solid` by default, `ascii`, `dashed`, `double`, `heavy`, `thick`, or
+`blank` with the aliases `hidden` and `none`). Its stylesheet type is
+`rule`. A horizontal rule measures one row and repeats its stroke across
+the allocated width. A vertical rule measures one column and one row and
+repeats its stroke down whatever height its container allocates, such as
+a row's height. A blank rule keeps its box and paints only its
+background. Unless a stylesheet declaration sets that side, a horizontal
+rule has a margin of one row above and below, and a vertical rule has two
+columns on each side. Submitting the same key with a different
+orientation or stroke keeps the component mounted and reflows it. The
+legacy `separator` is unchanged.
+
+`digits` also accepts `text` in place of `value`. The string is kept
+exactly, including leading zeros and signs. Digits, `A` to `F` in either
+case, `+`, `-`, `=`, `×`, `x`, `*`, `/`, `%`, `$`, `€`, `£`, `¥`,
+parentheses, `.`, `,`, `:` and spaces use three-row forms. Any other
+grapheme is painted literally on the bottom row with blank cells of the
+same width above. One blank column separates neighboring graphemes, so
+every row has the same display width, including wide literals. That
+width drives `width: auto`, `content-align` and clipping. Formatted
+digits use light strokes, and heavy strokes when the resolved text style
+is bold. The integer form keeps its legacy bold light strokes. Exactly
+one of `value` and `text` is required, and text with control characters
+is rejected. `set_digits` with `key` and `text` replaces the string on a
+mounted `digits` node, switching an integer display to the formatted
+form, and returns `{"changed": bool}`. It validates before committing,
+keeps the component identity and relayouts only when the measured width
+changes. `selectable: true` is accepted on `digits`. Selection maps
+every painted cell of a three-row form to its source grapheme, so
+`text_selection` and `copy_text_selection` return the source string.
+Rust exposes `Node::rule`, `Rule`, `RuleOrientation`, `RuleStroke`,
+`Node::formatted_digits`, `Chrome::Rule`, `Chrome::FormattedDigits` and
+`Session::set_digits`.
+
 ABI 1.63 advertises `TERMITE_CAP_FOOTER_ACTIONS`. A primary-button press
 on a visible footer hint returns the binding's `action` as the routed
 input outcome. The current focus stays in place, including when the
@@ -1436,7 +1472,7 @@ semantic-only.
 ### Text selection across components
 
 ABI 1.83 adds `selectable: true` on `label`, `rich_text` and `markup`
-nodes. Submitting it on any other node is rejected; `false` is accepted
+nodes. ABI 1.NEXT also accepts it on `digits`. Submitting it on any other node is rejected; `false` is accepted
 everywhere and is the default, so existing scenes are unchanged. Pressing the
 primary button on a selectable node starts a selection, and dragging moves
 its end over any selectable node on the active screen. Nodes without the
