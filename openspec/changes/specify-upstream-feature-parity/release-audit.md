@@ -1045,6 +1045,81 @@ live PTY `verify_suspension` run (fullscreen Crossterm, 26x8), the
 Chromium verifier (including managed notifications and automatic
 tooltips) and the dependency profile check also passed after the merge.
 
+### Application output subscriptions in ABI 1.85
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+The new shared replay
+[`tests/fixtures/output-subscriptions.ndjson`](../../../tests/fixtures/output-subscriptions.ndjson)
+has 39 steps. Its expectations were checked by hand against native
+replies. It covers:
+
+- a rejected write before anyone subscribes;
+- one component subscribed to both streams, a second to stderr only, and
+  a log subscribed to stderr;
+- three separate stdout writes, like print boundaries;
+- a stderr write delivered first to the both-stream subscriber and then to
+  the stderr subscriber, in registration order, with raw control text in
+  the event and inert text in the log;
+- filter replacement that keeps the owner's position;
+- unsubscribe returning true, then false on a repeat call;
+- no delivery to the remounted generation;
+- the direct route and a subscriber both active, with the route kept after
+  unsubscribe.
+
+It is registered in `tests/verify_workspace.py` and passed natively.
+Native replay of all 142 registered fixtures passed.
+[`crates/termite/tests/application_output.rs`](../../../crates/termite/tests/application_output.rs)
+adds 5 tests, and all 7 tests in that file pass. They cover:
+
+- `io::Write` fan-out from another thread;
+- UTF-8 boundaries and the 16 KiB split;
+- `BrokenPipe` after the session closes;
+- delivery waiting while the owner is on a saved screen, and stale
+  generations being skipped;
+- one queue slot per write across three destinations, including
+  `WouldBlock` and recovery;
+- rerouting that keeps subscriber deliveries;
+- rejection of an unmounted key, empty streams, and log delivery to a
+  non-log component.
+
+The workspace has a new `verify_python_capture()` check. Run natively
+against the built `libtermite_ffi`, it passed:
+
+- `print("a","b")` gave 4 ordered records, and a stderr write reached both
+  subscribers;
+- a worker-thread print was queued and delivered;
+- `fileno()` is unsupported, so descriptor writes stay with the host;
+- a 9000-character "é" string split at the 16 KiB boundary;
+- tee echoed to the replaced stream;
+- an exception inside the scope still restored the streams;
+- after session close, a write raised `BrokenPipeError`.
+
+A local C++ program built against the C and C++ helpers and the dylib, and
+delivered `OutputBuffer` flushes as events. The Lua helpers produce valid
+JSON.
+
+Gate results:
+
+- `cargo fmt` applied.
+- `cargo test --workspace --all-targets --locked` exited 0 (37 suites, 130
+  tests, 0 failed).
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13 passed.
+- `verify_dependency_profiles.py`: alloc-only and all-features profiles
+  passed.
+
+The branch left the ABI number unchanged and marked the new fields "ABI
+1.NEXT". The merge assigned ABI 1.85.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+145 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 145 tests in 39 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

@@ -1167,7 +1167,7 @@ renders embedded terminal controls as inert text. The session accepts up
 to 128 pending records of 16 KiB each.
 When the queue is full, drain it by drawing the destination and retry.
 
-ABI 1.NEXT adds output subscriptions beside the direct route. Send
+ABI 1.85 adds output subscriptions beside the direct route. Send
 `subscribe_output` with the `key` of a mounted component, a nonempty
 `streams` list, and an optional `delivery` of `event` (default) or `log`.
 Event delivery queues a nonbubbling widget event for the subscriber,
