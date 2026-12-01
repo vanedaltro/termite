@@ -656,6 +656,61 @@ Rust 1.88 all-feature workspace check, the workspace tests and strict
 OpenSpec validation passed. The hosted Ubuntu and macOS workflow
 remains a release gate.
 
+### Textual 8.2.8 inventory reconciliation (task 1.4)
+
+This is local native evidence. Installed-suite totals are recorded at
+release. The documentation and export reconciliation was made at
+`ac40a77` and committed as `95de431`. The upstream source is the
+textual 8.2.8 source tree (version string confirmed in
+`pyproject.toml`) plus a PyPI `textual==8.2.8` venv, probed with
+`App.run_test` on macOS 26.7 arm64. Line links are anchored to pinned
+commit `5e5b7ef`; the local tree was not checked to be exactly that
+commit. The classification is in the
+[catalog evidence](catalog-evidence.md#documentation-and-export-reconciliation).
+This change adds no scene or ABI change.
+
+Scope: 18 guides, 29 event pages, 49 API pages, 14 container classes
+and 40 distinct built-in actions on App, Screen, Widget and DOMNode,
+plus the default bindings (ctrl+q quit, ctrl+c help_quit, ctrl+c
+copy_text) and the five default system commands (Theme, Quit, Keys,
+Maximize/Minimize, Screenshot). This adds to the earlier
+reconciliations of the 42 widget exports, the 103 declaration handlers
+and the 19 pseudo-classes.
+
+Probe results:
+
+- Breakpoints gave `-narrow -short` at 39x10, `-normal -tall` at 40x20
+  and `-wide -short` at 120x5.
+- Maximize centered the button at (7,3), gave its sibling a zero region
+  and added `-maximized-view`. Escape restored the layout, and a
+  non-focusable Static was refused.
+- Double-click selected `hello world`. Triple-click selected the
+  container's text and Ctrl+C copied it. A drag selected
+  `world\nsecon`, and a single click cleared the selection.
+- Field restrictions: an integer input turned `-1a2.5` into `-125` with
+  2 bells, `max_length=3` kept `abc` with 3 bells, and
+  `restrict=[a-c]*` rejected `x` and `d`.
+- `set_keymap` moved binding `ring` from F1 to F2.
+- Ctrl+C showed the notification "Do you want to quit?" with "Press
+  ctrl+q to quit the app".
+- The fuzzy matcher scored `qt`/Quit at 3.75 with highlights at offsets
+  0 and 3, and `qt`/Theme at 0.
+- Resize events reported 20x3, then 15x3 after a resize. Show and Hide
+  fired on display and visible changes. MouseCapture fired on capture,
+  and MouseRelease fired when capture moved to another widget.
+- Lazy was absent at the first test frame and mounted after two pauses.
+- ItemGrid with min width 10 gave two columns at 25 cells (widths 12
+  and 13), three at 30 and five at 52.
+- An anchored VerticalScroll followed the tail at 7. After a scroll to
+  the top, a new append kept the offset at 0.
+- The TextArea matched bracket (0,8) to (2,0).
+
+Gates on the branch: `cargo fmt --all` made no changes. `cargo test
+--workspace --all-targets --locked` ran 32 suites with 98 passed and 0
+failed. Native replay passed all 121 registered fixtures. `RUSTUP_TOOLCHAIN=1.88.0
+cargo check --workspace --all-features --all-targets --locked` passed,
+and `openspec validate --all --strict` passed 13 items.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

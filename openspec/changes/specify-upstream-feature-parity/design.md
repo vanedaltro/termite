@@ -65,6 +65,7 @@ case-level checks in the [catalog evidence](catalog-evidence.md).
 | Tooltips, notifications, loading and structural widgets | [Hover tooltips](#proposed-automatic-hover-tooltips), [timed notifications](#proposed-timed-notifications), [loading indicators and covers](#proposed-loading-indicators-and-component-covers), [header clock](#proposed-header-clock), [rules and digits](#proposed-oriented-rules-and-formatted-digits) | Agree on pointer routing, expiry and dismissal, cover blocking, wall-time replay, and rule and digit layout and selection. |
 | Visualization | [Subcell raster](#proposed-subcell-raster-for-drawing-and-charts), [chart axes, legends and datasets](#proposed-chart-axes-legends-and-datasets), [sparkline summaries](#proposed-sparkline-bucket-summaries), [progress colors and statuses](#proposed-progress-bar-gradient-and-status) | Agree on occupancy and color composition, tick and legend layout, fractional projection, bucket reducers, gradient fill and status slots. |
 | Capability discovery | [Named document features](#proposed-named-document-features) | Agree on a discovery path for features beyond the legacy mask and how older libraries report its availability. |
+| Reconciled documentation behaviors | [Reconciliation follow-ups](#proposed-documentation-reconciliation-follow-ups) | Agree on the opt-in surfaces for breakpoints, maximization, text selection and click chains, input restrictions, keymaps, system commands, fuzzy ranking, component notifications, deferred mounting, item grids, scroll anchoring and editor cursor decorations. |
 
 The proposed delivery order starts with layout and text geometry.
 The maintainer approved the layout and placement group for implementation.
@@ -159,6 +160,64 @@ scroll clipping, and screen teardown. Keep editable selections and
 ordinary link clicks routed through their existing owners. Verify
 selection paint and copied text through installed APIs and live input.
 [Mounted comparison](catalog-evidence.md#cross-widget-selection-and-copy)
+
+## Proposed documentation reconciliation follow-ups
+
+The [documentation reconciliation](catalog-evidence.md#documentation-and-export-reconciliation)
+found twelve pinned behaviors without an inventory entry. Each is
+proposed as an opt-in scene, session or field option in the shared
+document protocol, so sessions and fixtures that omit the option stay
+byte-for-byte unchanged. Each implementation adds one shared replay
+fixture, named in its task, that runs through all six installed APIs.
+
+- **Breakpoints** are a session or screen declaration of ordered
+  `(threshold, class)` pairs per axis. The resolver adds the matching
+  class to the active screen before selector matching. A screen
+  declaration replaces the session declaration for that axis.
+- **Maximization** is a screen view state that holds one component key
+  and its generation. Layout arranges only that subtree in the screen's
+  content area. Painting and hit testing skip other nodes and keep their
+  retained state. Escape restores the previous state unless the screen
+  opts out. A component may maximize when it can take focus, unless its
+  explicit permission overrides this.
+- **Click chains** count completed primary clicks on the same
+  component within a configurable interval on the session clock. The
+  default interval is 500 ms. **Screen text selection** builds on the
+  chain count. It reuses the rendered text of static content and its
+  cell-to-source mapping and delivers copied text through the proposed
+  clipboard effect.
+- **Input restrictions** run before an edit is committed, so a rejected
+  edit leaves the value, caret, undo history and validation state unchanged.
+- **Keymaps** map binding identifiers to replacement chords and apply
+  atomically through the existing scoped-binding resolution and key hints.
+- **System commands** are a built-in command provider that is
+  registered only on request. **Fuzzy ranking** is a per-query matching
+  mode. The existing case-insensitive term matching stays the default.
+- **Component notifications** for show, hide, resize, capture and
+  release are subscribed per key and reported through a poll operation.
+  They are not added to the existing focus or pointer-boundary replies.
+- **Deferred mounting** mounts a marked subtree after the parent's
+  first frame. Staged mounting adds one child per session clock step.
+- **Item grids** and **scroll anchoring** reuse the stylesheet grid and
+  the scroll-region offset state. Anchoring is released when the offset
+  leaves the end of the region and restored when it returns there.
+- **Editor cursor decorations** style the cursor row and the matching
+  brackets in the paint pass only. Caret blinking uses the session clock
+  and is suppressed by reduced motion.
+
+### Implementation notes
+
+- Textual rings the terminal bell for a restricted keystroke by default.
+  Termite reports a `restricted` widget event instead and emits the bell
+  only when the field requests it. This keeps restriction independent of
+  the [bell transport effect](#proposed-clipboard-export-and-terminal-bell).
+- The event `Load`, `suspend_process`, process exit codes, URL opening,
+  file delivery, signals and data binding belong to the host language.
+  The [catalog evidence](catalog-evidence.md#mapped-documentation-families)
+  records them as host-owned rather than as new runtime features.
+- The fuzzy score is an ordering contract, not a numeric one. Release cases
+  assert relative order and matched character offsets but not Textual's
+  floating-point scores.
 
 ## Proposed named document features
 

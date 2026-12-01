@@ -98,6 +98,13 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - AND the invalid reload preserves the previous stylesheet and queued transitions
 - AND unmounting removes outstanding work for that generation
 
+#### Scenario: Apply responsive breakpoint classes
+- GIVEN an application declares ordered horizontal and vertical breakpoint thresholds with class names
+- WHEN the session starts or the terminal is resized across a threshold
+- THEN the active screen SHALL carry exactly one class per declared axis, chosen by the largest threshold not above the current size
+- AND selectors using those classes SHALL restyle and relayout in the same frame
+- AND a screen-level declaration SHALL override the session-level declaration, while sessions without breakpoints keep their existing classes
+
 ### Requirement: Theme tokens and switching
 Termite SHALL support built-in light and dark themes, custom palettes and semantic tokens, style serialization and runtime switching. Styles SHALL resolve truecolor, indexed and named colors, terminal defaults and supported text modifiers, including optional underline color.
 

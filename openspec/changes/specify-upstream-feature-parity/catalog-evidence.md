@@ -1110,3 +1110,62 @@ blank cell. The shared replay checks that continuation cells retain
 attributes and that neither concealed text nor spaces become SVG
 text elements.
 [Chromium raster harness](../../../tests/verify_browser.cjs) · [Attributed SVG replay](../../../tests/fixtures/transport.ndjson#L23)
+
+## Documentation and export reconciliation
+
+The widget table, the declaration reconciliation and the pseudo-class
+reconciliation above cover `textual.widgets.__all__`, the style pages and
+the selector names. At `ac40a77` the rest of the pinned terminal UI
+documentation was compared with the inventory. The comparison covered the 18 guides, 29 event pages, 49 API pages, the 14 classes in
+`textual.containers`, the 40 distinct built-in `action_*` names on App,
+Screen, Widget and DOMNode, and the default bindings and system commands.
+Each documented behavior falls into one of three groups. Some
+already map to an inventory row with case evidence or a proposed design.
+Some are host-language or packaging concerns that belong to the
+[integration profiles](../../../docs/support-matrix.md#upstream-integration-profiles).
+The remaining behaviors were missing from the inventory. They are listed
+under [omitted behaviors](#omitted-observable-behaviors), each with its
+new task and planned release case.
+[Pinned guides](https://github.com/Textualize/textual/tree/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/guide) · [Pinned events](https://github.com/Textualize/textual/tree/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/events) · [Pinned API pages](https://github.com/Textualize/textual/tree/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/api) · [Pinned containers](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/containers.py)
+
+### Mapped documentation families
+
+| Pinned family | Termite mapping |
+| --- | --- |
+| Events: Key, Paste, Click, MouseDown, MouseUp, MouseMove, the four MouseScroll events, Enter, Leave, Focus, Blur, DescendantFocus, DescendantBlur, AppFocus, AppBlur, Mount, Unmount, Print, ScreenSuspend, ScreenResume | [Input normalization](specs/input-and-navigation/spec.md#requirement-input-normalization-and-targeting), [focus](specs/input-and-navigation/spec.md#requirement-scoped-shortcuts-and-focus), [lifecycle](specs/application-model/spec.md#requirement-component-lifecycle-and-queries), [captured output](specs/application-model/spec.md#requirement-application-helpers) and [screen events](../../../docs/workspace-protocol.md#navigation-and-command-discovery) |
+| Events: Show, Hide, Resize for each widget, MouseCapture, MouseRelease; `Click.chain` | Omitted. See [component notifications](#omitted-observable-behaviors) and [click chains](#omitted-observable-behaviors) |
+| Event: Load | Host-owned. A session accepts operations before its first frame |
+| Guides: app (run, inline, ANSI colors, exit, suspend, title), screens (stack, modes, modal results, screen opacity), input (keys, focus, bindings, mouse), actions, events, queries, reactivity, workers, animation, content markup and links, widgets (tooltips, loading, Line API, border titles), layout, CSS, styles, design, testing, devtools | Existing inventory rows and the designs for [tooltips](design.md#proposed-automatic-hover-tooltips), [loading covers](design.md#proposed-loading-indicators-and-component-covers), [terminal color policies](design.md#proposed-terminal-color-policies) and [output subscriptions](design.md#proposed-application-output-subscriptions). Process exit codes and typed return values belong to the host |
+| Command palette guide: providers, `discover`, `search`, screen commands, binding and disabling | [Command discovery](specs/input-and-navigation/spec.md#requirement-command-discovery-and-invocation). An empty query already returns every entry. Fuzzy ranking with match highlights and the system command set are [omitted](#omitted-observable-behaviors) |
+| Containers: Container, Vertical, VerticalGroup, VerticalScroll, Horizontal, HorizontalGroup, HorizontalScroll, ScrollableContainer, Center, Right, Middle, CenterMiddle, Grid | Stylesheet flow, `align`, `overflow` and grid cases in the [style table](#other-stylesheet-cases) |
+| Container: ItemGrid | Omitted. See [item grids](#omitted-observable-behaviors) |
+| API: Lazy and Reveal | Omitted. See [deferred mounting](#omitted-observable-behaviors) |
+| Built-in actions: quit, bell, focus, focus_next, focus_previous, blur, push_screen, pop_screen, switch_screen, switch_mode, back, dismiss, notify, command_palette, show_help_panel, hide_help_panel, toggle_dark, scroll and page actions, toggle, add_class, remove_class, toggle_class, simulate_key | Hosts dispatch each action ID to the equivalent session operation. These include `focus`, screen and mode operations, `switch_theme`, scroll offsets, scene updates for classes and state, and headless `inject_interaction`. The bell and notifications follow the [clipboard and bell design](design.md#proposed-clipboard-export-and-terminal-bell) and the [notification design](design.md#proposed-timed-notifications) |
+| Built-in actions: maximize, minimize, copy_text, change_theme, screenshot, help_quit | Omitted. See [maximization](#omitted-observable-behaviors), [text selection](#omitted-observable-behaviors) and [system commands](#omitted-observable-behaviors) |
+| Built-in action: suspend_process | Host-owned. Applications can suspend the session and then send the platform's job-control signal |
+| Input reactives: `restrict`, `type`, `max_length` | Omitted. See [input restrictions](#omitted-observable-behaviors). Field validators already cover `valid_empty` and the validation classes |
+| TextArea reactives: `highlight_cursor_line`, `match_cursor_bracket`, `cursor_blink` | Omitted. See [editor cursor decorations](#omitted-observable-behaviors). The [syntax](design.md#proposed-textarea-syntax-profiles) and [tab](design.md#proposed-textarea-tab-stops-and-tab-key-modes) designs cover the remaining editor options |
+| Screen and App class variables: `HORIZONTAL_BREAKPOINTS`, `VERTICAL_BREAKPOINTS`, `ALLOW_SELECT`, `ESCAPE_TO_MINIMIZE`, `CLICK_CHAIN_TIME_THRESHOLD` | Omitted. See [omitted behaviors](#omitted-observable-behaviors) |
+| App: `set_keymap`, `update_keymap`, binding `id` | Omitted. See [keymaps](#omitted-observable-behaviors) |
+| API: `open_url`, `deliver_text`, `deliver_binary`, `deliver_screenshot`, Signal, `data_bind`, getters, walk, cache, geometry, errors and types | Host-owned or structural. Link activation returns the URL to the host, and SVG export returns the screenshot document. Reactive transactions and message routing provide the observable outcomes |
+
+### Omitted observable behaviors
+
+On macOS 26.7 arm64, Textual 8.2.8 from PyPI was mounted with
+`App.run_test`. The probe scripts were not committed. The table lists
+the observations used to write each new scenario and task.
+
+| Behavior | Pinned observation | Task and planned release case |
+| --- | --- | --- |
+| Responsive breakpoint classes | With horizontal breakpoints `(0, -narrow)`, `(40, -normal)`, `(80, -wide)` and vertical breakpoints `(0, -short)`, `(20, -tall)`, the screen carried `-narrow -short` at 39×10, `-normal -tall` at 40×20, and `-wide -short` at 120×5. [Pinned breakpoints](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L488) | Section 2.3. `stylesheet-breakpoints.ndjson` |
+| Widget maximization | Maximizing a focused button in a 30×10 screen centered it at x=7, y=3. Its sibling received a zero region, and the screen gained `-maximized-view`. Escape restored the layout. `container=False` maximized the widget itself. A non-focusable Static was refused. [Pinned maximize](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L931) | Section 2.2. `screen-maximize.ndjson` |
+| Click chains and screen text selection | A double-click on a Static selected `hello world`. A triple-click selected the enclosing container's text, `hello world\nsecond line`, and Ctrl+C copied that text. Dragging from column 6 of the first row to column 5 of the second selected `world\nsecon`. A single click cleared the selection. [Pinned click handling](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L4695) · [Pinned selection text](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L963) | Section 3.2. `screen-text-selection.ndjson` with a Chromium drag check |
+| Field input restrictions | Typing `-1a2.5` into an integer Input produced `-125` and two bells. Typing `abcdef` with `max_length=3` produced `abc` and three bells. `restrict=[a-c]*` rejected `x` and `d`. [Pinned Input restrictions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_input.py#L275) | Section 3.2. `field-restrictions.ndjson` |
+| Keymaps | A binding with `id="ring"` on F1 stopped responding to F1 after `set_keymap({"ring": "f2"})`, and F2 then dispatched it. [Pinned keymap](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L4011) | Section 2.1. `keymaps.ndjson` |
+| System commands and the interrupt hint | The default system commands were Theme, Quit, Keys, Maximize and Screenshot. With a widget maximized, Minimize replaced Maximize. Ctrl+C showed the notification “Do you want to quit?” with the text “Press **ctrl+q** to quit the app”. [Pinned system commands](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L1318) · [Pinned interrupt hint](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L3990) | Section 2.1. `system-commands.ndjson` |
+| Fuzzy command ranking | The pinned matcher scored `qt` against `Quit` at 3.75 and highlighted offsets 0 and 3. It scored `Theme` at 0. Termite matches each whitespace-separated term as a substring. [Pinned matcher](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/fuzzy.py#L155) | Section 2.1. `command-fuzzy.ndjson` |
+| Component notifications | A 50%-wide Static received Resize with size and virtual size 20×3 at mount and 15×3 after a 30-column resize. Setting `display` and `visible` produced Hide and Show. Capturing the mouse produced MouseCapture. Moving capture to another widget produced MouseRelease on the first. [Pinned events](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/events.py#L183) | Section 2.1. `component-notifications.ndjson` |
+| Deferred mounting | A Lazy subtree was absent at the first test frame and was mounted after two idle pauses. The pinned Reveal source mounts its children one at a time, scheduling each subsequent child with a 20 ms timer. [Pinned Lazy and Reveal](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/lazy.py) | Section 2.1. `deferred-mount.ndjson` |
+| Item grids | With `min_column_width=10`, five items formed two columns at 25 cells, with widths of 12 and 13. They formed three columns of 10 at 30 cells and five columns at 52 cells, with widths of 10, 10, 11, 10 and 11. [Pinned ItemGrid](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/containers.py#L257) | Section 2.2. `item-grid.ndjson` |
+| Scroll anchoring | An anchored VerticalScroll stayed at `max_scroll_y` 7 after 11 appends. After a scroll to the top, one more append left the offset at 0 with a maximum of 8. [Pinned anchor](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L800) | Section 2.2. `scroll-anchor.ndjson` |
+| Editor cursor decorations | The TextArea defaults to `highlight_cursor_line`, `match_cursor_bracket` and `cursor_blink`. With the caret on the opening brace at (0, 8), the matched partner was at (2, 0). [Pinned TextArea reactives](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L508) | Section 3.2. `editor-cursor-decorations.ndjson` |

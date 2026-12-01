@@ -20,6 +20,19 @@ Applications SHALL mount and unmount keyed nodes, observe lifecycle transitions,
 - AND a single query returns the first breadth-first match and can require its kind
 - AND a removed node is absent until it mounts with a new generation
 
+#### Scenario: Notify components of visibility, size and capture changes
+- GIVEN an application opts in to component geometry notifications for a mounted node
+- WHEN the node becomes displayed or hidden, its allocated or scrollable size changes, or it gains or loses pointer capture
+- THEN the node SHALL receive one show or hide, resize, capture or release notification per transition with its key and mount generation
+- AND a resize notification SHALL carry the allocated size and the scrollable content size
+- AND unmounting SHALL discard pending notifications for that generation
+
+#### Scenario: Defer mounting of a lazy subtree
+- GIVEN an application marks a subtree as deferred or staged
+- WHEN the parent paints its first frame
+- THEN the deferred subtree SHALL mount after that frame, and staged children SHALL mount one at a time in order on successive session clock steps
+- AND queries, focus and input SHALL ignore a subtree until it mounts
+
 ### Requirement: Message routing and actions
 The runtime SHALL route typed events to the active target, bubble propagating events through ancestors, and expose named actions with scoped dispatch, explicit propagation control, and typed payloads.
 
