@@ -548,6 +548,19 @@ outcome includes the selected keys in view order.
   Enter checks required slots before other validators. Use either a
   template or the password `mask` option. Rust exposes
   `InputTemplate::parse` and `Editor::set_template`.
+
+  ABI 1.NEXT shows a template field's `placeholder` by position. Its
+  graphemes are indexed by template position, counting separators, and
+  each empty editable slot shows the grapheme at its position in a
+  subdued color. Separators always come from the template, and slots
+  beyond the placeholder show the blank marker. Control or zero-width
+  graphemes also show the blank marker, as does the whole field when a
+  placeholder grapheme would join a neighbouring cell. Measurement, paint,
+  scrolling, caret placement and pointer hits use the same display, so
+  wide placeholder graphemes take two cells. A click past the stored
+  value places the cursor at its end. Submitting a new placeholder for a
+  mounted field keeps its value, cursor, selection, validation state and
+  undo history. Without a placeholder, template fields paint as before.
 - ABI 1.32 advertises `TERMITE_CAP_VALIDATION_EVENTS`. Set a field's
   `validate_on` to any combination of `changed`, `blur`, and
   `submitted`. The next `poll_widget` events include

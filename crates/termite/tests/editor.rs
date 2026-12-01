@@ -273,3 +273,59 @@ fn suggestions_obey_prefix_order_and_undo_restores_input() {
     assert_eq!(editor.undo(), EditEvent::Changed);
     assert_eq!(editor.value(), "Ca");
 }
+
+#[test]
+fn template_placeholders_fill_empty_slots_by_template_position() {
+    let subdued = TextStyle {
+        foreground: Some(Color::Indexed(8)),
+        ..TextStyle::default()
+    };
+    let shown = |field: &Editor| -> Vec<(String, TextStyle)> {
+        field
+            .display(TextStyle::default(), 0, 0, 1)
+            .spans
+            .into_iter()
+            .map(|span| (span.text, span.style))
+            .collect()
+    };
+    let text =
+        |field: &Editor| -> String { shown(field).into_iter().map(|(text, _)| text).collect() };
+
+    let mut field = Editor::new(EditMode::Field, "12 4");
+    field
+        .set_template(InputTemplate::parse("99-99;_").unwrap())
+        .unwrap();
+    assert_eq!(field.value(), "12- 4");
+    assert!(
+        shown(&field)
+            .iter()
+            .all(|(_, style)| *style == TextStyle::default())
+    );
+    field.placeholder = "ab-cd".into();
+    assert_eq!(text(&field), "12-c4");
+    let styles: Vec<_> = shown(&field).into_iter().map(|(_, style)| style).collect();
+    assert_eq!(styles[3], subdued);
+    assert!(
+        styles
+            .iter()
+            .enumerate()
+            .all(|(index, style)| index == 3 || *style == TextStyle::default())
+    );
+    assert_eq!(field.value(), "12- 4");
+
+    // Placeholder graphemes that cannot occupy a cell fall back to the blank marker.
+    let mut field = Editor::new(EditMode::Field, "");
+    field
+        .set_template(InputTemplate::parse("999;_").unwrap())
+        .unwrap();
+    field.placeholder = "\tY\u{301}".into();
+    assert_eq!(text(&field), "_Y\u{301}_");
+    assert!(shown(&field).iter().all(|(_, style)| *style == subdued));
+
+    // A placeholder that would join a separator into one grapheme is not shown.
+    let template = InputTemplate::parse("X\u{1F1F8};_").unwrap();
+    let mut field = Editor::new(EditMode::Field, "");
+    field.set_template(template).unwrap();
+    field.placeholder = "\u{1F1FA}".into();
+    assert_eq!(text(&field), "_\u{1F1F8}");
+}
