@@ -118,6 +118,40 @@ def verify_text_effects(request, wait, output, backend):
     assert b'"hidden":true' in output and b'"dim":true' in output, (backend, output)
 
 
+def verify_live_tooltip(master, send, request, wait, output):
+    """Show an automatic tooltip from a real pointer report and clear it on terminal blur."""
+    request({"op": "submit", "root": {"kind": "column", "key": 2, "children": [
+        {"kind": "label", "key": 5, "text": "Hover", "tooltip": "Live hint"},
+    ]}}, b'"lifecycle"')
+    request({"op": "tooltip_options", "delay_ms": 150}, b'"delay_ms":150')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # Requests and terminal reports share the PTY, so report only while the poll waits.
+    send({"op": "poll_interaction", "timeout_ms": 3000})
+    time.sleep(0.2)
+    os.write(master, b"\x1b[<35;2;1M")
+    wait(b'"target":5')
+    request({"op": "tooltip"}, b'"source":5')
+    time.sleep(0.3)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert b"Live" in output and b"hint" in output, output
+    request({"op": "tooltip"}, b'"visible":true')
+    wait(b'}\n')
+    assert b'"bounds":{"height":1,"width":11,"x":1,"y":1}' in output, output
+    request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":"L"')
+    wait(b'}\n')
+    assert b'"owner":2' in output, output
+    send({"op": "poll_interaction", "timeout_ms": 3000})
+    time.sleep(0.2)
+    os.write(master, b"\x1b[O")
+    wait(b'"terminal_focus"')
+    request({"op": "tooltip"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -431,6 +465,8 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             assert b"Worker" in output
             assert b"\x1b[7m" not in output
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"R"')
+        if kind == "fullscreen" and backend == "crossterm":
+            verify_live_tooltip(master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

@@ -335,6 +335,11 @@ enum Request {
         id: u64,
     },
     Overlays,
+    TooltipOptions {
+        delay_ms: Option<u64>,
+        max_width: Option<u16>,
+    },
+    Tooltip,
     SetCommandProviders {
         providers: Vec<String>,
     },
@@ -1081,6 +1086,7 @@ struct SceneNode {
     maximizable: Option<bool>,
     border_title: Option<SceneInlineText>,
     border_subtitle: Option<SceneInlineText>,
+    tooltip: Option<SceneInlineText>,
     #[serde(flatten)]
     layout: SceneLayout,
 }
@@ -1585,6 +1591,7 @@ impl SceneNode {
             maximizable,
             border_title,
             border_subtitle,
+            tooltip,
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -1608,6 +1615,9 @@ impl SceneNode {
         }
         if let Some(subtitle) = border_subtitle {
             node = node.with_attributed_border_subtitle(subtitle.build()?);
+        }
+        if let Some(tooltip) = tooltip {
+            node = node.with_tooltip(tooltip.build()?);
         }
         Ok(node)
     }
@@ -2126,6 +2136,10 @@ enum SceneUpdate {
         x: u16,
         y: u16,
     },
+    Tooltip {
+        key: Key,
+        value: Option<SceneInlineText>,
+    },
 }
 
 enum BuiltSceneUpdate {
@@ -2174,6 +2188,10 @@ impl SceneUpdate {
                 });
             }
             Self::Scroll { key, x, y } => (key, Property::Scroll { x, y }),
+            Self::Tooltip { key, value } => (
+                key,
+                Property::Tooltip(value.map(SceneInlineText::build).transpose()?),
+            ),
         };
         Ok(BuiltSceneUpdate::Standard(Update { key, property }))
     }
@@ -2568,6 +2586,22 @@ impl Request {
                 json!(null)
             }
             Self::DismissOverlay { id } => json!({ "removed": session.dismiss_overlay(id)? }),
+            Self::TooltipOptions {
+                delay_ms,
+                max_width,
+            } => {
+                let current = session.tooltip_options()?;
+                let options = crate::TooltipOptions {
+                    delay: delay_ms.map_or(current.delay, Duration::from_millis),
+                    max_width: max_width.unwrap_or(current.max_width),
+                };
+                session.set_tooltip_options(options)?;
+                json!({
+                    "delay_ms": u64::try_from(options.delay.as_millis()).unwrap_or(u64::MAX),
+                    "max_width": options.max_width,
+                })
+            }
+            Self::Tooltip => json!(session.tooltip()?),
             Self::Overlays => {
                 let rows: Vec<_> = session
                     .overlays()?

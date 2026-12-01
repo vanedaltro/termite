@@ -1985,12 +1985,20 @@ impl Styles {
         context: SelectorContext<'_>,
         rules: impl Iterator<Item = (usize, &'a Rule)>,
     ) -> Winners<'a> {
+        self.winners_matching(rules, |selector| selector.matches(path, context))
+    }
+
+    fn winners_matching<'a>(
+        &'a self,
+        rules: impl Iterator<Item = (usize, &'a Rule)>,
+        matches: impl Fn(&Selector) -> bool,
+    ) -> Winners<'a> {
         let mut winners = [None; Property::COUNT];
         for (rule_order, rule) in rules {
             let Some(specificity) = rule
                 .selectors
                 .iter()
-                .filter(|selector| selector.matches(path, context))
+                .filter(|selector| matches(selector))
                 .map(|selector| selector.specificity)
                 .max()
             else {
@@ -2124,6 +2132,43 @@ impl Styles {
             }
         }
         opacity
+    }
+
+    /// Resolve the automatic tooltip surface. Only rules whose selector is a lone `Tooltip`
+    /// type, optionally with `:dark`, `:light` or `:inline`, apply to it.
+    pub(crate) fn tooltip_style(
+        &self,
+        context: SelectorContext<'_>,
+        theme: crate::Theme,
+    ) -> PaintStyle {
+        let default = match (self.token("foreground"), self.token("panel")) {
+            (Some(foreground), Some(panel)) => Style {
+                foreground: foreground.color,
+                background: panel.color,
+                bold: false,
+            },
+            _ => Style {
+                foreground: Color::Indexed(0),
+                background: Color::White,
+                bold: theme.text.bold,
+            },
+        };
+        let winners = self.winners_matching(self.rules.iter().enumerate(), |selector| {
+            selector.rest.is_empty() && selector.first.matches_surface("tooltip", context)
+        });
+        let mut style = PaintStyle::from(default);
+        flags_from(winners[Property::TextFlags as usize].map(|(_, value)| value)).apply(&mut style);
+        if let Some((_, Value::Bold(bold))) = winners[Property::Bold as usize] {
+            style.bold = *bold;
+        }
+        self.apply_underline_color(&mut style, &winners);
+        if let Some((_, value)) = winners[Property::Foreground as usize] {
+            style.foreground = self.color(value, default.foreground.into());
+        }
+        if let Some((_, value)) = winners[Property::Background as usize] {
+            style.background = self.color(value, default.background.into());
+        }
+        style
     }
 
     pub(crate) fn surface(
@@ -2816,6 +2861,20 @@ impl Compound {
                 State::Sibling(selector) => context.siblings.is_some_and(|siblings| {
                     siblings.matches(node.key, selector, context.visible_parity)
                 }),
+            })
+    }
+}
+
+impl Compound {
+    /// Match a runtime surface that has a type name but no node, id, classes or interaction.
+    fn matches_surface(&self, kind: &str, context: SelectorContext<'_>) -> bool {
+        self.kind.as_deref() == Some(kind)
+            && self.id.is_none()
+            && self.classes.is_empty()
+            && self.states.iter().all(|state| match state {
+                State::Inline => context.inline,
+                State::Appearance(appearance) => context.appearance == Some(*appearance),
+                _ => false,
             })
     }
 }

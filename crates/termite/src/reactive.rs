@@ -35,7 +35,12 @@ pub enum Property {
     Style(Option<Style>),
     BorderTitle(Option<RichText>),
     BorderSubtitle(Option<RichText>),
-    Scroll { x: u16, y: u16 },
+    Scroll {
+        x: u16,
+        y: u16,
+    },
+    /// Replace or clear automatic tooltip content. A visible tooltip repaints on its next frame.
+    Tooltip(Option<crate::AttributedRichText>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,6 +71,9 @@ impl Node {
             }
             (Property::BorderSubtitle(subtitle), _) => {
                 Ok(replace_legacy_caption(&mut node.border_subtitle, subtitle))
+            }
+            (Property::Tooltip(tooltip), _) => {
+                replace(&mut node.tooltip, tooltip, Invalidation::Paint)
             }
             (Property::Text(value), Kind::Label(text) | Kind::Button { text, .. }) => {
                 replace(text, value, text_invalidation)

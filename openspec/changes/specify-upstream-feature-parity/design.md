@@ -621,6 +621,37 @@ checks delay, ancestor fallback, live updates and edge placement.
   transparency and teardown through all six APIs. Include live terminal
   and Chromium checks for input and paint.
 
+Implementation notes:
+
+- Scenes declare content with the node `tooltip` field and the `tooltip`
+  update property. Rust uses `Node::with_tooltip` and
+  `Property::Tooltip`. `tooltip_options` sets the dwell and width cap,
+  and the `tooltip` query reports the target, source, visibility,
+  bounds and remaining dwell. A cap below three cells is rejected.
+- The request stores the mount identities of the target and the source.
+  Moving within the same target and source keeps the request. Until the
+  tooltip appears, its anchor follows the pointer. Afterward, the
+  visible surface stays in place. After a submit or update, a request
+  is cancelled if the target or source is remounted, or if the nearest
+  content now comes from another component. Clearing a visible owner's
+  content does not fall back to an ancestor until the next pointer move.
+- Any screen transition discards the request, and resuming a screen does
+  not restore it. A pointer press leaves the tooltip visible. Capture
+  through the API, scrollbars or editor selection still clears it.
+- The surface adds one padding column on each side and no vertical
+  padding. The 40-cell cap includes the padding. The surface starts at
+  the pointer column, shifted left to fit, and is placed below, then
+  above, and is otherwise clamped to the active screen or modal bounds.
+- With a theme palette, the default style is `foreground` on `panel`.
+  Otherwise, it is black on white. Only rules whose whole selector is a
+  `Tooltip` type, optionally with `:dark`, `:light` or `:inline`,
+  style the surface. Universal, class, id, descendant and interaction
+  selectors do not apply.
+- Hosts get due tooltips from frames. A pending tooltip appears on the
+  first frame at or after its due time. Live hosts can use `remaining`
+  to schedule a draw. The browser host already advances the clock on
+  its 120 ms heartbeat.
+
 ## Proposed timed notifications
 
 Add a managed notification API alongside the existing explicit

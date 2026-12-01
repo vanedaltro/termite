@@ -50,7 +50,7 @@ pub(crate) struct Navigation {
     mode: String,
     inactive_modes: HashMap<String, ScreenMode>,
     active: String,
-    kind: ScreenKind,
+    pub(crate) kind: ScreenKind,
     pub(crate) titles: ScreenTitles,
     stack: Vec<SuspendedScreen>,
     ready: VecDeque<NavigationEvent>,
@@ -419,6 +419,7 @@ impl Session {
             self.dismiss_select(key);
         }
         self.stream_cache.get_mut().clear();
+        self.tooltip_screen_changed();
         let same_generation = Components::starting_at(self.components.generation());
         self.invalidate(Invalidation::Layout);
         ScreenView {
@@ -436,6 +437,7 @@ impl Session {
 
     fn restore_screen_view(&mut self, mut view: ScreenView) {
         self.stream_cache.get_mut().clear();
+        self.tooltip_screen_changed();
         view.components
             .raise_generation(self.components.generation());
         self.root = view.root;

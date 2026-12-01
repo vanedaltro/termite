@@ -663,6 +663,43 @@ impl Frame {
         }
     }
 
+    /// Paint the automatic tooltip surface with one padding column on each side.
+    /// Like explicit tooltips, it keeps the input targets of the cells it covers.
+    pub(crate) fn paint_tooltip(
+        &mut self,
+        bounds: Rect,
+        clip: Rect,
+        glyphs: &[(TextGlyph<'_>, crate::TextAttributeOverrides)],
+        style: PaintStyle,
+    ) {
+        let viewport = Rect::new(0, 0, self.size.columns, self.size.rows);
+        let clip = bounds.intersection(clip).intersection(viewport);
+        if clip.empty() {
+            return;
+        }
+        let preserved_targets = (!self.input_text_targets().is_empty()).then(|| {
+            self.input_text_targets
+                .take()
+                .unwrap_or_else(|| Arc::clone(&self.text_targets))
+        });
+        let blank = " ".repeat(usize::from(bounds.width));
+        for row in 0..bounds.height {
+            self.write_text(bounds.x, bounds.y + i32::from(row), clip, &blank, style);
+        }
+        for (glyph, attributes) in glyphs {
+            self.write_text(
+                bounds.x + 1 + i32::from(glyph.column),
+                bounds.y + i32::from(glyph.row),
+                clip,
+                &glyph.text,
+                style.apply(glyph.style).apply_attributes(*attributes),
+            );
+        }
+        if let Some(targets) = preserved_targets {
+            self.input_text_targets = Some(targets);
+        }
+    }
+
     fn write_text(&mut self, x: i32, y: i32, clip: Rect, text: &str, style: impl Into<PaintStyle>) {
         let style = style.into();
         if self.paint_effects.hidden || y < clip.y || y >= clip.bottom() || clip.empty() {

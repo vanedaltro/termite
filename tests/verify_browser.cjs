@@ -600,6 +600,79 @@ async function verifyMaximize(page) {
     }
 }
 
+async function verifyAutomaticTooltip() {
+    const {chromium} = require("playwright");
+    const host = spawn(path.resolve(process.argv[2]), ["--tooltips"], {stdio: ["ignore", "pipe", "pipe"]});
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    let browser;
+    try {
+        const [url] = await once(output, "line");
+        const args = process.argv[4] === "--chromium-single-process" ? ["--single-process"] : [];
+        browser = await chromium.launch({args});
+        const page = await browser.newPage({viewport: {width: 320, height: 128}});
+        await page.addInitScript(() => {
+            window.termiteFrames = [];
+            document.addEventListener("termite:frame", (event) => {
+                if (event.detail.frame) window.lastTermiteFrame = event.detail.frame;
+                if (event.detail.routed) window.termiteFrames.push(event.detail.routed);
+            }, true);
+        });
+        await page.goto(url);
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 40);
+        const rowText = (row) => page.evaluate((row) => {
+            const frame = window.lastTermiteFrame;
+            return frame.cells.slice(row * frame.columns, (row + 1) * frame.columns)
+                .map((cell) => cell.symbol).join("");
+        }, row);
+        const waitForRow = (row, text, mode, options) => page.waitForFunction(([row, text, mode]) => {
+            const frame = window.lastTermiteFrame;
+            const value = frame.cells.slice(row * frame.columns, (row + 1) * frame.columns)
+                .map((cell) => cell.symbol).join("");
+            return mode === "equal" ? value === text : mode === "prefix" ? value.startsWith(text) : value.includes(text);
+        }, [row, text, mode], options);
+        // Hovering the label shows its styled content after the dwell, below the pointer.
+        await page.mouse.move(12, 8);
+        await waitForRow(1, "A Styled hint over the button ", "prefix");
+        const surface = await page.evaluate(() => [41, 42].map((index) => window.lastTermiteFrame.cells[index]));
+        assert.deepEqual(surface.map((cell) => [cell.symbol, cell.background, cell.foreground, cell.bold]),
+            [[" ", "#102030", "#e0e0ff", false], ["S", "#102030", "#e0e0ff", true]]);
+        assert.deepEqual(await page.locator("#screen span").evaluateAll((cells) => {
+            const cell = cells.find((element) => element.textContent === "S");
+            const style = getComputedStyle(cell);
+            return [cell.style.left, cell.style.top, style.backgroundColor, style.fontWeight];
+        }), ["16px", "16px", "rgb(16, 32, 48)", "700"]);
+        // The surface is input-transparent: a move onto it targets the button beneath.
+        let start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.move(20, 24);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((frame) =>
+            frame.input.kind === "pointer" && frame.input.pointer === "move" && frame.target === 3), start);
+        await waitForRow(1, "Action ", "prefix");
+        await page.mouse.click(20, 24);
+        await page.waitForFunction(() => window.termiteFrames.some((frame) =>
+            frame.input.pointer?.up === "left" && frame.target === 3 && frame.outcome.action === 42));
+        // A visible tooltip follows a narrower viewport and leaves when the pointer exits.
+        await page.mouse.move(12, 8);
+        await waitForRow(1, "Styled hint", "includes");
+        await page.setViewportSize({width: 160, height: 128});
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 20);
+        await waitForRow(1, "A Styled hint over  ", "equal");
+        assert.equal(await rowText(2), "  the button        ");
+        await page.locator("#screen").dispatchEvent("pointerleave", {pointerId: 1, clientX: 12, clientY: 8});
+        await waitForRow(1, "Action ", "prefix", {timeout: 2000});
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /Action\(42\)/);
+        console.log("Chromium automatic tooltip dwell, styled paint, pointer transparency, resize and exit verified");
+    } finally {
+        if (browser) await browser.close();
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
 async function verifyProtocolClose() {
     const host = spawn(path.resolve(process.argv[2]), [], {stdio: ["ignore", "pipe", "pipe"]});
     const exited = once(host, "exit");
@@ -646,7 +719,7 @@ async function verifyProtocolClose() {
 
 const checks = process.argv[3] === "--host-only"
     ? verifyProtocolClose()
-    : verify().then(verifyProtocolClose);
+    : verify().then(verifyAutomaticTooltip).then(verifyProtocolClose);
 checks.catch((error) => {
     console.error(error);
     process.exitCode = 1;

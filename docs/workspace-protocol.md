@@ -70,6 +70,8 @@ owner-routed popovers do not activate the button beneath them.
 | `show_overlay` | `id`, `overlay`, `bounds`, `text`, `style`, optional `owner` | `null` |
 | `dismiss_overlay` | Overlay `id` | `removed` |
 | `overlays` | None | Active overlays in paint order |
+| `tooltip_options` | Optional `delay_ms` and `max_width` | Effective `delay_ms` and `max_width` |
+| `tooltip` | None | The automatic tooltip's `target`, `source`, `visible`, `bounds`, and `remaining` milliseconds, or `null` |
 | `set_command_providers` | Ordered `providers` | `null` |
 | `begin_command_query` | Search `text` | Query `ticket`, `text`, and requested `providers` |
 | `publish_commands` | `ticket`, `provider`, `entries` | `accepted`. False for a stale or cancelled ticket |
@@ -83,6 +85,8 @@ Inline actions and links remain available to input beneath tooltips and
 notifications. The `inspect_cell` reply can report an overlay glyph and the
 underlying semantic target in the same cell. With terminal hyperlinks
 enabled, OSC 8 sequences apply only to visible link glyphs.
+
+ABI 1.NEXT adds automatic hover tooltips alongside these explicit overlays. A node's optional `tooltip` field holds a literal string or styled spans, and the `tooltip` update property replaces or clears it. An uncaptured pointer move takes content from the hovered component or its nearest ancestor that has one. After a dwell on the session clock, 500 ms by default, the surface appears one row below the pointer. When the bottom edge would overflow, it appears above the pointer instead. If neither side fits, it is clamped to the active screen or modal bounds. Content is word-wrapped within `max_width`, 40 cells by default including one padding column on each side, and the available width. A move over another target or source restarts the dwell, and moves within the same target keep a visible surface in place. Leaving the content's path, capture, terminal blur, disabled mouse reports, any screen transition, removing or remounting the target or source, or clearing the source's content cancels a pending tooltip and removes a visible one. Resuming a screen does not restore it. Content updates and resizes repaint the visible surface on the next frame. Like explicit tooltips, the surface is input-transparent and stays out of layout and focus traversal. It uses the palette's `foreground` on `panel` when a theme palette is active, and black on white otherwise. Stylesheet rules apply only when their selector is a lone `Tooltip` type, optionally with `:dark`, `:light`, or `:inline`. Such rules can set `color`, `background`, `text-style`, and `underline-color`. Rust applications use `Node::with_tooltip`, `Property::Tooltip`, `Session::set_tooltip_options`, and `Session::tooltip`. Live hosts draw after the dwell elapses, for example after the `remaining` time reported by `tooltip`.
 
 Uncaptured pointer hits and cursor hints respect the viewport and the
 active modal's bounds. A resize clears the cursor hint when the last

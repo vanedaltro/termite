@@ -41,6 +41,7 @@ mod syntax;
 mod table;
 mod terminal;
 mod theme;
+mod tooltip;
 mod tree;
 mod view;
 mod viewport;
@@ -128,6 +129,7 @@ pub use termite_render::{
     escape_markup, sparkline,
 };
 pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
+pub use tooltip::{TooltipOptions, TooltipState};
 pub use tree::{Tree, TreeChildren, TreeEntry};
 pub use view::{ActionId, Key, Node, ViewError};
 pub use viewport::{Backend, Cursor, SessionOptions, TransportCapabilities, Viewport};
@@ -286,6 +288,7 @@ pub struct Session {
     shortcuts: Shortcuts,
     navigation: Navigation,
     overlays: Overlays,
+    tooltip: tooltip::AutomaticTooltip,
     palette: Palette,
     headless_modes: InputModes,
     requested_input: InputModes,
@@ -371,6 +374,7 @@ impl Session {
             shortcuts: Shortcuts::default(),
             navigation: Navigation::default(),
             overlays: Overlays::default(),
+            tooltip: tooltip::AutomaticTooltip::default(),
             palette: Palette::default(),
             headless_modes: InputModes::default(),
             requested_input: InputModes::default(),
@@ -429,6 +433,7 @@ impl Session {
         {
             self.focus_reveal = false;
         }
+        self.reconcile_tooltip();
         self.invalidate(Invalidation::Layout);
         Ok(changes)
     }
@@ -563,6 +568,7 @@ impl Session {
         if changes.invalidation != Invalidation::None {
             self.root = Some(root);
             self.invalidate(changes.invalidation);
+            self.reconcile_tooltip();
         }
         Ok(changes)
     }
@@ -1014,6 +1020,7 @@ impl Session {
         if self.motion_layout_changed(now) {
             self.invalidate(Invalidation::Layout);
         }
+        self.reveal_due_tooltip(now);
         let layout_changed = self.dirty == Invalidation::Layout || self.frame.is_none();
         if self.has_widget_motion || layout_changed {
             self.advance_widget_motion(now, !layout_changed);
@@ -1066,6 +1073,7 @@ impl Session {
                 self.overlays.paint(&mut frame, None);
                 frame
             };
+            self.paint_tooltip(&mut frame);
             frame.quantize(&self.styles);
             self.routing.scroll_pointer.retain_visible_bars(&frame);
             self.frame = Some(frame);
@@ -1192,6 +1200,7 @@ impl Session {
         self.shortcuts = Shortcuts::default();
         self.navigation = Navigation::default();
         self.overlays = Overlays::default();
+        self.tooltip = tooltip::AutomaticTooltip::default();
         self.palette = Palette::default();
         self.root = None;
         self.frame = None;
