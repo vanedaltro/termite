@@ -19,6 +19,7 @@ mod input_template;
 mod layout;
 mod log_view;
 mod markdown;
+mod maximize;
 mod message;
 mod motion;
 mod navigation;
@@ -274,6 +275,7 @@ pub struct Session {
     terminal_pointer_shapes: bool,
     next_directory_ticket: u64,
     focus: Option<Key>,
+    maximized: Option<ComponentId>,
     messages: message::Messages,
     reactive: reactive::ReactiveState,
     focus_notifications: routing::FocusNotifications,
@@ -357,6 +359,7 @@ impl Session {
             terminal_pointer_shapes: false,
             next_directory_ticket: 1,
             focus: None,
+            maximized: None,
             messages: message::Messages::default(),
             reactive: reactive::ReactiveState::default(),
             focus_notifications: routing::FocusNotifications::default(),
@@ -411,6 +414,7 @@ impl Session {
         self.buttons = buttons.into_iter().collect();
         let previous = self.root.replace(root);
         self.reactive.acknowledge_composition(&self.components);
+        self.reconcile_maximized();
         self.reconcile_focus();
         if self.focus_reveal
             && let (Some(previous), Some(current), Some(key), Some(frame)) = (
@@ -1002,6 +1006,7 @@ impl Session {
     }
 
     fn paint_frame_at(&mut self, now: Duration) -> Result<bool, Error> {
+        self.reconcile_maximized();
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
         if self.motion_layout_changed(now) {
@@ -1026,6 +1031,7 @@ impl Session {
                 timeline: &self.timeline,
                 now,
                 stream_cache: Some(&self.stream_cache),
+                maximized: self.maximized.map(|id| id.key),
             };
             let mut frame = if self.navigation.is_modal() {
                 self.draw_modal_stack(details)?
@@ -1036,6 +1042,7 @@ impl Session {
                     && !self.styles.uses_shadows
                     && !self.styles.uses_flow_edges
                     && !self.styles.uses_screen_overlays
+                    && self.maximized.is_none()
                 {
                     render::repaint(
                         previous,
@@ -1191,6 +1198,7 @@ impl Session {
         self.output.close();
         self.timeline = Timeline::default();
         self.focus = None;
+        self.maximized = None;
         self.messages = message::Messages::default();
         self.reactive = reactive::ReactiveState::default();
         self.focus_notifications = routing::FocusNotifications::default();

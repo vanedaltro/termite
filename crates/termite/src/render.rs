@@ -1150,6 +1150,8 @@ pub(crate) struct Details<'a> {
     pub timeline: &'a Timeline,
     pub now: Duration,
     pub stream_cache: Option<&'a RefCell<StreamCache>>,
+    /// A component that replaces the screen's normal arrangement.
+    pub maximized: Option<Key>,
 }
 
 fn background_cell(theme: Theme, styles: &Styles) -> Cell {
@@ -1198,7 +1200,9 @@ pub(crate) fn draw_at(
         let area = Rect::new(0, 0, size.columns, size.rows);
         with_painter(&mut frame, theme, styles, root, details, |painter, root| {
             painter.viewport = bounds.intersection(area);
-            painter.paint(root, bounds, area);
+            if !painter.paint_maximized(root, bounds, area) {
+                painter.paint(root, bounds, area);
+            }
             painter.paint_screen_overlays();
         });
     }
@@ -1743,6 +1747,41 @@ impl<'view> Painter<'_, 'view> {
         self.visible = parent_visible;
         self.layer_order = previous_order;
         self.path.pop();
+    }
+
+    /// Arrange a maximized component in the presentation area, keeping the
+    /// footer chrome of its ancestors along the bottom edge.
+    fn paint_maximized(&mut self, root: &'view Node, bounds: Rect, parent_clip: Rect) -> bool {
+        let Some(view) = self
+            .details
+            .maximized
+            .and_then(|key| root.maximized_view(key))
+        else {
+            return false;
+        };
+        if !self.styles.path_visible(&view.path, self.details.selectors) {
+            return false;
+        }
+        let mut area = bounds;
+        for (ancestors, footer) in view.footers {
+            self.path = ancestors;
+            if !self.node_displayed(footer) {
+                continue;
+            }
+            let rows = self.desired_rows(footer, area.width).min(area.height);
+            area.height -= rows;
+            let slot = Rect {
+                y: area.bottom(),
+                height: rows,
+                ..area
+            };
+            self.paint(footer, slot, parent_clip);
+        }
+        let (target, ancestors) = view.path.split_last().expect("path ends at the target");
+        self.path = ancestors.to_vec();
+        self.paint(target, area, parent_clip);
+        self.path.clear();
+        true
     }
 
     fn may_raise_descendants(&self, node: &Node) -> bool {

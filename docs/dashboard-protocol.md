@@ -380,6 +380,7 @@ values generate no refresh work.
 ## Describe the view
 
 Each node has a unique numeric `key`, a `kind`, and optional `id`, `classes`, and `style`.
+In ABI 1.NEXT, any node can also set `maximizable` to allow or forbid [screen maximize](workspace-protocol.md#navigation-and-command-discovery).
 
 | Node kind | Fields |
 | --- | --- |

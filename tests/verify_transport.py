@@ -354,6 +354,39 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "draw"}, b'"snapshot"')
             wait(b'}\n')
             request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"P"')
+            # Maximize a row with real Tab and pointer input, then restore the layout.
+            maximize = Path(__file__).parent / "fixtures" / "screen-maximize.ndjson"
+            scene = next(step["request"] for step in map(json.loads, maximize.read_text().splitlines())
+                         if step["request"]["op"] == "submit")
+            request(reset, b'"lifecycle"')
+            request(scene, b'"lifecycle"')
+            request({"op": "maximize", "key": 11, "container": True}, b'{"maximized":10}')
+            request({"op": "draw"}, b'"focus":11')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"owner":11')
+            for sequence, marker, focus in [(b"\t", b'"target":11', b'"focus":12'),
+                                            (b"\t", b'"target":12', b'"focus":11'),
+                                            (b"\x1b[<0;21;4M", b'"target":12', b'"focus":12'),
+                                            (b"\x1b[<0;21;4m", b'"target":12', b'"focus":12')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(marker)
+                wait(b'}\n')
+                request({"op": "draw"}, focus)
+                wait(b'}\n')
+            request({"op": "restore_maximized"}, b'{"restored":10}')
+            request({"op": "draw"}, b'"focus":12')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"owner":13')
+            send({"op": "poll_interaction", "timeout_ms": 1500})
+            time.sleep(0.05)
+            os.write(master, b"\t")
+            wait(b'"target":12')
+            wait(b'}\n')
+            request({"op": "draw"}, b'"focus":13')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"a"')
         if kind == "fullscreen":
             marker_fixture = Path(__file__).parent / "fixtures" / "subcell-markers.ndjson"
             marker_cases = [step["request"] for step in map(json.loads, marker_fixture.read_text().splitlines())

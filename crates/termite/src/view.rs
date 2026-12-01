@@ -27,6 +27,7 @@ pub struct Node {
     pub(crate) border_title: Option<AttributedRichText>,
     pub(crate) border_subtitle: Option<AttributedRichText>,
     pub(crate) flow_scroll: (u16, u16),
+    pub(crate) maximizable: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -128,6 +129,14 @@ impl fmt::Display for ViewError {
 }
 
 impl Error for ViewError {}
+
+/// The retained nodes presented while a component is maximized.
+pub(crate) struct MaximizedView<'a> {
+    /// The displayed path from the root to the maximized component.
+    pub(crate) path: Vec<&'a Node>,
+    /// Footer chrome kept at the bottom edge with its ancestors.
+    pub(crate) footers: Vec<(Vec<&'a Node>, &'a Node)>,
+}
 
 pub(crate) struct ValidatedView {
     pub(crate) buttons: Vec<(Key, ActionId)>,
@@ -407,6 +416,13 @@ impl Node {
         self
     }
 
+    /// Allow or forbid maximizing this component. By default, focusable
+    /// components other than scroll containers may be maximized.
+    pub fn maximizable(mut self, allowed: bool) -> Self {
+        self.maximizable = Some(allowed);
+        self
+    }
+
     /// Draw a single line of rich text on the top border edge.
     pub fn with_border_title(self, title: RichText) -> Self {
         self.with_attributed_border_title(title.into())
@@ -438,6 +454,7 @@ impl Node {
             border_title: None,
             border_subtitle: None,
             flow_scroll: (0, 0),
+            maximizable: None,
         }
     }
 
@@ -699,6 +716,30 @@ impl Node {
             }
         });
         found
+    }
+
+    /// The displayed path to a maximized component and the footer chrome
+    /// that its ancestors keep available, outermost first.
+    pub(crate) fn maximized_view(&self, key: Key) -> Option<MaximizedView<'_>> {
+        let mut path = Vec::new();
+        if !self.find_displayed_path(key, &mut path) {
+            return None;
+        }
+        let mut footers = Vec::new();
+        for depth in 0..path.len() - 1 {
+            let next = path[depth + 1].key;
+            let mut siblings = Vec::new();
+            path[depth].visit_displayed_children(|child| {
+                if child.key != next && matches!(child.kind, Kind::Footer(_)) {
+                    siblings.push(child);
+                }
+            });
+            // The last footer in tree order takes the bottom edge.
+            for footer in siblings.into_iter().rev() {
+                footers.push((path[..=depth].to_vec(), footer));
+            }
+        }
+        Some(MaximizedView { path, footers })
     }
 
     pub(crate) fn find_displayed_path<'a>(&'a self, key: Key, path: &mut Vec<&'a Node>) -> bool {
