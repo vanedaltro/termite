@@ -59,6 +59,26 @@ impl EditorWidget {
         }
     }
 
+    /// Display an unwrapped editor and the scroll offset it was painted at.
+    pub(crate) fn display(
+        &self,
+        focused: bool,
+        bounds: Rect,
+        parts: Option<&crate::parts::WidgetParts>,
+    ) -> (AttributedRichText, (u16, u16)) {
+        let rows = bounds.height.min(self.rows);
+        let scroll = self.unwrapped_scroll(bounds.width, rows);
+        let text = self.editor.display_for_widget(
+            EDITOR_SELECTION,
+            parts,
+            scroll,
+            bounds.width,
+            rows,
+            focused,
+        );
+        (text, scroll)
+    }
+
     fn reveal_caret(&mut self, columns: u16, rows: u16) {
         self.editor.scroll_anchor = ScrollAnchor::Caret;
         (self.scroll_x, self.scroll_y) = self.unwrapped_scroll(columns, rows.min(self.rows));
@@ -359,16 +379,8 @@ impl Widget {
     pub(crate) fn display(&self, focused: bool, bounds: Rect) -> (RichText, Option<(u16, u16)>) {
         let text = match self {
             Self::Editor(widget) => {
-                let rows = bounds.height.min(widget.rows);
-                let scroll = widget.unwrapped_scroll(bounds.width, rows);
-                let text = widget.editor.display_for_widget(
-                    EDITOR_SELECTION,
-                    scroll,
-                    bounds.width,
-                    rows,
-                    focused,
-                );
-                return (text, Some(scroll));
+                let (text, scroll) = widget.display(focused, bounds, None);
+                return (text.into_text(), Some(scroll));
             }
             Self::Choice(widget) => widget.display(focused, bounds.height, bounds.width),
             Self::Tree(tree) => tree.display(focused, bounds.height),

@@ -564,6 +564,46 @@ components for paint-only regions.
   APIs. Verify representative styled frames in Chromium and terminal
   transports.
 
+Implementation notes:
+
+- Parts are stylesheet properties named `<part>-color`,
+  `<part>-background` and `<part>-style`, not nested selectors. They
+  resolve through the owner's selector cascade, so `:focus`, `:hover`
+  and `!important` apply as they do for other properties, and a reload
+  repaints without remounting. Declaring any part property is the opt-in.
+  Without one, widgets paint through their existing paths unchanged.
+- Part colors must be opaque. `auto` and alpha percentages, including
+  a percentage on a token reference, are rejected because the parts
+  paint inside widget text spans. A token resolves to its color without
+  alpha.
+- Editor parts are `caret`, `selection`, `placeholder`, `gutter`,
+  `cursor-line` and `bracket-match`. Caret and selection layer over the
+  existing selection paint, and the caret layers over the effective
+  selection. From bottom to top, a cell layers the cursor line, syntax,
+  the bracket match, the selection and the caret. The cursor line fills
+  each display row of the caret's line across the widget width before
+  the glyphs paint, so it does not change measured text width or hit
+  targets. Matching follows the pinned TextArea. It looks only at the
+  character after the caret, pairs `()`, `[]` and `{}` by nesting depth
+  in either direction, and styles both brackets. Field editors have no
+  cursor line or bracket match, and masked editors skip matching.
+  Termite does not paint completion suggestions inline, so there is no
+  suggestion part.
+- Toggle and expanded choice parts are `indicator`,
+  `indicator-selected`, `option-highlight` and `option-disabled`. A
+  marker layers the selected indicator, then the indicator, over its
+  row's state style. Choices have no pointer hover row, so hover
+  precedence comes from `:hover` on the owner.
+- This unit covers the editor and toggle/choice regions. Tree guides,
+  directory segment paint, table band intersections, Markdown inline and
+  table regions, and explicit option separators still use their current
+  scoped designs.
+- `widget-part-styles` replays defaults, focus precedence, caret and
+  line movement, unmatched brackets, selection, reload, soft wrap with
+  resize, placeholders and choice state. The fullscreen PTY check moves
+  the caret with real key reports and inspects the committed bracket
+  and line cells.
+
 ## Proposed structured list items
 
 Add an opt-in list item with retained children. Keep the existing

@@ -152,6 +152,46 @@ def verify_live_tooltip(master, send, request, wait, output):
     request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
 
 
+def verify_live_widget_parts(master, send, request, wait, output):
+    """Move a document caret with real key reports and follow the line and bracket parts."""
+    request({"op": "stylesheet", "css":
+             "#doc { cursor-line-background: #008000; bracket-match-color: #0000ff; }"}, b"null")
+    request({"op": "submit", "root": {"kind": "editor", "id": "doc", "key": 60,
+                                      "mode": "document", "rows": 3, "value": "f(a)\nb"}},
+            b'"lifecycle"')
+    request({"op": "focus", "key": 60}, b"null")
+    for sequence in (b"\x1b[A", b"\x1b[H", b"\x1b[C"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(b'"target":60')
+        wait(b'}\n')
+    request({"op": "widget_state", "key": 60}, b'"cursor":1')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The matching bracket and the filled cursor line are committed cells.
+    request({"op": "inspect_cell", "column": 3, "row": 0}, b'"symbol":")"')
+    wait(b'}\n')
+    assert b'"foreground":16777471' in output and b'"background":16809984' in output, output
+    request({"op": "inspect_cell", "column": 20, "row": 0}, b'"symbol":" "')
+    wait(b'}\n')
+    assert b'"background":16809984' in output, output
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x1b[B")
+    wait(b'"target":60')
+    wait(b'}\n')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 3, "row": 0}, b'"symbol":")"')
+    wait(b'}\n')
+    assert b'"foreground":1,' in output and b'"background":0,' in output, output
+    request({"op": "inspect_cell", "column": 20, "row": 1}, b'"symbol":" "')
+    wait(b'}\n')
+    assert b'"background":16809984' in output, output
+    request({"op": "stylesheet", "css": ""}, b"null")
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -536,6 +576,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"R"')
         if kind == "fullscreen" and backend == "crossterm":
             verify_live_tooltip(master, send, request, wait, output)
+            verify_live_widget_parts(master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

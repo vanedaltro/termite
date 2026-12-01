@@ -1,0 +1,122 @@
+//! Paint-only widget parts resolved from stylesheet part properties.
+
+use crate::{TextAttributeOverrides, TextStyle};
+
+/// Colors and text flags for one named widget part. Unset fields inherit the
+/// layer underneath, so a part only overrides what its declarations name.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct PartStyle {
+    pub(crate) style: TextStyle,
+    pub(crate) attributes: TextAttributeOverrides,
+}
+
+impl From<TextStyle> for PartStyle {
+    fn from(style: TextStyle) -> Self {
+        Self {
+            style,
+            attributes: TextAttributeOverrides::default(),
+        }
+    }
+}
+
+impl PartStyle {
+    /// Layer this part over `under`, field by field.
+    pub(crate) fn over(self, under: Self) -> Self {
+        let a = self.attributes;
+        let b = under.attributes;
+        Self {
+            style: TextStyle {
+                foreground: self.style.foreground.or(under.style.foreground),
+                background: self.style.background.or(under.style.background),
+                bold: self.style.bold.or(under.style.bold),
+            },
+            attributes: TextAttributeOverrides {
+                dim: a.dim.or(b.dim),
+                italic: a.italic.or(b.italic),
+                overline: a.overline.or(b.overline),
+                underline: a.underline.or(b.underline),
+                underline_color: a.underline_color.or(b.underline_color),
+                blink: a.blink.or(b.blink),
+                reverse: a.reverse.or(b.reverse),
+                hidden: a.hidden.or(b.hidden),
+                strike: a.strike.or(b.strike),
+            },
+        }
+    }
+
+    pub(crate) fn span(self, text: impl Into<String>) -> crate::AttributedTextSpan {
+        crate::AttributedTextSpan {
+            span: crate::TextSpan::plain(text).styled(self.style),
+            attributes: self.attributes,
+        }
+    }
+
+    /// Layer an optional part over `under`.
+    pub(crate) fn layer(part: Option<Self>, under: Self) -> Self {
+        part.map_or(under, |part| part.over(under))
+    }
+}
+
+/// Every named part, in stylesheet property order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(usize)]
+pub(crate) enum Part {
+    Caret,
+    Selection,
+    Placeholder,
+    Gutter,
+    CursorLine,
+    BracketMatch,
+    Indicator,
+    IndicatorSelected,
+    OptionHighlight,
+    OptionDisabled,
+}
+
+impl Part {
+    pub(crate) const COUNT: usize = Self::OptionDisabled as usize + 1;
+    pub(crate) const ALL: [Self; Self::COUNT] = [
+        Self::Caret,
+        Self::Selection,
+        Self::Placeholder,
+        Self::Gutter,
+        Self::CursorLine,
+        Self::BracketMatch,
+        Self::Indicator,
+        Self::IndicatorSelected,
+        Self::OptionHighlight,
+        Self::OptionDisabled,
+    ];
+
+    /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Caret => "caret",
+            Self::Selection => "selection",
+            Self::Placeholder => "placeholder",
+            Self::Gutter => "gutter",
+            Self::CursorLine => "cursor-line",
+            Self::BracketMatch => "bracket-match",
+            Self::Indicator => "indicator",
+            Self::IndicatorSelected => "indicator-selected",
+            Self::OptionHighlight => "option-highlight",
+            Self::OptionDisabled => "option-disabled",
+        }
+    }
+}
+
+/// Resolved part styles for one widget in its current state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct WidgetParts {
+    parts: [Option<PartStyle>; Part::COUNT],
+}
+
+impl WidgetParts {
+    pub(crate) fn new(parts: [Option<PartStyle>; Part::COUNT]) -> Self {
+        Self { parts }
+    }
+
+    pub(crate) fn get(&self, part: Part) -> Option<PartStyle> {
+        self.parts[part as usize]
+    }
+}

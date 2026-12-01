@@ -29,6 +29,7 @@ mod overlay;
 mod palette;
 mod panel;
 mod panes;
+mod parts;
 mod raster;
 mod reactive;
 mod render;

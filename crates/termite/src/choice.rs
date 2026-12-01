@@ -8,8 +8,10 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Color, InteractionInput, Key, KeyPhase, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle,
-    WidgetOutcome, widget::ScrollMovement,
+    AttributedRichText, AttributedTextSpan, Color, InteractionInput, Key, KeyPhase, KeySymbol,
+    RichText, TextOverflow, TextSpan, TextStyle, WidgetOutcome,
+    parts::{Part, PartStyle, WidgetParts},
+    widget::ScrollMovement,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -850,16 +852,7 @@ impl Choice {
                     .iter()
                     .find(|item| item.key == key)
                     .expect("menu entries name existing items");
-                let selected = self.selected.contains(&item.key);
-                let prefix = match (self.kind, selected) {
-                    (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, true) => "[x]",
-                    (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, false) => "[ ]",
-                    (ChoiceKind::Switch, true) => "on ",
-                    (ChoiceKind::Switch, false) => "off",
-                    (ChoiceKind::Radio, true) => "(*)",
-                    (ChoiceKind::Radio, false) => "( )",
-                    _ => "   ",
-                };
+                let prefix = self.indicator(item).map_or("   ", |(prefix, _)| prefix);
                 (self.row_text(item, prefix), item.disabled)
             }
         };
@@ -873,6 +866,60 @@ impl Choice {
             ..TextStyle::default()
         };
         TextSpan::plain(text).styled(style)
+    }
+
+    /// The indicator glyphs of a toggle row and whether its item is selected.
+    fn indicator(&self, item: &ChoiceItem) -> Option<(&'static str, bool)> {
+        let selected = self.selected.contains(&item.key);
+        let prefix = match (self.kind, selected) {
+            (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, true) => "[x]",
+            (ChoiceKind::Checkbox | ChoiceKind::MultiSelect, false) => "[ ]",
+            (ChoiceKind::Switch, true) => "on ",
+            (ChoiceKind::Switch, false) => "off",
+            (ChoiceKind::Radio, true) => "(*)",
+            (ChoiceKind::Radio, false) => "( )",
+            _ => return None,
+        };
+        Some((prefix, selected))
+    }
+
+    /// One row split into independently styled row and indicator parts.
+    fn entry_spans(
+        &self,
+        slot: Slot,
+        focused: bool,
+        parts: &WidgetParts,
+    ) -> Vec<AttributedTextSpan> {
+        let line = self.entry_line(slot, focused);
+        let cursor = focused && self.cursor_slot() == Some(slot);
+        let item = match slot {
+            Slot::Item(key) => self.items.iter().find(|item| item.key == key),
+            Slot::Blank => None,
+        };
+        let state = if item.is_some_and(|item| item.disabled) {
+            parts.get(Part::OptionDisabled)
+        } else if cursor {
+            parts.get(Part::OptionHighlight)
+        } else {
+            None
+        };
+        let row = PartStyle::layer(state, line.style.into());
+        let Some((item, (indicator, selected))) =
+            item.and_then(|item| Some((item, self.indicator(item)?)))
+        else {
+            return vec![row.span(line.text)];
+        };
+        let mark = PartStyle::layer(parts.get(Part::Indicator), row);
+        let mark = match selected {
+            true => PartStyle::layer(parts.get(Part::IndicatorSelected), mark),
+            false => mark,
+        };
+        let label = self.row_label(item);
+        if self.button_first {
+            vec![mark.span(indicator), row.span(format!(" {label}"))]
+        } else {
+            vec![row.span(format!("{label} ")), mark.span(indicator)]
+        }
     }
 
     fn entry_lines(&self, focused: bool, rows: u16) -> Vec<TextSpan> {
@@ -895,6 +942,33 @@ impl Choice {
         }
         self.entry(self.displayed_offset(rows) + usize::from(row))
             .map(|(_, disabled)| !disabled)
+    }
+
+    /// Display the choice with stylesheet part overrides on its rows and indicators.
+    pub(crate) fn display_parts(
+        &self,
+        focused: bool,
+        allocated_rows: u16,
+        columns: u16,
+        parts: &WidgetParts,
+    ) -> AttributedRichText {
+        if self.floating() || (self.kind == ChoiceKind::Select && !self.expanded) {
+            return self.display(focused, allocated_rows, columns).into();
+        }
+        let rows = self.viewport_rows(allocated_rows);
+        let mut spans = Vec::new();
+        let slots = (self.displayed_offset(rows)..self.entry_count())
+            .take(usize::from(rows))
+            .filter_map(|index| self.entry(index));
+        for (index, (slot, _)) in slots.enumerate() {
+            if index > 0 {
+                spans.push(TextSpan::plain("\n").into());
+            }
+            spans.extend(self.entry_spans(slot, focused, parts));
+        }
+        AttributedRichText::new(spans)
+            .with_flow(crate::TextAlign::default(), TextOverflow::Clip)
+            .with_viewport(0, 0, Some(rows))
     }
 
     pub(crate) fn display(&self, focused: bool, allocated_rows: u16, columns: u16) -> RichText {
