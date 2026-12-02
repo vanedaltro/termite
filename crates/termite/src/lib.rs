@@ -48,6 +48,7 @@ mod shortcuts;
 mod structural;
 mod stylesheet;
 mod syntax;
+mod system_commands;
 mod table;
 mod terminal;
 mod theme;
@@ -147,6 +148,7 @@ pub use structural::{Rule, RuleOrientation, RuleStroke};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::{EditorSyntax, LogHighlight, LogHighlightRule};
+pub use system_commands::{CommandInvocation, SYSTEM_COMMAND_PROVIDER, SystemCommands};
 pub use table::{
     Table, TableColumn, TableCursorPriority, TableCursorStyle, TableOptions, TablePosition,
     TableRow, TableRowHeight, TableRowLabels, TableRowStyles, TableSelection, TableSort,
@@ -313,6 +315,8 @@ pub struct Session {
     next_directory_ticket: u64,
     focus: Option<Key>,
     maximized: Option<ComponentId>,
+    /// Whether the active screen shows the system help panel.
+    help_panel: bool,
     messages: message::Messages,
     reactive: reactive::ReactiveState,
     focus_notifications: routing::FocusNotifications,
@@ -413,6 +417,7 @@ impl Session {
             next_directory_ticket: 1,
             focus: None,
             maximized: None,
+            help_panel: false,
             messages: message::Messages::default(),
             reactive: reactive::ReactiveState::default(),
             focus_notifications: routing::FocusNotifications::default(),
@@ -1005,7 +1010,8 @@ impl Session {
                 .focus
                 .and_then(|key| self.buttons.get(&key))
                 .map_or(Event::Updated, |&action| Event::Action(action))),
-            Input::Escape | Input::Interrupt => Ok(Event::Quit),
+            Input::Escape => Ok(Event::Quit),
+            Input::Interrupt => self.interrupt(),
             Input::Resize(size) => {
                 cell_count(size)?;
                 self.size = size;
@@ -1170,6 +1176,11 @@ impl Session {
                 self.overlays.paint(&mut frame, None);
                 frame
             };
+            if self.help_panel
+                && let Some(root) = self.root.as_ref()
+            {
+                render::paint_help_panel(&mut frame, self.theme, &self.styles, root, details);
+            }
             self.compose_notifications(&mut frame);
             self.paint_tooltip(&mut frame);
             frame.quantize(&self.styles);
@@ -1316,6 +1327,7 @@ impl Session {
         self.timeline = Timeline::default();
         self.focus = None;
         self.maximized = None;
+        self.help_panel = false;
         self.messages = message::Messages::default();
         self.reactive = reactive::ReactiveState::default();
         self.focus_notifications = routing::FocusNotifications::default();

@@ -638,30 +638,36 @@ impl Chrome {
     }
 }
 
+/// The chord text that key hints display for a shortcut, such as `Ctrl+q`.
+pub(crate) fn chord_label(shortcut: &Shortcut) -> String {
+    let modifiers = shortcut.modifiers;
+    let mut chord = String::new();
+    for (enabled, prefix) in [
+        (modifiers.control, "Ctrl+"),
+        (modifiers.alt, "Alt+"),
+        (modifiers.shift, "Shift+"),
+        (modifiers.super_key, "Super+"),
+        (modifiers.hyper, "Hyper+"),
+        (modifiers.meta, "Meta+"),
+    ] {
+        if enabled {
+            chord.push_str(prefix);
+        }
+    }
+    let key = match &shortcut.key {
+        KeySymbol::Character(' ') => "Space".to_owned(),
+        KeySymbol::Character(ch) => ch.to_string(),
+        KeySymbol::Function(number) => format!("F{number}"),
+        other => format!("{other:?}"),
+    };
+    chord.push_str(&key);
+    chord
+}
+
 pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<KeyHint> {
     let mut output = Vec::new();
     for binding in bindings {
-        let modifiers = binding.shortcut.modifiers;
-        let mut chord = String::new();
-        for (enabled, prefix) in [
-            (modifiers.control, "Ctrl+"),
-            (modifiers.alt, "Alt+"),
-            (modifiers.shift, "Shift+"),
-            (modifiers.super_key, "Super+"),
-            (modifiers.hyper, "Hyper+"),
-            (modifiers.meta, "Meta+"),
-        ] {
-            if enabled {
-                chord.push_str(prefix);
-            }
-        }
-        let key = match &binding.shortcut.key {
-            KeySymbol::Character(' ') => "Space".to_owned(),
-            KeySymbol::Character(ch) => ch.to_string(),
-            KeySymbol::Function(number) => format!("F{number}"),
-            other => format!("{other:?}"),
-        };
-        chord.push_str(&key);
+        let chord = chord_label(&binding.shortcut);
         output.push(KeyHint {
             text: format!("{chord} {}", binding.label),
             chord_len: chord.len(),

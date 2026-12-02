@@ -1385,6 +1385,40 @@ pub(crate) fn draw_at(
     Ok(frame)
 }
 
+/// The key that system help panel glyphs report. No mounted component uses it.
+const HELP_PANEL_KEY: Key = Key::MAX;
+
+/// Paint the system help panel docked to the right edge above the frame. It
+/// takes a third of the width between 30 and 60 columns and the full height.
+/// Like tooltips, it keeps the input targets of the cells it covers.
+pub(crate) fn paint_help_panel(
+    frame: &mut Frame,
+    theme: Theme,
+    styles: &Styles,
+    root: &Node,
+    details: Details<'_>,
+) {
+    let size = frame.size;
+    let third = u16::try_from(u32::from(size.columns) * 33 / 100).unwrap_or(u16::MAX);
+    let width = third.clamp(30, 60).min(size.columns);
+    if width == 0 || size.rows == 0 {
+        return;
+    }
+    let bounds = Rect::new(i32::from(size.columns - width), 0, width, size.rows);
+    let preserved_targets = (!frame.input_text_targets().is_empty()).then(|| {
+        frame
+            .input_text_targets
+            .take()
+            .unwrap_or_else(|| Arc::clone(&frame.text_targets))
+    });
+    with_painter(frame, theme, styles, root, details, |painter, _| {
+        painter.paint_system_help(bounds);
+    });
+    if let Some(targets) = preserved_targets {
+        frame.input_text_targets = Some(targets);
+    }
+}
+
 fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
     Frame {
         size,
@@ -4947,6 +4981,28 @@ impl<'view> Painter<'_, 'view> {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// A left edge line and one column of padding on each side surround the
+    /// contextual help and key bindings.
+    fn paint_system_help(&mut self, bounds: Rect) {
+        let style = self.color_for(self.glyph_style(self.theme.text));
+        let blank = " ".repeat(usize::from(bounds.width));
+        for row in 0..bounds.height {
+            let y = bounds.y + i32::from(row);
+            self.frame.write_text(bounds.x, y, bounds, &blank, style);
+            self.frame
+                .write_text(bounds.x, y, bounds, "\u{258f}", style);
+        }
+        let inner = Rect::new(
+            bounds.x + 2,
+            bounds.y,
+            bounds.width.saturating_sub(3),
+            bounds.height,
+        );
+        if !inner.empty() {
+            self.paint_help(HELP_PANEL_KEY, inner, inner);
         }
     }
 

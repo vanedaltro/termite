@@ -204,6 +204,42 @@ def verify_live_component_notifications(master, slave, process, send, request, w
     request({"op": "stylesheet", "css": ""}, b"null")
 
 
+def verify_live_system_commands(master, send, request, wait, output):
+    """A real Ctrl+C shows the quit hint, and the Keys command docks the help panel."""
+    request({"op": "submit", "root": {"kind": "column", "key": 80, "children": [
+        {"kind": "button", "key": 81, "text": "Edit", "action": 81, "help": "Edit guide"},
+    ]}}, b'"lifecycle"')
+    request({"op": "bind_key", "scope": "screen", "binding": {
+        "shortcut": {"key": {"character": "q"}, "modifiers": {"control": True}},
+        "action": 90, "label": "Quit"}}, b"null")
+    request({"op": "set_system_commands", "provider": True, "quit_action": 90}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The raw terminal delivers Ctrl+C as a key, so the session stays open.
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x03")
+    wait(b'"outcome":{"kind":"updated"},"target":81')
+    request({"op": "notifications"}, b'"title":"Do you want to quit?"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 15, "row": 4}, b'"symbol":"C"')
+    wait(b'}\n')
+    assert b'"bold":true' in output, output
+    request({"op": "clear_notifications"}, b'{"cleared":1}')
+    request({"op": "begin_command_query", "text": "keys"}, b'"ticket"')
+    request({"op": "invoke_command", "provider": "system", "id": "keys"}, b'"help_panel":true')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 7}, "\u258f".encode())
+    request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":"C"')
+    request({"op": "set_help_panel", "shown": False}, b"null")
+    request({"op": "set_system_commands"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 7}, b'"symbol":" "')
+
+
 def verify_terminal_effects(request, wait, output, snapshot_bytes):
     """Clipboard export and bell write their exact commands without repainting the frame."""
     import base64
@@ -900,6 +936,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_tooltip(master, send, request, wait, output)
             verify_live_scroll_motion(master, send, request, wait, output)
             verify_live_component_notifications(master, slave, process, send, request, wait)
+            verify_live_system_commands(master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

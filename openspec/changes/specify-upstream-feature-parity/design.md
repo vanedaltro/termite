@@ -361,6 +361,33 @@ fixture, named in its task, that runs through all six installed APIs.
 - Mounts on a suspended screen are skipped rather than hidden, and their
   last reported state remains. Unsubscribing keeps notifications already
   queued, and unmounting discards them. The queue keeps the latest 256.
+- System commands use `set_system_commands` with `provider` and
+  `quit_action`. Both are off by default and independent. The built-in
+  provider is named `system`. The session fills its entries when a query
+  begins, so hosts never publish for it, and an application provider
+  cannot use the name while it is enabled. Entries use the pinned labels
+  and descriptions in label order, which is Textual's discovery order, and
+  carry action `0`. Search keeps Termite's term matching over the label and
+  description, because fuzzy ranking is a separate opt-in.
+- Each system command runs an existing session operation. Quit reports the
+  session quit outcome, Maximize and Minimize call `maximize` and
+  `restore_maximized`, Screenshot returns `snapshot_svg` in the reply, and
+  Theme starts a query over the registered themes, as Textual pushes a
+  theme palette. Later searches filter themes until a theme is chosen, the
+  query is cancelled or the screen changes. Textual's theme preview on
+  highlight is not modeled, because the host renders the palette. The host
+  saves the SVG, and Textual's 0.1 second capture delay is not needed for
+  the same reason.
+- Keys toggles a per-screen help panel. It reuses the help panel paint at a
+  third of the width between 30 and 60 columns. It is painted above the
+  screen with a left edge line instead of splitting the layout, and like
+  toasts it does not take pointer input. The Keys description follows
+  this panel only, not help panels the application mounts.
+- Termite has no named quit action, so `quit_action` names the action that
+  quits. The hint uses the first winning binding with that action, and the
+  chord uses the key hint form `Ctrl+q` rather than Textual's `ctrl+q`. The
+  interrupt key keeps quitting when no such binding wins, and an
+  application binding on Ctrl+C still takes precedence.
 
 ## Proposed named document features
 
