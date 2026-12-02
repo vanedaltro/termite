@@ -1227,6 +1227,7 @@ struct SceneSparklinePresentation {
     absent_style: SceneTextStyle,
     #[serde(default)]
     absent_attributes: SceneTextAttributes,
+    summary: Option<crate::SparklineSummary>,
 }
 
 impl SceneSparklinePresentation {
@@ -1247,6 +1248,7 @@ impl SceneSparklinePresentation {
             absent_symbol: self.absent_symbol.unwrap_or(default.absent_symbol),
             absent_style: self.absent_style.build()?,
             absent_attributes: self.absent_attributes.build()?,
+            summary: self.summary,
         })
     }
 }
