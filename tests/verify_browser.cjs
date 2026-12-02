@@ -554,6 +554,19 @@ async function verifyScreenOverlay(page) {
         await page.mouse.click(...after(2), {button: "right"});
         await page.mouse.click(...after(2));
         await clickedTo(["Left1", "Left2", "Left3", "Left1", "Left1", "Right1", "Left1"]);
+        // A hover-triggered stylesheet transition settles on the hover color, then
+        // samples intermediate colors on the session clock on its way back.
+        const afterBackground = (expected) => page.waitForFunction((expected) => {
+            const {cells, columns, rows} = window.lastTermiteFrame;
+            const background = cells[15 * columns + 2].background;
+            return rows === 17 && (typeof expected === "string"
+                ? background === expected
+                : !["#ff0000", "#008000"].includes(background));
+        }, expected);
+        await afterBackground("#ff0000");
+        await page.mouse.move(4, 4);
+        await afterBackground(null);
+        await afterBackground("#008000");
         // Drag a text selection from the tab in the first label into the last,
         // skipping the widgets between them, then copy it on release.
         const selected = (row, column) => page.evaluate(([row, column]) => {
@@ -616,7 +629,7 @@ async function verifyScreenOverlay(page) {
         }, styledColumn);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, the gradient progress bar and styled label targets");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, the gradient progress bar, styled label targets and a hover stylesheet transition");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

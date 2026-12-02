@@ -1,0 +1,35 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":20,"rows":8}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":20,"rows":8}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"button","key":2,"text":"Go","action":2},{"kind":"key_panel","key":3,"rows":5,"table":true}]}},"expect":{}}
+{"request":{"op":"set_binding_heading","scope":"global","heading":"App"},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"a"}},"label":"Alpha","action":11}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"b"}},"label":"Bravo","action":12}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"c"}},"label":"Charlie","action":13},"presentation":{"tooltip":"long words wrap here"}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"d"}},"label":"Delta","action":14}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"e"}},"label":"Echo","action":15}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"f"}},"label":"Foxtrot","action":16}},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1,"App                █"],[0,2,"a Alpha            █"],[0,3,"b Bravo            █"],[0,4,"c Charlie long     ░"],[0,5,"  words wrap here  ░"],[0,6,"                    "]]}
+{"request":{"op":"scroll_state","key":3},"expect":{"x":0,"y":0,"max_y":3,"rows":5,"columns":19}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":4,"row":2,"pointer":{"wheel":{"x":0,"y":2}}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"targeted","key":3},"target":3}}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1,"b Bravo            ░"],[0,2,"c Charlie long     █"],[0,3,"  words wrap here  █"],[0,4,"d Delta            █"],[0,5,"e Echo             ░"]]}
+{"request":{"op":"scroll_state","key":3},"expect":{"x":0,"y":2,"max_y":3,"rows":5,"columns":19}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":4,"row":2,"pointer":{"wheel":{"x":0,"y":5}}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"targeted","key":3},"target":3}}
+{"request":{"op":"scroll_state","key":3},"expect":{"x":0,"y":3,"max_y":3,"rows":5,"columns":19}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":40,"rows":8}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":40,"rows":8}}}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1,"b Bravo"],[0,2,"c Charlie long words wrap here         ░"],[0,5,"f Foxtrot"],[39,5,"█"]]}
+{"request":{"op":"scroll_state","key":3},"expect":{"x":0,"y":2,"max_y":2,"rows":5,"columns":39}}
+{"request":{"op":"set_binding_availability","scope":"global","shortcut":{"key":{"character":"f"}},"availability":"hidden"},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1,"a Alpha"],[0,5,"e Echo"],[39,1,"░"],[39,2,"█"]]}
+{"request":{"op":"scroll_state","key":3},"expect":{"x":0,"y":1,"max_y":1,"rows":5,"columns":39}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":39,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"targeted","key":3}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":39,"row":1,"pointer":{"up":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"targeted","key":3}}}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1,"App"],[0,5,"d Delta"],[39,1,"█"],[39,5,"░"]]}
+{"request":{"op":"scroll_state","key":3},"expect":{"x":0,"y":0,"max_y":1,"rows":5,"columns":39}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"down","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2}}
+{"request":{"op":"scroll_state","key":3},"expect":{"x":0,"y":0,"max_y":1,"rows":5,"columns":39}}

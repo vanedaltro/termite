@@ -5,6 +5,9 @@ use std::{
     fmt,
 };
 
+mod transition;
+
+pub(crate) use transition::StyleMotion;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
@@ -110,6 +113,9 @@ pub(crate) struct Styles {
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
     uses_text_flow: bool,
+    /// Properties named by any transition declaration, tracked on every node.
+    transition_properties: Vec<Property>,
+    pub(crate) motion: StyleMotion,
 }
 
 #[derive(Clone)]
@@ -319,6 +325,10 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) maximized_view: bool,
     /// Breakpoint classes carried by the active screen's root node.
     pub(crate) screen: crate::breakpoints::ScreenClasses<'a>,
+    /// Whether the tree is the tracked active root, whose stylesheet
+    /// transition samples apply. Suspended screens drawn from the navigation
+    /// stack reuse node keys and must resolve their raw cascade instead.
+    pub(crate) motion: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -502,10 +512,11 @@ enum Property {
     ScrollbarActiveTrack,
     ScrollbarActiveThumb,
     ScrollbarCorner,
+    Transition,
 }
 
 impl Property {
-    const COUNT: usize = Self::ScrollbarCorner as usize + 1;
+    const COUNT: usize = Self::Transition as usize + 1;
     const PARTS: [[Self; 3]; crate::parts::Part::COUNT] = [
         [
             Self::PartCaretColor,
@@ -754,7 +765,7 @@ impl Property {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct PaintColor {
     color: Color,
     opacity: u8,
@@ -897,7 +908,7 @@ impl LinkStyles {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, PartialEq)]
 struct TextFlags {
     bold: Option<bool>,
     attributes: TextAttributeOverrides,
@@ -1176,7 +1187,7 @@ pub(crate) struct ScrollbarPaint {
     pub(crate) active_thumb: Option<PaintStyle>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 enum Value {
     Color(PaintColor),
     Token(String, u8),
@@ -1212,16 +1223,17 @@ enum Value {
     Keyline(KeylineWeight, Box<Value>),
     LineEdge(LineKind, Box<Value>),
     BorderMerge(BorderMerge),
+    Transitions(Vec<transition::Entry>),
     Initial,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct OffsetAmount {
     value: f64,
     unit: OffsetUnit,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum OffsetUnit {
     Cells,
     Percent,
@@ -1270,7 +1282,7 @@ impl OffsetAmount {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) enum GridTrack {
     Auto,
     Fraction(f64),
@@ -1757,6 +1769,19 @@ impl Styles {
                             | Property::OutlineLeft
                     )
                 });
+        let mut transition_properties: Vec<Property> = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .filter_map(|declaration| match &declaration.value {
+                Value::Transitions(entries) => Some(entries),
+                _ => None,
+            })
+            .flatten()
+            .map(|entry| entry.property)
+            .collect();
+        transition_properties.sort_unstable();
+        transition_properties.dedup();
+        self.transition_properties = transition_properties;
         self.uses_layout_styles = uses_layout_styles;
         self.rules = rules;
         Ok(invalidation)
@@ -2301,7 +2326,97 @@ impl Styles {
     }
 
     fn winners(&self, path: &[&Node], context: SelectorContext<'_>) -> Winners<'_> {
-        self.winners_for(path, context, self.rules.iter().enumerate())
+        let mut winners = self.winners_for(path, context, self.rules.iter().enumerate());
+        self.overlay_motion(path, context, &mut winners);
+        winners
+    }
+
+    /// Overlay the sampled stylesheet transitions of the last node in `path`
+    /// on its raw cascade.
+    fn overlay_motion<'a>(
+        &'a self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        winners: &mut Winners<'a>,
+    ) {
+        if context.motion
+            && self.motion.has_samples()
+            && let Some(node) = path.last()
+        {
+            for &property in &self.transition_properties {
+                if let Some((priority, value)) = self.motion.sample(node.key, property) {
+                    winners[property as usize] = value.as_ref().map(|value| (*priority, value));
+                }
+            }
+        }
+    }
+
+    pub(crate) fn has_transition_state(&self) -> bool {
+        !self.transition_properties.is_empty() || !self.motion.is_empty()
+    }
+
+    /// Compare the winning values of every mounted node with the previous
+    /// pass, start or retarget stylesheet transitions and resample them.
+    /// Returns whether any sampled value changed.
+    pub(crate) fn sync_transitions(
+        &mut self,
+        root: Option<&Node>,
+        context: SelectorContext<'_>,
+        now: std::time::Duration,
+        reduced: bool,
+    ) -> bool {
+        let Some(root) = root.filter(|_| !self.transition_properties.is_empty()) else {
+            return self.motion.clear();
+        };
+        let siblings = self.sibling_positions(root, context);
+        let context = SelectorContext {
+            siblings: siblings.as_ref(),
+            ..context
+        };
+        let mut observed = Vec::new();
+        self.observe_transitions(root, context, &mut Vec::new(), &mut observed);
+        self.motion.sync(observed, now, reduced)
+    }
+
+    fn observe_transitions<'node>(
+        &self,
+        node: &'node Node,
+        context: SelectorContext<'_>,
+        path: &mut Vec<&'node Node>,
+        observed: &mut Vec<transition::Observed>,
+    ) {
+        path.push(node);
+        let winners = self.winners_for(path, context, self.rules.iter().enumerate());
+        let entries = match winners[Property::Transition as usize] {
+            Some((_, Value::Transitions(entries))) => entries.clone(),
+            _ => Vec::new(),
+        };
+        let unset: Priority = (false, (0, 0, 0), 0, 0);
+        let targets = self
+            .transition_properties
+            .iter()
+            .map(|&property| match winners[property as usize] {
+                Some((priority, Value::Initial)) => (property, None, priority),
+                Some((priority, value @ Value::Token(..))) => (
+                    property,
+                    Some(Value::Color(self.color(value, Color::Default.into()))),
+                    priority,
+                ),
+                Some((priority, value)) => (property, Some(value.clone()), priority),
+                None => (property, None, unset),
+            })
+            .collect();
+        observed.push(transition::Observed {
+            key: node.key,
+            generation: context
+                .components
+                .get(node.key)
+                .map_or(0, |component| component.id.generation),
+            entries,
+            targets,
+        });
+        node.visit_children(|child| self.observe_transitions(child, context, path, observed));
+        path.pop();
     }
 
     pub(crate) fn stream_layout_signature(
@@ -2387,7 +2502,9 @@ impl Styles {
                 .inherited_text_rules
                 .iter()
                 .map(|&index| (index, &self.rules[index]));
-            let winners = self.winners_for(&path[..depth], context, rules);
+            let mut winners = self.winners_for(&path[..depth], context, rules);
+            // Ancestors pass their moving text values down as well.
+            self.overlay_motion(&path[..depth], context, &mut winners);
             let flags = flags_from(winners[Property::TextFlags as usize].map(|(_, value)| value));
             flags.apply(style);
             self.apply_underline_color(style, &winners);
@@ -3495,6 +3612,129 @@ fn take_identifier<'a>(cursor: &mut &'a str) -> Option<&'a str> {
     Some(identifier)
 }
 
+/// Resolve one hyphenated longhand property name.
+fn longhand(name: &str) -> Option<Property> {
+    Some(match name {
+        "color" => Property::Foreground,
+        "background" => Property::Background,
+        "background-tint" => Property::BackgroundTint,
+        "tint" => Property::Tint,
+        "opacity" => Property::Opacity,
+        "text-opacity" => Property::TextOpacity,
+        "link-color" => Property::LinkColor,
+        "link-background" => Property::LinkBackground,
+        "link-style" => Property::LinkStyle,
+        "link-color-hover" => Property::LinkColorHover,
+        "link-background-hover" => Property::LinkBackgroundHover,
+        "link-style-hover" => Property::LinkStyleHover,
+        "pointer" => Property::Pointer,
+        "offset-x" => Property::OffsetX,
+        "offset-y" => Property::OffsetY,
+        "constrain-x" => Property::ConstrainX,
+        "constrain-y" => Property::ConstrainY,
+        "overlay" => Property::ScreenOverlay,
+        "visibility" => Property::Visibility,
+        "display" => Property::Display,
+        "layer" => Property::Layer,
+        "layers" => Property::Layers,
+        "position" => Property::Position,
+        "dock" => Property::Dock,
+        "split" => Property::Split,
+        "width" => Property::Width,
+        "height" => Property::Height,
+        "min-width" => Property::MinWidth,
+        "min-height" => Property::MinHeight,
+        "max-width" => Property::MaxWidth,
+        "expand" => Property::Expand,
+        "max-height" => Property::MaxHeight,
+        "box-sizing" => Property::BoxSizing,
+        "align-horizontal" => Property::AlignX,
+        "align-vertical" => Property::AlignY,
+        "content-align-horizontal" => Property::ContentAlignX,
+        "content-align-vertical" => Property::ContentAlignY,
+        "layout" => Property::Layout,
+        "grid-size-columns" => Property::GridColumnCount,
+        "grid-size-rows" => Property::GridRowCount,
+        "grid-gutter-horizontal" => Property::GridColumnGap,
+        "grid-gutter-vertical" => Property::GridRowGap,
+        "grid-columns" => Property::GridColumns,
+        "grid-rows" => Property::GridRows,
+        "column-span" => Property::ColumnSpan,
+        "row-span" => Property::RowSpan,
+        "shadow" => Property::Shadow,
+        "padding-top" => Property::PaddingTop,
+        "padding-right" => Property::PaddingRight,
+        "padding-bottom" => Property::PaddingBottom,
+        "padding-left" => Property::PaddingLeft,
+        "margin-top" => Property::MarginTop,
+        "margin-right" => Property::MarginRight,
+        "margin-bottom" => Property::MarginBottom,
+        "margin-left" => Property::MarginLeft,
+        "text-align" => Property::TextAlign,
+        "text-wrap" => Property::TextWrap,
+        "text-overflow" => Property::TextOverflow,
+        "line-pad" => Property::LinePad,
+        "hatch" => Property::Hatch,
+        "keyline" => Property::Keyline,
+        "outline-top" => Property::OutlineTop,
+        "outline-right" => Property::OutlineRight,
+        "outline-bottom" => Property::OutlineBottom,
+        "outline-left" => Property::OutlineLeft,
+        "border-top" => Property::BorderTop,
+        "border-right" => Property::BorderRight,
+        "border-bottom" => Property::BorderBottom,
+        "border-left" => Property::BorderLeft,
+        "border-merge" => Property::BorderMerge,
+        "border-title-align" => Property::BorderTitleAlign,
+        "border-title-background" => Property::BorderTitleBackground,
+        "border-title-color" => Property::BorderTitleColor,
+        "border-title-style" => Property::BorderTitleStyle,
+        "border-subtitle-align" => Property::BorderSubtitleAlign,
+        "border-subtitle-background" => Property::BorderSubtitleBackground,
+        "border-subtitle-color" => Property::BorderSubtitleColor,
+        "border-subtitle-style" => Property::BorderSubtitleStyle,
+        "bold" => Property::Bold,
+        "text-style" => Property::TextFlags,
+        "underline-color" => Property::UnderlineColor,
+        "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
+        "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
+        "scrollbar-visibility" => Property::ScrollbarVisibility,
+        "overflow-x" => Property::OverflowX,
+        "overflow-y" => Property::OverflowY,
+        "scrollbar-gutter" => Property::ScrollbarGutter,
+        "scrollbar-background" => Property::ScrollbarTrack,
+        "scrollbar-color" => Property::ScrollbarThumb,
+        "scrollbar-background-hover" => Property::ScrollbarHoverTrack,
+        "scrollbar-color-hover" => Property::ScrollbarHoverThumb,
+        "scrollbar-background-active" => Property::ScrollbarActiveTrack,
+        "scrollbar-color-active" => Property::ScrollbarActiveThumb,
+        "scrollbar-corner-color" => Property::ScrollbarCorner,
+        name => Property::part_property(name)?,
+    })
+}
+
+/// Resolve a property name, including shorthands, to the longhands it sets.
+fn property_group(name: &str) -> Option<Vec<Property>> {
+    Some(match name {
+        "align" => vec![Property::AlignX, Property::AlignY],
+        "content-align" => vec![Property::ContentAlignX, Property::ContentAlignY],
+        "grid-size" => vec![Property::GridColumnCount, Property::GridRowCount],
+        "grid-gutter" => vec![Property::GridRowGap, Property::GridColumnGap],
+        "overflow" => vec![Property::OverflowX, Property::OverflowY],
+        "offset" => vec![Property::OffsetX, Property::OffsetY],
+        "constrain" => vec![Property::ConstrainX, Property::ConstrainY],
+        "padding" => Property::PADDING.to_vec(),
+        "margin" => Property::MARGIN.to_vec(),
+        "scrollbar-size" => vec![
+            Property::ScrollbarHorizontalSize,
+            Property::ScrollbarVerticalSize,
+        ],
+        "outline" => Property::OUTLINE.to_vec(),
+        "border" => Property::BORDER.to_vec(),
+        _ => vec![longhand(name)?],
+    })
+}
+
 fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
     let property = property.trim();
     let value = value.trim();
@@ -3505,6 +3745,12 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         value,
         important,
     };
+    if property == "transition" {
+        return Some(vec![declaration(
+            Property::Transition,
+            transition::parse(value)?,
+        )]);
+    }
     if matches!(property, "align" | "content-align") {
         let alignment = if value == "initial" {
             [Value::Initial, Value::Initial]
@@ -3677,103 +3923,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 .into(),
         );
     }
-    let property = match property {
-        "color" => Property::Foreground,
-        "background" => Property::Background,
-        "background-tint" => Property::BackgroundTint,
-        "tint" => Property::Tint,
-        "opacity" => Property::Opacity,
-        "text-opacity" => Property::TextOpacity,
-        "link-color" => Property::LinkColor,
-        "link-background" => Property::LinkBackground,
-        "link-style" => Property::LinkStyle,
-        "link-color-hover" => Property::LinkColorHover,
-        "link-background-hover" => Property::LinkBackgroundHover,
-        "link-style-hover" => Property::LinkStyleHover,
-        "pointer" => Property::Pointer,
-        "offset-x" => Property::OffsetX,
-        "offset-y" => Property::OffsetY,
-        "constrain-x" => Property::ConstrainX,
-        "constrain-y" => Property::ConstrainY,
-        "overlay" => Property::ScreenOverlay,
-        "visibility" => Property::Visibility,
-        "display" => Property::Display,
-        "layer" => Property::Layer,
-        "layers" => Property::Layers,
-        "position" => Property::Position,
-        "dock" => Property::Dock,
-        "split" => Property::Split,
-        "width" => Property::Width,
-        "height" => Property::Height,
-        "min-width" => Property::MinWidth,
-        "min-height" => Property::MinHeight,
-        "max-width" => Property::MaxWidth,
-        "expand" => Property::Expand,
-        "max-height" => Property::MaxHeight,
-        "box-sizing" => Property::BoxSizing,
-        "align-horizontal" => Property::AlignX,
-        "align-vertical" => Property::AlignY,
-        "content-align-horizontal" => Property::ContentAlignX,
-        "content-align-vertical" => Property::ContentAlignY,
-        "layout" => Property::Layout,
-        "grid-size-columns" => Property::GridColumnCount,
-        "grid-size-rows" => Property::GridRowCount,
-        "grid-gutter-horizontal" => Property::GridColumnGap,
-        "grid-gutter-vertical" => Property::GridRowGap,
-        "grid-columns" => Property::GridColumns,
-        "grid-rows" => Property::GridRows,
-        "column-span" => Property::ColumnSpan,
-        "row-span" => Property::RowSpan,
-        "shadow" => Property::Shadow,
-        "padding-top" => Property::PaddingTop,
-        "padding-right" => Property::PaddingRight,
-        "padding-bottom" => Property::PaddingBottom,
-        "padding-left" => Property::PaddingLeft,
-        "margin-top" => Property::MarginTop,
-        "margin-right" => Property::MarginRight,
-        "margin-bottom" => Property::MarginBottom,
-        "margin-left" => Property::MarginLeft,
-        "text-align" => Property::TextAlign,
-        "text-wrap" => Property::TextWrap,
-        "text-overflow" => Property::TextOverflow,
-        "line-pad" => Property::LinePad,
-        "hatch" => Property::Hatch,
-        "keyline" => Property::Keyline,
-        "outline-top" => Property::OutlineTop,
-        "outline-right" => Property::OutlineRight,
-        "outline-bottom" => Property::OutlineBottom,
-        "outline-left" => Property::OutlineLeft,
-        "border-top" => Property::BorderTop,
-        "border-right" => Property::BorderRight,
-        "border-bottom" => Property::BorderBottom,
-        "border-left" => Property::BorderLeft,
-        "border-merge" => Property::BorderMerge,
-        "border-title-align" => Property::BorderTitleAlign,
-        "border-title-background" => Property::BorderTitleBackground,
-        "border-title-color" => Property::BorderTitleColor,
-        "border-title-style" => Property::BorderTitleStyle,
-        "border-subtitle-align" => Property::BorderSubtitleAlign,
-        "border-subtitle-background" => Property::BorderSubtitleBackground,
-        "border-subtitle-color" => Property::BorderSubtitleColor,
-        "border-subtitle-style" => Property::BorderSubtitleStyle,
-        "bold" => Property::Bold,
-        "text-style" => Property::TextFlags,
-        "underline-color" => Property::UnderlineColor,
-        "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
-        "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
-        "scrollbar-visibility" => Property::ScrollbarVisibility,
-        "overflow-x" => Property::OverflowX,
-        "overflow-y" => Property::OverflowY,
-        "scrollbar-gutter" => Property::ScrollbarGutter,
-        "scrollbar-background" => Property::ScrollbarTrack,
-        "scrollbar-color" => Property::ScrollbarThumb,
-        "scrollbar-background-hover" => Property::ScrollbarHoverTrack,
-        "scrollbar-color-hover" => Property::ScrollbarHoverThumb,
-        "scrollbar-background-active" => Property::ScrollbarActiveTrack,
-        "scrollbar-color-active" => Property::ScrollbarActiveThumb,
-        "scrollbar-corner-color" => Property::ScrollbarCorner,
-        name => Property::part_property(name)?,
-    };
+    let property = longhand(property)?;
     let value = if value == "initial" {
         Value::Initial
     } else {

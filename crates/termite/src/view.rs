@@ -1090,7 +1090,10 @@ impl Node {
                 Chrome::Header => ComponentKind::Header,
                 Chrome::Footer => ComponentKind::Footer,
                 Chrome::KeyPanel { .. } => ComponentKind::KeyPanel,
-                Chrome::HelpPanel { .. } => ComponentKind::HelpPanel,
+                Chrome::HelpPanel { .. } | Chrome::BindingTable { help: true, .. } => {
+                    ComponentKind::HelpPanel
+                }
+                Chrome::BindingTable { help: false, .. } => ComponentKind::KeyPanel,
                 Chrome::Separator => ComponentKind::Separator,
                 Chrome::Placeholder(_) => ComponentKind::Placeholder,
                 Chrome::Digits(_) | Chrome::FormattedDigits(_) => ComponentKind::Digits,

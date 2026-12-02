@@ -505,14 +505,17 @@ impl Session {
             )));
         for (kind, root, focus, overlays, suspended) in views {
             let hints;
+            let binding_table;
             let details = if let Some(view) = suspended {
                 let components = &view.components;
                 let (title, subtitle) = view.titles.resolve(&self.title, &self.subtitle);
-                hints = crate::chrome::format_hints(&self.shortcuts.hints_for(components, focus));
+                hints = self.shortcuts.chrome_hints(components, focus);
+                binding_table = self.shortcuts.table_for(components, focus);
                 render::Details {
                     title,
                     subtitle,
                     hints: &hints,
+                    binding_table: &binding_table,
                     contextual_help: crate::contextual_help(root, components, focus),
                     selectors: crate::stylesheet::SelectorContext {
                         focus,
@@ -527,6 +530,9 @@ impl Session {
                             root.map(|root| root.key),
                             self.size,
                         ),
+                        // Samples belong to the active root; keys repeat
+                        // across screens.
+                        motion: false,
                         ..details.selectors
                     },
                     scroll_pointer: Default::default(),

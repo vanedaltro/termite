@@ -1,5 +1,5 @@
 /// Border glyph families shared by decorations that draw along widget edges.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) enum LineKind {
     Ascii,
     Blank,
@@ -220,7 +220,7 @@ pub(crate) fn extent(cells: i32) -> u16 {
     cells.clamp(0, i32::from(u16::MAX)) as u16
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) enum KeylineWeight {
     Thin,
     Heavy,

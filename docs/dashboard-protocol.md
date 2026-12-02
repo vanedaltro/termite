@@ -465,6 +465,35 @@ Inline links and actions use painted glyph cells. `text-wrap: nowrap`
 removes line padding for that surface, and `line-pad: initial` clears the
 declaration. [Line-padding replay](../tests/fixtures/stylesheet-line-padding.ndjson)
 
+ABI 1.114 adds stylesheet transitions. A `transition` declaration lists
+comma-separated `property duration easing delay` entries, for example
+`transition: opacity 200ms linear 50ms, width 1s out_cubic`. Durations
+and delays accept `s`, `ms` or bare seconds; omitted fields default to one
+second, `linear` and no delay. Property names use the declaration names,
+including shorthands such as `padding` and `offset`, and the last entry
+for a property wins. Easing names follow the pinned table (`none`,
+`round`, `linear`, and the `in_`, `out_` and `in_out_` forms of `sine`,
+`quad`, `cubic`, `quart`, `quint`, `expo`, `circ`, `back`, `elastic` and
+`bounce`); hyphens may replace underscores. `none` or `initial` clears
+the list, and a malformed entry rejects the whole stylesheet at its
+source offset. When a class, focus, hover, token, theme or stylesheet
+change alters a listed property's winning value on a mounted component,
+the next frame starts a transition on the session clock from the value
+it currently displays. Opacity, text opacity, padding, margins, line
+padding, scrollbar sizes, offsets and dimensions in the same unit, and
+explicit RGB colors with their alpha interpolate; an unset background or
+tint fades from transparent. Easings that overshoot, such as `back` and
+`elastic`, never sample a dimension, extremum or non-negative padding
+below zero, or line padding below one. Other values, including automatic colors,
+`auto` dimensions and mixed units, keep their current value until the
+interval ends. Paint and hit testing use the same sample. A new target
+restarts from the current sample, reduced motion applies every target
+immediately, a dropped declaration applies its target, and unmounting
+or changing screens discards the work. Only the active screen moves;
+screens drawn beneath a modal show their resolved values. The first frame of a newly mounted component uses
+its resolved values. Stylesheet transitions do not use transition IDs
+or produce motion events. [Transition replay](../tests/fixtures/stylesheet-transitions.ndjson)
+
 Literal tabs in rendered text advance to the next eight-cell stop on the
 source line. Wide graphemes count by display width, and a hard line break
 resets the stop. Wrapping, alignment and clipping use the expanded positions.

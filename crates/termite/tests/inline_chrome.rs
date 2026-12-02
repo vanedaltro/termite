@@ -1,8 +1,8 @@
 use termite::{
-    BindingScope, ChromeTextStyle, Color, FooterHintStyles, FooterOptions, FooterPresentation,
-    FooterRunStyle, HeaderOptions, HeaderTitleStyles, KeyBinding, KeySymbol, Modifiers, Node,
-    Session, Shortcut, Size, TextAttributeOverrides, TextStyle, TextTarget, Theme, Underline,
-    document,
+    BindingAvailability, BindingScope, ChromeTextStyle, Color, FooterHintStyles, FooterOptions,
+    FooterPresentation, FooterRunStyle, HeaderOptions, HeaderTitleStyles, KeyBinding, KeySymbol,
+    Modifiers, Node, Session, Shortcut, Size, TextAttributeOverrides, TextStyle, TextTarget, Theme,
+    Underline, document,
 };
 
 fn bind(session: &mut Session, key: char, label: &str, action: u64) {
@@ -221,4 +221,47 @@ fn malformed_inline_chrome_styles_are_rejected() {
         );
     }
     assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "K");
+}
+
+#[test]
+fn styled_footer_mutes_listed_unavailable_hints_without_targets() {
+    let mut session = Session::headless(Size::new(20, 1), Theme::default()).unwrap();
+    session
+        .submit(Node::footer(1, FooterOptions::default()).with_footer_hint_styles(hint_styles()))
+        .unwrap();
+    bind(&mut session, 'r', "Run", 31);
+    bind(&mut session, 's', "Stop", 32);
+    session
+        .set_binding_availability(
+            BindingScope::Global,
+            &Shortcut {
+                key: KeySymbol::Character('r'),
+                modifiers: Modifiers::default(),
+            },
+            BindingAvailability::Listed,
+        )
+        .unwrap();
+    assert_eq!(row_text(&mut session, 0), " r   Run    s   Stop");
+    let frame = session.draw().unwrap();
+    for column in [0, 1, 3, 5] {
+        assert_eq!(frame.text_target(column, 0), None, "column {column}");
+        assert_eq!(
+            frame.cell(column, 0).unwrap().style.foreground,
+            Color::Indexed(8),
+            "column {column}"
+        );
+    }
+    // The configured background and the available hint are unchanged.
+    assert_eq!(
+        frame.cell(1, 0).unwrap().style.background,
+        Color::Indexed(4)
+    );
+    assert_eq!(
+        frame.text_target(11, 0).map(|(_, target)| target.clone()),
+        Some(TextTarget::Action(32))
+    );
+    assert_eq!(
+        frame.cell(15, 0).unwrap().style.foreground,
+        Color::Indexed(2)
+    );
 }

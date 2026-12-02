@@ -2838,6 +2838,173 @@ Evidence files: [`loading-covers.ndjson`](../../../tests/fixtures/loading-covers
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Stylesheet transitions in ABI 1.114
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Branch m6/stylesheet-transitions at commit 2d6e58f, merged onto
+verify/milestone-6-handoff. The branch marked the `dashboard-protocol.md`
+entry "ABI 1.NEXT". The merge assigned ABI 1.114. It adds no capability
+bit.
+
+Stylesheets accept a `transition` declaration that lists `property
+duration easing delay` entries. When a class, focus, hover, token, theme
+or stylesheet change alters a listed property's winning value on a
+mounted component, the next frame moves from the displayed value on the
+session clock. Opacity, spacing, offsets, same-unit dimensions and
+explicit RGB colors interpolate. Overshooting easings stay inside each
+property's range. Reduced motion applies the targets at once. Only the
+active screen moves; screens drawn beneath a modal resolve their raw
+cascade.
+
+Branch evidence, as reported for the branch:
+
+- I rebuilt everything in the shared target dir
+  (CARGO_TARGET_DIR=/Users/edvane/work/termite/target/worktrees,
+  CARGO_INCREMENTAL=0) from this branch before testing. The
+  dashboard_replay mtime was confirmed fresh, so no other branch's
+  binary was used.
+- cargo fmt --all --check is clean.
+- cargo test --workspace --locked exits 0: 33 test binaries, 127 passed,
+  0 failed. style_transitions has 16 tests and all pass (11 existing, 5
+  new).
+- The new suspended-screen test was checked against the unfixed code: it
+  fails there with base row "BBBB" and passes with the fix.
+- Native replay (native_replay.py with dashboard_replay) passes all 139
+  of 139 registered fixtures, including stylesheet-transitions.
+- The PTY verify_suspension fullscreen/crossterm check at 26x8 passes.
+- The Chromium verify_browser.cjs run with --chromium-single-process
+  passes all sections, including the hover stylesheet transition.
+- RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked passes.
+- verify_dependency_profiles.py passes: browser 73, alloc-only 11,
+  all-features 142 packages, with Ratatui absent.
+- The thumbv7em-none-eabihf embedded build passes.
+- openspec validate specify-upstream-feature-parity --strict passes.
+- Disk stayed at 5.5 GB free or more throughout.
+
+Evidence files:
+[`stylesheet-transitions.ndjson`](../../../tests/fixtures/stylesheet-transitions.ndjson)
+(registered in `tests/verify_workspace.py`),
+[`style_transitions.rs`](../../../crates/termite/tests/style_transitions.rs),
+`verify_style_transitions` in `tests/verify_transport.py`, and the hover
+transition in `verifyScreenOverlay` in `tests/verify_browser.cjs`.
+
+- **Merge resolution:** conflicts in `lib.rs`, `motion.rs`,
+  `navigation.rs`, `stylesheet.rs`, the browser example and both live
+  verifiers. The selector context keeps the `ansi`, `no_color`,
+  `maximized_view` and breakpoint `screen` fields next to the new
+  `motion` flag, and transition sampling builds the same context.
+  Frames sync capture notifications and then stylesheet transitions.
+  Changing reduced motion settles scroll motion and applies pending
+  stylesheet targets. The browser example's "After" label keeps text
+  selection and gains the `after` id. Its base color changed from navy
+  to green because navy is the selection highlight that the text
+  selection check reads on the same cell. Chromium checks the hover
+  transition before the text selection drag. The live transition PTY
+  check runs after the color policy checks.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passed 320 tests in 62 result
+  groups with 0 failures, including 16 of 16 in `style_transitions.rs`.
+  Native replay passes 181 of 181 registered fixtures. The crossterm PTY
+  suspension check (26x8) passed. The Chromium suite passed in
+  single-process mode, including the hover stylesheet transition.
+  `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed. `verify_dependency_profiles.py`
+  passed: browser runtime 73 packages, alloc-only renderer 11 packages,
+  all-features workspace 142 packages. `openspec validate --all
+  --strict` passes 13 of 13. Concurrent builds in the shared target
+  directory left stale `termite-render` artifacts twice; touching the
+  sources and rebuilding cleared them.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
+### Key and help binding tables in ABI 1.115
+
+Branch `m6/binding-tables` adds binding tables to key and help panels
+(`"table": true`), `register_binding` with display, description, tooltip
+and system presentation, `enabled`, `listed` and `hidden` availability,
+`set_binding_availability`, namespace headings with
+`set_binding_heading`, and the `binding_table` query. The branch marked
+the protocol entry "ABI 1.NEXT". The merge assigned ABI 1.115. This is
+local native evidence; installed-suite totals are recorded at release.
+
+Gate results on the committed branch tree:
+- `cargo fmt --all --check` is clean.
+- `cargo test --workspace --locked --no-fail-fast` ran 33 test binaries
+  and doctest suites, including tests/binding_tables.rs: 115 passed, 0
+  failed.
+- Native replay through dashboard_replay passed all 142 registered
+  fixtures, including binding-tables (49 steps), binding-table-scroll
+  (35), binding-table-measure (31, new) and binding-footer-availability
+  (26).
+- The live PTY verify_suspension check (fullscreen, crossterm, 26x8)
+  passed natively with the new binding-table wheel block. I confirmed the
+  block can fail: expecting the wrong revealed row ('d' instead of 'c')
+  makes it fail with the observed symbol 'c'.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` is clean (no warnings or errors) after forcing
+  termite-tui to recompile.
+- tests/verify_dependency_profiles.py passed (alloc-only renderer: 11
+  packages; all features: 142 packages).
+- The thumbv7em-none-eabihf build of termite-embedded-example passed.
+- `openspec validate specify-upstream-feature-parity --strict` reports
+  the change as valid.
+
+Free disk stayed between 4.3 and 6 GB throughout.
+
+Not run here: the six-API installed release replay (verify_workspace.py
+with staged consumers) and the Chromium check.
+
+Evidence files:
+[`binding-tables.ndjson`](../../../tests/fixtures/binding-tables.ndjson),
+[`binding-table-scroll.ndjson`](../../../tests/fixtures/binding-table-scroll.ndjson),
+[`binding-table-measure.ndjson`](../../../tests/fixtures/binding-table-measure.ndjson)
+and
+[`binding-footer-availability.ndjson`](../../../tests/fixtures/binding-footer-availability.ndjson)
+(registered in `tests/verify_workspace.py`),
+[`binding_tables.rs`](../../../crates/termite/tests/binding_tables.rs),
+[`inline_chrome.rs`](../../../crates/termite/tests/inline_chrome.rs), and
+the binding-table wheel block in `verify_suspension` in
+`tests/verify_transport.py`.
+
+- **Merge resolution:** conflicts in `chrome.rs`, `document.rs`,
+  `lib.rs`, `render.rs`, `shortcuts.rs`, `docs/workspace-protocol.md`
+  and `tests/verify_transport.py`. Registrations keep the keymap
+  identifier from the keymaps merge, so binding tables, footers and
+  `key_hints` list a remapped binding under its effective chords, and
+  `set_binding_availability` addresses the declared chord. The table,
+  footer and dispatch winners share one ranking that applies the keymap,
+  same-owner shadowing and availability. Styled footer runs (key and
+  description styles) drop the action target of a listed unavailable
+  hint and keep its muted foreground over a configured color. Binding
+  table glyphs carry no text-selection source offset. The scene request
+  enum and replies keep both the keymap and the binding-table
+  operations, and the renderer keeps the rule, loading, formatted digits
+  and system help painting next to the binding-table panel. The PTY
+  wheel block now hides its global bindings when it finishes, because
+  the system commands check that runs later reads the first key hint in
+  the docked help panel.
+- **Tests added in the merge:** `keymap_chords_reach_binding_tables_and_availability`
+  in `binding_tables.rs` (remapped aliases share one table row, listed
+  and hidden availability follow the declared chord) and
+  `styled_footer_mutes_listed_unavailable_hints_without_targets` in
+  `inline_chrome.rs`.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked --no-fail-fast` passed 326 tests in
+  63 result groups with 0 failures, including 5 of 5 in
+  `binding_tables.rs`. Native replay passes 185 of 185 registered
+  fixtures, including the four binding-table fixtures and keymaps. The
+  crossterm PTY suspension check (26x8) passed. `RUSTUP_TOOLCHAIN=1.88.0
+  cargo check --workspace --all-features --all-targets --locked` passed
+  with no warnings. `verify_dependency_profiles.py` passed: browser
+  runtime 73 packages, alloc-only renderer 11 packages, all-features
+  workspace 142 packages. The thumbv7em-none-eabihf embedded build
+  passed. `openspec validate --all --strict` passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays and the
+  Chromium check. They run in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
