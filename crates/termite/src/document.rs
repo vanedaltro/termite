@@ -331,6 +331,13 @@ enum Request {
         key: Key,
         text: String,
     },
+    SetLoading {
+        key: Key,
+        loading: SceneLoading,
+    },
+    Loading {
+        key: Key,
+    },
     HeaderClock {
         key: Key,
     },
@@ -1658,8 +1665,36 @@ struct SceneNode {
     mount: SceneMount,
     stage_interval_ms: Option<u64>,
     item_grid: Option<SceneItemGrid>,
+    loading: Option<SceneLoading>,
     #[serde(flatten)]
     layout: SceneLayout,
+}
+
+/// A loading state: `true` for the default indicator, `false` for none, or a
+/// custom visual cover.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneLoading {
+    Flag(bool),
+    Cover(SceneLoadingCover),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneLoadingCover {
+    cover: Box<SceneNode>,
+}
+
+impl SceneLoading {
+    fn build(self) -> Result<Option<crate::LoadingCover>, DocumentError> {
+        Ok(match self {
+            Self::Flag(false) => None,
+            Self::Flag(true) => Some(crate::LoadingCover::Indicator),
+            Self::Cover(SceneLoadingCover { cover }) => {
+                Some(crate::LoadingCover::Custom(Box::new(cover.build()?)))
+            }
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -1755,6 +1790,7 @@ enum SceneLayout {
         rows: u16,
     },
     Separator,
+    LoadingIndicator,
     Rule {
         #[serde(default)]
         orientation: crate::RuleOrientation,
@@ -2306,6 +2342,7 @@ impl SceneNode {
             mount,
             stage_interval_ms,
             item_grid,
+            loading,
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -2348,6 +2385,9 @@ impl SceneNode {
         }
         if let Some(tooltip) = tooltip {
             node = node.with_tooltip(tooltip.build()?);
+        }
+        if let Some(cover) = loading.map(SceneLoading::build).transpose()?.flatten() {
+            node = node.with_loading(cover);
         }
         Ok(node)
     }
@@ -2453,6 +2493,7 @@ impl SceneLayout {
             Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
             Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
             Self::Separator => Node::chrome(key, Chrome::Separator),
+            Self::LoadingIndicator => Node::loading_indicator(key),
             Self::Placeholder { text } => Node::chrome(key, Chrome::Placeholder(text)),
             Self::Rule {
                 orientation,
@@ -3530,6 +3571,10 @@ impl Request {
             Self::HeaderTall { key } => json!(session.header_tall(key)?),
             Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
             Self::SetDigits { key, text } => json!({"changed": session.set_digits(key, text)?}),
+            Self::SetLoading { key, loading } => {
+                json!({"changed": session.set_loading(key, loading.build()?)?})
+            }
+            Self::Loading { key } => json!({"loading": session.loading(key)?}),
             Self::HeaderClock { key } => header_clock_json(session.header_clock(key)?),
             Self::SetHeaderClock { key, clock } => json!({
                 "changed": session.set_header_clock(key, clock.map(SceneHeaderClock::build))?

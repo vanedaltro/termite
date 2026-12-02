@@ -382,6 +382,7 @@ async function verify() {
         await verifyChartPresentation(page);
         await verifyScrollMotion(page);
         await verifyTabTrack(page);
+        await verifyLoadingCover(page);
         await verifyMaximize(page);
         await verifyKeymaps(page);
         await verifyBreakpoints(page);
@@ -721,6 +722,62 @@ async function verifyChartPresentation(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified chart presentation ticks, overlay legend toggling, dataset styles and resize");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyLoadingCover(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--loading-cover"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 128, height: 128});
+        await page.goto(url);
+        const rows = (columns, expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every(([row, text]) =>
+                frame.cells.slice(row * columns, row * columns + text.length)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        // Record each distinct styling of the cover's dots as the session clock advances.
+        await page.evaluate(() => {
+            window.coverPhases = new Set();
+            document.addEventListener("termite:frame", (event) => {
+                const frame = event.detail.frame;
+                if (!frame || frame.columns !== 16) return;
+                const dots = frame.cells.slice(16 + 3, 16 + 12);
+                if (dots[0].symbol === "●") {
+                    window.coverPhases.add(dots.map((cell) => `${cell.foreground}/${cell.bold}`).join(","));
+                }
+            }, true);
+        });
+        const dots = "   ● ● ● ● ●    ";
+        await rows(16, [[0, " ".repeat(16)], [1, dots], [4, "Toggle"], [5, dots]]);
+        await page.waitForFunction(() => window.coverPhases.size >= 2);
+        // Typing and clicking over the cover reach nothing beneath it.
+        const start = await page.evaluate(() => window.termiteFrames.length);
+        await page.keyboard.type("x");
+        await page.mouse.click(1 * 8 + 4, 8);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === null), start);
+        assert.equal(await page.evaluate((start) => window.termiteFrames.slice(start)
+            .some((event) => event.target === 4 || event.target === 5 || event.target === 2), start), false);
+        // The outside toggle clears the cover and reveals the unchanged field.
+        await page.mouse.click(1 * 8 + 4, 4 * 16 + 8);
+        await rows(16, [[0, "abc "], [1, "row2"], [4, "Toggle"], [5, dots]]);
+        // Covering again follows the box through a narrower viewport.
+        await page.mouse.click(1 * 8 + 4, 4 * 16 + 8);
+        await rows(16, [[0, " ".repeat(16)], [1, dots]]);
+        await page.setViewportSize({width: 96, height: 128});
+        await rows(12, [[0, " ".repeat(12)], [1, " ● ● ● ● ●  "], [4, "Toggle"], [5, " ● ● ● ● ●  "]]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified animated loading covers, blocked input, clearing and resize");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

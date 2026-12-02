@@ -81,6 +81,7 @@ struct ScreenView {
     maximized: Option<crate::ComponentId>,
     deferred: crate::deferred_mount::DeferredMounts,
     help_panel: bool,
+    loading: crate::loading::LoadingCovers,
     routing: Routing,
     overlays: Overlays,
     titles: ScreenTitles,
@@ -448,6 +449,7 @@ impl Session {
             maximized: self.maximized.take(),
             deferred: std::mem::take(&mut self.deferred),
             help_panel: std::mem::take(&mut self.help_panel),
+            loading: std::mem::take(&mut self.loading),
             routing: std::mem::take(&mut self.routing),
             overlays: std::mem::take(&mut self.overlays),
             titles: std::mem::take(&mut self.navigation.titles),
@@ -469,6 +471,7 @@ impl Session {
         self.maximized = view.maximized;
         self.deferred = view.deferred;
         self.help_panel = view.help_panel;
+        self.loading = view.loading;
         self.routing = view.routing;
         self.overlays = view.overlays;
         self.navigation.titles = view.titles;
@@ -530,6 +533,7 @@ impl Session {
                     hover_cell: None,
                     stream_cache: None,
                     maximized: view.maximized.map(|id| id.key),
+                    loading: Some(&view.loading),
                     ..details
                 }
             } else {
@@ -552,6 +556,9 @@ impl Session {
                     if let Some(previous) = backdrop.take() {
                         // A clock beneath the modal stays visible and due for refresh.
                         frame.chrome_measurements.clock |= previous.chrome_measurements.clock;
+                        frame.chrome_measurements.loading |= previous.chrome_measurements.loading;
+                        frame.chrome_measurements.loading_animated |=
+                            previous.chrome_measurements.loading_animated;
                         frame.cover(previous, bounds);
                     }
                     frame

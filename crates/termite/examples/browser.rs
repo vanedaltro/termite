@@ -9,8 +9,8 @@ use termite::{
     ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind, ClockFormat, Color,
     DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup, FooterOptions,
     FooterPresentation, GradientStop, HeaderAction, HeaderClock, HeaderOptions, InteractionInput,
-    KeyBinding, KeySymbol, Keymap, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node,
-    Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar,
+    KeyBinding, KeySymbol, Keymap, LoadingCover, MarkerBatch, MarkerMode, MarkerShape, Modifiers,
+    Node, Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar,
     RichText, RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session,
     Shortcut, Size, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme,
     TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
@@ -60,6 +60,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         session = Session::headless(Size::new(26, 8), Theme::default())?;
         session.set_stylesheet("#plot { border: solid; }")?;
         session.submit(chart_presentation(true))?;
+    } else if std::env::args().any(|argument| argument == "--loading-cover") {
+        session = Session::headless(Size::new(16, 8), Theme::default())?;
+        configure_loading_cover(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--scroll-motion") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_scroll_motion(&mut session)?;
@@ -155,6 +158,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let invocation =
                         session.run_command(termite::SYSTEM_COMMAND_PROVIDER, "keys")?;
                     eprintln!("SystemCommand({invocation:?})");
+                }
+                (TOGGLE_LOADING_ACTION, _) => {
+                    let cover = (!session.loading(2)?).then_some(LoadingCover::Indicator);
+                    session.set_loading(2, cover)?;
                 }
                 (BRIEF_ACTION, _) => {
                     session.notify(
@@ -544,6 +551,31 @@ fn configure_breakpoints(session: &mut Session) -> Result<(), termite::Error> {
 const MAXIMIZE_ACTION: u64 = 70;
 const RESTORE_ACTION: u64 = 71;
 const SCROLL_DONE_ACTION: u64 = 91;
+
+const TOGGLE_LOADING_ACTION: u64 = 97;
+
+/// A focused field behind a loading cover, an outside toggle and a standalone indicator.
+fn configure_loading_cover(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_stylesheet("#box { height: 4; }")?;
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::column(
+                2,
+                vec![
+                    Node::widget(4, Widget::editor(Editor::new(EditMode::Field, "abc"), 1)),
+                    Node::label(5, "row2"),
+                ],
+            )
+            .identified("box"),
+            Node::button(9, "Toggle", TOGGLE_LOADING_ACTION),
+            Node::loading_indicator(10),
+        ],
+    ))?;
+    session.focus(4)?;
+    session.set_loading(2, Some(LoadingCover::Indicator))?;
+    Ok(())
+}
 
 /// A slow, timed scroll that starts with the session clock on connection.
 fn configure_scroll_motion(session: &mut Session) -> Result<(), termite::Error> {

@@ -400,6 +400,52 @@ def verify_live_scroll_motion(master, send, request, wait, output):
     request({"op": "draw"}, b'"snapshot"')
     wait(b'}\n')
     request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"2"')
+
+
+def verify_live_loading(master, send, request, wait, output):
+    """A loading cover animates while a poll waits idle and blocks real input to its subtree."""
+    fixture = Path(__file__).parent / "fixtures" / "loading-covers.ndjson"
+    scene = next(step["request"] for step in map(json.loads, fixture.read_text().splitlines())
+                 if step["request"]["op"] == "submit")
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "stylesheet", "css": "#box { height: 4; }"}, b"null")
+    request(scene, b'"lifecycle"')
+    request({"op": "focus", "key": 4}, b"null")
+    request({"op": "set_loading", "key": 2, "loading": True}, b'{"changed":true}')
+    request({"op": "draw"}, b'"focus":9')
+    wait(b'}\n')
+    # A 26-column box centers the dots in columns 8-16 of its second row.
+    request({"op": "inspect_cell", "column": 8, "row": 1}, '"symbol":"●"'.encode())
+    request({"op": "inspect_cell", "column": 25, "row": 0}, b'"owner":null')
+    # No input arrives, yet the dots repaint on the realtime clock.
+    send({"op": "poll_interaction", "timeout_ms": 700})
+    wait(b"null")
+    assert "●".encode() in output, bytes(output)
+    # A real click on the cover reaches nothing; Tab and Enter stay outside.
+    for sequence, marker in [(b"\x1b[<0;2;1M", b'"target":null'), (b"\x1b[<0;2;1m", b'"target":null'),
+                             (b"\t", b'"target":9'), (b"\r", b'"action":2')]:
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b'}\n')
+    # Reduced motion commits a static label and idle polls stop repainting.
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    request({"op": "draw"}, b'"focus":9')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 8, "row": 1}, b'"symbol":"L"')
+    send({"op": "poll_interaction", "timeout_ms": 600})
+    wait(b"null")
+    assert "●".encode() not in output and b"Loading" not in output, bytes(output)
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    # Clearing the cover reveals the retained content.
+    request({"op": "set_loading", "key": 2, "loading": False}, b'{"changed":true}')
+    request({"op": "draw"}, b'"focus":9')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"I"')
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"owner":4')
+
+
 def color_policy_scene():
     fixture = Path(__file__).parent / "fixtures" / "color-policy.ndjson"
     requests = [step["request"] for step in map(json.loads, fixture.read_text().splitlines())]
@@ -1285,6 +1331,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_tooltip(master, send, request, wait, output)
             verify_live_styled_labels(master, send, request, wait, output)
             verify_live_scroll_motion(master, send, request, wait, output)
+            verify_live_loading(master, send, request, wait, output)
             verify_live_component_notifications(master, slave, process, send, request, wait)
             verify_live_command_fuzzy(master, send, request, wait, output)
             verify_live_system_commands(master, send, request, wait, output)

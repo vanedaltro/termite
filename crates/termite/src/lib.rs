@@ -26,6 +26,7 @@ mod input_template;
 mod item_grid;
 mod label;
 mod layout;
+mod loading;
 mod log_view;
 mod markdown;
 mod maximize;
@@ -112,6 +113,7 @@ pub use input::{
 pub use input_template::InputTemplate;
 pub use item_grid::ItemGrid;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
+pub use loading::LoadingCover;
 pub use log_view::{LogScroll, LogView, LogWidth, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
 pub use message::{Message, MessageControl, MessageDelivery, MessageDeliveryKind};
@@ -335,6 +337,8 @@ pub struct Session {
     mount_events: deferred_mount::MountEvents,
     /// Whether the active screen shows the system help panel.
     help_panel: bool,
+    loading: loading::LoadingCovers,
+    loading_sample: Option<u64>,
     messages: message::Messages,
     reactive: reactive::ReactiveState,
     focus_notifications: routing::FocusNotifications,
@@ -440,6 +444,8 @@ impl Session {
             deferred: Default::default(),
             mount_events: Default::default(),
             help_panel: false,
+            loading: loading::LoadingCovers::default(),
+            loading_sample: None,
             messages: message::Messages::default(),
             reactive: reactive::ReactiveState::default(),
             focus_notifications: routing::FocusNotifications::default(),
@@ -520,6 +526,7 @@ impl Session {
                 self.overlays.unmount(component.id);
                 self.unmount_notifications(component.id);
                 self.component_notifications.unmount(component.id);
+                self.loading.unmount(component.id);
                 if self.focus == Some(component.id.key) {
                     self.focus = None;
                 }
@@ -528,7 +535,9 @@ impl Session {
         self.buttons = buttons.into_iter().collect();
         let previous = self.root.replace(root);
         self.reactive.acknowledge_composition(&self.components);
+        self.mount_loading(&changes);
         self.reconcile_maximized();
+        self.release_covered_capture();
         self.reconcile_focus();
         if self.focus_reveal
             && let (Some(previous), Some(current), Some(key), Some(frame)) = (
@@ -1020,7 +1029,12 @@ impl Session {
             let remaining = deadline.map_or(timeout, |deadline| {
                 deadline.saturating_duration_since(std::time::Instant::now())
             });
-            let boundary = self.clock_refresh_wait().filter(|wait| *wait < remaining);
+            let boundary = self
+                .clock_refresh_wait()
+                .into_iter()
+                .chain(self.loading_refresh_wait())
+                .min()
+                .filter(|wait| *wait < remaining);
             let Mode::Live(terminal) = &mut self.mode else {
                 return Ok(None);
             };
@@ -1037,6 +1051,7 @@ impl Session {
             );
             if input.is_none() || refocused {
                 self.refresh_due_clock()?;
+                self.refresh_due_loading()?;
             }
             if input.is_some() || boundary.is_none() {
                 return Ok(input);
@@ -1174,6 +1189,7 @@ impl Session {
         }
         self.reveal_due_tooltip(now);
         let wall_time = self.invalidate_stale_clock(now);
+        self.invalidate_stale_loading(now);
         let layout_changed = self.dirty == Invalidation::Layout || self.frame.is_none();
         if self.has_widget_motion || layout_changed {
             self.advance_widget_motion(now, !layout_changed);
@@ -1196,6 +1212,7 @@ impl Session {
                 stream_cache: Some(&self.stream_cache),
                 maximized: self.maximized.map(|id| id.key),
                 wall_time: &wall_time,
+                loading: Some(&self.loading),
             };
             let mut frame = if self.navigation.is_modal() {
                 self.draw_modal_stack(details)?
@@ -1207,6 +1224,7 @@ impl Session {
                     && !self.styles.uses_flow_edges
                     && !self.styles.uses_screen_overlays
                     && self.maximized.is_none()
+                    && self.loading.is_empty()
                 {
                     render::repaint(
                         previous,
@@ -1238,6 +1256,10 @@ impl Session {
             frame.quantize(&self.styles);
             self.routing.scroll_pointer.retain_visible_bars(&frame);
             self.clock_sample = frame.chrome_measurements.clock.then_some(wall_time);
+            self.loading_sample = frame
+                .chrome_measurements
+                .loading_animated
+                .then(|| loading::phase(now));
             self.frame = Some(frame);
             self.deferred.painted = !self.deferred.is_empty();
             self.clamp_scroll_offsets();
@@ -1328,9 +1350,10 @@ impl Session {
             {
                 return None;
             }
-            self.overlays
-                .pointer_target(column, row)
-                .or_else(|| frame.hit_test(column, row))?
+            match self.popover_hit(column, row) {
+                Some(hit) => hit?,
+                None => frame.hit_test(column, row)?,
+            }
         };
         let mut path = Vec::new();
         if !root.find_displayed_path(target, &mut path) {
@@ -1401,6 +1424,8 @@ impl Session {
         self.deferred = Default::default();
         self.mount_events.clear();
         self.help_panel = false;
+        self.loading = loading::LoadingCovers::default();
+        self.loading_sample = None;
         self.messages = message::Messages::default();
         self.reactive = reactive::ReactiveState::default();
         self.focus_notifications = routing::FocusNotifications::default();
