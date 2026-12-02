@@ -2762,6 +2762,82 @@ tree label in `verifyScreenOverlay` in `tests/verify_browser.cjs`.
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Loading indicators and component covers in ABI 1.113
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Branch m6/loading-covers at commit 07476b8, merged onto
+verify/milestone-6-handoff. The branch marked the `dashboard-protocol.md`
+entries "ABI 1.NEXT". The merge assigned ABI 1.113. It adds no capability
+bit.
+
+The scene gains a `loading_indicator` node whose dots advance on the
+session clock and show a static `Loading...` label under reduced motion.
+Any node accepts `loading`: `true` for the default indicator cover, or
+`{"cover": node}` for a custom visual cover. `set_loading` and `loading`
+change and read the state of a mounted key. A cover paints over the
+owner's rectangle and blocks input to the covered subtree, which stays
+mounted and keeps its field values and scroll offsets. Rust adds
+`Node::loading_indicator`, `LoadingCover`, `Session::set_loading` and
+`Session::loading`.
+
+Branch evidence, as reported for the branch:
+
+- cargo fmt --check is clean.
+- cargo test --workspace --locked: all 44 test-result groups passed with
+  0 failed. One termite-tui-ffi doctest run failed because a sibling
+  worktree had deleted a shared rlib. A rerun of `cargo test -p
+  termite-tui-ffi --doc` passed.
+- The loading integration test file passes 9 of 9, including 3 new
+  tests.
+- Native replay: 161 of 161 registered fixtures pass, and loading-covers
+  matches all 68 replies, including the new scroll_state check.
+- The PTY suspension check (verify_suspension, fullscreen crossterm at
+  26x8) passed natively.
+- The Chromium check (verify_browser.cjs, single-process) passed,
+  including "animated loading covers, blocked input, clearing and
+  resize".
+- The Rust 1.88.0 `cargo check --workspace --all-features --all-targets
+  --locked` passed.
+- `openspec validate specify-upstream-feature-parity --strict` reports
+  the change as valid.
+- verify_dependency_profiles.py passed: alloc-only renderer 11 packages,
+  all-features workspace 142 packages.
+- Free disk stayed between 6.4 and 8.1 GB.
+
+Evidence files: [`loading-covers.ndjson`](../../../tests/fixtures/loading-covers.ndjson)
+(registered in `tests/verify_workspace.py`),
+[`loading.rs`](../../../crates/termite/tests/loading.rs),
+`verify_live_loading` in `tests/verify_transport.py`, and
+`verifyLoadingCover` in `tests/verify_browser.cjs`.
+
+- **Merge resolution:** conflicts in `document.rs`, `lib.rs`,
+  `navigation.rs`, `render.rs`, `routing.rs`, `view.rs`, the browser
+  example and both live verifiers. Scene nodes keep `mount`,
+  `stage_interval_ms` and `item_grid` next to `loading`. Sessions and
+  saved screen views keep deferred mounts and the help panel next to
+  loading covers. Unmounting clears component notifications and covers.
+  Chrome measurements track the progress ETA and the loading animation.
+  View validation checks mounts and item grids and then custom covers.
+  The loading integration test sets the binding `id` field that HEAD
+  added. The browser example's loading toggle moved from action 77,
+  which the quit action already used, to action 97. Chromium runs both
+  the chart presentation and loading cover scenes. The live loading PTY
+  check runs right after the scroll motion check.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passed 304 tests in 61 result
+  groups with 0 failures, including 9 of 9 in `loading.rs`. Native
+  replay passes 180 of 180 registered fixtures, including all 68
+  loading-covers replies. The crossterm PTY suspension check (26x8)
+  passed. The Chromium suite passed in single-process mode. `RUSTUP_TOOLCHAIN=1.88.0
+  cargo check --workspace --all-features --all-targets --locked` passed.
+  `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+  `openspec validate --all --strict` passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

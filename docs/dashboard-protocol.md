@@ -1280,14 +1280,14 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.
-- ABI 1.NEXT adds `loading_indicator`, which takes no fields. It centers
+- ABI 1.113 adds `loading_indicator`, which takes no fields. It centers
   five dots in its clipped content box and samples the session clock: the
   leading dot advances every 250 ms and is bold cyan, the dot behind it is
   cyan, and the rest use color 8. Under reduced motion it shows a static
   `Loading...` label. A live terminal repaints a visible animated indicator
   while it waits for input; hidden, covered and static indicators schedule
   no repaints. Rust exposes `Node::loading_indicator`.
-- ABI 1.NEXT also accepts `loading` on any node: `true` for the default
+- ABI 1.113 also accepts `loading` on any node: `true` for the default
   indicator cover, `false` for none, or `{"cover": node}` for a custom
   visual cover. The field is the initial state of each new mounted
   generation. A retained generation keeps its current state, so use
