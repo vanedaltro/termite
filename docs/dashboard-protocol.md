@@ -752,7 +752,7 @@ outcome includes the selected keys in view order.
   option and a clearable select clears its value. Rust exposes
   `Choice::with_presentation`, `with_appearance`, `with_search`,
   `with_prompt` and `with_value_policy`.
-- ABI 1.NEXT adds `radio_mode` to `radio` choices. Other controls
+- ABI 1.93 adds `radio_mode` to `radio` choices. Other controls
   reject it. The default `legacy` keeps the existing contract: an
   enabled item is always committed and arrow keys commit as they move.
   Both opt-in modes start unchecked unless `selected` names keys, accept

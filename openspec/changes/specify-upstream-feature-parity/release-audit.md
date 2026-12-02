@@ -1529,6 +1529,55 @@ locally:
 Replay through the six installed APIs was not run here. It is left to
 the release suite.
 
+### Standalone radio buttons and radio sets in ABI 1.93
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Standalone radio buttons and radio sets were checked again on commit
+`c1563a4` (`m6/radio-modes`, worktree detached and clean). Results:
+
+- `cargo fmt --all --check`: clean.
+- `cargo test --workspace --all-targets --locked`: 159 tests passed and
+  0 failed across 41 suites. This includes the 4 tests in
+  [`radio_modes.rs`](../../../crates/termite/tests/radio_modes.rs). They
+  cover rejections (unknown item, legacy radio, other control) and edge
+  cases (stale generation, disabled member).
+- Native replay of all 149 registered fixtures: 149 passed, 0 failed.
+  The new [`radio-modes.ndjson`](../../../tests/fixtures/radio-modes.ndjson)
+  matched all 175 of its replies. It covers standalone toggles, set
+  cursor and commit, repeated commit, pointer, programmatic
+  `set_radio_value`, keyed replacement and the legacy contract.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: clean.
+- `openspec validate --all --strict`: 13 of 13 items passed.
+- `verify_dependency_profiles.py` passed.
+
+The fixture is registered in `tests/verify_workspace.py`, so the release
+suite replays it through all six installed APIs. This unit requires no
+live profiles.
+
+The branch marked the protocol entry "ABI 1.NEXT" and did not touch
+`termite_abi_version`. The merge assigned ABI 1.93. It adds no
+capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 179 tests in
+  45 suites with 0 failures.
+- Native replay of all 155 registered fixtures passed, including all 175
+  radio-modes replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

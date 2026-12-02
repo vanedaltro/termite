@@ -198,8 +198,8 @@
   - [x] Reveal the choices within allocated rows. Verify OptionList, multi-selection, expanded Select and radio hit testing, wheel panning and disabled cursor hints. [Choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson)
   - [x] Verify OptionList and SelectionList endpoint and page keys, disabled targets, retained selection, and nested scroll routing across installed APIs, Chromium and terminal input. [Paging evidence](release-audit.md#choice-paging-and-abi-175-installation)
   - [x] Compare standalone radio and radio-set behavior against the existing radio choice. [Radio interaction evidence](catalog-evidence.md#radio-buttons-and-radio-sets)
-  - [ ] Review the [radio interaction design](design.md#proposed-standalone-radio-buttons-and-radio-sets) before implementing the opt-in modes.
-  - [ ] Verify both modes and the legacy radio contract through the six installed APIs with keyboard, pointer, programmatic and keyed updates.
+  - [x] Review the [radio interaction design](design.md#proposed-standalone-radio-buttons-and-radio-sets) before implementing the opt-in modes. [Radio modes protocol](../../../docs/dashboard-protocol.md), [release audit](release-audit.md#standalone-radio-buttons-and-radio-sets-in-abi-193)
+  - [x] Verify both modes and the legacy radio contract through the six installed APIs with keyboard, pointer, programmatic and keyed updates. [Radio modes replay](../../../tests/fixtures/radio-modes.ndjson), [native rejections](../../../crates/termite/tests/radio_modes.rs), [release audit](release-audit.md#standalone-radio-buttons-and-radio-sets-in-abi-193)
   - [x] Verify title and subtitle refresh and dispatch visible footer bindings without moving focus. [Footer action replay](../../../tests/fixtures/footer-actions.ndjson)
   - [x] Verify screen title inheritance, suspended and modal headers, and layout refresh on override. [Screen title replay](../../../tests/fixtures/screen-titles.ndjson)
   - [x] Verify wheel and programmatic footer scrolling, clipped action targets, and scroll propagation at the edge. [Footer scroll replay](../../../tests/fixtures/footer-scroll.ndjson)
