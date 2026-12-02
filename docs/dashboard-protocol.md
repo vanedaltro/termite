@@ -446,7 +446,7 @@ Use `link-color`, `link-background`, and `link-style` to style inline action tar
 
 ABI 1.NEXT adds widget part properties. Each part takes `-color`, `-background`, and `-style` declarations, such as `cursor-line-background` or `bracket-match-style`. Part colors accept named colors, hex values, and tokens, but not `auto` or alpha percentages. The style properties accept the `text-style` flags, including `not` and `none`. Each part resolves in its owner's current state, so `#doc:focus { caret-background: red; }` styles the caret only while the editor has focus. A stylesheet reload repaints parts and keeps the mounted widget and its cursor, selection, and scroll position. A part without declarations keeps the widget's default paint, and an unset property leaves the corresponding value of the layer below unchanged.
 
-- Editors support `caret`, `selection`, `placeholder`, `suggestion`, `gutter`, `cursor-line`, and `bracket-match`. `suggestion` layers over the muted default of a provider completion suffix shown after the caret of a focused field. `selection` layers over the default selection paint, and `caret` layers over the effective selection paint. `gutter` styles the line-number column. For document editors, `cursor-line` fills every display row of the caret's line across the widget width, including soft-wrapped rows. `bracket-match` styles the `()`, `[]`, or `{}` bracket at the caret and its partner when the partner exists and the selection is empty. Matching counts nesting in either direction and ignores quoting. An unmatched bracket stays unstyled. As in the pinned TextArea, the cursor line and bracket match also paint while the editor is unfocused; use `:focus` rules to limit them to the focused editor. From bottom to top, text cells layer the cursor line, syntax colors, the bracket match, the selection, and the caret. Field editors ignore the cursor line and bracket match, and masked editors skip bracket matching. These parts change paint only, so line wrapping, tab expansion, pointer hits, and the caret position use the same geometry with or without them.
+- Editors support `caret`, `selection`, `placeholder`, `suggestion`, `gutter`, `cursor-line`, and `bracket-match`. `suggestion` layers over the muted default of a provider completion suffix shown after the caret of a focused field. `selection` layers over the default selection paint, and `caret` layers over the effective selection paint. `gutter` styles the line-number column, which keeps its own style on the cursor line. `cursor-line` and `bracket-match` are the stylesheet layer of the editor's `options.cursor_line` and `options.matching_bracket` decorations described below: they cover the same cells, follow the same bracket rules, and declaring either part turns its decoration on even when the option is absent. Each part property layers over the matching field of the option's style, so `options.cursor_line: {"background": 492}` with `cursor-line-color: red` paints red text on color 492. `cursor-line` covers every display row of the caret's line, including soft-wrapped rows, and extends from the end of the text to the editor's right edge. `bracket-match` styles the bracket after the caret and its partner while the selection is empty. As in the pinned TextArea, both also paint while the editor is unfocused; use `:focus` rules to limit them to the focused editor. From bottom to top, text cells layer the cursor line, syntax colors, the bracket match, the selection, and the caret. Field editors take both parts like document editors. Masked fields and fields with a `template` never paint either part, as with the options. These parts change paint only, so line wrapping, tab expansion, pointer hits, and the caret position use the same geometry with or without them.
 - Toggles and expanded choice lists support `indicator`, `indicator-selected`, `option-highlight`, and `option-disabled`. `option-highlight` layers over the focused cursor row's default paint, and `option-disabled` layers over a disabled row. `indicator` styles the `[ ]`, `( )`, or `on`/`off` marker over its row. `slider` layers over `indicator` on a switch's `on`/`off` marker, and `indicator-selected` styles a selected marker on top. `option-separator` layers over the muted rule of a separator row. Row text and widths stay the same.
 - Trees support `tree-guide`, `tree-folder`, `tree-file`, `tree-extension`, and `tree-hidden`. Declaring a `tree-guide` property replaces each two-cell indentation unit with `├─`, `└─`, `│ `, or blank guide cells in that style; without one, trees keep their space indentation. Guides use the same cells as the indentation, so labels, markers, row hits, and measured widths stay the same. The directory parts style entries listed by a directory provider and entries whose children come from a directory path. `tree-folder` styles a branch's marker and label, and `tree-file` a leaf's. `tree-extension` styles a file label from its last `.` when that is not the first character, and `tree-hidden` styles a label starting with `.`. From bottom to top, a label layers the row's cursor paint, the folder or file part, the extension, and the hidden part. Status suffixes keep the row paint.
 - Tables support `table-header-cursor`, `table-header-hover`, `table-fixed-cursor`, and `table-fixed-hover`. Header parts apply to the column header of the cursor's column in cell or column selection, to the row label of the cursor's row in cell or row selection, and to hovered header and label cells. Fixed parts apply to body cells in pinned rows or pinned columns that are under the cursor or hovered. Cursor parts require a focused table with a visible cursor and layer over hover parts, which layer over each cell's resolved paint, including padding. Footer cells keep their paint.
@@ -478,6 +478,14 @@ Multiline editors can enable soft wrapping with `options.soft_wrap: true` or a m
 In ABI 1.72, document editors display literal tabs at four-cell stops by default. Set `options.tab_width` to an integer from 1 through 65,535 to change the spacing. Stops are measured from the start of each source line, including on wrapped rows. A tab wider than a wrapped row is clipped to that row. Carets, selection, clicks and scrolling use these same cells. The document value, byte offsets, clipboard and undo history retain literal tabs.
 
 Set `options.tab_mode` to `indent` (the default) to insert the configured indent, `literal` to insert a tab byte, `spaces` to insert spaces through the next stop, or `focus` to move focus with Tab and Shift+Tab. In the Rust API, use `Editor::set_document_tabs` with a positive width and a `DocumentTabMode`.
+
+In ABI 1.111, editors accept three optional cursor decorations, all off by default:
+
+- `options.cursor_line` is a text style (`foreground`, `background`, `bold`) for the caret's source line. It covers every visible row of that line, including soft-wrapped continuations, and extends from the end of the text to the editor's right edge. The line-number gutter keeps its own style. Syntax colors paint over the cursor-line style.
+- `options.matching_bracket` is a text style for a `(`, `[` or `{` (or its closing partner) directly after the caret and for its matching partner. The search skips nested pairs of any kind and ignores a closing bracket that does not close the innermost open one, like Textual's TextArea. It styles nothing while text is selected or when the bracket has no partner.
+- `options.caret_blink: true` hides and shows the focused caret every 500 ms on the session clock. Focusing the editor, key presses, pastes, and pointer presses and releases over it restart the blink with the caret visible. A read-only editor and a session with reduced motion keep the caret steady.
+
+The selection and the visible caret paint over both styles, so a bracket under the caret shows its bracket style while the caret is hidden or the editor is unfocused. Decorations change only cell styles. Symbols, scroll offsets, hit targets and pointer mapping stay the same. A `cursor_line` or `matching_bracket` style on a masked field or a field with a `template` is rejected. A blinking caret is allowed on any editor. In the Rust API, set the styles with `Editor::set_cursor_decorations` and the blink with `Editor::caret_blink`. The `cursor-line` and `bracket-match` stylesheet parts layer over these styles field by field and can enable a decoration without the option.
 
 After keyboard caret movement or an edit, an unwrapped editor keeps
 the caret visible when its viewport changes size. Horizontal scrolling
@@ -927,6 +935,42 @@ outcome includes the selected keys in view order.
   Rust exposes `RadioMode`, `Choice::with_radio_mode` and
   `Session::set_radio_value`.
 
+ABI 1.112 adds opt-in styled labels. A `button`, each `choice` item,
+each `tree` entry and each `panes` item accept an optional
+`styled_label`; a `select` accepts an optional `styled_prompt`. Each
+value is a plain string, a list of attributed spans as in `rich_text`,
+or `{"markup": "..."}`. Without it, the plain `text`, `label` or
+`prompt` field is shown literally, brackets included. Intrinsic width,
+row sizing, painting and hit cells use the same grapheme layout, and a
+clipped wide glyph is neither painted nor hit. Explicit span colors and
+attributes apply over the control's base style; the colors and weight a
+control reserves for its cursor, focus, active tab or disabled state
+replace span colors while keeping span attributes.
+Buttons paint their first line. Choice rows, the select preview, the
+clear row, the open menu row and tree entries use the first line;
+checkbox and radio labels with `button_first: false` drop trailing
+whitespace before the indicator. A styled tab paints its first line in
+a slot as wide as its widest line plus padding and keeps one row. A
+styled collapsible title word-wraps at the content width, reserves all
+its rows ahead of the body, and every title row toggles the pane; the
+configured symbol leads the first row. A styled prompt is one line.
+Labels with control characters other than tab and line breaks, an
+empty link target or invalid markup reject the submission and keep
+the retained state. A keyed replacement updates a label while focus,
+selection, cursor, open state and the active pane stay with the key.
+A primary press and release on the same explicit inline target in a
+styled label, under the same mounted owner and item, queue a
+`text_activated` widget outcome. A button still returns its action on
+that release. For choices, trees and pane captions, such a press
+defers the control's own press outcome to the matching release, after
+the `text_activated` outcome, while focus moves to the control on the
+press; releasing elsewhere cancels both.
+Disabled buttons report neither. An inline target on a disabled
+option of an enabled list still reports, while the row stays
+unselectable. Rust exposes `Node::with_styled_label` for buttons,
+`Node::with_pane_styled_label`, `Choice::with_styled_label`,
+`Choice::with_styled_prompt` and `Tree::with_styled_label`.
+
 | Motion operation | Request fields besides `op` | Reply |
 | --- | --- | --- |
 | `start_transition` | `id`, `from`, `to`, `timing`, optional `delay_ms` and `easing` | `null` |
@@ -1252,6 +1296,40 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.
+- ABI 1.113 adds `loading_indicator`, which takes no fields. It centers
+  five dots in its clipped content box and samples the session clock: the
+  leading dot advances every 250 ms and is bold cyan, the dot behind it is
+  cyan, and the rest use color 8. Under reduced motion it shows a static
+  `Loading...` label. A live terminal repaints a visible animated indicator
+  while it waits for input; hidden, covered and static indicators schedule
+  no repaints. Rust exposes `Node::loading_indicator`.
+- ABI 1.113 also accepts `loading` on any node: `true` for the default
+  indicator cover, `false` for none, or `{"cover": node}` for a custom
+  visual cover. The field is the initial state of each new mounted
+  generation. A retained generation keeps its current state, so use
+  `set_loading` with `key` and the same `loading` value to change it, which
+  returns `changed`. `loading` with `key` returns `{"loading": bool}`. Both
+  requests reject keys that are not mounted. A cover replaces the paint of
+  the owner's clipped rectangle, including borders and scrollbars, in the
+  owner's layer, while the owner and its siblings keep their layout. The
+  owner's subtree stays mounted and receives scene updates and resizes, and
+  it keeps its field values and scroll offsets, so clearing the cover
+  reveals the current content. Pointer input over the cover reaches no
+  component (`target` is `null`), and neither does pointer input over a
+  popover whose owner is covered. A cover clears hover state and the
+  tooltip of a covered hovered component. Covered components leave the
+  focus order.
+  Focus inside them moves on using the hidden-focus rules, and pointer
+  capture by them is released. Screen-level key bindings keep working. A
+  cover inside another cover is not painted and does not animate until the
+  outer cover clears. A custom cover is laid out in the covered rectangle as
+  its own scene. It is rejected, before any state changes, if it contains
+  editors, choices, trees, tables, calendars, Markdown viewers, logs,
+  buttons, panes, scroll regions, headers, footers, selectable text, nested
+  `loading`, or duplicate keys. Covers belong to the active screen and are
+  dropped when the owner unmounts or its key is remounted. Rust exposes
+  `LoadingCover`, `Node::with_loading`, `Session::set_loading`, and
+  `Session::loading`.
 - `line_gauge` displays a one-row track sized to the allocated width after
   a left-aligned label and a one-cell gap. It takes `position` (default 0)
   and `total` (default 100). The fill clamps at the total, and a zero total

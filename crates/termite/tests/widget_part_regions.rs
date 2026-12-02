@@ -177,3 +177,70 @@ fn table_and_markdown_parts_change_paint_but_not_text() {
     session.set_stylesheet("").unwrap();
     assert_eq!(session.draw().unwrap(), plain);
 }
+
+fn inspect(session: &mut Session, column: u16, row: u16) -> serde_json::Value {
+    document::execute(
+        session,
+        &format!(r#"{{"op":"inspect_cell","column":{column},"row":{row},"attributes":true}}"#),
+    )
+    .unwrap()
+}
+
+#[test]
+fn styled_labels_keep_their_spans_under_choice_and_tree_parts() {
+    let mut session = Session::headless(Size::new(14, 5), Theme::default()).unwrap();
+    execute(
+        &mut session,
+        r#"{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"choice","id":"c","key":2,"control":"multi_select","rows":3,"items":[{"key":11,"label":"Alpha","styled_label":{"markup":"[italic]Al[/]pha"}},{"key":12,"separator":true},{"key":13,"label":"Beta"}]},{"kind":"tree","id":"t","key":3,"rows":2,"entries":[{"key":21,"label":"root","styled_label":{"markup":"[underline]ro[/]ot"},"children":{"branch":[{"key":22,"label":"leaf"}]}}]}]}}"#,
+    );
+    execute(&mut session, r#"{"op":"focus","key":3}"#);
+    key(&mut session, "right");
+    execute(&mut session, r#"{"op":"focus","key":2}"#);
+    let plain = session.draw().unwrap();
+    session
+        .set_stylesheet(
+            "#c { option-highlight-color: #ff0000; indicator-color: #00ff00; \
+             option-separator-color: #0000ff; } #t { tree-guide-color: #ff00ff; }",
+        )
+        .unwrap();
+    let styled = session.draw().unwrap();
+    assert_eq!(row(&styled, 0, 14), "[ ] Alpha     ");
+    assert_eq!(row(&styled, 1, 14), "─".repeat(14));
+    assert_eq!(row(&styled, 4, 14), "└─· leaf      ");
+    for y in 0..5 {
+        if y != 4 {
+            assert_eq!(row(&plain, y, 14), row(&styled, y, 14), "{y}");
+        }
+    }
+    // The highlighted row's part color covers the styled label, which keeps its italic run.
+    let styled_run = inspect(&mut session, 4, 0);
+    assert_eq!(styled_run["symbol"], "A");
+    assert_eq!(styled_run["attributes"]["italic"], true);
+    let plain_run = inspect(&mut session, 6, 0);
+    assert_eq!(plain_run["attributes"]["italic"], false);
+    assert_eq!(styled_run["foreground"], plain_run["foreground"]);
+    assert_eq!(
+        styled.cell(4, 0).unwrap().style.foreground,
+        Color::Rgb(255, 0, 0)
+    );
+    assert_eq!(
+        styled.cell(0, 0).unwrap().style.foreground,
+        Color::Rgb(0, 255, 0)
+    );
+    assert_eq!(
+        styled.cell(0, 1).unwrap().style.foreground,
+        Color::Rgb(0, 0, 255)
+    );
+    // The tree's styled root label keeps its underline next to the guide part.
+    let root = inspect(&mut session, 2, 3);
+    assert_eq!(root["symbol"], "r");
+    assert_ne!(root["attributes"]["underline"], "none");
+    assert_eq!(
+        inspect(&mut session, 4, 3)["attributes"]["underline"],
+        "none"
+    );
+    assert_eq!(
+        styled.cell(0, 4).unwrap().style.foreground,
+        Color::Rgb(255, 0, 255)
+    );
+}

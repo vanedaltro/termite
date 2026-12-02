@@ -128,16 +128,17 @@ struct ClickChain {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct PointerPress {
-    owner: ComponentId,
+pub(crate) struct PointerPress {
+    pub(crate) owner: ComponentId,
     action: Option<crate::ActionId>,
 }
 
 #[derive(Default)]
 pub(crate) struct Routing {
-    capture: Option<ComponentId>,
+    pub(crate) capture: Option<ComponentId>,
     pub(crate) editor_capture: Option<ComponentId>,
-    pointer_press: Option<PointerPress>,
+    pub(crate) pointer_press: Option<PointerPress>,
+    pub(crate) label_press: Option<crate::label::LabelPress>,
     click_press: Option<ClickPress>,
     click_chain: Option<ClickChain>,
     hovered: Option<ComponentId>,
@@ -158,10 +159,18 @@ impl Routing {
         self.capture.or(self.editor_capture)
     }
 
+    /// Forget the hovered component and its hover cell.
+    pub(crate) fn clear_hover(&mut self) {
+        self.hovered = None;
+        self.hover_cell = None;
+        self.table_hover = false;
+    }
+
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.editor_capture = None;
         self.pointer_press = None;
+        self.label_press = None;
         self.clear_clicks();
         self.hovered = None;
         self.hover_cell = None;
@@ -296,8 +305,8 @@ impl Session {
         {
             return Ok(None);
         }
-        let key = match self.overlays.pointer_target(column, row) {
-            Some(key) => Some(key),
+        let key = match self.popover_hit(column, row) {
+            Some(hit) => hit,
             None => self.refresh_frame()?.hit_test(column, row),
         };
         Ok(key.and_then(|key| self.component(key)).map(|node| node.id))
@@ -619,6 +628,7 @@ impl Session {
             if let Some(click) = click.filter(|_| !scrollbar) {
                 self.select_clicked_text(&click)?;
             }
+            let label_handled = self.route_label_target(hit.filter(|_| !scrollbar), &input)?;
             let click_action = self.route_click(hit.filter(|_| !scrollbar), &input)?;
             let pointer_action = if scrollbar {
                 None
@@ -628,6 +638,7 @@ impl Session {
             .or(notification_action);
             let handled = scrollbar
                 || pointer_action.is_some()
+                || label_handled
                 || match target {
                     Some(key) => {
                         self.route_widget(key, &input)?
@@ -818,8 +829,8 @@ impl Session {
                     && self.notification_at(*column, *row)?.is_none()
                     && self.navigation.permits_pointer(self.size, *column, *row)
                 {
-                    match self.overlays.pointer_target(*column, *row) {
-                        Some(key) => Some(key),
+                    match self.popover_hit(*column, *row) {
+                        Some(hit) => hit,
                         None => self.refresh_frame()?.hit_test(*column, *row),
                     }
                 } else {
@@ -840,7 +851,7 @@ impl Session {
     }
 
     pub(crate) fn focusable(&self, key: Key) -> bool {
-        self.within_maximized(key) && self.focusable_in_layout(key)
+        self.within_maximized(key) && self.focusable_in_layout(key) && !self.covered(key)
     }
 
     /// Focus eligibility in the screen's normal arrangement.
@@ -911,9 +922,9 @@ impl Session {
     }
 
     pub(crate) fn reconcile_hidden_focus(&mut self) {
-        if self.styles.filters_presentation()
-            && self.focus.is_some_and(|key| !self.styled_visible(key))
-        {
+        if self.focus.is_some_and(|key| {
+            (self.styles.filters_presentation() && !self.styled_visible(key)) || self.covered(key)
+        }) {
             self.reconcile_focus();
         }
     }
@@ -930,6 +941,7 @@ impl Session {
             self.routing.editor_capture = None;
             self.clear_scroll_pointer();
         }
+        self.release_covered_capture();
     }
 
     pub(crate) fn reconcile_focus(&mut self) {
@@ -966,6 +978,7 @@ impl Session {
                 self.routing.editor_capture = None;
             }
             self.focus = key;
+            self.restart_caret_blink();
             self.focus_reveal = key.is_some();
             self.invalidate(self.styles.state_invalidation());
         }

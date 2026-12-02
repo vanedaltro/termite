@@ -825,6 +825,66 @@ style, wide glyph hits, runtime replacement and inline click behavior.
   that a new Select commit replaces the preview's attributes, clearing
   selects the configured prompt, and multi-select toggles retain the
   first line's inline attributes.
+- Editor cursor decorations are the editor options `cursor_line` and
+  `matching_bracket`, which take text styles, and `caret_blink`. All are off
+  by default, so existing editors paint as before. Textual enables all three
+  by default. The release case is `tests/fixtures/editor-cursor-decorations.ndjson`.
+- As in Textual's `_render_line`, the cursor line is the caret's source
+  line, so every soft-wrapped row of it is styled. Its style extends from
+  the end of the text to the editor's right edge. The extension is painted
+  without hit targets, so pointer mapping is unchanged. Syntax colors paint
+  over the line style. The line-number gutter keeps its own style, because
+  Termite has no separate cursor-gutter style.
+- Brackets follow `find_matching_bracket`. The bracket is the character
+  after the caret, and the search skips nested pairs of any kind. A closing
+  bracket that does not close the innermost opening one is ignored. Nothing
+  is styled while text is selected. Like Textual, the cursor line and
+  brackets also paint while the editor is unfocused. The visible caret and
+  the selection paint over both.
+- The caret blinks with Textual's 0.5 s interval. The phase is derived from
+  a session-clock epoch that focus changes and editor input reset. A
+  headless replay therefore steps the blink with `advance_clock`, and a live
+  terminal wakes at each phase change. Textual hides the caret on a mouse
+  press until release. Termite restarts the blink visible on both press and
+  release. A read-only editor never blinks, as in Textual, and reduced
+  motion keeps the caret steady.
+- The styles are rejected on a masked field or a template field, where the
+  cell positions would reveal the value's structure.
+
+Implementation notes:
+
+- The scene uses one optional `styled_label` field on buttons, choice
+  items, tree entries and pane items, and `styled_prompt` on a select.
+  Each accepts a plain string, attributed spans or `{"markup": ...}`.
+  Rust keeps the existing struct literals; the labels are attached with
+  `Node::with_styled_label`, `Node::with_pane_styled_label`,
+  `Choice::with_styled_label`, `Choice::with_styled_prompt` and
+  `Tree::with_styled_label`, keyed by item, entry or pane node key.
+  A key that names no item is rejected at submit.
+- A styled button paints its first line, like the plain button. A
+  styled select prompt keeps the plain prompt's one-line contract.
+  Styled labels on tree entries apply to configured entries, not to
+  application-loaded directory listings.
+- Choices, trees and pane captions emit their ordinary outcome on the
+  primary press. To keep the text activation first and still require a
+  completed click, a press over an explicit inline target in one of
+  these labels defers the control's press outcome to the matching
+  release, where the control handles it as before. Focus still moves
+  to the control on the press, as for a plain press. Releasing over a
+  different owner, item or target cancels both, matching the pinned
+  click semantics. Buttons already act on release and need no deferral.
+- The cursor, focus, active tab and disabled colors and weight replace
+  span colors, including on a focused or disabled styled button; span
+  attributes such as italic and underline remain. The active tab
+  underline is added to the styled caption's runs.
+- A styled collapsible title word-wraps. The floating Select menu now
+  clears inherited inline targets under its surface before painting its
+  own rows.
+- Live checks: the crossterm fullscreen PTY profile clicks inline
+  targets in a styled button and an unfocused styled tree through real
+  SGR mouse reports, and the Chromium screen overlay scene clicks a
+  styled tree entry's target; both observe the text activation before
+  the control's own outcome.
 
 ## Proposed widget part styles
 
@@ -871,17 +931,23 @@ Implementation notes:
   `gutter`, `cursor-line` and `bracket-match`. Caret and selection layer
   over the existing selection paint, and the caret layers over the
   effective selection. From bottom to top, a cell layers the cursor
-  line, syntax, the bracket match, the selection and the caret. The
-  cursor line fills each display row of the caret's line across the
-  widget width before the glyphs paint, so it does not change measured
-  text width or hit targets. Matching follows the pinned TextArea. It
-  looks only at the character after the caret, pairs `()`, `[]` and
-  `{}` by nesting depth in either direction, and styles both brackets.
-  As in the pinned TextArea, a non-empty selection suppresses matching,
-  and both the cursor line and the match paint without focus. Field
-  editors have no cursor line or bracket match, and masked editors skip
-  matching. `suggestion` layers over the muted completion preview that
-  a focused field paints after its caret.
+  line, syntax, the bracket match, the selection and the caret.
+- `cursor-line` and `bracket-match` do not add a second decoration
+  mechanism. They are the stylesheet layer of the editor options
+  `cursor_line` and `matching_bracket`: one resolved style per
+  decoration, built from the part over the option field by field, with
+  either one enabling it. The option is the widget's own default and the
+  part is the cascade on top, the same way `selection` layers over the
+  built-in selection paint. Both therefore share one cursor-line row
+  range, one right-edge fill painted after the glyphs without hit
+  targets, and one bracket search (Textual's `find_matching_bracket`,
+  which skips nested pairs of any kind). Field editors take both parts,
+  as they take the options. Masked and template fields never paint
+  either, because their cells must not reveal the value's structure.
+  The gutter keeps its own style on the cursor line, as with the option.
+  The placeholder of an empty editor sits on the cursor line.
+- `suggestion` layers over the muted completion preview that a focused
+  field paints after its caret.
 - Toggle and expanded choice parts are `indicator`, `slider`,
   `indicator-selected`, `option-highlight`, `option-disabled` and
   `option-separator`. A marker layers the selected indicator, then the
@@ -894,7 +960,12 @@ Implementation notes:
   paging, search and clicks skip them through the same row index the
   paint uses. They measure zero columns and paint a muted rule across
   the allocated width. Other controls, labels and selected separators
-  are rejected.
+  are rejected. The scene field is backward compatible, but the
+  public Rust `ChoiceItem` struct gains a `separator` field, so Rust code
+  that builds it as a struct literal must add `separator: false`.
+  `ChoiceItem::new` and `ChoiceItem::separator` build items without
+  naming every field, and the release notes for this ABI bump must list
+  the source change.
 - Tree parts are `tree-guide`, `tree-folder`, `tree-file`,
   `tree-extension` and `tree-hidden`. A declared guide replaces each
   two-cell indentation unit, so measurement and row hits do not move.
@@ -918,7 +989,12 @@ Implementation notes:
   suffixes, choice state, `:hover` precedence on an editor and on
   toggles, `!important` over `:hover`, separator navigation and clicks,
   tree guides with a directory listing, table band intersections under
-  the cursor and pointer, and Markdown inline and table regions. The
+  the cursor and pointer, and Markdown inline and table regions. It also
+  layers the parts over an editor's `cursor_line` and `matching_bracket`
+  options, checks the cross-kind bracket rule that leaves `(a[b)c]`
+  unmatched, and matches a field's brackets. A native test keeps styled
+  choice and tree labels' own attributes under the choice and tree
+  parts. The
   fullscreen PTY check moves an editor caret, expands a tree and steps
   over a separator with real key reports. The Chromium check follows
   the editor line, bracket and hover parts with real keys and pointer
@@ -1515,6 +1591,42 @@ cover that follows the covered widget's allocated rectangle.
   reduced motion, styles sampled at fixed times, custom content, resize,
   screen changes, and keyed replacement across installed clients and the
   live terminal and browser profiles.
+
+Implementation notes:
+
+- Focused descendants. Covered components are not focusable. When a cover
+  appears over the focused component, focus moves to the first eligible
+  component outside, as it does for hidden focus. It does not return when
+  the cover clears. Pointer capture by a covered component is released.
+  An explicit focus request for a covered component is rejected. This
+  replaces the pinned behavior in which Enter still activated the focused
+  child.
+- Phases follow the absolute session clock rather than each indicator's
+  start time, so all visible indicators move together and replays stay
+  deterministic. The head dot advances every 250 ms, giving Textual's
+  1.25 second cycle. Themed means fixed terminal-safe colors: bold cyan for
+  the head, cyan behind it, and color 8 for the rest, as the tab track
+  uses. The phase is computed in the paint path. A frame records whether
+  it painted an animated indicator. Idle live polls then wait for the next
+  phase boundary, the same way the header clock waits for the next second.
+- The cover box is the owner's border box clipped by its ancestors. The
+  standalone indicator centers in its clipped content box. The owner's
+  subtree is still painted beneath the cover so that layout, scroll
+  regions and retained state stay current. The cover then repaints the
+  clipped box. Hit testing treats the cover as above every geometry entry
+  recorded before it, which is the owner and its subtree. Later siblings
+  and overlays remain reachable, except that a popover owned by a covered
+  component still paints but consumes pointer input with no target.
+  Appearing covers also clear a covered hover and its tooltip. Covered
+  descendants promoted with `overlay: screen` are not raised above their
+  cover.
+- A custom cover is drawn as a separate scene sized to the clipped box and
+  copied into the frame. Its keys never enter the hit geometry or
+  component registry. Validation allows only visual nodes.
+- The `loading` node field sets the initial state of each new mounted
+  generation. A retained generation keeps its runtime state, as retained
+  editor values do. Covers are stored per screen and dropped when their
+  generation unmounts.
 
 ## Proposed stylesheet transitions
 

@@ -382,12 +382,14 @@ async function verify() {
         await verifyChartPresentation(page);
         await verifyScrollMotion(page);
         await verifyTabTrack(page);
+        await verifyLoadingCover(page);
         await verifyMaximize(page);
         await verifyKeymaps(page);
         await verifyBreakpoints(page);
         await verifyWidgetParts(page);
         await verifyDeferredMount(page);
         await verifyItemGrid(page);
+        await verifyEditorDecorations(page);
         await verifyNotifications(page);
         await verifySystemCommands(page);
         await verifyClipboard(page);
@@ -585,9 +587,36 @@ async function verifyScreenOverlay(page) {
             const {cells, columns} = window.lastTermiteFrame;
             return [0, 5, 6].map((column) => cells[16 * columns + column].foreground);
         }), ["#660099", "#e50019", "#585858"]);
+        // One more row reveals a styled tree label below the progress bar.
+        await page.setViewportSize({width: 128, height: 304});
+        await page.waitForFunction(() => window.lastTermiteFrame.rows === 19);
+        // A click on the inline target of a styled tree label reports the text
+        // activation first, then focuses the tree and moves its cursor.
+        const styledColumn = await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(17 * columns, 18 * columns).findIndex((cell) => cell.symbol === "界");
+        });
+        assert.ok(styledColumn >= 0, await rowText(17, 0, 16));
+        assert.equal(await rowText(17, styledColumn + 2, 3), " go");
+        assert.equal(await page.evaluate((column) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[17 * columns + column].bold;
+        }, styledColumn), false);
+        await page.mouse.click(styledColumn * 8 + 8, 17 * 16 + 8);
+        const activated = "Widget(key=15, TextActivated { target: Action(81) })";
+        const moved = "Widget(key=15, Cursor { item: Some(201) })";
+        for (let attempt = 0; attempt < 50 && !trace.includes(moved); attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        assert.ok(trace.includes(activated) && trace.includes(moved), trace);
+        assert.ok(trace.indexOf(activated) < trace.indexOf(moved), trace);
+        await page.waitForFunction((column) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[17 * columns + column].symbol === "界" && cells[17 * columns + column].bold;
+        }, styledColumn);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, and the gradient progress bar");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, the gradient progress bar and styled label targets");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();
@@ -694,6 +723,62 @@ async function verifyChartPresentation(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified chart presentation ticks, overlay legend toggling, dataset styles and resize");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyLoadingCover(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--loading-cover"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 128, height: 128});
+        await page.goto(url);
+        const rows = (columns, expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every(([row, text]) =>
+                frame.cells.slice(row * columns, row * columns + text.length)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        // Record each distinct styling of the cover's dots as the session clock advances.
+        await page.evaluate(() => {
+            window.coverPhases = new Set();
+            document.addEventListener("termite:frame", (event) => {
+                const frame = event.detail.frame;
+                if (!frame || frame.columns !== 16) return;
+                const dots = frame.cells.slice(16 + 3, 16 + 12);
+                if (dots[0].symbol === "●") {
+                    window.coverPhases.add(dots.map((cell) => `${cell.foreground}/${cell.bold}`).join(","));
+                }
+            }, true);
+        });
+        const dots = "   ● ● ● ● ●    ";
+        await rows(16, [[0, " ".repeat(16)], [1, dots], [4, "Toggle"], [5, dots]]);
+        await page.waitForFunction(() => window.coverPhases.size >= 2);
+        // Typing and clicking over the cover reach nothing beneath it.
+        const start = await page.evaluate(() => window.termiteFrames.length);
+        await page.keyboard.type("x");
+        await page.mouse.click(1 * 8 + 4, 8);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === null), start);
+        assert.equal(await page.evaluate((start) => window.termiteFrames.slice(start)
+            .some((event) => event.target === 4 || event.target === 5 || event.target === 2), start), false);
+        // The outside toggle clears the cover and reveals the unchanged field.
+        await page.mouse.click(1 * 8 + 4, 4 * 16 + 8);
+        await rows(16, [[0, "abc "], [1, "row2"], [4, "Toggle"], [5, dots]]);
+        // Covering again follows the box through a narrower viewport.
+        await page.mouse.click(1 * 8 + 4, 4 * 16 + 8);
+        await rows(16, [[0, " ".repeat(16)], [1, dots]]);
+        await page.setViewportSize({width: 96, height: 128});
+        await rows(12, [[0, " ".repeat(12)], [1, " ● ● ● ● ●  "], [4, "Toggle"], [5, " ● ● ● ● ●  "]]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified animated loading covers, blocked input, clearing and resize");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();
@@ -1104,6 +1189,74 @@ async function verifyItemGrid(page) {
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /Action\(71\)/);
         console.log("Chromium verified item grid columns following the viewport width, stretched rows and pointer targets");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyEditorDecorations(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--editor-decorations"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 160, height: 64});
+        await page.goto(url);
+        await page.evaluate(() => {
+            window.editorReplies = [];
+            document.addEventListener("termite:frame", (event) => {
+                if (event.detail.routed) window.editorReplies.push(event.detail);
+            }, true);
+        });
+        const background = (column, row) => page.evaluate(([column, row]) =>
+            window.lastTermiteFrame.cells[row * 20 + column].background, [column, row]);
+        const until = (column, row, color) => page.waitForFunction(([column, row, color]) =>
+            window.lastTermiteFrame.cells[row * 20 + column].background === color,
+        [column, row, color], {timeout: 3000});
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 20 &&
+            window.lastTermiteFrame.cells.slice(0, 6).map((cell) => cell.symbol).join("") === "f(x) {");
+        // A press on the opening brace places the caret there and matches the closing one.
+        await page.mouse.click(5 * 8 + 4, 8);
+        await page.waitForFunction(() => {
+            const {cells} = window.lastTermiteFrame;
+            return cells[20].background !== cells[40].background && cells[19].background !== cells[40].background;
+        });
+        const [line, bracket, plain] = [await background(19, 0), await background(0, 1), await background(0, 2)];
+        assert.equal(await background(0, 0), line);
+        assert.equal(await background(1, 1), plain);
+        assert.notEqual(line, bracket);
+        // The caret alternates on the session clock while the page only sends heartbeats.
+        await until(5, 0, bracket);
+        await page.waitForFunction(([line, bracket, plain]) => {
+            const color = window.lastTermiteFrame.cells[5].background;
+            return ![line, bracket, plain].includes(color);
+        }, [line, bracket, plain], {timeout: 3000});
+        const caret = await background(5, 0);
+        await until(5, 0, bracket);
+        // A key press restarts the blink, so its reply shows the caret.
+        const start = await page.evaluate(() => window.editorReplies.length);
+        await page.keyboard.press("ArrowLeft");
+        await page.waitForFunction((start) => window.editorReplies.slice(start).some((reply) =>
+            reply.routed.input.kind === "key" && reply.frame), start);
+        assert.equal(await page.evaluate((start) => window.editorReplies.slice(start)
+            .find((reply) => reply.routed.input.kind === "key" && reply.frame)
+            .frame.cells[4].background, start), caret);
+        assert.equal(await background(5, 0), line);
+        assert.equal(await background(0, 1), plain);
+        // The filled part of the cursor line still routes presses to the editor.
+        const clicks = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(16 * 8 + 4, 8);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 1), clicks);
+        await until(6, 0, caret);
+        assert.equal(await page.evaluate(() =>
+            window.lastTermiteFrame.cells.slice(0, 20).map((cell) => cell.symbol).join("").trimEnd()), "f(x) {");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified the editor cursor line, bracket matching, caret blink on the session clock, restart on input and unchanged pointer targets");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

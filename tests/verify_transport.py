@@ -400,6 +400,52 @@ def verify_live_scroll_motion(master, send, request, wait, output):
     request({"op": "draw"}, b'"snapshot"')
     wait(b'}\n')
     request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"2"')
+
+
+def verify_live_loading(master, send, request, wait, output):
+    """A loading cover animates while a poll waits idle and blocks real input to its subtree."""
+    fixture = Path(__file__).parent / "fixtures" / "loading-covers.ndjson"
+    scene = next(step["request"] for step in map(json.loads, fixture.read_text().splitlines())
+                 if step["request"]["op"] == "submit")
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "stylesheet", "css": "#box { height: 4; }"}, b"null")
+    request(scene, b'"lifecycle"')
+    request({"op": "focus", "key": 4}, b"null")
+    request({"op": "set_loading", "key": 2, "loading": True}, b'{"changed":true}')
+    request({"op": "draw"}, b'"focus":9')
+    wait(b'}\n')
+    # A 26-column box centers the dots in columns 8-16 of its second row.
+    request({"op": "inspect_cell", "column": 8, "row": 1}, '"symbol":"●"'.encode())
+    request({"op": "inspect_cell", "column": 25, "row": 0}, b'"owner":null')
+    # No input arrives, yet the dots repaint on the realtime clock.
+    send({"op": "poll_interaction", "timeout_ms": 700})
+    wait(b"null")
+    assert "●".encode() in output, bytes(output)
+    # A real click on the cover reaches nothing; Tab and Enter stay outside.
+    for sequence, marker in [(b"\x1b[<0;2;1M", b'"target":null'), (b"\x1b[<0;2;1m", b'"target":null'),
+                             (b"\t", b'"target":9'), (b"\r", b'"action":2')]:
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b'}\n')
+    # Reduced motion commits a static label and idle polls stop repainting.
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    request({"op": "draw"}, b'"focus":9')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 8, "row": 1}, b'"symbol":"L"')
+    send({"op": "poll_interaction", "timeout_ms": 600})
+    wait(b"null")
+    assert "●".encode() not in output and b"Loading" not in output, bytes(output)
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    # Clearing the cover reveals the retained content.
+    request({"op": "set_loading", "key": 2, "loading": False}, b'{"changed":true}')
+    request({"op": "draw"}, b'"focus":9')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"I"')
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"owner":4')
+
+
 def color_policy_scene():
     fixture = Path(__file__).parent / "fixtures" / "color-policy.ndjson"
     requests = [step["request"] for step in map(json.loads, fixture.read_text().splitlines())]
@@ -710,6 +756,108 @@ def verify_live_widget_parts(master, send, request, wait, output):
     request({"op": "stylesheet", "css": ""}, b"null")
 
 
+def verify_live_editor_decorations(master, send, request, wait, output):
+    """A live editor paints its cursor line and brackets and blinks its caret while idle."""
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "submit", "root": {"kind": "editor", "mode": "document", "key": 90, "rows": 4,
+                                      "value": "fn main {\n  a(b)\n}", "options": {
+                                          "cursor_line": {"background": 492},
+                                          "matching_bracket": {"background": 259, "bold": True},
+                                          "caret_blink": True}}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # A real pointer press places the caret on the opening brace at (8, 0).
+    for suffix in (b"M", b"m"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, b"\x1b[<0;9;1" + suffix)
+        wait(b'"target":90')
+        wait(b'}\n')
+    request({"op": "widget_state", "key": 90}, b'"cursor":8')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The cursor line reaches the right edge; the partner brace has the bracket style.
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background":492')
+    request({"op": "inspect_cell", "column": 25, "row": 0}, b'"background":492')
+    request({"op": "inspect_cell", "column": 25, "row": 0}, b'"owner":90')
+    request({"op": "inspect_cell", "column": 0, "row": 2}, b'"background":259')
+    request({"op": "inspect_cell", "column": 0, "row": 1}, b'"background":0')
+    # With no input, the idle poll repaints the caret cell as it blinks, and
+    # the committed caret cell shows both phases over two intervals.
+    send({"op": "poll_interaction", "timeout_ms": 700})
+    wait(b"null")
+    assert b"\x1b[1;9H" in output, bytes(output)
+    phases = set()
+    deadline = time.monotonic() + 1.2
+    while len(phases) < 2 and time.monotonic() < deadline:
+        request({"op": "inspect_cell", "column": 8, "row": 0}, b'"background"')
+        wait(b'}\n')
+        phases.add(int(re.search(rb'"background":(\d+)', output).group(1)))
+        time.sleep(0.1)
+    assert phases == {259, 260}, phases
+    # Reduced motion keeps the caret steady.
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    for _ in range(3):
+        request({"op": "inspect_cell", "column": 8, "row": 0}, b'"background":260')
+        wait(b'}\n')
+        time.sleep(0.25)
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    # Drain the click and the selection event the caret placement recorded.
+    request({"op": "poll_click"}, b'"key":90')
+    wait(b'}\n')
+    request({"op": "poll_click"}, b"null")
+    request({"op": "poll_widget"}, b'"event":"selection"')
+    wait(b'}\n')
+    request({"op": "poll_widget"}, b"null")
+
+
+def verify_live_styled_labels(master, send, request, wait, output):
+    """Click inline targets in styled control labels through real terminal reports."""
+    request({"op": "submit", "root": {"kind": "column", "key": 2, "children": [
+        {"kind": "button", "key": 6, "text": "Go", "action": 7,
+         "styled_label": {"markup": "[action=71]界[/] go"}},
+        {"kind": "tree", "key": 8, "rows": 1, "entries": [
+            {"key": 21, "label": "root",
+             "styled_label": [{"text": "界", "target": {"action": 72}}, {"text": " r"}],
+             "children": {"branch": [{"key": 22, "label": "leaf"}]}},
+        ]},
+    ]}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"text_target":{"key":6')
+    wait(b'}\n')
+    assert '"symbol":"界"'.encode() in output, output
+
+    def click(report, down, up):
+        # Requests and terminal reports share the PTY, so report only while the poll waits.
+        send({"op": "poll_interaction", "timeout_ms": 3000})
+        time.sleep(0.2)
+        os.write(master, report + b"M" + report + b"m")
+        wait(b'"down":"left"')
+        wait(b'}\n')
+        assert down in output, output
+        request({"op": "poll_interaction", "timeout_ms": 3000}, b'"up":"left"')
+        wait(b'}\n')
+        assert up in output, output
+
+    # A button reports the text activation and keeps its release action.
+    click(b"\x1b[<0;2;1", b'"key":6,"kind":"targeted"', b'"action":7')
+    request({"op": "poll_widget"}, b'"text_activated"')
+    wait(b'}\n')
+    assert b'"target":{"action":71}' in output, output
+    # An unfocused tree takes focus on press and moves its cursor after the activation.
+    click(b"\x1b[<0;4;2", b'"key":8,"kind":"targeted"', b'"key":8,"kind":"targeted"')
+    request({"op": "poll_widget"}, b'"text_activated"')
+    wait(b'}\n')
+    assert b'"target":{"action":72}' in output, output
+    request({"op": "poll_widget"}, b'"kind":"cursor"')
+    wait(b'}\n')
+    assert b'"item":21' in output, output
+    request({"op": "poll_widget"}, b"null")
+    request({"op": "widget_state", "key": 8}, b'"cursor":21')
+    request({"op": "inspect", "selector": "#none"}, b'"focus":8')
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -728,11 +876,18 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             stderr=subprocess.PIPE, start_new_session=True, env=environment,
         )
         output = bytearray()
-        # The fullscreen crossterm run chains every live check, so it shares a longer bound.
-        deadline = time.monotonic() + 24
+        deadline = [time.monotonic() + 20]
 
         def wait(marker):
-            wait_for(master, output, marker, deadline)
+            wait_for(master, output, marker, deadline[0])
+
+        def with_own_deadline(seconds, check, *args):
+            # A chained live check gets its own bound, so a slow one neither
+            # eats into nor stretches the bound the other checks share.
+            remaining = deadline[0] - time.monotonic()
+            deadline[0] = time.monotonic() + seconds
+            check(*args)
+            deadline[0] = time.monotonic() + remaining
 
         def send(payload):
             output.clear()
@@ -852,6 +1007,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_keymaps(request, send, wait, output, master)
             verify_live_deferred_mount(request, wait, output)
             verify_live_item_grid(request, wait, output, slave, process)
+            verify_live_editor_decorations(master, send, request, wait, output)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")
@@ -1248,12 +1404,14 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"R"')
         if kind == "fullscreen" and backend == "crossterm":
             verify_live_tooltip(master, send, request, wait, output)
+            verify_live_styled_labels(master, send, request, wait, output)
             verify_live_scroll_motion(master, send, request, wait, output)
+            verify_live_loading(master, send, request, wait, output)
             verify_live_component_notifications(master, slave, process, send, request, wait)
             verify_live_command_fuzzy(master, send, request, wait, output)
             verify_live_system_commands(master, send, request, wait, output)
             verify_live_breakpoints(slave, process, request, wait)
-            verify_live_widget_parts(master, send, request, wait, output)
+            with_own_deadline(10, verify_live_widget_parts, master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

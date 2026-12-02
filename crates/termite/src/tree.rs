@@ -1,12 +1,12 @@
 //! Keyed tree and application-supplied directory entries.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::Deserialize;
 
 use crate::{
-    AttributedRichText, AttributedTextSpan, Color, Key, KeySymbol, RichText, TextOverflow,
-    TextSpan, TextStyle, WidgetOutcome,
+    AttributedRichText, AttributedTextSpan, Color, Key, KeySymbol, RichText, TextAlign,
+    TextOverflow, TextSpan, TextStyle, WidgetOutcome, label,
     parts::{Part, PartStyle, WidgetParts},
     widget::ScrollMovement,
 };
@@ -108,6 +108,7 @@ pub struct Tree {
     scroll: usize,
     follow_cursor: bool,
     pub rows: u16,
+    styled_labels: BTreeMap<Key, AttributedRichText>,
 }
 
 struct Visible<'a> {
@@ -131,7 +132,14 @@ impl Tree {
             scroll: 0,
             follow_cursor: true,
             rows: rows.max(1),
+            styled_labels: BTreeMap::new(),
         }
+    }
+
+    /// Show an attributed label for the configured entry with `key` instead of its plain label.
+    pub fn with_styled_label(mut self, key: Key, label: AttributedRichText) -> Self {
+        self.styled_labels.insert(key, label);
+        self
     }
 
     pub fn cursor(&self) -> Option<Key> {
@@ -143,7 +151,12 @@ impl Tree {
     }
 
     pub(crate) fn valid(&self) -> bool {
-        collect_keys(&self.entries, &mut HashSet::new())
+        let mut keys = HashSet::new();
+        collect_keys(&self.entries, &mut keys)
+            && self
+                .styled_labels
+                .iter()
+                .all(|(key, text)| keys.contains(key) && label::valid(text))
     }
 
     fn visible(&self) -> Vec<Visible<'_>> {
@@ -447,9 +460,20 @@ impl Tree {
         Ok(true)
     }
 
-    fn entry_text(&self, visible: &Visible<'_>) -> String {
-        let [indent, marker, label, suffix] = self.entry_segments(visible);
-        format!("{indent}{marker} {label}{suffix}")
+    fn entry_spans(&self, visible: &Visible<'_>, style: TextStyle) -> Vec<AttributedTextSpan> {
+        let [indent, marker, name, suffix] = self.entry_segments(visible);
+        let prefix = format!("{indent}{marker} ");
+        match self.styled_labels.get(&visible.entry.key) {
+            Some(text) => {
+                let mut spans = vec![label::plain(prefix, style)];
+                spans.extend(label::with_state(label::first_line(text, false), style));
+                if !suffix.is_empty() {
+                    spans.push(label::plain(suffix, style));
+                }
+                spans
+            }
+            None => vec![label::plain(format!("{prefix}{name}{suffix}"), style)],
+        }
     }
 
     /// Indentation, marker, first label line and status suffix of one row.
@@ -525,7 +549,7 @@ impl Tree {
             let row = &visible[index];
             let current = focused && self.cursor == Some(row.entry.key);
             let base = PartStyle::from(Self::row_style(current));
-            let [indent, marker, label, suffix] = self.entry_segments(row);
+            let [indent, marker, name, suffix] = self.entry_segments(row);
             match parts.get(Part::TreeGuide) {
                 Some(guide) if row.depth > 0 => {
                     spans.push(guide.over(base).span(Self::guides(&visible, index)));
@@ -546,20 +570,29 @@ impl Tree {
                 )
             });
             let hidden = |style: PartStyle| match parts.get(Part::TreeHidden) {
-                Some(hidden) if listed && label.starts_with('.') => hidden.over(style),
+                Some(hidden) if listed && name.starts_with('.') => hidden.over(style),
                 _ => style,
             };
             let named = hidden(kind.unwrap_or(base));
             spans.push(named.span(format!("{marker} ")));
+            if let Some(text) = self.styled_labels.get(&row.entry.key) {
+                // A styled label keeps its own spans under the row's name part.
+                let styled = label::first_line(text, false);
+                spans.extend(PartStyle::paint_over(Some(named), styled));
+                if !suffix.is_empty() {
+                    spans.push(base.span(suffix));
+                }
+                continue;
+            }
             let extension = (listed && !branch)
-                .then(|| label.rfind('.').filter(|&dot| dot > 0))
+                .then(|| name.rfind('.').filter(|&dot| dot > 0))
                 .flatten();
             match (extension, parts.get(Part::TreeExtension)) {
                 (Some(dot), Some(part)) => {
-                    spans.push(named.span(&label[..dot]));
-                    spans.push(hidden(part.over(kind.unwrap_or(base))).span(&label[dot..]));
+                    spans.push(named.span(&name[..dot]));
+                    spans.push(hidden(part.over(kind.unwrap_or(base))).span(&name[dot..]));
                 }
-                _ => spans.push(named.span(label)),
+                _ => spans.push(named.span(name)),
             }
             if !suffix.is_empty() {
                 spans.push(base.span(suffix));
@@ -581,12 +614,37 @@ impl Tree {
     pub(crate) fn intrinsic_columns(&self) -> u16 {
         self.visible()
             .iter()
-            .map(|entry| crate::render::text_columns(&self.entry_text(entry)))
+            .map(|entry| label::columns(&self.entry_spans(entry, TextStyle::default())))
             .max()
             .unwrap_or(0)
     }
 
+    /// The entry shown on a visible row.
+    pub(crate) fn entry_at_row(&self, row: u16, allocated_rows: u16) -> Option<Key> {
+        let rows = self.rows.min(allocated_rows);
+        if row >= rows {
+            return None;
+        }
+        let visible = self.visible();
+        let scroll = self.displayed_offset(&visible, rows);
+        visible
+            .get(scroll + usize::from(row))
+            .map(|row| row.entry.key)
+    }
+
+    pub(crate) fn has_styled_labels(&self) -> bool {
+        !self.styled_labels.is_empty()
+    }
+
     pub(crate) fn display(&self, focused: bool, allocated_rows: u16) -> RichText {
+        self.display_attributed(focused, allocated_rows).into_text()
+    }
+
+    pub(crate) fn display_attributed(
+        &self,
+        focused: bool,
+        allocated_rows: u16,
+    ) -> AttributedRichText {
         let rows = self.rows.min(allocated_rows);
         let visible = self.visible();
         let scroll = self.displayed_offset(&visible, rows);
@@ -598,17 +656,14 @@ impl Tree {
             .enumerate()
         {
             if index > 0 {
-                spans.push(TextSpan::plain("\n"));
+                spans.push(TextSpan::plain("\n").into());
             }
             let current = focused && self.cursor == Some(visible.entry.key);
-            spans.push(TextSpan::plain(self.entry_text(visible)).styled(Self::row_style(current)));
+            spans.extend(self.entry_spans(visible, Self::row_style(current)));
         }
-        RichText {
-            spans,
-            overflow: TextOverflow::Clip,
-            rows: Some(rows),
-            ..RichText::default()
-        }
+        AttributedRichText::new(spans)
+            .with_flow(TextAlign::Start, TextOverflow::Clip)
+            .with_viewport(0, 0, Some(rows))
     }
 }
 

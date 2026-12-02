@@ -146,6 +146,22 @@ impl Session {
         let eta = self
             .progress_eta_painted()
             .then_some(Duration::from_secs(1));
+        // A blinking caret wakes just after its next phase change.
+        let blink = self.caret_blink_painted.map(|_| {
+            let interval = crate::editor::CARET_BLINK_INTERVAL;
+            let elapsed = self
+                .scheduler
+                .now()
+                .saturating_sub(self.timeline.caret_epoch);
+            let into = Duration::from_nanos(
+                u64::try_from(elapsed.as_nanos() % interval.as_nanos()).unwrap_or_default(),
+            );
+            interval - into + Duration::from_millis(1)
+        });
+        let eta = match (eta, blink) {
+            (Some(eta), Some(blink)) => Some(eta.min(blink)),
+            (eta, blink) => eta.or(blink),
+        };
         if !self
             .frame
             .as_ref()
@@ -169,7 +185,9 @@ impl Session {
         if !matches!(&self.mode, Mode::Live(_)) {
             return Ok(());
         }
-        if self.progress_eta_painted() {
+        if self.progress_eta_painted()
+            || self.caret_blink_painted != self.caret_blink_phase(self.scheduler.now())
+        {
             return self.draw().map(drop);
         }
         if !self

@@ -203,6 +203,9 @@ pub(crate) struct Timeline {
     values: BTreeMap<TransitionId, MotionValue>,
     events: VecDeque<MotionEvent>,
     pub(crate) reduced_motion: bool,
+    /// Session time of the last focus change or editor input, from which a
+    /// blinking caret counts its visible and hidden phases.
+    pub(crate) caret_epoch: Duration,
 }
 
 impl Timeline {
@@ -308,6 +311,15 @@ impl Session {
 
     pub fn set_reduced_motion(&mut self, reduced: bool) -> Result<(), Error> {
         self.ensure_open()?;
+        if self.timeline.reduced_motion != reduced
+            && self
+                .frame
+                .as_ref()
+                .is_some_and(|frame| frame.chrome_measurements.loading)
+        {
+            // Loading indicators switch between their dots and static label.
+            self.invalidate(crate::Invalidation::Paint);
+        }
         self.timeline.reduced_motion = reduced;
         let now = self.scheduler.now();
         self.advance_scroll_motion(now, true);

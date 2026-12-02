@@ -2626,6 +2626,218 @@ This matches the pinned Textual 8.2.8 probe:
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Editor cursor-line, bracket matching and caret blink in ABI 1.111
+
+Local native evidence on macOS (branch m6/editor-cursor-decorations at
+commit ea2094a, merged onto verify/milestone-6-handoff). Installed-suite
+totals for the other APIs are recorded at release. The branch marked the
+`dashboard-protocol.md` entry "ABI 1.NEXT". The merge assigned ABI 1.111.
+The branch added no capability flags.
+
+Editors accept `options.cursor_line` and `options.matching_bracket` text
+styles and `options.caret_blink` (in Rust `Editor::set_cursor_decorations`
+and `Editor::caret_blink`). Decorations change only cell styles.
+
+- **Shared replay:** [`editor-cursor-decorations.ndjson`](../../../tests/fixtures/editor-cursor-decorations.ndjson)
+  has 90 steps and is registered in `tests/verify_workspace.py`. It covers:
+  - An undecorated editor with the same text, showing only the caret as
+    styled.
+  - Re-submitting with the options: caret, text and geometry are kept, the
+    cursor line fills to column 15, and the brace at (0,8) is matched to
+    (2,0), as in the pinned Textual probe.
+  - The caret hiding at 500 ms (the bracket style shows through) and
+    returning at 1000 ms.
+  - Input restarting the blink as visible.
+  - Backward matching from a closing bracket, a nested pair within one
+    line, and selection hiding both brackets.
+  - Reduced motion keeping the caret steady.
+  - A press on the filled part of the line still moving the caret.
+  - An unmatched bracket staying unstyled, a read-only editor not blinking,
+    and an unfocused editor keeping its cursor line and brackets without a
+    caret.
+  - A soft-wrapped line-numbered editor whose wrapped rows share the line
+    style while the gutter stays unstyled.
+
+  Every expectation was checked by hand against probe output.
+- **Native Rust tests:** five new tests in
+  [`editor_cursor_decorations.rs`](../../../crates/termite/tests/editor_cursor_decorations.rs)
+  cover scene rejections, Rust setter rejection that keeps the previous
+  styles, Textual bracket nesting rules, blink with focus restart and
+  reduced motion, and identical symbols and hit tests with and without
+  decorations.
+- **PTY:** `verify_live_editor_decorations` in the fullscreen crossterm
+  block of `tests/verify_transport.py` (26x8) passed on 3 consecutive
+  native runs.
+- **Chromium:** the full suite passed in single-process mode, including the
+  new `verifyEditorDecorations` in `tests/verify_browser.cjs`.
+- **Branch gates:** native replay of all 175 registered fixtures passed.
+  `cargo test --workspace --all-targets --locked` passed with 57 suites,
+  279 tests and 0 failed. The Rust 1.88 check with all features, `cargo fmt
+  --check`, `openspec validate --all --strict` (13 of 13) and
+  `verify_dependency_profiles.py` (alloc-only renderer 11 packages,
+  all-features 142 packages) passed.
+- **Merge resolution:** the merge applied without conflicts.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 289 passed and 0 failed.
+  Native replay passes 177 of 177 registered fixtures. The crossterm PTY
+  suspension check (26x8) passes. `openspec validate --all --strict` passes
+  13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
+### Styled widget labels in ABI 1.112
+
+Local native evidence on macOS (branch m6/styled-labels at commit 274e2a9
+with the review fix c4e6cec from m6/styled-labels-review-fixes, merged
+onto verify/milestone-6-handoff). Installed-suite totals for the other
+APIs are recorded at release. The branch marked the `dashboard-protocol.md`
+entry "ABI 1.NEXT". The merge assigned ABI 1.112. The branch added no
+capability flags.
+
+Buttons, choice items, tree entries and pane captions accept an optional
+`styled_label`, and selects accept `styled_prompt`, as spans or markup.
+Inline targets in these labels report `text_activated` before the
+control's own outcome. Focus, disabled and cursor colors replace span
+colors and keep span attributes.
+
+Branch evidence, as reported for the branch:
+
+Checked at c4e6cec. Builds used
+CARGO_TARGET_DIR=/Users/edvane/work/termite/target/worktrees with
+CARGO_INCREMENTAL=0, and free disk stayed between 7.6 and 9.2 GB. Other
+worktrees write to the same target dir, so I ran every replay, PTY and
+Chromium check against private copies of the binaries in the scratchpad
+(sl123/ and sl123/web/).
+
+- Formatting: cargo fmt --check passes.
+- Workspace tests: cargo test --workspace --locked exits 0 with 37 suites
+  ok and no failures, including the styled_labels integration tests and
+  the label unit test.
+- Native replay: all 145 registered fixtures pass. styled-labels has 132
+  replies and styled-choices 108.
+- Before the fix, at 274e2a9, the replay painted the focused styled button
+  fg 257 and bg 258. After the fix it paints fg 2, bg 0 and bold, the same
+  as a plain focused button. The disabled styled button went from span fg
+  257 to fg 0 and bg 0.
+- PTY: verify_suspension at 26x8 with crossterm passes, and a wrapper
+  confirmed the styled-label block actually ran.
+- Chromium: verify_browser.cjs passes all scenes with
+  --chromium-single-process. The screen overlay line now ends with "and
+  styled label targets".
+- The Rust 1.88 check (cargo check --workspace --all-features
+  --all-targets --locked) is clean.
+- verify_dependency_profiles.py passes: browser 73, alloc-only 11,
+  all-features 142 packages. The thumbv7em alloc-only build succeeds.
+- openspec validate specify-upstream-feature-parity --strict passes.
+- Clippy reports no warnings in any file this unit touches.
+- termite_abi_version and verify_capabilities.py are untouched, and the
+  docs still say ABI 1.NEXT.
+
+Evidence files: [`styled-labels.ndjson`](../../../tests/fixtures/styled-labels.ndjson)
+and [`styled-choices.ndjson`](../../../tests/fixtures/styled-choices.ndjson)
+(registered in `tests/verify_workspace.py`),
+[`styled_labels.rs`](../../../crates/termite/tests/styled_labels.rs),
+`verify_live_styled_labels` in `tests/verify_transport.py`, and the styled
+tree label in `verifyScreenOverlay` in `tests/verify_browser.cjs`.
+
+- **Merge resolution:** conflicts in `panes.rs`, `view.rs`, `render.rs`,
+  `routing.rs`, `document.rs`, `lib.rs`, the browser example and both live
+  verifiers. Pane headers now count wrapped styled collapsible title rows
+  plus the tab track row, and tab track ranges use the styled caption
+  width. The header text keeps all wrapped rows unless a tab track
+  scrolls it. Click-chain text selection runs before label target
+  routing. Scene `select` keeps both `radio_mode` and `styled_prompt`.
+  In the Chromium screen overlay scene the styled tree moved to key 15
+  below the gradient progress bar, and the verifier grows the viewport to
+  19 rows to reach it. The live styled-label PTY check runs right after the
+  tooltip check, before later checks leave widget outcomes queued.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 293 passed and 0 failed.
+  Native replay passes 179 of 179 registered fixtures, including
+  styled-labels (132 replies), styled-choices (108), tab-track (93) and
+  collapsible-symbols (24). The crossterm PTY suspension check (26x8)
+  passed twice. The Chromium suite passed in single-process mode against
+  private binary copies. `openspec validate --all --strict` passes 13 of
+  13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
+### Loading indicators and component covers in ABI 1.113
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Branch m6/loading-covers at commit 07476b8, merged onto
+verify/milestone-6-handoff. The branch marked the `dashboard-protocol.md`
+entries "ABI 1.NEXT". The merge assigned ABI 1.113. It adds no capability
+bit.
+
+The scene gains a `loading_indicator` node whose dots advance on the
+session clock and show a static `Loading...` label under reduced motion.
+Any node accepts `loading`: `true` for the default indicator cover, or
+`{"cover": node}` for a custom visual cover. `set_loading` and `loading`
+change and read the state of a mounted key. A cover paints over the
+owner's rectangle and blocks input to the covered subtree, which stays
+mounted and keeps its field values and scroll offsets. Rust adds
+`Node::loading_indicator`, `LoadingCover`, `Session::set_loading` and
+`Session::loading`.
+
+Branch evidence, as reported for the branch:
+
+- cargo fmt --check is clean.
+- cargo test --workspace --locked: all 44 test-result groups passed with
+  0 failed. One termite-tui-ffi doctest run failed because a sibling
+  worktree had deleted a shared rlib. A rerun of `cargo test -p
+  termite-tui-ffi --doc` passed.
+- The loading integration test file passes 9 of 9, including 3 new
+  tests.
+- Native replay: 161 of 161 registered fixtures pass, and loading-covers
+  matches all 68 replies, including the new scroll_state check.
+- The PTY suspension check (verify_suspension, fullscreen crossterm at
+  26x8) passed natively.
+- The Chromium check (verify_browser.cjs, single-process) passed,
+  including "animated loading covers, blocked input, clearing and
+  resize".
+- The Rust 1.88.0 `cargo check --workspace --all-features --all-targets
+  --locked` passed.
+- `openspec validate specify-upstream-feature-parity --strict` reports
+  the change as valid.
+- verify_dependency_profiles.py passed: alloc-only renderer 11 packages,
+  all-features workspace 142 packages.
+- Free disk stayed between 6.4 and 8.1 GB.
+
+Evidence files: [`loading-covers.ndjson`](../../../tests/fixtures/loading-covers.ndjson)
+(registered in `tests/verify_workspace.py`),
+[`loading.rs`](../../../crates/termite/tests/loading.rs),
+`verify_live_loading` in `tests/verify_transport.py`, and
+`verifyLoadingCover` in `tests/verify_browser.cjs`.
+
+- **Merge resolution:** conflicts in `document.rs`, `lib.rs`,
+  `navigation.rs`, `render.rs`, `routing.rs`, `view.rs`, the browser
+  example and both live verifiers. Scene nodes keep `mount`,
+  `stage_interval_ms` and `item_grid` next to `loading`. Sessions and
+  saved screen views keep deferred mounts and the help panel next to
+  loading covers. Unmounting clears component notifications and covers.
+  Chrome measurements track the progress ETA and the loading animation.
+  View validation checks mounts and item grids and then custom covers.
+  The loading integration test sets the binding `id` field that HEAD
+  added. The browser example's loading toggle moved from action 77,
+  which the quit action already used, to action 97. Chromium runs both
+  the chart presentation and loading cover scenes. The live loading PTY
+  check runs right after the scroll motion check.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passed 304 tests in 61 result
+  groups with 0 failures, including 9 of 9 in `loading.rs`. Native
+  replay passes 180 of 180 registered fixtures, including all 68
+  loading-covers replies. The crossterm PTY suspension check (26x8)
+  passed. The Chromium suite passed in single-process mode. `RUSTUP_TOOLCHAIN=1.88.0
+  cargo check --workspace --all-features --all-targets --locked` passed.
+  `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+  `openspec validate --all --strict` passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

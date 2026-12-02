@@ -113,9 +113,16 @@ fn bracket_matching_pairs_nested_brackets_in_both_directions() {
         );
     }
 
-    // Fields never match brackets; the decoration follows a document cursor.
+    // Fields match brackets like documents, but a masked field never reveals them.
     let mut field = Editor::new(EditMode::Field, "(a)");
     press(&mut field, KeySymbol::Home);
+    mount(&mut session, field.clone());
+    let frame = session.draw().unwrap();
+    let painted: Vec<_> = (0..3)
+        .filter(|&column| frame.cell(column, 1).unwrap().style.foreground == blue)
+        .collect();
+    assert_eq!(painted, [0, 2]);
+    field.mask = Some('*');
     mount(&mut session, field);
     let frame = session.draw().unwrap();
     assert!((0..3).all(|column| frame.cell(column, 1).unwrap().style.foreground != blue));
@@ -167,8 +174,12 @@ fn cursor_line_fills_tabbed_rows_and_follows_tokens() {
         .unwrap();
     assert_eq!(background(&mut session, 11, 1), Color::Rgb(0, 0, 255));
 
-    // Fields ignore the document cursor line.
-    mount(&mut session, Editor::new(EditMode::Field, "abc"));
+    // A field takes the cursor line too, but a masked one does not.
+    let mut field = Editor::new(EditMode::Field, "abc");
+    mount(&mut session, field.clone());
+    assert_eq!(background(&mut session, 11, 1), Color::Rgb(0, 0, 255));
+    field.mask = Some('*');
+    mount(&mut session, field);
     assert_eq!(background(&mut session, 11, 1), Color::Default);
 }
 

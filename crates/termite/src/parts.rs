@@ -51,6 +51,34 @@ impl PartStyle {
         }
     }
 
+    /// Layer an optional part over each attributed span, keeping the span's
+    /// own fields wherever the part leaves them unset.
+    pub(crate) fn paint_over(
+        part: Option<Self>,
+        spans: Vec<crate::AttributedTextSpan>,
+    ) -> Vec<crate::AttributedTextSpan> {
+        let Some(part) = part else {
+            return spans;
+        };
+        spans
+            .into_iter()
+            .map(|span| {
+                let own = Self {
+                    style: span.span.style,
+                    attributes: span.attributes,
+                };
+                let painted = part.over(own);
+                crate::AttributedTextSpan {
+                    span: crate::TextSpan {
+                        style: painted.style,
+                        ..span.span
+                    },
+                    attributes: painted.attributes,
+                }
+            })
+            .collect()
+    }
+
     /// Layer an optional part over `under`.
     pub(crate) fn layer(part: Option<Self>, under: Self) -> Self {
         part.map_or(under, |part| part.over(under))

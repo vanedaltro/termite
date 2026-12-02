@@ -9,8 +9,8 @@ use termite::{
     ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind, ClockFormat, Color,
     DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup, FooterOptions,
     FooterPresentation, GradientStop, HeaderAction, HeaderClock, HeaderOptions, InteractionInput,
-    KeyBinding, KeySymbol, Keymap, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node,
-    Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar,
+    KeyBinding, KeySymbol, Keymap, LoadingCover, MarkerBatch, MarkerMode, MarkerShape, Modifiers,
+    Node, Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar,
     RichText, RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session,
     Shortcut, Size, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme,
     TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
@@ -41,6 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let clipboard = std::env::args().any(|argument| argument == "--clipboard");
     let fuzzy = std::env::args().any(|argument| argument == "--command-fuzzy");
     let screen_selection = std::env::args().any(|argument| argument == "--screen-selection");
+    let screen_overlays = std::env::args().any(|argument| argument == "--screen-overlays");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
@@ -49,7 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if screen_selection {
         session = Session::headless(Size::new(16, 6), Theme::default())?;
         configure_screen_selection(&mut session)?;
-    } else if std::env::args().any(|argument| argument == "--screen-overlays") {
+    } else if screen_overlays {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--tab-track") {
@@ -59,6 +60,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         session = Session::headless(Size::new(26, 8), Theme::default())?;
         session.set_stylesheet("#plot { border: solid; }")?;
         session.submit(chart_presentation(true))?;
+    } else if std::env::args().any(|argument| argument == "--loading-cover") {
+        session = Session::headless(Size::new(16, 8), Theme::default())?;
+        configure_loading_cover(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--scroll-motion") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_scroll_motion(&mut session)?;
@@ -89,6 +93,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--item-grid") {
         session = Session::headless(Size::new(26, 8), Theme::default())?;
         configure_item_grid(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--editor-decorations") {
+        session = Session::headless(Size::new(20, 4), Theme::default())?;
+        configure_editor_decorations(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
@@ -155,6 +162,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         session.run_command(termite::SYSTEM_COMMAND_PROVIDER, "keys")?;
                     eprintln!("SystemCommand({invocation:?})");
                 }
+                (TOGGLE_LOADING_ACTION, _) => {
+                    let cover = (!session.loading(2)?).then_some(LoadingCover::Indicator);
+                    session.set_loading(2, cover)?;
+                }
                 (BRIEF_ACTION, _) => {
                     session.notify(
                         Notification::new(RichText::plain("brief"))
@@ -180,6 +191,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "ComponentNotification({})",
                 serde_json::to_string(&notification).expect("notification JSON")
             );
+        }
+        while screen_overlays && let Some(event) = session.poll_widget()? {
+            eprintln!("Widget(key={}, {:?})", event.key, event.outcome);
         }
         while let Some(click) = session.poll_click()? {
             eprintln!(
@@ -575,6 +589,31 @@ const MAXIMIZE_ACTION: u64 = 70;
 const RESTORE_ACTION: u64 = 71;
 const SCROLL_DONE_ACTION: u64 = 91;
 
+const TOGGLE_LOADING_ACTION: u64 = 97;
+
+/// A focused field behind a loading cover, an outside toggle and a standalone indicator.
+fn configure_loading_cover(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_stylesheet("#box { height: 4; }")?;
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::column(
+                2,
+                vec![
+                    Node::widget(4, Widget::editor(Editor::new(EditMode::Field, "abc"), 1)),
+                    Node::label(5, "row2"),
+                ],
+            )
+            .identified("box"),
+            Node::button(9, "Toggle", TOGGLE_LOADING_ACTION),
+            Node::loading_indicator(10),
+        ],
+    ))?;
+    session.focus(4)?;
+    session.set_loading(2, Some(LoadingCover::Indicator))?;
+    Ok(())
+}
+
 /// A slow, timed scroll that starts with the session clock on connection.
 fn configure_scroll_motion(session: &mut Session) -> Result<(), termite::Error> {
     session.submit(Node::scroll(
@@ -663,6 +702,20 @@ fn configure_deferred_mount(session: &mut Session) -> Result<(), termite::Error>
 
 /// An item grid whose columns follow the browser viewport width. The button
 /// shares a row with a two-line item, so it stretches to two rows.
+/// A focused editor with a cursor line, bracket matching and a blinking caret.
+fn configure_editor_decorations(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {
+    let mut editor = Editor::new(EditMode::Document, "f(x) {\n}");
+    let background = |index| TextStyle {
+        background: Some(Color::Indexed(index)),
+        ..TextStyle::default()
+    };
+    editor.set_cursor_decorations(Some(background(236)), Some(background(3)))?;
+    editor.caret_blink = true;
+    session.submit(Node::widget(1, Widget::editor(editor, 3)))?;
+    session.focus(1)?;
+    Ok(())
+}
+
 fn configure_item_grid(session: &mut Session) -> Result<(), termite::Error> {
     session.submit(Node::column(
         1,
@@ -898,6 +951,25 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                             Color::Rgb(0, 0, 255),
                         ]))
                         .with_slots(true, true, false),
+                ),
+                // A styled entry whose inline target reports before the tree's own outcome.
+                Node::widget(
+                    15,
+                    Widget::tree(
+                        Tree::new(
+                            vec![TreeEntry {
+                                key: 201,
+                                label: "Go".into(),
+                                children: TreeChildren::Leaf,
+                            }],
+                            1,
+                        )
+                        .with_styled_label(
+                            201,
+                            AttributedRichText::from_markup("[action=81]界[/] go")
+                                .expect("valid markup"),
+                        ),
+                    ),
                 ),
             ],
         )

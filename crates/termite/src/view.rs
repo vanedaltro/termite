@@ -32,6 +32,7 @@ pub struct Node {
     pub(crate) text_selection: bool,
     pub(crate) mount: crate::MountMode,
     pub(crate) item_grid: Option<crate::ItemGrid>,
+    pub(crate) loading: Option<crate::LoadingCover>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +82,7 @@ pub(crate) enum Kind {
         text: String,
         action: ActionId,
         enabled: bool,
+        styled: Option<Box<AttributedRichText>>,
     },
 }
 
@@ -205,6 +207,13 @@ impl Node {
     /// row. Strings with control characters are rejected when submitted.
     pub fn formatted_digits(key: Key, text: impl Into<String>) -> Self {
         Self::new(key, Kind::Chrome(Chrome::FormattedDigits(text.into())))
+    }
+
+    /// A standalone loading indicator. Five dots animate on the session clock
+    /// at the center of the clipped content box; reduced motion shows a static
+    /// `Loading...` label instead.
+    pub fn loading_indicator(key: Key) -> Self {
+        Self::new(key, Kind::Chrome(Chrome::LoadingIndicator))
     }
 
     pub fn chrome(key: Key, chrome: Chrome) -> Self {
@@ -357,6 +366,7 @@ impl Node {
                 text: text.into(),
                 action,
                 enabled: true,
+                styled: None,
             },
         )
     }
@@ -461,6 +471,25 @@ impl Node {
         Self::new(key, Kind::Canvas(commands))
     }
 
+    /// Paint an attributed label on a button instead of its plain text.
+    /// Explicit inline actions in the label report text activation on a completed click.
+    pub fn with_styled_label(mut self, label: AttributedRichText) -> Self {
+        if let Kind::Button { styled, .. } = &mut self.kind {
+            *styled = Some(Box::new(label));
+        }
+        self
+    }
+
+    /// Paint an attributed caption for the pane with `pane` as its node key.
+    /// A collapsible title wraps its rows; a tab paints its first line in a
+    /// slot as wide as its widest line.
+    pub fn with_pane_styled_label(mut self, pane: Key, label: AttributedRichText) -> Self {
+        if let Kind::Panes(panes) = &mut self.kind {
+            panes.styled_labels.insert(pane, label);
+        }
+        self
+    }
+
     pub fn disabled(mut self) -> Self {
         if let Kind::Button { enabled, .. } = &mut self.kind {
             *enabled = false;
@@ -493,6 +522,14 @@ impl Node {
     /// components other than scroll containers may be maximized.
     pub fn maximizable(mut self, allowed: bool) -> Self {
         self.maximizable = Some(allowed);
+        self
+    }
+
+    /// Start each new mounted generation of this component behind a loading
+    /// cover. A retained generation keeps its current loading state; use
+    /// [`crate::Session::set_loading`] to change it.
+    pub fn with_loading(mut self, cover: crate::LoadingCover) -> Self {
+        self.loading = Some(cover);
         self
     }
 
@@ -571,6 +608,7 @@ impl Node {
             text_selection: false,
             mount: crate::MountMode::Immediate,
             item_grid: None,
+            loading: None,
         }
     }
 
@@ -601,6 +639,9 @@ impl Node {
             }
             node.validate_mount()?;
             node.validate_item_grid()?;
+            if let Some(crate::LoadingCover::Custom(cover)) = &node.loading {
+                crate::loading::validate_cover(cover)?;
+            }
             components.push(ComponentDescription {
                 key: node.key,
                 parent,
@@ -672,6 +713,12 @@ impl Node {
                     );
                 }
                 Kind::Widget(widget) if !widget.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::Button {
+                    styled: Some(label),
+                    ..
+                } if !crate::label::valid(label) => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::MarkedChart {
@@ -1049,6 +1096,7 @@ impl Node {
                 Chrome::Digits(_) | Chrome::FormattedDigits(_) => ComponentKind::Digits,
                 Chrome::Rule(_) => ComponentKind::Rule,
                 Chrome::Welcome { .. } => ComponentKind::Welcome,
+                Chrome::LoadingIndicator => ComponentKind::LoadingIndicator,
             },
             Kind::Button { .. } => ComponentKind::Button,
             Kind::Grid(_) => ComponentKind::Grid,
@@ -1093,7 +1141,7 @@ impl Node {
             Kind::ChartPresentation(chart) => chart.rows,
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {
-                let header = panes.header_rows();
+                let header = panes.header_rows(width);
                 header.saturating_add(panes.child().map_or(0, |child| measure(child, width)))
             }
 
