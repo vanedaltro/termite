@@ -1027,10 +1027,14 @@ Implementation notes:
   and hover styles stay underneath, and cursor parts win over hover.
 - Markdown parts are `markdown-strong`, `markdown-emphasis`,
   `markdown-strike`, `markdown-code`, `markdown-table-header` and
-  `markdown-table-line`, layered in that order. They apply to the
-  Markdown viewer, which keeps region flags beside its rendered spans
-  across streamed appends. Static `markdown` text nodes are attributed
-  text without a widget, so their styles stay as rendered.
+  `markdown-table-line`, layered in that order. The Markdown viewer
+  keeps region flags beside its rendered spans across streamed appends.
+  Since ABI 1.121, static `markdown` text nodes carry the same flags
+  beside their attributed spans and take the same parts, resolved on the
+  node's own selector and state, so `:hover` on the node and
+  `!important` follow the viewer's rules. Parts change paint only, so
+  wrapping, resize and text targets use the rendered text, and a node
+  without Markdown part declarations paints exactly as rendered.
 - `widget-part-styles` replays defaults, focus precedence, caret and
   line movement, unmatched brackets, selection with and without
   matching, reload, soft wrap with resize, placeholders, completion

@@ -5273,11 +5273,17 @@ impl<'view> Painter<'_, 'view> {
             Kind::RichText(text) => {
                 let flow = self.attributed_text_flow(text);
                 let bounds = flow.map_or(bounds, |flow| flow.inset(bounds));
+                let layered = node.markdown_regions.as_ref().and_then(|regions| {
+                    let parts = self
+                        .styles
+                        .widget_parts(&self.path, self.details.selectors)?;
+                    crate::markdown::layer_regions(text, regions, &parts)
+                });
                 self.paint_attributed_text(
                     node.key,
                     bounds,
                     clip.intersection(bounds),
-                    text,
+                    layered.as_ref().unwrap_or(text),
                     flow.map(|flow| flow.flow),
                     bounds.height,
                 );

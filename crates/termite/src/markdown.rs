@@ -27,6 +27,59 @@ const REGION_PARTS: [(u8, Part); 6] = [
     (TABLE_LINE, Part::MarkdownTableLine),
 ];
 
+/// Layer the configured inline and table parts over each span of `text` whose
+/// paint regions name them, keeping its flow, viewport and wrap trimming.
+/// Returns `None` when no Markdown part is declared, so the text paints as
+/// rendered. Parts change paint only, so wrapping and targets stay the same.
+pub(crate) fn layer_regions(
+    text: &AttributedRichText,
+    regions: &[u8],
+    parts: &WidgetParts,
+) -> Option<AttributedRichText> {
+    if !REGION_PARTS
+        .iter()
+        .any(|&(_, part)| parts.get(part).is_some())
+    {
+        return None;
+    }
+    let flow = text.as_text();
+    let (align, overflow) = (flow.align, flow.overflow);
+    let (scroll_x, scroll_y, rows) = (flow.scroll_x, flow.scroll_y, flow.rows);
+    let trim = text.wrap_trim();
+    let spans = text
+        .clone()
+        .into_spans()
+        .into_iter()
+        .enumerate()
+        .map(|(index, span)| {
+            let region = regions.get(index).copied().unwrap_or_default();
+            let style = REGION_PARTS
+                .iter()
+                .filter(|&&(flag, _)| region & flag != 0)
+                .fold(
+                    PartStyle {
+                        style: span.span.style,
+                        attributes: span.attributes,
+                    },
+                    |under, &(_, part)| PartStyle::layer(parts.get(part), under),
+                );
+            AttributedTextSpan {
+                span: TextSpan {
+                    style: style.style,
+                    ..span.span
+                },
+                attributes: style.attributes,
+            }
+        })
+        .collect();
+    Some(
+        AttributedRichText::new(spans)
+            .with_flow(align, overflow)
+            .with_wrap_trim(trim)
+            .with_viewport(scroll_x, scroll_y, rows),
+    )
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
     pub level: u8,
@@ -230,6 +283,11 @@ impl MarkdownDocument {
 
     pub fn into_attributed_text(self) -> AttributedRichText {
         self.text
+    }
+
+    /// The rendered text with the paint regions of each of its spans.
+    pub(crate) fn into_regions(self) -> (AttributedRichText, Vec<u8>) {
+        (self.text, self.regions)
     }
 
     pub fn headings(&self) -> &[Heading] {
@@ -601,45 +659,10 @@ impl MarkdownView {
         parts: Option<&WidgetParts>,
     ) -> AttributedRichText {
         let document = &self.document;
-        let mut text = match parts {
-            Some(parts)
-                if REGION_PARTS
-                    .iter()
-                    .any(|&(_, part)| parts.get(part).is_some()) =>
-            {
-                let flow = document.text.as_text();
-                let (align, overflow) = (flow.align, flow.overflow);
-                let spans = document
-                    .text
-                    .clone()
-                    .into_spans()
-                    .into_iter()
-                    .zip(document.regions.iter().copied())
-                    .map(|(span, region)| {
-                        let style = REGION_PARTS
-                            .iter()
-                            .filter(|&&(flag, _)| region & flag != 0)
-                            .fold(
-                                PartStyle {
-                                    style: span.span.style,
-                                    attributes: span.attributes,
-                                },
-                                |under, &(_, part)| PartStyle::layer(parts.get(part), under),
-                            );
-                        AttributedTextSpan {
-                            span: TextSpan {
-                                style: style.style,
-                                ..span.span
-                            },
-                            attributes: style.attributes,
-                        }
-                    })
-                    .collect();
-                AttributedRichText::new(spans).with_flow(align, overflow)
-            }
-            _ => document.text.clone(),
-        }
-        .with_viewport(0, scroll, Some(self.rows));
+        let mut text = parts
+            .and_then(|parts| layer_regions(&document.text, &document.regions, parts))
+            .unwrap_or_else(|| document.text.clone())
+            .with_viewport(0, scroll, Some(self.rows));
         if focused && let Some(selected) = &self.selected_link {
             text.map_span_styles(|span| {
                 if span.target.as_ref() == Some(selected) {

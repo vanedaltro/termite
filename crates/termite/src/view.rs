@@ -33,6 +33,8 @@ pub struct Node {
     pub(crate) mount: crate::MountMode,
     pub(crate) item_grid: Option<crate::ItemGrid>,
     pub(crate) loading: Option<crate::LoadingCover>,
+    /// Markdown paint regions for each span of a static `markdown` text node.
+    pub(crate) markdown_regions: Option<std::sync::Arc<[u8]>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -615,7 +617,17 @@ impl Node {
             mount: crate::MountMode::Immediate,
             item_grid: None,
             loading: None,
+            markdown_regions: None,
         }
+    }
+
+    /// Carry Markdown paint regions beside an attributed text node's spans so
+    /// the Markdown parts can style it.
+    pub(crate) fn with_markdown_regions(mut self, regions: Vec<u8>) -> Self {
+        if matches!(self.kind, Kind::RichText(_)) && regions.iter().any(|&region| region != 0) {
+            self.markdown_regions = Some(regions.into());
+        }
+        self
     }
 
     pub(crate) fn validate(&self) -> Result<ValidatedView, ViewError> {
