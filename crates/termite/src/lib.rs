@@ -68,8 +68,8 @@ pub use choice::{
     SelectPresentation, SelectValuePolicy,
 };
 pub use chrome::{
-    Chrome, FooterGroup, FooterOptions, FooterPalette, FooterPresentation, HeaderAction,
-    HeaderOptions,
+    Chrome, ChromeTextStyle, FooterGroup, FooterHintStyles, FooterOptions, FooterPalette,
+    FooterPresentation, FooterRunStyle, HeaderAction, HeaderOptions, HeaderTitleStyles,
 };
 pub use color_policy::{ColorPolicy, ColorPolicyState, NoColorPreference, PaletteHandling};
 use component::Components;

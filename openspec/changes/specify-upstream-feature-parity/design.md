@@ -667,6 +667,30 @@ existing Rust and scene inputs.
 - Replay title inheritance, scoped hints, compact and regular footer
   spacing, resize, and pointer clicks through all six installed APIs.
 
+Implementation notes:
+
+- Header styling attaches to the header node (`title_style` and
+  `subtitle_style`), not to the title values. Session and screen titles
+  stay plain strings, so `screen_titles` replies, inheritance and empty
+  suppression are unchanged. This mirrors the upstream formatter, which
+  styles the resolved strings and never parses them as markup. Each style
+  is laid over the default bold title or normal-weight subtitle. The
+  separator takes the subtitle colors without its inline attributes.
+- Footer `key_style` and `description_style` each take a style,
+  attributes and `padding` (one count or `[left, right]`), so the
+  asymmetric upstream defaults can be expressed. Padding cells take the
+  run colors and action but not inline attributes. The description drops
+  the leading space of the plain layout, and an empty first line skips
+  the description run and its padding. The gaps between hints and between
+  grouped shortcuts stay as in the plain footer and remain inert. Group
+  labels use the description style without an action, and the pinned
+  palette entry uses both styles.
+- A wide glyph that a styled footer edge cuts is painted as blank cells
+  that keep the glyph's colors and action, so the clickable extent matches
+  the measured run. The plain footer keeps its existing inert clipping.
+- No rejection rule was added beyond scene validation: unknown fields,
+  invalid colors and out-of-range or malformed padding fail to parse.
+
 ## Proposed standalone radio buttons and radio sets
 
 The existing radio choice auto-selects an enabled item and commits on

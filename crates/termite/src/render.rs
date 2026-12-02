@@ -3138,15 +3138,18 @@ impl<'view> Painter<'_, 'view> {
                 self.frame.chrome_measurements.header = true;
                 span_columns(
                     &header
-                        .display(self.details.title, self.details.subtitle)
+                        .display(self.details.title, self.details.subtitle, false)
+                        .as_text()
                         .spans,
                 )
             }
             Kind::Footer(footer) => {
                 self.frame.chrome_measurements.hints = true;
                 let (text, palette) = footer.display(self.details.hints);
-                let columns = span_columns(&text.spans);
-                let pinned = palette.as_ref().map_or(0, |text| span_columns(&text.spans));
+                let columns = span_columns(&text.as_text().spans);
+                let pinned = palette
+                    .as_ref()
+                    .map_or(0, |text| span_columns(&text.as_text().spans));
                 let separator = if columns > 0 && pinned > 0 { 2 } else { 0 };
                 columns.saturating_add(pinned).saturating_add(separator)
             }
@@ -4394,14 +4397,11 @@ impl<'view> Painter<'_, 'view> {
     fn paint_leaf_content(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         match &node.kind {
             Kind::Header(header) => {
-                let mut text = header.display(self.details.title, self.details.subtitle);
-                if header.tall
+                let leading_break = header.tall
                     && bounds.height > 1
-                    && self.content_alignment()[1] == AxisAlignment::Start
-                {
-                    text.spans.insert(0, crate::TextSpan::plain("\n"));
-                }
-                self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
+                    && self.content_alignment()[1] == AxisAlignment::Start;
+                let text = header.display(self.details.title, self.details.subtitle, leading_break);
+                self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
             }
             Kind::Chrome(crate::Chrome::HelpPanel { .. }) => {
                 self.paint_help(node.key, bounds, clip)
@@ -4416,12 +4416,15 @@ impl<'view> Painter<'_, 'view> {
                 self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
             }
             Kind::Footer(footer) => {
-                let (mut text, palette) = footer.display(self.details.hints);
+                let (text, palette) = footer.display(self.details.hints);
                 let pinned = palette
                     .as_ref()
-                    .map_or(0, |line| span_columns(&line.spans))
+                    .map_or(0, |line| span_columns(&line.as_text().spans))
                     .min(bounds.width);
-                let gap = if pinned > 0 && !text.spans.is_empty() && bounds.width - pinned > 2 {
+                let gap = if pinned > 0
+                    && !text.as_text().spans.is_empty()
+                    && bounds.width - pinned > 2
+                {
                     2
                 } else {
                     0
@@ -4430,12 +4433,18 @@ impl<'view> Painter<'_, 'view> {
                     width: bounds.width - pinned - gap,
                     ..bounds
                 };
+                let columns = span_columns(&text.as_text().spans);
                 let layout = crate::scroll::ScrollLayout::horizontal_only(
                     viewport,
-                    span_columns(&text.spans),
+                    columns,
                     node.flow_scroll.0,
                 );
-                text.scroll_x = layout.state.x;
+                // Styled hints keep the cells of a wide glyph cut by either edge
+                // in their run, so paint and hit testing match the measured extents.
+                let unscrolled = footer.hint_styles.is_some().then(|| text.as_text().clone());
+                let plain = text.as_text();
+                let (scroll_y, rows) = (plain.scroll_y, plain.rows);
+                let text = text.with_viewport(layout.state.x, scroll_y, rows);
                 if self.frame.scroll_layout(node.key) != Some(layout) {
                     let regions = Arc::make_mut(&mut self.frame.scroll_regions);
                     if let Some((_, previous)) =
@@ -4446,14 +4455,30 @@ impl<'view> Painter<'_, 'view> {
                         regions.push((node.key, layout));
                     }
                 }
-                self.paint_static_text(
+                self.paint_attributed_text(
                     node.key,
                     viewport,
                     clip.intersection(viewport),
                     &text,
                     None,
-                    self.theme.text,
+                    viewport.height,
                 );
+                if let Some(unscrolled) = &unscrolled {
+                    let blanks = clipped_wide_glyph_cells(
+                        unscrolled.layout(columns, viewport.height),
+                        layout.state.x,
+                        viewport.width,
+                    );
+                    if !blanks.is_empty() {
+                        self.paint_glyphs(
+                            node.key,
+                            viewport,
+                            clip.intersection(viewport),
+                            self.theme.text,
+                            blanks,
+                        );
+                    }
+                }
                 if let Some(palette) = palette {
                     if gap > 0 {
                         let separator = crate::RichText::plain("│ ");
@@ -4476,13 +4501,13 @@ impl<'view> Painter<'_, 'view> {
                         width: pinned,
                         ..bounds
                     };
-                    self.paint_static_text(
+                    self.paint_attributed_text(
                         node.key,
                         area,
                         clip.intersection(area),
                         &palette,
                         None,
-                        self.theme.text,
+                        area.height,
                     );
                 }
             }
@@ -4869,6 +4894,34 @@ pub(crate) fn text_columns(text: &str) -> u16 {
         .max()
         .unwrap_or(0)
         .min(usize::from(u16::MAX)) as u16
+}
+
+/// Blank cells, in viewport columns, for the visible part of each wide glyph that a
+/// horizontal viewport cuts. Each blank keeps the glyph's colors and pointer target.
+fn clipped_wide_glyph_cells(
+    glyphs: Vec<TextGlyph<'_>>,
+    scroll: u16,
+    width: u16,
+) -> Vec<TextGlyph<'_>> {
+    let end = scroll.saturating_add(width);
+    let mut blanks = Vec::new();
+    for glyph in glyphs {
+        let right = glyph.column.saturating_add(glyph.width);
+        let visible = glyph.column.max(scroll)..right.min(end);
+        if glyph.width < 2 || visible.is_empty() || (glyph.column >= scroll && right <= end) {
+            continue;
+        }
+        for column in visible {
+            blanks.push(TextGlyph {
+                column: column - scroll,
+                text: " ".to_owned(),
+                width: 1,
+                source: None,
+                ..glyph.clone()
+            });
+        }
+    }
+    blanks
 }
 
 pub(crate) fn span_columns(spans: &[crate::TextSpan]) -> u16 {

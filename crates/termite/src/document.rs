@@ -1237,6 +1237,80 @@ struct SceneFooterOptions {
     deduplicate_actions: bool,
     groups: Vec<crate::FooterGroup>,
     palette: Option<crate::FooterPalette>,
+    key_style: Option<SceneFooterRunStyle>,
+    description_style: Option<SceneFooterRunStyle>,
+}
+
+impl SceneFooterOptions {
+    fn hint_styles(
+        key: Option<SceneFooterRunStyle>,
+        description: Option<SceneFooterRunStyle>,
+    ) -> Result<Option<crate::FooterHintStyles>, DocumentError> {
+        if key.is_none() && description.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(crate::FooterHintStyles {
+            key: key.unwrap_or_default().build()?,
+            description: description.unwrap_or_default().build()?,
+        }))
+    }
+}
+
+/// Colors and inline attributes for a header or footer run, without text.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneChromeTextStyle {
+    style: SceneTextStyle,
+    attributes: SceneTextAttributes,
+}
+
+impl SceneChromeTextStyle {
+    fn build(self) -> Result<crate::ChromeTextStyle, DocumentError> {
+        Ok(crate::ChromeTextStyle {
+            style: self.style.build()?,
+            attributes: self.attributes.build()?,
+        })
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneFooterRunStyle {
+    style: SceneTextStyle,
+    attributes: SceneTextAttributes,
+    padding: SceneHorizontalPadding,
+}
+
+/// One cell count for both sides, or `[left, right]`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneHorizontalPadding {
+    Both(u16),
+    Sides([u16; 2]),
+}
+
+impl Default for SceneHorizontalPadding {
+    fn default() -> Self {
+        Self::Both(0)
+    }
+}
+
+impl SceneFooterRunStyle {
+    fn build(self) -> Result<crate::FooterRunStyle, DocumentError> {
+        let [left, right] = match self.padding {
+            SceneHorizontalPadding::Both(cells) => [cells, cells],
+            SceneHorizontalPadding::Sides(sides) => sides,
+        };
+        Ok(crate::FooterRunStyle {
+            text: SceneChromeTextStyle {
+                style: self.style,
+                attributes: self.attributes,
+            }
+            .build()?,
+            padding_left: left,
+            padding_right: right,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -1309,6 +1383,8 @@ enum SceneLayout {
         #[serde(default)]
         options: crate::HeaderOptions,
         action: Option<crate::HeaderAction>,
+        title_style: Option<SceneChromeTextStyle>,
+        subtitle_style: Option<SceneChromeTextStyle>,
     },
     Footer {
         #[serde(default)]
@@ -1859,7 +1935,22 @@ impl SceneLayout {
                 property,
                 child,
             } => Node::animated(key, transition, property, child.build()?),
-            Self::Header { options, action } => Node::header_with_action(key, options, action),
+            Self::Header {
+                options,
+                action,
+                title_style,
+                subtitle_style,
+            } => {
+                let styles = if title_style.is_none() && subtitle_style.is_none() {
+                    None
+                } else {
+                    Some(crate::HeaderTitleStyles {
+                        title: title_style.unwrap_or_default().build()?,
+                        subtitle: subtitle_style.unwrap_or_default().build()?,
+                    })
+                };
+                Node::header_with_action(key, options, action).with_header_title_styles(styles)
+            }
             Self::Footer { options } => Node::footer_with_groups(
                 key,
                 crate::FooterOptions {
@@ -1871,7 +1962,11 @@ impl SceneLayout {
                 },
                 options.groups,
             )
-            .with_footer_palette(options.palette),
+            .with_footer_palette(options.palette)
+            .with_footer_hint_styles(SceneFooterOptions::hint_styles(
+                options.key_style,
+                options.description_style,
+            )?),
             Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
             Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
             Self::Separator => Node::chrome(key, Chrome::Separator),
