@@ -457,7 +457,7 @@ Inline links and actions use painted glyph cells. `text-wrap: nowrap`
 removes line padding for that surface, and `line-pad: initial` clears the
 declaration. [Line-padding replay](../tests/fixtures/stylesheet-line-padding.ndjson)
 
-ABI 1.NEXT adds stylesheet transitions. A `transition` declaration lists
+ABI 1.114 adds stylesheet transitions. A `transition` declaration lists
 comma-separated `property duration easing delay` entries, for example
 `transition: opacity 200ms linear 50ms, width 1s out_cubic`. Durations
 and delays accept `s`, `ms` or bare seconds; omitted fields default to one

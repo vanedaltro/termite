@@ -2838,6 +2838,88 @@ Evidence files: [`loading-covers.ndjson`](../../../tests/fixtures/loading-covers
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Stylesheet transitions in ABI 1.114
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Branch m6/stylesheet-transitions at commit 2d6e58f, merged onto
+verify/milestone-6-handoff. The branch marked the `dashboard-protocol.md`
+entry "ABI 1.NEXT". The merge assigned ABI 1.114. It adds no capability
+bit.
+
+Stylesheets accept a `transition` declaration that lists `property
+duration easing delay` entries. When a class, focus, hover, token, theme
+or stylesheet change alters a listed property's winning value on a
+mounted component, the next frame moves from the displayed value on the
+session clock. Opacity, spacing, offsets, same-unit dimensions and
+explicit RGB colors interpolate. Overshooting easings stay inside each
+property's range. Reduced motion applies the targets at once. Only the
+active screen moves; screens drawn beneath a modal resolve their raw
+cascade.
+
+Branch evidence, as reported for the branch:
+
+- I rebuilt everything in the shared target dir
+  (CARGO_TARGET_DIR=/Users/edvane/work/termite/target/worktrees,
+  CARGO_INCREMENTAL=0) from this branch before testing. The
+  dashboard_replay mtime was confirmed fresh, so no other branch's
+  binary was used.
+- cargo fmt --all --check is clean.
+- cargo test --workspace --locked exits 0: 33 test binaries, 127 passed,
+  0 failed. style_transitions has 16 tests and all pass (11 existing, 5
+  new).
+- The new suspended-screen test was checked against the unfixed code: it
+  fails there with base row "BBBB" and passes with the fix.
+- Native replay (native_replay.py with dashboard_replay) passes all 139
+  of 139 registered fixtures, including stylesheet-transitions.
+- The PTY verify_suspension fullscreen/crossterm check at 26x8 passes.
+- The Chromium verify_browser.cjs run with --chromium-single-process
+  passes all sections, including the hover stylesheet transition.
+- RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked passes.
+- verify_dependency_profiles.py passes: browser 73, alloc-only 11,
+  all-features 142 packages, with Ratatui absent.
+- The thumbv7em-none-eabihf embedded build passes.
+- openspec validate specify-upstream-feature-parity --strict passes.
+- Disk stayed at 5.5 GB free or more throughout.
+
+Evidence files:
+[`stylesheet-transitions.ndjson`](../../../tests/fixtures/stylesheet-transitions.ndjson)
+(registered in `tests/verify_workspace.py`),
+[`style_transitions.rs`](../../../crates/termite/tests/style_transitions.rs),
+`verify_style_transitions` in `tests/verify_transport.py`, and the hover
+transition in `verifyScreenOverlay` in `tests/verify_browser.cjs`.
+
+- **Merge resolution:** conflicts in `lib.rs`, `motion.rs`,
+  `navigation.rs`, `stylesheet.rs`, the browser example and both live
+  verifiers. The selector context keeps the `ansi`, `no_color`,
+  `maximized_view` and breakpoint `screen` fields next to the new
+  `motion` flag, and transition sampling builds the same context.
+  Frames sync capture notifications and then stylesheet transitions.
+  Changing reduced motion settles scroll motion and applies pending
+  stylesheet targets. The browser example's "After" label keeps text
+  selection and gains the `after` id. Its base color changed from navy
+  to green because navy is the selection highlight that the text
+  selection check reads on the same cell. Chromium checks the hover
+  transition before the text selection drag. The live transition PTY
+  check runs after the color policy checks.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passed 320 tests in 62 result
+  groups with 0 failures, including 16 of 16 in `style_transitions.rs`.
+  Native replay passes 181 of 181 registered fixtures. The crossterm PTY
+  suspension check (26x8) passed. The Chromium suite passed in
+  single-process mode, including the hover stylesheet transition.
+  `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed. `verify_dependency_profiles.py`
+  passed: browser runtime 73 packages, alloc-only renderer 11 packages,
+  all-features workspace 142 packages. `openspec validate --all
+  --strict` passes 13 of 13. Concurrent builds in the shared target
+  directory left stale `termite-render` artifacts twice; touching the
+  sources and rebuilding cleared them.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
