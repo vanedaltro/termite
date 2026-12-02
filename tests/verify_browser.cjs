@@ -802,9 +802,26 @@ async function verifyMaximize(page) {
         await page.keyboard.press("Tab");
         await page.keyboard.type("z");
         await rows(30, [[1, "outsidez"]]);
+        const footerBackground = (row, background) => page.waitForFunction(([row, background]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 30 && frame.cells[row * 30].background === background;
+        }, [row, background]);
+        assert.equal(await page.evaluate(() => window.lastTermiteFrame.cells[3 * 30].background
+            === "#445566"), false);
+        // The field maximizes itself, the footer gains the maximized-view style,
+        // and a real Escape restores the layout before any binding.
+        await page.keyboard.press("F5");
+        await rows(30, [[0, "outsidez" + blank(22)], [1, blank(30)], [4, "F5 Max  F6 Restore"]]);
+        await footerBackground(4, "#445566");
+        await page.keyboard.press("Escape");
+        await rows(30, [[0, "alpha!y        betax"], [1, "outsidez"], [2, "Label"], [3, "F5 Max"]]);
+        assert.equal(await page.evaluate(() => window.lastTermiteFrame.cells[3 * 30].background
+            === "#445566"), false);
+        await page.keyboard.type("!");
+        await rows(30, [[1, "outsidez!"]]);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified maximize and restore with live Tab, pointer, resize and retained edits");
+        console.log("Chromium verified maximize and restore with live Tab, pointer, resize, Escape and retained edits");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

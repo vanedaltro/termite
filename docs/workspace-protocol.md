@@ -76,6 +76,8 @@ owner-routed popovers do not activate the button beneath them.
 | `maximize` | Component `key`, optional `container` | `maximized` key |
 | `restore_maximized` | None | `restored` key, or `null` when nothing was maximized |
 | `maximized` | None | Maximized key on the active screen, or `null` |
+| `set_escape_to_restore` | `enabled` | `escape_to_restore` boolean |
+| `escape_to_restore` | None | Whether Escape restores on the active screen |
 | `show_overlay` | `id`, `overlay`, `bounds`, `text`, `style`, optional `owner` | `null` |
 | `dismiss_overlay` | Overlay `id` | `removed` |
 | `overlays` | None | Active overlays in paint order |
@@ -160,6 +162,22 @@ maximized component restores the layout. Rust exposes
 `Session::maximize`, `Session::maximize_container`,
 `Session::restore_maximized`, `Session::maximized`, and
 `Node::maximizable`.
+
+ABI 1.NEXT adds Escape restoration and the `:maximized-view` selector
+state. While a component is maximized, an Escape press or repeat without
+modifiers restores the normal arrangement before key bindings, widgets
+or modal dismissal see the key. The routed outcome is `updated`, and
+focus is kept as with `restore_maximized`. `set_escape_to_restore` with
+`enabled: false` leaves Escape to the active screen's bindings and
+widgets instead. Each pushed screen, modal and mode starts with Escape
+restoring and remembers its own choice while suspended. A modified
+Escape, a key release, and Escape with nothing maximized behave as
+before. Stylesheet rules and component queries can use `:maximized-view`,
+which matches every node of a screen while that screen presents a
+maximized component, so `Footer:maximized-view` styles the retained
+footer. A suspended screen beneath a modal keeps its own state. Rust
+exposes `Session::set_escape_to_restore` and
+`Session::escape_to_restore`.
 
 ABI 1.8 advertises `TERMITE_CAP_HELP_PANELS`. Mount a `key_panel` or `help_panel` node with a reserved `rows` count. Both automatically show the labeled bindings returned by `key_hints`, one per line. `help_panel` also shows the nearest nonempty `help` Markdown from the focused node or its ancestors. The panels follow focus and binding changes and clip to their available rows. Rust applications use `Chrome::KeyPanel`, `Chrome::HelpPanel`, and `Node::with_help`.
 

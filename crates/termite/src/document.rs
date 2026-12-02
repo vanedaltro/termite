@@ -263,6 +263,10 @@ enum Request {
     },
     RestoreMaximized,
     Maximized,
+    SetEscapeToRestore {
+        enabled: bool,
+    },
+    EscapeToRestore,
     PollFocusEvents,
     PollClick,
     SetClickInterval {
@@ -3296,6 +3300,11 @@ impl Request {
             }
             Self::RestoreMaximized => json!({ "restored": session.restore_maximized()? }),
             Self::Maximized => json!(session.maximized()?),
+            Self::SetEscapeToRestore { enabled } => {
+                session.set_escape_to_restore(enabled)?;
+                json!({ "escape_to_restore": enabled })
+            }
+            Self::EscapeToRestore => json!(session.escape_to_restore()?),
             Self::PollFocusEvents => json!(session.poll_focus_events()?),
             Self::PollClick => json!(session.poll_click()?),
             Self::SetClickInterval { interval_ms } => {
