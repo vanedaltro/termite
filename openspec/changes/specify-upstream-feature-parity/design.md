@@ -441,7 +441,11 @@ fixture, named in its task, that runs through all six installed APIs.
   share their region's mount: unmounting drops them, and a region with the
   same key on another screen has its own anchor, so anchoring or clearing one
   leaves the other unchanged. A timed scroll sample is judged against the
-  layout arranged at that sample, not the previous extent. An explicit
+  extent its motion was computed in, the last arranged layout, when it is
+  taken. A sample that reaches that end keeps following, so content appended
+  before the next paint is followed whether or not a paint ran in between.
+  A sample that moves only the horizontal offset leaves the anchor as it
+  was. When no layout exists yet, the check waits for the next one. An explicit
   `scroll` node keeps taking its submitted `y` while released, as before
   anchoring.
 

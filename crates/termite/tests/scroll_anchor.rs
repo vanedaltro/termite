@@ -237,3 +237,80 @@ fn timed_scrolls_release_and_resume_the_anchor() {
     session.submit(feed(9)).unwrap();
     assert_eq!(session.scroll_state(1).unwrap().y, 5);
 }
+
+fn stylesheet_feed(rows: u64, width: usize) -> Node {
+    Node::column(
+        1,
+        (0..rows)
+            .map(|row| Node::label(10 + row, format!("{row:0width$}")))
+            .collect(),
+    )
+    .identified("feed")
+}
+
+/// A timed sample that reaches the end keeps following when content grows
+/// before the next paint, the same as when a paint runs in between.
+#[test]
+fn timed_scroll_to_the_end_follows_growth_without_a_paint_in_between() {
+    use std::time::Duration;
+    use termite::{ScrollMotion, ScrollOptions};
+    for paint_between in [false, true] {
+        let mut session = Session::headless(Size::new(12, 4), Theme::default()).unwrap();
+        session
+            .set_stylesheet("#feed { overflow-y: auto; }")
+            .unwrap();
+        session.submit(stylesheet_feed(8, 2)).unwrap();
+        session.anchor_scroll(1, true).unwrap();
+        session.scroll_to(1, 0, 0).unwrap();
+        let timed = ScrollOptions::default()
+            .with_motion(ScrollMotion::duration(Duration::from_millis(200)));
+        session.scroll_by(1, None, Some(100), timed).unwrap();
+        session.advance_clock(Duration::from_millis(200)).unwrap();
+        if paint_between {
+            session.draw().unwrap();
+        }
+        session.submit(stylesheet_feed(9, 2)).unwrap();
+        let state = session.scroll_state(1).unwrap();
+        assert_eq!(
+            (state.y, state.max_y),
+            (5, 5),
+            "paint between: {paint_between}"
+        );
+        assert_eq!(
+            session.scroll_anchor(1).unwrap(),
+            Some(ScrollAnchor::Following),
+            "paint between: {paint_between}"
+        );
+    }
+}
+
+/// A timed scroll that moves only the horizontal offset keeps the vertical anchor.
+#[test]
+fn timed_horizontal_scroll_keeps_following() {
+    use std::time::Duration;
+    use termite::{ScrollMotion, ScrollOptions};
+    let mut session = Session::headless(Size::new(12, 4), Theme::default()).unwrap();
+    session.set_stylesheet("#feed { overflow: auto; }").unwrap();
+    session.submit(stylesheet_feed(6, 24)).unwrap();
+    session.anchor_scroll(1, true).unwrap();
+    let start = session.scroll_state(1).unwrap();
+    let timed =
+        ScrollOptions::default().with_motion(ScrollMotion::duration(Duration::from_millis(200)));
+    session.scroll_to_with(1, Some(10), None, timed).unwrap();
+    session.advance_clock(Duration::from_millis(100)).unwrap();
+    session.submit(stylesheet_feed(8, 24)).unwrap();
+    let state = session.scroll_state(1).unwrap();
+    assert_eq!(state.x, 5);
+    assert_eq!((state.y, state.max_y), (start.max_y + 2, start.max_y + 2));
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Following)
+    );
+    session.advance_clock(Duration::from_millis(100)).unwrap();
+    session.submit(stylesheet_feed(9, 24)).unwrap();
+    let state = session.scroll_state(1).unwrap();
+    assert_eq!(
+        (state.x, state.y, state.max_y),
+        (10, start.max_y + 3, start.max_y + 3)
+    );
+}

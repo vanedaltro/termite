@@ -618,7 +618,10 @@ region and omits the field otherwise, so other replies are unchanged.
 `{"anchor": false}` clears the anchor and keeps the offset. Unmounting the
 region drops its anchor. A region with the same key on another screen has its
 own anchor, so anchoring or clearing one leaves the other unchanged. A timed
-scroll judges each sample against the extent arranged at that offset. The anchor follows the geometric end even when stylesheet
+scroll judges each vertical sample against the extent it was computed in, so a
+sample that reaches the end keeps following even when content grows before the
+next paint; a sample that moves only the horizontal offset leaves the anchor
+unchanged. The anchor follows the geometric end even when stylesheet
 overflow locks the vertical axis. An explicit `scroll` node still takes its
 submitted `y` on each submit while released. The horizontal offset is
 unchanged. `anchor_scroll` rejects unknown keys and components that are not

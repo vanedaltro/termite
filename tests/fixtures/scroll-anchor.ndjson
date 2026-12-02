@@ -95,3 +95,25 @@
 {"request":{"op":"scroll_state","key":1},"expect":{"y":5,"max_y":5,"anchor":"following"}}
 {"request":{"op":"submit","root":{"kind":"column","key":1,"id":"feed","children":[{"kind":"label","key":101,"text":"L1"},{"kind":"label","key":102,"text":"L2"},{"kind":"label","key":103,"text":"L3"},{"kind":"label","key":104,"text":"L4"},{"kind":"label","key":105,"text":"L5"},{"kind":"column","key":30,"children":[{"kind":"label","key":301,"text":"N1"},{"kind":"label","key":302,"text":"N2"},{"kind":"label","key":303,"text":"N3"},{"kind":"label","key":304,"text":"N4"},{"kind":"label","key":305,"text":"N5"}]}]}},"expect":{}}
 {"request":{"op":"scroll_state","key":1},"expect":{"y":6,"max_y":6,"anchor":"following"}}
+{"request":{"op":"stylesheet","css":"#feed { overflow-y: auto; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"id":"feed","children":[{"kind":"label","key":400,"text":"W0"},{"kind":"label","key":401,"text":"W1"},{"kind":"label","key":402,"text":"W2"},{"kind":"label","key":403,"text":"W3"},{"kind":"label","key":404,"text":"W4"},{"kind":"label","key":405,"text":"W5"},{"kind":"label","key":406,"text":"W6"},{"kind":"label","key":407,"text":"W7"}]}},"expect":{}}
+{"request":{"op":"anchor_scroll","key":1},"expect":null}
+{"request":{"op":"scroll_to","key":1,"y":0},"expect":null}
+{"request":{"op":"scroll_state","key":1},"expect":{"y":0,"max_y":4,"anchor":"released"}}
+{"request":{"op":"scroll_by","key":1,"y":100,"motion":{"timing":{"millis":200}}},"expect":null}
+{"request":{"op":"advance_clock","millis":200},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"id":"feed","children":[{"kind":"label","key":400,"text":"W0"},{"kind":"label","key":401,"text":"W1"},{"kind":"label","key":402,"text":"W2"},{"kind":"label","key":403,"text":"W3"},{"kind":"label","key":404,"text":"W4"},{"kind":"label","key":405,"text":"W5"},{"kind":"label","key":406,"text":"W6"},{"kind":"label","key":407,"text":"W7"},{"kind":"label","key":408,"text":"W8"}]}},"expect":{}}
+{"request":{"op":"scroll_state","key":1},"expect":{"y":5,"max_y":5,"anchor":"following"}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"W5"],[0,3,"W8"]]}
+{"request":{"op":"stylesheet","css":"#feed { overflow: auto; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"id":"feed","children":[{"kind":"label","key":400,"text":"000000000000000000000000"},{"kind":"label","key":401,"text":"111111111111111111111111"},{"kind":"label","key":402,"text":"222222222222222222222222"},{"kind":"label","key":403,"text":"333333333333333333333333"},{"kind":"label","key":404,"text":"444444444444444444444444"},{"kind":"label","key":405,"text":"555555555555555555555555"}]}},"expect":{}}
+{"request":{"op":"anchor_scroll","key":1},"expect":null}
+{"request":{"op":"scroll_state","key":1},"expect":{"x":0,"y":3,"max_y":3,"anchor":"following"}}
+{"request":{"op":"scroll_to","key":1,"x":10,"motion":{"timing":{"millis":200}}},"expect":null}
+{"request":{"op":"advance_clock","millis":100},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"id":"feed","children":[{"kind":"label","key":400,"text":"000000000000000000000000"},{"kind":"label","key":401,"text":"111111111111111111111111"},{"kind":"label","key":402,"text":"222222222222222222222222"},{"kind":"label","key":403,"text":"333333333333333333333333"},{"kind":"label","key":404,"text":"444444444444444444444444"},{"kind":"label","key":405,"text":"555555555555555555555555"},{"kind":"label","key":406,"text":"666666666666666666666666"},{"kind":"label","key":407,"text":"777777777777777777777777"}]}},"expect":{}}
+{"request":{"op":"scroll_state","key":1},"expect":{"x":5,"y":5,"max_y":5,"anchor":"following"}}
+{"request":{"op":"advance_clock","millis":100},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"id":"feed","children":[{"kind":"label","key":400,"text":"000000000000000000000000"},{"kind":"label","key":401,"text":"111111111111111111111111"},{"kind":"label","key":402,"text":"222222222222222222222222"},{"kind":"label","key":403,"text":"333333333333333333333333"},{"kind":"label","key":404,"text":"444444444444444444444444"},{"kind":"label","key":405,"text":"555555555555555555555555"},{"kind":"label","key":406,"text":"666666666666666666666666"},{"kind":"label","key":407,"text":"777777777777777777777777"},{"kind":"label","key":408,"text":"888888888888888888888888"}]}},"expect":{}}
+{"request":{"op":"scroll_state","key":1},"expect":{"x":10,"y":6,"max_y":6,"anchor":"following"}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"66666666666"],[0,2,"88888888888"]]}

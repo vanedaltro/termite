@@ -737,10 +737,22 @@ impl Session {
             let Some(current) = self.scroll_offset(key) else {
                 continue;
             };
-            // The arranged extent may predate this sample, so the end check waits
-            // for the next layout.
-            if let Some(owner) = self.component(key).map(|component| component.id) {
-                self.scroll_motion.defer_anchor(owner);
+            // Judge a vertical sample against the extent it was computed in: the
+            // last arranged layout. Content appended since then is followed on the
+            // next layout when the sample rests at that end. A horizontal-only
+            // sample leaves the anchor alone.
+            if let Some(sampled_y) = y
+                && let Some(owner) = self.component(key).map(|component| component.id)
+            {
+                match self
+                    .frame
+                    .as_ref()
+                    .and_then(|frame| frame.scroll_layout(key))
+                    .map(|layout| layout.state.max_y)
+                {
+                    Some(max_y) => self.scroll_motion.observe_anchor(owner, sampled_y >= max_y),
+                    None => self.scroll_motion.defer_anchor(owner),
+                }
             }
             changed |= self
                 .root
