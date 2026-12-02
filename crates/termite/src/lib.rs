@@ -310,6 +310,9 @@ pub struct Session {
     timeline: Timeline,
     motion_frame_time: Option<Duration>,
     has_widget_motion: bool,
+    /// The blink phase of the focused editor's caret in the painted frame,
+    /// or `None` when no caret blinks.
+    caret_blink_painted: Option<bool>,
     scroll_motion: scroll_motion::ScrollMotions,
     buttons: HashMap<Key, ActionId>,
     widget_events: VecDeque<WidgetEvent>,
@@ -408,6 +411,7 @@ impl Session {
             timeline: Timeline::default(),
             motion_frame_time: None,
             has_widget_motion: false,
+            caret_blink_painted: None,
             scroll_motion: Default::default(),
             mode,
             root: None,
@@ -1154,6 +1158,10 @@ impl Session {
         if self.motion_layout_changed(now) {
             self.invalidate(Invalidation::Layout);
         }
+        let caret_blink = self.caret_blink_phase(now);
+        if caret_blink != self.caret_blink_painted {
+            self.invalidate(Invalidation::Paint);
+        }
         self.reveal_due_tooltip(now);
         let wall_time = self.invalidate_stale_clock(now);
         let layout_changed = self.dirty == Invalidation::Layout || self.frame.is_none();
@@ -1226,6 +1234,7 @@ impl Session {
             self.sync_markdown_viewports();
             self.sync_editor_scrolls();
             self.motion_frame_time = Some(now);
+            self.caret_blink_painted = caret_blink;
             self.dirty = Invalidation::None;
             self.reconcile_select_menu();
             if layout_changed && self.has_widget_motion {
@@ -1240,6 +1249,23 @@ impl Session {
             return Ok(true);
         }
         Ok(false)
+    }
+
+    /// The blink phase of the focused editor's caret at `now`: `Some(true)`
+    /// while visible, `Some(false)` while hidden, and `None` without blinking.
+    pub(crate) fn caret_blink_phase(&self, now: Duration) -> Option<bool> {
+        let Some(Widget::Editor(widget)) = self.focus.and_then(|key| self.widget(key)) else {
+            return None;
+        };
+        widget
+            .editor
+            .caret_blinks(self.timeline.reduced_motion)
+            .then(|| editor::caret_blink_visible(self.timeline.caret_epoch, now))
+    }
+
+    /// Restart the caret blink in its visible phase.
+    pub(crate) fn restart_caret_blink(&mut self) {
+        self.timeline.caret_epoch = self.scheduler.now();
     }
 
     /// Opt into OSC 8 output when the application knows its terminal supports it.

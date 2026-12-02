@@ -952,6 +952,7 @@ impl Session {
                 self.routing.editor_capture = None;
             }
             self.focus = key;
+            self.restart_caret_blink();
             self.focus_reveal = key.is_some();
             self.invalidate(self.styles.state_invalidation());
         }

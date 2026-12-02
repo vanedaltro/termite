@@ -19,7 +19,7 @@ use crate::{
     InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, LogScroll, LogView, LogWidth, Node,
     PointerButton, PointerKind, Rect, RichText, Session, Size, TextSpan, TextStyle, TextTarget,
     Tree, TreeEntry, ViewError,
-    editor::{EditorLayout, ScrollAnchor},
+    editor::{EditorCaret, EditorLayout, ScrollAnchor},
     log_view::LogWrite,
     view::Kind,
 };
@@ -356,7 +356,12 @@ impl Widget {
         }
     }
 
-    pub(crate) fn display(&self, focused: bool, bounds: Rect) -> (RichText, Option<(u16, u16)>) {
+    pub(crate) fn display(
+        &self,
+        caret: EditorCaret,
+        bounds: Rect,
+    ) -> (RichText, Option<(u16, u16)>) {
+        let focused = caret.focused;
         let text = match self {
             Self::Editor(widget) => {
                 let rows = bounds.height.min(widget.rows);
@@ -366,7 +371,7 @@ impl Widget {
                     scroll,
                     bounds.width,
                     rows,
-                    focused,
+                    caret,
                 );
                 return (text, Some(scroll));
             }
@@ -1569,6 +1574,7 @@ impl Session {
             return Ok(false);
         };
         let focusable = widget.focusable();
+        let is_editor = matches!(widget, Widget::Editor(_));
         if !focusable && !matches!(widget, Widget::Log { .. }) {
             return Ok(false);
         }
@@ -1580,6 +1586,21 @@ impl Session {
             }
         ) {
             return Ok(false);
+        }
+        // Like Textual, typing, pasting and pressing or releasing a pointer
+        // button over an editor restart the caret blink in its visible phase.
+        if is_editor
+            && matches!(
+                input,
+                InteractionInput::Key { .. }
+                    | InteractionInput::Paste { .. }
+                    | InteractionInput::Pointer {
+                        pointer: PointerKind::Down(_) | PointerKind::Up(_),
+                        ..
+                    }
+            )
+        {
+            self.restart_caret_blink();
         }
         let editor_captured = self
             .routing

@@ -386,6 +386,7 @@ async function verify() {
         await verifyKeymaps(page);
         await verifyDeferredMount(page);
         await verifyItemGrid(page);
+        await verifyEditorDecorations(page);
         await verifyNotifications(page);
         await verifySystemCommands(page);
         await verifyClipboard(page);
@@ -1009,6 +1010,74 @@ async function verifyItemGrid(page) {
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /Action\(71\)/);
         console.log("Chromium verified item grid columns following the viewport width, stretched rows and pointer targets");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyEditorDecorations(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--editor-decorations"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 160, height: 64});
+        await page.goto(url);
+        await page.evaluate(() => {
+            window.editorReplies = [];
+            document.addEventListener("termite:frame", (event) => {
+                if (event.detail.routed) window.editorReplies.push(event.detail);
+            }, true);
+        });
+        const background = (column, row) => page.evaluate(([column, row]) =>
+            window.lastTermiteFrame.cells[row * 20 + column].background, [column, row]);
+        const until = (column, row, color) => page.waitForFunction(([column, row, color]) =>
+            window.lastTermiteFrame.cells[row * 20 + column].background === color,
+        [column, row, color], {timeout: 3000});
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 20 &&
+            window.lastTermiteFrame.cells.slice(0, 6).map((cell) => cell.symbol).join("") === "f(x) {");
+        // A press on the opening brace places the caret there and matches the closing one.
+        await page.mouse.click(5 * 8 + 4, 8);
+        await page.waitForFunction(() => {
+            const {cells} = window.lastTermiteFrame;
+            return cells[20].background !== cells[40].background && cells[19].background !== cells[40].background;
+        });
+        const [line, bracket, plain] = [await background(19, 0), await background(0, 1), await background(0, 2)];
+        assert.equal(await background(0, 0), line);
+        assert.equal(await background(1, 1), plain);
+        assert.notEqual(line, bracket);
+        // The caret alternates on the session clock while the page only sends heartbeats.
+        await until(5, 0, bracket);
+        await page.waitForFunction(([line, bracket, plain]) => {
+            const color = window.lastTermiteFrame.cells[5].background;
+            return ![line, bracket, plain].includes(color);
+        }, [line, bracket, plain], {timeout: 3000});
+        const caret = await background(5, 0);
+        await until(5, 0, bracket);
+        // A key press restarts the blink, so its reply shows the caret.
+        const start = await page.evaluate(() => window.editorReplies.length);
+        await page.keyboard.press("ArrowLeft");
+        await page.waitForFunction((start) => window.editorReplies.slice(start).some((reply) =>
+            reply.routed.input.kind === "key" && reply.frame), start);
+        assert.equal(await page.evaluate((start) => window.editorReplies.slice(start)
+            .find((reply) => reply.routed.input.kind === "key" && reply.frame)
+            .frame.cells[4].background, start), caret);
+        assert.equal(await background(5, 0), line);
+        assert.equal(await background(0, 1), plain);
+        // The filled part of the cursor line still routes presses to the editor.
+        const clicks = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(16 * 8 + 4, 8);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 1), clicks);
+        await until(6, 0, caret);
+        assert.equal(await page.evaluate(() =>
+            window.lastTermiteFrame.cells.slice(0, 20).map((cell) => cell.symbol).join("").trimEnd()), "f(x) {");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified the editor cursor line, bracket matching, caret blink on the session clock, restart on input and unchanged pointer targets");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

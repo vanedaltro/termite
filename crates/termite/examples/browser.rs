@@ -79,6 +79,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--item-grid") {
         session = Session::headless(Size::new(26, 8), Theme::default())?;
         configure_item_grid(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--editor-decorations") {
+        session = Session::headless(Size::new(20, 4), Theme::default())?;
+        configure_editor_decorations(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
@@ -567,6 +570,20 @@ fn configure_deferred_mount(session: &mut Session) -> Result<(), termite::Error>
 
 /// An item grid whose columns follow the browser viewport width. The button
 /// shares a row with a two-line item, so it stretches to two rows.
+/// A focused editor with a cursor line, bracket matching and a blinking caret.
+fn configure_editor_decorations(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {
+    let mut editor = Editor::new(EditMode::Document, "f(x) {\n}");
+    let background = |index| TextStyle {
+        background: Some(Color::Indexed(index)),
+        ..TextStyle::default()
+    };
+    editor.set_cursor_decorations(Some(background(236)), Some(background(3)))?;
+    editor.caret_blink = true;
+    session.submit(Node::widget(1, Widget::editor(editor, 3)))?;
+    session.focus(1)?;
+    Ok(())
+}
+
 fn configure_item_grid(session: &mut Session) -> Result<(), termite::Error> {
     session.submit(Node::column(
         1,

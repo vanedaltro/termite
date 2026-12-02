@@ -1960,6 +1960,9 @@ struct SceneEditorOptions {
     indent: Option<String>,
     suggestions: Vec<String>,
     completion: Option<crate::FieldCompletion>,
+    cursor_line: Option<SceneTextStyle>,
+    matching_bracket: Option<SceneTextStyle>,
+    caret_blink: bool,
 }
 
 impl SceneEditorOptions {
@@ -1989,6 +1992,14 @@ impl SceneEditorOptions {
         }
         editor.set_suggestions(self.suggestions);
         editor.set_completion(self.completion)?;
+        let style = |style: Option<SceneTextStyle>| {
+            style
+                .map(SceneTextStyle::build)
+                .transpose()
+                .map_err(|_| "invalid editor decoration color")
+        };
+        editor.set_cursor_decorations(style(self.cursor_line)?, style(self.matching_bracket)?)?;
+        editor.caret_blink = self.caret_blink;
         Ok(editor)
     }
 }

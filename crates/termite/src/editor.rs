@@ -124,6 +124,15 @@ pub struct Editor {
     tab_width: NonZeroU16,
     tab_mode: DocumentTabMode,
     pub syntax: Option<EditorSyntax>,
+    /// Optional style for every cell of the caret's source line, painted to
+    /// the editor's right edge. Selection and the visible caret take priority.
+    pub cursor_line: Option<TextStyle>,
+    /// Optional style for a bracket after the caret and its matching partner
+    /// while nothing is selected.
+    pub matching_bracket: Option<TextStyle>,
+    /// Blink the focused caret on the session clock unless the editor is
+    /// read-only or the session prefers reduced motion.
+    pub caret_blink: bool,
     pub(crate) scroll_anchor: ScrollAnchor,
     preferred_column: Option<usize>,
 }
@@ -165,6 +174,9 @@ impl Editor {
             tab_width: DEFAULT_DOCUMENT_TAB_WIDTH,
             tab_mode: DocumentTabMode::Indent,
             syntax: None,
+            cursor_line: None,
+            matching_bracket: None,
+            caret_blink: false,
             scroll_anchor: ScrollAnchor::Initial,
             preferred_column: None,
         }
@@ -953,6 +965,101 @@ impl Editor {
         }
     }
 
+    /// Set the cursor-line and matching-bracket styles. They are rejected for
+    /// a masked or template field, whose cells must not reveal the value's
+    /// structure, and the previous styles are kept.
+    pub fn set_cursor_decorations(
+        &mut self,
+        cursor_line: Option<TextStyle>,
+        matching_bracket: Option<TextStyle>,
+    ) -> Result<(), &'static str> {
+        if (cursor_line.is_some() || matching_bracket.is_some()) && !self.decorated() {
+            return Err("cursor decorations need an unmasked editor without a template");
+        }
+        self.cursor_line = cursor_line;
+        self.matching_bracket = matching_bracket;
+        Ok(())
+    }
+
+    /// The cursor-line style that applies when painting.
+    pub(crate) fn cursor_line_style(&self) -> Option<TextStyle> {
+        self.cursor_line.filter(|_| self.decorated())
+    }
+
+    /// Paint-only decorations apply to editors without a mask or template.
+    fn decorated(&self) -> bool {
+        self.mask.is_none() && self.template.is_none()
+    }
+
+    /// Whether the focused caret blinks, given the session's motion preference.
+    pub(crate) fn caret_blinks(&self, reduced_motion: bool) -> bool {
+        self.caret_blink && !self.read_only && !reduced_motion
+    }
+
+    /// Byte range of the caret's source line, excluding its line break.
+    pub(crate) fn cursor_line_range(&self) -> Range<usize> {
+        let text = self.value();
+        let cursor = self.cursor();
+        let start = text[..cursor].rfind('\n').map_or(0, |index| index + 1);
+        let end = text[cursor..]
+            .find('\n')
+            .map_or(text.len(), |index| cursor + index);
+        start..end
+    }
+
+    /// The source line of the cursor and the rows it spans in an unwrapped viewport.
+    pub(crate) fn cursor_line_rows(&self, scroll_y: u16, rows: u16) -> Option<Range<u16>> {
+        let line = self.value()[..self.cursor()]
+            .bytes()
+            .filter(|&byte| byte == b'\n')
+            .count();
+        let row = line.checked_sub(usize::from(scroll_y))?;
+        let row = u16::try_from(row).ok().filter(|&row| row < rows)?;
+        Some(row..row + 1)
+    }
+
+    /// Byte offsets of the bracket after the caret and its partner. Like
+    /// Textual, the search skips nested pairs of any bracket kind, ignores a
+    /// closing bracket that does not close the innermost opening one, and
+    /// reports nothing while text is selected.
+    pub(crate) fn matching_brackets(&self) -> Option<[usize; 2]> {
+        if !self.selection().is_empty() {
+            return None;
+        }
+        const PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
+        let text = self.value();
+        let cursor = self.cursor();
+        let bracket = text[cursor..].chars().next()?;
+        let opening = |c: char| PAIRS.iter().find(|pair| pair.0 == c).map(|pair| pair.1);
+        let closing = |c: char| PAIRS.iter().find(|pair| pair.1 == c).map(|pair| pair.0);
+        let mut stack = Vec::new();
+        if opening(bracket).is_some() {
+            for (offset, candidate) in text[cursor..].char_indices() {
+                if let Some(close) = opening(candidate) {
+                    stack.push(close);
+                } else if closing(candidate).is_some() && stack.last() == Some(&candidate) {
+                    stack.pop();
+                    if stack.is_empty() {
+                        return Some([cursor, cursor + offset]);
+                    }
+                }
+            }
+        } else if closing(bracket).is_some() {
+            let end = cursor + bracket.len_utf8();
+            for (offset, candidate) in text[..end].char_indices().rev() {
+                if let Some(open) = closing(candidate) {
+                    stack.push(open);
+                } else if opening(candidate).is_some() && stack.last() == Some(&candidate) {
+                    stack.pop();
+                    if stack.is_empty() {
+                        return Some([offset, cursor]);
+                    }
+                }
+            }
+        }
+        None
+    }
+
     /// Convert the model to styled, scrollable text without exposing masked characters.
     pub fn display(
         &self,
@@ -961,7 +1068,13 @@ impl Editor {
         scroll_y: u16,
         rows: u16,
     ) -> RichText {
-        self.display_for_widget(selection_style, (scroll_x, scroll_y), u16::MAX, rows, false)
+        self.display_for_widget(
+            selection_style,
+            (scroll_x, scroll_y),
+            u16::MAX,
+            rows,
+            EditorCaret::default(),
+        )
     }
 
     pub(crate) fn display_for_widget(
@@ -970,7 +1083,7 @@ impl Editor {
         (scroll_x, scroll_y): (u16, u16),
         columns: u16,
         rows: u16,
-        focused: bool,
+        caret: EditorCaret,
     ) -> RichText {
         self.display_view(
             selection_style,
@@ -980,7 +1093,7 @@ impl Editor {
                 scroll_x,
                 scroll_y,
             },
-            focused,
+            caret,
             None,
         )
     }
@@ -990,7 +1103,7 @@ impl Editor {
         selection_style: TextStyle,
         scroll: u16,
         rows: u16,
-        focused: bool,
+        caret: EditorCaret,
         layout: &EditorLayout,
     ) -> RichText {
         self.display_view(
@@ -1001,7 +1114,7 @@ impl Editor {
                 scroll_x: 0,
                 scroll_y: scroll,
             },
-            focused,
+            caret,
             Some(layout),
         )
     }
@@ -1010,11 +1123,12 @@ impl Editor {
         &self,
         selection_style: TextStyle,
         viewport: EditorViewport,
-        focused: bool,
+        caret_state: EditorCaret,
         layout: Option<&EditorLayout>,
     ) -> RichText {
+        let focused = caret_state.focused;
         if self.mode == EditMode::Document && self.mask.is_none() && self.value().contains('\t') {
-            return self.display_tabbed(viewport, selection_style, focused, layout);
+            return self.display_tabbed(viewport, selection_style, caret_state, layout);
         }
         let EditorViewport {
             rows,
@@ -1033,7 +1147,7 @@ impl Editor {
                 let selected = stored.is_some_and(|(offset, _)| selection.contains(&offset));
                 let empty = template.editable(index) && stored.is_none_or(|(_, text)| text == " ");
                 let span = TextSpan::plain(editor_display_glyph(grapheme));
-                spans.push(if selected || (focused && offset == caret) {
+                spans.push(if selected || (caret_state.shown() && offset == caret) {
                     span.styled(selection_style)
                 } else if empty && !self.placeholder.is_empty() {
                     span.styled(TEMPLATE_PLACEHOLDER)
@@ -1041,8 +1155,10 @@ impl Editor {
                     span
                 });
             }
-            if focused && caret == display.len() {
+            if caret_state.shown() && caret == display.len() {
                 spans.push(TextSpan::plain(" ").styled(selection_style));
+            } else if focused && caret == display.len() {
+                spans.push(TextSpan::plain(" "));
             }
             return RichText {
                 spans,
@@ -1053,7 +1169,7 @@ impl Editor {
                 ..RichText::default()
             };
         }
-        let mut styles = EditorStyles::new(self, selection_style, focused);
+        let mut styles = EditorStyles::new(self, selection_style, caret_state);
         let mut spans = Vec::new();
         if self.state.text.is_empty() {
             spans.push(TextSpan::plain(editor_surface_text(&self.placeholder)));
@@ -1075,7 +1191,7 @@ impl Editor {
                     line += 1;
                 }
                 if focused && offset == self.cursor() && grapheme == "\n" {
-                    spans.push(TextSpan::plain(" ").styled(selection_style));
+                    spans.push(TextSpan::plain(" ").styled(styles.caret_cell));
                 }
                 let mut value = match self.mask {
                     Some(mask) if grapheme != "\n" => mask.to_string(),
@@ -1108,17 +1224,19 @@ impl Editor {
                     .mask
                     .map_or_else(|| editor_display_glyph(grapheme).into(), String::from);
                 if caret && index == 0 && termite_render::display_symbol(&value).width() != 1 {
-                    spans.push(TextSpan::plain(" ").styled(selection_style));
+                    spans.push(TextSpan::plain(" ").styled(styles.caret_cell));
                     caret = false;
                 }
-                spans.push(TextSpan::plain(value).styled(if caret && index == 0 {
-                    selection_style
-                } else {
-                    COMPLETION_PREVIEW
-                }));
+                spans.push(TextSpan::plain(value).styled(
+                    if caret && index == 0 && caret_state.shown() {
+                        selection_style
+                    } else {
+                        COMPLETION_PREVIEW
+                    },
+                ));
             }
         } else if caret {
-            spans.push(TextSpan::plain(" ").styled(selection_style));
+            spans.push(TextSpan::plain(" ").styled(styles.caret_cell));
         }
         RichText {
             spans,
@@ -1134,10 +1252,11 @@ impl Editor {
         &self,
         viewport: EditorViewport,
         selection_style: TextStyle,
-        focused: bool,
+        caret: EditorCaret,
         layout: Option<&EditorLayout>,
     ) -> RichText {
-        let mut styles = EditorStyles::new(self, selection_style, focused);
+        let focused = caret.focused;
+        let mut styles = EditorStyles::new(self, selection_style, caret);
         let mut spans = Vec::new();
         let first = usize::from(viewport.scroll_y);
         let left = usize::from(viewport.scroll_x);
@@ -1158,7 +1277,7 @@ impl Editor {
                         .map(|(_, _, _, width)| width.min(row_width))
                         .sum::<usize>();
                 if window.contains(&column) {
-                    spans.push(TextSpan::plain(" ").styled(selection_style));
+                    spans.push(TextSpan::plain(" ").styled(styles.caret_cell));
                 }
             }
         };
@@ -1252,16 +1371,70 @@ impl Editor {
     }
 }
 
+/// How the caret of an editor being painted appears.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct EditorCaret {
+    /// The editor has focus, so it has a caret position to paint.
+    pub(crate) focused: bool,
+    /// The caret is in the hidden phase of its blink.
+    pub(crate) blink_hidden: bool,
+}
+
+impl EditorCaret {
+    fn shown(self) -> bool {
+        self.focused && !self.blink_hidden
+    }
+}
+
+/// The interval between caret visibility changes, as in Textual's TextArea.
+pub(crate) const CARET_BLINK_INTERVAL: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Whether a blinking caret is in its visible phase, counting from the last
+/// focus change or input at `epoch`.
+pub(crate) fn caret_blink_visible(epoch: std::time::Duration, now: std::time::Duration) -> bool {
+    (now.saturating_sub(epoch).as_millis() / CARET_BLINK_INTERVAL.as_millis()).is_multiple_of(2)
+}
+
+/// Overlay the fields a style sets onto another.
+fn overlay(base: TextStyle, top: TextStyle) -> TextStyle {
+    TextStyle {
+        foreground: top.foreground.or(base.foreground),
+        background: top.background.or(base.background),
+        bold: top.bold.or(base.bold),
+    }
+}
+
 struct EditorStyles {
     highlights: Vec<(Range<usize>, TextStyle)>,
     index: usize,
     selection: Range<usize>,
     selection_style: TextStyle,
     caret: Option<usize>,
+    /// The style of a caret cell that has no source grapheme.
+    caret_cell: TextStyle,
+    cursor_line: Option<(Range<usize>, TextStyle)>,
+    brackets: Option<([usize; 2], TextStyle)>,
 }
 
 impl EditorStyles {
-    fn new(editor: &Editor, selection_style: TextStyle, focused: bool) -> Self {
+    fn new(editor: &Editor, selection_style: TextStyle, caret: EditorCaret) -> Self {
+        let decorated = editor.decorated();
+        let cursor_line = editor
+            .cursor_line
+            .filter(|_| decorated)
+            .map(|style| (editor.cursor_line_range(), style));
+        let brackets = editor
+            .matching_bracket
+            .filter(|_| decorated)
+            .and_then(|style| Some((editor.matching_brackets()?, style)));
+        let caret_cell = if caret.shown() {
+            selection_style
+        } else {
+            cursor_line
+                .as_ref()
+                .map(|(_, style)| *style)
+                .unwrap_or_default()
+        };
         Self {
             highlights: editor
                 .syntax
@@ -1270,7 +1443,10 @@ impl EditorStyles {
             index: 0,
             selection: editor.selection(),
             selection_style,
-            caret: focused.then(|| editor.cursor()),
+            caret: caret.shown().then(|| editor.cursor()),
+            caret_cell,
+            cursor_line,
+            brackets,
         }
     }
 
@@ -1285,10 +1461,23 @@ impl EditorStyles {
         {
             self.index += 1;
         }
-        self.highlights
+        let syntax = self
+            .highlights
             .get(self.index)
             .filter(|(range, _)| range.contains(&offset))
-            .map_or_else(TextStyle::default, |(_, style)| *style)
+            .map_or_else(TextStyle::default, |(_, style)| *style);
+        // Like Textual, syntax colors paint over the cursor line and the
+        // bracket style paints over both.
+        let mut style = match &self.cursor_line {
+            Some((range, line)) if range.contains(&offset) => overlay(*line, syntax),
+            _ => syntax,
+        };
+        if let Some((brackets, bracket)) = self.brackets
+            && brackets.contains(&offset)
+        {
+            style = overlay(style, bracket);
+        }
+        style
     }
 }
 
@@ -1452,6 +1641,19 @@ impl EditorLayout {
             .line_cells(&editor.value()[row.start..end], row.source_column)
             .map(|(_, _, _, width)| width.min(self.width))
             .sum()
+    }
+
+    /// The viewport rows of the wrapped rows of the caret's source line.
+    pub(crate) fn cursor_line_rows(&self, editor: &Editor, first: u16, rows: u16) -> Range<u16> {
+        let line = editor.cursor_line_range();
+        let begin = self.rows.partition_point(|row| row.start < line.start);
+        let end = self.rows.partition_point(|row| row.start <= line.end);
+        let clamp = |index: usize| {
+            u16::try_from(index.saturating_sub(usize::from(first)))
+                .unwrap_or(u16::MAX)
+                .min(rows)
+        };
+        clamp(begin.max(usize::from(first)))..clamp(end.max(usize::from(first)))
     }
 
     pub(crate) fn caret_row(&self, cursor: usize) -> u16 {
