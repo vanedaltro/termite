@@ -153,6 +153,57 @@ def verify_live_tooltip(master, send, request, wait, output):
     request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
 
 
+def verify_live_component_notifications(master, slave, process, send, request, wait):
+    """Real terminal resizes and pointer drags reach subscribed components as notifications."""
+    request({"op": "stylesheet", "css": "#half { width: 50%; }"}, b"null")
+    request({"op": "submit", "root": {"kind": "column", "key": 70, "children": [
+        {"kind": "label", "key": 71, "id": "half", "text": "Half"},
+        {"kind": "editor", "key": 72, "mode": "field", "value": "hello world"},
+    ]}}, b'"lifecycle"')
+    request({"op": "component_notifications", "key": 71, "enabled": True}, b"null")
+    request({"op": "component_notifications", "key": 72, "enabled": True}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    for marker in [b'"key":71},"kind":"show"}',
+                   b'"key":71},"kind":"resize","size":{"columns":13,"rows":1},'
+                   b'"virtual_size":{"columns":13,"rows":1}}',
+                   b'"key":72},"kind":"show"}',
+                   b'"key":72},"kind":"resize","size":{"columns":26,"rows":1}']:
+        request({"op": "poll_component_notification"}, marker)
+    request({"op": "poll_component_notification"}, b"null")
+
+    def resize(columns, half):
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, columns, 0, 0))
+        os.kill(process.pid, signal.SIGWINCH)
+        request({"op": "poll_interaction", "timeout_ms": 1500}, b'"resized"')
+        wait(b'}\n')
+        request({"op": "poll_component_notification"},
+                f'"key":71}},"kind":"resize","size":{{"columns":{half},"rows":1}}'.encode())
+        request({"op": "poll_component_notification"},
+                f'"key":72}},"kind":"resize","size":{{"columns":{columns},"rows":1}}'.encode())
+        request({"op": "poll_component_notification"}, b"null")
+
+    resize(20, 10)
+    resize(26, 13)
+    # A live press on the field captures the pointer for its drag, and the release ends it.
+    for report in (b"\x1b[<0;3;2M", b"\x1b[<32;6;2M"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, report)
+        wait(b'"target":72')
+        wait(b'}\n')
+    request({"op": "poll_component_notification"}, b'"key":72},"kind":"capture"}')
+    request({"op": "poll_component_notification"}, b"null")
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x1b[<0;6;2m")
+    wait(b'"target":72')
+    wait(b'}\n')
+    request({"op": "poll_component_notification"}, b'"key":72},"kind":"release"}')
+    request({"op": "poll_component_notification"}, b"null")
+    request({"op": "stylesheet", "css": ""}, b"null")
+
+
 def verify_terminal_effects(request, wait, output, snapshot_bytes):
     """Clipboard export and bell write their exact commands without repainting the frame."""
     import base64
@@ -848,6 +899,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         if kind == "fullscreen" and backend == "crossterm":
             verify_live_tooltip(master, send, request, wait, output)
             verify_live_scroll_motion(master, send, request, wait, output)
+            verify_live_component_notifications(master, slave, process, send, request, wait)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

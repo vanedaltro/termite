@@ -235,6 +235,7 @@ impl Session {
                 if self.notifications.unmount(component.id) {
                     self.dirty = self.dirty.max(crate::Invalidation::Paint);
                 }
+                self.component_notifications.unmount(component.id);
                 self.scheduler.unmount(component.id);
                 self.scroll_motion.unmount(component.id);
                 self.output.unmount(component.id);
@@ -386,6 +387,7 @@ impl Session {
         self.palette.cancel();
         for component in self.components.list() {
             self.notifications.unmount(component.id);
+            self.component_notifications.unmount(component.id);
             self.scheduler.unmount(component.id);
             self.scroll_motion.unmount(component.id);
             self.output.unmount(component.id);

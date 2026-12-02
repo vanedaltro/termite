@@ -298,6 +298,11 @@ enum Request {
     CapturePointer {
         owner: Option<Key>,
     },
+    ComponentNotifications {
+        key: Key,
+        enabled: bool,
+    },
+    PollComponentNotification {},
     BindKey {
         scope: BindingScope,
         binding: KeyBinding,
@@ -3311,6 +3316,11 @@ impl Request {
                 session.capture_pointer(owner)?;
                 json!(null)
             }
+            Self::ComponentNotifications { key, enabled } => {
+                session.set_component_notifications(key, enabled)?;
+                json!(null)
+            }
+            Self::PollComponentNotification {} => json!(session.poll_component_notification()?),
             Self::BindKey { scope, binding } => {
                 session.bind_key(scope, binding)?;
                 json!(null)

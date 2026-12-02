@@ -425,6 +425,12 @@ impl Frame {
         self.bounds_by_key.get(&key).copied()
     }
 
+    /// Arranged bounds inside border and padding, including clipped components.
+    pub(crate) fn arranged_content_bounds(&self, key: Key) -> Option<Rect> {
+        let bounds = self.arranged_bounds(key)?;
+        Some(self.content_bounds.get(&key).copied().unwrap_or(bounds))
+    }
+
     pub(crate) fn scroll_regions(&self) -> &[(Key, crate::scroll::ScrollLayout)] {
         &self.scroll_regions
     }
