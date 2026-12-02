@@ -194,6 +194,24 @@ impl Shortcuts {
             .collect()
     }
 
+    /// The displayed winners as chrome hints; listed-unavailable winners are
+    /// shown without a dispatch target.
+    pub(crate) fn chrome_hints(
+        &self,
+        components: &Components,
+        focus: Option<Key>,
+    ) -> Vec<crate::chrome::KeyHint> {
+        self.display_winners(components, focus)
+            .into_iter()
+            .map(|(_, registration)| {
+                crate::chrome::KeyHint::new(
+                    &registration.binding,
+                    registration.availability == BindingAvailability::Enabled,
+                )
+            })
+            .collect()
+    }
+
     fn display_winners(
         &self,
         components: &Components,

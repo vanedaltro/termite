@@ -803,16 +803,22 @@ the automatic hover tooltip.
   nor a tooltip are omitted, so empty-label bindings stay out of the
   table as they stay out of the flat panels. A hidden registration is
   skipped by `key_hints` and footers as well, since they share the
-  display winner. Listed rows are not styled differently.
+  display winner. A listed winner never dispatches from any surface:
+  footers draw it muted (indexed color 8) with no action target, so a
+  click on it emits nothing, and table rows with `available` false are
+  drawn dim. The `key_hints` reply and the flat panels carry no
+  availability signal; `binding_table` reports it per row.
 - Headings are bold. Inline action targets in attributed descriptions
   are not routed inside the table.
 - The table scrolls as a vertical scroll region with an automatic
   scrollbar that takes one column only when rows overflow. In a help
   panel, contextual help keeps at most half the rows, as in the flat
   panel, and the region covers only the table rows.
-- The live pointer check is not part of this unit, which required no
-  live profile. The shared replay covers wheel, scrollbar paging, and
-  focus retention.
+- Open scope question for the integrator: the live pointer check (PTY
+  or Chromium wheel over a binding table) is not implemented in this
+  unit. The shared replay through the six APIs covers wheel, scrollbar
+  paging, and focus retention; accept this or track the live check as a
+  follow-up.
 
 ## Proposed sparkline bucket summaries
 

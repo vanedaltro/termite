@@ -78,17 +78,12 @@ impl FooterPalette {
                 .filter(|label| !label.is_empty())
                 .unwrap_or("palette")
         });
-        let target = TextTarget::Action(hint.action);
-        let mut spans = vec![
-            TextSpan::plain(chord)
-                .styled(TextStyle {
-                    bold: Some(true),
-                    ..TextStyle::default()
-                })
-                .targeted(target.clone()),
-        ];
+        let mut spans = vec![hint.mark(TextSpan::plain(chord).styled(TextStyle {
+            bold: Some(true),
+            ..TextStyle::default()
+        }))];
         if !label.is_empty() {
-            spans.push(TextSpan::plain(format!(" {label}")).targeted(target));
+            spans.push(hint.mark(TextSpan::plain(format!(" {label}"))));
         }
         one_line(spans)
     }
@@ -247,9 +242,36 @@ pub(crate) struct KeyHint {
     chord_len: usize,
     action: ActionId,
     shortcut: Shortcut,
+    /// False for a listed-unavailable winner: it is shown dimmed and never
+    /// carries a dispatch target.
+    available: bool,
 }
 
 impl KeyHint {
+    pub(crate) fn new(binding: &KeyBinding, available: bool) -> Self {
+        let chord = chord_label(&binding.shortcut);
+        Self {
+            text: format!("{chord} {}", binding.label),
+            chord_len: chord.len(),
+            action: binding.action,
+            shortcut: binding.shortcut.clone(),
+            available,
+        }
+    }
+
+    /// Applies the hint's dispatch target, or the unavailable styling.
+    fn mark(&self, span: TextSpan) -> TextSpan {
+        if self.available {
+            span.targeted(TextTarget::Action(self.action))
+        } else {
+            let style = TextStyle {
+                foreground: Some(crate::Color::Indexed(8)),
+                ..span.style
+            };
+            span.styled(style)
+        }
+    }
+
     pub(crate) fn visible(&self) -> bool {
         self.text.len() > self.chord_len + 1
     }
@@ -344,21 +366,6 @@ impl Chrome {
     }
 }
 
-pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<KeyHint> {
-    bindings
-        .iter()
-        .map(|binding| {
-            let chord = chord_label(&binding.shortcut);
-            KeyHint {
-                text: format!("{chord} {}", binding.label),
-                chord_len: chord.len(),
-                action: binding.action,
-                shortcut: binding.shortcut.clone(),
-            }
-        })
-        .collect()
-}
-
 /// The compact chord text used by key hints and binding tables.
 pub(crate) fn chord_label(shortcut: &Shortcut) -> String {
     let modifiers = shortcut.modifiers;
@@ -425,23 +432,18 @@ fn footer_text(
                 if index > 0 {
                     spans.push(TextSpan::plain(key_gap));
                 }
-                spans.push(
-                    TextSpan::plain(&hint.text[..hint.chord_len])
-                        .styled(bold)
-                        .targeted(TextTarget::Action(hint.action)),
-                );
+                spans.push(hint.mark(TextSpan::plain(&hint.text[..hint.chord_len]).styled(bold)));
             }
             spans.push(TextSpan::plain(format!(" {}", group.label)));
             continue;
         }
-        let target = TextTarget::Action(hint.action);
         let (chord, label) = hint.text.split_at(hint.chord_len);
         let label = label.lines().next().unwrap_or("");
         if presentation.compact {
-            spans.push(TextSpan::plain(chord).styled(bold).targeted(target.clone()));
-            spans.push(TextSpan::plain(label).targeted(target));
+            spans.push(hint.mark(TextSpan::plain(chord).styled(bold)));
+            spans.push(hint.mark(TextSpan::plain(label)));
         } else {
-            spans.push(TextSpan::plain(format!("{chord}{label}")).targeted(target));
+            spans.push(hint.mark(TextSpan::plain(format!("{chord}{label}"))));
         }
     }
     one_line(spans)
@@ -497,8 +499,21 @@ fn table_keys(row: &crate::BindingTableRow) -> String {
     row.keys.join(" ")
 }
 
+/// Unavailable rows are dimmed, as upstream draws disabled bindings.
+fn unavailable_dim(row: &crate::BindingTableRow) -> crate::TextAttributeOverrides {
+    crate::TextAttributeOverrides {
+        dim: (!row.available).then_some(true),
+        ..crate::TextAttributeOverrides::default()
+    }
+}
+
 fn table_description(row: &crate::BindingTableRow) -> crate::AttributedRichText {
     let mut spans = row.description.clone().into_spans();
+    if !row.available {
+        for span in &mut spans {
+            span.attributes.dim = Some(true);
+        }
+    }
     if let Some(tooltip) = &row.tooltip {
         let described = spans.iter().any(|span| !span.span.text.is_empty());
         spans.push(crate::AttributedTextSpan {
@@ -590,8 +605,11 @@ pub(crate) fn binding_table_layout(
             row = row.saturating_add(rows);
         }
         for entry in &section.rows {
-            let chord = crate::AttributedRichText::from(RichText::plain(table_keys(entry)))
-                .with_flow(crate::TextAlign::Start, TextOverflow::Clip);
+            let chord = crate::AttributedRichText::new(vec![crate::AttributedTextSpan {
+                span: TextSpan::plain(table_keys(entry)),
+                attributes: unavailable_dim(entry),
+            }])
+            .with_flow(crate::TextAlign::Start, TextOverflow::Clip);
             glyphs.extend(
                 chord
                     .layout(keys, 1, None)

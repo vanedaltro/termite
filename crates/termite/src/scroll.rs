@@ -776,13 +776,21 @@ impl Session {
             .skip(usize::from(!include_self))
             .filter(|node| {
                 self.styles.uses_overflow
-                    || matches!(
-                        node.kind,
-                        crate::ComponentKind::Scroll
-                            | crate::ComponentKind::Footer
-                            | crate::ComponentKind::KeyPanel
-                            | crate::ComponentKind::HelpPanel
-                    )
+                    || match node.kind {
+                        crate::ComponentKind::Scroll | crate::ComponentKind::Footer => true,
+                        // Only the table presentation scrolls; flat panels do not.
+                        crate::ComponentKind::KeyPanel | crate::ComponentKind::HelpPanel => self
+                            .root
+                            .as_ref()
+                            .and_then(|root| root.find(node.id.key))
+                            .is_some_and(|node| {
+                                matches!(
+                                    node.kind,
+                                    Kind::Chrome(crate::Chrome::BindingTable { .. })
+                                )
+                            }),
+                        _ => false,
+                    }
             })
             .map(|node| node.id.key)
             .collect()

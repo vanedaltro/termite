@@ -191,3 +191,41 @@ fn component_headings_and_metadata_end_with_their_mount() {
     assert_eq!(table[0].rows[0].keys, ["e"]);
     assert_eq!(press(&mut session, 's'), Event::Action(11));
 }
+
+#[test]
+fn screen_headings_and_metadata_end_with_their_screen() {
+    let mut session = setup();
+    let dialog = || Node::column(10, vec![Node::button(11, "Dialog", 11)]);
+    session
+        .push_screen("dialog", termite::ScreenKind::Screen, dialog())
+        .unwrap();
+    session
+        .set_binding_heading(BindingScope::Screen, Some("Dialog".into()))
+        .unwrap();
+    session
+        .register_binding(
+            BindingScope::Screen,
+            BindingRegistration::new(binding('d', 20, "Dismiss")).display("D"),
+        )
+        .unwrap();
+    let table = session.binding_table().unwrap();
+    assert_eq!(table.len(), 1);
+    assert_eq!(table[0].heading.as_deref(), Some("Dialog"));
+    assert_eq!(table[0].rows[0].keys, ["D"]);
+    assert_eq!(press(&mut session, 'd'), Event::Action(20));
+
+    session.pop_screen(None).unwrap();
+    assert!(session.binding_table().unwrap().is_empty());
+    assert!(session.key_hints().unwrap().is_empty());
+
+    session
+        .push_screen("dialog", termite::ScreenKind::Screen, dialog())
+        .unwrap();
+    assert!(session.binding_table().unwrap().is_empty());
+    session
+        .bind_key(BindingScope::Screen, binding('d', 20, "Dismiss"))
+        .unwrap();
+    let table = session.binding_table().unwrap();
+    assert_eq!(table[0].heading, None);
+    assert_eq!(table[0].rows[0].keys, ["d"]);
+}

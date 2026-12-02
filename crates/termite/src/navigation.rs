@@ -479,7 +479,7 @@ impl Session {
             let details = if let Some(view) = suspended {
                 let components = &view.components;
                 let (title, subtitle) = view.titles.resolve(&self.title, &self.subtitle);
-                hints = crate::chrome::format_hints(&self.shortcuts.hints_for(components, focus));
+                hints = self.shortcuts.chrome_hints(components, focus);
                 binding_table = self.shortcuts.table_for(components, focus);
                 render::Details {
                     title,

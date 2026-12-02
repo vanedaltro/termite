@@ -20,7 +20,7 @@
 {"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"Editor"],[0,2,"X Y Cut clip"],[0,3,"Screen"],[0,4,"p   Print"],[0,5,"Editor"],[0,6,"t   tip only"],[0,7,"k   Keep"],[0,8,"Pane"],[0,9,"c   Cut pane"],[0,10,"App"],[0,11,"q   Cut all"],[0,12,"Editor guide"],[0,13,"Editor"],[0,14,"X Y Cut clip"],[0,23,"q   Cut all"]],"cell_styles":[[0,1,{"bold":true}],[0,2,{"bold":false}],[4,2,{"bold":true}],[8,2,{"bold":false}],[0,13,{"bold":true}]]}
 {"request":{"op":"inspect_cell","column":8,"row":2,"attributes":true},"expect":{"symbol":"c","attributes":{"dim":true}}}
 {"request":{"op":"inspect_cell","column":4,"row":6,"attributes":true},"expect":{"symbol":"t","attributes":{"dim":true}}}
-{"request":{"op":"inspect_cell","column":4,"row":7,"attributes":true},"expect":{"symbol":"K","attributes":{"dim":false}}}
+{"request":{"op":"inspect_cell","column":4,"row":7,"attributes":true},"expect":{"symbol":"K","attributes":{"dim":true}}}
 {"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"k"},"phase":"press"}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":61}}}
 {"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"s"},"phase":"press"}},"expect":{"accepted":true}}

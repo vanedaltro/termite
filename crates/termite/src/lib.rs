@@ -1022,7 +1022,10 @@ impl Session {
             self.advance_widget_motion(now, !layout_changed);
         }
         if self.dirty != Invalidation::None || self.frame.is_none() {
-            let hints = chrome::format_hints(&self.key_hints()?);
+            self.ensure_open()?;
+            let hints = self
+                .shortcuts
+                .chrome_hints(&self.components, self.focused_key());
             let binding_table = self.binding_table()?;
             let (title, subtitle) = self.navigation.titles.resolve(&self.title, &self.subtitle);
             let details = render::Details {
