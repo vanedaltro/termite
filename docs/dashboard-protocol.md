@@ -61,6 +61,36 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `input` | `input` object with `kind` and its fields | `null`. Headless sessions only |
 | `poll` | `timeout_ms` | One input event |
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
+| `feature_capabilities` | None | `features`, the sorted names of the supported [document features](#discover-document-features) |
+
+## Discover document features
+
+ABI 1.NEXT adds the read-only `feature_capabilities` operation. It replies
+with `features`, a sorted list of stable lowercase names. The shared
+runtime owns the list, so every language and every session reports the
+same names, including sessions served to a browser. The list does not
+depend on the backend, viewport or terminal. Use `transport_capabilities`
+and `backend_profiles` for options that depend on the active backend. The
+operation takes no other fields, and extra fields are rejected.
+
+The list contains each name of the ABI 1 capability mask, written in
+lowercase without the `TERMITE_CAP_` prefix. For example,
+`TERMITE_CAP_LINE_GAUGE` is listed as `line_gauge`. The mask keeps its
+values, so older consumers can continue to negotiate those bits. A
+feature added without a mask bit is listed by name only. The table gives
+each such name and the ABI minor that first supported it.
+
+| Name | First ABI |
+| --- | --- |
+| `radio_modes` | 1.93 |
+
+A library older than ABI 1.NEXT rejects the operation as an unknown
+request and reports an invalid argument. Check `termite_abi_version`
+before you send the request. With an older library, test the capability
+mask for legacy names and compare the ABI minor with the table for the
+other names. Native Rust code can read the same catalog from
+`termite::document::feature_capabilities`, `LEGACY_FEATURES` and
+`NAMED_FEATURES`.
 
 ABI 1.46 advertises `TERMITE_CAP_COMPONENT_QUERIES`. Both query
 operations accept comma-separated selectors. Each matching component

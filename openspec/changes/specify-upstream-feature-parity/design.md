@@ -366,6 +366,28 @@ feature discovery through the same API in all six languages.
   installed consumers, and change detection for one feature with
   no legacy bit assignment.
 
+Implementation notes:
+
+- The operation is `feature_capabilities` and replies with
+  `{"features": [...]}`. It takes no fields and does not read the
+  session, so a closed, headless or browser-served session reports the
+  same catalog. Rust exposes `document::feature_capabilities`,
+  `LEGACY_FEATURES` (indexed by mask bit) and `NAMED_FEATURES`.
+- Each legacy name is the lowercase C header constant without the
+  `TERMITE_CAP_` prefix. A native test compares the names and bit values
+  with the header, so a new mask name cannot drift from the catalog.
+- The first feature without a legacy bit is `radio_modes` (ABI 1.93),
+  which the radio design already discovered through the ABI minor.
+  Other additions since ABI 1.64 stay discoverable through the ABI minor
+  until each one is reviewed and given a name. `NAMED_FEATURES` records
+  the first ABI minor of each name, which is the fallback for libraries
+  that predate the operation.
+- The reply lists feature names but not document operation names.
+  Live terminal and backend options stay in `transport_capabilities`
+  and `backend_profiles`, and the browser protocol is unchanged.
+- The replay asserts the exact list, so adding or renaming a feature
+  changes a checked fixture in all six installed APIs.
+
 ## Proposed text attribute compatibility
 
 The current Rust cell and span styles expose foreground, background and

@@ -641,6 +641,7 @@ enum Request {
     },
     TransportCapabilities,
     BackendProfiles,
+    FeatureCapabilities {},
     Cursor,
     SetCursor {
         cursor: Option<Cursor>,
@@ -2604,6 +2605,99 @@ struct OpenRequest {
     options: SessionOptions,
 }
 
+/// Names of the ABI 1 capability mask bits, indexed by bit position.
+///
+/// Each name is the lowercase form of the C header constant without its
+/// `TERMITE_CAP_` prefix. The `feature_capabilities` document operation
+/// reports every one of them.
+pub const LEGACY_FEATURES: [&str; 63] = [
+    "dashboard_document",
+    "interaction_document",
+    "content_document",
+    "transport_options",
+    "pointer_boundaries",
+    "focus_events",
+    "screen_modes",
+    "help_panels",
+    "message_routing",
+    "reactive_state",
+    "scroll_regions",
+    "scrollbars",
+    "scrollbar_interaction",
+    "scrollbar_stylesheet",
+    "theme_palettes",
+    "border_captions",
+    "pointer_shapes",
+    "force_scroll",
+    "session_subtitle",
+    "terminal_suspension",
+    "output_routing",
+    "timer_control",
+    "worker_groups",
+    "worker_progress",
+    "table_labels",
+    "styled_table_cells",
+    "table_row_heights",
+    "table_row_styles",
+    "table_sort_and_widths",
+    "field_validators",
+    "input_templates",
+    "validation_events",
+    "pattern_validators",
+    "host_validators",
+    "log_operations",
+    "log_wrap",
+    "log_line_limit",
+    "log_text_format",
+    "log_repr_highlight",
+    "log_highlight_rules",
+    "log_renderable",
+    "log_write_scroll",
+    "log_width_options",
+    "log_deferred_writes",
+    "log_animated_scroll",
+    "component_queries",
+    "timer_missed_ticks",
+    "timer_diagnostics",
+    "worker_states",
+    "reactive_refresh",
+    "table_cell_geometry",
+    "table_cursor_style",
+    "table_cursor_movement",
+    "table_click_activation",
+    "table_animated_reveal",
+    "attributed_snapshot",
+    "attributed_text",
+    "tab_strip",
+    "calendar_events",
+    "calendar_presentation",
+    "line_gauge",
+    "sparkline_presentation",
+    "footer_actions",
+];
+
+/// Named document features without a bit in the ABI 1 capability mask,
+/// with the ABI minor version that first supported each one.
+///
+/// A consumer that loads a library older than the `feature_capabilities`
+/// operation can compare the loaded ABI minor with these versions instead.
+pub const NAMED_FEATURES: [(&str, u16); 1] = [("radio_modes", 93)];
+
+/// Return the sorted, stable, lowercase names of the document features the
+/// shared runtime supports.
+///
+/// The catalog does not depend on a session, its backend or its terminal.
+/// Query the transport capabilities of a session for options that depend on
+/// the active backend.
+pub fn feature_capabilities() -> Vec<&'static str> {
+    let mut names: Vec<_> = LEGACY_FEATURES
+        .into_iter()
+        .chain(NAMED_FEATURES.into_iter().map(|(name, _)| name))
+        .collect();
+    names.sort_unstable();
+    names
+}
+
 /// Open a session from a versioned JSON options document.
 pub fn open(request: &str) -> Result<Session, DocumentError> {
     let request: OpenRequest = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
@@ -3449,6 +3543,7 @@ impl Request {
                 json!(profiles)
             }
             Self::TransportCapabilities => json!(session.transport_capabilities()?),
+            Self::FeatureCapabilities {} => json!({ "features": feature_capabilities() }),
             Self::Cursor => json!(session.cursor()?),
             Self::SetCursor { cursor } => {
                 session.set_cursor(cursor)?;
