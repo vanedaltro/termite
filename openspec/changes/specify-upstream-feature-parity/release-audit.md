@@ -2685,6 +2685,83 @@ and `Editor::caret_blink`). Decorations change only cell styles.
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Styled widget labels in ABI 1.112
+
+Local native evidence on macOS (branch m6/styled-labels at commit 274e2a9
+with the review fix c4e6cec from m6/styled-labels-review-fixes, merged
+onto verify/milestone-6-handoff). Installed-suite totals for the other
+APIs are recorded at release. The branch marked the `dashboard-protocol.md`
+entry "ABI 1.NEXT". The merge assigned ABI 1.112. The branch added no
+capability flags.
+
+Buttons, choice items, tree entries and pane captions accept an optional
+`styled_label`, and selects accept `styled_prompt`, as spans or markup.
+Inline targets in these labels report `text_activated` before the
+control's own outcome. Focus, disabled and cursor colors replace span
+colors and keep span attributes.
+
+Branch evidence, as reported for the branch:
+
+Checked at c4e6cec. Builds used
+CARGO_TARGET_DIR=/Users/edvane/work/termite/target/worktrees with
+CARGO_INCREMENTAL=0, and free disk stayed between 7.6 and 9.2 GB. Other
+worktrees write to the same target dir, so I ran every replay, PTY and
+Chromium check against private copies of the binaries in the scratchpad
+(sl123/ and sl123/web/).
+
+- Formatting: cargo fmt --check passes.
+- Workspace tests: cargo test --workspace --locked exits 0 with 37 suites
+  ok and no failures, including the styled_labels integration tests and
+  the label unit test.
+- Native replay: all 145 registered fixtures pass. styled-labels has 132
+  replies and styled-choices 108.
+- Before the fix, at 274e2a9, the replay painted the focused styled button
+  fg 257 and bg 258. After the fix it paints fg 2, bg 0 and bold, the same
+  as a plain focused button. The disabled styled button went from span fg
+  257 to fg 0 and bg 0.
+- PTY: verify_suspension at 26x8 with crossterm passes, and a wrapper
+  confirmed the styled-label block actually ran.
+- Chromium: verify_browser.cjs passes all scenes with
+  --chromium-single-process. The screen overlay line now ends with "and
+  styled label targets".
+- The Rust 1.88 check (cargo check --workspace --all-features
+  --all-targets --locked) is clean.
+- verify_dependency_profiles.py passes: browser 73, alloc-only 11,
+  all-features 142 packages. The thumbv7em alloc-only build succeeds.
+- openspec validate specify-upstream-feature-parity --strict passes.
+- Clippy reports no warnings in any file this unit touches.
+- termite_abi_version and verify_capabilities.py are untouched, and the
+  docs still say ABI 1.NEXT.
+
+Evidence files: [`styled-labels.ndjson`](../../../tests/fixtures/styled-labels.ndjson)
+and [`styled-choices.ndjson`](../../../tests/fixtures/styled-choices.ndjson)
+(registered in `tests/verify_workspace.py`),
+[`styled_labels.rs`](../../../crates/termite/tests/styled_labels.rs),
+`verify_live_styled_labels` in `tests/verify_transport.py`, and the styled
+tree label in `verifyScreenOverlay` in `tests/verify_browser.cjs`.
+
+- **Merge resolution:** conflicts in `panes.rs`, `view.rs`, `render.rs`,
+  `routing.rs`, `document.rs`, `lib.rs`, the browser example and both live
+  verifiers. Pane headers now count wrapped styled collapsible title rows
+  plus the tab track row, and tab track ranges use the styled caption
+  width. The header text keeps all wrapped rows unless a tab track
+  scrolls it. Click-chain text selection runs before label target
+  routing. Scene `select` keeps both `radio_mode` and `styled_prompt`.
+  In the Chromium screen overlay scene the styled tree moved to key 15
+  below the gradient progress bar, and the verifier grows the viewport to
+  19 rows to reach it. The live styled-label PTY check runs right after the
+  tooltip check, before later checks leave widget outcomes queued.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 293 passed and 0 failed.
+  Native replay passes 179 of 179 registered fixtures, including
+  styled-labels (132 replies), styled-choices (108), tab-track (93) and
+  collapsible-symbols (24). The crossterm PTY suspension check (26x8)
+  passed twice. The Chromium suite passed in single-process mode against
+  private binary copies. `openspec validate --all --strict` passes 13 of
+  13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

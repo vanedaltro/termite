@@ -919,7 +919,7 @@ outcome includes the selected keys in view order.
   Rust exposes `RadioMode`, `Choice::with_radio_mode` and
   `Session::set_radio_value`.
 
-ABI 1.NEXT adds opt-in styled labels. A `button`, each `choice` item,
+ABI 1.112 adds opt-in styled labels. A `button`, each `choice` item,
 each `tree` entry and each `panes` item accept an optional
 `styled_label`; a `select` accepts an optional `styled_prompt`. Each
 value is a plain string, a list of attributed spans as in `rich_text`,
