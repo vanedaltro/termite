@@ -3455,6 +3455,59 @@ budget across the whole session, which the slower hosted macOS runner
 exhausted part way through. Each chained crossterm check now has its own
 bound, and every request has at least five seconds to answer.
 
+### Static Markdown parts in ABI 1.121
+
+Local evidence for `f4a0ed4` ("Give static Markdown text nodes the
+viewer's widget parts") on macOS with Rust 1.88.0.
+
+Static `markdown` scene nodes keep the Markdown region flags beside
+their attributed spans, as the Markdown viewer does, and take
+`markdown-strong`, `markdown-emphasis`, `markdown-strike`,
+`markdown-code`, `markdown-table-header` and `markdown-table-line` in
+that order over the rendered styles. Parts resolve on the node's own
+selector and state through the same stylesheet cascade as the viewer,
+and the viewer and the text node share one layering function. Parts
+change paint only, so wrapping, resize and text targets use the rendered
+text. A node without Markdown part declarations paints exactly as
+rendered, and every existing fixture replies unchanged.
+
+The shared replay
+[`static-markdown-parts.ndjson`](../../../tests/fixtures/static-markdown-parts.ndjson)
+has 79 requests. It checks each region's painted cell before and after
+the stylesheet, the layer order (emphasis over strong, code over strike,
+the table header over code), an inline code span wrapped across rows at
+14 and 7 columns, a reload that drops parts back to the rendered styles,
+`:hover` on the node applying and clearing with the pointer,
+`!important` over `:hover`, and a stylesheet that declares parts only on
+another node.
+
+The 6 native tests in
+[`static_markdown_parts.rs`](../../../crates/termite/tests/static_markdown_parts.rs)
+cover the same regions, layering, wrapping across resize, reload,
+`:hover` and `!important` precedence, and frame equality for nodes
+without part declarations. With the paint change reverted, 5 of the 6
+fail and the no-declaration parity test still passes.
+
+Gate results:
+
+- `cargo fmt --all -- --check` is clean.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo test --workspace --all-targets
+  --locked`: 70 suites, 367 passed, 0 failed.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: clean.
+- Native replay passes 190 of 190 registered fixtures.
+- `openspec validate --all --strict` passes 13 of 13.
+- `tests/verify-consumers.sh --installed f4a0ed4` passes. Rust, C, C++,
+  Python, Go and Lua each pass 194 replays with 11,014 replies, including
+  79 `static-markdown-parts` replies. Every consumer passes the
+  fullscreen text effect, suspension and terminal restoration checks and
+  restores live terminal modes after Escape and Ctrl+C. ABI 1.0 clients
+  built from `8a1fe877` match events and styled frames, and the C ABI
+  check passes.
+
+No PTY or Chromium check was added for this unit; the part paint has no
+transport-specific path.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
