@@ -681,16 +681,6 @@ impl Node {
         }
     }
 
-    /// Whether a structured list is mounted at or below this node.
-    pub(crate) fn contains_list(&self) -> bool {
-        if matches!(self.kind, Kind::List(_)) {
-            return true;
-        }
-        let mut found = false;
-        self.visit_children(|child| found = found || child.contains_list());
-        found
-    }
-
     pub(crate) fn visit_displayed_children<'a>(&'a self, mut visit: impl FnMut(&'a Node)) {
         if let Kind::Panes(panes) = &self.kind {
             if let Some(child) = panes.child() {

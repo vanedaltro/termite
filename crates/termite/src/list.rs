@@ -302,16 +302,20 @@ impl Session {
         input: &InteractionInput,
     ) -> Result<bool, Error> {
         let mut owner = None;
+        // Buttons and focusable controls own presses inside an item; only a
+        // nested scroll container owns the wheel, since route_widget already
+        // ran for widgets that consume it.
         let mut interactive = false;
+        let mut scrolls = false;
         for component in self.components.ancestors_including(Some(target)) {
             let key = component.id.key;
             if self.structured_list(key).is_some() {
                 owner = Some(key);
                 break;
             }
-            interactive |= self.buttons.contains_key(&key)
-                || self.focusable(key)
-                || self.scroll_container(key);
+            let scroll = self.scroll_container(key);
+            scrolls |= scroll;
+            interactive |= self.buttons.contains_key(&key) || self.focusable(key) || scroll;
         }
         let Some(list_key) = owner else {
             return Ok(false);
@@ -351,7 +355,7 @@ impl Session {
             InteractionInput::Pointer {
                 pointer: PointerKind::Wheel { y, .. },
                 ..
-            } if !interactive && *y != 0 => {
+            } if !scrolls && *y != 0 => {
                 let frame = self.refresh_frame()?;
                 let Some(layout) = frame.list_layout(list_key) else {
                     return Ok(false);

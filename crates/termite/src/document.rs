@@ -2273,9 +2273,15 @@ impl SceneLayout {
                     return Err(invalid().into());
                 }
                 if items.iter().any(|item| item.children.is_some()) {
+                    // Other controls keep rejecting `children` as an unknown field.
+                    if control != ChoiceKind::List {
+                        return Err(DocumentError::Syntax(serde::de::Error::unknown_field(
+                            "children",
+                            &["key", "label", "disabled"],
+                        )));
+                    }
                     // Opt-in structured list: every item has a label or children, not both.
-                    if control != ChoiceKind::List
-                        || button_first.is_some()
+                    if button_first.is_some()
                         || selected.as_ref().is_some_and(|keys| keys.len() > 1)
                     {
                         return Err(invalid().into());
@@ -2306,13 +2312,16 @@ impl SceneLayout {
                 let items = items
                     .into_iter()
                     .map(|item| {
+                        // A plain item keeps the syntax error it had before items could own children.
                         Ok(ChoiceItem {
                             key: item.key,
-                            label: item.label.ok_or_else(invalid)?,
+                            label: item.label.ok_or_else(|| {
+                                DocumentError::Syntax(serde::de::Error::missing_field("label"))
+                            })?,
                             disabled: item.disabled,
                         })
                     })
-                    .collect::<Result<Vec<_>, Error>>()?;
+                    .collect::<Result<Vec<_>, DocumentError>>()?;
                 let presentation = presentation.unwrap_or_default();
                 // A required select cannot be submitted with an explicitly empty value.
                 if value_policy == Some(SelectValuePolicy::Required)

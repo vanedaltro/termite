@@ -694,6 +694,20 @@ async function verifyStructuredList(page) {
         await page.mouse.click(4, 3 * 16 + 8);
         await traced(/Action\(77\)/);
         assert.equal(count(/Activated/g), 1);
+        // The highlight is painted only while the list itself is focused.
+        await page.waitForFunction(([plain]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.cells[2 * frame.columns].background === plain;
+        }, [plain], {timeout: 5000});
+        // The wheel over the descendant button still pans the list.
+        await page.mouse.move(4, 3 * 16 + 8);
+        await page.mouse.wheel(0, 80);
+        await traced(/Scrolled \{ x: 0, y: 2 \}/);
+        await waitForRows(20, ["Beta off", "Gamma", "Go", "Delta", "Below"]);
+        await page.mouse.move(4, 2 * 16 + 8);
+        await page.mouse.wheel(0, -80);
+        await traced(/Scrolled \{ x: 0, y: 2 \}[\s\S]*Scrolled \{ x: 0, y: 1 \}/);
+        await waitForRows(20, ["first detail text", "Beta off", "Gamma", "Go", "Below"]);
         // A click on the detail line activates the enclosing item and reveals it.
         await page.mouse.click(12, 8);
         await traced(/Activated \{ item: 1 \}/);
@@ -709,7 +723,7 @@ async function verifyStructuredList(page) {
         }
         await traced(/Scrolled \{ x: 0, y: 3 \}/);
         await waitForRows(20, ["Gamma", "Go", "Delta", "Epsilon", "Below"]);
-        assert.equal(count(/Scrolled/g), 3);
+        assert.equal(count(/Scrolled/g), 5);
         // Narrowing wraps the detail, so the first item grows and later items move down.
         // Home keeps the cursor on the first item but resumes cursor reveal.
         await page.keyboard.press("Home");
@@ -721,9 +735,14 @@ async function verifyStructuredList(page) {
         await page.keyboard.press("ArrowDown");
         await traced(/Cursor \{ item: Some\(3\) \}[\s\S]*Cursor \{ item: Some\(3\) \}/);
         await waitForRows(12, [" text", "Beta off", "Gamma", "Go", "Below"]);
+        // After narrowing, the wheel over the button pans the reflowed extent.
+        await page.mouse.move(4, 3 * 16 + 8);
+        await page.mouse.wheel(0, 80);
+        await traced(/Scrolled \{ x: 0, y: 3 \}[\s\S]*Scrolled \{ x: 0, y: 3 \}/);
+        await waitForRows(12, ["Beta off", "Gamma", "Go", "Delta", "Below"]);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified structured list measurement, reflow, keys, item and descendant clicks, disabled rows and wheel");
+        console.log("Chromium verified structured list measurement, reflow, keys, item and descendant clicks, disabled rows, focus-only highlight and wheel over descendants");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

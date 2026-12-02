@@ -1088,7 +1088,9 @@ impl Session {
                     && !self.styles.uses_screen_overlays
                     && self.maximized.is_none()
                     // List paint measures items and places the cursor highlight.
-                    && !self.root.as_ref().is_some_and(Node::contains_list)
+                    // A paint-only change keeps the tree, so the previous
+                    // frame records every mounted list.
+                    && previous.list_layouts().is_empty()
                 {
                     render::repaint(
                         previous,

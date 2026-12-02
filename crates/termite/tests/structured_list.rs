@@ -94,9 +94,6 @@ fn rejected_structured_list_configurations_keep_the_open_mount() {
         )
     };
     let rejected = [
-        // Children are only accepted by list controls.
-        list_scene(structured_items(), json!({"control":"options"})),
-        list_scene(structured_items(), json!({"control":"select"})),
         // Plain-control options do not apply to structured lists.
         list_scene(structured_items(), json!({"button_first":true})),
         list_scene(structured_items(), json!({"search":true})),
@@ -118,8 +115,6 @@ fn rejected_structured_list_configurations_keep_the_open_mount() {
             json!([{"key":1,"disabled":true,"children":[{"kind":"label","key":11,"text":"One"}]}]),
             json!({"selected":[1]}),
         ),
-        // A plain item still needs a label.
-        list_scene(json!([{"key":1}]), json!({})),
     ];
     for request in rejected {
         assert!(invalid(execute(&mut session, request.clone())), "{request}");
@@ -149,14 +144,24 @@ fn rejected_structured_list_configurations_keep_the_open_mount() {
             ViewError::DuplicateKey(9)
         )))
     ));
-    // An unknown item field is still a syntax error.
-    assert!(matches!(
-        execute(
-            &mut session,
-            list_scene(json!([{"key":1,"label":"One","rows":2}]), json!({})),
-        ),
-        Err(document::DocumentError::Syntax(_))
-    ));
+    // The errors that predate structured items keep their syntax class: an
+    // unknown item field, children on a non-list control, and a plain item
+    // without a label.
+    let syntax = [
+        list_scene(json!([{"key":1,"label":"One","rows":2}]), json!({})),
+        list_scene(structured_items(), json!({"control":"options"})),
+        list_scene(structured_items(), json!({"control":"select"})),
+        list_scene(json!([{"key":1}]), json!({})),
+    ];
+    for request in syntax {
+        assert!(
+            matches!(
+                execute(&mut session, request.clone()),
+                Err(document::DocumentError::Syntax(_))
+            ),
+            "{request}"
+        );
+    }
 
     assert_eq!(
         execute(&mut session, json!({"op":"widget_state","key":10})).unwrap(),
@@ -230,6 +235,23 @@ fn rust_builders_measure_items_and_route_keys_pointers_and_wheel() {
     click(&mut session, 0, 3);
     assert!(outcomes(&mut session).is_empty());
     assert_eq!(session.focused_key(), Some(32));
+    // The cursor highlight is painted only while the list itself is focused.
+    let frame = session.draw().unwrap();
+    assert_ne!(
+        frame.cell(0, 2).unwrap().style.background,
+        Color::Indexed(4)
+    );
+    // The wheel over a descendant button still pans the list.
+    pointer(&mut session, 0, 3, PointerKind::Wheel { x: 0, y: 1 });
+    assert_eq!(
+        outcomes(&mut session),
+        [(10, WidgetOutcome::Scrolled { x: 0, y: 2 })]
+    );
+    pointer(&mut session, 1, 2, PointerKind::Wheel { x: 0, y: -1 });
+    assert_eq!(
+        outcomes(&mut session),
+        [(10, WidgetOutcome::Scrolled { x: 0, y: 1 })]
+    );
     // Disabled rows ignore clicks.
     click(&mut session, 0, 1);
     assert!(outcomes(&mut session).is_empty());

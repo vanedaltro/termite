@@ -759,8 +759,10 @@ outcome includes the selected keys in view order.
   same list become one-row owners that use the first line of their
   label. Every item needs exactly one of `label` or non-empty
   `children`. Item keys are node keys and share the view's uniqueness
-  rule. Other controls, `button_first`, select options and more than
-  one `selected` key are rejected. `rows` is the viewport height and
+  rule. `button_first`, select options and more than one `selected`
+  key are rejected as an invalid widget. `children` on any other
+  control, and a plain item without `label` in a list with no
+  structured items, stay syntax errors as before. `rows` is the viewport height and
   defaults to 1. Each item is measured at the allocated width, so
   wrapping children grow their item when the list narrows. The same
   measured rectangles place items, clip them to the viewport, reveal
@@ -771,8 +773,10 @@ outcome includes the selected keys in view order.
   item key and selects it. A click on a non-interactive descendant of
   an enabled item activates that item and focuses the list. A click on
   a disabled item does nothing. Buttons, controls, links and scroll
-  containers inside an item handle their own input without activating
-  the item. The wheel pans by rows, emits `scrolled` with the row
+  containers inside an item handle their own clicks without activating
+  the item. Only a scroll container inside an item takes the wheel; over
+  a button or another control the wheel still pans the list. The wheel
+  pans by rows, emits `scrolled` with the row
   offset, and leaves the cursor and selection in place until the next
   key move reveals the cursor again. The focused cursor item paints a
   blue background under children that have no background of their own,

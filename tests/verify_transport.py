@@ -272,9 +272,11 @@ def verify_live_structured_list(master, send, request, wait, output):
     assert b'"item":1' in output, output
     call({"op": "draw"}, b'"snapshot"')
     assert b'"focus":71' in output, output
-    # The wheel pans to the end of the measured extent.
-    for offset in (1, 2):
-        report(b"\x1b[<65;2;2M", b'"target":')
+    # The wheel pans to the end of the measured extent; the second report
+    # lands on the descendant button, which leaves the wheel to the list.
+    for offset, sequence, target in ((1, b"\x1b[<65;2;2M", b'"target":73'),
+                                     (2, b"\x1b[<65;2;4M", b'"target":75')):
+        report(sequence, target)
         call({"op": "poll_widget"}, b'"kind":"scrolled"')
         assert f'"y":{offset}'.encode() in output, output
     call({"op": "draw"}, b'"snapshot"')
@@ -369,10 +371,11 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             stderr=subprocess.PIPE, start_new_session=True, env=environment,
         )
         output = bytearray()
-        deadline = time.monotonic() + 12
+        # A list so later live checks can start their own budget.
+        deadline = [time.monotonic() + 12]
 
         def wait(marker):
-            wait_for(master, output, marker, deadline)
+            wait_for(master, output, marker, deadline[0])
 
         def send(payload):
             output.clear()
@@ -772,6 +775,9 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         if kind == "fullscreen" and backend == "crossterm":
             verify_live_tooltip(master, send, request, wait, output)
             verify_live_scroll_motion(master, send, request, wait, output)
+            # The structured list check gets its own budget so slower
+            # consumers do not run it against the shared session deadline.
+            deadline[0] = time.monotonic() + 8
             verify_live_structured_list(master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")

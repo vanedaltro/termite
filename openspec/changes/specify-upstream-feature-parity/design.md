@@ -662,10 +662,21 @@ Implementation notes:
 - The cursor highlight (focused only) is a fixed background painted
   before the item, so children inherit it unless they set their own
   background. Disabled items take a dim foreground after painting.
-  Frames that contain a structured list always take the full layout
-  path instead of the paint-only repaint path.
+  A frame whose predecessor laid out any structured list takes the
+  full layout path instead of the paint-only repaint path. A paint-only
+  change keeps the tree, so the previous frame's list layouts are an
+  exact record without walking the tree every frame.
 - `widget_state` reports the measured `[key, top, height]` rows so
   replays can check reflow directly.
+- Presses on a button, control or scroll container inside an item go to
+  that descendant. The wheel goes to the list unless a scroll container
+  sits between the target and the list, because buttons and controls
+  have no wheel route and widgets that do consume the wheel are routed
+  before the list. Textual likewise scrolls a `ListView` over its
+  items' buttons.
+- `children` on a non-list control and a plain item without `label`
+  keep the serde syntax error they produced before structured items, so
+  API consumers see the same error class.
 - The wheel pans by rows and suspends cursor reveal until the next key
   move or activation, which reveals the whole item again. A press that
   activates a partly visible item therefore scrolls before the release

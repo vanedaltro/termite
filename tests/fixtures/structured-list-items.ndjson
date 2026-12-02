@@ -56,6 +56,14 @@
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 4, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "action", "action": 77}}}
 {"request": {"op": "poll_widget"}, "expect": null}
+{"request": {"op": "draw"}, "expect": {"focus": 32}, "cell_styles": [[0, 3, {"background": 0}], [0, 4, {"background": 0}]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 4, "pointer": {"wheel": {"x": 0, "y": 1}}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 10, "outcome": {"kind": "scrolled", "x": 0, "y": 1}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 2, "Gamma"], [0, 3, "Go"]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 8, "row": 3, "pointer": {"wheel": {"x": 0, "y": -1}}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 10, "outcome": {"kind": "scrolled", "x": 0, "y": 0}}}
 {"request": {"op": "focus", "key": 10}, "expect": null}
 {"request": {"op": "draw"}, "expect": {"focus": 10}}
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 1, "pointer": {"wheel": {"x": 0, "y": 2}}}}, "expect": {"accepted": true}}
@@ -96,7 +104,14 @@
 {"request": {"op": "poll_widget"}, "expect": {"key": 10, "outcome": {"kind": "cursor", "item": 3}}}
 {"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "detail"], [0, 1, "text"], [0, 2, "Beta off"], [0, 3, "Gamma"], [0, 4, "Go"]]}
 {"request": {"op": "widget_state", "key": 10}, "expect": {"cursor": 3, "selected": [1], "scroll": 2}}
-{"request": {"op": "submit", "root": {"kind": "column", "key": 100, "children": [{"kind": "choice", "key": 10, "control": "list", "rows": 5, "items": [{"key": 5, "children": [{"kind": "label", "key": 51, "text": "Five"}, {"kind": "choice", "key": 52, "control": "checkbox", "items": [{"key": 1, "label": "Flag"}]}]}, {"key": 3, "children": [{"kind": "label", "key": 31, "text": "Gamma"}, {"kind": "button", "key": 32, "text": "Go", "action": 77}]}, {"key": 1, "disabled": true, "children": [{"kind": "rich_text", "key": 11, "spans": [{"text": "Alpha", "style": {"foreground": 257, "bold": true}}]}]}, {"key": 4, "label": "Delta"}]}, {"kind": "label", "key": 9, "text": "Below"}]}}, "expect": {}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 4, "pointer": {"wheel": {"x": 0, "y": 1}}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 10, "outcome": {"kind": "scrolled", "x": 0, "y": 3}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "text"], [0, 1, "Beta off"], [0, 2, "Gamma"], [0, 3, "Go"], [0, 4, "Delta"]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 3, "pointer": {"wheel": {"x": 0, "y": -1}}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 10, "outcome": {"kind": "scrolled", "x": 0, "y": 2}}}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 100, "children": [{"kind": "choice", "key": 10, "control": "list", "rows": 5, "items": [{"key": 5, "children": [{"kind": "label", "key": 51, "text": "Five"}, {"kind": "choice", "key": 52, "control": "checkbox", "items": [{"key": 1, "label": "Flag"}]}]}, {"key": 3, "children": [{"kind": "label", "key": 31, "text": "Gamma"}, {"kind": "button", "key": 32, "text": "Go", "action": 77}]}, {"key": 1, "disabled": true, "children": [{"kind": "rich_text", "key": 11, "spans": [{"text": "Alpha", "style": {"foreground": 257, "bold": true}}]}]}, {"key": 4, "label": "Delta"}]}, {"kind": "label", "key": 9, "text": "Below"}]}}, "expect": {"lifecycle": [{"event": "unmounted", "component": {"key": 21, "kind": "label", "parent": 2}}, {"event": "unmounted", "component": {"key": 2, "kind": "column", "parent": 10}}, {"event": "unmounted", "component": {"key": 12, "kind": "rich_text", "parent": 1}}]}}
 {"request": {"op": "widget_state", "key": 10}, "expect": {"cursor": 3, "selected": [], "items": [[5, 0, 2], [3, 2, 2], [1, 4, 1], [4, 5, 1]]}}
 {"request": {"op": "widget_state", "key": 52}, "expect": {"selected": [1]}}
 {"request": {"op": "draw"}, "expect": {"focus": 10}}
