@@ -2087,6 +2087,64 @@ locally:
 - The browser example checked with the `browser` feature. The Chromium
   and PTY suites were not rerun in this step.
 
+### Show, hide, resize and pointer capture notifications in ABI 1.102
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+The shared replay
+[`component-notifications.ndjson`](../../../tests/fixtures/component-notifications.ndjson)
+(84 steps, registered in `tests/verify_workspace.py`) reproduces the
+pinned Textual probe. A label with `width: 50%` reports show and a 20x3
+resize at 40 columns, then 15x3 after a resize to 30 columns.
+`display: none` and `visibility: hidden` each produce hide, and
+restoring them produces show with no extra resize. A scroll region
+reports its viewport size and its scrollable `virtual_size`.
+Programmatic capture moved from key 2 to key 4 and then cleared reports
+capture, release, capture, release. A real editor drag reports capture
+on press and release on button-up. Terminal blur releases an
+application capture. A pushed screen leaves the base screen's
+components unreported. Unsubscribing stops further reports, and
+subscribing again reports show and resize again. Unmounting discards a
+queued resize, and the remount at a new generation is unsubscribed.
+Expectations come from replies checked by hand.
+
+On the branch, native replay passed for all 166 registered fixtures,
+including the new one.
+[`component_notifications.rs`](../../../crates/termite/tests/component_notifications.rs)
+adds 7 tests. They cover ordering through the Rust API, coalescing
+between frames versus capture reported at each change, release before
+hide when a captured component is hidden, rejected unknown keys and
+malformed or extra fields, requests on a closed session, cleanup on
+unmount and remount, the 256-entry queue limit, and the JSON shape. A
+live Crossterm PTY check and a Chromium check were added. The branch
+gates passed: `cargo fmt --all`, `cargo test --workspace --all-targets
+--locked`, `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+--all-features --all-targets --locked`, `openspec validate --all
+--strict` (13/13) and `verify_dependency_profiles.py`. Clippy added no
+warnings in the changed code.
+
+The branch marked the protocol entry "ABI 1.NEXT" and did not touch
+`termite_abi_version`. The merge assigned ABI 1.102. It adds no
+capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 238 tests in
+  51 suites with 0 failures.
+- Native replay of all 168 registered fixtures passed, including all 84
+  component-notifications replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
