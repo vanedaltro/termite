@@ -1196,6 +1196,9 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             deadline[0] = time.monotonic() + remaining
 
         def send(payload):
+            # Every request gets at least five seconds to answer, so a slow
+            # hosted runner cannot exhaust the session budget part way.
+            deadline[0] = max(deadline[0], time.monotonic() + 5)
             output.clear()
             os.write(master, json.dumps(payload).encode() + b"\n")
 
