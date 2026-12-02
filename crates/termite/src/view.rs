@@ -39,6 +39,7 @@ pub(crate) enum Kind {
     Label(String),
     RichText(AttributedRichText),
     LineGauge(Box<crate::LineGauge>),
+    ProgressBar(Box<crate::ProgressBar>),
     Sparkline(Box<crate::Sparkline>),
     Widget(Widget),
     MarkedChart {
@@ -169,6 +170,11 @@ impl Node {
 
     pub fn line_gauge(key: Key, gauge: crate::LineGauge) -> Self {
         Self::new(key, Kind::LineGauge(Box::new(gauge)))
+    }
+
+    /// A one-row progress presentation with optional gradient and status slots.
+    pub fn progress_bar(key: Key, bar: crate::ProgressBar) -> Self {
+        Self::new(key, Kind::ProgressBar(Box::new(bar)))
     }
 
     pub fn sparkline(key: Key, plot: crate::Sparkline) -> Self {
@@ -671,6 +677,9 @@ impl Node {
                 Kind::LineGauge(gauge) if !gauge.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
+                Kind::ProgressBar(bar) if !bar.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
                 Kind::Sparkline(plot) if !plot.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
@@ -885,7 +894,11 @@ impl Node {
         fn index<'a>(root: &'a Node, nodes: &mut HashMap<Key, &'a Node>) {
             if matches!(
                 root.kind,
-                Kind::Widget(_) | Kind::Panes(_) | Kind::Header(_) | Kind::Footer(_)
+                Kind::Widget(_)
+                    | Kind::Panes(_)
+                    | Kind::Header(_)
+                    | Kind::Footer(_)
+                    | Kind::ProgressBar(_)
             ) || root.flow_scroll != (0, 0)
             {
                 nodes.insert(root.key, root);
@@ -897,6 +910,7 @@ impl Node {
             match (&mut root.kind, previous.map(|node| &node.kind)) {
                 (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
                 (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
+                (Kind::ProgressBar(new), Some(Kind::ProgressBar(old))) => new.retain(old),
                 (Kind::Header(new), Some(Kind::Header(old))) => {
                     if new.options == old.options {
                         new.tall = old.tall;
@@ -928,6 +942,14 @@ impl Node {
         if !nodes.is_empty() {
             restore(self, &nodes);
         }
+    }
+
+    /// Sample every progress bar's current value for its ETA estimate.
+    pub(crate) fn observe_progress(&mut self, now: std::time::Duration) {
+        if let Kind::ProgressBar(bar) = &mut self.kind {
+            bar.observe(now);
+        }
+        self.visit_children_mut(|child| child.observe_progress(now));
     }
 
     pub(crate) fn visit_children_mut(&mut self, mut visit: impl FnMut(&mut Node)) {
@@ -991,7 +1013,9 @@ impl Node {
             Kind::Row(_) => ComponentKind::Row,
             Kind::Column(_) => ComponentKind::Column,
             Kind::Label(_) => ComponentKind::Label,
-            Kind::RichText(_) | Kind::LineGauge(_) | Kind::Sparkline(_) => ComponentKind::RichText,
+            Kind::RichText(_) | Kind::LineGauge(_) | Kind::ProgressBar(_) | Kind::Sparkline(_) => {
+                ComponentKind::RichText
+            }
             Kind::Widget(Widget::Editor(_)) => ComponentKind::Editor,
             Kind::Widget(Widget::Choice(_)) => ComponentKind::Choice,
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,

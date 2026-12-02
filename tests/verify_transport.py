@@ -321,6 +321,42 @@ def verify_live_header_clock(request, send, wait, output):
     assert columns & set(range(18, 26)), bytes(output)
 
 
+def verify_live_progress_bar(request, send, wait, output):
+    """A live progress bar paints gradient cells and counts its ETA down while idle."""
+    request({"op": "submit", "root": {"kind": "progress_bar", "key": 61, "progress": 6, "total": 8,
+                                      "gradient": [33488896, 16777471],
+                                      "track": {"style": {"foreground": 259}}}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # 26 columns leave a 12-cell track: nine gradient cells, then the track style.
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"foreground":19792080')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 8, "row": 0}, b'"foreground":31916055')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 9, "row": 0}, b'"foreground":259')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 16, "row": 0}, b'"symbol":"%"')
+    wait(b'}\n')
+    request({"op": "submit", "root": {"kind": "progress_bar", "key": 61, "progress": 0, "total": 100}},
+            b'"lifecycle"')
+    time.sleep(1.2)
+    request({"op": "submit", "root": {"kind": "progress_bar", "key": 61, "progress": 10, "total": 100}},
+            b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    symbols = []
+    for column in range(18, 26):
+        request({"op": "inspect_cell", "column": column, "row": 0}, b'"symbol"')
+        wait(b'}\n')
+        symbols.append(re.search(rb'"symbol":"([^"]*)"', output).group(1).decode())
+    assert re.fullmatch(r"00:00:\d\d", "".join(symbols)), symbols
+    # No input arrives, yet the counting-down ETA rewrites its changed cells.
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    wait(b"null")
+    columns = {int(column) for column in re.findall(rb"\x1b\[1;(\d+)H", output)}
+    assert columns & set(range(19, 27)), bytes(output)
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -458,6 +494,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             assert b"Tab     Stop" in output
             wait(b'}\n')
             verify_live_header_clock(request, send, wait, output)
+            verify_live_progress_bar(request, send, wait, output)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")

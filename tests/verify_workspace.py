@@ -335,6 +335,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "chart-presentation-geometry")
     verify_replay(stage, sys.argv[2], "sparkline-presentation")
     verify_replay(stage, sys.argv[2], "sparkline-buckets")
+    verify_replay(stage, sys.argv[2], "progress-presentation")
     verify_replay(stage, sys.argv[2], "footer-actions")
     verify_replay(stage, sys.argv[2], "screen-titles")
     verify_replay(stage, sys.argv[2], "footer-scroll")

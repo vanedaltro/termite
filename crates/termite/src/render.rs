@@ -98,6 +98,8 @@ pub(crate) struct ChromeMeasurements {
     pub(crate) hints: bool,
     /// A header painted a visible clock from the session's wall time.
     pub(crate) clock: bool,
+    /// A progress bar painted an ETA that counts down as the session clock advances.
+    pub(crate) progress_eta: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -1485,6 +1487,7 @@ pub(crate) fn repaint(
         widget_viewports: Arc::default(),
         chrome_measurements: ChromeMeasurements {
             clock: false,
+            progress_eta: false,
             ..previous.chrome_measurements
         },
         paint_backdrop: None,
@@ -3137,7 +3140,7 @@ impl<'view> Painter<'_, 'view> {
                 crate::TextAlign::Start,
                 crate::TextOverflow::Wrap,
             ),
-            Kind::LineGauge(_) => 0,
+            Kind::LineGauge(_) | Kind::ProgressBar(_) => 0,
             Kind::Sparkline(plot) => plot.columns,
             Kind::ChartPresentation(_) => 0,
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.intrinsic_columns(),
@@ -4782,6 +4785,13 @@ impl<'view> Painter<'_, 'view> {
             Kind::ChartPresentation(chart) => {
                 let text = chart.display(bounds.width, bounds.height);
                 self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+            }
+            Kind::ProgressBar(bar) => {
+                let display = bar.display(bounds.width, self.details.now);
+                if display.live_eta {
+                    self.frame.chrome_measurements.progress_eta = true;
+                }
+                self.paint_attributed_text(node.key, bounds, clip, &display.text, None, 1);
             }
             Kind::Sparkline(plot) => {
                 let area = Rect::new(

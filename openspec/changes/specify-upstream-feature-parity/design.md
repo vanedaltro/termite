@@ -1192,6 +1192,34 @@ integer progress scene and caller-supplied phase.
 The [mounted probe](catalog-evidence.md#progress-bar-gradient-and-status)
 records gradient color precedence, status slots, and total handling.
 
+Implementation notes:
+
+- The presentation is a new `progress_bar` scene and Rust `ProgressBar`
+  node. The integer `progress` scene is unchanged. It uses a dedicated
+  renderer rather than the line gauge because the track has no label and
+  needs half-cell fill. Status slots have the upstream widths: five cells
+  for the percentage and nine for the ETA. The track takes the remaining
+  width, so narrow viewports reserve the slots first.
+- Fill and gradient sampling follow the pinned `Bar` renderer. The fill
+  rounds to half cells. The leading filled cell takes the first stop, and
+  each earlier cell moves one step along the gradient per track cell.
+  Channels are blended in RGB and truncated. Indexed and named stops
+  resolve through the fixed export palette. Negative or non-finite values
+  are rejected instead of clamped, and stops cannot use the terminal
+  default color.
+- The indeterminate track uses the caller-supplied `phase`. Automatic
+  clock-driven motion belongs to the
+  [loading indicator](#proposed-loading-indicators-and-component-covers)
+  work. An omitted total is indeterminate, as upstream.
+- The ETA uses the upstream estimator constants: a 60-second window,
+  30-second extrapolation, and a one-second minimum span. Samples are
+  taken on submit only when the completed fraction changes, because each
+  scene replacement repeats the progress value. Mounting a bar, changing
+  or removing its total, a decreasing fraction, and replacing its key with
+  another kind reset the samples. A counting-down ETA invalidates paint
+  when the session clock moves and wakes an idle live poll once per
+  second.
+
 ## Proposed loading indicators and component covers
 
 Termite's busy progress display takes a caller-supplied phase. The

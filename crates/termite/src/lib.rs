@@ -33,6 +33,7 @@ mod overlay;
 mod palette;
 mod panel;
 mod panes;
+mod progress_bar;
 mod raster;
 mod reactive;
 mod render;
@@ -120,6 +121,7 @@ pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandQuery};
 pub use panes::{CollapsibleSymbols, Pane, PaneMode, TabStrip, TabTrack};
+pub use progress_bar::{GradientStop, ProgressBar, ProgressBarSegment, eta_text};
 pub use raster::MarkerMode;
 pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
@@ -450,6 +452,7 @@ impl Session {
         if let Some(previous) = &self.root {
             root.retain_widgets(previous);
         }
+        root.observe_progress(self.scheduler.now());
         let changes = self
             .components
             .reconcile(components)
