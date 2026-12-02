@@ -140,7 +140,7 @@ pub use scheduler::{
     TimerTick, WorkResult, WorkerContext, WorkerInfo, WorkerLaunch, WorkerOptions, WorkerProgress,
     WorkerStatus, WorkerStatusEvent, WorkerTotal,
 };
-pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
+pub use scroll::{ScrollAnchor, ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 pub use scroll_motion::{RevealAlignment, RevealPlacement, ScrollMotion, ScrollOptions};
 pub use selection::{TextSelection, TextSelectionPoint};
 use shortcuts::Shortcuts;
@@ -1209,6 +1209,11 @@ impl Session {
             self.frame = Some(frame);
             self.deferred.painted = !self.deferred.is_empty();
             self.clamp_scroll_offsets();
+            if self.follow_scroll_anchors() {
+                // A following region moved to its new end; arrange it at that offset.
+                self.invalidate(Invalidation::Layout);
+                return self.paint_frame_at(now);
+            }
             self.sync_markdown_viewports();
             self.sync_editor_scrolls();
             self.motion_frame_time = Some(now);

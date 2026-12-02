@@ -381,6 +381,7 @@ async function verify() {
         await verifyScreenOverlay(page);
         await verifyChartPresentation(page);
         await verifyScrollMotion(page);
+        await verifyScrollAnchor(page);
         await verifyTabTrack(page);
         await verifyMaximize(page);
         await verifyKeymaps(page);
@@ -753,6 +754,70 @@ async function verifyScrollMotion(page) {
         assert.match(trace, /ScrollComplete\(owner=60, action=91\)/);
         assert.equal(trace.match(/ScrollComplete/g).length, 1);
         console.log("Chromium verified timed scroll paint, pointer targets during motion and completion");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyScrollAnchor(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--scroll-anchor"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 128, height: 96});
+        await page.goto(url);
+        const rowText = (row) => page.evaluate((row) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(row * columns, row * columns + 3).map((cell) => cell.symbol).join("");
+        }, row);
+        const rowShows = (row, text) => page.waitForFunction(([row, text]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 16 && frame.cells.slice(row * 16, row * 16 + 3)
+                .map((cell) => cell.symbol).join("") === text;
+        }, [row, text], {timeout: 15000});
+        const appended = async (rows, state) => {
+            await page.mouse.click(4, 5 * 16 + 8);
+            const deadline = Date.now() + 10000;
+            while (!trace.includes(`Anchor(rows=${rows},`)) {
+                assert.ok(Date.now() < deadline, trace);
+                await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+            assert.match(trace, new RegExp(`Anchor\\(rows=${rows}, [^)]*Some\\(${state}\\)\\)`));
+        };
+        await rowShows(0, "A04");
+        await rowShows(4, "A08");
+        // The anchored feed follows an appended row.
+        await appended(9, "Following");
+        await rowShows(4, "A09");
+        await rowShows(0, "A05");
+        // A wheel step away from the end releases the anchor and keeps the position.
+        await page.mouse.move(4, 24);
+        await page.mouse.wheel(0, -48);
+        await page.waitForFunction(() => window.lastTermiteFrame.cells.slice(0, 3)
+            .map((cell) => cell.symbol).join("") !== "A05");
+        const released = await rowText(0);
+        await appended(10, "Released");
+        await rowShows(0, released);
+        assert.equal(await rowText(0), released);
+        // Wheeling back to the end resumes following.
+        await page.mouse.move(4, 24);
+        for (let step = 0; await rowText(4) !== "A10"; step += 1) {
+            assert.ok(step < 10, await rowText(4));
+            const frames = await page.evaluate(() => window.termiteFrames.length);
+            await page.mouse.wheel(0, 48);
+            await page.waitForFunction((frames) => window.termiteFrames.length > frames, frames);
+        }
+        await appended(11, "Following");
+        await rowShows(4, "A11");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log(`Chromium verified an anchored feed following appends, releasing at ${released} and resuming at the end`);
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

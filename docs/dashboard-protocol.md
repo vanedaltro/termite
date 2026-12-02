@@ -232,7 +232,8 @@ margins collapse. Content and box insets determine the height, bounded by
 cell-valued `min-height` and `max-height`. Docked and split children reserve
 space before stream rows. Appending keyed children retains the current
 offset, including at the previous end. Use `scroll_to` or `reveal_component`
-to reach a new entry. [Stream replay](../tests/fixtures/stylesheet-stream.ndjson)
+to reach a new entry, or [anchor the region](#end-anchored-scroll-regions) to
+follow new entries. [Stream replay](../tests/fixtures/stylesheet-stream.ndjson)
 
 A stylesheet grid places its flow children in authored order. `grid-size` takes a column count and an optional row count. Omitting the row count lets placement determine it. `grid-columns` and `grid-rows` take repeating lists of cell lengths, fractional weights, percentages, viewport lengths, or `auto` tracks. `grid-gutter` takes a row gap and an optional column gap. With one value it sets both. Set `column-span` or `row-span` on children to occupy multiple tracks. Their margins and explicit dimensions apply within the grid cell. Edge children reserve space before grid placement, and overflow moves the grid while keeping those edges fixed.
 
@@ -534,7 +535,8 @@ ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its c
 
 | Operation | Fields besides `op` | Reply |
 | --- | --- | --- |
-| `scroll_state` | Scroll node `key` | Effective `x`, `y`, `max_x`, `max_y` and viewport `columns` and `rows` |
+| `scroll_state` | Scroll node `key` | Effective `x`, `y`, `max_x`, `max_y` and viewport `columns` and `rows`, plus `anchor` for an anchored region |
+| `anchor_scroll` | Scroll region `key`, optional `anchor` (ABI 1.NEXT) | `null`. Anchors the region to its vertical end, or clears the anchor when `anchor` is `false` |
 | `scroll_to` | Scroll node `key`, `x`, `y`, optional `force` and `motion` | `null`. Sets the absolute offset within the current limits |
 | `scroll_by` | Scroll node `key`, optional signed `x` and `y`, `force` and `motion` | `null`. Moves relative to the current offset |
 | `reveal_component` | Descendant `key`, optional `force`, `align` and `motion` | `changed`. Whether an enclosing region moved or will move |
@@ -598,6 +600,30 @@ Use `scrollbar-background` for the track, `scrollbar-color` for the thumb, and `
 Styles contain `foreground`, `background`, and `bold`. Color codes match the C header. Stylesheet declarations support `color`, `background`, and `bold`, with type, universal, ID, class, focus and disabled selectors, and child and descendant combinators. Color values include `default`, `white`, `cyan`, `#RRGGBB`, and `var(--token)`. Missing tokens let the next valid declaration apply. `initial` restores the theme property. Indexed mode maps RGB to the xterm color cube.
 
 The [shared fixture](../tests/fixtures/dashboard.ndjson) contains a complete dashboard replay that uses this protocol. Run it with the [staged consumer check](../tests/verify-consumers.sh).
+
+### End-anchored scroll regions
+
+ABI 1.NEXT adds `anchor_scroll` for chat logs, feeds and other regions that
+grow at the end. It accepts an explicit `scroll` node or a row or column that
+a stylesheet makes scrollable. `anchor` defaults to `true`. Anchoring moves the
+region to its vertical end at once and stops vertical motion. While it
+follows, each layout keeps the offset at the new end when children are
+appended or grow, the content extent grows, or the viewport shrinks. A wheel,
+keyboard, scrollbar, `scroll_to`, `scroll_by`, reveal or timed scroll that
+leaves the end releases the anchor and keeps the position. An offset that
+returns to the end, including through a clamp after content shrinks, resumes
+following. A scroll that stays at the end keeps following. `scroll_state`
+reports `"anchor": "following"` or `"anchor": "released"` for an anchored
+region and omits the field otherwise, so other replies are unchanged.
+`{"anchor": false}` clears the anchor and keeps the offset. Unmounting the
+region drops its anchor, and a region with the same key on another screen is
+not anchored. The anchor follows the geometric end even when stylesheet
+overflow locks the vertical axis. An explicit `scroll` node still takes its
+submitted `y` on each submit while released. The horizontal offset is
+unchanged. `anchor_scroll` rejects unknown keys and components that are not
+scroll regions. Native Rust provides `Session::anchor_scroll`,
+`Session::scroll_anchor` and `ScrollAnchor`.
+[Anchor replay](../tests/fixtures/scroll-anchor.ndjson)
 
 ## Content, choice controls, and motion
 

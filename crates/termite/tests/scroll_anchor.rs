@@ -1,0 +1,148 @@
+use termite::{Error, Node, ScreenKind, ScrollAnchor, Session, Size, Theme, ViewError, document};
+
+fn feed(rows: u16) -> Node {
+    feed_at(rows, 0)
+}
+
+/// A scroll node's authored offset applies on every submit, as before anchoring.
+fn feed_at(rows: u16, y: u16) -> Node {
+    Node::scroll(
+        1,
+        Size::new(8, rows),
+        0,
+        y,
+        Node::column(
+            2,
+            (0..rows)
+                .map(|row| Node::label(10 + u64::from(row), format!("R{row:02}")))
+                .collect(),
+        ),
+    )
+}
+
+#[test]
+fn anchoring_rejects_unknown_and_non_scrolling_components_without_moving() {
+    let mut session = Session::headless(Size::new(8, 4), Theme::default()).unwrap();
+    session.submit(feed(10)).unwrap();
+    assert!(matches!(
+        session.anchor_scroll(99, true),
+        Err(Error::InvalidView(ViewError::UnknownComponent(99)))
+    ));
+    assert!(matches!(
+        session.anchor_scroll(10, true),
+        Err(Error::InvalidView(ViewError::UnsupportedProperty(10)))
+    ));
+    assert!(matches!(
+        session.scroll_anchor(99),
+        Err(Error::InvalidView(ViewError::UnknownComponent(99)))
+    ));
+    assert_eq!(session.scroll_anchor(10).unwrap(), None);
+    assert_eq!(session.scroll_anchor(1).unwrap(), None);
+    for request in [
+        r#"{"op":"anchor_scroll","key":1,"anchor":"yes"}"#,
+        r#"{"op":"anchor_scroll","key":1,"follow":true}"#,
+        r#"{"op":"anchor_scroll","anchor":true}"#,
+        r#"{"op":"anchor_scroll","key":10}"#,
+    ] {
+        assert!(
+            document::execute(&mut session, request).is_err(),
+            "{request}"
+        );
+    }
+    assert_eq!(session.scroll_state(1).unwrap().y, 0);
+    assert_eq!(session.scroll_anchor(1).unwrap(), None);
+    // Clearing an anchor that was never set is accepted and changes nothing.
+    session.anchor_scroll(1, false).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 0);
+}
+
+#[test]
+fn native_anchor_follows_growth_until_released_and_resumes_at_the_end() {
+    let mut session = Session::headless(Size::new(8, 4), Theme::default()).unwrap();
+    session.submit(feed(6)).unwrap();
+    session.anchor_scroll(1, true).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 2);
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Following)
+    );
+    session.submit(feed(9)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 5);
+    assert_eq!(session.draw().unwrap().cell(2, 3).unwrap().symbol, "8");
+
+    session.scroll_to(1, 0, 4).unwrap();
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Released)
+    );
+    session.submit(feed_at(12, 4)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 4);
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Released)
+    );
+
+    // A scroll that stays at the end keeps following.
+    session.scroll_to(1, 0, u16::MAX).unwrap();
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Following)
+    );
+    session
+        .scroll_by(1, None, Some(5), Default::default())
+        .unwrap();
+    session.submit(feed(13)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 9);
+
+    // Resizing the viewport keeps a following region at its new end.
+    session
+        .inject(termite::Input::Resize(Size::new(8, 6)))
+        .unwrap();
+    session.poll(std::time::Duration::ZERO).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 7);
+    session
+        .inject(termite::Input::Resize(Size::new(8, 3)))
+        .unwrap();
+    session.poll(std::time::Duration::ZERO).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 10);
+}
+
+#[test]
+fn anchors_follow_locked_axes_and_belong_to_their_screen() {
+    let mut session = Session::headless(Size::new(8, 3), Theme::default()).unwrap();
+    session
+        .set_stylesheet("#feed { overflow-y: hidden; }")
+        .unwrap();
+    let column = |rows: u64| {
+        Node::column(
+            1,
+            (0..rows)
+                .map(|row| Node::label(10 + row, format!("L{row}")))
+                .collect(),
+        )
+        .identified("feed")
+    };
+    session.submit(column(5)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().max_y, 2);
+    // Ordinary scrolling respects the lock, but the anchor tracks the geometric end.
+    session.scroll_to(1, 0, 2).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 0);
+    session.anchor_scroll(1, true).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 2);
+    session.submit(column(7)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 4);
+
+    // A pushed screen's region with the same key is a different component.
+    session
+        .push_screen("other", ScreenKind::Screen, column(6))
+        .unwrap();
+    assert_eq!(session.scroll_anchor(1).unwrap(), None);
+    assert_eq!(session.scroll_state(1).unwrap().y, 0);
+    session.pop_screen(None).unwrap();
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Following)
+    );
+    session.submit(column(9)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 6);
+}

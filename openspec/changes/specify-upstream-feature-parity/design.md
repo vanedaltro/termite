@@ -420,6 +420,26 @@ fixture, named in its task, that runs through all six installed APIs.
 - A node that mounts when nothing has focus can receive the default focus,
   as with any submitted focusable node. Each screen keeps its own pending
   nodes. A suspended screen keeps them until it is shown and painted again.
+- Scroll anchoring is the session operation `anchor_scroll` with `key` and
+  an optional `anchor` that defaults to `true`, like Textual's
+  `anchor(anchor=True)`. It is not a scene field, so the same request covers
+  explicit `scroll` nodes and stylesheet-scrolled rows and columns. Rust has
+  `Session::anchor_scroll`, `Session::scroll_anchor` and `ScrollAnchor`.
+  `scroll_state` adds `anchor` (`following` or `released`) only for an
+  anchored region.
+- The anchor state follows the stored offset rather than Textual's separate
+  `release_anchor` call. Every explicit offset change records whether it
+  rests at the end, so a scroll that stays at the end keeps following.
+  Textual's `scroll_to` sets the release flag even when the offset does not
+  change, which leaves the anchor released at the end. Termite keeps it
+  following there. A layout that clamps a released offset to the end
+  resumes following, as Textual's `scroll_y` watcher does.
+- A following region is moved to the arranged end after layout, and the
+  frame is arranged once more at that offset. Like Textual's compositor,
+  this ignores overflow locks. Anchors share their region's mount: unmounting
+  drops them, and a region with the same key on another screen is not
+  anchored. An explicit `scroll` node keeps taking its submitted `y` while
+  released, as before anchoring.
 
 ## Proposed named document features
 

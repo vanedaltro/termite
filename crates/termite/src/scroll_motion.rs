@@ -185,6 +185,14 @@ pub(crate) struct ScrollMotions {
     requests: BTreeMap<u64, Request>,
     next_request: u64,
     pub(crate) sampled: Option<Duration>,
+    /// End anchors share the owners' lifetime, so unmounting drops them with motion.
+    anchors: BTreeMap<Key, Anchor>,
+}
+
+#[derive(Clone, Copy)]
+struct Anchor {
+    owner: ComponentId,
+    following: bool,
 }
 
 pub(crate) struct ScrollSample {
@@ -195,6 +203,10 @@ pub(crate) struct ScrollSample {
 impl ScrollMotions {
     pub(crate) fn is_empty(&self) -> bool {
         self.owners.is_empty()
+    }
+
+    pub(crate) fn has_anchors(&self) -> bool {
+        !self.anchors.is_empty()
     }
 
     pub(crate) fn begin(&mut self, completion: Option<(ComponentId, ActionId)>) -> u64 {
@@ -288,11 +300,62 @@ impl ScrollMotions {
             self.cancel_axes(id.key, [true, true]);
         }
         self.requests.retain(|_, request| request.owner != id);
+        if self
+            .anchors
+            .get(&id.key)
+            .is_some_and(|anchor| anchor.owner == id)
+        {
+            self.anchors.remove(&id.key);
+        }
     }
 
     pub(crate) fn clear(&mut self) {
         self.owners.clear();
         self.requests.clear();
+        self.anchors.clear();
+    }
+
+    /// Anchor an owner to its vertical end, following it until the offset leaves the end.
+    pub(crate) fn anchor(&mut self, owner: ComponentId) {
+        self.anchors.insert(
+            owner.key,
+            Anchor {
+                owner,
+                following: true,
+            },
+        );
+    }
+
+    pub(crate) fn release_anchor(&mut self, key: Key) {
+        self.anchors.remove(&key);
+    }
+
+    pub(crate) fn anchor_state(&self, owner: ComponentId) -> Option<crate::ScrollAnchor> {
+        self.anchors
+            .get(&owner.key)
+            .filter(|anchor| anchor.owner == owner)
+            .map(|anchor| {
+                if anchor.following {
+                    crate::ScrollAnchor::Following
+                } else {
+                    crate::ScrollAnchor::Released
+                }
+            })
+    }
+
+    pub(crate) fn anchored_owners(&self) -> impl Iterator<Item = (ComponentId, bool)> + '_ {
+        self.anchors
+            .values()
+            .map(|anchor| (anchor.owner, anchor.following))
+    }
+
+    /// Record whether an offset stored for an anchored owner rests at its vertical end.
+    pub(crate) fn observe_anchor(&mut self, owner: ComponentId, at_end: bool) {
+        if let Some(anchor) = self.anchors.get_mut(&owner.key)
+            && anchor.owner == owner
+        {
+            anchor.following = at_end;
+        }
     }
 
     /// Keep destinations within a new extent.

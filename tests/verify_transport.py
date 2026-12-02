@@ -530,6 +530,64 @@ def verify_live_deferred_mount(request, wait, output):
     wait(b'}\n')
 
 
+def verify_live_scroll_anchor(request, send, wait, output, master):
+    """An anchored region follows live appends, releases on a wheel report and resumes at the end."""
+    def feed(count):
+        return {"op": "submit", "root": {"kind": "column", "key": 80, "id": "anchored", "children": [
+            {"kind": "label", "key": 800 + n, "text": f"E{n:02}"} for n in range(1, count + 1)]}}
+
+    def wheel(report):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        # Let the document reader hand the terminal to the mouse poll.
+        time.sleep(0.05)
+        os.write(master, report)
+        wait(b'"target":')
+        wait(b'}\n')
+
+    def bottom_row(n):
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        request({"op": "inspect_cell", "column": 2, "row": 7}, f'"symbol":"{n % 10}"'.encode())
+        wait(b'}\n')
+
+    request({"op": "stylesheet", "css":
+             "#anchored { layout: stream; overflow-y: auto; scrollbar-visibility: hidden; }"}, b"null")
+    request(feed(12), b'"lifecycle"')
+    wait(b'}\n')
+    request({"op": "anchor_scroll", "key": 80}, b"null")
+    request({"op": "scroll_state", "key": 80}, b'"anchor":"following"')
+    wait(b'}\n')
+    assert b'"y":4' in output, bytes(output)
+    request(feed(13), b'"lifecycle"')
+    wait(b'}\n')
+    bottom_row(13)
+    wheel(b"\x1b[<64;2;2M")
+    request({"op": "scroll_state", "key": 80}, b'"anchor":"released"')
+    wait(b'}\n')
+    released = int(re.search(rb'"y":(\d+)', output).group(1))
+    assert released < 5, bytes(output)
+    request(feed(14), b'"lifecycle"')
+    wait(b'}\n')
+    request({"op": "scroll_state", "key": 80}, f'"y":{released}'.encode())
+    wait(b'}\n')
+    assert b'"anchor":"released"' in output, bytes(output)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 0}, f'"symbol":"{(released + 1) % 10}"'.encode())
+    wait(b'}\n')
+    for _ in range(6):
+        wheel(b"\x1b[<65;2;2M")
+    request({"op": "scroll_state", "key": 80}, b'"anchor":"following"')
+    wait(b'}\n')
+    assert b'"y":6' in output, bytes(output)
+    request(feed(15), b'"lifecycle"')
+    wait(b'}\n')
+    bottom_row(15)
+    # Unmount the feed here so later checks read short lifecycle replies.
+    request({"op": "submit", "root": {"kind": "label", "key": 81, "text": "Done"}}, b'"lifecycle"')
+    wait(b'}\n')
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -548,7 +606,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             stderr=subprocess.PIPE, start_new_session=True, env=environment,
         )
         output = bytearray()
-        deadline = time.monotonic() + 12
+        deadline = time.monotonic() + 20
 
         def wait(marker):
             wait_for(master, output, marker, deadline)
@@ -670,6 +728,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_progress_bar(request, send, wait, output)
             verify_live_keymaps(request, send, wait, output, master)
             verify_live_deferred_mount(request, wait, output)
+            verify_live_scroll_anchor(request, send, wait, output, master)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")

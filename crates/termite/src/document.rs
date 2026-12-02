@@ -207,6 +207,11 @@ enum Request {
     ScrollState {
         key: Key,
     },
+    AnchorScroll {
+        key: Key,
+        #[serde(default = "default_true")]
+        anchor: bool,
+    },
     ScrollTo {
         key: Key,
         x: Option<u16>,
@@ -3264,7 +3269,18 @@ impl Request {
                 Value::Null
             }
             Self::PendingRecomposition => json!(session.pending_recomposition()?),
-            Self::ScrollState { key } => json!(session.scroll_state(key)?),
+            Self::ScrollState { key } => {
+                let mut state = json!(session.scroll_state(key)?);
+                // Only anchored regions report an anchor, so other replies stay unchanged.
+                if let Some(anchor) = session.scroll_anchor(key)? {
+                    state["anchor"] = json!(anchor);
+                }
+                state
+            }
+            Self::AnchorScroll { key, anchor } => {
+                session.anchor_scroll(key, anchor)?;
+                Value::Null
+            }
             Self::ScrollTo { key, x, y, force, motion } => {
                 session.scroll_to_with(key, x, y, scroll_options(force, motion))?;
                 Value::Null
