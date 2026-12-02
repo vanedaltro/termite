@@ -13,11 +13,11 @@ use crate::{
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Blink, Choice, ChoiceItem, ChoiceKind, Easing,
-    EditMode, Editor, EditorSyntax, FLOATING_SELECT_ROWS, LogHighlight, LogHighlightRule,
+    EditMode, Editor, EditorSyntax, FLOATING_SELECT_ROWS, ListItem, LogHighlight, LogHighlightRule,
     LogScroll, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion, MotionProperty,
     MotionTiming, MotionValue, RichText, SelectAppearance, SelectPresentation, SelectValuePolicy,
-    TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, TextTarget, Underline,
-    Validation, ViewError, Widget,
+    StructuredList, TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle,
+    TextTarget, Underline, Validation, ViewError, Widget,
 };
 use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
@@ -1313,6 +1313,17 @@ impl SceneFooterRunStyle {
     }
 }
 
+/// A plain choice item, or a structured list item that owns mounted children.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChoiceItem {
+    key: Key,
+    label: Option<String>,
+    #[serde(default)]
+    disabled: bool,
+    children: Option<Vec<SceneNode>>,
+}
+
 #[derive(Deserialize)]
 struct SceneNode {
     key: Key,
@@ -1519,7 +1530,7 @@ enum SceneLayout {
     },
     Choice {
         control: ChoiceKind,
-        items: Vec<ChoiceItem>,
+        items: Vec<SceneChoiceItem>,
         rows: Option<u16>,
         selected: Option<Vec<Key>>,
         button_first: Option<bool>,
@@ -2261,6 +2272,47 @@ impl SceneLayout {
                 if select_options && control != ChoiceKind::Select {
                     return Err(invalid().into());
                 }
+                if items.iter().any(|item| item.children.is_some()) {
+                    // Opt-in structured list: every item has a label or children, not both.
+                    if control != ChoiceKind::List
+                        || button_first.is_some()
+                        || selected.as_ref().is_some_and(|keys| keys.len() > 1)
+                    {
+                        return Err(invalid().into());
+                    }
+                    let items = items
+                        .into_iter()
+                        .map(|item| {
+                            let entry = match (item.label, item.children) {
+                                (Some(label), None) => ListItem::label(item.key, label),
+                                (None, Some(children)) => {
+                                    ListItem::new(item.key, build_nodes(children)?)
+                                }
+                                _ => return Err(invalid().into()),
+                            };
+                            Ok(if item.disabled {
+                                entry.disabled()
+                            } else {
+                                entry
+                            })
+                        })
+                        .collect::<Result<Vec<_>, DocumentError>>()?;
+                    let mut list = StructuredList::new(items, rows.unwrap_or(1));
+                    if let Some(&key) = selected.as_ref().and_then(|keys| keys.first()) {
+                        list = list.initially_selected(key);
+                    }
+                    return Ok(Node::structured_list(key, list));
+                }
+                let items = items
+                    .into_iter()
+                    .map(|item| {
+                        Ok(ChoiceItem {
+                            key: item.key,
+                            label: item.label.ok_or_else(invalid)?,
+                            disabled: item.disabled,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, Error>>()?;
                 let presentation = presentation.unwrap_or_default();
                 // A required select cannot be submitted with an explicitly empty value.
                 if value_policy == Some(SelectValuePolicy::Required)
@@ -3110,6 +3162,19 @@ impl Request {
                 Value::Null
             }
             Self::PollWidget => json!(session.poll_widget()?),
+            Self::WidgetState { key } if session.structured_list(key).is_some() => {
+                let frame = session.inspect_frame()?;
+                let layout = frame.list_layout(key).cloned();
+                let list = session.structured_list(key).expect("list was checked");
+                json!({
+                    "kind": "choice", "control": "list", "structured": true,
+                    "cursor": list.cursor(), "selected": list.selected().into_iter().collect::<Vec<_>>(),
+                    "expanded": false, "scroll": list.scroll(),
+                    "items": layout.map_or_else(Vec::new, |layout| layout.items.iter().map(|item| {
+                        json!([item.key, item.top, item.height])
+                    }).collect()),
+                })
+            }
             Self::WidgetState { key } => {
                 let widget_bounds = if matches!(session.widget(key), Some(Widget::Log { .. } | Widget::Table(_))) {
                     session.inspect_frame()?.widget_geometry(key).map(|geometry| geometry.bounds)

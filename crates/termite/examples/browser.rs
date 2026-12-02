@@ -12,6 +12,7 @@ use termite::{
     SelectPresentation, SeriesKind, Session, Shortcut, Size, TextSpan, TextStyle, TextTarget,
     Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
 };
+use termite::{ListItem, StructuredList};
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
 fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
@@ -36,6 +37,7 @@ fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session;
     let clipboard = std::env::args().any(|argument| argument == "--clipboard");
+    let structured = std::env::args().any(|argument| argument == "--structured-list");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
@@ -44,6 +46,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--screen-overlays") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
+    } else if structured {
+        session = Session::headless(Size::new(20, 7), Theme::default())?;
+        configure_structured_list(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--scroll-motion") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_scroll_motion(&mut session)?;
@@ -92,6 +97,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 _ => {}
             }
         }
+        while structured && let Some(event) = session.poll_widget()? {
+            eprintln!("Widget(key={}, {:?})", event.key, event.outcome);
+        }
         while let Some(event) = session.poll_runtime()? {
             if let RuntimeEvent::ScrollComplete { owner, action } = event {
                 eprintln!("ScrollComplete(owner={}, action={action})", owner.key);
@@ -121,6 +129,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(())
     })?;
     eprintln!("{exit:?}");
+    Ok(())
+}
+
+/// A list whose items own styled, wrapping, disabled and interactive children.
+fn configure_structured_list(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {
+    let list = StructuredList::new(
+        vec![
+            ListItem::new(
+                1,
+                vec![
+                    Node::attributed_text(
+                        11,
+                        AttributedRichText::from_markup("[bold][fg=#e05050]Alpha[/][/]")?,
+                    ),
+                    Node::rich_text(12, RichText::plain("first detail text")),
+                ],
+            ),
+            ListItem::new(2, vec![Node::label(21, "Beta off")]).disabled(),
+            ListItem::new(
+                3,
+                vec![Node::label(31, "Gamma"), Node::button(32, "Go", 77)],
+            ),
+            ListItem::label(4, "Delta"),
+            ListItem::label(5, "Epsilon"),
+        ],
+        4,
+    );
+    session.submit(Node::column(
+        100,
+        vec![Node::structured_list(10, list), Node::label(9, "Below")],
+    ))?;
     Ok(())
 }
 

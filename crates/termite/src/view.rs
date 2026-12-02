@@ -78,6 +78,7 @@ pub(crate) enum Kind {
         action: ActionId,
         enabled: bool,
     },
+    List(Box<crate::StructuredList>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -302,6 +303,11 @@ impl Node {
         let mut panes = Panes::new(PaneMode::Tabs, items, active);
         panes.tab_strip = strip;
         Self::new(key, Kind::Panes(panes))
+    }
+
+    /// Mount a list whose keyed items own measured content.
+    pub fn structured_list(key: Key, list: crate::StructuredList) -> Self {
+        Self::new(key, Kind::List(Box::new(list)))
     }
 
     pub fn widget(key: Key, widget: Widget) -> Self {
@@ -591,6 +597,17 @@ impl Node {
                     pending.push((base, Some(node.key), depth + 1));
                 }
                 Kind::Scroll { content, .. } => pending.push((content, Some(node.key), depth + 1)),
+                Kind::List(list) => {
+                    if !list.valid() {
+                        return Err(ViewError::InvalidWidget(node.key));
+                    }
+                    pending.extend(
+                        list.items
+                            .iter()
+                            .rev()
+                            .map(|item| (&item.node, Some(node.key), depth + 1)),
+                    );
+                }
                 Kind::Drawing(drawing) if !drawing.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
@@ -659,8 +676,19 @@ impl Node {
             Kind::Scroll { content, .. } => visit(content),
             Kind::Animated { child, .. } => visit(child),
             Kind::Panes(panes) => panes.items.iter().for_each(|pane| visit(&pane.node)),
+            Kind::List(list) => list.items.iter().for_each(|item| visit(&item.node)),
             _ => {}
         }
+    }
+
+    /// Whether a structured list is mounted at or below this node.
+    pub(crate) fn contains_list(&self) -> bool {
+        if matches!(self.kind, Kind::List(_)) {
+            return true;
+        }
+        let mut found = false;
+        self.visit_children(|child| found = found || child.contains_list());
+        found
     }
 
     pub(crate) fn visit_displayed_children<'a>(&'a self, mut visit: impl FnMut(&'a Node)) {
@@ -692,7 +720,7 @@ impl Node {
 
     pub(crate) fn can_focus_for_style(&self, text_recipient: bool) -> bool {
         match &self.kind {
-            Kind::Button { .. } | Kind::Scroll { .. } => true,
+            Kind::Button { .. } | Kind::Scroll { .. } | Kind::List(_) => true,
             Kind::Widget(widget) => widget.supports_focus(),
             _ => text_recipient || self.has_text_targets() || self.has_pane_header(),
         }
@@ -827,7 +855,11 @@ impl Node {
         fn index<'a>(root: &'a Node, nodes: &mut HashMap<Key, &'a Node>) {
             if matches!(
                 root.kind,
-                Kind::Widget(_) | Kind::Panes(_) | Kind::Header(_) | Kind::Footer(_)
+                Kind::Widget(_)
+                    | Kind::Panes(_)
+                    | Kind::Header(_)
+                    | Kind::Footer(_)
+                    | Kind::List(_)
             ) || root.flow_scroll != (0, 0)
             {
                 nodes.insert(root.key, root);
@@ -839,6 +871,7 @@ impl Node {
             match (&mut root.kind, previous.map(|node| &node.kind)) {
                 (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
                 (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
+                (Kind::List(new), Some(Kind::List(old))) => new.retain(old),
                 (Kind::Header(new), Some(Kind::Header(old))) if new.options == old.options => {
                     new.tall = old.tall;
                 }
@@ -888,6 +921,7 @@ impl Node {
                 .items
                 .iter_mut()
                 .for_each(|pane| visit(&mut pane.node)),
+            Kind::List(list) => list.items.iter_mut().for_each(|item| visit(&mut item.node)),
             _ => {}
         }
     }
@@ -919,6 +953,10 @@ impl Node {
                 .items
                 .iter_mut()
                 .find_map(|pane| pane.node.find_mut(key)),
+            Kind::List(list) => list
+                .items
+                .iter_mut()
+                .find_map(|item| item.node.find_mut(key)),
             _ => None,
         }
     }
@@ -930,7 +968,7 @@ impl Node {
             Kind::Label(_) => ComponentKind::Label,
             Kind::RichText(_) | Kind::LineGauge(_) | Kind::Sparkline(_) => ComponentKind::RichText,
             Kind::Widget(Widget::Editor(_)) => ComponentKind::Editor,
-            Kind::Widget(Widget::Choice(_)) => ComponentKind::Choice,
+            Kind::Widget(Widget::Choice(_)) | Kind::List(_) => ComponentKind::Choice,
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,
             Kind::Widget(Widget::Table(_)) => ComponentKind::Table,
             Kind::Widget(Widget::Calendar(_)) => ComponentKind::Calendar,
@@ -991,6 +1029,7 @@ impl Node {
                 .fold(0, u16::saturating_add),
             Kind::RichText(text) => text.desired_rows(width, None),
             Kind::Sparkline(plot) => plot.rows,
+            Kind::List(list) => list.rows(),
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {
                 let header = u16::from(panes.has_header());

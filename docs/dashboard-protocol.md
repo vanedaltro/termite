@@ -752,6 +752,38 @@ outcome includes the selected keys in view order.
   option and a clearable select clears its value. Rust exposes
   `Choice::with_presentation`, `with_appearance`, `with_search`,
   `with_prompt` and `with_value_policy`.
+- ABI 1.NEXT adds opt-in structured items to `list` choices. An item
+  may carry `children`, an array of scene nodes, in place of `label`.
+  When any item has children, the list mounts each item as a keyed
+  owner whose children are laid out as a column, and plain items in the
+  same list become one-row owners that use the first line of their
+  label. Every item needs exactly one of `label` or non-empty
+  `children`. Item keys are node keys and share the view's uniqueness
+  rule. Other controls, `button_first`, select options and more than
+  one `selected` key are rejected. `rows` is the viewport height and
+  defaults to 1. Each item is measured at the allocated width, so
+  wrapping children grow their item when the list narrows. The same
+  measured rectangles place items, clip them to the viewport, reveal
+  the cursor, address clicks and bound the wheel. Up and Down step
+  through enabled items and wrap, Home and End move to the first and
+  last enabled item, and Enter or Space activates the cursor item.
+  Each move emits `cursor` and activation emits `activated` with the
+  item key and selects it. A click on a non-interactive descendant of
+  an enabled item activates that item and focuses the list. A click on
+  a disabled item does nothing. Buttons, controls, links and scroll
+  containers inside an item handle their own input without activating
+  the item. The wheel pans by rows, emits `scrolled` with the row
+  offset, and leaves the cursor and selection in place until the next
+  key move reveals the cursor again. The focused cursor item paints a
+  blue background under children that have no background of their own,
+  and disabled items use a dim foreground. `widget_state` adds
+  `structured: true`, the retained `scroll` offset, and `items` as
+  `[key, top, height]` rows in content coordinates. Replacing the list
+  keeps the cursor and selected key while they still name enabled
+  items, and children keep their keyed state when items move. Rust
+  exposes `StructuredList`, `ListItem::new`, `ListItem::label`,
+  `ListItem::disabled`, `Node::structured_list` and
+  `Session::structured_list`.
 
 | Motion operation | Request fields besides `op` | Reply |
 | --- | --- | --- |

@@ -612,6 +612,7 @@ impl Session {
                         self.route_widget(key, &input)?
                             || self.route_pane(key, &input)?
                             || self.route_text_target(key, &input)?
+                            || self.route_list(key, &input)?
                             || self.route_scroll(key, &input)?
                     }
                     None => false,
@@ -824,6 +825,9 @@ impl Session {
         }
         if let Some(widget) = self.widget(key) {
             return widget.focusable();
+        }
+        if let Some(list) = self.structured_list(key) {
+            return list.enabled();
         }
         if self.scroll_container(key) {
             return true;

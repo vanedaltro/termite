@@ -220,6 +220,68 @@ def verify_live_scroll_motion(master, send, request, wait, output):
     request({"op": "draw"}, b'"snapshot"')
     wait(b'}\n')
     request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"2"')
+
+
+def verify_live_structured_list(master, send, request, wait, output):
+    """Drive a list with multi-row items from real key, click and wheel reports."""
+    def call(payload, marker):
+        # Read the whole reply so its tail cannot satisfy a later wait.
+        request(payload, marker)
+        wait(b"\n")
+
+    call({"op": "submit", "root": {"kind": "column", "key": 70, "children": [
+        {"kind": "choice", "key": 71, "control": "list", "rows": 4, "items": [
+            {"key": 1, "children": [{"kind": "label", "key": 72, "text": "Alpha"},
+                                    {"kind": "label", "key": 73, "text": "Detail"}]},
+            {"key": 2, "disabled": True, "label": "Off"},
+            {"key": 3, "children": [{"kind": "label", "key": 74, "text": "Gamma"},
+                                    {"kind": "button", "key": 75, "text": "Go", "action": 76}]},
+            {"key": 4, "label": "Delta"},
+        ]},
+        {"kind": "label", "key": 77, "text": "Below"},
+    ]}}, b'"lifecycle"')
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":71' in output, output
+
+    def report(sequence, marker):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b"\n")
+
+    # Down skips the disabled item and reveals the two-row cursor item.
+    report(b"\x1b[B", b'"target":71')
+    call({"op": "poll_widget"}, b'"kind":"cursor"')
+    assert b'"item":3' in output, output
+    call({"op": "draw"}, b'"snapshot"')
+    call({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"G"')
+    assert b'"background":260' in output, output
+    report(b"\r", b'"target":71')
+    call({"op": "poll_widget"}, b'"kind":"activated"')
+    assert b'"item":3' in output, output
+    # The descendant button handles its own click without activating its item.
+    report(b"\x1b[<0;1;4M", b'"target":75')
+    report(b"\x1b[<0;1;4m", b'"action":76')
+    call({"op": "poll_widget"}, b"null")
+    # A click on the detail row of the first item activates that item.
+    report(b"\x1b[<0;2;1M", b'"target":73')
+    # Activation reveals the whole item, so the release lands on its first row.
+    report(b"\x1b[<0;2;1m", b'"target":72')
+    call({"op": "poll_widget"}, b'"kind":"activated"')
+    assert b'"item":1' in output, output
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":71' in output, output
+    # The wheel pans to the end of the measured extent.
+    for offset in (1, 2):
+        report(b"\x1b[<65;2;2M", b'"target":')
+        call({"op": "poll_widget"}, b'"kind":"scrolled"')
+        assert f'"y":{offset}'.encode() in output, output
+    call({"op": "draw"}, b'"snapshot"')
+    call({"op": "inspect_cell", "column": 0, "row": 3}, b'"symbol":"D"')
+    call({"op": "inspect_cell", "column": 0, "row": 4}, b'"symbol":"B"')
+
+
 def color_policy_scene():
     fixture = Path(__file__).parent / "fixtures" / "color-policy.ndjson"
     requests = [step["request"] for step in map(json.loads, fixture.read_text().splitlines())]
@@ -710,6 +772,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         if kind == "fullscreen" and backend == "crossterm":
             verify_live_tooltip(master, send, request, wait, output)
             verify_live_scroll_motion(master, send, request, wait, output)
+            verify_live_structured_list(master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

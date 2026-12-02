@@ -28,6 +28,11 @@ use crate::{
     widget::WrappedEditor,
 };
 
+/// Background behind the focused cursor item of a structured list.
+const LIST_HIGHLIGHT: Color = Color::Indexed(4);
+/// Foreground applied over a disabled structured list item.
+const LIST_DISABLED: Color = Color::Indexed(8);
+
 type TextTargets = HashMap<usize, (Key, TextTarget)>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +55,7 @@ pub struct Frame {
     pub(crate) unwrapped_editor_scrolls: Arc<HashMap<Key, (u16, u16)>>,
     selection_glyphs: Arc<HashMap<Key, Vec<SelectionGlyph>>>,
     widget_viewports: Arc<HashMap<Key, Rect>>,
+    list_layouts: Arc<HashMap<Key, crate::list::ListLayout>>,
     pub(crate) chrome_measurements: ChromeMeasurements,
     paint_backdrop: Option<PaintBackdrop>,
     paint_effects: PaintEffects,
@@ -395,6 +401,14 @@ impl Frame {
                 clip: bounds.intersection(outer.clip),
                 ..outer
             })
+    }
+
+    pub(crate) fn list_layout(&self, key: Key) -> Option<&crate::list::ListLayout> {
+        self.list_layouts.get(&key)
+    }
+
+    pub(crate) fn list_layouts(&self) -> &HashMap<Key, crate::list::ListLayout> {
+        &self.list_layouts
     }
 
     pub(crate) fn widget_geometry(&self, key: Key) -> Option<Geometry> {
@@ -1393,6 +1407,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         unwrapped_editor_scrolls: Arc::default(),
         selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
+        list_layouts: Arc::default(),
         chrome_measurements: ChromeMeasurements::default(),
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
@@ -1479,6 +1494,7 @@ pub(crate) fn repaint(
         unwrapped_editor_scrolls: Arc::default(),
         selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
+        list_layouts: Arc::default(),
         chrome_measurements: previous.chrome_measurements,
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
@@ -3197,6 +3213,12 @@ impl<'view> Painter<'_, 'view> {
                 .max()
                 .unwrap_or(0),
             Kind::Animated { child, .. } => self.intrinsic_columns(child),
+            Kind::List(list) => list
+                .items
+                .iter()
+                .map(|item| self.intrinsic_columns(&item.node))
+                .max()
+                .unwrap_or(0),
             Kind::Panes(panes) => {
                 let header = span_columns(&panes.header(false).as_text().spans);
                 let child = panes
@@ -3599,12 +3621,73 @@ impl<'view> Painter<'_, 'view> {
                     );
                 }
             }
+            Kind::List(list) => self.paint_list(node.key, list, bounds, clip),
             _ => self.paint_leaf(node, bounds, clip),
         }
         ordered.sort_by_key(|&(rank, _, _)| rank);
         for (_, child, bounds) in ordered {
             self.paint_box(child, bounds, clip);
         }
+    }
+
+    /// Measure every item at the allocated width, then paint the visible
+    /// items at their measured offsets and record the rectangles for input.
+    fn paint_list(
+        &mut self,
+        key: Key,
+        list: &'view crate::StructuredList,
+        bounds: Rect,
+        clip: Rect,
+    ) {
+        let mut items = Vec::with_capacity(list.items.len());
+        let mut top = 0u16;
+        for item in &list.items {
+            let height = self.desired_rows(&item.node, bounds.width);
+            items.push(crate::list::ListExtent {
+                key: item.key(),
+                top,
+                height,
+                disabled: item.disabled,
+            });
+            top = top.saturating_add(height);
+        }
+        let offset = list.display_offset(&items, bounds.height);
+        let viewport_clip = clip.intersection(bounds);
+        let focused = self.details.selectors.focus == Some(key);
+        for (item, extent) in list.items.iter().zip(&items) {
+            let slot = Rect {
+                y: bounds.y + i32::from(extent.top) - i32::from(offset),
+                height: extent.height,
+                ..bounds
+            };
+            let visible = viewport_clip.intersection(slot);
+            let previous = self.background;
+            if focused && list.cursor() == Some(extent.key) && !extent.disabled {
+                // Children without their own background inherit the highlight.
+                self.frame.transform_surface(visible, false, |style| Style {
+                    background: LIST_HIGHLIGHT,
+                    ..style
+                });
+                self.background.own = true;
+            }
+            self.paint(&item.node, slot, viewport_clip);
+            self.background = previous;
+            if extent.disabled {
+                self.frame.transform_surface(visible, false, |style| Style {
+                    foreground: LIST_DISABLED,
+                    ..style
+                });
+            }
+        }
+        Arc::make_mut(&mut self.frame.list_layouts).insert(
+            key,
+            crate::list::ListLayout {
+                viewport: bounds,
+                clip,
+                offset,
+                items,
+            },
+        );
     }
 
     fn paint_sized_flow(

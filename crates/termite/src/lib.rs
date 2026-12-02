@@ -20,6 +20,7 @@ mod field_validation;
 mod input;
 mod input_template;
 mod layout;
+mod list;
 mod log_view;
 mod markdown;
 mod maximize;
@@ -93,6 +94,7 @@ pub use input::{
 };
 pub use input_template::InputTemplate;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
+pub use list::{ListItem, StructuredList};
 pub use log_view::{LogScroll, LogView, LogWidth, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
 pub use message::{Message, MessageControl, MessageDelivery, MessageDeliveryKind};
@@ -1085,6 +1087,8 @@ impl Session {
                     && !self.styles.uses_flow_edges
                     && !self.styles.uses_screen_overlays
                     && self.maximized.is_none()
+                    // List paint measures items and places the cursor highlight.
+                    && !self.root.as_ref().is_some_and(Node::contains_list)
                 {
                     render::repaint(
                         previous,
@@ -1112,6 +1116,7 @@ impl Session {
             self.routing.scroll_pointer.retain_visible_bars(&frame);
             self.frame = Some(frame);
             self.clamp_scroll_offsets();
+            self.sync_list_offsets();
             self.sync_markdown_viewports();
             self.sync_editor_scrolls();
             self.motion_frame_time = Some(now);
