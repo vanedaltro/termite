@@ -357,6 +357,38 @@ def verify_live_progress_bar(request, send, wait, output):
     assert columns & set(range(19, 27)), bytes(output)
 
 
+def verify_live_deferred_mount(request, wait, output):
+    """A live frame leaves deferred and staged nodes out, then the next frames add them."""
+    request({"op": "submit", "root": {"kind": "column", "key": 70, "children": [
+        {"kind": "label", "key": 71, "text": "Now"},
+        {"kind": "label", "key": 72, "text": "Later", "mount": "deferred"},
+        {"kind": "column", "key": 73, "mount": "staged", "stage_interval_ms": 50, "children": [
+            {"kind": "label", "key": 74, "text": "s1"},
+            {"kind": "label", "key": 75, "text": "s2"}]}]}}, b'"lifecycle"')
+    request({"op": "poll_deferred_mounts"}, b'"pending":[72,74,75]')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert b"Now" in output and b"Later" not in output, bytes(output)
+    request({"op": "poll_deferred_mounts"}, b'"pending":[75]')
+    assert b'"key":72' in output and b'"key":74' in output, bytes(output)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert b"Later" in output and b"s1" in output and b"s2" not in output, bytes(output)
+    request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"L"')
+    wait(b'}\n')
+    # The live clock reaches the stage interval; the next frame steps the stage.
+    time.sleep(0.1)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "poll_deferred_mounts"}, b'"pending":[]')
+    assert b'"key":75' in output, bytes(output)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert b"s2" in output, bytes(output)
+    request({"op": "inspect_cell", "column": 1, "row": 3}, b'"symbol":"2"')
+    wait(b'}\n')
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -495,6 +527,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             wait(b'}\n')
             verify_live_header_clock(request, send, wait, output)
             verify_live_progress_bar(request, send, wait, output)
+            verify_live_deferred_mount(request, wait, output)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")

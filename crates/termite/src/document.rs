@@ -263,6 +263,7 @@ enum Request {
     },
     RestoreMaximized,
     Maximized,
+    PollDeferredMounts,
     PollFocusEvents,
     PollClick,
     SetClickInterval {
@@ -1609,9 +1610,24 @@ struct SceneNode {
     #[serde(default)]
     selectable: bool,
     tooltip: Option<SceneInlineText>,
+    #[serde(default)]
+    mount: SceneMount,
+    stage_interval_ms: Option<u64>,
     #[serde(flatten)]
     layout: SceneLayout,
 }
+
+#[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum SceneMount {
+    #[default]
+    Immediate,
+    Deferred,
+    Staged,
+}
+
+/// Textual's Reveal schedules each later child 20 ms after the previous one.
+const DEFAULT_STAGE_INTERVAL_MS: u64 = 20;
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -2159,9 +2175,21 @@ impl SceneNode {
             border_subtitle,
             selectable,
             tooltip,
+            mount,
+            stage_interval_ms,
             layout,
         } = self;
         let mut node = layout.build(key)?;
+        node = node.with_mount(match (mount, stage_interval_ms) {
+            (SceneMount::Immediate, None) => crate::MountMode::Immediate,
+            (SceneMount::Deferred, None) => crate::MountMode::Deferred,
+            (SceneMount::Staged, interval) => crate::MountMode::Staged {
+                interval: Duration::from_millis(interval.unwrap_or(DEFAULT_STAGE_INTERVAL_MS)),
+            },
+            (_, Some(_)) => {
+                return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into());
+            }
+        });
         if let Some(id) = id {
             node = node.identified(id);
         }
@@ -3013,17 +3041,7 @@ impl Request {
         Ok(match self {
             Self::Submit { root } => {
                 let changes = session.submit_with_lifecycle(root.build()?)?;
-                let lifecycle: Vec<_> = changes
-                    .into_iter()
-                    .map(|change| {
-                        let (event, node) = match change {
-                            Lifecycle::Mounted(node) => ("mounted", node),
-                            Lifecycle::Unmounted(node) => ("unmounted", node),
-                        };
-                        json!({ "event": event, "component": component(node) })
-                    })
-                    .collect();
-                json!({ "lifecycle": lifecycle })
+                json!({ "lifecycle": lifecycle(changes) })
             }
             Self::Query { selector, parent, children_only } => {
                 json!({ "keys": session.query_components(&selector, parent, children_only)? })
@@ -3284,6 +3302,10 @@ impl Request {
             }
             Self::RestoreMaximized => json!({ "restored": session.restore_maximized()? }),
             Self::Maximized => json!(session.maximized()?),
+            Self::PollDeferredMounts => {
+                let changes = session.poll_deferred_mounts()?;
+                json!({ "lifecycle": lifecycle(changes), "pending": session.pending_mounts()? })
+            }
             Self::PollFocusEvents => json!(session.poll_focus_events()?),
             Self::PollClick => json!(session.poll_click()?),
             Self::SetClickInterval { interval_ms } => {
@@ -3848,6 +3870,19 @@ pub(crate) fn transport_effect(effect: crate::TransportEffect) -> Value {
             json!({"effect": "unavailable", "reason": reason})
         }
     }
+}
+
+fn lifecycle(changes: Vec<Lifecycle>) -> Vec<Value> {
+    changes
+        .into_iter()
+        .map(|change| {
+            let (event, node) = match change {
+                Lifecycle::Mounted(node) => ("mounted", node),
+                Lifecycle::Unmounted(node) => ("unmounted", node),
+            };
+            json!({ "event": event, "component": component(node) })
+        })
+        .collect()
 }
 
 fn snapshot_hex(bytes: &[u8]) -> String {

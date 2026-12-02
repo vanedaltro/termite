@@ -341,6 +341,26 @@ fixture, named in its task, that runs through all six installed APIs.
 - The fuzzy score is an ordering contract, not a numeric one. Release cases
   assert relative order and matched character offsets but not Textual's
   floating-point scores.
+- Deferred and staged mounting is the node field `mount` (`deferred` or
+  `staged`, with `stage_interval_ms`). Rust has `Node::deferred`,
+  `Node::staged` and `Node::with_mount(MountMode)`. Pending nodes are held
+  outside the active tree, so queries, focus, updates, task owners and hit
+  testing treat them as unmounted. Validation still covers their keys.
+  Only children of rows and columns can be deferred, and only rows and
+  columns can stage. Other placements are rejected.
+- Mounts after a submit are reported by `poll_deferred_mounts`, which also
+  lists the pending keys. The submit reply reports only the nodes it mounts.
+- Textual's Reveal mounts its first child right away and each later child
+  20 ms after the previous one. Termite mounts the first staged child after
+  the container's first frame, like a deferred node, so the empty container
+  is painted once. Later children follow on clock steps at least the
+  interval apart, which defaults to 20 ms. A step is `advance_clock` or any
+  frame refresh, so live and browser sessions advance stages on their
+  realtime clocks. A step mounts at most one child per stage, so each child
+  arrives in order on its own step even after a long pause.
+- A node that mounts when nothing has focus can receive the default focus,
+  as with any submitted focusable node. Each screen keeps its own pending
+  nodes. A suspended screen keeps them until it is shown and painted again.
 
 ## Proposed named document features
 

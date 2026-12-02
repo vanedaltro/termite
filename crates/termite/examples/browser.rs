@@ -63,6 +63,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--header-clock") {
         session = Session::headless(Size::new(40, 4), Theme::default())?;
         configure_header_clock(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--deferred-mount") {
+        session = Session::headless(Size::new(30, 6), Theme::default())?;
+        configure_deferred_mount(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
@@ -337,6 +340,27 @@ fn configure_header_clock(session: &mut Session) -> Result<(), Box<dyn std::erro
         ],
     ))?;
     Ok(())
+}
+
+/// A deferred button and a staged column that mount after the first frames.
+fn configure_deferred_mount(session: &mut Session) -> Result<(), termite::Error> {
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::label(2, "Ready"),
+            Node::button(3, "Lazy", 61).deferred(),
+            Node::label(4, "Tail"),
+            Node::column(
+                5,
+                ["s1", "s2", "s3"]
+                    .into_iter()
+                    .zip(6..)
+                    .map(|(text, key)| Node::label(key, text))
+                    .collect(),
+            )
+            .staged(Duration::from_millis(300)),
+        ],
+    ))
 }
 
 fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {

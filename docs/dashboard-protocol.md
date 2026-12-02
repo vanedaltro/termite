@@ -494,6 +494,40 @@ and `scroll_x` crops display columns. Use stylesheet padding, border
 and caption options for a framed paragraph. Span styling and targets
 follow the visible cells.
 
+### Deferred and staged mounting
+
+In ABI 1.NEXT, a node can set `mount` to `immediate` (the default),
+`deferred` or `staged`. Nodes that omit it mount as before.
+
+- A `deferred` child of a `row` or `column` stays out of the active tree
+  until a frame has been painted without it. It mounts right after that
+  frame, so the next frame includes it. A deferred root, or a deferred
+  child of any other node kind, is rejected.
+- A `staged` `row` or `column` mounts with its parent, but its children
+  mount one at a time in authored order. The first child mounts after the
+  container's first frame. Each later child mounts on a later clock step,
+  at least `stage_interval_ms` after the previous one. The interval
+  defaults to 20 ms and must be nonzero. A step is an `advance_clock` or
+  any frame refresh, which also covers the realtime clock of live and
+  browser sessions. A step mounts at most one child per stage, however far
+  the clock moves. `stage_interval_ms` without `staged` is rejected.
+
+A pending node takes part in key validation, but queries, focus, layout,
+hit testing, updates, timers and workers ignore it until it mounts. Its
+submit reply omits it. A later `submit` keeps nodes that are already
+mounted, and keeps a stage's timing while its container stays mounted.
+Removing the parent discards its pending nodes. Each screen keeps its own
+pending nodes, and a suspended screen resumes them when it is shown again.
+A node below a released subtree that is itself deferred or staged waits for
+its own frame or step.
+
+`{"op":"poll_deferred_mounts"}` returns
+`{"lifecycle": [...], "pending": [keys]}`. `lifecycle` holds the mount
+events since the previous poll, in the same shape as the `submit` reply.
+`pending` lists the keys still waiting on the active screen, in the order
+they became pending. A `draw` reply lists the components after the frame,
+so it can already include nodes that the drawn frame left out.
+
 ## Scroll regions
 
 ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its child against the configured content extent and clips it to the allocated viewport. Wheel input and arrows reach the nearest enclosing region that can move after the target widget has handled its own input. Editors, choice lists, trees, tables, Markdown views, and logs forward each wheel axis that leaves their own offset unchanged. Page Up and Page Down move by one viewport height. Home and End move to the vertical limits. Focus on a descendant reveals it through nested regions. A caller can also explicitly focus the scroll node to scroll content that contains no controls. Scroll nodes leave ordinary Tab traversal to their descendants.
