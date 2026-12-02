@@ -65,10 +65,6 @@ jobs:
         run: |
           cargo test --locked -p termite-tui --features syntax --test syntax_profiles
           cargo test --locked -p termite-tui-ffi --features syntax --lib
-          cargo build --locked -p termite-tui-ffi --features syntax
-          library=target/debug/libtermite_ffi.so
-          if [[ "$RUNNER_OS" == macOS ]]; then library=target/debug/libtermite_ffi.dylib; fi
-          python3 tests/verify_syntax_grammar.py "$library"
       - name: Verify optional fullscreen backends
         env:
           RUSTUP_TOOLCHAIN: 1.88.0

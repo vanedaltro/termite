@@ -666,15 +666,20 @@ mod registry {
         if parser.set_language(language).is_err() {
             return Vec::new();
         }
-        let Some(tree) = parser.parse(text, None) else {
+        // Like pinned Textual, which ends every line with the document newline
+        // when it feeds the parser, parse a terminated last line. Grammars such
+        // as Markdown need it to close a final block. Captures stay in the text.
+        let source = format!("{text}\n");
+        let Some(tree) = parser.parse(&source, None) else {
             return Vec::new();
         };
         let mut cursor = QueryCursor::new();
-        let mut matches = cursor.matches(query, tree.root_node(), text.as_bytes());
+        let mut matches = cursor.matches(query, tree.root_node(), source.as_bytes());
         let mut captures = Vec::new();
         while let Some(found) = matches.next() {
             for capture in found.captures {
                 let range = capture.node.byte_range();
+                let range = range.start..range.end.min(text.len());
                 if range.start < range.end {
                     captures.push((range, found.pattern_index, capture.index));
                 }

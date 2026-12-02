@@ -276,6 +276,104 @@ mod enabled {
     }
 
     #[test]
+    fn inactive_modes_keep_their_profiles_referenced() {
+        let mut session = session();
+        mounted(&mut session);
+        // A mode may only select installed profiles.
+        let column = |profile| {
+            json!({"kind": "column", "key": 1,
+                   "children": [editor(30, "[1]", json!({"syntax_profile": profile}))]})
+        };
+        let error = run(
+            &mut session,
+            json!({"op": "add_screen_mode", "name": "bad", "root": column("missing")}),
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            DocumentError::Runtime(Error::InvalidSyntax(_))
+        ));
+        session
+            .define_syntax_profile(
+                "numbers",
+                SyntaxProfile::new("json", "one").query("(number) @string"),
+            )
+            .unwrap();
+        // A mode that was never shown still references its profile.
+        run(
+            &mut session,
+            json!({"op": "add_screen_mode", "name": "other", "root": column("numbers")}),
+        )
+        .unwrap();
+        invalid_syntax(session.remove_syntax_profile("numbers"));
+        // The default mode's editor stays referenced after switching away.
+        session.switch_screen_mode("other").unwrap();
+        assert_eq!(foreground(&mut session, 1, 0), Color::Indexed(2));
+        invalid_syntax(session.remove_syntax_profile("strings"));
+        session.switch_screen_mode("default").unwrap();
+        session.remove_screen_mode("other").unwrap();
+        session.remove_syntax_profile("numbers").unwrap();
+        invalid_syntax(session.remove_syntax_profile("strings"));
+    }
+
+    /// A parser entry point whose language reports an unsupported ABI.
+    unsafe extern "C" fn unsupported_abi() -> *const () {
+        // A generated language struct starts with its ABI version. Version 9
+        // predates every ABI the runtime accepts. The other fields stay zero.
+        #[repr(C)]
+        #[allow(dead_code)]
+        struct Language {
+            abi_version: u32,
+            rest: [u64; 64],
+        }
+        static LANGUAGE: Language = Language {
+            abi_version: 9,
+            rest: [0; 64],
+        };
+        (&raw const LANGUAGE).cast()
+    }
+
+    #[test]
+    fn grammar_with_an_unsupported_parser_abi_is_rejected() {
+        let mut session = session();
+        let language = unsafe { termite::SyntaxLanguageFn::from_raw(unsupported_abi) };
+        let message = invalid_syntax(session.register_syntax_grammar("old", language.into()));
+        assert!(message.contains("\"old\""), "{message}");
+        let catalog = session.syntax_catalog().unwrap();
+        assert!(catalog.grammars.iter().all(|grammar| grammar.name != "old"));
+    }
+
+    #[test]
+    fn markdown_heading_at_the_end_of_the_text_is_styled() {
+        // Like pinned Textual, the parser sees a terminated last line, so a
+        // heading without a trailing newline is a heading, not an error.
+        let mut session = session();
+        session
+            .define_syntax_profile("md", SyntaxProfile::new("markdown", "termite"))
+            .unwrap();
+        submit(
+            &mut session,
+            vec![
+                editor(
+                    10,
+                    "# Title",
+                    json!({"syntax_profile": "md", "read_only": true}),
+                ),
+                json!({"kind": "editor", "mode": "document", "key": 11, "value": "# Title\n",
+                       "rows": 2, "options": {"syntax_profile": "md", "read_only": true}}),
+            ],
+        )
+        .unwrap();
+        let frame = session.draw().unwrap();
+        for row in [0, 1] {
+            let marker = frame.cell(0, row).unwrap();
+            let text = frame.cell(2, row).unwrap();
+            assert_eq!((marker.symbol.as_str(), text.symbol.as_str()), ("#", "T"));
+            assert!(marker.style.bold && text.style.bold, "row {row}");
+        }
+    }
+
+    #[test]
     fn caller_grammar_registration_lifetime_and_replacement() {
         let mut session = session();
         invalid_syntax(

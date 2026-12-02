@@ -1677,15 +1677,19 @@ scroll and edit history. Removing a profile that any screen's editor selects,
 a theme that a profile uses, or a grammar that a profile uses is rejected.
 Packaged grammars cannot be removed or replaced.
 
-Paint is cached by editor, text, profile query and theme. Captures become
-UTF-8 byte ranges. Each grapheme takes the composed style at its first byte.
+Paint is cached by editor, text, profile query and theme. As in Textual,
+the parser sees the text with its last line terminated by a newline, so a
+final Markdown heading parses as a heading. Captures become UTF-8 byte
+ranges within the text. Each grapheme takes the composed style at its first byte.
 Broader captures apply first. For equal ranges, later query patterns apply
 last, so a later capture wins conflicting fields while compatible fields
 from other captures remain. Text predicates such as `#eq?`, `#match?` and
 `#any-of?` filter captures. Other directives, such as `#set!`, do not change
 paint. Selection and caret cells keep the editor selection background and
 bold over syntax paint, including syntax backgrounds, while the syntax
-foreground and attributes remain. Wrapping, scrolling and pointer positions
+foreground and attributes remain. Literal tab cells take the style of the
+capture around the tab. Redefining a mounted profile with another grammar
+reparses and repaints its editors. Wrapping, scrolling and pointer positions
 use the editor's normal geometry.
 
 Native grammars are registered outside the scene protocol through

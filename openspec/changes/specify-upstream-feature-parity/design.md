@@ -1419,18 +1419,31 @@ state on profile changes. Record remaining query behavior per language.
   as `#set!` and Textual-specific `#is?` predicates do not affect paint.
   The packaged SQL query matches integers with the Lua pattern `%d`, which
   the regex engine does not treat as a digit class. SQL integer literals
-  therefore use the query's later `@string` capture. The Markdown block
-  grammar leaves heading text without an `inline` capture, so only the
-  heading marker is styled.
+  therefore use the query's later `@string` capture.
+- Pinned Textual's parser read callback ends every line, including the
+  last, with the document newline. Termite likewise parses the text with
+  one trailing newline and clips captures to the text. Without it the
+  Markdown block grammar parses a heading at the end of the text as an
+  `ERROR` node, and no heading capture matches. With it,
+  `(atx_heading (inline) @heading)` matches, so the packaged theme makes
+  the heading marker and text bold, with or without a final newline.
 - A separately built caller grammar is verified with the PowerShell parser
   0.26.4, outside the packaged catalog. Rust tests register it through the
   typed API and the C entry point. `tests/verify_syntax_grammar.py`
-  compiles it as a shared module and registers it through the Python
-  binding.
+  compiles it as a shared module. A client per language in
+  `tests/syntax_grammar` and the `syntax_grammar` Rust example load that
+  module with `dlopen` (Lua through a small host module that returns the
+  entry point as light userdata) and register it through their own
+  bindings. The verifier requires identical replies from all six for
+  registration, paint, replacement, rejected removal and removal. Against
+  a feature-free library the five foreign clients report
+  `TERMITE_UNSUPPORTED`.
 - `tests/verify-consumers.sh` accepts `TERMITE_FEATURES=syntax` for a
   feature-enabled install. The syntax fixtures run when every consumer
   reports the feature available. Otherwise the verifier checks that every
-  consumer reports it unavailable.
+  consumer reports it unavailable. The syntax fixtures are listed in
+  `SYNTAX_FIXTURES` rather than registered with `verify_replay`, because
+  they need the optional feature.
 
 ## Proposed stylesheet line padding
 

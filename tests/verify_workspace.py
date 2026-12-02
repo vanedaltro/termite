@@ -101,7 +101,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         print(f"{name}: all {len(steps)} {fixture} replies match")
 
 
-SYNTAX_FIXTURES = ("editor-syntax-catalog", "editor-syntax-profiles")
+SYNTAX_FIXTURES = ("editor-syntax-catalog", "editor-syntax-profiles", "editor-syntax-switching")
 
 
 def syntax_available(stage, lua):
