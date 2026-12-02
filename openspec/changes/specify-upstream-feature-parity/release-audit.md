@@ -2145,6 +2145,72 @@ locally:
 Replay through the six installed APIs was not run here. It is left to
 the release suite.
 
+### Identified bindings remapped through atomic keymaps in ABI 1.103
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Keymaps were added in ABI 1.103. The pinned probe for Textual 8.2.8
+(`set_keymap` moves binding `ring` from F1 to F2) was checked against the
+pinned `BindingsMap.apply_keymap` and `App.set_keymap`/`update_keymap`
+source in the existing textual-venv.
+
+- Replay: [`keymaps.ndjson`](../../../tests/fixtures/keymaps.ndjson) has
+  72 requests and is registered in `tests/verify_workspace.py`. It covers:
+  - F1 dispatching before the keymap and only F2 dispatching after
+    `set_keymap` moves `ring` to F2.
+  - `update_keymap` merging a component-scope entry (k to e).
+  - A replacing keymap that drops the merged entry and gives `ring` two
+    chords (q and F3). Quit is reported as shadowed and q dispatches Ring.
+  - An atomic swap of two identified chords (`ring` to x, `close` to F1).
+  - The component binding leaving the hints when focus moves away.
+  - An entry applying to a binding registered later (F4 to F5).
+  - An empty keymap restoring every declared chord.
+  - Key hints and footer cells checked at five points.
+- Native replay on the branch: all 168 registered fixtures passed through
+  the Rust consumer.
+- Native tests:
+  [`keymaps.rs`](../../../crates/termite/tests/keymaps.rs) has 5 tests.
+  They cover the builders and the JSON shape; rejections (empty entry,
+  duplicate chord, blank id in a keymap or `bind_key`, unknown field,
+  closed session) with the previous keymap kept; precedence across owners
+  while focus moves; same-owner shadowing with earliest-registration ties;
+  and the keymap surviving unmount and applying when the binding is
+  registered again.
+- `cargo test --workspace --all-targets --locked` on the branch: 51
+  suites, 236 tests passed, 0 failed.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13 of 13 passed.
+- `tests/verify_dependency_profiles.py` passed: browser 73, alloc-only 11
+  and all-features 142 packages.
+- Clippy found nothing new in the files this change touched.
+- PTY check `verify_live_keymaps` passed natively.
+- Chromium check `verifyKeymaps` passed along with the rest of
+  `tests/verify_browser.cjs`.
+
+The branch marked the protocol entry "ABI 1.NEXT" and did not touch
+`termite_abi_version`. The merge assigned ABI 1.103. It adds no
+capability bit. The only conflict was in `design.md`, where both the
+component notification and keymap notes were kept.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 243 tests in
+  52 suites with 0 failures.
+- Native replay of all 169 registered fixtures passed, including all 72
+  keymaps replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
