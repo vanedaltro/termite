@@ -121,6 +121,9 @@ true only while a live terminal is attached and not suspended, and
 | Browser client | Written with `navigator.clipboard` when copied while dispatching a key press or pointer button | Unavailable |
 
 The browser host attaches the copied text to the response for that input.
+In ABI 1.NEXT the gesture also covers routing the input, so the Ctrl+C copy of
+a [screen text selection](dashboard-protocol.md#screen-text-selection) reaches
+the page.
 The page writes it within the gesture's activation and reports the
 result with a `termite:clipboard` event. Browser permission policy decides
 whether the write succeeds.

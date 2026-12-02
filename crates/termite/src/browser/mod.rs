@@ -347,14 +347,9 @@ fn apply(
         } => (input, outside_viewport),
         _ => return Ok(Value::Null),
     };
-    if !session.queue_interaction(input, outside_viewport)? {
-        return Ok(Value::Null);
-    }
-    let Some(routed) = session.poll_interaction(Duration::ZERO)? else {
-        return Ok(Value::Null);
-    };
     // Chromium grants clipboard writes after a key press or pointer button activation.
-    let gesture = match &routed.input {
+    // The grant covers routing, where a screen selection copy runs, and the dispatch.
+    let gesture = match &input {
         InteractionInput::Key { phase, .. } => *phase != crate::KeyPhase::Release,
         InteractionInput::Pointer { pointer, .. } => matches!(
             pointer,
@@ -362,14 +357,24 @@ fn apply(
         ),
         _ => false,
     };
+    if !session.queue_interaction(input, outside_viewport)? {
+        return Ok(Value::Null);
+    }
     if let Some(effects) = &mut session.browser_effects {
         effects.gesture = gesture;
     }
-    let dispatched = dispatch(session, &routed);
+    let dispatched = session
+        .poll_interaction(Duration::ZERO)
+        .and_then(|routed| match routed {
+            Some(routed) => dispatch(session, &routed).map(|()| Some(routed)),
+            None => Ok(None),
+        });
     if let Some(effects) = &mut session.browser_effects {
         effects.gesture = false;
     }
-    dispatched?;
+    let Some(routed) = dispatched? else {
+        return Ok(Value::Null);
+    };
     Ok(
         json!({"input": routed.input, "target": routed.target, "outcome": crate::document::event(routed.outcome)}),
     )

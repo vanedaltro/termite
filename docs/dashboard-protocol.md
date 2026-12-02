@@ -1776,3 +1776,26 @@ popping a screen discards its selection. Unmounting either end clears the
 selection, and later text updates clamp the ends to the new text. In Rust, use
 `Node::with_text_selection`, `Session::text_selection`,
 `Session::copy_text_selection` and `Session::clear_text_selection`.
+
+### Screen text selection
+
+ABI 1.NEXT adds `set_screen_selection` with `enabled`, which replies
+`{"screen_selection": enabled}`, and `screen_selection`, which returns the
+setting. It is off by default, so existing sessions are unchanged, and it
+applies to every screen of the session. While it is on, completed primary
+clicks counted by [click chains](workspace-protocol.md) act on selectable nodes:
+
+- The second click of a chain selects all text of the clicked node.
+- The third click selects from the start of the first to the end of the last
+  selectable node inside the clicked node's parent, skipping nodes without
+  `selectable`. A root node has no parent and selects only itself.
+- Every press still starts a new selection, so the first click and the fourth
+  and later clicks of a chain leave nothing selected. Dragging is unchanged.
+
+A Ctrl+C press with a nonempty selection copies its text with
+`copy_to_clipboard`, so the session clipboard is replaced and, after
+`set_clipboard_export`, the text is exported. The routed outcome is
+`updated` and the selection stays. Without a selection, or with the option
+off, Ctrl+C keeps interrupting. Application bindings on Ctrl+C and widgets
+that handle the key still take precedence. In Rust, use
+`Session::set_screen_selection` and `Session::screen_selection`.

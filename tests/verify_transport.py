@@ -984,6 +984,34 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "draw"}, b'"snapshot"')
             wait(b'}\n')
             request({"op": "inspect_cell", "column": 2, "row": 0}, b'"background":0')
+            # With screen selection, a live double click selects the label, a triple
+            # click its container, and a real Ctrl+C exports it with OSC 52.
+            import base64
+            request({"op": "set_screen_selection", "enabled": True}, b'{"screen_selection":true}')
+            request({"op": "set_clipboard_export", "enabled": True}, b"null")
+            for count, selected in [(2, b'"text":"Delta epsilon"'),
+                                    (3, b'"text":"Alpha beta gamma\\nDelta epsilon"')]:
+                for report in (b"\x1b[<0;3;2M", b"\x1b[<0;3;2m") * (1 if count == 3 else 2):
+                    send({"op": "poll_interaction", "timeout_ms": 1500})
+                    time.sleep(0.05)
+                    os.write(master, report)
+                    wait(b'"target":62')
+                    wait(b'}\n')
+                request({"op": "text_selection"}, selected)
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background":260')
+            request({"op": "inspect_cell", "column": 12, "row": 1}, b'"background":260')
+            request({"op": "inspect_cell", "column": 13, "row": 1}, b'"background":0')
+            send({"op": "poll_interaction", "timeout_ms": 1500})
+            time.sleep(0.05)
+            os.write(master, b"\x03")
+            wait(b'"outcome":{"kind":"updated"}')
+            wait(b'}\n')
+            copied = "Alpha beta gamma\nDelta epsilon"
+            assert b"\x1b]52;c;" + base64.b64encode(copied.encode()) + b"\x1b\\" in output, output
+            request({"op": "clipboard"}, json.dumps(copied).encode())
+            request({"op": "set_screen_selection", "enabled": False}, b'{"screen_selection":false}')
             # A bordered chart presentation keeps its plot as the overlay legend hides.
             request(reset, b'"lifecycle"')
             request({"op": "stylesheet", "css": "#plot { border: solid; }"}, b"null")
