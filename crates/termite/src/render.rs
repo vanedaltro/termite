@@ -3132,6 +3132,7 @@ impl<'view> Painter<'_, 'view> {
             ),
             Kind::LineGauge(_) => 0,
             Kind::Sparkline(plot) => plot.columns,
+            Kind::ChartPresentation(_) => 0,
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Header(header) => {
@@ -4687,6 +4688,10 @@ impl<'view> Painter<'_, 'view> {
             Kind::LineGauge(gauge) => {
                 let text = gauge.display(bounds.width);
                 self.paint_attributed_text(node.key, bounds, clip, &text, None, 1);
+            }
+            Kind::ChartPresentation(chart) => {
+                let text = chart.display(bounds.width, bounds.height);
+                self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
             }
             Kind::Sparkline(plot) => {
                 let area = Rect::new(

@@ -1997,3 +1997,31 @@ records layout, style precedence and plot geometry.
   nonzero area baselines, clipped crossings, overlapping colors,
   invalid bounds and old snapshots. Compare cells and styles across all
   six installed consumers, then check PTY and browser output.
+
+Implementation notes:
+
+- The scene selects the presentation with a `presentation` object on the
+  existing `chart` node, in place of `chart`. The two are exclusive, and
+  `marker_modes` stays with the legacy chart because each presentation
+  dataset names its own `marker`. Switching between them at one key keeps
+  the mounted chart. Rust exposes `ChartPresentation`, `ChartAxis`,
+  `ChartDataset`, `ChartDatasetKind`, `ChartLegend`, `ChartLegendLimit`,
+  `ChartLegendPosition`, `ChartAlignment` and `Node::chart_presentation`.
+- Tick placement refines Ratatui's. Every tick, including a single one,
+  sits at its evenly spaced position. Alignment anchors X labels to the
+  tick and Y labels within the gutter. X labels are pulled inside the
+  chart, and a label that would touch the previous one is omitted, as is
+  a label wider than its space. The gutter is capped at a third of the
+  width, like Ratatui. The X tick row needs three rows and the rule two.
+- Titles follow the probe and sit inside the plot. The legend is a
+  bordered box listing each named dataset's full marker glyph before its
+  name. A legend at a top or bottom position steps one row inward to
+  clear a title, as Ratatui does, and is hidden if it still covers one.
+- Lines are split at midpoints in data space until each piece near the
+  plot is within a thousand plot extents, then clipped in plot space.
+  This keeps the direction of segments with extreme finite endpoints.
+  Bars use the dataset baseline, and presentation bars are not grouped.
+  The area fill extends each rasterized line position toward the baseline,
+  so only visible segments are filled.
+- Without an explicit style, datasets use the legacy chart's palette by
+  index. An explicit style replaces it.

@@ -6,6 +6,7 @@ mod border_merge;
 pub mod browser;
 mod calendar;
 mod chart;
+mod chart_presentation;
 mod choice;
 mod chrome;
 mod color_policy;
@@ -64,6 +65,10 @@ use std::{
 pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
+pub use chart_presentation::{
+    ChartAlignment, ChartAxis, ChartDataset, ChartDatasetKind, ChartLegend, ChartLegendLimit,
+    ChartLegendPosition, ChartPresentation,
+};
 pub use choice::{
     Choice, ChoiceItem, ChoiceKind, FLOATING_SELECT_ROWS, RadioMode, SELECT_SEARCH_TIMEOUT,
     SelectAppearance, SelectPresentation, SelectValuePolicy,

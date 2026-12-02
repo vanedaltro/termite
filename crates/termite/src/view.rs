@@ -45,6 +45,7 @@ pub(crate) enum Kind {
         widget: Widget,
         modes: Vec<Option<MarkerMode>>,
     },
+    ChartPresentation(Box<crate::ChartPresentation>),
     Panes(Panes),
     Header(crate::chrome::Header),
     Footer(crate::chrome::Footer),
@@ -423,6 +424,11 @@ impl Node {
         )
     }
 
+    /// Draw a chart with measured ticks, an overlay legend and fractional datasets.
+    pub fn chart_presentation(key: Key, chart: crate::ChartPresentation) -> Self {
+        Self::new(key, Kind::ChartPresentation(Box::new(chart)))
+    }
+
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
         Self::new(key, Kind::Canvas(commands))
     }
@@ -646,6 +652,9 @@ impl Node {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::Sparkline(plot) if !plot.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::ChartPresentation(chart) if !chart.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::Header(header)
@@ -963,7 +972,9 @@ impl Node {
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,
             Kind::Widget(Widget::Table(_)) => ComponentKind::Table,
             Kind::Widget(Widget::Calendar(_)) => ComponentKind::Calendar,
-            Kind::Widget(Widget::Chart(_)) | Kind::MarkedChart { .. } => ComponentKind::Chart,
+            Kind::Widget(Widget::Chart(_))
+            | Kind::MarkedChart { .. }
+            | Kind::ChartPresentation(_) => ComponentKind::Chart,
             Kind::Widget(Widget::Markdown(_)) => ComponentKind::Markdown,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Panes(_) => ComponentKind::Panes,
@@ -1021,6 +1032,7 @@ impl Node {
                 .fold(0, u16::saturating_add),
             Kind::RichText(text) => text.desired_rows(width, None),
             Kind::Sparkline(plot) => plot.rows,
+            Kind::ChartPresentation(chart) => chart.rows,
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {
                 let header = u16::from(panes.has_header());

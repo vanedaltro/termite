@@ -1137,6 +1137,140 @@ impl SceneInlineText {
     }
 }
 
+/// The opt-in chart presentation. See `ChartPresentation`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartPresentation {
+    rows: u16,
+    x: SceneChartAxis,
+    y: SceneChartAxis,
+    #[serde(default)]
+    datasets: Vec<SceneChartDataset>,
+    #[serde(default = "default_chart_legend")]
+    legend: Option<SceneChartLegend>,
+}
+
+fn default_chart_legend() -> Option<SceneChartLegend> {
+    Some(SceneChartLegend::default())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartAxis {
+    min: f64,
+    max: f64,
+    title: Option<SceneInlineText>,
+    #[serde(default)]
+    ticks: Vec<SceneInlineText>,
+    #[serde(default)]
+    alignment: crate::ChartAlignment,
+    #[serde(default)]
+    style: SceneTextStyle,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartPoint {
+    x: f64,
+    y: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartDataset {
+    name: Option<SceneInlineText>,
+    kind: crate::ChartDatasetKind,
+    #[serde(default)]
+    points: Vec<SceneChartPoint>,
+    style: Option<SceneTextStyle>,
+    marker: Option<crate::MarkerMode>,
+    #[serde(default)]
+    baseline: f64,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneChartLegend {
+    position: crate::ChartLegendPosition,
+    width: SceneChartLegendLimit,
+    height: SceneChartLegendLimit,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum SceneChartLegendLimit {
+    Cells(u16),
+    Fraction(f64),
+    Uncapped,
+}
+
+impl Default for SceneChartLegendLimit {
+    fn default() -> Self {
+        Self::Fraction(0.25)
+    }
+}
+
+impl SceneChartLegendLimit {
+    fn build(self) -> crate::ChartLegendLimit {
+        match self {
+            Self::Cells(cells) => crate::ChartLegendLimit::Cells(cells),
+            Self::Fraction(fraction) => crate::ChartLegendLimit::Fraction(fraction),
+            Self::Uncapped => crate::ChartLegendLimit::Uncapped,
+        }
+    }
+}
+
+impl SceneChartAxis {
+    fn build(self) -> Result<crate::ChartAxis, DocumentError> {
+        Ok(crate::ChartAxis {
+            min: self.min,
+            max: self.max,
+            title: self.title.map(SceneInlineText::build).transpose()?,
+            ticks: self
+                .ticks
+                .into_iter()
+                .map(SceneInlineText::build)
+                .collect::<Result<_, _>>()?,
+            alignment: self.alignment,
+            style: self.style.build()?,
+        })
+    }
+}
+
+impl SceneChartPresentation {
+    fn build(self) -> Result<crate::ChartPresentation, DocumentError> {
+        let datasets = self
+            .datasets
+            .into_iter()
+            .map(|dataset| {
+                Ok(crate::ChartDataset {
+                    name: dataset.name.map(SceneInlineText::build).transpose()?,
+                    kind: dataset.kind,
+                    points: dataset
+                        .points
+                        .iter()
+                        .map(|point| (point.x, point.y))
+                        .collect(),
+                    style: dataset.style.map(SceneTextStyle::build).transpose()?,
+                    marker: dataset.marker,
+                    baseline: dataset.baseline,
+                })
+            })
+            .collect::<Result<_, DocumentError>>()?;
+        Ok(crate::ChartPresentation {
+            rows: self.rows,
+            x: self.x.build()?,
+            y: self.y.build()?,
+            datasets,
+            legend: self.legend.map(|legend| crate::ChartLegend {
+                position: legend.position,
+                width: legend.width.build(),
+                height: legend.height.build(),
+            }),
+        })
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SceneGaugeSegment {
@@ -1460,9 +1594,12 @@ enum SceneLayout {
         presentation: Option<Box<SceneSparklinePresentation>>,
     },
     Chart {
-        chart: Chart,
+        #[serde(default)]
+        chart: Option<Chart>,
         #[serde(default)]
         marker_modes: Vec<Option<crate::MarkerMode>>,
+        #[serde(default)]
+        presentation: Option<Box<SceneChartPresentation>>,
     },
     Calendar {
         date: CalendarDate,
@@ -2125,13 +2262,17 @@ impl SceneLayout {
             Self::Chart {
                 chart,
                 marker_modes,
-            } => {
-                if marker_modes.is_empty() {
+                presentation,
+            } => match (chart, presentation) {
+                (Some(chart), None) if marker_modes.is_empty() => {
                     Node::widget(key, Widget::chart(chart))
-                } else {
-                    Node::chart_with_markers(key, chart, marker_modes)
                 }
-            }
+                (Some(chart), None) => Node::chart_with_markers(key, chart, marker_modes),
+                (None, Some(presentation)) if marker_modes.is_empty() => {
+                    Node::chart_presentation(key, presentation.build()?)
+                }
+                _ => return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into()),
+            },
             Self::Calendar {
                 date,
                 featured,

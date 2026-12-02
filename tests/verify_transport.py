@@ -654,6 +654,44 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "draw"}, b'"snapshot"')
             wait(b'}\n')
             request({"op": "inspect_cell", "column": 2, "row": 0}, b'"background":0')
+            # A bordered chart presentation keeps its plot as the overlay legend hides.
+            request(reset, b'"lifecycle"')
+            request({"op": "stylesheet", "css": "#plot { border: solid; }"}, b"null")
+            presentation = {
+                "rows": 8,
+                "x": {"min": 0, "max": 1, "ticks": ["0", "1"], "style": {"foreground": 259}},
+                "y": {"min": 0, "max": 1, "alignment": "end",
+                      "ticks": ["lo", [{"text": "高", "style": {"foreground": 261}}]]},
+                "legend": {"position": "top", "width": "uncapped", "height": "uncapped"},
+                "datasets": [
+                    {"name": "cpu", "kind": "area", "marker": "braille", "style": {"foreground": 263},
+                     "points": [{"x": 0, "y": 0.25}, {"x": 1, "y": 0.75}]},
+                    {"kind": "line", "marker": {"custom": "*"}, "style": {"foreground": 262},
+                     "points": [{"x": -1, "y": 0.5}, {"x": 2, "y": 0.5}]},
+                ],
+            }
+            chart = {"op": "submit", "root": {"kind": "chart", "key": 70, "id": "plot",
+                                               "border_title": "Load", "presentation": presentation}}
+            request(chart, b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            assert b"cpu" in output and "高".encode() in output, output
+            request({"op": "inspect_cell", "column": 1, "row": 1},
+                    '"foreground":261,'.encode())
+            request({"op": "inspect_cell", "column": 1, "row": 1}, '"symbol":"高"'.encode())
+            request({"op": "inspect_cell", "column": 3, "row": 5}, '"symbol":"└"'.encode())
+            request({"op": "inspect_cell", "column": 12, "row": 2}, '"symbol":"⣿"'.encode())
+            request({"op": "inspect_cell", "column": 14, "row": 2}, b'"foreground":263,')
+            request({"op": "inspect_cell", "column": 14, "row": 2}, b'"symbol":"c"')
+            request({"op": "inspect_cell", "column": 4, "row": 3}, b'"foreground":262,')
+            presentation["legend"] = None
+            request(chart, b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 14, "row": 2}, '"symbol":"⢀"'.encode())
+            request({"op": "inspect_cell", "column": 11, "row": 3}, b'"symbol":"*"')
+            request({"op": "inspect_cell", "column": 5, "row": 4}, '"symbol":"⣿"'.encode())
+            request({"op": "stylesheet", "css": ""}, b"null")
             # Explicit color policies restyle, hide and recolor the committed cells.
             scene, stylesheet = color_policy_scene()
             request(reset, b'"lifecycle"')
