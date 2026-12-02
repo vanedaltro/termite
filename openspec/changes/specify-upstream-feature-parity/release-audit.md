@@ -3168,6 +3168,96 @@ Integration into `verify/milestone-6-handoff`:
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Widget part styles in ABI 1.118
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+All checks ran on d1c86ef (the second merge) with a private target dir,
+`/Users/edvane/work/termite/target/wps143`, using `CARGO_INCREMENTAL=0`
+and debuginfo off. The shared `target/worktrees` was not used for
+verification, because it produced the same false E0432 errors in
+`termite_render` that the review described. 1.88 used its own target
+dir, `wps143-188`.
+
+- **Formatting:** `cargo fmt --all --check` passes.
+- **Workspace tests:** `cargo test --workspace --locked`: 62 result
+  groups, 335 passed, 0 failed.
+- **Native fixtures:** all 186 registered fixtures pass, 10,140 replies
+  in total.
+  [`widget-part-styles`](../../../tests/fixtures/widget-part-styles.ndjson)
+  now has 333 replies and all match.
+- **Handoff fixtures:** `editor-cursor-decorations` (90),
+  `styled-choices` (108) and `styled-labels` (132) also match.
+- **Native part tests:**
+  [`widget_parts`](../../../crates/termite/tests/widget_parts.rs) passes
+  4 of 4, and
+  [`widget_part_regions`](../../../crates/termite/tests/widget_part_regions.rs)
+  passes 5 of 5.
+- **Rust 1.88:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+  --all-features --all-targets --locked` finishes with no warnings.
+- **OpenSpec:** `openspec validate specify-upstream-feature-parity
+  --strict` reports the change as valid.
+- **Dependency profiles:** `verify_dependency_profiles.py` checked 11
+  alloc-only and 142 all-features packages.
+- **Alloc-only build:** `termite-embedded-example` builds for
+  thumbv7em-none-eabihf.
+- **Live terminal:** the 26x8 fullscreen crossterm PTY suspension check
+  passes natively. That includes the widget-part and editor-decoration
+  live checks.
+- **Chromium:** `tests/verify_browser.cjs` exits 0 with 22 verified
+  lines. Among them are "widget part paint for editor line, bracket and
+  hover, separator rows and selected indicators" and "editor cursor
+  line, bracket matching, caret blink".
+- **Clippy:** it reports warnings, but none are in the merge-resolution
+  regions. The `render.rs` warnings are at lines 1260, 1368 and 3402,
+  outside them.
+
+New fixture steps, each checked by hand against the design:
+
+- The option supplies background 492 and bold, and the
+  `cursor-line-color: red` part paints the text red. All of that fills
+  to the right edge (col 13).
+- `(a[b)c]` with the caret on `(` has no match, because `)` does not
+  close the innermost `[`. The old byte scanner would have matched col 4.
+- With the caret on `[`, the partner `]` at col 6 is matched. Both cells
+  show the part's blue text over the option's 259 background, bold from
+  the line.
+- A field `g(y)` with the caret on `(` paints both brackets with the
+  green `bracket-match-background`.
+
+Five existing expectations in the fixture changed, all deliberately:
+
+- Three gutter cells on the cursor line now keep background 0.
+- The `#name` field's placeholder cell and its cell past the text now
+  take the green cursor line.
+
+Integration into `verify/milestone-6-handoff`:
+
+- **Branch:** the merge took `m6/widget-part-styles-fix` (d1c86ef), the
+  verified branch. It contains `m6/widget-part-styles` (35727a5) and the
+  follow-up tree, table, Markdown, separator and suggestion parts.
+- **ABI:** the branch marked the protocol entries "ABI 1.NEXT" and did
+  not touch `termite_abi_version`. The merge assigned ABI 1.118. It adds
+  no capability bit.
+- **Conflicts resolved:** `document.rs` and `verify_transport.py`. The
+  handoff's structured list items had reshaped the scene choice item, so
+  the merge adds `separator` to that item instead of keeping the
+  branch's copy. A separator item may still omit its label. A structured
+  list rejects separator items, as it rejects styled labels; a new case
+  in `widget_part_regions` checks that and that the same list mounts
+  without the separator. The PTY check keeps the structured list check's
+  own deadline and runs the widget-part check after it with its own
+  bound.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passed 346 tests in 67 result
+  groups with 0 failures. Native replay passes 188 of 188 registered
+  fixtures, including `widget-part-styles` (333 replies). The crossterm
+  PTY suspension check (26x8) passed. `openspec validate --all --strict`
+  passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
