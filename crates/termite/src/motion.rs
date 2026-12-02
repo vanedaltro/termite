@@ -203,6 +203,9 @@ pub(crate) struct Timeline {
     values: BTreeMap<TransitionId, MotionValue>,
     events: VecDeque<MotionEvent>,
     pub(crate) reduced_motion: bool,
+    /// Session time of the last focus change or editor input, from which a
+    /// blinking caret counts its visible and hidden phases.
+    pub(crate) caret_epoch: Duration,
 }
 
 impl Timeline {

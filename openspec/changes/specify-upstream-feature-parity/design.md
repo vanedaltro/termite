@@ -825,6 +825,31 @@ style, wide glyph hits, runtime replacement and inline click behavior.
   that a new Select commit replaces the preview's attributes, clearing
   selects the configured prompt, and multi-select toggles retain the
   first line's inline attributes.
+- Editor cursor decorations are the editor options `cursor_line` and
+  `matching_bracket`, which take text styles, and `caret_blink`. All are off
+  by default, so existing editors paint as before. Textual enables all three
+  by default. The release case is `tests/fixtures/editor-cursor-decorations.ndjson`.
+- As in Textual's `_render_line`, the cursor line is the caret's source
+  line, so every soft-wrapped row of it is styled. Its style extends from
+  the end of the text to the editor's right edge. The extension is painted
+  without hit targets, so pointer mapping is unchanged. Syntax colors paint
+  over the line style. The line-number gutter keeps its own style, because
+  Termite has no separate cursor-gutter style.
+- Brackets follow `find_matching_bracket`. The bracket is the character
+  after the caret, and the search skips nested pairs of any kind. A closing
+  bracket that does not close the innermost opening one is ignored. Nothing
+  is styled while text is selected. Like Textual, the cursor line and
+  brackets also paint while the editor is unfocused. The visible caret and
+  the selection paint over both.
+- The caret blinks with Textual's 0.5 s interval. The phase is derived from
+  a session-clock epoch that focus changes and editor input reset. A
+  headless replay therefore steps the blink with `advance_clock`, and a live
+  terminal wakes at each phase change. Textual hides the caret on a mouse
+  press until release. Termite restarts the blink visible on both press and
+  release. A read-only editor never blinks, as in Textual, and reduced
+  motion keeps the caret steady.
+- The styles are rejected on a masked field or a template field, where the
+  cell positions would reveal the value's structure.
 
 ## Proposed widget part styles
 

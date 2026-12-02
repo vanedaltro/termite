@@ -643,6 +643,61 @@ def verify_live_item_grid(request, wait, output, slave, process):
     wait(b'}\n')
 
 
+def verify_live_editor_decorations(master, send, request, wait, output):
+    """A live editor paints its cursor line and brackets and blinks its caret while idle."""
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "submit", "root": {"kind": "editor", "mode": "document", "key": 90, "rows": 4,
+                                      "value": "fn main {\n  a(b)\n}", "options": {
+                                          "cursor_line": {"background": 492},
+                                          "matching_bracket": {"background": 259, "bold": True},
+                                          "caret_blink": True}}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # A real pointer press places the caret on the opening brace at (8, 0).
+    for suffix in (b"M", b"m"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, b"\x1b[<0;9;1" + suffix)
+        wait(b'"target":90')
+        wait(b'}\n')
+    request({"op": "widget_state", "key": 90}, b'"cursor":8')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The cursor line reaches the right edge; the partner brace has the bracket style.
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background":492')
+    request({"op": "inspect_cell", "column": 25, "row": 0}, b'"background":492')
+    request({"op": "inspect_cell", "column": 25, "row": 0}, b'"owner":90')
+    request({"op": "inspect_cell", "column": 0, "row": 2}, b'"background":259')
+    request({"op": "inspect_cell", "column": 0, "row": 1}, b'"background":0')
+    # With no input, the idle poll repaints the caret cell as it blinks, and
+    # the committed caret cell shows both phases over two intervals.
+    send({"op": "poll_interaction", "timeout_ms": 700})
+    wait(b"null")
+    assert b"\x1b[1;9H" in output, bytes(output)
+    phases = set()
+    deadline = time.monotonic() + 1.2
+    while len(phases) < 2 and time.monotonic() < deadline:
+        request({"op": "inspect_cell", "column": 8, "row": 0}, b'"background"')
+        wait(b'}\n')
+        phases.add(int(re.search(rb'"background":(\d+)', output).group(1)))
+        time.sleep(0.1)
+    assert phases == {259, 260}, phases
+    # Reduced motion keeps the caret steady.
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    for _ in range(3):
+        request({"op": "inspect_cell", "column": 8, "row": 0}, b'"background":260')
+        wait(b'}\n')
+        time.sleep(0.25)
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    # Drain the click and the selection event the caret placement recorded.
+    request({"op": "poll_click"}, b'"key":90')
+    wait(b'}\n')
+    request({"op": "poll_click"}, b"null")
+    request({"op": "poll_widget"}, b'"event":"selection"')
+    wait(b'}\n')
+    request({"op": "poll_widget"}, b"null")
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -661,7 +716,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             stderr=subprocess.PIPE, start_new_session=True, env=environment,
         )
         output = bytearray()
-        deadline = time.monotonic() + 12
+        deadline = time.monotonic() + 20
 
         def wait(marker):
             wait_for(master, output, marker, deadline)
@@ -784,6 +839,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_keymaps(request, send, wait, output, master)
             verify_live_deferred_mount(request, wait, output)
             verify_live_item_grid(request, wait, output, slave, process)
+            verify_live_editor_decorations(master, send, request, wait, output)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")

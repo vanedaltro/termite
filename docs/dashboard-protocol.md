@@ -471,6 +471,14 @@ In ABI 1.72, document editors display literal tabs at four-cell stops by default
 
 Set `options.tab_mode` to `indent` (the default) to insert the configured indent, `literal` to insert a tab byte, `spaces` to insert spaces through the next stop, or `focus` to move focus with Tab and Shift+Tab. In the Rust API, use `Editor::set_document_tabs` with a positive width and a `DocumentTabMode`.
 
+In ABI 1.NEXT, editors accept three optional cursor decorations, all off by default:
+
+- `options.cursor_line` is a text style (`foreground`, `background`, `bold`) for the caret's source line. It covers every visible row of that line, including soft-wrapped continuations, and extends from the end of the text to the editor's right edge. The line-number gutter keeps its own style. Syntax colors paint over the cursor-line style.
+- `options.matching_bracket` is a text style for a `(`, `[` or `{` (or its closing partner) directly after the caret and for its matching partner. The search skips nested pairs of any kind and ignores a closing bracket that does not close the innermost open one, like Textual's TextArea. It styles nothing while text is selected or when the bracket has no partner.
+- `options.caret_blink: true` hides and shows the focused caret every 500 ms on the session clock. Focusing the editor, key presses, pastes, and pointer presses and releases over it restart the blink with the caret visible. A read-only editor and a session with reduced motion keep the caret steady.
+
+The selection and the visible caret paint over both styles, so a bracket under the caret shows its bracket style while the caret is hidden or the editor is unfocused. Decorations change only cell styles. Symbols, scroll offsets, hit targets and pointer mapping stay the same. A `cursor_line` or `matching_bracket` style on a masked field or a field with a `template` is rejected. A blinking caret is allowed on any editor. In the Rust API, set the styles with `Editor::set_cursor_decorations` and the blink with `Editor::caret_blink`.
+
 After keyboard caret movement or an edit, an unwrapped editor keeps
 the caret visible when its viewport changes size. Horizontal scrolling
 reveals every cell of the caret glyph when it fits. Wheel panning keeps

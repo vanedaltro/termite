@@ -364,6 +364,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "editor-soft-wrap")
     verify_replay(stage, sys.argv[2], "editor-tabs")
     verify_replay(stage, sys.argv[2], "editor-pointer-selection")
+    verify_replay(stage, sys.argv[2], "editor-cursor-decorations")
     verify_replay(stage, sys.argv[2], "cross-widget-selection")
     verify_replay(stage, sys.argv[2], "screen-text-selection")
     verify_replay(stage, sys.argv[2], "rule-orientation")
