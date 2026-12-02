@@ -1230,7 +1230,7 @@ Structural nodes include `header`, `footer`, `separator`,
 `welcome` with `title` and `subtitle`. `set_title` changes the title
 shown in headers. Footers display the current winning keyboard bindings.
 
-ABI 1.NEXT adds oriented rules and formatted digits. A `rule` node takes
+ABI 1.94 adds oriented rules and formatted digits. A `rule` node takes
 `orientation` (`horizontal` by default, or `vertical`) and `stroke`
 (`solid` by default, `ascii`, `dashed`, `double`, `heavy`, `thick`, or
 `blank` with the aliases `hidden` and `none`). Its stylesheet type is
@@ -1505,7 +1505,7 @@ semantic-only.
 ### Text selection across components
 
 ABI 1.83 adds `selectable: true` on `label`, `rich_text` and `markup`
-nodes. ABI 1.NEXT also accepts it on `digits`. Submitting it on any other node is rejected; `false` is accepted
+nodes. ABI 1.94 also accepts it on `digits`. Submitting it on any other node is rejected; `false` is accepted
 everywhere and is the default, so existing scenes are unchanged. Pressing the
 primary button on a selectable node starts a selection, and dragging moves
 its end over any selectable node on the active screen. Nodes without the

@@ -1578,6 +1578,65 @@ locally:
 Replay through the six installed APIs was not run here. It is left to
 the release suite.
 
+### Oriented rules and formatted Digits in ABI 1.94
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Oriented rules and formatted Digits were checked on commit `27fd5bd`
+(`m6/rules-digits`, rebased onto `verify/milestone-6-handoff` at
+`e89d7e1`).
+
+The scene gains a `rule` node with an orientation (horizontal or
+vertical) and a stroke: ascii, dashed, double, heavy, solid, thick or
+blank. `hidden` and `none` are aliases for blank. The rule's margins
+default through the stylesheet cascade. Digits gain a formatted text
+mode next to the integer value. `set_digits` updates it under the same
+key and keeps the component's identity. Rust adds `Node::rule`,
+`Rule::horizontal`, `Rule::vertical` and `Node::formatted_digits`. The
+fields are documented in
+[`dashboard-protocol.md`](../../../docs/dashboard-protocol.md).
+
+Results:
+
+- `cargo test --workspace --all-targets --locked --no-fail-fast` ran 185
+  tests in 44 targets with 0 failures. This includes the 7 tests in
+  [`rules_digits.rs`](../../../crates/termite/tests/rules_digits.rs) for
+  rejections, keyed updates, stroke weight and selection.
+- Native replay of all 156 registered fixtures passed with no failures,
+  including the new
+  [`rule-orientation.ndjson`](../../../tests/fixtures/rule-orientation.ndjson)
+  and
+  [`digits-formatted.ndjson`](../../../tests/fixtures/digits-formatted.ndjson).
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` was clean. It was run again after the source
+  was touched.
+- `openspec validate --all --strict`: 13 of 13 items passed.
+- `verify_dependency_profiles.py` passed: alloc-only renderer 11
+  packages, all-features workspace 142 packages, no Ratatui.
+
+This unit requires no live profiles.
+
+The branch marked the protocol entries "ABI 1.NEXT". The merge assigned
+ABI 1.94. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 189 tests in
+  45 suites with 0 failures.
+- Native replay of all 157 registered fixtures passed, including all 24
+  rule-orientation and 37 digits-formatted replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
