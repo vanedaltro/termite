@@ -96,6 +96,26 @@ enum Request {
         name: String,
     },
     ThemeNames,
+    SyntaxCatalog,
+    DefineSyntaxTheme {
+        name: String,
+        styles: BTreeMap<String, SceneSyntaxStyle>,
+    },
+    RemoveSyntaxTheme {
+        name: String,
+    },
+    DefineSyntaxProfile {
+        name: String,
+        grammar: String,
+        theme: String,
+        query: Option<String>,
+    },
+    RemoveSyntaxProfile {
+        name: String,
+    },
+    RemoveSyntaxGrammar {
+        name: String,
+    },
     ThemeState,
     Token {
         name: String,
@@ -935,6 +955,35 @@ struct SceneAttributedSpan {
     target: Option<TextTarget>,
     #[serde(default)]
     attributes: SceneTextAttributes,
+}
+
+/// Style fields for one syntax capture.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneSyntaxStyle {
+    foreground: Option<u32>,
+    background: Option<u32>,
+    bold: Option<bool>,
+    dim: Option<bool>,
+    italic: Option<bool>,
+    underline: Option<Underline>,
+    strike: Option<bool>,
+    reverse: Option<bool>,
+}
+
+impl SceneSyntaxStyle {
+    fn build(self) -> Result<crate::SyntaxStyle, DocumentError> {
+        Ok(crate::SyntaxStyle {
+            foreground: self.foreground.map(color).transpose()?,
+            background: self.background.map(color).transpose()?,
+            bold: self.bold,
+            dim: self.dim,
+            italic: self.italic,
+            underline: self.underline,
+            strike: self.strike,
+            reverse: self.reverse,
+        })
+    }
 }
 
 #[derive(Default, Deserialize)]
@@ -2091,6 +2140,7 @@ struct SceneEditorOptions {
     tab_width: Option<std::num::NonZeroU16>,
     tab_mode: Option<crate::DocumentTabMode>,
     syntax: Option<EditorSyntax>,
+    syntax_profile: Option<String>,
     indent: Option<String>,
     suggestions: Vec<String>,
     completion: Option<crate::FieldCompletion>,
@@ -2120,7 +2170,11 @@ impl SceneEditorOptions {
                 self.tab_mode.unwrap_or_default(),
             )?;
         }
+        if self.syntax.is_some() && self.syntax_profile.is_some() {
+            return Err("syntax and syntax_profile are exclusive");
+        }
         editor.syntax = self.syntax;
+        editor.syntax_profile = self.syntax_profile;
         if let Some(indent) = self.indent {
             editor.indent = indent;
         }
@@ -3474,6 +3528,55 @@ impl Request {
                 json!(null)
             }
             Self::ThemeNames => json!({ "names": session.theme_names()? }),
+            Self::SyntaxCatalog => {
+                let catalog = session.syntax_catalog()?;
+                let grammars: Vec<_> = catalog
+                    .grammars
+                    .iter()
+                    .map(|grammar| {
+                        json!({
+                            "name": grammar.name,
+                            "abi": grammar.abi,
+                            "packaged": grammar.packaged,
+                            "packaged_query": grammar.packaged_query,
+                        })
+                    })
+                    .collect();
+                json!({
+                    "available": catalog.available,
+                    "grammars": grammars,
+                    "themes": catalog.themes,
+                    "profiles": catalog.profiles,
+                })
+            }
+            Self::DefineSyntaxTheme { name, styles } => {
+                let theme = styles.into_iter().try_fold(
+                    crate::SyntaxTheme::new(),
+                    |theme, (capture, style)| -> Result<_, DocumentError> {
+                        Ok(theme.style(capture, style.build()?))
+                    },
+                )?;
+                session.define_syntax_theme(&name, theme)?;
+                json!(null)
+            }
+            Self::RemoveSyntaxTheme { name } => {
+                session.remove_syntax_theme(&name)?;
+                json!(null)
+            }
+            Self::DefineSyntaxProfile { name, grammar, theme, query } => {
+                let mut profile = crate::SyntaxProfile::new(grammar, theme);
+                profile.query = query;
+                session.define_syntax_profile(&name, profile)?;
+                json!(null)
+            }
+            Self::RemoveSyntaxProfile { name } => {
+                session.remove_syntax_profile(&name)?;
+                json!(null)
+            }
+            Self::RemoveSyntaxGrammar { name } => {
+                session.remove_syntax_grammar(&name)?;
+                json!(null)
+            }
             Self::ThemeState => {
                 let state = session.theme_state()?;
                 let encode = crate::render::encode_color;

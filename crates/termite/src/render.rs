@@ -1414,6 +1414,8 @@ pub(crate) struct Details<'a> {
     pub timeline: &'a Timeline,
     pub now: Duration,
     pub stream_cache: Option<&'a RefCell<StreamCache>>,
+    /// Syntax profiles that editors may select.
+    pub syntax: Option<&'a crate::syntax_profile::SyntaxRegistry>,
     /// A component that replaces the screen's normal arrangement.
     pub maximized: Option<Key>,
     /// The wall time that header clocks display.
@@ -4645,6 +4647,16 @@ impl<'view> Painter<'_, 'view> {
         self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
     }
 
+    /// Composed paint for an editor that selects a session syntax profile.
+    fn editor_syntax(
+        &self,
+        key: Key,
+        editor: &crate::Editor,
+    ) -> Option<crate::syntax_profile::SyntaxPaint> {
+        let profile = editor.syntax_profile.as_deref()?;
+        self.details.syntax?.paint(key, profile, editor.value())
+    }
+
     /// The cursor-line fill of an editor: the rows of the caret's source line
     /// and the editor's own `cursor_line` style under any stylesheet part.
     fn editor_line(
@@ -5344,6 +5356,7 @@ impl<'view> Painter<'_, 'view> {
                     rows,
                     self.editor_caret(node.key, &widget.editor),
                     &layout,
+                    self.editor_syntax(node.key, &widget.editor),
                 );
                 let columns = if self.content_alignment()[0] != AxisAlignment::Start {
                     layout.aligned_width(&widget.editor, scroll, rows)
@@ -5358,7 +5371,8 @@ impl<'view> Painter<'_, 'view> {
             Kind::Widget(crate::Widget::Editor(editor)) => {
                 let parts = self.styles.widget_parts(&self.path, self.details.selectors);
                 let caret = self.editor_caret(node.key, &editor.editor);
-                let (text, scroll) = editor.display(caret, bounds, parts.as_ref());
+                let syntax = self.editor_syntax(node.key, &editor.editor);
+                let (text, scroll) = editor.display(caret, bounds, parts.as_ref(), syntax);
                 if scroll != (editor.scroll_x, editor.scroll_y) {
                     Arc::make_mut(&mut self.frame.unwrapped_editor_scrolls)
                         .insert(node.key, scroll);

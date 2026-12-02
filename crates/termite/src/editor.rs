@@ -9,6 +9,7 @@ use crate::{
     AttributedRichText, AttributedTextSpan, EditorSyntax, InteractionInput, KeyPhase, KeySymbol,
     Modifiers, RichText, TextSpan, TextStyle,
     parts::{Part, PartStyle, WidgetParts},
+    syntax_profile::SyntaxPaint,
 };
 
 const HISTORY_LIMIT: usize = 64;
@@ -134,6 +135,8 @@ pub struct Editor {
     /// Blink the focused caret on the session clock unless the editor is
     /// read-only or the session prefers reduced motion.
     pub caret_blink: bool,
+    /// A session syntax profile name. When set it replaces `syntax` paint.
+    pub syntax_profile: Option<String>,
     pub(crate) scroll_anchor: ScrollAnchor,
     preferred_column: Option<usize>,
 }
@@ -178,6 +181,7 @@ impl Editor {
             cursor_line: None,
             matching_bracket: None,
             caret_blink: false,
+            syntax_profile: None,
             scroll_anchor: ScrollAnchor::Initial,
             preferred_column: None,
         }
@@ -1080,6 +1084,7 @@ impl Editor {
             u16::MAX,
             rows,
             EditorCaret::default(),
+            None,
         )
         .into_text()
     }
@@ -1092,6 +1097,7 @@ impl Editor {
         columns: u16,
         rows: u16,
         caret: EditorCaret,
+        syntax: Option<SyntaxPaint>,
     ) -> AttributedRichText {
         self.display_view(
             EditorPaint::new(self, selection_style, parts),
@@ -1103,6 +1109,7 @@ impl Editor {
             },
             caret,
             None,
+            syntax,
         )
     }
 
@@ -1114,6 +1121,7 @@ impl Editor {
         rows: u16,
         caret: EditorCaret,
         layout: &EditorLayout,
+        syntax: Option<SyntaxPaint>,
     ) -> AttributedRichText {
         self.display_view(
             EditorPaint::new(self, selection_style, parts),
@@ -1125,6 +1133,7 @@ impl Editor {
             },
             caret,
             Some(layout),
+            syntax,
         )
     }
 
@@ -1134,10 +1143,11 @@ impl Editor {
         viewport: EditorViewport,
         caret_state: EditorCaret,
         layout: Option<&EditorLayout>,
+        syntax: Option<SyntaxPaint>,
     ) -> AttributedRichText {
         let focused = caret_state.focused;
         if self.mode == EditMode::Document && self.mask.is_none() && self.value().contains('\t') {
-            return self.display_tabbed(viewport, paint, caret_state, layout);
+            return self.display_tabbed(viewport, paint, caret_state, layout, syntax);
         }
         let EditorViewport {
             rows,
@@ -1173,7 +1183,7 @@ impl Editor {
             }
             return clipped(spans, scroll_x, scroll_y, rows);
         }
-        let mut styles = EditorStyles::new(self, paint, caret_state);
+        let mut styles = EditorStyles::new(self, paint, caret_state, syntax);
         let caret = styles.caret_style();
         let mut spans: Vec<AttributedTextSpan> = Vec::new();
         if self.state.text.is_empty() {
@@ -1255,9 +1265,10 @@ impl Editor {
         paint: EditorPaint,
         caret_state: EditorCaret,
         layout: Option<&EditorLayout>,
+        syntax: Option<SyntaxPaint>,
     ) -> AttributedRichText {
         let focused = caret_state.focused;
-        let mut styles = EditorStyles::new(self, paint, caret_state);
+        let mut styles = EditorStyles::new(self, paint, caret_state, syntax);
         let caret = styles.caret_style();
         let mut spans: Vec<AttributedTextSpan> = Vec::new();
         let first = usize::from(viewport.scroll_y);
@@ -1452,6 +1463,7 @@ pub(crate) fn caret_blink_visible(epoch: std::time::Duration, now: std::time::Du
 struct EditorStyles {
     highlights: Vec<(Range<usize>, TextStyle)>,
     index: usize,
+    syntax: Option<SyntaxPaint>,
     selection: Range<usize>,
     paint: EditorPaint,
     caret: Option<usize>,
@@ -1462,14 +1474,21 @@ struct EditorStyles {
 }
 
 impl EditorStyles {
-    fn new(editor: &Editor, paint: EditorPaint, caret: EditorCaret) -> Self {
+    fn new(
+        editor: &Editor,
+        paint: EditorPaint,
+        caret: EditorCaret,
+        syntax: Option<SyntaxPaint>,
+    ) -> Self {
         let cursor = editor.cursor();
+        let syntax = syntax.filter(|_| editor.mask.is_none());
         Self {
             highlights: editor
                 .syntax
-                .filter(|_| editor.mask.is_none())
+                .filter(|_| editor.mask.is_none() && syntax.is_none())
                 .map_or_else(Vec::new, |syntax| syntax.highlights(editor.value())),
             index: 0,
+            syntax,
             selection: editor.selection(),
             paint,
             caret: caret.shown().then_some(cursor),
@@ -1512,8 +1531,46 @@ impl EditorStyles {
         self.paint.gutter.unwrap_or_default()
     }
 
+    /// The run of profile paint that covers `offset`, if a profile paints.
+    fn syntax_run(&mut self, offset: usize) -> Option<PartStyle> {
+        let runs = self.syntax.as_ref()?;
+        while runs
+            .get(self.index)
+            .is_some_and(|(range, ..)| range.end <= offset)
+        {
+            self.index += 1;
+        }
+        Some(
+            runs.get(self.index)
+                .filter(|(range, ..)| range.contains(&offset))
+                .map_or_else(PartStyle::default, |(_, style, attributes)| PartStyle {
+                    style: *style,
+                    attributes: *attributes,
+                }),
+        )
+    }
+
     fn at(&mut self, offset: usize) -> PartStyle {
         let line = self.line(offset);
+        let selected = self.caret == Some(offset) || self.selection.contains(&offset);
+        if let Some(mut run) = self.syntax_run(offset) {
+            // Profile paint composes under the selection and caret, whose set
+            // fields win; a selected cell drops the profile's reverse flag.
+            if selected {
+                run.attributes.reverse = None;
+                let part = if self.caret == Some(offset) {
+                    self.paint.caret
+                } else {
+                    self.paint.selection
+                };
+                return part.over(run.over(line));
+            }
+            let syntax = run.over(line);
+            return match self.paint.bracket_match {
+                Some(bracket) if self.brackets.contains(&Some(offset)) => bracket.over(syntax),
+                _ => syntax,
+            };
+        }
         if self.caret == Some(offset) {
             return self.paint.caret.over(line);
         }

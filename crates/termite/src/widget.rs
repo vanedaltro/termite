@@ -65,6 +65,7 @@ impl EditorWidget {
         caret: EditorCaret,
         bounds: Rect,
         parts: Option<&crate::parts::WidgetParts>,
+        syntax: Option<crate::syntax_profile::SyntaxPaint>,
     ) -> (AttributedRichText, (u16, u16)) {
         let rows = bounds.height.min(self.rows);
         let scroll = self.unwrapped_scroll(bounds.width, rows);
@@ -75,6 +76,7 @@ impl EditorWidget {
             bounds.width,
             rows,
             caret,
+            syntax,
         );
         (text, scroll)
     }
@@ -92,7 +94,7 @@ impl EditorWidget {
         }
     }
 
-    fn unwrapped_scroll(&self, columns: u16, rows: u16) -> (u16, u16) {
+    pub(crate) fn unwrapped_scroll(&self, columns: u16, rows: u16) -> (u16, u16) {
         let (mut x, mut y) = (self.scroll_x, self.scroll_y);
         if self.editor.scroll_anchor == ScrollAnchor::Caret {
             let (column, row, width) = self.editor.caret_cells();
@@ -384,7 +386,7 @@ impl Widget {
         let focused = caret.focused;
         let text = match self {
             Self::Editor(widget) => {
-                let (text, scroll) = widget.display(caret, bounds, None);
+                let (text, scroll) = widget.display(caret, bounds, None, None);
                 return (text.into_text(), Some(scroll));
             }
             Self::Choice(widget) => widget.display(focused, bounds.height, bounds.width),
@@ -1182,6 +1184,7 @@ impl Session {
                     timeline: &snapshot.timeline,
                     now: std::time::Duration::ZERO,
                     stream_cache: None,
+                    syntax: None,
                     maximized: None,
                     loading: None,
                     wall_time: &wall_time,

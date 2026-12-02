@@ -379,6 +379,7 @@ async function verify() {
         assert.match(trace, /ClientDisconnected/);
         console.log("Chromium SVG glyph clipping and decoration colors, input, pointer exit and cancellation, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
         await verifyScreenOverlay(page);
+        await verifySyntax(page);
         await verifyChartPresentation(page);
         await verifyScrollMotion(page);
         await verifyScrollAnchor(page);
@@ -401,6 +402,60 @@ async function verify() {
         await verifyCommandFuzzy(page);
     } finally {
         if (browser) await browser.close();
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifySyntax(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--syntax"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 64});
+        await page.goto(url);
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 24);
+        if (trace.includes("SyntaxUnavailable")) {
+            console.log("Chromium syntax profiles skipped: the library lacks the syntax feature");
+            return;
+        }
+        const cell = (column, row = 0) => page.evaluate(([column, row]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            const {symbol, width, foreground, attributes} = cells[row * columns + column];
+            return [symbol, width, foreground, Boolean(attributes?.italic)];
+        }, [column, row]);
+        const styled = (column, symbol) => page.waitForFunction(([column, symbol]) => {
+            const found = window.lastTermiteFrame.cells[column];
+            return found.symbol === symbol && found.attributes?.italic;
+        }, [column, symbol]);
+        await styled(2, "a");
+        assert.deepEqual(await cell(0), ["[", 1, "#ffffff", false]);
+        assert.deepEqual(await cell(2), ["a", 1, "#008000", true]);
+        const italicGlyph = page.locator("#screen > span > i.cell-glyph").filter({hasText: /^a$/}).first();
+        assert.equal(await italicGlyph.evaluate((glyph) => glyph.style.fontStyle), "italic");
+        // A click places the caret before "a"; a typed wide glyph joins the string.
+        await page.mouse.click(2 * 8 + 4, 8);
+        await page.locator("#screen").evaluate((screen) => screen.dispatchEvent(
+            new KeyboardEvent("keydown", {key: "界", bubbles: true, cancelable: true})));
+        await styled(2, "界");
+        assert.deepEqual(await cell(2), ["界", 2, "#008000", true]);
+        assert.deepEqual(await cell(4), ["a", 1, "#008000", true]);
+        await page.keyboard.press("Control+z");
+        await styled(2, "a");
+        // A wider viewport repaints the same syntax over more columns.
+        await page.setViewportSize({width: 256, height: 64});
+        await page.waitForFunction(() => window.lastTermiteFrame.columns === 32);
+        await styled(2, "a");
+        assert.deepEqual(await cell(5), ["]", 1, "#ffffff", false]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium syntax profile paint, wide input, undo and resize verified");
+    } finally {
         output.close();
         if (host.exitCode === null) host.kill();
     }

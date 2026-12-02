@@ -59,6 +59,12 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: cargo check --workspace --all-features --all-targets --locked
+      - name: Test optional syntax profiles
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          cargo test --locked -p termite-tui --features syntax --test syntax_profiles
+          cargo test --locked -p termite-tui-ffi --features syntax --lib
       - name: Verify optional fullscreen backends
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
@@ -80,9 +86,14 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
-          cargo build --locked -p termite-tui --features browser --examples
+          cargo build --locked -p termite-tui --features browser,syntax --examples
           NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_browser.cjs target/debug/examples/browser target/debug/examples/dashboard_replay
       - name: Verify installed consumer replays and terminal lifecycle
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
+        run: tests/verify-consumers.sh --installed
+      - name: Verify installed consumers with syntax profiles
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+          TERMITE_FEATURES: syntax
         run: tests/verify-consumers.sh --installed

@@ -608,6 +608,68 @@ def verify_color_policy_environment(command, stage):
             os.close(slave)
 
 
+def verify_live_syntax(request, send, wait, output, master):
+    """A grammar-backed editor repaints live edits, undo and query replacement."""
+    request({"op": "syntax_catalog"}, b'"available"')
+    wait(b'}\n')
+    if b'"available":false' in output:
+        return
+    request({"op": "define_syntax_theme", "name": "live",
+             "styles": {"string": {"foreground": 258, "italic": True}}}, b"null")
+    request({"op": "define_syntax_profile", "name": "live", "grammar": "json", "theme": "live",
+             "query": "(string) @string"}, b"null")
+    request({"op": "submit", "root": {"kind": "editor", "mode": "document", "key": 60,
+                                      "value": '["ab"]', "rows": 1,
+                                      "options": {"syntax_profile": "live"}}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    sgr = [code.split(b";") for code in re.findall(rb"\x1b\[([0-9;]*)m", output)]
+    assert any(b"3" in codes for codes in sgr), output
+    request({"op": "inspect_cell", "column": 2, "row": 0, "attributes": True},
+            b'"italic":true')
+    assert b'"foreground":258' in output and b'"symbol":"a"' in output, output
+    wait(b'}\n')
+
+    def key(sequence):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(b'"target":60')
+        wait(b'}\n')
+
+    # Home, two steps right, then a wide character inside the string.
+    for sequence in (b"\x1b[H", b"\x1b[C", b"\x1b[C", "界".encode()):
+        key(sequence)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 0, "attributes": True},
+            b'"italic":true')
+    assert '"symbol":"界"'.encode() in output and b'"width":2' in output, output
+    assert b'"foreground":258' in output, output
+    wait(b'}\n')
+    key(b"\x1a")
+    request({"op": "widget_state", "key": 60}, b'"value":"[\\"ab\\"]"')
+    wait(b'}\n')
+    request({"op": "define_syntax_profile", "name": "live", "grammar": "json", "theme": "live",
+             "query": "(array) @string"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 0, "attributes": True},
+            b'"italic":true')
+    assert b'"symbol":"["' in output and b'"foreground":258' in output, output
+    wait(b'}\n')
+    request({"op": "widget_state", "key": 60}, b'"cursor":2')
+    wait(b'}\n')
+    # Drain the editor's queued edit and selection events.
+    for _ in range(32):
+        send({"op": "poll_widget"})
+        wait(b"\n")
+        if output.startswith(b"null"):
+            break
+    else:
+        raise AssertionError("editor events were not drained")
+
+
 def verify_live_header_clock(request, send, wait, output):
     """A live header clock shows host local time and repaints while a poll waits idle."""
     request({"op": "submit", "root": {"kind": "header", "key": 60, "clock": {"format": "%H:%M:%S"}}},
@@ -1202,6 +1264,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_item_grid(request, wait, output, slave, process)
             verify_live_editor_decorations(master, send, request, wait, output)
             verify_live_scroll_anchor(request, send, wait, output, master)
+            verify_live_syntax(request, send, wait, output, master)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")

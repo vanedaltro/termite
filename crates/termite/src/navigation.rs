@@ -127,6 +127,18 @@ impl Navigation {
     pub(crate) fn is_modal(&self) -> bool {
         matches!(self.kind, ScreenKind::Modal { .. })
     }
+
+    /// Views of suspended screens and inactive modes.
+    pub(crate) fn suspended_roots(&self) -> impl Iterator<Item = &Node> {
+        self.stack
+            .iter()
+            .chain(
+                self.inactive_modes
+                    .values()
+                    .flat_map(|mode| std::iter::once(&mode.active).chain(&mode.stack)),
+            )
+            .filter_map(|screen| screen.view.root.as_ref())
+    }
 }
 
 impl Session {

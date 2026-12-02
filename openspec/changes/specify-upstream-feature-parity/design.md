@@ -1981,6 +1981,69 @@ cases. Verify equivalent syntax paint and preserve Termite's editing
 state on profile changes. Record remaining query behavior per language.
 [Tree-sitter highlighting](https://tree-sitter.github.io/tree-sitter/3-syntax-highlighting.html)
 
+### Implementation notes
+
+- The Cargo feature `syntax` on `termite-tui` and `termite-tui-ffi` pins
+  Tree-sitter 0.25.10, `tree-sitter-language` 0.1.7 and the 15 grammar
+  versions from the feasibility probe. The lockfile resolves them under
+  Rust 1.88. Markdown uses the block grammar with default features off and
+  XML uses its XML entry point. The packaged queries are the unchanged
+  Textual 8.2.8 files in `crates/termite/src/syntax_queries` with a `NOTICE`
+  that reproduces Textual's MIT license. The runtime and grammar crates
+  declare MIT licenses. The feature is off by default, so default installs
+  and the alloc-only renderer resolve no Tree-sitter package.
+- Discovery is the `syntax_catalog` document operation and
+  `Session::syntax_catalog`, not a capability bit. A feature-free library
+  reports `available: false` and empty lists, returns
+  `UnsupportedOperation` for syntax mutations and rejects scenes that
+  select a profile. `termite_register_syntax_grammar` exists in both builds
+  and returns `TERMITE_UNSUPPORTED` without the feature.
+- The registry ships one named theme, `termite`. Profiles are explicit.
+  Omitting `query` uses the packaged query for a packaged grammar. Caller
+  grammars have no packaged query. Packaged grammars cannot be replaced or
+  removed. Registering an existing caller name replaces the grammar only
+  after every dependent profile query compiles against it.
+- Selection is by resubmitting a keyed scene with `options.syntax_profile`,
+  which cannot be combined with the legacy `syntax` option. Profile removal
+  checks the active view and every suspended screen and inactive mode.
+- Paint is cached per editor key by text, profile query generation and
+  theme generation. A theme change recomposes cached capture ranges. Each
+  grapheme takes the composed style at its first byte. Selection and caret
+  cells take the editor selection's set fields (background and bold) over
+  syntax fields and drop syntax `reverse`. Syntax foreground and attributes
+  remain visible. Upstream lets a syntax background replace the selection
+  background. Termite keeps the selection visible, as the acceptance case
+  requires.
+- Query text predicates are evaluated by the Rust runtime. Directives such
+  as `#set!` and Textual-specific `#is?` predicates do not affect paint.
+  The packaged SQL query matches integers with the Lua pattern `%d`, which
+  the regex engine does not treat as a digit class. SQL integer literals
+  therefore use the query's later `@string` capture.
+- Pinned Textual's parser read callback ends every line, including the
+  last, with the document newline. Termite likewise parses the text with
+  one trailing newline and clips captures to the text. Without it the
+  Markdown block grammar parses a heading at the end of the text as an
+  `ERROR` node, and no heading capture matches. With it,
+  `(atx_heading (inline) @heading)` matches, so the packaged theme makes
+  the heading marker and text bold, with or without a final newline.
+- A separately built caller grammar is verified with the PowerShell parser
+  0.26.4, outside the packaged catalog. Rust tests register it through the
+  typed API and the C entry point. `tests/verify_syntax_grammar.py`
+  compiles it as a shared module. A client per language in
+  `tests/syntax_grammar` and the `syntax_grammar` Rust example load that
+  module with `dlopen` (Lua through a small host module that returns the
+  entry point as light userdata) and register it through their own
+  bindings. The verifier requires identical replies from all six for
+  registration, paint, replacement, rejected removal and removal. Against
+  a feature-free library the five foreign clients report
+  `TERMITE_UNSUPPORTED`.
+- `tests/verify-consumers.sh` accepts `TERMITE_FEATURES=syntax` for a
+  feature-enabled install. The syntax fixtures run when every consumer
+  reports the feature available. Otherwise the verifier checks that every
+  consumer reports it unavailable. The syntax fixtures are listed in
+  `SYNTAX_FIXTURES` rather than registered with `verify_replay`, because
+  they need the optional feature.
+
 ## Proposed stylesheet line padding
 
 The [pinned line padding probe](catalog-evidence.md#stylesheet-line-padding)
