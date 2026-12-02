@@ -294,6 +294,10 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) visible_parity: bool,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) inline: bool,
+    /// Whether the tree is the tracked active root, whose stylesheet
+    /// transition samples apply. Suspended screens drawn from the navigation
+    /// stack reuse node keys and must resolve their raw cascade instead.
+    pub(crate) motion: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -1975,14 +1979,20 @@ impl Styles {
 
     fn winners(&self, path: &[&Node], context: SelectorContext<'_>) -> Winners<'_> {
         let mut winners = self.winners_for(path, context, self.rules.iter().enumerate());
-        self.overlay_motion(path, &mut winners);
+        self.overlay_motion(path, context, &mut winners);
         winners
     }
 
     /// Overlay the sampled stylesheet transitions of the last node in `path`
     /// on its raw cascade.
-    fn overlay_motion<'a>(&'a self, path: &[&Node], winners: &mut Winners<'a>) {
-        if self.motion.has_samples()
+    fn overlay_motion<'a>(
+        &'a self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        winners: &mut Winners<'a>,
+    ) {
+        if context.motion
+            && self.motion.has_samples()
             && let Some(node) = path.last()
         {
             for &property in &self.transition_properties {
@@ -2138,7 +2148,7 @@ impl Styles {
                 .map(|&index| (index, &self.rules[index]));
             let mut winners = self.winners_for(&path[..depth], context, rules);
             // Ancestors pass their moving text values down as well.
-            self.overlay_motion(&path[..depth], &mut winners);
+            self.overlay_motion(&path[..depth], context, &mut winners);
             let flags = flags_from(winners[Property::TextFlags as usize].map(|(_, value)| value));
             flags.apply(style);
             self.apply_underline_color(style, &winners);

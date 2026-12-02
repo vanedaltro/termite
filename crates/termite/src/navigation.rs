@@ -490,6 +490,9 @@ impl Session {
                         components,
                         routing: &view.routing,
                         siblings: None,
+                        // Samples belong to the active root; keys repeat
+                        // across screens.
+                        motion: false,
                         ..details.selectors
                     },
                     scroll_pointer: Default::default(),

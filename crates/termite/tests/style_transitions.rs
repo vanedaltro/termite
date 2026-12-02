@@ -1,6 +1,9 @@
 use std::time::Duration;
 
-use termite::{Color, Error, Node, Session, Size, Theme};
+use termite::{
+    Color, ColorDepth, Easing, Error, Motion, MotionEvent, MotionTiming, MotionValue, Node, Rect,
+    RichText, ScreenKind, Session, Size, TextSpan, TextTarget, Theme,
+};
 
 fn ms(millis: u64) -> Duration {
     Duration::from_millis(millis)
@@ -447,4 +450,280 @@ fn hit_testing_follows_the_sampled_width_inside_a_clipped_parent() {
     assert_eq!(frame.hit_test(5, 0), Some(3));
     assert_ne!(frame.hit_test(6, 0), Some(3));
     assert_ne!(frame.hit_test(7, 0), Some(3));
+}
+
+fn row_text(frame: &termite::Frame, row: u16, columns: u16) -> String {
+    (0..columns)
+        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .collect()
+}
+
+#[test]
+fn suspended_screens_ignore_active_motion_on_repeated_keys() {
+    let mut session = Session::headless(Size::new(12, 4), Theme::default()).unwrap();
+    session
+        .submit(Node::column(
+            1,
+            vec![Node::label(2, "BBBBBBBBBBBB").identified("b")],
+        ))
+        .unwrap();
+    session
+        .set_stylesheet(
+            "#b { width: 3; height: 1; }\n\
+             #m { width: 2; height: 1; transition: width 1s linear; }\n\
+             #m.on { width: 10; }\n",
+        )
+        .unwrap();
+    let modal = |class: Option<&str>| {
+        let mut moving = Node::label(2, "MMMMMMMMMMMM").identified("m");
+        if let Some(class) = class {
+            moving = moving.class(class);
+        }
+        Node::column(1, vec![moving])
+    };
+    session
+        .push_screen(
+            "dialog",
+            ScreenKind::Modal {
+                bounds: Rect::new(0, 2, 12, 2),
+            },
+            modal(None),
+        )
+        .unwrap();
+    // The modal shares keys 1 and 2 with the suspended base screen.
+    assert_eq!(width(&mut session, 2), 2);
+    session.submit(modal(Some("on"))).unwrap();
+    assert_eq!(width(&mut session, 2), 2);
+    for (step, moving) in [(250, 4), (250, 6), (500, 10)] {
+        session.advance_clock(ms(step)).unwrap();
+        let frame = session.draw().unwrap();
+        assert_eq!(row_text(&frame, 0, 12), "BBB         ", "base at {moving}");
+        assert_eq!(
+            row_text(&frame, 2, 12),
+            format!("{:<12}", "M".repeat(moving)),
+        );
+    }
+}
+
+#[test]
+fn screen_changes_discard_motion_of_the_old_generation() {
+    let mut session = Session::headless(Size::new(12, 3), Theme::default()).unwrap();
+    session.submit(scene(None)).unwrap();
+    session.set_stylesheet(CSS).unwrap();
+    assert_eq!(width(&mut session, 2), 4);
+    session.submit(scene(Some("on"))).unwrap();
+    assert_eq!(width(&mut session, 2), 4);
+    session.advance_clock(ms(500)).unwrap();
+    assert_eq!(width(&mut session, 2), 6);
+
+    // A pushed screen reusing the keys mounts with its resolved value.
+    session
+        .push_screen("other", ScreenKind::Screen, scene(None))
+        .unwrap();
+    assert_eq!(width(&mut session, 2), 4);
+    session.advance_clock(ms(100)).unwrap();
+    assert_eq!(width(&mut session, 2), 4);
+    // The restored screen does not resume the interrupted interval.
+    session.pop_screen(None).unwrap();
+    assert_eq!(width(&mut session, 2), 8);
+    session.advance_clock(ms(100)).unwrap();
+    assert_eq!(width(&mut session, 2), 8);
+}
+
+#[test]
+fn explicit_transitions_keep_their_handles_and_events() {
+    let mut session = Session::headless(Size::new(12, 3), Theme::default()).unwrap();
+    session.submit(scene(None)).unwrap();
+    session.set_stylesheet(CSS).unwrap();
+    assert_eq!(width(&mut session, 2), 4);
+    session.submit(scene(Some("on"))).unwrap();
+    assert_eq!(width(&mut session, 2), 4);
+    // Stylesheet scheduling takes no public IDs, so IDs 0 and 1 stay free.
+    for id in [0, 1] {
+        session
+            .start_transition(
+                id,
+                Motion {
+                    from: MotionValue::Number(0),
+                    to: MotionValue::Number(10),
+                    timing: MotionTiming::Duration(ms(1000)),
+                    delay: Duration::ZERO,
+                    easing: Easing::Linear,
+                },
+            )
+            .unwrap();
+    }
+    session.advance_clock(ms(500)).unwrap();
+    assert_eq!(width(&mut session, 2), 6);
+    assert_eq!(
+        session.transition_value(0).unwrap(),
+        Some(MotionValue::Number(5))
+    );
+    assert_eq!(session.poll_motion().unwrap(), None);
+    assert!(session.cancel_transition(1).unwrap());
+    assert_eq!(
+        session.poll_motion().unwrap(),
+        Some(MotionEvent::Cancelled {
+            id: 1,
+            value: MotionValue::Number(5),
+        })
+    );
+    session.advance_clock(ms(500)).unwrap();
+    assert_eq!(width(&mut session, 2), 8);
+    assert_eq!(
+        session.poll_motion().unwrap(),
+        Some(MotionEvent::Completed {
+            id: 0,
+            value: MotionValue::Number(10),
+        })
+    );
+    // The finished stylesheet interval adds no events of its own.
+    assert_eq!(session.poll_motion().unwrap(), None);
+    assert_eq!(session.transition_value(2).unwrap(), None);
+}
+
+#[test]
+fn colors_interpolate_before_profile_conversion() {
+    let css = "#tint { width: 4; height: 1; background: #000000; \
+               transition: background 1s linear; }\n\
+               #tint.on { background: #ff8000; }\n";
+    let tree = |class: Option<&str>| {
+        let mut tint = Node::label(2, "Ti").identified("tint");
+        if let Some(class) = class {
+            tint = tint.class(class);
+        }
+        Node::column(1, vec![tint])
+    };
+    let still = |depth: ColorDepth, color: &str| {
+        let mut session = Session::headless(Size::new(6, 1), Theme::default()).unwrap();
+        session.set_color_depth(depth).unwrap();
+        session.submit(tree(None)).unwrap();
+        session
+            .set_stylesheet(&format!(
+                "#tint {{ width: 4; height: 1; background: {color}; }}"
+            ))
+            .unwrap();
+        session.draw().unwrap().cell(0, 0).unwrap().style.background
+    };
+    for depth in [ColorDepth::Indexed, ColorDepth::Monochrome] {
+        let mut session = Session::headless(Size::new(6, 1), Theme::default()).unwrap();
+        session.set_color_depth(depth).unwrap();
+        session.submit(tree(None)).unwrap();
+        session.set_stylesheet(css).unwrap();
+        session.draw().unwrap();
+        session.submit(tree(Some("on"))).unwrap();
+        session.draw().unwrap();
+        session.advance_clock(ms(500)).unwrap();
+        let frame = session.draw().unwrap();
+        // The truecolor midpoint #7f4000 is converted once, at paint time.
+        assert_eq!(
+            frame.cell(0, 0).unwrap().style.background,
+            still(depth, "#7f4000"),
+            "{depth:?}"
+        );
+        session.advance_clock(ms(500)).unwrap();
+        let frame = session.draw().unwrap();
+        assert_eq!(
+            frame.cell(0, 0).unwrap().style.background,
+            still(depth, "#ff8000"),
+            "{depth:?}"
+        );
+    }
+    // The indexed midpoint is a third palette entry, not either endpoint.
+    assert_ne!(
+        still(ColorDepth::Indexed, "#7f4000"),
+        still(ColorDepth::Indexed, "#000000")
+    );
+    assert_ne!(
+        still(ColorDepth::Indexed, "#7f4000"),
+        still(ColorDepth::Indexed, "#ff8000")
+    );
+}
+
+#[test]
+fn link_and_scrollbar_colors_interpolate() {
+    let links = |class: Option<&str>| {
+        let text = RichText::new(vec![
+            TextSpan::plain("Go").targeted(TextTarget::Action(1)),
+            TextSpan::plain(" x"),
+        ]);
+        let mut links = Node::rich_text(2, text).identified("links");
+        if let Some(class) = class {
+            links = links.class(class);
+        }
+        Node::column(1, vec![links])
+    };
+    let mut session = Session::headless(Size::new(6, 1), Theme::default()).unwrap();
+    session.submit(links(None)).unwrap();
+    session
+        .set_stylesheet(
+            "#links { link-color: #000000; transition: link-color 1s linear; }\n\
+             #links.on { link-color: #00ff00; }\n",
+        )
+        .unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(
+        frame.cell(0, 0).unwrap().style.foreground,
+        Color::Rgb(0, 0, 0)
+    );
+    session.submit(links(Some("on"))).unwrap();
+    session.draw().unwrap();
+    session.advance_clock(ms(500)).unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(
+        frame.cell(0, 0).unwrap().style.foreground,
+        Color::Rgb(0, 0x7f, 0)
+    );
+    session.advance_clock(ms(500)).unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(
+        frame.cell(1, 0).unwrap().style.foreground,
+        Color::Rgb(0, 0xff, 0)
+    );
+
+    let scroller = |class: Option<&str>| {
+        let mut scroll =
+            Node::scroll(1, Size::new(6, 10), 0, 0, Node::label(2, "Guide")).identified("docs");
+        if let Some(class) = class {
+            scroll = scroll.class(class);
+        }
+        scroll
+    };
+    let track = |frame: &termite::Frame| {
+        (0..3)
+            .flat_map(|row| (0..6).map(move |column| (column, row)))
+            .map(|(column, row)| frame.cell(column, row).unwrap().style.background)
+            .collect::<Vec<_>>()
+    };
+    let mut session = Session::headless(Size::new(6, 3), Theme::default()).unwrap();
+    session.submit(scroller(None)).unwrap();
+    session
+        .set_stylesheet(
+            "#docs { scrollbar-visibility: visible; scrollbar-background: #000000; \
+             transition: scrollbar-background 1s linear; }\n\
+             #docs.on { scrollbar-background: #0000ff; }\n",
+        )
+        .unwrap();
+    let frame = session.draw().unwrap();
+    assert!(
+        track(&frame).contains(&Color::Rgb(0, 0, 0)),
+        "{:?}",
+        track(&frame)
+    );
+    session.submit(scroller(Some("on"))).unwrap();
+    session.draw().unwrap();
+    session.advance_clock(ms(500)).unwrap();
+    let frame = session.draw().unwrap();
+    assert!(
+        track(&frame).contains(&Color::Rgb(0, 0, 0x7f)),
+        "{:?}",
+        track(&frame)
+    );
+    session.advance_clock(ms(500)).unwrap();
+    let frame = session.draw().unwrap();
+    assert!(
+        track(&frame).contains(&Color::Rgb(0, 0, 0xff)),
+        "{:?}",
+        track(&frame)
+    );
 }

@@ -947,8 +947,26 @@ Implementation notes:
   foreground or other color is discrete. Theme tokens resolve to their
   current color for comparison and interpolation, and the symbolic rule
   wins again after completion.
-- Modal screens drawn from the navigation stack are not tracked, so
-  their stylesheet values apply without motion.
+- Only the active root is tracked, including an active modal. Suspended
+  screens drawn beneath a modal from the navigation stack are not
+  tracked and resolve their raw cascade without motion samples, even
+  when their node keys repeat keys on the active screen. Pushing,
+  popping or switching screens gives the restored or mounted tree a new
+  generation, so interrupted work is discarded and the resolved value
+  applies immediately.
+- Because changes are detected when a frame is prepared, a change made
+  between draws starts, and a retarget samples the previous interval,
+  at the first draw that observes it rather than at the moment of the
+  change. This deviates from sampling at the session time of the change
+  and is invisible to replays that draw before advancing the clock.
+- While any rule declares a transition, the pre-frame pass resolves the
+  cascade for every mounted node on every draw, even when no interval is
+  active. Large trees pay that cost per frame; a stylesheet without
+  transition declarations skips the pass.
+- Explicit transitions keep their handles, values and events, and
+  stylesheet intervals are keyed internally by component generation and
+  property, so they emit no motion events and consume no public
+  transition IDs.
 
 ## Proposed terminal color policies
 

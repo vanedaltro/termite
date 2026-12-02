@@ -850,6 +850,7 @@ impl Session {
             visible_parity: true,
             appearance: self.styles.appearance,
             inline: self.inline_viewport(),
+            motion: true,
         }
     }
 
@@ -876,6 +877,7 @@ impl Session {
             visible_parity: true,
             appearance: self.styles.appearance,
             inline: self.inline_viewport(),
+            motion: true,
         };
         if self.styles.sync_transitions(
             self.root.as_ref(),

@@ -343,7 +343,8 @@ below zero, or line padding below one. Other values, including automatic colors,
 interval ends. Paint and hit testing use the same sample. A new target
 restarts from the current sample, reduced motion applies every target
 immediately, a dropped declaration applies its target, and unmounting
-discards the work. The first frame of a newly mounted component uses
+or changing screens discards the work. Only the active screen moves;
+screens drawn beneath a modal show their resolved values. The first frame of a newly mounted component uses
 its resolved values. Stylesheet transitions do not use transition IDs
 or produce motion events. [Transition replay](../tests/fixtures/stylesheet-transitions.ndjson)
 
