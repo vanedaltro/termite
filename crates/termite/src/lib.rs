@@ -13,6 +13,7 @@ mod color_policy;
 mod component;
 mod component_notifications;
 mod decoration;
+mod deferred_mount;
 pub mod document;
 mod drawing;
 mod editor;
@@ -85,6 +86,7 @@ pub use color_policy::{ColorPolicy, ColorPolicyState, NoColorPreference, Palette
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use component_notifications::{ComponentNotification, MAX_COMPONENT_NOTIFICATIONS};
+pub use deferred_mount::MountMode;
 pub use drawing::{
     Drawing, DrawingCommand, DrawingShape, DrawingStep, MarkerBatch, MarkerShape, Point,
 };
@@ -315,6 +317,8 @@ pub struct Session {
     next_directory_ticket: u64,
     focus: Option<Key>,
     maximized: Option<ComponentId>,
+    deferred: deferred_mount::DeferredMounts,
+    mount_events: deferred_mount::MountEvents,
     messages: message::Messages,
     reactive: reactive::ReactiveState,
     focus_notifications: routing::FocusNotifications,
@@ -415,6 +419,8 @@ impl Session {
             next_directory_ticket: 1,
             focus: None,
             maximized: None,
+            deferred: Default::default(),
+            mount_events: Default::default(),
             messages: message::Messages::default(),
             reactive: reactive::ReactiveState::default(),
             focus_notifications: routing::FocusNotifications::default(),
@@ -442,12 +448,30 @@ impl Session {
     }
 
     /// Atomically replace the view and report unmounts followed by mounts.
+    /// Deferred and staged nodes that are not mounted yet are held back and
+    /// reported later through [`Session::poll_deferred_mounts`].
     pub fn submit_with_lifecycle(&mut self, mut root: Node) -> Result<Vec<Lifecycle>, Error> {
         self.ensure_open()?;
+        let mut validated = root.validate().map_err(Error::InvalidView)?;
+        let deferred = deferred_mount::DeferredMounts::strip(&mut root, &self.components);
+        if !deferred.is_empty() {
+            validated = root.validate().map_err(Error::InvalidView)?;
+        }
+        let changes = self.install_root(root, validated)?;
+        self.deferred.adopt(deferred, &self.components);
+        Ok(changes)
+    }
+
+    /// Replace the active tree with a validated root.
+    pub(crate) fn install_root(
+        &mut self,
+        mut root: Node,
+        validated: view::ValidatedView,
+    ) -> Result<Vec<Lifecycle>, Error> {
         let view::ValidatedView {
             buttons,
             components,
-        } = root.validate().map_err(Error::InvalidView)?;
+        } = validated;
         if !self.styles.rule_margins
             && components
                 .iter()
@@ -640,7 +664,8 @@ impl Session {
     /// Advance the virtual time of a headless session.
     pub fn advance_clock(&mut self, elapsed: Duration) -> Result<(), Error> {
         self.ensure_open()?;
-        self.scheduler.advance(elapsed)
+        self.scheduler.advance(elapsed)?;
+        self.release_deferred_mounts(false)
     }
 
     /// Schedule a timer for the current generation of an owner node.
@@ -1095,6 +1120,10 @@ impl Session {
         if painted {
             self.flush_log_writes()?;
         }
+        // A painted frame releases deferred nodes; any refresh is also a clock
+        // step for stages, which matters for the realtime clock of a live session.
+        let painted = std::mem::take(&mut self.deferred.painted);
+        self.release_deferred_mounts(painted)?;
         Ok(self.frame.as_ref().expect("frame refreshed"))
     }
 
@@ -1178,6 +1207,7 @@ impl Session {
             self.routing.scroll_pointer.retain_visible_bars(&frame);
             self.clock_sample = frame.chrome_measurements.clock.then_some(wall_time);
             self.frame = Some(frame);
+            self.deferred.painted = !self.deferred.is_empty();
             self.clamp_scroll_offsets();
             self.sync_markdown_viewports();
             self.sync_editor_scrolls();
@@ -1318,6 +1348,8 @@ impl Session {
         self.timeline = Timeline::default();
         self.focus = None;
         self.maximized = None;
+        self.deferred = Default::default();
+        self.mount_events.clear();
         self.messages = message::Messages::default();
         self.reactive = reactive::ReactiveState::default();
         self.focus_notifications = routing::FocusNotifications::default();

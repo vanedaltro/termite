@@ -76,6 +76,7 @@ struct ScreenView {
     focus: Option<Key>,
     focus_reveal: bool,
     maximized: Option<crate::ComponentId>,
+    deferred: crate::deferred_mount::DeferredMounts,
     routing: Routing,
     overlays: Overlays,
     titles: ScreenTitles,
@@ -437,6 +438,7 @@ impl Session {
             focus: self.focus.take(),
             focus_reveal: std::mem::take(&mut self.focus_reveal),
             maximized: self.maximized.take(),
+            deferred: std::mem::take(&mut self.deferred),
             routing: std::mem::take(&mut self.routing),
             overlays: std::mem::take(&mut self.overlays),
             titles: std::mem::take(&mut self.navigation.titles),
@@ -454,6 +456,7 @@ impl Session {
         self.focus = view.focus;
         self.focus_reveal = view.focus_reveal;
         self.maximized = view.maximized;
+        self.deferred = view.deferred;
         self.routing = view.routing;
         self.overlays = view.overlays;
         self.navigation.titles = view.titles;

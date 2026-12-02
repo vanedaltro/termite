@@ -214,7 +214,11 @@ async function verify() {
         await page.addInitScript(() => {
             window.termiteFrames = [];
             document.addEventListener("termite:frame", (event) => {
-                if (event.detail.frame) window.lastTermiteFrame = event.detail.frame;
+                if (event.detail.frame) {
+                    window.lastTermiteFrame = event.detail.frame;
+                    (window.termiteViews ||= []).push(
+                        event.detail.frame.cells.map((cell) => cell.symbol).join(""));
+                }
                 if (event.detail.routed) window.termiteFrames.push(event.detail.routed);
             }, true);
         });
@@ -380,6 +384,7 @@ async function verify() {
         await verifyTabTrack(page);
         await verifyMaximize(page);
         await verifyKeymaps(page);
+        await verifyDeferredMount(page);
         await verifyNotifications(page);
         await verifyClipboard(page);
         await verifyHeaderClock(page);
@@ -845,6 +850,47 @@ async function verifyKeymaps(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified keymap dispatch and footer hints for a remapped binding");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyDeferredMount(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--deferred-mount"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 240, height: 96});
+        await page.goto(url);
+        const row = (view, index) => view.slice(index * 30, index * 30 + 30).trimEnd();
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 30 &&
+            window.lastTermiteFrame.cells.slice(150, 152).map((cell) => cell.symbol).join("") === "s3");
+        const views = await page.evaluate(() => window.termiteViews);
+        // The first frame leaves out the deferred button and every staged child.
+        assert.deepEqual([0, 1, 2].map((index) => row(views[0], index)), ["Ready", "Tail", ""]);
+        const first = (text, index) => views.findIndex((view) => row(view, index) === text);
+        const lazy = first("Lazy", 1);
+        const stages = [["s1", 3], ["s2", 4], ["s3", 5]].map(([text, index]) => first(text, index));
+        assert.ok(lazy > 0, views.slice(0, 3));
+        assert.equal(stages[0], lazy, "the first staged child mounts with the deferred button");
+        assert.ok(stages[0] < stages[1] && stages[1] < stages[2], stages);
+        // Each later child waits for at least one more frame on the live clock.
+        assert.equal(row(views[stages[1] - 1], 4), "");
+        assert.equal(row(views[stages[2] - 1], 5), "");
+        const start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(12, 24);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 3), start);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /Action\(61\)/);
+        console.log("Chromium verified deferred and staged mounts across live frames and pointer input");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

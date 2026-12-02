@@ -30,6 +30,7 @@ pub struct Node {
     pub(crate) flow_scroll: (u16, u16),
     pub(crate) maximizable: Option<bool>,
     pub(crate) text_selection: bool,
+    pub(crate) mount: crate::MountMode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -567,6 +568,7 @@ impl Node {
             flow_scroll: (0, 0),
             maximizable: None,
             text_selection: false,
+            mount: crate::MountMode::Immediate,
         }
     }
 
@@ -574,6 +576,9 @@ impl Node {
         let mut keys = HashSet::new();
         let mut buttons = Vec::new();
         let mut components = Vec::new();
+        if self.mount == crate::MountMode::Deferred {
+            return Err(ViewError::UnsupportedProperty(self.key));
+        }
         let mut pending = vec![(self, None, 0)];
         while let Some((node, parent, depth)) = pending.pop() {
             if depth >= 128 {
@@ -592,6 +597,7 @@ impl Node {
             {
                 return Err(ViewError::UnsupportedProperty(node.key));
             }
+            node.validate_mount()?;
             components.push(ComponentDescription {
                 key: node.key,
                 parent,
