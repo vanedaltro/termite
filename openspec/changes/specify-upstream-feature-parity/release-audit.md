@@ -1889,6 +1889,82 @@ locally:
 The fixture replays through all six installed APIs in the release
 suite. That suite was not run in this step.
 
+### Chart axes, legends and datasets in ABI 1.99
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+The opt-in chart presentation (ABI 1.99) was checked natively on commit
+b973401.
+
+- **Replays:** all 161 registered fixtures passed against the native
+  dashboard_replay, including 4 new ones:
+  [`chart-presentation`](../../../tests/fixtures/chart-presentation.ndjson)
+  (28 replies),
+  [`chart-presentation-ticks`](../../../tests/fixtures/chart-presentation-ticks.ndjson)
+  (10),
+  [`chart-presentation-legend`](../../../tests/fixtures/chart-presentation-legend.ndjson)
+  (33) and
+  [`chart-presentation-geometry`](../../../tests/fixtures/chart-presentation-geometry.ndjson)
+  (13). The existing chart-and-gauge (33) and subcell-markers (40)
+  replies are unchanged. The new fixtures cover:
+  - wide, styled and italic Y ticks, plus all three alignments for X and
+    Y, including endpoint clamping, a single tick and empty tick lists;
+  - named, unnamed and empty-named datasets, all eight legend positions
+    with title clearance, independent width and height suppression,
+    fraction limits under resize, and the default quarter limits;
+  - an explicit hide and toggle with identical plot cells;
+  - fractional geometry, line versus area with the same points, a
+    nonzero area baseline (0.5) and a bar baseline;
+  - a clipped crossing from ±1e300, overlapping incompatible markers
+    with an inherited background, and cell and style checks at 32x12,
+    20x7, 12x4, 6x2 and 3x1;
+  - a legacy chart to presentation to legacy round trip at one key,
+    which kept the same mount and gave identical legacy cells.
+- **Native Rust tests:** 8 tests in
+  [`chart_presentation.rs`](../../../crates/termite/tests/chart_presentation.rs)
+  passed. They check:
+  - 15 rejected document configurations, each leaving the previous
+    scene;
+  - NaN and infinite points, bounds, baselines and legend fractions
+    rejected through the Rust API;
+  - the Rust builders against the shared scene;
+  - extreme-sample direction;
+  - legend visibility at all 8 positions;
+  - absent versus empty names;
+  - the dataset style over name spans;
+  - wide tick widths and suppression.
+- **Live PTY:** the Crossterm fullscreen 26x8 check passed. It covers a
+  bordered presentation and the legend hiding, asserted with
+  inspect_cell.
+- **Chromium:** the full verify_browser.cjs run passed, including the
+  new chart presentation check. It covers ticks, the wide tick, dataset
+  colors, toggling the legend with a button, and resizing from 26 to 16
+  columns.
+- **Gates:** `cargo test --workspace --all-targets --locked` and the
+  Rust 1.88 all-features check passed. `openspec validate --all
+  --strict` passed 13 of 13 items. verify_dependency_profiles passed,
+  with the alloc-only renderer and the all-features workspace both
+  checked.
+
+The branch marked the new `dashboard-protocol.md` entry "ABI 1.NEXT".
+The merge assigned ABI 1.99. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 217 tests in
+  48 suites with 0 failures.
+- Native replay of all 165 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+- The browser example built with the `browser` feature. The merge kept
+  both the tab track and the chart presentation Chromium checks. The
+  Chromium suite was not rerun in this step.
+
+The fixtures replay through all six installed APIs in the release
+suite. That suite was not run in this step.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
