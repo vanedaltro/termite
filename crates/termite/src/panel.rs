@@ -93,6 +93,11 @@ impl Panel {
         Ok(())
     }
 
+    pub fn write_control(&mut self, command: &[u8]) -> io::Result<()> {
+        self.output.write_all(command)?;
+        self.output.flush()
+    }
+
     pub fn clear(&mut self) -> io::Result<()> {
         self.clear_area(self.area)?;
         self.previous = None;

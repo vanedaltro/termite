@@ -26,6 +26,22 @@ pub enum ColorDepth {
     Monochrome,
 }
 
+/// The closest neutral entry of the fixed xterm cube and gray ramp.
+fn nearest_neutral(level: u8) -> Color {
+    const CUBE: [(u8, u8); 6] = [
+        (16, 0),
+        (59, 95),
+        (102, 135),
+        (145, 175),
+        (188, 215),
+        (231, 255),
+    ];
+    CUBE.into_iter()
+        .chain((232..=255).map(|index| (index, 8 + (index - 232) * 10)))
+        .min_by_key(|&(index, value)| (value.abs_diff(level), index))
+        .map_or(Color::Default, |(index, _)| Color::Indexed(index))
+}
+
 impl ColorDepth {
     pub(crate) fn resolve(self, color: Color) -> Color {
         match (self, color) {
@@ -62,6 +78,8 @@ pub(crate) struct Styles {
     resolved_paint_tokens: BTreeMap<&'static str, PaintColor>,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) depth: ColorDepth,
+    pub(crate) color_policy: crate::ColorPolicy,
+    pub(crate) no_color_preference: bool,
     uses_layout_styles: bool,
     hover_invalidation: Option<Invalidation>,
     uses_sibling_positions: bool,
@@ -69,6 +87,9 @@ pub(crate) struct Styles {
     uses_borders: bool,
     uses_padding: bool,
     pub(crate) uses_margins: bool,
+    /// Set once a submitted view contains a rule, whose default margins
+    /// take part in the cascade even without authored margins.
+    pub(crate) rule_margins: bool,
     pub(crate) uses_visibility: bool,
     pub(crate) uses_display: bool,
     uses_offsets: bool,
@@ -135,6 +156,9 @@ enum State {
     Enabled,
     Empty,
     Inline,
+    Ansi,
+    NoColor,
+    MaximizedView,
     Appearance(ThemeAppearance),
     Sibling(SiblingSelector),
 }
@@ -289,6 +313,12 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) visible_parity: bool,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) inline: bool,
+    pub(crate) ansi: bool,
+    pub(crate) no_color: bool,
+    /// Whether the screen being styled presents a maximized component.
+    pub(crate) maximized_view: bool,
+    /// Breakpoint classes carried by the active screen's root node.
+    pub(crate) screen: crate::breakpoints::ScreenClasses<'a>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -809,6 +839,10 @@ impl PaintStyle {
         self
     }
 
+    pub(crate) fn bold(self) -> bool {
+        self.bold
+    }
+
     pub(crate) fn hides_glyphs(self) -> bool {
         self.hide_glyphs
     }
@@ -1131,6 +1165,8 @@ pub(crate) struct GridStyle<'a> {
     pub(crate) row_gap: u16,
     pub(crate) column_tracks: &'a [GridTrack],
     pub(crate) row_tracks: &'a [GridTrack],
+    /// Set for an item grid, whose column count follows its width.
+    pub(crate) item: Option<crate::ItemGrid>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1933,7 +1969,36 @@ impl Styles {
             row_gap: rule_cells(&values, Property::GridRowGap),
             column_tracks: tracks(Property::GridColumns),
             row_tracks: tracks(Property::GridRows),
+            item: None,
         })
+    }
+
+    /// The grid of an item grid `width` cells wide with `children` placed
+    /// children. The stylesheet supplies gutters and tracks, and the layout
+    /// property is ignored.
+    pub(crate) fn item_grid(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        item: crate::ItemGrid,
+        width: u16,
+        children: usize,
+    ) -> GridStyle<'_> {
+        let values = self.winners(path, context);
+        let tracks = |property: Property| match values[property as usize] {
+            Some((_, Value::GridTracks(tracks))) => tracks.as_slice(),
+            _ => &[],
+        };
+        let column_gap = rule_cells(&values, Property::GridColumnGap);
+        GridStyle {
+            columns: item.columns(width, column_gap, children),
+            rows: 0,
+            column_gap,
+            row_gap: rule_cells(&values, Property::GridRowGap),
+            column_tracks: tracks(Property::GridColumns),
+            row_tracks: tracks(Property::GridRows),
+            item: Some(item),
+        }
     }
 
     pub(crate) fn layout(
@@ -2435,12 +2500,30 @@ impl Styles {
         .combined(Self::spacing(winners, Property::PADDING))
     }
 
+    pub(crate) fn margins_enabled(&self) -> bool {
+        self.uses_margins || self.rule_margins
+    }
+
+    /// The resolved margin. A rule supplies orientation defaults for each
+    /// side that no matching declaration sets.
     pub(crate) fn margin(&self, path: &[&Node], context: SelectorContext<'_>) -> EdgeInsets {
-        if self.uses_margins {
-            Self::spacing(&self.winners(path, context), Property::MARGIN)
-        } else {
-            EdgeInsets::default()
+        let defaults = match path.last().map(|node| &node.kind) {
+            Some(crate::view::Kind::Chrome(crate::Chrome::Rule(rule))) => rule.default_margin(),
+            _ => [0; 4],
+        };
+        if !self.uses_margins {
+            return EdgeInsets::new(defaults);
         }
+        let winners = self.winners(path, context);
+        let mut sides = defaults;
+        for (side, property) in sides.iter_mut().zip(Property::MARGIN) {
+            match winners[property as usize] {
+                Some((_, Value::Spacing(cells))) => *side = i32::from(*cells),
+                Some(_) => *side = 0,
+                None => {}
+            }
+        }
+        EdgeInsets::new(sides)
     }
 
     pub(crate) fn placement(
@@ -2661,8 +2744,8 @@ impl Styles {
 
     pub(crate) fn quantize(&self, style: Style) -> Style {
         Style {
-            foreground: self.depth.resolve(style.foreground),
-            background: self.depth.resolve(style.background),
+            foreground: self.project(style.foreground),
+            background: self.project(style.background),
             ..style
         }
     }
@@ -2670,6 +2753,52 @@ impl Styles {
     /// A resolved theme or stylesheet color token.
     pub(crate) fn token_color(&self, name: &str) -> Option<Color> {
         self.resolved_tokens.get(name).copied()
+    }
+
+    /// Whether the final frame needs a color conversion pass.
+    pub(crate) fn projects_colors(&self) -> bool {
+        self.depth != ColorDepth::TrueColor
+            || self.no_color_preference
+            || self.color_policy.palette == crate::PaletteHandling::Rgb
+    }
+
+    /// `:ansi` follows palette handling only.
+    pub(crate) fn ansi_state(&self) -> bool {
+        self.color_policy.palette == crate::PaletteHandling::Native
+    }
+
+    /// `:nocolor` follows the explicit or sampled preference and monochrome depth.
+    pub(crate) fn no_color_state(&self) -> bool {
+        self.no_color_preference || self.depth == ColorDepth::Monochrome
+    }
+
+    /// Convert one completed-frame color through the session policy and depth.
+    pub(crate) fn project(&self, color: Color) -> Color {
+        if self.depth == ColorDepth::Monochrome {
+            return Color::Default;
+        }
+        match self.color_policy.palette {
+            crate::PaletteHandling::Native if self.no_color_preference => Color::Default,
+            crate::PaletteHandling::Native => self.depth.resolve(color),
+            crate::PaletteHandling::Rgb => {
+                let Some([red, green, blue]) = self.color_policy.export_rgb(color) else {
+                    return Color::Default;
+                };
+                if !self.no_color_preference {
+                    return self.depth.resolve(Color::Rgb(red, green, blue));
+                }
+                let level = ((2126 * u32::from(red)
+                    + 7152 * u32::from(green)
+                    + 722 * u32::from(blue)
+                    + 5000)
+                    / 10000) as u8;
+                if self.depth == ColorDepth::Indexed {
+                    nearest_neutral(level)
+                } else {
+                    Color::Rgb(level, level, level)
+                }
+            }
+        }
     }
 
     fn token(&self, name: &str) -> Option<PaintColor> {
@@ -2976,10 +3105,10 @@ impl Compound {
                 .id
                 .as_deref()
                 .is_none_or(|id| node.selector_id.as_deref() == Some(id))
-            && self
-                .classes
-                .iter()
-                .all(|class| node.classes.iter().any(|value| value == class))
+            && self.classes.iter().all(|class| {
+                node.classes.iter().any(|value| value == class)
+                    || context.screen.matches(node.key, class)
+            })
             && self.states.iter().all(|state| match state {
                 State::Focus => Some(node.key) == context.focus,
                 State::CanFocus => node.can_focus_for_style(
@@ -3001,6 +3130,9 @@ impl Compound {
                     |siblings| !siblings.parents_with_children.contains(&node.key),
                 ),
                 State::Inline => context.inline,
+                State::Ansi => context.ansi,
+                State::NoColor => context.no_color,
+                State::MaximizedView => context.maximized_view,
                 State::Appearance(appearance) => context.appearance == Some(*appearance),
                 State::Sibling(selector) => context.siblings.is_some_and(|siblings| {
                     siblings.matches(node.key, selector, context.visible_parity)
@@ -3182,6 +3314,9 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
                     "enabled" => State::Enabled,
                     "empty" => State::Empty,
                     "inline" => State::Inline,
+                    "ansi" => State::Ansi,
+                    "nocolor" => State::NoColor,
+                    "maximized-view" => State::MaximizedView,
                     "light" => State::Appearance(ThemeAppearance::Light),
                     "dark" => State::Appearance(ThemeAppearance::Dark),
                     "first-child" => State::Sibling(SiblingSelector::First),

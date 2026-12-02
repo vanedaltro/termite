@@ -2,20 +2,28 @@
 mod authoring;
 mod backend_output;
 mod border_merge;
+mod breakpoints;
 #[cfg(feature = "browser")]
 pub mod browser;
 mod calendar;
 mod chart;
+mod chart_presentation;
 mod choice;
 mod chrome;
+mod color_policy;
 mod component;
+mod component_notifications;
 mod decoration;
+mod deferred_mount;
 pub mod document;
 mod drawing;
 mod editor;
+mod effects;
+mod field_completion;
 mod field_validation;
 mod input;
 mod input_template;
+mod item_grid;
 mod layout;
 mod log_view;
 mod markdown;
@@ -30,17 +38,21 @@ mod palette;
 mod panel;
 mod panes;
 mod parts;
+mod progress_bar;
 mod raster;
 mod reactive;
 mod render;
 mod routing;
 mod scheduler;
 mod scroll;
+mod scroll_motion;
 mod select_menu;
 mod selection;
 mod shortcuts;
+mod structural;
 mod stylesheet;
 mod syntax;
+mod system_commands;
 mod table;
 mod terminal;
 mod theme;
@@ -48,6 +60,7 @@ mod tooltip;
 mod tree;
 mod view;
 mod viewport;
+mod wall_clock;
 mod widget;
 
 use std::{
@@ -58,22 +71,36 @@ use std::{
 };
 
 pub use authoring::{Diagnostic, DiagnosticLevel};
+pub use breakpoints::{Breakpoint, Breakpoints};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
+pub use chart_presentation::{
+    ChartAlignment, ChartAxis, ChartDataset, ChartDatasetKind, ChartLegend, ChartLegendLimit,
+    ChartLegendPosition, ChartPresentation,
+};
 pub use choice::{
-    Choice, ChoiceItem, ChoiceKind, FLOATING_SELECT_ROWS, SELECT_SEARCH_TIMEOUT, SelectAppearance,
-    SelectPresentation, SelectValuePolicy,
+    Choice, ChoiceItem, ChoiceKind, FLOATING_SELECT_ROWS, RadioMode, SELECT_SEARCH_TIMEOUT,
+    SelectAppearance, SelectPresentation, SelectValuePolicy,
 };
 pub use chrome::{
-    Chrome, FooterGroup, FooterOptions, FooterPalette, FooterPresentation, HeaderAction,
-    HeaderOptions,
+    Chrome, ChromeTextStyle, FooterGroup, FooterHintStyles, FooterOptions, FooterPalette,
+    FooterPresentation, FooterRunStyle, HeaderAction, HeaderClock, HeaderOptions,
+    HeaderTitleStyles,
 };
+pub use color_policy::{ColorPolicy, ColorPolicyState, NoColorPreference, PaletteHandling};
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
+pub use component_notifications::{ComponentNotification, MAX_COMPONENT_NOTIFICATIONS};
+pub use deferred_mount::MountMode;
 pub use drawing::{
     Drawing, DrawingCommand, DrawingShape, DrawingStep, MarkerBatch, MarkerShape, Point,
 };
 pub use editor::{DocumentTabMode, EditEvent, EditMode, Editor, Validation};
+pub use effects::{EffectUnavailable, TransportEffect};
+pub use field_completion::{
+    FieldCompletion, FieldCompletionRequest, FieldCompletionState, FieldCompletionTicket,
+    MAX_COMPLETION_CACHE,
+};
 pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
@@ -83,6 +110,7 @@ pub use input::{
     PointerClick, PointerKind, RoutedInput,
 };
 pub use input_template::InputTemplate;
+pub use item_grid::ItemGrid;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
 pub use log_view::{LogScroll, LogView, LogWidth, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
@@ -97,12 +125,13 @@ pub use notification::{
     DEFAULT_NOTIFICATION_TIMEOUT, Notification, NotificationClick, NotificationInfo,
     NotificationSender, NotificationSeverity,
 };
-pub use output::{OutputSender, OutputStream};
+pub use output::{OutputDelivery, OutputSender, OutputStream, OutputSubscription, OutputWriter};
 use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
-pub use palette::{CommandEntry, CommandMatch, CommandQuery};
-pub use panes::{CollapsibleSymbols, Pane, PaneMode, TabStrip};
+pub use palette::{CommandEntry, CommandMatch, CommandMatchMode, CommandQuery, fuzzy_match};
+pub use panes::{CollapsibleSymbols, Pane, PaneMode, TabStrip, TabTrack};
+pub use progress_bar::{GradientStop, ProgressBar, ProgressBarSegment, eta_text};
 pub use raster::MarkerMode;
 pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
@@ -118,23 +147,27 @@ pub use scheduler::{
     WorkerStatus, WorkerStatusEvent, WorkerTotal,
 };
 pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
+pub use scroll_motion::{RevealAlignment, RevealPlacement, ScrollMotion, ScrollOptions};
 pub use selection::{TextSelection, TextSelectionPoint};
 use shortcuts::Shortcuts;
-pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
+pub use shortcuts::{BindingScope, KeyBinding, Keymap, Shortcut};
+pub use structural::{Rule, RuleOrientation, RuleStroke};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::{EditorSyntax, LogHighlight, LogHighlightRule};
+pub use system_commands::{CommandInvocation, SYSTEM_COMMAND_PROVIDER, SystemCommands};
 pub use table::{
     Table, TableColumn, TableCursorPriority, TableCursorStyle, TableOptions, TablePosition,
     TableRow, TableRowHeight, TableRowLabels, TableRowStyles, TableSelection, TableSort,
 };
 use terminal::LiveTerminal;
 pub use termite_render::{
-    AttributedRichText, AttributedStyle, AttributedTextSpan, Blink, Cell, CellBuffer, Color,
-    LineGauge, LineGaugeSegment, MarkupError, Progress, ProgressKind, Rect, RichText, Size,
-    Sparkline, SparklineDirection, SparklineSample, Style, TextAlign, TextAttributeOverrides,
-    TextAttributes, TextFlow, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget, Underline,
-    escape_markup, sparkline,
+    AttributedRichText, AttributedStyle, AttributedTextSpan, Blink, Cell, CellBuffer, ClockFormat,
+    ClockFormatError, Color, LineGauge, LineGaugeSegment, MarkupError, Progress, ProgressKind,
+    Rect, RichText, Size, Sparkline, SparklineDirection, SparklineSample, SparklineSummary, Style,
+    TextAlign, TextAttributeOverrides, TextAttributes, TextFlow, TextGlyph, TextOverflow, TextSpan,
+    TextStyle, TextTarget, Underline, WallTime, WallTimeError, escape_markup, sparkline,
+    sparkline_buckets,
 };
 pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
 pub use tooltip::{TooltipOptions, TooltipState};
@@ -156,6 +189,8 @@ pub enum Error {
     InvalidFocus(Key),
     InvalidScreen,
     InvalidCommand,
+    InvalidKeymap,
+    InvalidBreakpoints,
     InvalidReactive(ReactiveError),
     WorkerLimit,
     Closed,
@@ -179,6 +214,10 @@ impl fmt::Display for Error {
                 write!(f, "unsupported operation: {operation}")
             }
             Self::InvalidCommand => f.write_str("invalid command provider, match, or search"),
+            Self::InvalidKeymap => f.write_str("invalid binding identifier or keymap entry"),
+            Self::InvalidBreakpoints => f.write_str(
+                "breakpoint thresholds must ascend and classes must be unique identifiers",
+            ),
             Self::InvalidReactive(error) => error.fmt(f),
             Self::InvalidScreen => f.write_str("invalid screen name, result, or stack operation"),
             Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),
@@ -278,23 +317,32 @@ pub struct Session {
     timeline: Timeline,
     motion_frame_time: Option<Duration>,
     has_widget_motion: bool,
+    scroll_motion: scroll_motion::ScrollMotions,
     buttons: HashMap<Key, ActionId>,
     widget_events: VecDeque<WidgetEvent>,
     clipboard: Option<String>,
+    clipboard_export: bool,
+    browser_effects: Option<effects::BrowserEffects>,
     hyperlinks: bool,
     terminal_pointer_shapes: bool,
     next_directory_ticket: u64,
     focus: Option<Key>,
     maximized: Option<ComponentId>,
+    deferred: deferred_mount::DeferredMounts,
+    mount_events: deferred_mount::MountEvents,
+    /// Whether the active screen shows the system help panel.
+    help_panel: bool,
     messages: message::Messages,
     reactive: reactive::ReactiveState,
     focus_notifications: routing::FocusNotifications,
+    component_notifications: component_notifications::ComponentNotifications,
     clicks: routing::Clicks,
     focus_reveal: bool,
     input: VecDeque<QueuedInput>,
     routing: Routing,
     shortcuts: Shortcuts,
     navigation: Navigation,
+    breakpoints: Breakpoints,
     overlays: Overlays,
     notifications: notification::Notifications,
     tooltip: tooltip::AutomaticTooltip,
@@ -303,6 +351,9 @@ pub struct Session {
     requested_input: InputModes,
     cursor: Option<Cursor>,
     authoring: authoring::Authoring,
+    wall_clock: wall_clock::WallClock,
+    /// The wall time painted into the current frame's clocks, if any.
+    clock_sample: Option<WallTime>,
     mode: Mode,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
@@ -353,12 +404,19 @@ impl Session {
             themes: theme::built_in_themes(),
             styles: Styles::default(),
             scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
+            wall_clock: if matches!(&mode, Mode::Headless) {
+                wall_clock::WallClock::headless()
+            } else {
+                wall_clock::WallClock::Host
+            },
+            clock_sample: None,
             output: output::Output::default(),
             title: "Termite".into(),
             subtitle: String::new(),
             timeline: Timeline::default(),
             motion_frame_time: None,
             has_widget_motion: false,
+            scroll_motion: Default::default(),
             mode,
             root: None,
             frame: None,
@@ -368,20 +426,27 @@ impl Session {
             buttons: HashMap::new(),
             widget_events: VecDeque::new(),
             clipboard: None,
+            clipboard_export: false,
+            browser_effects: None,
             hyperlinks: false,
             terminal_pointer_shapes: false,
             next_directory_ticket: 1,
             focus: None,
             maximized: None,
+            deferred: Default::default(),
+            mount_events: Default::default(),
+            help_panel: false,
             messages: message::Messages::default(),
             reactive: reactive::ReactiveState::default(),
             focus_notifications: routing::FocusNotifications::default(),
+            component_notifications: Default::default(),
             clicks: routing::Clicks::default(),
             focus_reveal: false,
             input: VecDeque::new(),
             routing: Routing::default(),
             shortcuts: Shortcuts::default(),
             navigation: Navigation::default(),
+            breakpoints: Breakpoints::default(),
             overlays: Overlays::default(),
             notifications: notification::Notifications::default(),
             tooltip: tooltip::AutomaticTooltip::default(),
@@ -399,15 +464,41 @@ impl Session {
     }
 
     /// Atomically replace the view and report unmounts followed by mounts.
+    /// Deferred and staged nodes that are not mounted yet are held back and
+    /// reported later through [`Session::poll_deferred_mounts`].
     pub fn submit_with_lifecycle(&mut self, mut root: Node) -> Result<Vec<Lifecycle>, Error> {
         self.ensure_open()?;
+        let mut validated = root.validate().map_err(Error::InvalidView)?;
+        let deferred = deferred_mount::DeferredMounts::strip(&mut root, &self.components);
+        if !deferred.is_empty() {
+            validated = root.validate().map_err(Error::InvalidView)?;
+        }
+        let changes = self.install_root(root, validated)?;
+        self.deferred.adopt(deferred, &self.components);
+        Ok(changes)
+    }
+
+    /// Replace the active tree with a validated root.
+    pub(crate) fn install_root(
+        &mut self,
+        mut root: Node,
+        validated: view::ValidatedView,
+    ) -> Result<Vec<Lifecycle>, Error> {
         let view::ValidatedView {
             buttons,
             components,
-        } = root.validate().map_err(Error::InvalidView)?;
+        } = validated;
+        if !self.styles.rule_margins
+            && components
+                .iter()
+                .any(|component| component.kind == ComponentKind::Rule)
+        {
+            self.styles.rule_margins = true;
+        }
         if let Some(previous) = &self.root {
             root.retain_widgets(previous);
         }
+        root.observe_progress(self.scheduler.now());
         let changes = self
             .components
             .reconcile(components)
@@ -416,6 +507,7 @@ impl Session {
             if let Lifecycle::Unmounted(component) = change {
                 self.stream_cache.get_mut().unmount(component.id);
                 self.scheduler.unmount(component.id);
+                self.scroll_motion.unmount(component.id);
                 self.output.unmount(component.id);
                 self.messages.unmount(component.id);
                 self.reactive.unmount(component.id);
@@ -423,6 +515,7 @@ impl Session {
                 self.shortcuts.unmount(component.id);
                 self.overlays.unmount(component.id);
                 self.unmount_notifications(component.id);
+                self.component_notifications.unmount(component.id);
                 if self.focus == Some(component.id.key) {
                     self.focus = None;
                 }
@@ -587,7 +680,8 @@ impl Session {
     /// Advance the virtual time of a headless session.
     pub fn advance_clock(&mut self, elapsed: Duration) -> Result<(), Error> {
         self.ensure_open()?;
-        self.scheduler.advance(elapsed)
+        self.scheduler.advance(elapsed)?;
+        self.release_deferred_mounts(false)
     }
 
     /// Schedule a timer for the current generation of an owner node.
@@ -802,6 +896,7 @@ impl Session {
     /// Read one ready timer or worker event without blocking terminal input.
     pub fn poll_runtime(&mut self) -> Result<Option<RuntimeEvent>, Error> {
         self.ensure_open()?;
+        self.advance_scroll_motion(self.scheduler.now(), false);
         Ok(self.scheduler.poll())
     }
 
@@ -810,6 +905,7 @@ impl Session {
         &mut self,
     ) -> Result<Option<(RuntimeEvent, Option<TimerTick>)>, Error> {
         self.ensure_open()?;
+        self.advance_scroll_motion(self.scheduler.now(), false);
         Ok(self.scheduler.poll_detailed(true))
     }
 
@@ -850,13 +946,6 @@ impl Session {
         Ok(())
     }
 
-    pub fn set_color_depth(&mut self, depth: ColorDepth) -> Result<(), Error> {
-        self.ensure_open()?;
-        self.styles.depth = depth;
-        self.invalidate(Invalidation::Paint);
-        Ok(())
-    }
-
     fn selector_context(&self) -> stylesheet::SelectorContext<'_> {
         stylesheet::SelectorContext {
             focus: self.focus,
@@ -872,6 +961,10 @@ impl Session {
                 }
                 Mode::Headless | Mode::Closed => false,
             },
+            ansi: self.styles.ansi_state(),
+            no_color: self.styles.no_color_state(),
+            maximized_view: self.maximized.is_some(),
+            screen: self.active_screen_classes(),
         }
     }
 
@@ -904,19 +997,45 @@ impl Session {
         match &mut self.mode {
             Mode::Closed => Err(Error::Closed),
             Mode::Suspended(_) => Ok(None),
-            Mode::Live(terminal) => {
-                let result = terminal.poll(timeout);
-                if matches!(result, Err(Error::Io(_))) {
-                    let _ = self.close();
-                }
-                result
-            }
+            Mode::Live(_) => self.next_live_input(timeout),
             Mode::Headless => {
                 let input = self.input.pop_front();
                 if input.is_none() && !timeout.is_zero() {
                     std::thread::sleep(timeout);
                 }
                 Ok(input)
+            }
+        }
+    }
+
+    /// Wait for live input, repainting a displayed clock at each second boundary
+    /// that passes while the terminal is idle.
+    fn next_live_input(&mut self, timeout: Duration) -> Result<Option<QueuedInput>, Error> {
+        let deadline = std::time::Instant::now().checked_add(timeout);
+        loop {
+            let remaining = deadline.map_or(timeout, |deadline| {
+                deadline.saturating_duration_since(std::time::Instant::now())
+            });
+            let boundary = self.clock_refresh_wait().filter(|wait| *wait < remaining);
+            let Mode::Live(terminal) = &mut self.mode else {
+                return Ok(None);
+            };
+            let result = terminal.poll(boundary.unwrap_or(remaining));
+            if matches!(result, Err(Error::Io(_))) {
+                let _ = self.close();
+            }
+            let input = result?;
+            let refocused = matches!(
+                &input,
+                Some(QueuedInput::Interaction(InteractionInput::TerminalFocus {
+                    focused: true
+                }))
+            );
+            if input.is_none() || refocused {
+                self.refresh_due_clock()?;
+            }
+            if input.is_some() || boundary.is_none() {
+                return Ok(input);
             }
         }
     }
@@ -931,10 +1050,12 @@ impl Session {
                 .focus
                 .and_then(|key| self.buttons.get(&key))
                 .map_or(Event::Updated, |&action| Event::Action(action))),
-            Input::Escape | Input::Interrupt => Ok(Event::Quit),
+            Input::Escape => Ok(Event::Quit),
+            Input::Interrupt => self.interrupt(),
             Input::Resize(size) => {
                 cell_count(size)?;
                 self.size = size;
+                self.settle_tab_tracks();
                 self.invalidate(Invalidation::Layout);
                 Ok(Event::Resized(size))
             }
@@ -1011,11 +1132,17 @@ impl Session {
         if std::mem::take(&mut self.focus_reveal)
             && let Some(key) = self.focus
         {
-            painted |= self.reveal_arranged_component(key, false)?;
+            let moves = self.reveal_arranged_component(key, RevealAlignment::NEAREST, false)?;
+            self.supersede_reveal(&moves);
+            painted |= !moves.is_empty();
         }
         if painted {
             self.flush_log_writes()?;
         }
+        // A painted frame releases deferred nodes; any refresh is also a clock
+        // step for stages, which matters for the realtime clock of a live session.
+        let painted = std::mem::take(&mut self.deferred.painted);
+        self.release_deferred_mounts(painted)?;
         Ok(self.frame.as_ref().expect("frame refreshed"))
     }
 
@@ -1029,13 +1156,16 @@ impl Session {
 
     fn paint_frame_at(&mut self, now: Duration) -> Result<bool, Error> {
         self.expire_notifications();
+        self.advance_scroll_motion(now, false);
         self.reconcile_maximized();
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
+        self.sync_capture_notifications();
         if self.motion_layout_changed(now) {
             self.invalidate(Invalidation::Layout);
         }
         self.reveal_due_tooltip(now);
+        let wall_time = self.invalidate_stale_clock(now);
         let layout_changed = self.dirty == Invalidation::Layout || self.frame.is_none();
         if self.has_widget_motion || layout_changed {
             self.advance_widget_motion(now, !layout_changed);
@@ -1057,6 +1187,7 @@ impl Session {
                 now,
                 stream_cache: Some(&self.stream_cache),
                 maximized: self.maximized.map(|id| id.key),
+                wall_time: &wall_time,
             };
             let mut frame = if self.navigation.is_modal() {
                 self.draw_modal_stack(details)?
@@ -1089,11 +1220,18 @@ impl Session {
                 self.overlays.paint(&mut frame, None);
                 frame
             };
+            if self.help_panel
+                && let Some(root) = self.root.as_ref()
+            {
+                render::paint_help_panel(&mut frame, self.theme, &self.styles, root, details);
+            }
             self.compose_notifications(&mut frame);
             self.paint_tooltip(&mut frame);
             frame.quantize(&self.styles);
             self.routing.scroll_pointer.retain_visible_bars(&frame);
+            self.clock_sample = frame.chrome_measurements.clock.then_some(wall_time);
             self.frame = Some(frame);
+            self.deferred.painted = !self.deferred.is_empty();
             self.clamp_scroll_offsets();
             self.sync_markdown_viewports();
             self.sync_editor_scrolls();
@@ -1108,6 +1246,7 @@ impl Session {
                     self.paint_frame_at(now)?;
                 }
             }
+            self.sync_geometry_notifications();
             return Ok(true);
         }
         Ok(false)
@@ -1213,6 +1352,7 @@ impl Session {
         self.input.clear();
         self.widget_events.clear();
         self.clipboard = None;
+        self.browser_effects = None;
         self.authoring = authoring::Authoring::default();
         self.routing = Routing::default();
         self.clicks.ready.clear();
@@ -1224,6 +1364,7 @@ impl Session {
         self.palette = Palette::default();
         self.root = None;
         self.frame = None;
+        self.scroll_motion.clear();
         self.stream_cache.get_mut().clear();
         self.components.clear();
         self.scheduler.close();
@@ -1231,9 +1372,13 @@ impl Session {
         self.timeline = Timeline::default();
         self.focus = None;
         self.maximized = None;
+        self.deferred = Default::default();
+        self.mount_events.clear();
+        self.help_panel = false;
         self.messages = message::Messages::default();
         self.reactive = reactive::ReactiveState::default();
         self.focus_notifications = routing::FocusNotifications::default();
+        self.component_notifications = Default::default();
         self.focus_reveal = false;
         self.buttons.clear();
         if let Mode::Live(mut terminal) | Mode::Suspended(mut terminal) =

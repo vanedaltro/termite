@@ -114,6 +114,17 @@ static inline void termite_document_table_row(TermiteDocument *doc, uint64_t key
     termite_document_literal(doc, "}}");
 }
 
+/* One captured write for a stream named "stdout" or "stderr". The reply
+ * reports whether a route or subscriber accepted the record. */
+static inline void termite_document_write_output(TermiteDocument *doc, const char *stream,
+                                                  const char *text) {
+    termite_document_literal(doc, "{\"op\":\"write_output\",\"stream\":");
+    termite_document_string(doc, stream);
+    termite_document_literal(doc, ",\"text\":");
+    termite_document_string(doc, text);
+    termite_document_literal(doc, "}");
+}
+
 static inline void termite_document_submit(TermiteDocument *doc, const char *root) {
     termite_document_literal(doc, "{\"op\":\"submit\",\"root\":");
     termite_document_literal(doc, root);

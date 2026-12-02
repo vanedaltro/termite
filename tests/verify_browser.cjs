@@ -214,7 +214,11 @@ async function verify() {
         await page.addInitScript(() => {
             window.termiteFrames = [];
             document.addEventListener("termite:frame", (event) => {
-                if (event.detail.frame) window.lastTermiteFrame = event.detail.frame;
+                if (event.detail.frame) {
+                    window.lastTermiteFrame = event.detail.frame;
+                    (window.termiteViews ||= []).push(
+                        event.detail.frame.cells.map((cell) => cell.symbol).join(""));
+                }
                 if (event.detail.routed) window.termiteFrames.push(event.detail.routed);
             }, true);
         });
@@ -375,8 +379,21 @@ async function verify() {
         assert.match(trace, /ClientDisconnected/);
         console.log("Chromium SVG glyph clipping and decoration colors, input, pointer exit and cancellation, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
         await verifyScreenOverlay(page);
+        await verifyChartPresentation(page);
+        await verifyScrollMotion(page);
+        await verifyTabTrack(page);
         await verifyMaximize(page);
+        await verifyKeymaps(page);
+        await verifyBreakpoints(page);
+        await verifyDeferredMount(page);
+        await verifyItemGrid(page);
         await verifyNotifications(page);
+        await verifySystemCommands(page);
+        await verifyClipboard(page);
+        await verifyScreenSelection(page);
+        await verifyHeaderClock(page);
+        await verifyComponentNotifications(page);
+        await verifyCommandFuzzy(page);
     } finally {
         if (browser) await browser.close();
         output.close();
@@ -556,9 +573,190 @@ async function verifyScreenOverlay(page) {
         assert.deepEqual(await Promise.all([[3, 3], [3, 4], [3, 8], [15, 0], [15, 2], [15, 3]]
             .map(([row, column]) => selected(row, column))), [false, true, true, true, true, false]);
         assert.equal(await rowText(15, 0, 5), "After");
+        // A taller viewport reveals the progress bar: an 11-cell gradient track and its percentage.
+        await page.setViewportSize({width: 128, height: 288});
+        await page.waitForFunction(() => {
+            const {cells, columns, rows} = window.lastTermiteFrame;
+            return rows === 18 && cells.slice(16 * columns, 17 * columns)
+                .map((cell) => cell.symbol).join("") === "━━━━━━╺━━━━  56%";
+        });
+        assert.deepEqual(await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return [0, 5, 6].map((column) => cells[16 * columns + column].foreground);
+        }), ["#660099", "#e50019", "#585858"]);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, and cross-widget text selection and copy");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, and the gradient progress bar");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyTabTrack(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--tab-track"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 128, height: 64});
+        await page.goto(url);
+        const rows = (columns, expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every(([row, column, text]) =>
+                frame.cells.slice(row * columns + column, row * columns + column + text.length)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        // Record each distinct track row painted while the indicator moves on the realtime clock.
+        await page.evaluate(() => {
+            window.trackRows = [];
+            document.addEventListener("termite:frame", (event) => {
+                const frame = event.detail.frame;
+                const row = frame && frame.cells.slice(frame.columns, 2 * frame.columns)
+                    .map((cell) => cell.symbol).join("");
+                if (row && window.trackRows[window.trackRows.length - 1] !== row) {
+                    window.trackRows.push(row);
+                }
+            }, true);
+        });
+        await rows(16, [[0, 0, " One |"], [1, 0, "╸━━━╺━━━━━━━━━━━"], [2, 0, "First"]]);
+        assert.notEqual(await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[columns + 1].foreground === cells[columns].foreground;
+        }), true);
+        // Clicking the partly visible label centers it and slides the indicator from off screen.
+        await page.mouse.click(14 * 8 + 4, 8);
+        await rows(16, [[0, 3, " | Three | Fo"], [1, 0, "━━━━━╸━━━━━╺━━━━"], [2, 0, "Third"]]);
+        const slid = await page.evaluate(() => window.trackRows.slice());
+        assert.ok(slid.some((row) => row !== "━━━━━╸━━━━━╺━━━━" && row !== "╸━━━╺━━━━━━━━━━━" &&
+            row !== "━".repeat(16)), JSON.stringify(slid));
+        await page.keyboard.press("End");
+        await rows(16, [[0, 0, " | Three | Four "], [1, 0, "━━━━━━━━━━╸━━━━╺"], [2, 0, "Fourth"]]);
+        // The track row selects the tab above it; the divider column leaves the selection.
+        await page.mouse.click(1 * 8 + 4, 16 + 8);
+        await page.mouse.click(5 * 8 + 4, 16 + 8);
+        await rows(16, [[1, 0, "━━━━━╸━━━━━╺━━━━"], [2, 0, "Third"]]);
+        // A narrower viewport recenters the active tab and moves the indicator at once.
+        await page.setViewportSize({width: 96, height: 64});
+        await rows(12, [[0, 0, "  | Three | "], [1, 0, "━━━╸━━━━━╺━━"], [2, 0, "Third"]]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified the animated tab track, active-tab reveal, track clicks and resize");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyChartPresentation(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--chart-presentation"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 208, height: 128});
+        await page.goto(url);
+        const rowIs = (columns, row, text) => page.waitForFunction(([columns, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && frame.cells.slice(row * columns, (row + 1) * columns)
+                .map((cell) => cell.symbol || "").join("") === text;
+        }, [columns, row, text]);
+        const cell = (column, row) => page.evaluate(([column, row]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            const {symbol, foreground, width} = cells[row * columns + column];
+            return {symbol, foreground, width};
+        }, [column, row]);
+        // The wide styled tick keeps two cells beside the overlay legend.
+        await rowIs(26, 3, "│  │*******│⣿ cpu│*******│");
+        await rowIs(26, 7, "└────────────────────────┘");
+        assert.deepEqual(await cell(1, 2), {symbol: "高", foreground: "#800080", width: 2});
+        assert.equal((await cell(14, 3)).foreground, "#c0c0c0");
+        assert.equal((await cell(4, 3)).foreground, "#008080");
+        assert.equal((await cell(3, 5)).foreground, "#808000");
+        await rowIs(26, 6, "│   0                   1│");
+        // Hiding the legend reveals the same plotted cells around it.
+        await page.mouse.click(2 * 8 + 4, 8);
+        await rowIs(26, 3, "│  │*********************│");
+        await rowIs(26, 4, "│lo│⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│");
+        await rowIs(26, 2, "│高│                  ⢀⣀⣀│");
+        // A narrower viewport reprojects the same data into the smaller plot.
+        await page.setViewportSize({width: 128, height: 128});
+        await rowIs(16, 3, "│  │***********│");
+        await rowIs(16, 2, "│高│         ⢀⣀│");
+        await rowIs(16, 6, "│   0         1│");
+        await page.mouse.click(2 * 8 + 4, 8);
+        await rowIs(16, 3, "│  │**│⣿ cpu│**│");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified chart presentation ticks, overlay legend toggling, dataset styles and resize");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyScrollMotion(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--scroll-motion"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 128, height: 128});
+        await page.goto(url);
+        // Pair each routed pointer event with the frame drawn at the same clock reading.
+        await page.evaluate(() => {
+            window.scrollMotionPairs = [];
+            document.addEventListener("termite:frame", (event) => {
+                if (event.detail.routed) {
+                    window.scrollMotionPairs.push({
+                        routed: event.detail.routed,
+                        frame: event.detail.frame || window.lastTermiteFrame,
+                    });
+                }
+            }, true);
+        });
+        const firstRow = (text) => page.waitForFunction((text) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 16 &&
+                frame.cells.slice(0, 3).map((cell) => cell.symbol).join("") === text;
+        }, text, {timeout: 15000});
+        await firstRow("M01");
+        await page.mouse.click(4, 16 + 8);
+        await page.waitForFunction(() => window.scrollMotionPairs.some(({routed}) =>
+            routed.input.kind === "pointer" && routed.input.pointer.up === "left"));
+        const presses = await page.evaluate(() => window.scrollMotionPairs
+            .filter(({routed}) => routed.input.kind === "pointer" && routed.input.pointer.down)
+            .map(({routed, frame}) => [routed.target,
+                frame.cells.slice(frame.columns, frame.columns + 3).map((cell) => cell.symbol).join("")]));
+        assert.equal(presses.length, 1);
+        // The press hits the row painted under it while the region is between offsets.
+        assert.deepEqual(presses[0], [102, "M02"]);
+        // The final row is painted before the six-second motion completes.
+        await firstRow("M02");
+        // The host reports completion from its dispatch, so keep routing pointer moves.
+        const deadline = Date.now() + 10000;
+        for (let step = 0; !/ScrollComplete/.test(trace); step += 1) {
+            assert.ok(Date.now() < deadline, trace);
+            const moved = await page.evaluate(() => window.scrollMotionPairs.length);
+            await page.mouse.move(4, 40 + step % 2);
+            await page.waitForFunction((moved) => window.scrollMotionPairs.slice(moved).some(({routed}) =>
+                routed.input.kind === "pointer" && routed.input.pointer === "move"), moved);
+            await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+        await firstRow("M02");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /ScrollComplete\(owner=60, action=91\)/);
+        assert.equal(trace.match(/ScrollComplete/g).length, 1);
+        console.log("Chromium verified timed scroll paint, pointer targets during motion and completion");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();
@@ -614,9 +812,238 @@ async function verifyMaximize(page) {
         await page.keyboard.press("Tab");
         await page.keyboard.type("z");
         await rows(30, [[1, "outsidez"]]);
+        const footerBackground = (row, background) => page.waitForFunction(([row, background]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 30 && frame.cells[row * 30].background === background;
+        }, [row, background]);
+        assert.equal(await page.evaluate(() => window.lastTermiteFrame.cells[3 * 30].background
+            === "#445566"), false);
+        // The field maximizes itself, the footer gains the maximized-view style,
+        // and a real Escape restores the layout before any binding.
+        await page.keyboard.press("F5");
+        await rows(30, [[0, "outsidez" + blank(22)], [1, blank(30)], [4, "F5 Max  F6 Restore"]]);
+        await footerBackground(4, "#445566");
+        await page.keyboard.press("Escape");
+        await rows(30, [[0, "alpha!y        betax"], [1, "outsidez"], [2, "Label"], [3, "F5 Max"]]);
+        assert.equal(await page.evaluate(() => window.lastTermiteFrame.cells[3 * 30].background
+            === "#445566"), false);
+        await page.keyboard.type("!");
+        await rows(30, [[1, "outsidez!"]]);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified maximize and restore with live Tab, pointer, resize and retained edits");
+        console.log("Chromium verified maximize and restore with live Tab, pointer, resize, Escape and retained edits");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyKeymaps(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--keymaps"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 240, height: 64});
+        await page.goto(url);
+        const footer = (text) => page.waitForFunction((text) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 30 && frame.cells.slice(30, 30 + text.length)
+                .map((cell) => cell.symbol).join("") === text;
+        }, text);
+        const press = async (key) => {
+            const start = await page.evaluate(() => window.termiteFrames.length);
+            await page.keyboard.press(key);
+            await page.waitForFunction((start) => window.termiteFrames.slice(start)
+                .some((event) => event.input.kind === "key" && event.input.phase === "press"), start);
+            return page.evaluate((start) => window.termiteFrames.slice(start)
+                .filter((event) => event.input.kind === "key" && event.input.phase === "press")
+                .map((event) => event.outcome.action ?? null), start);
+        };
+        await footer("F1 Ring  F3 Remap");
+        assert.deepEqual(await press("F1"), [96]);
+        // F3 installs the keymap; only F2 reaches the identified binding afterwards.
+        assert.deepEqual(await press("F3"), [95]);
+        await footer("F2 Ring  F3 Remap");
+        assert.deepEqual(await press("F1"), [null]);
+        assert.deepEqual(await press("F2"), [96]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified keymap dispatch and footer hints for a remapped binding");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyBreakpoints(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--breakpoints"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 240, height: 64});
+        await page.goto(url);
+        // Each viewport size selects one class per axis before the frame is laid out.
+        const rows = (columns, expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every((text, row) =>
+                frame.cells.slice(row * columns, row * columns + text.length)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        await rows(30, ["Side    Main", "            "]);
+        await page.setViewportSize({width: 160, height: 64});
+        await rows(20, ["Main        ", "            "]);
+        await page.setViewportSize({width: 160, height: 128});
+        await rows(20, ["            ", "Main        "]);
+        await page.setViewportSize({width: 240, height: 128});
+        await rows(30, ["Side        ", "        Main"]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified breakpoint classes across viewport resizes");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyDeferredMount(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--deferred-mount"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 240, height: 96});
+        await page.goto(url);
+        const row = (view, index) => view.slice(index * 30, index * 30 + 30).trimEnd();
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 30 &&
+            window.lastTermiteFrame.cells.slice(150, 152).map((cell) => cell.symbol).join("") === "s3");
+        const views = await page.evaluate(() => window.termiteViews);
+        // The first frame leaves out the deferred button and every staged child.
+        assert.deepEqual([0, 1, 2].map((index) => row(views[0], index)), ["Ready", "Tail", ""]);
+        const first = (text, index) => views.findIndex((view) => row(view, index) === text);
+        const lazy = first("Lazy", 1);
+        const stages = [["s1", 3], ["s2", 4], ["s3", 5]].map(([text, index]) => first(text, index));
+        assert.ok(lazy > 0, views.slice(0, 3));
+        assert.equal(stages[0], lazy, "the first staged child mounts with the deferred button");
+        assert.ok(stages[0] < stages[1] && stages[1] < stages[2], stages);
+        // Each later child waits for at least one more frame on the live clock.
+        assert.equal(row(views[stages[1] - 1], 4), "");
+        assert.equal(row(views[stages[2] - 1], 5), "");
+        const start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(12, 24);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 3), start);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /Action\(61\)/);
+        console.log("Chromium verified deferred and staged mounts across live frames and pointer input");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifySystemCommands(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--system-commands"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 320, height: 128});
+        await page.goto(url);
+        const textAt = (column, row, text) => page.waitForFunction(([column, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            const start = row * frame?.columns + column;
+            return frame?.columns === 40 && frame.cells.slice(start, start + text.length)
+                .map((cell) => cell.symbol).join("") === text;
+        }, [column, row, text]);
+        await textAt(0, 0, "Edit");
+        // Ctrl+C names the quit binding in a toast instead of quitting.
+        const start = await page.evaluate(() => window.termiteFrames.length);
+        await page.keyboard.press("Control+c");
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "key" && event.input.modifiers.control && event.outcome.kind === "updated"),
+        start);
+        await textAt(20, 5, "\u258c Press Ctrl+q to");
+        assert.equal(await page.evaluate((start) => window.termiteFrames.slice(start).some((event) =>
+            event.outcome.kind === "quit"), start), false);
+        // The Keys command docks the help panel over the right edge.
+        await page.keyboard.press("F2");
+        await textAt(10, 0, "\u258f Edit guide");
+        await textAt(10, 2, "\u258f F2 Keys");
+        assert.equal(await page.evaluate(() => {
+            const frame = window.lastTermiteFrame;
+            return frame.cells[12].bold && !frame.cells[17].bold;
+        }), true);
+        // The panel does not take input from the button it covers.
+        const before = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(14 * 8 + 4, 1 * 16 + 8);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 4 && event.outcome.action === 40), before);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /SystemCommand\(Some\(HelpPanel\(true\)\)\)/);
+        console.log("Chromium verified the interrupt quit hint, the Keys help panel and its input transparency");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyItemGrid(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--item-grid"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        const textAt = (columns, column, row, text) => page.waitForFunction(([columns, column, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            const start = row * columns + column;
+            return frame?.columns === columns && frame.cells.slice(start, start + text.length)
+                .map((cell) => cell.symbol).join("") === text;
+        }, [columns, column, row, text]);
+        await page.setViewportSize({width: 208, height: 128});
+        await page.goto(url);
+        // 26 columns hold two columns of 13, and the two-line item sets the first row.
+        await textAt(26, 13, 0, "Two");
+        await textAt(26, 13, 1, "lines");
+        await textAt(26, 13, 2, "I3");
+        await textAt(26, 0, 4, "After");
+        // The button stretches to the row, so its second row takes the click.
+        let start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(12, 24);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 11), start);
+        // A wider viewport fits three columns of at least 10.
+        await page.setViewportSize({width: 248, height: 128});
+        await textAt(31, 10, 0, "Two");
+        await textAt(31, 0, 2, "I3");
+        await textAt(31, 0, 3, "After");
+        start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(172, 8);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 13), start);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /Action\(71\)/);
+        console.log("Chromium verified item grid columns following the viewport width, stretched rows and pointer targets");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();
@@ -746,6 +1173,308 @@ async function verifyAutomaticTooltip() {
         console.log("Chromium automatic tooltip dwell, styled paint, pointer transparency, resize and exit verified");
     } finally {
         if (browser) await browser.close();
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyClipboard(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--clipboard"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        const origin = new URL(url).origin;
+        await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {origin});
+        await page.setViewportSize({width: 192, height: 128});
+        await page.goto(url);
+        await page.evaluate(() => {
+            window.termiteClipboard = [];
+            document.addEventListener("termite:clipboard", (event) => {
+                window.termiteClipboard.push(event.detail);
+            }, true);
+        });
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 24);
+        await page.evaluate(() => navigator.clipboard.writeText("before"));
+        // The connect resize is not a gesture: the session keeps the copy and the page is untouched.
+        assert.match(trace, /Effect\(Resized\(Size \{ columns: 24, rows: 8 \}\), Unavailable\(Gesture\), clipboard=Some\("resized"\)\)/);
+        const copied = "Grüße 界\n\u0007";
+        await page.keyboard.press("F7");
+        await page.waitForFunction(() => window.termiteClipboard.length === 1);
+        assert.deepEqual(await page.evaluate(() => window.termiteClipboard), [{text: copied, written: true}]);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), copied);
+        // A pointer click on the copy button is also a gesture.
+        await page.evaluate(() => navigator.clipboard.writeText("before"));
+        await page.mouse.click(2 * 8 + 4, 1 * 16 + 8);
+        await page.waitForFunction(() => window.termiteClipboard.length === 2);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), copied);
+        // The browser client has no bell, and disabled export keeps the copy local.
+        await page.keyboard.press("F8");
+        await page.keyboard.press("F9");
+        const deadline = Date.now() + 5000;
+        while (!/Some\("local"\)/.test(trace) && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.match(trace, /Effect\(Action\(75\), Unavailable\(Unsupported\), clipboard=Some\("Grüße 界\\n\\u\{7\}"\)\)/);
+        assert.match(trace, /Effect\(Action\(76\), Unavailable\(Disabled\), clipboard=Some\("local"\)\)/);
+        assert.equal(await page.evaluate(() => window.termiteClipboard.length), 2);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), copied);
+        assert.equal((trace.match(/Emitted/g) || []).length, 2);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified gesture-gated clipboard export, Unicode payload, local fallback and unsupported bell");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyScreenSelection(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--screen-selection"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        const origin = new URL(url).origin;
+        await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {origin});
+        await page.setViewportSize({width: 128, height: 96});
+        await page.goto(url);
+        await page.evaluate(() => {
+            window.termiteClipboard = [];
+            document.addEventListener("termite:clipboard", (event) => {
+                window.termiteClipboard.push(event.detail);
+            }, true);
+        });
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 16
+            && window.lastTermiteFrame.cells[0].symbol === "h");
+        const at = (column, row) => [column * 8 + 4, row * 16 + 8];
+        const selections = () => [...trace.matchAll(/Selection\((None|Some\("((?:[^"\\]|\\.)*)"\)), outcome=/g)]
+            .map((match) => match[2] === undefined ? null : JSON.parse(`"${match[2]}"`));
+        const lastSelection = async (expected) => {
+            const deadline = Date.now() + 5000;
+            while (selections().at(-1) !== expected && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            assert.equal(selections().at(-1), expected, trace);
+        };
+        const selected = (column, row) => page.evaluate(([column, row]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[row * columns + column].background === "#000080";
+        }, [column, row]);
+        // A drag from column 6 of the first label to column 5 of the second skips "plain".
+        await page.mouse.move(...at(6, 0));
+        await page.mouse.down();
+        await page.mouse.move(...at(5, 2));
+        await page.mouse.up();
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[2 * columns + 4].background === "#000080";
+        });
+        await lastSelection("world\nsecon");
+        assert.deepEqual(await Promise.all([[5, 0], [6, 0], [0, 1], [4, 2], [5, 2]]
+            .map(([column, row]) => selected(column, row))), [false, true, false, true, false]);
+        // A real Ctrl+C copies through the browser clipboard during the key gesture.
+        await page.evaluate(() => navigator.clipboard.writeText("before"));
+        await page.keyboard.press("Control+c");
+        await page.waitForFunction(() => window.termiteClipboard.length === 1);
+        assert.deepEqual(await page.evaluate(() => window.termiteClipboard), [{text: "world\nsecon", written: true}]);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "world\nsecon");
+        // A double click selects the whole label and a triple click its container.
+        await page.mouse.move(...at(2, 0));
+        for (let index = 0; index < 2; index++) {
+            await page.mouse.down();
+            await page.mouse.up();
+        }
+        await lastSelection("hello world");
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[10].background === "#000080" && cells[2 * columns].background !== "#000080";
+        });
+        await page.mouse.down();
+        await page.mouse.up();
+        await lastSelection("hello world\nsecond line");
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[2 * columns + 10].background === "#000080";
+        });
+        assert.deepEqual(await Promise.all([[0, 1], [0, 3]].map(([column, row]) => selected(column, row))),
+            [false, false]);
+        await page.keyboard.press("Control+c");
+        await page.waitForFunction(() => window.termiteClipboard.length === 2);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "hello world\nsecond line");
+        // A later single click clears the selection, and Ctrl+C then interrupts without copying.
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        await page.mouse.click(...at(2, 0));
+        await lastSelection(null);
+        await page.waitForFunction(() => window.lastTermiteFrame.cells[0].background !== "#000080");
+        await page.keyboard.press("Control+c");
+        const deadline = Date.now() + 5000;
+        while (!/outcome=Quit/.test(trace) && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.match(trace, /Selection\(None, outcome=Quit, clipboard=Some\("hello world\\nsecond line"\)\)/);
+        assert.equal(await page.evaluate(() => window.termiteClipboard.length), 2);
+        await page.goto("about:blank");
+        await boundedExit(exited);
+        console.log("Chromium verified screen text selection by drag, double and triple click, and Ctrl+C clipboard copy");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyHeaderClock(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--header-clock"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 320, height: 64});
+        await page.goto(url);
+        // A 40-column header reserves columns 30-39 and centers the time in 31-38.
+        const clockAt = (row) => page.evaluate((row) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(row * columns + 30, row * columns + 40).map((cell) => cell.symbol).join("");
+        }, row);
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 40);
+        const first = await clockAt(0);
+        assert.match(first, /^ \d\d:\d\d:\d\d $/);
+        const local = (date) => [date.getHours(), date.getMinutes(), date.getSeconds()]
+            .map((part) => String(part).padStart(2, "0")).join(":");
+        const seconds = (text) => text.trim().split(":").reduce((total, part) => total * 60 + Number(part), 0);
+        const drift = Math.abs(seconds(first) - seconds(local(new Date())));
+        assert.ok(Math.min(drift, 86400 - drift) <= 2, `${first} versus host ${local(new Date())}`);
+        assert.equal(await page.evaluate(() =>
+            window.lastTermiteFrame.cells.slice(0, 11).map((cell) => cell.symbol).join("")), "Menu Clock ");
+        // Without input, the page heartbeat brings the next second into the slot.
+        const inputs = await page.evaluate(() => window.termiteFrames.length);
+        await page.waitForFunction((first) => {
+            const {cells} = window.lastTermiteFrame;
+            const text = cells.slice(30, 40).map((cell) => cell.symbol).join("");
+            return /^ \d\d:\d\d:\d\d $/.test(text) && text !== first;
+        }, first, {timeout: 3000});
+        assert.ok(await page.evaluate((inputs) => window.termiteFrames.slice(inputs)
+            .every((event) => event.input.kind === "pointer" && event.input.pointer === "move"), inputs));
+        // The clock cells expand the header like the rest of it and dispatch no action.
+        await page.mouse.click(35 * 8 + 4, 8);
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            const row = (index) => cells.slice(index * columns, (index + 1) * columns).map((cell) => cell.symbol).join("");
+            return row(0).trim() === "" && row(1).startsWith("Menu Clock") && /^ \d\d:\d\d:\d\d $/.test(row(1).slice(30));
+        });
+        assert.doesNotMatch(trace, /Action\(71\)/);
+        await page.mouse.click(1 * 8 + 4, 1 * 16 + 8);
+        await page.waitForFunction(() => window.termiteFrames.some((event) => event.outcome.action === 71));
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified the host-time header clock, heartbeat refresh without input, slot geometry and expansion");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyComponentNotifications(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--component-notifications"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    const notifications = () => [...trace.matchAll(/ComponentNotification\((.*)\)\n/g)]
+        .map(([, json]) => JSON.parse(json))
+        .map(({kind, component, size, virtual_size}) =>
+            [kind, component.key, size && `${size.columns}x${size.rows}`,
+                virtual_size && `${virtual_size.columns}x${virtual_size.rows}`].filter(Boolean).join(" "));
+    const reported = async (expected) => {
+        const deadline = Date.now() + 5000;
+        while (notifications().length < expected.length && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.deepEqual(notifications(), expected);
+    };
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 64});
+        await page.goto(url);
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 24);
+        // A routed input reports the initial frame, then a narrower viewport resizes both.
+        await page.mouse.move(150, 56);
+        const initial = ["show 2", "resize 2 12x1 12x1", "show 3", "resize 3 24x1 24x1"];
+        await reported(initial);
+        await page.setViewportSize({width: 160, height: 64});
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 20);
+        const narrowed = ["resize 2 10x1 10x1", "resize 3 20x1 20x1"];
+        await reported([...initial, ...narrowed]);
+        // A real drag on the field captures the pointer until the button is released.
+        await page.mouse.move(2 * 8 + 4, 24);
+        await page.mouse.down();
+        await page.mouse.move(6 * 8 + 4, 24);
+        await reported([...initial, ...narrowed, "capture 3"]);
+        await page.mouse.up();
+        await reported([...initial, ...narrowed, "capture 3", "release 3"]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified component show, resize, capture and release notifications from viewport resizes and a real drag");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyCommandFuzzy(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--command-fuzzy"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 96});
+        await page.goto(url);
+        // Each expected row lists its label and the columns painted in bold.
+        const rows = (expected) => page.waitForFunction((expected) => {
+            const frame = window.lastTermiteFrame;
+            if (frame?.columns !== 24 || frame.rows !== 6) return false;
+            return expected.every(([label, bold], index) => {
+                const cells = frame.cells.slice((index + 1) * 24, (index + 2) * 24);
+                const text = cells.map((cell) => cell.symbol || " ").join("").trimEnd();
+                return text === label && cells.every((cell, column) =>
+                    column >= label.length || Boolean(cell.bold) === bold.includes(column));
+            });
+        }, expected);
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 24);
+        await page.keyboard.type("qt");
+        await rows([["Quit", [0, 3]], ["Toggle quiet mode", [7, 11]], ["Quick start", [0, 7]], ["", []]]);
+        await page.keyboard.press("Backspace");
+        await page.keyboard.press("Backspace");
+        await page.keyboard.type("sc");
+        await rows([["Screenshot", [0, 1]], ["", []]]);
+        await page.keyboard.press("Backspace");
+        await page.keyboard.press("Backspace");
+        await page.keyboard.type("tq");
+        await rows([["Toggle quiet mode", [0, 7]], ["", []]]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /Ranked\("qt", quit\[0, 3\] quiet\[7, 11\] start\[0, 7\]\)/);
+        assert.match(trace, /Ranked\("", shot\[\] quit\[\] quiet\[\] start\[\] theme\[\]\)/);
+        console.log("Chromium verified fuzzy command ranking, exclusion and matched offsets from typed queries");
+    } finally {
         output.close();
         if (host.exitCode === null) host.kill();
     }

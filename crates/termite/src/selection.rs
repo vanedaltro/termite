@@ -4,8 +4,8 @@ use std::{borrow::Cow, collections::HashMap, ops::Range};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
-    ComponentId, Error, InteractionInput, Invalidation, Key, Node, PointerButton, PointerKind,
-    Session,
+    ComponentId, Error, InteractionInput, Invalidation, Key, Node, PointerButton, PointerClick,
+    PointerKind, Session,
 };
 
 /// The style painted over selected graphemes, shared with editor selections.
@@ -250,6 +250,94 @@ impl Session {
             self.invalidate(Invalidation::Paint);
         }
         Ok(selected)
+    }
+
+    /// Whether click chains and the copy key act on screen text selection.
+    pub fn screen_selection(&self) -> Result<bool, Error> {
+        self.ensure_open()?;
+        Ok(self.clicks.screen_selection)
+    }
+
+    /// Opt in to screen text selection gestures. While enabled, a double click
+    /// on a selectable node selects all of its text, a triple click selects the
+    /// selectable text of its enclosing container, and Ctrl+C copies a nonempty
+    /// selection through [`Session::copy_to_clipboard`] instead of interrupting.
+    /// Disabled by default; dragging works either way.
+    pub fn set_screen_selection(&mut self, enabled: bool) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.clicks.screen_selection = enabled;
+        Ok(())
+    }
+
+    /// Apply a double or triple primary click on a selectable node.
+    pub(crate) fn select_clicked_text(&mut self, click: &PointerClick) -> Result<(), Error> {
+        if !self.clicks.screen_selection
+            || click.button != PointerButton::Left
+            || !matches!(click.count, 2 | 3)
+        {
+            return Ok(());
+        }
+        let Some(root) = self.root.as_ref() else {
+            return Ok(());
+        };
+        let mut path = Vec::new();
+        if !root.find_displayed_path(click.component.key, &mut path) {
+            return Ok(());
+        }
+        let Some(target) = path.last().copied() else {
+            return Ok(());
+        };
+        if target.selectable_text().is_none() {
+            return Ok(());
+        }
+        // Textual selects the nearest ancestor that can hold children, which is
+        // the parent; a root node has no parent and selects itself.
+        let scope = if click.count == 3 && path.len() > 1 {
+            path[path.len() - 2]
+        } else {
+            target
+        };
+        let mut nodes = Vec::new();
+        collect(scope, &mut nodes);
+        let ends = match (nodes.first(), nodes.last()) {
+            (Some((first, _)), Some((last, text))) => Some((*first, *last, text.len())),
+            _ => None,
+        };
+        let Some((first, last, length)) = ends else {
+            return Ok(());
+        };
+        let (Some(first), Some(last)) = (self.component(first), self.component(last)) else {
+            return Ok(());
+        };
+        let state = &mut self.routing.text_selection;
+        let before = state.endpoints;
+        state.endpoints = Some((
+            Endpoint {
+                component: first.id,
+                offset: 0,
+            },
+            Endpoint {
+                component: last.id,
+                offset: length,
+            },
+        ));
+        state.dragging = false;
+        if state.endpoints != before {
+            self.invalidate(Invalidation::Paint);
+        }
+        Ok(())
+    }
+
+    /// Copy a nonempty selection for the copy key. Returns whether it copied.
+    pub(crate) fn copy_screen_selection(&mut self) -> Result<bool, Error> {
+        if !self.clicks.screen_selection {
+            return Ok(false);
+        }
+        let Some(selection) = self.text_selection()? else {
+            return Ok(false);
+        };
+        self.copy_to_clipboard(selection.text)?;
+        Ok(true)
     }
 
     fn selectable_point(&mut self, column: u16, row: u16) -> Result<Option<Endpoint>, Error> {

@@ -1045,6 +1045,1587 @@ live PTY `verify_suspension` run (fullscreen Crossterm, 26x8), the
 Chromium verifier (including managed notifications and automatic
 tooltips) and the dependency profile check also passed after the merge.
 
+### Application output subscriptions in ABI 1.85
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+The new shared replay
+[`tests/fixtures/output-subscriptions.ndjson`](../../../tests/fixtures/output-subscriptions.ndjson)
+has 39 steps. Its expectations were checked by hand against native
+replies. It covers:
+
+- a rejected write before anyone subscribes;
+- one component subscribed to both streams, a second to stderr only, and
+  a log subscribed to stderr;
+- three separate stdout writes, like print boundaries;
+- a stderr write delivered first to the both-stream subscriber and then to
+  the stderr subscriber, in registration order, with raw control text in
+  the event and inert text in the log;
+- filter replacement that keeps the owner's position;
+- unsubscribe returning true, then false on a repeat call;
+- no delivery to the remounted generation;
+- the direct route and a subscriber both active, with the route kept after
+  unsubscribe.
+
+It is registered in `tests/verify_workspace.py` and passed natively.
+Native replay of all 142 registered fixtures passed.
+[`crates/termite/tests/application_output.rs`](../../../crates/termite/tests/application_output.rs)
+adds 5 tests, and all 7 tests in that file pass. They cover:
+
+- `io::Write` fan-out from another thread;
+- UTF-8 boundaries and the 16 KiB split;
+- `BrokenPipe` after the session closes;
+- delivery waiting while the owner is on a saved screen, and stale
+  generations being skipped;
+- one queue slot per write across three destinations, including
+  `WouldBlock` and recovery;
+- rerouting that keeps subscriber deliveries;
+- rejection of an unmounted key, empty streams, and log delivery to a
+  non-log component.
+
+The workspace has a new `verify_python_capture()` check. Run natively
+against the built `libtermite_ffi`, it passed:
+
+- `print("a","b")` gave 4 ordered records, and a stderr write reached both
+  subscribers;
+- a worker-thread print was queued and delivered;
+- `fileno()` is unsupported, so descriptor writes stay with the host;
+- a 9000-character "é" string split at the 16 KiB boundary;
+- tee echoed to the replaced stream;
+- an exception inside the scope still restored the streams;
+- after session close, a write raised `BrokenPipeError`.
+
+A local C++ program built against the C and C++ helpers and the dylib, and
+delivered `OutputBuffer` flushes as events. The Lua helpers produce valid
+JSON.
+
+Gate results:
+
+- `cargo fmt` applied.
+- `cargo test --workspace --all-targets --locked` exited 0 (37 suites, 130
+  tests, 0 failed).
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13 passed.
+- `verify_dependency_profiles.py`: alloc-only and all-features profiles
+  passed.
+
+The branch left the ABI number unchanged and marked the new fields "ABI
+1.NEXT". The merge assigned ABI 1.85.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+145 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 145 tests in 39 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13.
+
+### Clipboard export and terminal bell in ABI 1.86
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+The new shared replay
+[`tests/fixtures/clipboard-bell.ndjson`](../../../tests/fixtures/clipboard-bell.ndjson)
+has 28 steps and is registered in `tests/verify_workspace.py`. It checks
+the default disabled export, the opt-in, that capabilities report
+`clipboard_export` and `bell` as false on a headless session, and that a
+disabled or headless copy keeps the exact Unicode value
+`"Grüße 界\n\u0007"` locally. It also checks the headless bell result,
+an empty copy leaving `""`, `set_clipboard` null, frames identical before
+and after the effects, unchanged editor state, and Ctrl+V pasting the
+copied text into a field. Native replay of all 142 registered fixtures
+passed, 0 failed.
+
+Native Rust tests in
+[`crates/termite/tests/clipboard_bell.rs`](../../../crates/termite/tests/clipboard_bell.rs)
+(4 tests) cover headless reasons, empty copy, unchanged frame, focus and
+editor state, closed-session rejection, that headless sessions cannot
+suspend, document replies, and 5 rejected malformed requests. A unit test
+checks the base64 encoder against the RFC 4648 vectors.
+`cargo test --workspace --all-targets --locked` passed.
+
+PTY: `verify_suspension` now runs `verify_terminal_effects` for every
+viewport. It asserts the exact OSC 52 bytes (base64 of UTF-8 text
+containing a newline and a BEL), exactly one OSC 52 per copy, one BEL per
+bell, an empty payload for `""`, no output when export is disabled,
+capability flags, and an unchanged snapshot. While suspended, it asserts
+copy and bell report `suspended` with no bytes written and the local
+value kept. After resume, the bell is emitted again. This passed natively
+for Crossterm fullscreen 26x8, fixed 12x3 and inline 3 rows, and through
+`--backends` for Termina, Termion and Termwiz fullscreen.
+
+Chromium (Playwright, single-process): all existing checks passed, plus
+`verifyClipboard`. It confirms that a non-gesture copy on connect reports
+`Gesture` and leaves the page clipboard alone. A key press (F7) and a
+button click each export the Unicode payload, read back exactly via
+`navigator.clipboard.readText`. The bell reports `Unsupported`, and a
+disabled copy stays local with the browser clipboard unchanged.
+
+Gate results:
+
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13 passed.
+- `verify_dependency_profiles.py` passed (alloc-only renderer and the
+  all-features workspace).
+
+The branch left the ABI number unchanged and marked the new operations
+"ABI 1.NEXT". The merge assigned ABI 1.86.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+146 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 150 tests in 40 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13. The Crossterm fullscreen 26x8 PTY suspension check and the Chromium
+single-process verifier, including `verifyClipboard` and the automatic
+tooltip check merged earlier, also passed on the merged tree.
+
+### Aligned reveal and scroll motion in ABI 1.87
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Two new shared replays are registered in `tests/verify_workspace.py`.
+
+[`aligned-reveal`](../../../tests/fixtures/aligned-reveal.ndjson) (44
+checkpoints) reproduces the pinned Textual 8.2.8 probe geometry: a
+six-row viewport with a two-row target at content row 10. Nearest
+reveal stops at 6, center at 8 and start at 10, and centering from
+offset 30 returns to 8. It also covers:
+
+- an eight-row target that keeps its leading edge visible at 12
+- horizontal nearest, center and start at x=10, 15 and 20
+- a locked inner owner: ordinary centered reveal leaves both owners at
+  0, forced reveal moves the inner owner to 4 (clamped) and the outer
+  to 2
+
+[`scroll-motion`](../../../tests/fixtures/scroll-motion.ndjson) (109
+checkpoints) covers:
+
+- an ease-out 0→16 scroll: offset 7 at 100 ms, scrollbar thumb and
+  painted rows at the sampled offset, pointer press and release hitting
+  the row painted at the sampled offset (key 109), one completion and
+  then null
+- independent axes: a vertical replacement at (5,5) leaves horizontal
+  motion running, giving (8,3) and then (10,0); only the replacement's
+  action fires
+- relative motion with speed timing (2, then 4)
+- wheel interruption that discards the completion
+- a resize that clamps the destination from 24 to 20 mid-flight
+- reduced motion, both immediate and mid-flight
+- a scrollbar track page that supersedes motion
+- unmount discarding the completion
+- an animated forced nested reveal moving both owners together (2/2,
+  then 4/4) with one completion owned by the revealed component
+- a locked axis completing at once without moving
+
+Gate results:
+
+- Native replay of all 146 registered fixtures passed.
+- `cargo test --workspace --all-targets --locked` passed, including
+  four new native tests in
+  [`crates/termite/tests/scroll_regions.rs`](../../../crates/termite/tests/scroll_regions.rs)
+  (rejections of unknown targets and invalid speeds with no movement,
+  document field rejections, clock sampling and completion without
+  drawing, pause and resume across a pushed screen).
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13/13.
+- `verify_dependency_profiles.py` passed (Ratatui-free, alloc-only
+  renderer checked).
+- The live PTY suspension check (26x8 crossterm) passed with the new
+  scroll-motion block.
+- The full Chromium suite passed with the new `verifyScrollMotion`.
+
+The six installed consumer APIs were not run here. The two fixtures
+reach them through the shared document ABI in the release suite.
+
+The branch left the ABI number unchanged and marked the new fields
+"ABI 1.NEXT". The merge assigned ABI 1.87.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+148 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 154 tests in 40 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13. The Crossterm fullscreen 26x8 PTY suspension check, which now runs
+the terminal effects and live scroll motion blocks together, and
+`verify_dependency_profiles.py` also passed on the merged tree.
+
+### Template placeholders in ABI 1.88
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Template placeholders follow the pinned Textual 8.2.8 probe
+([masked input placeholders](catalog-evidence.md#masked-input-placeholders)).
+With template `99-99;_`, value `12-` and placeholder `ab-cd`, the field
+displays `12-cd`. A click on the last unfilled slot and Right both keep
+the cursor at 3. Typing 8 gives value `12-8` and display `12-8d`.
+Replacing the placeholder with `XY` repaints `12-8_` and keeps the value,
+cursor and selection [3,4], the `template_incomplete` validation and the
+undo/redo history. Ctrl+Z restores `12-`, and later edits complete the
+field as valid.
+
+The fixture
+[`tests/fixtures/template-placeholders.ndjson`](../../../tests/fixtures/template-placeholders.ndjson)
+(91 steps) also covers these cases:
+
+- A field without a placeholder keeps the default-colored blank marker.
+- Wide placeholders `年月日時` in a 4-cell field scroll to [1,0] after
+  `abc`, and pointer hits on the continuation of a wide placeholder
+  resolve to the value end.
+- An interior empty slot (`a c`) shows its wide placeholder, and clicks
+  before, on and after it map to cursors 1, 2 and 3.
+- A live replacement on the scrolled field shows `abc.`.
+
+Branch evidence:
+
+- Native replay of all 147 registered fixtures passed (147 passed, 0
+  failed).
+- `cargo test --workspace --all-targets --locked` ran 40 suites, 151
+  passed, 0 failed. The new native test in
+  [`crates/termite/tests/editor.rs`](../../../crates/termite/tests/editor.rs)
+  covers interior-slot styling, fallback for control and zero-width
+  graphemes, and fallback when a placeholder would join a
+  regional-indicator separator.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` is clean.
+- `openspec validate --all --strict`: 13/13.
+- `verify_dependency_profiles.py` passed (alloc-only checked 11
+  packages).
+
+The fixture replays through all six installed APIs in the release
+suite. That suite was not run here.
+
+The branch left the ABI number unchanged and marked the protocol entry
+"ABI 1.NEXT". The merge assigned ABI 1.88.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+149 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 155 tests in 40 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13.
+
+### Template group commands in ABI 1.89
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+At 085cc99, template fields move and clear editable groups. Native
+replay passed 147 of 147 registered replays, about 7,361 checkpoints
+across 146 fixture files. The new
+[`input-template-groups`](../../../tests/fixtures/input-template-groups.ndjson)
+replay has 234 checkpoints, all expected values checked by hand. Its
+field `12-34-56` matches the pinned Textual probe
+([masked input group commands](catalog-evidence.md#masked-input-group-commands)):
+Ctrl+Left goes 8→6→3→0 and Ctrl+Right goes back 0→3→6→8. Shift extends
+the selection between the same boundaries. Ctrl+W at offset 6 and
+Ctrl+Backspace or Alt+Backspace at offset 3 each store `12-  -56`, paint
+`12-__-56`, report `template_incomplete`, and are restored by a single
+undo. Ctrl+W inside a group clears back to the group start. A selection
+is cleared instead of the group range. Ctrl+Delete leaves the field
+unchanged.
+
+The replay also covers these cases:
+
+- Boundaries clamped on the partial value `12-3`.
+- The adjacent separators `-/`.
+- Byte offsets with the wide glyph `界`.
+- A read-only field that moves but reports `read_only` on deletion.
+- Global and component bindings that take precedence for Ctrl+W and
+  Ctrl+Left.
+- A field without a template that leaves the keys unclaimed.
+
+Two native Rust tests in
+[`crates/termite/tests/editor.rs`](../../../crates/termite/tests/editor.rs)
+cover the edge cases: a leading separator, clearing the only group to an
+empty value, unclaimed Ctrl+Alt, Ctrl+Shift+W and Ctrl+Delete
+combinations, and read-only handling.
+
+Branch evidence:
+
+- `cargo fmt` was clean.
+- `cargo test --workspace --all-targets --locked` ran 40 suites, 152
+  tests.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13/13.
+- `verify_dependency_profiles.py` passed.
+- Clippy reported no new warnings in the touched files.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
+The branch adds no scene field or capability and marked the protocol
+entry "ABI 1.NEXT". The merge assigned ABI 1.89.
+
+After the merge into `verify/milestone-6-handoff`, native replay of all
+150 registered fixtures passed, `cargo test --workspace --all-targets
+--locked` passed 157 tests in 40 suites with 0 failures, `cargo fmt --all
+-- --check` was clean, and `openspec validate --all --strict` passed 13 of
+13.
+
+### Field completion providers in ABI 1.90
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+At 01ebcfc, a text field can name a host completion provider with
+`completion: {"provider": n}`, optionally with `case_sensitive` and a
+`cache` of up to 256 values. `begin_field_completion` issues one ticket
+per value revision, and `finish_field_completion` accepts only the
+current ticket. A matching result paints its remaining suffix after the
+value, and Right at the end of the value accepts it as one undoable
+edit. The design is in
+[field completion providers](design.md#proposed-field-completion-providers),
+and the pinned Textual behavior is in
+[field completion evidence](catalog-evidence.md#field-completion-providers).
+
+The shared replays are
+[`field-completion`](../../../tests/fixtures/field-completion.ndjson)
+(94 lines) and
+[`field-completion-lifecycle`](../../../tests/fixtures/field-completion-lifecycle.ndjson)
+(33 lines). Ten native Rust tests in
+[`crates/termite/tests/field_completion.rs`](../../../crates/termite/tests/field_completion.rs)
+cover rejected configurations, stale tickets after provider removal or
+an editor mode change, oversized results, cache eviction, full Unicode
+case folding, read-only fields and selections, and single-undo
+acceptance after rapid edits.
+
+Branch evidence, as reported by the branch: only these checks ran:
+`cargo fmt --all -- --check` passes after `cargo fmt --all`, and the
+diff was reviewed by hand (2 files, +79/-19). None of the following ran
+on the branch because free disk was 2.6 GB, under the 3 GB stop rule:
+compile, workspace tests, `cargo test -p termite-tui --test
+field_completion`, native replay of the field completion fixtures, the
+Rust 1.88 all-features check, openspec strict, the PTY run, and the
+Chromium run. The branch code had not been compiled or tested before
+the merge.
+
+The branch marked the protocol entry "ABI 1.NEXT". The merge assigned
+ABI 1.90. The branch adds the `unicase` dependency to `termite-tui`.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 168 tests in
+  41 suites with 0 failures, including the 10 tests in
+  `field_completion.rs`.
+- Native replay of all 152 registered fixtures passed, including both
+  field completion replays.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check -p termite-tui --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The PTY and Chromium runs and replay through the six installed APIs
+were not run here. They are left to the release suite.
+
+### Terminal color policies in ABI 1.91
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Terminal color policies were rechecked on commit `87cbd1b`
+(`m6/color-policy`, based on `e994862`, which contains `f741f1d`). All
+of the following passed:
+
+- `cargo fmt --all --check` is clean.
+- `cargo test --workspace --all-targets --locked`: 36 test binaries,
+  114 passed, 0 failed. This includes
+  [`color_policy.rs`](../../../crates/termite/tests/color_policy.rs)
+  (3 tests covering rejected configurations and environment sampling).
+- Native replay of every registered fixture through `dashboard_replay`:
+  139 of 139 pass.
+  [`color-policy.ndjson`](../../../tests/fixtures/color-policy.ndjson)
+  matches all 59 replies. It covers policy changes,
+  `color_policy_state`, depth fallbacks, the `:ansi` and `:nocolor`
+  selectors, both snapshot formats (`snapshot_attributed` bytes, plus
+  `snapshot_svg` span and fill checks in grayscale and in RGB with the
+  palette override), and malformed requests.
+- Live PTY check ([`verify_transport.py`](../../../tests/verify_transport.py),
+  `verify_suspension`, fullscreen Crossterm block, 26x8,
+  `TERM=xterm-256color`) passes natively. It includes
+  `verify_color_policy_environment` with explicit and sampled
+  `NO_COLOR`.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` succeeds.
+- `verify_dependency_profiles.py` passes: alloc-only renderer 11
+  packages, all-features workspace 142 packages, no ratatui.
+- `openspec validate --all --strict`: 13 of 13 pass.
+
+The SVG profile is checked through the replay's `svg_fills` assertions.
+It runs through all six installed APIs in the release suite.
+
+The branch marked the protocol entry "ABI 1.NEXT". The merge assigned
+ABI 1.91. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 171 tests in
+  42 suites with 0 failures.
+- Native replay of all 152 registered fixtures passed, including all
+  59 color policy replies.
+- The live PTY check (`verify_suspension`, fullscreen Crossterm, 26x8)
+  passed natively, including the color policy block.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: alloc-only renderer 11
+  packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The Chromium run and replay through the six installed APIs were not run
+here. They are left to the release suite.
+
+### Inline header and footer styles in ABI 1.92
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Inline header and footer styles were checked again on commit `bfbadd6`
+(`m6/inline-chrome`, based on `verify/milestone-6-handoff`). Results:
+
+- `cargo fmt --all --check`: clean.
+- `cargo test --workspace --all-targets --locked`: 154 tests passed and
+  0 failed across 41 suites. This includes the 4 tests in
+  [`inline_chrome.rs`](../../../crates/termite/tests/inline_chrome.rs):
+  styled header with literal titles, padded footer runs matching targets
+  and scrolling, scene footer styles matching the Rust builder, and
+  malformed styles rejected.
+- Native replay of all 147 registered fixtures: 147 passed. The new
+  [`inline-header-styles.ndjson`](../../../tests/fixtures/inline-header-styles.ndjson)
+  matched all 46 replies and
+  [`inline-footer-styles.ndjson`](../../../tests/fixtures/inline-footer-styles.ndjson)
+  matched all 92.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: clean.
+- `openspec validate --all --strict`: 13 of 13 items passed.
+- `verify_dependency_profiles.py`: the alloc-only renderer checked 11
+  packages and the full workspace checked 142.
+
+This unit requires no live profiles.
+
+The branch marked the protocol entries "ABI 1.NEXT". The merge assigned
+ABI 1.92. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 175 tests in
+  43 suites with 0 failures.
+- Native replay of all 154 registered fixtures passed, including all 46
+  inline header and 92 inline footer replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: alloc-only renderer 11
+  packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
+### Standalone radio buttons and radio sets in ABI 1.93
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Standalone radio buttons and radio sets were checked again on commit
+`c1563a4` (`m6/radio-modes`, worktree detached and clean). Results:
+
+- `cargo fmt --all --check`: clean.
+- `cargo test --workspace --all-targets --locked`: 159 tests passed and
+  0 failed across 41 suites. This includes the 4 tests in
+  [`radio_modes.rs`](../../../crates/termite/tests/radio_modes.rs). They
+  cover rejections (unknown item, legacy radio, other control) and edge
+  cases (stale generation, disabled member).
+- Native replay of all 149 registered fixtures: 149 passed, 0 failed.
+  The new [`radio-modes.ndjson`](../../../tests/fixtures/radio-modes.ndjson)
+  matched all 175 of its replies. It covers standalone toggles, set
+  cursor and commit, repeated commit, pointer, programmatic
+  `set_radio_value`, keyed replacement and the legacy contract.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: clean.
+- `openspec validate --all --strict`: 13 of 13 items passed.
+- `verify_dependency_profiles.py` passed.
+
+The fixture is registered in `tests/verify_workspace.py`, so the release
+suite replays it through all six installed APIs. This unit requires no
+live profiles.
+
+The branch marked the protocol entry "ABI 1.NEXT" and did not touch
+`termite_abi_version`. The merge assigned ABI 1.93. It adds no
+capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 179 tests in
+  45 suites with 0 failures.
+- Native replay of all 155 registered fixtures passed, including all 175
+  radio-modes replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
+### Oriented rules and formatted Digits in ABI 1.94
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Oriented rules and formatted Digits were checked on commit `27fd5bd`
+(`m6/rules-digits`, rebased onto `verify/milestone-6-handoff` at
+`e89d7e1`).
+
+The scene gains a `rule` node with an orientation (horizontal or
+vertical) and a stroke: ascii, dashed, double, heavy, solid, thick or
+blank. `hidden` and `none` are aliases for blank. The rule's margins
+default through the stylesheet cascade. Digits gain a formatted text
+mode next to the integer value. `set_digits` updates it under the same
+key and keeps the component's identity. Rust adds `Node::rule`,
+`Rule::horizontal`, `Rule::vertical` and `Node::formatted_digits`. The
+fields are documented in
+[`dashboard-protocol.md`](../../../docs/dashboard-protocol.md).
+
+Results:
+
+- `cargo test --workspace --all-targets --locked --no-fail-fast` ran 185
+  tests in 44 targets with 0 failures. This includes the 7 tests in
+  [`rules_digits.rs`](../../../crates/termite/tests/rules_digits.rs) for
+  rejections, keyed updates, stroke weight and selection.
+- Native replay of all 156 registered fixtures passed with no failures,
+  including the new
+  [`rule-orientation.ndjson`](../../../tests/fixtures/rule-orientation.ndjson)
+  and
+  [`digits-formatted.ndjson`](../../../tests/fixtures/digits-formatted.ndjson).
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` was clean. It was run again after the source
+  was touched.
+- `openspec validate --all --strict`: 13 of 13 items passed.
+- `verify_dependency_profiles.py` passed: alloc-only renderer 11
+  packages, all-features workspace 142 packages, no Ratatui.
+
+This unit requires no live profiles.
+
+The branch marked the protocol entries "ABI 1.NEXT". The merge assigned
+ABI 1.94. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 189 tests in
+  45 suites with 0 failures.
+- Native replay of all 157 registered fixtures passed, including all 24
+  rule-orientation and 37 digits-formatted replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
+### Header clock in ABI 1.95
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Header clock was verified on `m6/header-clock` at `dfe8daf` (base
+check: `f741f1d` is an ancestor).
+
+- **Replay:**
+  [`header-clock.ndjson`](../../../tests/fixtures/header-clock.ndjson)
+  has 80 requests and is registered in
+  [`verify_workspace.py`](../../../tests/verify_workspace.py). Natively
+  all 80 replies match. A native replay of every registered fixture
+  passed (150 of 150).
+- **Rust tests:**
+  [`header_clock.rs`](../../../crates/termite/tests/header_clock.rs)
+  has 7 tests, all passing. They cover:
+  - an absent clock keeps the old header snapshot
+  - blank and visible slots give the same title bounds
+  - runtime clock changes to the wrong target are rejected
+  - malformed updates keep the previous clock and wall time
+  - replacing the wall time keeps scheduler time
+  - format rejections are reported
+  - alloc-only callers can render a supplied time
+- **Full test suite:** `cargo test --workspace --all-targets --locked`
+  passed: 41 test binaries, 167 tests, 0 failures.
+- **Other checks:**
+  - `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+    --all-targets --locked` is clean.
+  - `openspec validate --all --strict` passed 13 of 13.
+  - `verify_dependency_profiles.py` passed (browser 73, alloc-only 11
+    and all-features 142 packages checked).
+  - The `thumbv7em-none-eabihf` alloc-only embedded build succeeds.
+- **Live PTY (26x8 crossterm fullscreen, `verify_live_header_clock`):**
+  this checks three things.
+  - The `wall_time` reply matches host local time, UTC offset and zone
+    name.
+  - `inspect_cell` shows `HH:MM:SS` centred in columns 17-24, and the
+    slot belongs to node 60.
+  - A 1500 ms idle poll rewrites clock cells with no input.
+- **Chromium:** passed. "Chromium verified the host-time header clock,
+  heartbeat refresh without input, slot geometry and expansion".
+
+The branch marked the protocol entry "ABI 1.NEXT". The merge assigned
+ABI 1.95. It adds no capability bit. The merge combined the clock slot
+with the header title and subtitle styles from ABI 1.92: a header can
+carry both, and the styled title is painted in the columns left of the
+clock slot.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 199 tests in
+  46 suites with 0 failures.
+- Native replay of all 158 registered fixtures passed, including all 80
+  header-clock replies.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
+### Bulk tree sibling expansion in ABI 1.96
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Bulk tree sibling expansion was verified on `m6/bulk-tree-expansion`
+at `88e3ec5`.
+
+- **Replay:**
+  [`tree-sibling-expansion.ndjson`](../../../tests/fixtures/tree-sibling-expansion.ndjson)
+  has 100 requests and is registered in
+  [`verify_workspace.py`](../../../tests/verify_workspace.py). Natively
+  all 100 replies match. It covers:
+  - Shift+Space on three collapsed siblings gives directory tickets 1
+    and 2 plus a `tree_expanded` for a branch
+  - results arriving out of order (the error first, then entries),
+    with a duplicate finish rejected
+  - a leaf cursor collapses all three expanded siblings, keeps the
+    cursor and stays revealed
+  - after a resize to 3 rows, re-expansion reuses loaded children,
+    retries the failed directory with ticket 3 and reveals the cursor
+    at the bottom
+  - in a mixed expanded state only the expanded siblings collapse
+  - a sibling group with no branches leaves the key unhandled
+  - collapsed pending directories expand again without new tickets
+  - stale tickets are rejected after removal (ticket 6) and after a
+    path change (ticket 5), while the compatible ticket 4 is accepted
+  - the counter continues at ticket 7
+- **Rust tests:** [`tree.rs`](../../../crates/termite/tests/tree.rs)
+  gains 2 tests, both passing. They cover a duplicate-key directory
+  result being rejected with the request left pending, Ctrl+Shift+Space
+  left unhandled, collapse order, and an empty tree.
+- **Upstream:** the behavior was checked against the pinned Textual
+  8.2.8 source (`_tree.py` `action_toggle_expand_all`, where the
+  siblings include the node itself).
+- **Branch gate at `88e3ec5`:**
+  - `cargo fmt` was clean.
+  - `cargo test --workspace --all-targets --locked` passed 181 tests in
+    44 suites with 0 failures.
+  - Native replay of all 156 registered fixtures passed.
+  - `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+    --all-targets --locked` is clean.
+  - `verify_dependency_profiles.py` passed (alloc-only 11 and
+    all-features 142 packages checked).
+  - `openspec validate --all --strict` passed 13 of 13.
+
+This unit requires no live profiles.
+
+The branch reported no protocol change but marked the new
+`dashboard-protocol.md` entry "ABI 1.NEXT". The merge assigned ABI
+1.96. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 201 tests in
+  46 suites with 0 failures.
+- Native replay of all 159 registered fixtures passed, including all
+  100 tree-sibling-expansion replies.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The fixture has not yet been replayed through the five installed
+non-Rust APIs. That happens in the release suite.
+
+### Animated tab track and active-tab reveal in ABI 1.97
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+- **Candidate:** verified natively against `de7da01`. The five non-Rust
+  APIs were not run locally, so their pass in the release suite is
+  still pending.
+- **Replay:** the new
+  [`tab-track.ndjson`](../../../tests/fixtures/tab-track.ndjson) has 93
+  steps and is registered in `tests/verify_workspace.py`, so it runs
+  through all six installed APIs in the release suite. It covers:
+  - default and custom track settings
+  - keyboard selection (Right, Left, Home, End)
+  - pointer selection on the label row and the track row, and no
+    selection on divider columns
+  - pointer hints
+  - a wide-label strip wider than the viewport with the active tab
+    centered, and a cut wide glyph hidden
+  - a transition interrupted and retargeted
+  - a resize showing the destination at once
+  - reduced motion
+  - a keyed replacement that reorders tabs and keeps the active key
+  - centered content alignment with track clicks
+  - short viewports of 2 and 1 rows that clip the child content, then
+    the track
+- **Rust tests:**
+  [`tab_track.rs`](../../../crates/termite/tests/tab_track.rs) adds 4
+  tests: Rust builder animation on the controlled clock, programmatic
+  selection with zero duration, rejection of a track outside tabs or
+  over the duration cap plus malformed track JSON, and unchanged
+  single-row strips without a track.
+- **Branch gate:**
+  - Native replay of all 156 registered fixtures passed.
+  - `cargo test --workspace --all-targets --locked` passed 183 tests
+    with 0 failures.
+  - `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+    --all-targets --locked` passed, re-run after touching `panes.rs`.
+  - `verify_dependency_profiles.py` passed. It builds the alloc-only
+    renderer profile and keeps Ratatui out.
+  - `openspec validate --all --strict` passed 13 of 13.
+  - `cargo fmt` was clean. Clippy reports nothing in the changed files.
+- **Live checks:** the PTY check at 26x8 with crossterm passed
+  natively, and the full Chromium run of `tests/verify_browser.cjs`
+  with `--chromium-single-process` passed, including the new
+  `verifyTabTrack`.
+
+The branch marked the new `dashboard-protocol.md` entry "ABI 1.NEXT".
+The merge assigned ABI 1.97. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean after formatting the merged
+  import list in `crates/termite/examples/browser.rs`.
+- `cargo test --workspace --all-targets --locked` passed 205 tests in
+  47 suites with 0 failures.
+- Native replay of all 160 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The fixture has not yet been replayed through the five installed
+non-Rust APIs. That happens in the release suite.
+
+### Sparkline bucket summaries in ABI 1.98
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Termite adds an opt-in `presentation.summary` (`maximum`, `minimum`,
+`mean`) that splits the full series into `min(width, samples)` buckets.
+Bucket i of k covers floor(i*n/k)..floor((i+1)*n/k). The buckets are
+recomputed when the allocated width changes.
+
+The new replay fixture
+[`sparkline-buckets.ndjson`](../../../tests/fixtures/sparkline-buckets.ndjson)
+(43 replies) covers:
+
+- the pinned 12-sample series at three and four columns for all three
+  reducers, next to the unchanged legacy and enhanced sample-window rows
+  (`▁█▄` and `▁▂▂`);
+- rebucketing a two-row right-to-left plot across resizes from 6 to 4
+  to 3 columns;
+- an exact fractional mean with explicit bounds (`▆▄`; truncating the
+  mean would draw `▄`);
+- missing and styled samples under all three reducers, with
+  inspect_cell checks of bucket and absent styles, and clamping to the
+  bounds;
+- keyed switches between reducers and the individual-sample view, each
+  with an empty lifecycle;
+- an empty series, a singleton, a viewport wider than the data, and a
+  constant series.
+
+Branch gate results:
+
+- `cargo test --workspace --all-targets --locked`: 46 test binaries,
+  205 passed, 0 failed. This includes four new tests in
+  [`visuals.rs`](../../../crates/termite/tests/visuals.rs): bucket
+  ranges up to `usize::MAX`, rebucketing through the Rust API on resize,
+  fractional and extreme `i64` means, and rejected reducers or inverted
+  bounds leaving the mounted plot intact.
+- Native replay: all 160 registered fixtures pass.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passes.
+- `openspec validate --all --strict`: 13 items passed.
+- `verify_dependency_profiles.py` passes (no Ratatui).
+- The `termite-render` build for `thumbv7em-none-eabihf` passes.
+- `cargo fmt --check` is clean.
+
+The branch marked the new `dashboard-protocol.md` entry "ABI 1.NEXT".
+The merge assigned ABI 1.98. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 209 tests in
+  47 suites with 0 failures.
+- Native replay of all 161 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The fixture replays through all six installed APIs in the release
+suite. That suite was not run in this step.
+
+### Chart axes, legends and datasets in ABI 1.99
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+The opt-in chart presentation (ABI 1.99) was checked natively on commit
+b973401.
+
+- **Replays:** all 161 registered fixtures passed against the native
+  dashboard_replay, including 4 new ones:
+  [`chart-presentation`](../../../tests/fixtures/chart-presentation.ndjson)
+  (28 replies),
+  [`chart-presentation-ticks`](../../../tests/fixtures/chart-presentation-ticks.ndjson)
+  (10),
+  [`chart-presentation-legend`](../../../tests/fixtures/chart-presentation-legend.ndjson)
+  (33) and
+  [`chart-presentation-geometry`](../../../tests/fixtures/chart-presentation-geometry.ndjson)
+  (13). The existing chart-and-gauge (33) and subcell-markers (40)
+  replies are unchanged. The new fixtures cover:
+  - wide, styled and italic Y ticks, plus all three alignments for X and
+    Y, including endpoint clamping, a single tick and empty tick lists;
+  - named, unnamed and empty-named datasets, all eight legend positions
+    with title clearance, independent width and height suppression,
+    fraction limits under resize, and the default quarter limits;
+  - an explicit hide and toggle with identical plot cells;
+  - fractional geometry, line versus area with the same points, a
+    nonzero area baseline (0.5) and a bar baseline;
+  - a clipped crossing from ±1e300, overlapping incompatible markers
+    with an inherited background, and cell and style checks at 32x12,
+    20x7, 12x4, 6x2 and 3x1;
+  - a legacy chart to presentation to legacy round trip at one key,
+    which kept the same mount and gave identical legacy cells.
+- **Native Rust tests:** 8 tests in
+  [`chart_presentation.rs`](../../../crates/termite/tests/chart_presentation.rs)
+  passed. They check:
+  - 15 rejected document configurations, each leaving the previous
+    scene;
+  - NaN and infinite points, bounds, baselines and legend fractions
+    rejected through the Rust API;
+  - the Rust builders against the shared scene;
+  - extreme-sample direction;
+  - legend visibility at all 8 positions;
+  - absent versus empty names;
+  - the dataset style over name spans;
+  - wide tick widths and suppression.
+- **Live PTY:** the Crossterm fullscreen 26x8 check passed. It covers a
+  bordered presentation and the legend hiding, asserted with
+  inspect_cell.
+- **Chromium:** the full verify_browser.cjs run passed, including the
+  new chart presentation check. It covers ticks, the wide tick, dataset
+  colors, toggling the legend with a button, and resizing from 26 to 16
+  columns.
+- **Gates:** `cargo test --workspace --all-targets --locked` and the
+  Rust 1.88 all-features check passed. `openspec validate --all
+  --strict` passed 13 of 13 items. verify_dependency_profiles passed,
+  with the alloc-only renderer and the all-features workspace both
+  checked.
+
+The branch marked the new `dashboard-protocol.md` entry "ABI 1.NEXT".
+The merge assigned ABI 1.99. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 217 tests in
+  48 suites with 0 failures.
+- Native replay of all 165 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+- The browser example built with the `browser` feature. The merge kept
+  both the tab track and the chart presentation Chromium checks. The
+  Chromium suite was not rerun in this step.
+
+The fixtures replay through all six installed APIs in the release
+suite. That suite was not run in this step.
+
+### Named document features in ABI 1.100
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+At 87d32b6 on `m6/named-features`, based on `verify/milestone-6-handoff`
+(f741f1d is an ancestor), the new `feature_capabilities` document
+operation returns the sorted catalog: the 63 legacy mask names plus
+`radio_modes`, the first feature with no mask bit (ABI 1.93).
+
+- **Replays:** the
+  [`feature-capabilities`](../../../tests/fixtures/feature-capabilities.ndjson)
+  replay (7 replies) asserts the exact list before and after mounting a
+  `radio_mode` "set" choice, plus that choice's widget_state and drawn
+  cells. Native replay of all 162 registered fixtures passed (162 of
+  162).
+- **Native Rust tests:** `cargo test --workspace --all-targets --locked`
+  passed: 48 suites, 215 tests, 0 failures. Five new tests in
+  [`feature_capabilities.rs`](../../../crates/termite/tests/feature_capabilities.rs)
+  cover:
+  - sorting, uniqueness and lowercase names;
+  - legacy names and bit values matching
+    [`termite.h`](../../../crates/termite-ffi/include/termite.h)
+    one-for-one, with a mask of (1<<63)-1;
+  - named features having no legacy bit;
+  - the same catalog across separate, mounted and closed sessions;
+  - rejection without frame changes for extra fields and for an unknown
+    operation, which is how an older library answers.
+- **FFI test:** one test checks the two-pass `termite_runtime` reply
+  bytes against the Rust catalog and `termite_capabilities`.
+- **Gates:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+  --all-features --all-targets --locked` passed after forcing
+  termite-render, termite-tui and termite-tui-ffi to recheck. `openspec
+  validate --all --strict` passed 13 of 13 items. verify_dependency_profiles
+  passed (browser 73, alloc-only 11, all-features 142 packages).
+
+The branch marked the `dashboard-protocol.md` entries "ABI 1.NEXT". The
+merge assigned ABI 1.100. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 223 tests in
+  49 suites with 0 failures.
+- Native replay of all 166 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+
+### Progress bar gradient and status in ABI 1.101
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+At 002996a on `m6/progress-presentation`, the new
+[`progress-presentation`](../../../tests/fixtures/progress-presentation.ndjson)
+replay fixture (35 steps) is registered in `tests/verify_workspace.py`,
+so the release suite replays it through all six installed APIs. Locally
+I replayed it only through the native Rust binary. It covers:
+
+- the upstream probe case: 4.5 of 8 on a ten-cell track with a
+  red-to-blue gradient. It renders `━━━━━╸━━━━  56% --:--:--`, with six
+  distinct gradient colors that override a green bar style, and the
+  track color on unfilled cells.
+- a percentage-only bar (`  25%`), an ETA-only bar, a missing total
+  (indeterminate track at phase 5 and `--%`) and a zero total (`100%`).
+- three positioned gradient stops, and a resize from 24 to 20 columns
+  that recomputes the fill.
+- indexed color depth quantizing the gradient cells, and an SVG snapshot
+  with exact fill colors.
+- a controlled-clock ETA: 00:00:09, then 00:00:07 after 2.5 s of
+  extrapolation; reset on a total change and when the key is remounted;
+  00:01:03 capped at 00:00:33 after 30 s; 00:00:00 at completion; reset
+  when the total is removed or restored.
+
+All 160 registered fixtures passed the native replay on the branch. The
+8 new Rust tests in
+[`progress_bar.rs`](../../../crates/termite/tests/progress_bar.rs)
+assert:
+
+- the builders' output, including colors and the dim track attribute
+- that the legacy `progress` snapshot is unchanged
+- unknown, zero and clamped totals
+- every ETA format (`HH:MM:SS`, `100h`, `+999999h`)
+- the ETA reset rules
+- rejection of NaN, negative or infinite values and of bad gradients
+  (one stop, wrong endpoints, unordered, default color)
+- that 9 malformed documents leave the previous scene in place
+- that narrow widths reserve the status slots before the track
+
+Branch gate results:
+
+- `cargo fmt` is clean.
+- `cargo test --workspace --all-targets --locked`: 47 suites, 209
+  passed, 0 failed.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` is clean.
+- `openspec validate --all --strict`: 13 of 13 passed.
+- `verify_dependency_profiles.py` passes (alloc-only checked 11
+  packages, all features 142).
+- The live PTY check in `tests/verify_transport.py` and the Chromium
+  check in `tests/verify_browser.cjs` passed natively.
+
+The Textual 8.2.8 probe used for comparison is the existing one recorded
+in [catalog evidence](catalog-evidence.md). I also read the pinned
+`eta.py`, `_progress_bar.py` and `bar.py` from the existing scratchpad
+venv.
+
+The branch marked the `dashboard-protocol.md` entry "ABI 1.NEXT". The
+merge assigned ABI 1.101. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean after reformatting the merged
+  import list in `crates/termite/examples/browser.rs`.
+- `cargo test --workspace --all-targets --locked` passed 231 tests in
+  50 suites with 0 failures.
+- Native replay of all 167 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+- The browser example checked with the `browser` feature. The Chromium
+  and PTY suites were not rerun in this step.
+
+### Show, hide, resize and pointer capture notifications in ABI 1.102
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+The shared replay
+[`component-notifications.ndjson`](../../../tests/fixtures/component-notifications.ndjson)
+(84 steps, registered in `tests/verify_workspace.py`) reproduces the
+pinned Textual probe. A label with `width: 50%` reports show and a 20x3
+resize at 40 columns, then 15x3 after a resize to 30 columns.
+`display: none` and `visibility: hidden` each produce hide, and
+restoring them produces show with no extra resize. A scroll region
+reports its viewport size and its scrollable `virtual_size`.
+Programmatic capture moved from key 2 to key 4 and then cleared reports
+capture, release, capture, release. A real editor drag reports capture
+on press and release on button-up. Terminal blur releases an
+application capture. A pushed screen leaves the base screen's
+components unreported. Unsubscribing stops further reports, and
+subscribing again reports show and resize again. Unmounting discards a
+queued resize, and the remount at a new generation is unsubscribed.
+Expectations come from replies checked by hand.
+
+On the branch, native replay passed for all 166 registered fixtures,
+including the new one.
+[`component_notifications.rs`](../../../crates/termite/tests/component_notifications.rs)
+adds 7 tests. They cover ordering through the Rust API, coalescing
+between frames versus capture reported at each change, release before
+hide when a captured component is hidden, rejected unknown keys and
+malformed or extra fields, requests on a closed session, cleanup on
+unmount and remount, the 256-entry queue limit, and the JSON shape. A
+live Crossterm PTY check and a Chromium check were added. The branch
+gates passed: `cargo fmt --all`, `cargo test --workspace --all-targets
+--locked`, `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+--all-features --all-targets --locked`, `openspec validate --all
+--strict` (13/13) and `verify_dependency_profiles.py`. Clippy added no
+warnings in the changed code.
+
+The branch marked the protocol entry "ABI 1.NEXT" and did not touch
+`termite_abi_version`. The merge assigned ABI 1.102. It adds no
+capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 238 tests in
+  51 suites with 0 failures.
+- Native replay of all 168 registered fixtures passed, including all 84
+  component-notifications replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
+### Identified bindings remapped through atomic keymaps in ABI 1.103
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Keymaps were added in ABI 1.103. The pinned probe for Textual 8.2.8
+(`set_keymap` moves binding `ring` from F1 to F2) was checked against the
+pinned `BindingsMap.apply_keymap` and `App.set_keymap`/`update_keymap`
+source in the existing textual-venv.
+
+- Replay: [`keymaps.ndjson`](../../../tests/fixtures/keymaps.ndjson) has
+  72 requests and is registered in `tests/verify_workspace.py`. It covers:
+  - F1 dispatching before the keymap and only F2 dispatching after
+    `set_keymap` moves `ring` to F2.
+  - `update_keymap` merging a component-scope entry (k to e).
+  - A replacing keymap that drops the merged entry and gives `ring` two
+    chords (q and F3). Quit is reported as shadowed and q dispatches Ring.
+  - An atomic swap of two identified chords (`ring` to x, `close` to F1).
+  - The component binding leaving the hints when focus moves away.
+  - An entry applying to a binding registered later (F4 to F5).
+  - An empty keymap restoring every declared chord.
+  - Key hints and footer cells checked at five points.
+- Native replay on the branch: all 168 registered fixtures passed through
+  the Rust consumer.
+- Native tests:
+  [`keymaps.rs`](../../../crates/termite/tests/keymaps.rs) has 5 tests.
+  They cover the builders and the JSON shape; rejections (empty entry,
+  duplicate chord, blank id in a keymap or `bind_key`, unknown field,
+  closed session) with the previous keymap kept; precedence across owners
+  while focus moves; same-owner shadowing with earliest-registration ties;
+  and the keymap surviving unmount and applying when the binding is
+  registered again.
+- `cargo test --workspace --all-targets --locked` on the branch: 51
+  suites, 236 tests passed, 0 failed.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `openspec validate --all --strict`: 13 of 13 passed.
+- `tests/verify_dependency_profiles.py` passed: browser 73, alloc-only 11
+  and all-features 142 packages.
+- Clippy found nothing new in the files this change touched.
+- PTY check `verify_live_keymaps` passed natively.
+- Chromium check `verifyKeymaps` passed along with the rest of
+  `tests/verify_browser.cjs`.
+
+The branch marked the protocol entry "ABI 1.NEXT" and did not touch
+`termite_abi_version`. The merge assigned ABI 1.103. It adds no
+capability bit. The only conflict was in `design.md`, where both the
+component notification and keymap notes were kept.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 243 tests in
+  52 suites with 0 failures.
+- Native replay of all 169 registered fixtures passed, including all 72
+  keymaps replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
+### Deferred (Lazy) and staged (Reveal) subtree mounting in ABI 1.104
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Deferred and staged mounting was added in ABI 1.104. Every check below
+ran natively on the native Rust consumer only. The release suite has not
+yet been run on the other five installed APIs.
+
+- **Replay fixture:** [`deferred-mount.ndjson`](../../../tests/fixtures/deferred-mount.ndjson)
+  has 34 replies, each checked by hand, and is registered in
+  `tests/verify_workspace.py`. It shows:
+  - A submit that mounts only keys 1, 2, 4 and 5, with 3, 6, 7 and 8
+    pending.
+  - Empty `button` and `#lazy` queries before the mount.
+  - Tab finding no target, and a click on row 1 landing on the following
+    label (key 4) rather than the pending button.
+  - The deferred button and the first staged child mounting after that
+    first frame.
+  - Staged children 7 and 8 mounting at 20 ms and on the next step, never
+    before.
+  - A resubmit with an empty lifecycle.
+  - A second scene whose first frame shows only Head and Foot, then a
+    nested deferred label (key 24) that waits for its own frame, then a
+    50 ms stage boundary checked at 49 and 50 ms.
+- **All registered fixtures:** 168 of 168 passed on the native replay
+  binary on the branch. After the merge, 170 of 170 pass.
+- **Native Rust tests:** 5 new tests in
+  [`deferred_mount.rs`](../../../crates/termite/tests/deferred_mount.rs),
+  covering:
+  - Rejected placements: a deferred root, a deferred child outside a row
+    or column, a stage on a leaf, a zero interval, `stage_interval_ms`
+    without `staged`, and a duplicate key inside a pending subtree.
+  - Focus, update, timer and capture calls on a pending key are refused,
+    and a clock step alone mounts nothing.
+  - One child per step even after a 5 s jump, and stage timing kept across
+    a resubmit.
+  - Pending nodes are dropped when their parent is removed.
+  - A screen suspended before it painted keeps its pending node until it
+    is shown again.
+- **Workspace tests:** `cargo test --workspace --all-targets --locked`
+  passed on the branch (236 tests, 0 failed). After the merge it passes
+  with 248 tests and 0 failed.
+- **Other checks:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check` is clean.
+  `openspec validate --all --strict` passes 13 of 13.
+  `verify_dependency_profiles.py` passes. The embedded example builds for
+  `thumbv7em-none-eabihf`.
+- **PTY (crossterm fullscreen, 26x8):** passed 3 runs on the branch and
+  once after the merge. The first live frame leaves out "Later" and the
+  staged labels. The next frame writes "Later" and "s1". On the realtime
+  clock, s2 mounts on the next refresh after the 50 ms interval.
+- **Chromium:** the full `verify_browser.cjs` suite passed on the branch,
+  including the new check. The first frame shows only "Ready" and "Tail".
+  The deferred button and s1 appear in the same later frame. s2 and s3
+  each appear in later separate frames at a 300 ms interval. A click on
+  the mounted button dispatches Action(61).
+
+### Opt-in fuzzy command ranking with match offsets in ABI 1.105
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Fuzzy command ranking was added in ABI 1.105. It was verified natively
+on macOS. The release suite has not yet been run on the installed APIs.
+The branch marked the protocol entries "ABI 1.NEXT". The merge assigned
+ABI 1.105.
+
+- **Replay fixture:** [`command-fuzzy.ndjson`](../../../tests/fixtures/command-fuzzy.ndjson)
+  has 35 replies, each checked by hand, and is registered in
+  `tests/verify_workspace.py`. It covers:
+  - The probe case `qt`: Quit [0,3], then Toggle quiet mode [7,11], then
+    Quick start [0,7]. Theme is left out even though its description
+    contains "Quit", because only labels are matched.
+  - Out-of-order exclusion: `tq` matches only Toggle quiet mode.
+  - Ranking across providers, with equal scores kept in provider order:
+    `  sc ` gives Close screen, Screenshot, Scroll, then Save changes.
+  - A later provider outranking an earlier one: `o r` gives Open report
+    before Close report.
+  - Case folding: `TH`.
+  - A blank fuzzy query returning every entry in provider order with
+    empty offsets.
+  - The default and explicit `terms` modes behaving as before (`qt`
+    matches nothing; `quit` matches the description and the label, with
+    no offsets).
+  - A stale ticket, invoking a fuzzy match, and the query being used up
+    after invoking.
+- **Expected values:** every expected value was checked by hand against
+  the Textual 8.2.8 `FuzzySearch.match` probe.
+- **All registered fixtures:** 169 of 169 passed on the native replay
+  binary on the branch. After the merge, 171 of 171 pass.
+- **Native Rust tests:** 8 tests in
+  [`command_fuzzy.rs`](../../../crates/termite/tests/command_fuzzy.rs),
+  covering:
+  - Pinned scores and offsets (qt/Quit 3.75 [0,3]; exact match 12.0;
+    substring 6.0).
+  - Offsets counted in characters for `é`.
+  - Bounded run time on a 400-repeat label.
+  - Ranking and invoking.
+  - Label-only matching and blank-query discovery.
+  - Entry validation and stale tickets under fuzzy mode.
+  - Replies with no `mode` or `offsets` for terms queries.
+  - Rejection of unknown modes (`prefix`, `Fuzzy`, 1, null).
+- **Matcher cross-check:** a one-off comparison against the pinned
+  matcher on 7,824 random query/label pairs (1,724 of them matches)
+  agreed on every score and offset.
+- **Workspace tests:** `cargo test --workspace --all-targets --locked`
+  passed on the branch (246 tests, 0 failed). After the merge it passes
+  with 256 tests and 0 failed.
+- **Other checks:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+  --all-features --all-targets --locked` is clean. `openspec validate
+  --all --strict` passes 13 of 13. `verify_dependency_profiles.py`
+  passes. Clippy reports nothing for the changed files.
+
+### Maximize and restore a focused component in ABI 1.106
+
+Local native evidence on macOS at commit 1606f3a (branch
+m6/screen-maximize, based on verify/milestone-6-handoff). Installed-suite
+totals for the other APIs are recorded at release. The branch marked the
+protocol entries "ABI 1.NEXT". The merge assigned ABI 1.106.
+
+- **Replay fixture:** [`screen-maximize-escape.ndjson`](../../../tests/fixtures/screen-maximize-escape.ndjson)
+  has 52 steps and is registered in `tests/verify_workspace.py`. It covers:
+  - Escape firing a priority-1 global Escape binding (action 40) while
+    nothing is maximized.
+  - A direct maximize of an edited field, with
+    `#form:maximized-view Editor:focus` and `Footer:maximized-view`
+    backgrounds painted. Both backgrounds are asserted as reset after
+    restore.
+  - Shift+Escape not restoring.
+  - Plain Escape restoring before the priority binding, with outcome
+    `updated`. Focus, the edit and the full normal geometry come back.
+  - `set_escape_to_restore false` on a container-maximized row, after
+    which Escape goes back to the binding.
+  - A new modal that starts with Escape restoring, maximizes its own
+    button, and restores it with Escape while staying on the stack. The
+    base footer keeps its maximized-view style under the modal.
+  - After pop, the base screen remembers both its maximized row and its
+    opt-out.
+  - Turning the setting back on restores the base screen.
+- **Negative check:** a deliberately wrong expectation made the fixture
+  fail.
+- **All registered fixtures:** 170 of 170 passed on the native replay
+  binary on the branch. After the merge, 172 of 172 pass.
+- **Native Rust tests:** [`maximize.rs`](../../../crates/termite/tests/maximize.rs)
+  now has 9 tests (3 new, plus the closed-session test extended):
+  - Release does not restore. Repeat restores. Legacy `Input::Escape`
+    restores instead of quitting while maximized and quits afterwards.
+  - Each mode remembers its own Escape choice.
+  - `:maximized-view` queries follow the active screen and come back
+    empty on a modal and after restore.
+  - A closed session rejects `set_escape_to_restore` and
+    `escape_to_restore`.
+- **Workspace tests:** `cargo test --workspace --all-targets --locked`
+  passed on the branch (52 suites, 243 passed, 0 failed). After the merge
+  it passes with 54 suites, 259 passed and 0 failed.
+- **Other checks:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+  --all-features --all-targets --locked` is clean. `openspec validate
+  --all --strict` passes 13 of 13. `verify_dependency_profiles.py`
+  passes (alloc-only renderer and all-features workspace). `cargo fmt
+  --all` was applied.
+- **Live Crossterm check:** the 26x8 fullscreen Crossterm block of
+  `verify_suspension` maximizes the outside field, sends a real lone ESC
+  byte, and asserts `maximized` null and the restored cells with
+  `inspect_cell`. It passed natively. Changing the expected reply to 13
+  made it fail.
+- **Live Chromium check:** `verifyMaximize` maximizes the field with F5,
+  checks the `Footer:maximized-view` background (#445566) on the kept
+  footer, presses a real Escape, and checks the restored rows, the reset
+  footer background and continued typing. It passed in the full
+  `verify_browser.cjs` run.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
+### Opt-in system command provider and interrupt quit hint in ABI 1.107
+
+Local native evidence on macOS at commit 6bd81c7 (branch
+m6/system-commands, based on verify/milestone-6-handoff). Installed-suite
+totals for the other APIs are recorded at release. The system commands
+unit (task 2.1 subtask) is checked natively; the six-API release run is
+still to do. The branch marked the protocol entry "ABI 1.NEXT". The merge
+assigned ABI 1.107.
+
+- **Replay fixture:** [`system-commands.ndjson`](../../../tests/fixtures/system-commands.ndjson)
+  has 80 steps and is registered in `tests/verify_workspace.py`. It checks:
+  - before opting in, queries and Ctrl+C behave as before;
+  - the full system entry list alongside an application provider;
+  - Keys shows the help panel (cells and bold help text), and the panel
+    belongs to its screen (push and pop);
+  - the Ctrl+C quit hint, both the toast cells and the bold chord;
+  - Maximize and Minimize, with geometry;
+  - Screenshot returns SVG spans, and the query is used up after one
+    invocation;
+  - Theme starts a theme query, the search filters themes, choosing one
+    switches the theme, and cancelling ends the theme query;
+  - Quit returns the quit outcome;
+  - an application Ctrl+C binding wins over the hint;
+  - opting out removes the entries.
+- **All registered fixtures:** 169 of 169 passed natively through
+  `dashboard_replay` on the branch. After the merge, 173 of 173 pass.
+- **Native Rust tests:** [`system_commands.rs`](../../../crates/termite/tests/system_commands.rs)
+  added 8 tests on the branch, all passing, for rejections and edge cases:
+  - the reserved provider name, in both directions;
+  - publishing to `system` is rejected;
+  - changing the configuration cancels the active query;
+  - each invocation returns the right result;
+  - a Maximize entry refuses to run if the focused component is gone by
+    the time it is invoked;
+  - the hint needs a winning quit binding, including through the legacy
+    poll path;
+  - the panel width clamp at 20, 60, 120 and 240 columns, and clicks
+    still reach what is under it;
+  - screen changes end theme choice;
+  - closed sessions reject every new call.
+- **Merge resolution:** the branch predates opt-in fuzzy ranking (ABI
+  1.105). After the merge, system entries follow the query's mode. A
+  fuzzy query ranks them together with application matches by score,
+  with application matches first on equal scores, and reports their
+  offsets. A ninth native test covers this. The binding literals in the
+  branch's test and browser example gained the keymap `id` field. The
+  live PTY check now clears the application providers first, because the
+  earlier fuzzy check registers one named `system`.
+- **Workspace tests:** `cargo test --workspace --all-targets --locked`
+  passed on the branch (exit 0, 246 tests in 52 suites). One earlier
+  attempt failed in log_view, probably from the shared target directory.
+  That suite passed three times on its own. After the merge it passes
+  with 55 suites, 268 passed and 0 failed.
+- **Other checks:** `cargo fmt --all` is clean. `RUSTUP_TOOLCHAIN=1.88.0
+  cargo check --workspace --all-features --all-targets --locked` is
+  clean. `openspec validate --all --strict` passes 13 of 13.
+  `verify_dependency_profiles.py` passes: the graph is Ratatui-free and
+  the alloc-only profile is intact.
+- **Live checks:** the 26x8 fullscreen Crossterm block of
+  `verify_suspension` and the full `verify_browser.cjs` Chromium run
+  (`verifySystemCommands`) both pass natively after the merge.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
+### Item grid columns from a minimum width in ABI 1.108
+
+Local native evidence on macOS (branch m6/item-grid, merged onto
+verify/milestone-6-handoff). Installed-suite totals for the other APIs are
+recorded at release. The branch marked the protocol entry "ABI 1.NEXT".
+The merge assigned ABI 1.108.
+
+- **Replay fixture:** [`item-grid.ndjson`](../../../tests/fixtures/item-grid.ndjson)
+  has 26 steps and is registered in `tests/verify_workspace.py`. The
+  expectations come from a fresh Textual 8.2.8 probe: `ItemGrid` with
+  `min_column_width=10`, five Statics, one of them two lines tall.
+  Termite matches every probed region:
+  - 25 cells: two columns of 12 and 13; the first row is 2 tall and the
+    grid is 4 rows.
+  - 30 cells: three columns of 10.
+  - 52 cells: five columns of 10, 10, 11, 10 and 11.
+  - 9 cells: one column.
+  - `stretch_height` false at 25 cells: the short item keeps 1 row inside
+    the 2-row cell.
+  - `grid-gutter: 1 2` at 30 cells: columns 14 and 14 at x=0 and x=16,
+    rows at y=0, 3 and 5.
+- **Pointer hits** follow the fitted boxes: the stretched item takes the
+  hit on its second row, and with stretching off that cell area falls to
+  the grid.
+- **Native Rust tests:** [`item_grid.rs`](../../../crates/termite/tests/item_grid.rs)
+  has 5 tests: rejections through the Rust API and the document API
+  (label, scroll, a minimum of 0, a missing or unknown field, a negative
+  value); an empty grid; rows and columns giving the same placement;
+  stretching overriding authored heights; a scrollbar dropping a column;
+  per-layer column counts. A unit test in `crates/termite/src/item_grid.rs`
+  covers the column formula.
+- **Branch gates:** `cargo fmt --all` ran clean. `cargo test --workspace
+  --all-targets --locked` passed with 54 suites, 254 passed and 0 failed.
+  All 171 registered fixtures passed natively. `RUSTUP_TOOLCHAIN=1.88.0
+  cargo check --workspace --all-features --all-targets --locked` passed.
+  `openspec validate --all --strict` passed 13 of 13.
+  `verify_dependency_profiles.py` passed. The PTY fullscreen/crossterm
+  suspension check and the full Chromium suite passed natively.
+- **Merge resolution:** the browser example, `verify_browser.cjs` and
+  `design.md` conflicted with the system commands unit only by position.
+  Both `--system-commands` and `--item-grid` scenes and both
+  `verifySystemCommands` and `verifyItemGrid` checks are kept.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 56 suites, 274 passed
+  and 0 failed. Native replay passes 174 of 174 registered fixtures.
+  `openspec validate --all --strict` passes 13 of 13. The browser
+  examples build with `--features browser`.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
+### Responsive horizontal and vertical breakpoint classes in ABI 1.109
+
+Local native evidence on macOS (branch m6/stylesheet-breakpoints, merged
+onto verify/milestone-6-handoff). Installed-suite totals for the other APIs
+are recorded at release. The branch marked the protocol entry "ABI 1.NEXT".
+The merge assigned ABI 1.109. The branch added no capability flags.
+
+Responsive breakpoint classes (section 2.3) are verified by the shared
+replay [`stylesheet-breakpoints.ndjson`](../../../tests/fixtures/stylesheet-breakpoints.ndjson):
+56 requests, of which 13 are frame draws with cell assertions. The fixture
+reproduces the pinned Textual 8.2.8 probe. With horizontal (0,-narrow),
+(40,-normal), (80,-wide) and vertical (0,-short), (20,-tall), the screen
+carries -narrow -short at 39x10, -normal -tall at 40x20 and -wide -short
+at 120x5. At each size, `.-narrow #side { display: none }`,
+`.-tall #main { padding-top: 1 }` and `.-short #foot { display: none }`
+restyle and relayout the next frame. Queries for `.-narrow.-short.app`
+return the root, so the root keeps its own class. The fixture also covers:
+
+- a session with no breakpoints, which keeps its classes and matches
+  nothing;
+- a screen override that replaces the horizontal axis and inherits the
+  vertical one;
+- an empty screen axis that removes the session axis;
+- restoring the session classes on pop;
+- a modal with its own declaration painted over a screen that resolves the
+  session classes;
+- replacing the session declaration, which drops the omitted axis;
+- a size below every threshold, which adds no class;
+- clearing all breakpoints.
+
+- **Native Rust tests:** four tests in
+  [`breakpoints.rs`](../../../crates/termite/tests/breakpoints.rs) cover
+  the pinned sizes, seven rejected declarations (session and screen alike,
+  previous declaration kept), five malformed JSON requests, per-screen
+  declarations across push, pop and screen-mode switches, and thresholds
+  above the current size.
+- **Live terminal:** the crossterm PTY check (26x8) in
+  `tests/verify_transport.py` resizes the real terminal to 20 and back to
+  26 columns, asserting classes and committed cells with `inspect_cell`.
+- **Chromium:** `tests/verify_browser.cjs` resizes the viewport across both
+  axes (30x4, 20x4, 20x8, 30x8) and asserts frame rows.
+- **Branch gates:** native replay of all 172 registered fixtures passed.
+  `cargo test --workspace --all-targets --locked`, the Rust 1.88 check
+  with all features, `openspec validate --all --strict` (13 passed) and
+  `verify_dependency_profiles.py`, which builds the alloc-only renderer
+  and the all-features workspace, passed.
+- **Merge resolution:** `lib.rs`, `navigation.rs`, `stylesheet.rs`,
+  `verify_transport.py` and `design.md` conflicted with the maximize and
+  system commands units only by position. The selector context keeps both
+  `maximized_view` and `screen`, each saved screen view keeps both
+  `escape_restore` and `breakpoints`, the PTY check runs both
+  `verify_live_system_commands` and `verify_live_breakpoints`, and the
+  design keeps both the item grid and breakpoint notes.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 57 suites, 278 passed
+  and 0 failed. Native replay passes 175 of 175 registered fixtures. The
+  crossterm PTY suspension check (26x8) passes. `openspec validate --all
+  --strict` passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
+### Click chains and screen text selection and copy in ABI 1.110
+
+Local native evidence on macOS (branch m6/screen-text-selection at commit
+ec406db, merged onto verify/milestone-6-handoff). Installed-suite totals for
+the other APIs are recorded at release. The branch marked the protocol
+entries in `dashboard-protocol.md` and `transport-protocol.md` "ABI 1.NEXT".
+The merge assigned ABI 1.110. The branch added no capability flags.
+
+The session option `set_screen_selection` (read with `screen_selection`;
+in Rust `Session::set_screen_selection` and `Session::screen_selection`)
+turns on these gestures for nodes marked `selectable`:
+
+- a double click selects the clicked node's whole text;
+- a triple click selects every selectable node in the clicked node's
+  parent, skipping nodes that are not selectable;
+- Ctrl+C copies a nonempty selection through `copy_to_clipboard` (the
+  session clipboard, plus OSC 52 export when enabled), and otherwise keeps
+  interrupting.
+
+This matches the pinned Textual 8.2.8 probe:
+
+- a double click gave `hello world`;
+- a triple click gave `hello world\nsecond line`, which Ctrl+C copied;
+- a drag from column 6 to column 5 of the next row gave `world\nsecon`;
+- a single click cleared the selection.
+
+- **Shared replay:** [`screen-text-selection.ndjson`](../../../tests/fixtures/screen-text-selection.ndjson)
+  has 145 requests and 30 injected interactions, each followed by a poll.
+  It makes 14 `text_selection` checks, 13 `inspect_cell` checks and 4
+  `draw` grid checks, presses Ctrl+C 6 times (2 copies, 4 interrupts) and
+  checks the clipboard 5 times. It covers the option off by default;
+  double, triple and fourth clicks; the drag; a node without `selectable`;
+  a separate container; mismatched cells; right-button chains; and turning
+  the option off again.
+- **Native Rust tests:** six tests in
+  [`screen_selection.rs`](../../../crates/termite/tests/screen_selection.rs)
+  cover Rust API counts and copy, a triple click on the root node, an
+  application Ctrl+C binding taking precedence, chains broken by an expired
+  interval or a drag, modal isolation with the covered screen's selection
+  restored, and rejections on a closed session and for malformed requests.
+- **Live terminal:** the fullscreen Crossterm 26x8 `verify_suspension`
+  block in `tests/verify_transport.py` enables screen selection, sends live
+  SGR double and triple clicks, checks the selection background with
+  `inspect_cell`, sends a real Ctrl+C (`\x03`), and asserts the exact
+  OSC 52 Base64 payload and the session clipboard. It passed natively 3 of
+  3 runs on the branch. One earlier run failed at the existing scroll-motion
+  `"y":1` wait, which comes before the new block.
+- **Chromium:** the new `verifyScreenSelection` check (`--screen-selection`
+  scene) passed in the full `verify_browser.cjs` run, and every other
+  Chromium check still passed.
+- **Branch gates:** `cargo fmt --all --check` was clean. `cargo test
+  --workspace --all-targets --locked` passed with 56 result blocks, 271
+  passed and 0 failed. Native replay of all 174 registered fixtures passed.
+  `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed. `openspec validate --all --strict` passed
+  13 of 13. `verify_dependency_profiles.py` passed (alloc-only renderer: 11
+  packages; workspace with all features: 142 packages; Ratatui absent).
+- **Merge resolution:** only `design.md` conflicted, by position with the
+  item grid and breakpoint notes. Both sets of notes are kept.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 58 suites, 284 passed
+  and 0 failed. Native replay passes 176 of 176 registered fixtures. The
+  crossterm PTY suspension check (26x8) passes. `openspec validate --all
+  --strict` passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

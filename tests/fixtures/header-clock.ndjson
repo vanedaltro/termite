@@ -1,0 +1,80 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":40,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":40,"rows":6}}}
+{"request":{"op":"set_title","title":"Long session title for the clock header"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"header","key":2,"options":{"expand_on_click":true},"action":{"label":"☰","action":71},"clock":{"format":"%H:%M:%S"}},{"kind":"label","key":3,"text":"Body"}]}},"expect":{}}
+{"request":{"op":"wall_time"},"expect":{"time":"1970-01-01T00:00:00+00:00","zone":"UTC"}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"☰"],[2,0," Long session title for the… 00:00:00 "],[0,1,"Body"]]}
+{"request":{"op":"header_clock","key":2},"expect":{"format":"%H:%M:%S","show":true,"width":10}}
+{"request":{"op":"timer","owner":3,"delay_ms":3000,"action":50},"expect":{"ticket":1}}
+{"request":{"op":"advance_clock","millis":1000},"expect":null}
+{"request":{"op":"set_wall_time","time":"2024-12-31T23:59:58+01:00"},"expect":null}
+{"request":{"op":"wall_time"},"expect":{"time":"2024-12-31T23:59:58+01:00","zone":"UTC+01:00"}}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0," Long session title for the… 23:59:58 "]]}
+{"request":{"op":"text_at","column":0,"row":0},"expect":{"key":2,"target":{"action":71}}}
+{"request":{"op":"text_at","column":31,"row":0},"expect":null}
+{"request":{"op":"advance_clock","millis":1500},"expect":null}
+{"request":{"op":"poll_runtime"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[31,0,"23:59:59"]]}
+{"request":{"op":"advance_clock","millis":500},"expect":null}
+{"request":{"op":"poll_runtime"},"expect":{"kind":"timer","ticket":1,"owner":3,"action":50}}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0," Long session title for the… 00:00:00 "]]}
+{"request":{"op":"wall_time"},"expect":{"time":"2025-01-01T00:00:00+01:00","zone":"UTC+01:00"}}
+{"request":{"op":"set_header_clock","key":2,"clock":{"format":"%a %b %d %H:%M","width":16}},"expect":{"changed":true}}
+{"request":{"op":"set_header_clock","key":2,"clock":{"format":"%a %b %d %H:%M","width":16}},"expect":{"changed":false}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"☰"],[2,0," Long session title f…Wed Jan 01 00:00"]]}
+{"request":{"op":"set_header_clock","key":2,"clock":{"format":"%I:%M %p"}},"expect":{"changed":true}}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0," Long session title for the…"],[30,0," 12:00 AM "]]}
+{"request":{"op":"set_header_clock","key":2,"clock":{"format":"%Z"}},"expect":{"changed":true}}
+{"request":{"op":"draw"},"expect":{},"cells":[[30,0,"UTC+01:00 "]]}
+{"request":{"op":"set_header_clock","key":2,"clock":{"format":"%z %G-W%V-%u","width":20}},"expect":{"changed":true}}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0," Long session tit…"],[20,0,"  +0100 2025-W01-3  "]]}
+{"request":{"op":"set_header_clock","key":2,"clock":{"show":false}},"expect":{"changed":true}}
+{"request":{"op":"header_clock","key":2},"expect":{"format":"%X","show":false,"width":10}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"☰"],[2,0," Long session title for the…          "]]}
+{"request":{"op":"set_header_clock","key":2,"clock":{"format":"%H時%M分"}},"expect":{"changed":true}}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0," Long session title for the… "],[31,0,"00"],[33,0,"時"],[35,0,"00"],[37,0,"分"],[39,0," "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":35,"row":0,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2,"outcome":{"kind":"targeted","key":2}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":35,"row":0,"pointer":{"up":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2,"outcome":{"kind":"targeted","key":2}}}
+{"request":{"op":"header_tall","key":2},"expect":true}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"                                        "],[0,1,"☰"],[2,1," Long session title for the… "],[31,1,"00"],[33,1,"時"],[35,1,"00"],[37,1,"分"],[0,2,"          "],[30,2,"          "],[0,3,"Body"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":14,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":14,"rows":6}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,1,"☰"],[2,1," … "],[5,1,"00"],[7,1,"時"],[9,1,"00"],[11,1,"分"],[13,1," "]]}
+{"request":{"op":"text_at","column":0,"row":1},"expect":{"key":2,"target":{"action":71}}}
+{"request":{"op":"text_at","column":4,"row":1},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":8,"rows":6}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,1,"00"],[2,1,"時"],[4,1,"00"],[6,1,"分"]]}
+{"request":{"op":"text_at","column":0,"row":1},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":30,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":30,"rows":4}}}
+{"request":{"op":"set_title","title":"界界界界界界界界界界界界"},"expect":null}
+{"request":{"op":"set_wall_time","time":"2024-02-28T23:59:59-05:30"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"header","key":2,"clock":{"format":"%H:%M"}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"界"],[16,0,"界"],[18,0," …  23:59   "]]}
+{"request":{"op":"set_header_clock","key":2,"clock":{"format":"%m-%d","width":7}},"expect":{"changed":true}}
+{"request":{"op":"draw"},"expect":{},"cells":[[20,0,"界"],[22,0,"… 02-28 "]]}
+{"request":{"op":"push_screen","name":"detail","screen":"screen","root":{"kind":"header","key":5,"clock":{"format":"%F","width":12}}},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[14,0,"界"],[16,0," … 2024-02-28 "]]}
+{"request":{"op":"advance_clock","millis":1000},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[16,0," … 2024-02-29 "]]}
+{"request":{"op":"header_clock","key":5},"expect":{"format":"%F","show":true,"width":12}}
+{"request":{"op":"pop_screen"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[20,0,"界"],[22,0,"… 02-29 "]]}
+{"request":{"op":"header_clock","key":2},"expect":{"format":"%m-%d","show":true,"width":7}}
+{"request":{"op":"submit","root":{"kind":"header","key":2,"clock":{"format":"%H:%M"}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"header_clock","key":2},"expect":{"format":"%m-%d","show":true,"width":7}}
+{"request":{"op":"submit","root":{"kind":"header","key":2,"clock":{"format":"%H:%M:%S %z","width":14}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"header_clock","key":2},"expect":{"format":"%H:%M:%S %z","show":true,"width":14}}
+{"request":{"op":"draw"},"expect":{},"cells":[[12,0,"界"],[14,0," …00:00:00 -0530"]]}
+{"request":{"op":"set_header_clock","key":2,"clock":null},"expect":{"changed":true}}
+{"request":{"op":"draw"},"expect":{},"cells":[[22,0,"界"],[24,0,"      "]]}
+{"request":{"op":"submit","root":{"kind":"header","key":2}},"expect":{"lifecycle":[]}}
+{"request":{"op":"header_clock","key":2},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[22,0,"界"],[24,0,"      "]]}
+{"request":{"op":"submit","root":{"kind":"label","key":9,"text":"gone"}},"expect":{}}
+{"request":{"op":"submit","root":{"kind":"header","key":2,"clock":{"format":"%H:%M"}}},"expect":{}}
+{"request":{"op":"header_clock","key":2},"expect":{"format":"%H:%M","show":true,"width":10}}
+{"request":{"op":"draw"},"expect":{},"cells":[[18,0," …  00:00   "]]}

@@ -111,6 +111,8 @@ fn map_error(error: Error) -> Status {
         | Error::InvalidFocus(_)
         | Error::InvalidScreen
         | Error::InvalidCommand
+        | Error::InvalidKeymap
+        | Error::InvalidBreakpoints
         | Error::InvalidReactive(_)
         | Error::InvalidTheme
         | Error::WorkerLimit => INVALID_ARGUMENT,
@@ -123,7 +125,7 @@ fn map_error(error: Error) -> Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 84
+    (1 << 16) | 110
 }
 
 #[unsafe(no_mangle)]
@@ -448,6 +450,39 @@ mod tests {
         assert_eq!(termite_draw(handle), 0);
         assert_eq!(copy(&mut bytes, &mut length), 0);
         assert_eq!(&bytes[21..23], &[0, 0]);
+        assert_eq!(termite_close(handle), 0);
+    }
+
+    #[test]
+    fn feature_catalog_extends_the_legacy_mask() {
+        let mut handle = 0;
+        assert_eq!(unsafe { termite_open(1, 1, 1, &mut handle) }, 0);
+        let request = br#"{"op":"feature_capabilities"}"#;
+        assert_eq!(
+            unsafe { termite_runtime(handle, request.as_ptr(), request.len()) },
+            0
+        );
+        let mut length = 0;
+        assert_eq!(
+            unsafe { termite_runtime_reply(handle, ptr::null_mut(), 0, &mut length) },
+            0
+        );
+        let mut reply = vec![0; length];
+        assert_eq!(
+            unsafe { termite_runtime_reply(handle, reply.as_mut_ptr(), length, &mut length) },
+            0
+        );
+        let features = termite::document::feature_capabilities();
+        let quoted: Vec<_> = features.iter().map(|name| format!("\"{name}\"")).collect();
+        let expected = format!(r#"{{"features":[{}]}}"#, quoted.join(","));
+        assert_eq!(str::from_utf8(&reply), Ok(expected.as_str()));
+        let legacy = termite::document::LEGACY_FEATURES;
+        assert_eq!(termite_capabilities(), (1 << legacy.len()) - 1);
+        assert!(legacy.iter().all(|name| features.contains(name)));
+        assert_eq!(
+            features.len(),
+            legacy.len() + termite::document::NAMED_FEATURES.len()
+        );
         assert_eq!(termite_close(handle), 0);
     }
 

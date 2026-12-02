@@ -322,6 +322,19 @@ Tabbed panes SHALL support an optional display-width divider and an active label
 - AND divider columns leave selection unchanged
 - AND alignment and clipping preserve the displayed positions of complete glyphs
 
+### Requirement: Animated tab track and active-tab reveal
+A tab strip SHALL support an opt-in indicator row that follows the active tab on the session clock and SHALL reveal an active tab beyond the horizontal viewport.
+
+#### Scenario: The track follows keyboard and pointer selection
+- GIVEN a tab strip with a track has labels wider than its viewport
+- WHEN a user selects tabs with arrows, Home, End, or clicks on a label or the track row
+- THEN the label row scrolls to center the active tab, clamped to the strip, and hides cut wide glyphs
+- AND the indicator moves from its displayed range to the active label on the session clock
+- AND a selection during a transition retargets from the displayed range
+- AND reduced motion and resize show the destination immediately
+- AND track clicks select the tab above, while divider columns leave the selection unchanged
+- AND a keyed replacement that reorders tabs keeps the active key and its indicator
+
 ### Requirement: List cursor visibility and keyed retention
 A list SHALL use its allocated viewport for scrolling and cursor reveal, retain enabled selected items by key, and clear selections whose keys are removed.
 
@@ -364,6 +377,13 @@ plain label and any directory error summary for measurement and paint.
 - AND modified arrows follow parent and sibling relationships among visible entries
 - AND Space toggles a branch or requests directory children using the existing ticketed path
 - AND Enter still activates a leaf
+
+#### Scenario: Expand or collapse sibling branches together
+- GIVEN the tree cursor is on a node whose siblings include branches and unloaded directories
+- WHEN the user presses Shift+Space
+- THEN every expandable sibling SHALL expand if none was expanded, and otherwise the expanded siblings SHALL collapse
+- AND each unloaded directory SHALL request its children with its own ticket, accepting results in any order and rejecting stale tickets
+- AND the cursor SHALL stay on the current node and remain visible
 
 ### Requirement: Table row labels and cursor visibility
 Tables SHALL support a pinned label band keyed by data row and allow

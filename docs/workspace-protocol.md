@@ -25,8 +25,13 @@ C ABI 1.2 adds `TERMITE_CAP_INTERACTION_DOCUMENT` to `termite_capabilities`. It 
 | `set_click_interval` | `interval_ms` greater than zero | `null` |
 | `text_recipient` | `key`, `enabled` | `null` |
 | `capture_pointer` | Nullable `owner` | `null` |
+| `component_notifications` | `key`, `enabled` | `null` |
+| `poll_component_notification` | None | The next `show`, `hide`, `resize`, `capture` or `release` notification, or `null` |
 | `bind_key` | `scope`, `binding` | `null` |
 | `key_hints` | None | Winning bindings in declaration order |
+| `set_keymap` | `keymap` object from binding `id` to an array of shortcuts | `shadowed` declared bindings, in registration order |
+| `update_keymap` | `keymap` entries to merge | `shadowed` declared bindings, in registration order |
+| `keymap` | None | The current keymap |
 
 For example, send a press with `{"kind":"key","key":{"character":"k"},"phase":"press","modifiers":{"control":true}}`. Named keys use strings such as `"tab"`, `"page_down"`, and `"escape"`. Function keys use `{"function":2}`. Modifiers include `shift`, `control`, `alt`, `super_key`, `hyper`, and `meta`. Key phases are `press`, `repeat`, and `release`. Terminal BackTab normalizes to Tab with Shift.
 
@@ -38,9 +43,13 @@ ABI 1.6 advertises `TERMITE_CAP_FOCUS_EVENTS`. Rust applications can use `Sessio
 
 ABI 1.79 adds click chains. Rust applications can use `Session::poll_click`, `Session::click_interval` and `Session::set_click_interval`. A click completes when a pointer button is pressed and released over the same mounted component, with the same application capture owner. Polling the release with `poll_interaction` records the click. Existing routed inputs and button activation are unchanged. Successive clicks continue one chain when they use the same button, component mount `generation`, and release cell, and each follows the previous click within the interval. The interval defaults to 500 ms on the session clock, and a click exactly at the interval continues the chain. A drag, a release with another button or away from the component, a press that no component owns, a capture change, removal of the component, disabled mouse reports, terminal blur and a screen change clear the chain. Pointer moves between clicks do not. Each screen tracks its own chain, and a modal only counts clicks inside its bounds. The session retains the latest 64 completed clicks.
 
+ABI 1.102 adds opt-in component notifications. Rust applications can use `Session::set_component_notifications` and `Session::poll_component_notification`. `component_notifications` with `enabled: true` subscribes the current mount of a mounted `key`, and `enabled: false` ends the subscription without discarding notifications already queued. An unknown key is rejected. Each notification carries `kind` and a `component` with its `key` and mount `generation`. Show, hide and resize compare each painted frame with the last reported state, so changes between frames coalesce. A component is shown while it has a nonempty, visible allocation in the active screen, including when it is scrolled out of its viewport. `display: none`, `visibility: hidden`, maximizing another component and a zero allocation hide it. A `resize` carries `size`, the content size inside border and padding, and `virtual_size`, the scrollable extent. Both are `columns` and `rows`, and for a scroll region `size` is the viewport inside its scrollbars. The first frame after subscribing reports `show` and `resize` for a displayed component. A shown component reports `resize` only when either size differs from the last report. `capture` and `release` follow the application capture owner and the editor drag owner as each change happens, and a moved capture reports `release` before `capture`. Scrollbar drags are not component capture. Components on a suspended screen keep their last reported state. Unmounting discards the subscription and its queued notifications, and a remount starts unsubscribed. Polling refreshes the frame first. Existing focus, pointer boundary and click replies are unchanged. The session retains the latest 256 notifications.
+
 Live sessions request mouse, bracketed paste, and focus reporting only when configured. The corresponding flags record which modes Termite enabled. Individual reports depend on the emulator. Key-phase support is probed, with ordinary press-only keyboard handling as the fallback. Termite restores acquired modes on exit. Headless sessions can simulate a limited transport by disabling flags. A captured pointer takes precedence over hit testing, and terminal focus loss, unmount, or a screen transition releases capture.
 
 A shortcut binding has `shortcut` containing `key` and optional `modifiers`, plus `action`, `label`, optional `priority`, and optional `repeat`. Scopes are `"global"`, `"screen"`, and `{"component":2}`. Higher priority wins, and nearest scope breaks a tie. Only the winning binding can emit an action. Releases do not emit actions. Paste goes to the focused registered text recipient as one payload. Applications can use the same recipient for text editing.
+
+ABI 1.103 adds keymaps. A binding can carry an optional `id`. `set_keymap` replaces the whole keymap in one step, for example `{"op":"set_keymap","keymap":{"ring":[{"key":{"function":2}}]}}`. Every registration whose `id` has an entry then responds only to the entry's chords, in any scope, and keeps its action, label, priority and repeat flag. Bindings without an entry keep their declared chord. `update_keymap` merges entries into the current keymap, and an empty `set_keymap` restores every declared chord. Entries may name identifiers that are registered later, and the keymap survives unmounts and screen changes. A remapped chord follows the usual priority and scope precedence across owners. Within one owner, a binding that keeps its declared chord loses that chord to a remapped binding that takes it. The reply lists those `shadowed` bindings. When two remapped bindings of one owner share a chord, the earlier registration wins. `key_hints`, footers and key panels report a remapped binding once per effective chord, carrying that chord. A rejected keymap leaves the previous one in place. Identifiers must not be blank, and each entry needs at least one chord without duplicates. Registering the same owner and declared chord again still replaces the earlier registration. Rust applications use `KeyBinding::with_id`, `Keymap::with_entry`, `Session::set_keymap`, `Session::update_keymap` and `Session::keymap`.
 
 Pressing the primary pointer button on an enabled button moves focus
 to it. Releasing over the same mounted button emits its action once.
@@ -67,6 +76,8 @@ owner-routed popovers do not activate the button beneath them.
 | `maximize` | Component `key`, optional `container` | `maximized` key |
 | `restore_maximized` | None | `restored` key, or `null` when nothing was maximized |
 | `maximized` | None | Maximized key on the active screen, or `null` |
+| `set_escape_to_restore` | `enabled` | `escape_to_restore` boolean |
+| `escape_to_restore` | None | Whether Escape restores on the active screen |
 | `show_overlay` | `id`, `overlay`, `bounds`, `text`, `style`, optional `owner` | `null` |
 | `dismiss_overlay` | Overlay `id` | `removed` |
 | `overlays` | None | Active overlays in paint order |
@@ -78,11 +89,15 @@ owner-routed popovers do not activate the button beneath them.
 | `tooltip_options` | Optional `delay_ms` and `max_width` | Effective `delay_ms` and `max_width` |
 | `tooltip` | None | The automatic tooltip's `target`, `source`, `visible`, `bounds`, and `remaining` milliseconds, or `null` |
 | `set_command_providers` | Ordered `providers` | `null` |
-| `begin_command_query` | Search `text` | Query `ticket`, `text`, and requested `providers` |
+| `begin_command_query` | Search `text`, optional `mode` (ABI 1.105) | Query `ticket`, `text`, and requested `providers`, plus `mode` for a fuzzy query |
 | `publish_commands` | `ticket`, `provider`, `entries` | `accepted`. False for a stale or cancelled ticket |
-| `command_matches` | None | Ordered matches with provider and entry |
-| `invoke_command` | `provider`, command `id` | One action event for an available match, or `null` |
+| `command_matches` | None | Ordered matches with provider and entry, plus `offsets` for a fuzzy query |
+| `invoke_command` | `provider`, command `id` | One action event for an available match, or `null`. System entries add the details below |
 | `cancel_command_query` | None | `cancelled` |
+| `set_system_commands` | Optional `provider` and `quit_action` | `null` |
+| `system_commands` | None | `provider` and `quit_action` |
+| `set_help_panel` | `shown` | `null` |
+| `help_panel` | None | `shown` for the active screen |
 
 The `screen` value is `"screen"` or `{"modal":{"bounds":{"x":4,"y":1,"width":20,"height":4}}}`. A modal draws over the suspended frame while pointer targeting and focus traversal use the active view. Dismissing it restores the suspended view's last valid focus, with the first eligible control as fallback. Escape dismisses an unbound modal. Overlays use the same rectangle fields and a kind of `popover`, `tooltip`, or `notification`. Tooltips and notifications are input-transparent. A popover can route pointer input to its mounted owner.
 
@@ -152,6 +167,22 @@ maximized component restores the layout. Rust exposes
 `Session::restore_maximized`, `Session::maximized`, and
 `Node::maximizable`.
 
+ABI 1.106 adds Escape restoration and the `:maximized-view` selector
+state. While a component is maximized, an Escape press or repeat without
+modifiers restores the normal arrangement before key bindings, widgets
+or modal dismissal see the key. The routed outcome is `updated`, and
+focus is kept as with `restore_maximized`. `set_escape_to_restore` with
+`enabled: false` leaves Escape to the active screen's bindings and
+widgets instead. Each pushed screen, modal and mode starts with Escape
+restoring and remembers its own choice while suspended. A modified
+Escape, a key release, and Escape with nothing maximized behave as
+before. Stylesheet rules and component queries can use `:maximized-view`,
+which matches every node of a screen while that screen presents a
+maximized component, so `Footer:maximized-view` styles the retained
+footer. A suspended screen beneath a modal keeps its own state. Rust
+exposes `Session::set_escape_to_restore` and
+`Session::escape_to_restore`.
+
 ABI 1.8 advertises `TERMITE_CAP_HELP_PANELS`. Mount a `key_panel` or `help_panel` node with a reserved `rows` count. Both automatically show the labeled bindings returned by `key_hints`, one per line. `help_panel` also shows the nearest nonempty `help` Markdown from the focused node or its ancestors. The panels follow focus and binding changes and clip to their available rows. Rust applications use `Chrome::KeyPanel`, `Chrome::HelpPanel`, and `Node::with_help`.
 
 ## Application messages
@@ -169,5 +200,27 @@ ABI 1.9 advertises `TERMITE_CAP_MESSAGE_ROUTING`. A message has a `name`, a stru
 Deliveries identify the target and recipient by mount generation and carry the original message and action ID. After running a handler, set `control.stop` to skip the remaining ancestors or `control.prevent_default` to suppress the default action. Either flag can be used independently. A named default resolves from the target through its ancestors, then the screen, then the global scope. Old acknowledgements cannot consume the next delivery. The session keeps up to 64 pending routes and releases a route when its target is unmounted.
 
 Each command entry has `id`, `label`, `description`, `available`, and `action`. Providers may finish asynchronously and publish results on the session owner. Search matches all the case-insensitive query terms across the label and description. Provider registration order and entry order determine display order. Successful invocation consumes the query. Screen transitions also clear the active query.
+
+ABI 1.105 adds an opt-in fuzzy matching mode. Set `mode` to `fuzzy` on `begin_command_query`. The default `terms` mode keeps the behavior above, and its replies are unchanged. A fuzzy query trims the text and matches it against labels only, ignoring case. An entry matches when every query character appears in its label in order, and other entries are excluded. Matches are ranked by descending score across all providers. Equal scores keep provider and entry order. The score follows the Textual 8.2.8 matcher, which favors contiguous runs, word starts and exact labels, but replies report the order rather than the number. Each fuzzy match has `offsets`, the character positions of the matched characters in the lowercase label, ready for highlighting. An empty or blank fuzzy query keeps every published entry in provider and entry order with empty `offsets`, so providers can publish their discovery entries. Rust exposes `CommandMatchMode`, `Session::begin_command_query_with` and `fuzzy_match`. `mode` accepts only `terms` and `fuzzy`.
+
+ABI 1.107 adds the opt-in system commands. `set_system_commands` with `"provider":true` registers the built-in `system` provider after the application providers. The session fills its entries when a query begins, so `begin_command_query` does not list it in `providers` and hosts never publish for it. While it is enabled, an application provider cannot be named `system`. Its entries carry action `0` and appear in label order: Keys, Maximize or Minimize, Quit, Screenshot and Theme, with the pinned Textual labels and descriptions. Maximize is offered when the focused component may be maximized, and Minimize replaces it while a component is maximized. Search uses the query's mode, like application entries. A fuzzy query ranks system entries together with application matches, and equal scores keep application matches first. Changing the configuration cancels the active query.
+
+Invoking a system entry runs its session operation and replies with the routed event plus `system`, the command name:
+
+| Command | Operation | Reply |
+| --- | --- | --- |
+| `keys` | Toggle the active screen's help panel | `{"kind":"updated","system":"keys","help_panel":true}` |
+| `maximize` | `maximize` the focused component | `{"kind":"updated","system":"maximize","maximized":3}` |
+| `minimize` | `restore_maximized` | `{"kind":"updated","system":"minimize","maximized":null}` |
+| `quit` | Report the session quit outcome | `{"kind":"quit","system":"quit"}` |
+| `screenshot` | Capture the current frame like `snapshot_svg` | `{"kind":"updated","system":"screenshot","svg":"<svg ...>"}` |
+| `theme` | Start a theme query | `{"kind":"updated","system":"theme","query":{"ticket":10,"text":"","providers":[]}}` |
+| `theme:<name>` | `switch_theme` | `{"kind":"updated","system":"theme","theme":"light"}` |
+
+The Theme command starts a new query that offers one `theme:<name>` entry per registered theme, in name order. Later `begin_command_query` calls search the themes until a theme is chosen, the query is cancelled, or the screen changes. The host saves the screenshot SVG, because file delivery belongs to the host.
+
+The help panel is per screen. It is docked to the right edge above the screen, takes a third of the width between 30 and 60 columns, and shows the focused component's contextual help followed by the winning key bindings. It does not take pointer input. `set_help_panel` shows or hides it directly.
+
+`quit_action` names the application action that quits. When a winning binding invokes that action, the interrupt key (Ctrl+C) no longer quits. It shows the notification "Do you want to quit?" with the text "Press **Ctrl+q** to quit the app", using the first such binding's chord, and the routed outcome is `updated`. Without such a binding, Ctrl+C quits as before. An application binding on Ctrl+C still wins. The [system command replay](../tests/fixtures/system-commands.ndjson) covers each command through the six APIs.
 
 The [shared replay](../tests/fixtures/workspace.ndjson) checks expected replies, styled snapshots, and routing through all six language APIs. The [consumer harness](../tests/verify-consumers.sh) also drives the live workspace on a pseudoterminal.

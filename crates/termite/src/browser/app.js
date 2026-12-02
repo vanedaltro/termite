@@ -112,7 +112,17 @@ async function send(message) {
     capabilities = payload.input;
     if (payload.frame) render(payload.frame);
     screen.style.cursor = payload.pointer || "";
+    if (typeof payload.clipboard === "string") exportClipboard(payload.clipboard);
     screen.dispatchEvent(new CustomEvent("termite:frame", {detail: payload}));
+}
+
+// The host only sends text copied while handling a key press or pointer button,
+// so the write runs within that gesture's transient activation.
+function exportClipboard(text) {
+    const written = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("clipboard unavailable"));
+    written.then(() => true, () => false).then((ok) => {
+        screen.dispatchEvent(new CustomEvent("termite:clipboard", {detail: {text, written: ok}}));
+    });
 }
 
 function enqueue(message) {

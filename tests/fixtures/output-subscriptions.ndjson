@@ -1,0 +1,39 @@
+{"request":{"op":"stylesheet","css":"#header { height: 1; } #log { height: 3; }"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"header","key":2,"id":"header"},{"kind":"log","key":3,"id":"log","limit":6,"rows":3,"follow_tail":true},{"kind":"label","key":4,"text":"Worker"},{"kind":"label","key":5,"text":"Errors"}]}},"expect":{}}
+{"request":{"op":"write_output","stream":"stdout","text":"Nobody"},"expect":{"accepted":false}}
+{"request":{"op":"subscribe_output","key":4,"streams":["stdout","stderr"]},"expect":null}
+{"request":{"op":"subscribe_output","key":5,"streams":["stderr"],"delivery":"event"},"expect":null}
+{"request":{"op":"subscribe_output","key":3,"streams":["stderr"],"delivery":"log"},"expect":null}
+{"request":{"op":"write_output","stream":"stdout","text":"Hello"},"expect":{"accepted":true}}
+{"request":{"op":"write_output","stream":"stdout","text":" "},"expect":{"accepted":true}}
+{"request":{"op":"write_output","stream":"stdout","text":"World\n"},"expect":{"accepted":true}}
+{"request":{"op":"write_output","stream":"stderr","text":"Oops\u001b[7m"},"expect":{"accepted":true}}
+{"request":{"op":"poll_widget"},"expect":{"generation":4,"key":4,"outcome":{"kind":"output","stream":"stdout","text":"Hello"}}}
+{"request":{"op":"poll_widget"},"expect":{"generation":4,"key":4,"outcome":{"kind":"output","stream":"stdout","text":" "}}}
+{"request":{"op":"poll_widget"},"expect":{"generation":4,"key":4,"outcome":{"kind":"output","stream":"stdout","text":"World\n"}}}
+{"request":{"op":"poll_widget"},"expect":{"generation":4,"key":4,"outcome":{"kind":"output","stream":"stderr","text":"Oops\u001b[7m"}}}
+{"request":{"op":"poll_widget"},"expect":{"generation":5,"key":5,"outcome":{"kind":"output","stream":"stderr","text":"Oops\u001b[7m"}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Termite"],[0,1,"Oops�[7m"],[0,2," "],[0,4,"Worker"],[0,5,"Errors"]]}
+{"request":{"op":"subscribe_output","key":4,"streams":["stdout"]},"expect":null}
+{"request":{"op":"write_output","stream":"stderr","text":"Late"},"expect":{"accepted":true}}
+{"request":{"op":"poll_widget"},"expect":{"generation":5,"key":5,"outcome":{"kind":"output","stream":"stderr","text":"Late"}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"unsubscribe_output","key":5},"expect":{"removed":true}}
+{"request":{"op":"unsubscribe_output","key":5},"expect":{"removed":false}}
+{"request":{"op":"write_output","stream":"stderr","text":"Logged"},"expect":{"accepted":true}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"write_output","stream":"stdout","text":"Stale"},"expect":{"accepted":true}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"header","key":2,"id":"header"},{"kind":"log","key":3,"id":"log","limit":6,"rows":3,"follow_tail":true},{"kind":"label","key":5,"text":"Errors"}]}},"expect":{}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"header","key":2,"id":"header"},{"kind":"log","key":3,"id":"log","limit":6,"rows":3,"follow_tail":true},{"kind":"label","key":4,"text":"Worker"},{"kind":"label","key":5,"text":"Errors"}]}},"expect":{}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"write_output","stream":"stdout","text":"Gone"},"expect":{"accepted":false}}
+{"request":{"op":"route_output","stream":"stdout","key":3},"expect":null}
+{"request":{"op":"subscribe_output","key":4,"streams":["stdout"]},"expect":null}
+{"request":{"op":"write_output","stream":"stdout","text":"Both"},"expect":{"accepted":true}}
+{"request":{"op":"poll_widget"},"expect":{"generation":6,"key":4,"outcome":{"kind":"output","stream":"stdout","text":"Both"}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"unsubscribe_output","key":4},"expect":{"removed":true}}
+{"request":{"op":"write_output","stream":"stdout","text":"Route"},"expect":{"accepted":true}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Termite"],[0,1,"Logged"],[0,2,"Both"],[0,3,"Route"],[0,4,"Worker"]]}

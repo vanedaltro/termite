@@ -95,6 +95,8 @@ impl FocusNotifications {
 pub(crate) struct Clicks {
     interval: Duration,
     pub(crate) ready: VecDeque<PointerClick>,
+    /// Whether click chains and the copy key act on screen text selection.
+    pub(crate) screen_selection: bool,
 }
 
 impl Default for Clicks {
@@ -102,6 +104,7 @@ impl Default for Clicks {
         Self {
             interval: DEFAULT_CLICK_INTERVAL,
             ready: VecDeque::new(),
+            screen_selection: false,
         }
     }
 }
@@ -300,11 +303,12 @@ impl Session {
         Ok(key.and_then(|key| self.component(key)).map(|node| node.id))
     }
 
+    /// Track click chains and return the click this input completes.
     fn track_click(
         &mut self,
         input: &InteractionInput,
         outside_viewport: bool,
-    ) -> Result<(), Error> {
+    ) -> Result<Option<PointerClick>, Error> {
         let InteractionInput::Pointer {
             column,
             row,
@@ -312,7 +316,7 @@ impl Session {
             modifiers,
         } = *input
         else {
-            return Ok(());
+            return Ok(None);
         };
         match pointer {
             PointerKind::Down(button) => {
@@ -332,7 +336,7 @@ impl Session {
             PointerKind::Drag(_) => self.routing.clear_clicks(),
             PointerKind::Up(button) => {
                 let Some(press) = self.routing.click_press.take() else {
-                    return Ok(());
+                    return Ok(None);
                 };
                 let owner = self.click_owner(column, row, outside_viewport)?;
                 if press.button != button
@@ -340,7 +344,7 @@ impl Session {
                     || self.routing.capture != press.capture
                 {
                     self.routing.click_chain = None;
-                    return Ok(());
+                    return Ok(None);
                 }
                 let now = self.scheduler.now();
                 let cell = (column, row);
@@ -365,18 +369,20 @@ impl Session {
                 if self.clicks.ready.len() == CLICK_HISTORY {
                     self.clicks.ready.pop_front();
                 }
-                self.clicks.ready.push_back(PointerClick {
+                let click = PointerClick {
                     component: press.owner,
                     button,
                     column,
                     row,
                     modifiers,
                     count,
-                });
+                };
+                self.clicks.ready.push_back(click);
+                return Ok(Some(click));
             }
             PointerKind::Move | PointerKind::Wheel { .. } => {}
         }
-        Ok(())
+        Ok(None)
     }
 
     /// Enable focus and paste delivery for a mounted text control.
@@ -416,6 +422,7 @@ impl Session {
         self.clear_table_hover();
         self.routing.editor_capture = None;
         self.clear_scroll_pointer();
+        self.sync_capture_notifications();
         Ok(())
     }
 
@@ -506,6 +513,15 @@ impl Session {
         &mut self,
         timeout: Duration,
     ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {
+        let polled = self.route_next_interaction(timeout);
+        self.sync_capture_notifications();
+        polled
+    }
+
+    fn route_next_interaction(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {
         let next = self.next_input(timeout)?;
         self.expire_notifications();
         let Some(next) = next else {
@@ -526,7 +542,7 @@ impl Session {
         };
         self.reconcile_hidden_focus();
         let target = self.target_for(&input, outside_viewport)?;
-        self.track_click(&input, outside_viewport)?;
+        let click = self.track_click(&input, outside_viewport)?;
         // Resolve toast clicks against the frame that produced the target.
         let notification_action = self.route_notification_pointer(&input, outside_viewport)?;
         if let InteractionInput::Pointer { column, row, .. } = input {
@@ -591,13 +607,18 @@ impl Session {
         {
             self.clear_table_hover();
         }
-        let outcome = if let Some(action) = self.shortcut_action(&input) {
+        let outcome = if self.escape_restores(&input)? {
+            Event::Updated
+        } else if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
         } else {
             let hit = target.filter(|_| !outside_viewport);
             let scrollbar =
                 self.routing.capture_owner().is_none() && self.route_scroll_pointer(hit, &input)?;
             self.route_text_selection(&input, outside_viewport, scrollbar)?;
+            if let Some(click) = click.filter(|_| !scrollbar) {
+                self.select_clicked_text(&click)?;
+            }
             let click_action = self.route_click(hit.filter(|_| !scrollbar), &input)?;
             let pointer_action = if scrollbar {
                 None
@@ -626,6 +647,11 @@ impl Session {
                     Event::Updated
                 }
                 _ if handled => Event::Updated,
+                InteractionInput::Key { .. }
+                    if legacy == Input::Interrupt && self.copy_screen_selection()? =>
+                {
+                    Event::Updated
+                }
                 InteractionInput::Key { .. }
                     if legacy == Input::Escape && self.navigation.is_modal() =>
                 {

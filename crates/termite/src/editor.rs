@@ -12,6 +12,12 @@ use crate::{
 };
 
 const HISTORY_LIMIT: usize = 64;
+/// Subdued text for the suffix of a provider completion.
+const COMPLETION_PREVIEW: TextStyle = TextStyle {
+    foreground: Some(crate::Color::Indexed(8)),
+    background: None,
+    bold: None,
+};
 const DOCUMENT_LIMIT: usize = 1 << 20;
 pub(crate) const DEFAULT_DOCUMENT_TAB_WIDTH: NonZeroU16 = NonZeroU16::new(4).unwrap();
 
@@ -100,6 +106,10 @@ pub struct Editor {
     undo: VecDeque<Snapshot>,
     redo: Vec<Snapshot>,
     suggestions: Vec<String>,
+    completion: Option<crate::field_completion::Completion>,
+    /// Highest completion revision ever issued, kept across provider removal
+    /// so a re-added provider never reuses a revision an old ticket carries.
+    completion_revision: u64,
     pub read_only: bool,
     pub validation: Validation,
     validators: Vec<crate::FieldValidator>,
@@ -139,6 +149,8 @@ impl Editor {
             undo: VecDeque::new(),
             redo: Vec::new(),
             suggestions: Vec::new(),
+            completion: None,
+            completion_revision: 0,
             read_only: false,
             validation: Validation::None,
             validators: Vec::new(),
@@ -189,18 +201,53 @@ impl Editor {
         {
             self.host_validation.invalidate();
         }
-        if self.mode != previous.mode || self.template != previous.template {
-            return;
+        if self.mode == previous.mode && self.template == previous.template {
+            self.state = previous.state.clone();
+            self.undo = previous.undo.clone();
+            self.redo = previous.redo.clone();
+            self.scroll_anchor = previous.scroll_anchor;
+            self.preferred_column = if self.tab_width == previous.tab_width {
+                previous.preferred_column
+            } else {
+                None
+            };
         }
-        self.state = previous.state.clone();
-        self.undo = previous.undo.clone();
-        self.redo = previous.redo.clone();
-        self.scroll_anchor = previous.scroll_anchor;
-        self.preferred_column = if self.tab_width == previous.tab_width {
-            previous.preferred_column
-        } else {
-            None
+        self.retain_completion(previous);
+    }
+
+    /// Keep an unchanged provider's revision, pending request and cache. A
+    /// replaced or re-added provider starts after every revision issued
+    /// before, so earlier tickets stay stale.
+    fn retain_completion(&mut self, previous: &Self) {
+        self.completion_revision = previous.issued_completion_revision();
+        let Some(config) = self.completion.as_ref().map(|state| state.config()) else {
+            return;
         };
+        match &previous.completion {
+            Some(old) if old.config() == config => self.completion = Some(old.clone()),
+            _ => {
+                self.completion = Some(crate::field_completion::Completion::new(
+                    config,
+                    self.next_completion_revision(),
+                    &self.state.text,
+                ));
+            }
+        }
+    }
+
+    /// The highest completion revision this editor has issued.
+    fn issued_completion_revision(&self) -> u64 {
+        self.completion
+            .as_ref()
+            .map_or(self.completion_revision, |state| {
+                state.revision().max(self.completion_revision)
+            })
+    }
+
+    fn next_completion_revision(&self) -> u64 {
+        self.issued_completion_revision()
+            .checked_add(1)
+            .expect("completion revisions exhausted")
     }
 
     pub fn value(&self) -> &str {
@@ -219,6 +266,9 @@ impl Editor {
         if self.mode != EditMode::Field || self.mask.is_some() {
             return Err("templates require a field without password masking");
         }
+        if self.completion.is_some() {
+            return Err("completion providers require a field without a template");
+        }
         if self.template.as_ref() == Some(&template) {
             return Ok(());
         }
@@ -236,6 +286,11 @@ impl Editor {
         self.undo.clear();
         self.redo.clear();
         Ok(())
+    }
+
+    /// The template display shared by measurement, paint, scrolling and hits.
+    fn template_display(&self, template: &crate::InputTemplate) -> String {
+        template.display_with(self.value(), &self.placeholder)
     }
 
     fn template_caret(&self, template: &crate::InputTemplate, display: &str) -> usize {
@@ -366,6 +421,80 @@ impl Editor {
         template.into_iter().chain(legacy).chain(configured)
     }
 
+    /// Configure an opt-in host completion provider for a field.
+    ///
+    /// Reconfiguring an identical provider keeps its pending request and cache.
+    pub fn set_completion(
+        &mut self,
+        completion: Option<crate::FieldCompletion>,
+    ) -> Result<(), &'static str> {
+        let Some(config) = completion else {
+            self.completion_revision = self.issued_completion_revision();
+            self.completion = None;
+            return Ok(());
+        };
+        if self.mode != EditMode::Field || self.template.is_some() {
+            return Err("completion providers require a field without a template");
+        }
+        if !config.valid() {
+            return Err("completion cache exceeds its limit");
+        }
+        if self
+            .completion
+            .as_ref()
+            .is_some_and(|state| state.config() == config)
+        {
+            return Ok(());
+        }
+        let revision = self.next_completion_revision();
+        self.completion = Some(crate::field_completion::Completion::new(
+            config,
+            revision,
+            self.value(),
+        ));
+        Ok(())
+    }
+
+    /// The configured completion provider.
+    pub fn completion(&self) -> Option<crate::FieldCompletion> {
+        self.completion.as_ref().map(|state| state.config())
+    }
+
+    /// The current provider result, its revision and the displayed suffix.
+    pub fn completion_state(&self) -> Option<crate::FieldCompletionState> {
+        self.completion.as_ref().map(|state| state.state())
+    }
+
+    pub(crate) fn completion_request(
+        &self,
+        generation: u64,
+    ) -> Option<crate::FieldCompletionRequest> {
+        self.completion.as_ref()?.request(generation, self.value())
+    }
+
+    pub(crate) fn finish_completion(
+        &mut self,
+        ticket: crate::FieldCompletionTicket,
+        completion: Option<String>,
+    ) -> Result<bool, ()> {
+        let completion = completion.map(|text| normalize(self.mode, &text));
+        if completion
+            .as_ref()
+            .is_some_and(|text| text.len() > DOCUMENT_LIMIT)
+        {
+            return Err(());
+        }
+        let Some(state) = &mut self.completion else {
+            return Ok(false);
+        };
+        Ok(state.finish(ticket, &self.state.text, completion))
+    }
+
+    /// The canonical completion and painted suffix of a visible preview.
+    fn completion_preview(&self) -> Option<(&str, &str)> {
+        self.completion.as_ref()?.visible()
+    }
+
     pub fn set_suggestions(&mut self, suggestions: Vec<String>) {
         self.suggestions = suggestions;
     }
@@ -417,7 +546,7 @@ impl Editor {
             self.redo.clear();
             self.state.text = text;
             self.move_to(position, false);
-            self.host_validation.invalidate();
+            self.value_changed();
             return EditEvent::Changed;
         }
         if self.state.text.len() - range.len() + pending.len() > DOCUMENT_LIMIT {
@@ -432,8 +561,15 @@ impl Editor {
         let position = range.start + pending.len();
         // Insertion can merge adjacent graphemes, so recheck the new boundary.
         self.move_to(boundary_at_or_after(&self.state.text, position), false);
-        self.host_validation.invalidate();
+        self.value_changed();
         EditEvent::Changed
+    }
+
+    fn value_changed(&mut self) {
+        self.host_validation.invalidate();
+        if let Some(completion) = &mut self.completion {
+            completion.invalidate(&self.state.text);
+        }
     }
 
     fn push_undo(&mut self, state: Snapshot) {
@@ -450,7 +586,7 @@ impl Editor {
         if let Some(previous) = self.undo.pop_back() {
             self.redo.push(std::mem::replace(&mut self.state, previous));
             self.preferred_column = None;
-            self.host_validation.invalidate();
+            self.value_changed();
             EditEvent::Changed
         } else {
             EditEvent::Ignored
@@ -465,7 +601,7 @@ impl Editor {
             let previous = std::mem::replace(&mut self.state, next);
             self.push_undo(previous);
             self.preferred_column = None;
-            self.host_validation.invalidate();
+            self.value_changed();
             EditEvent::Changed
         } else {
             EditEvent::Ignored
@@ -485,6 +621,9 @@ impl Editor {
     }
 
     fn key(&mut self, key: &KeySymbol, modifiers: Modifiers) -> EditEvent {
+        if let Some(event) = self.template_group_key(key, modifiers) {
+            return event;
+        }
         if modifiers.control || modifiers.super_key {
             return self.shortcut(key, modifiers.shift);
         }
@@ -525,6 +664,17 @@ impl Editor {
             KeySymbol::Tab if self.mode == EditMode::Document && !modifiers.shift => {
                 self.insert_tab()
             }
+            KeySymbol::Right
+                if !modifiers.shift
+                    && !self.read_only
+                    && self.selection().is_empty()
+                    && cursor == self.value().len()
+                    && self.completion_preview().is_some() =>
+            {
+                let (completion, _) = self.completion_preview().expect("visible completion");
+                let completion = completion.to_owned();
+                self.replace(0..self.value().len(), &completion)
+            }
             KeySymbol::Left
             | KeySymbol::Right
             | KeySymbol::Home
@@ -533,6 +683,88 @@ impl Editor {
             | KeySymbol::Down => self.move_cursor(key, modifiers.shift),
             _ => EditEvent::Ignored,
         }
+    }
+
+    /// Group navigation and deletion between template separator runs.
+    fn template_group_key(&mut self, key: &KeySymbol, modifiers: Modifiers) -> Option<EditEvent> {
+        if self.template.is_none() || modifiers.super_key || modifiers.meta || modifiers.hyper {
+            return None;
+        }
+        let only_control = modifiers.control && !modifiers.alt;
+        Some(match key {
+            KeySymbol::Left | KeySymbol::Right if only_control => {
+                self.move_group(*key == KeySymbol::Right, modifiers.shift)
+            }
+            KeySymbol::Character('w' | 'W') if only_control && !modifiers.shift => {
+                self.clear_group(true)
+            }
+            KeySymbol::Backspace if modifiers.control != modifiers.alt && !modifiers.shift => {
+                self.clear_group(false)
+            }
+            _ => return None,
+        })
+    }
+
+    /// Byte offsets of the start, each editable group start, and the end.
+    fn group_boundaries(&self) -> Vec<usize> {
+        let Some(template) = &self.template else {
+            return Vec::new();
+        };
+        let text = self.value();
+        let mut boundaries: Vec<usize> = std::iter::once(0)
+            .chain(
+                template
+                    .group_starts()
+                    .map(|index| template_offset(text, index)),
+            )
+            .chain(std::iter::once(text.len()))
+            .collect();
+        boundaries.dedup();
+        boundaries
+    }
+
+    fn move_group(&mut self, forward: bool, extend: bool) -> EditEvent {
+        let cursor = self.cursor();
+        let boundaries = self.group_boundaries();
+        let position = if forward {
+            boundaries.into_iter().find(|&offset| offset > cursor)
+        } else {
+            boundaries.into_iter().rev().find(|&offset| offset < cursor)
+        };
+        self.move_to(position.unwrap_or(cursor), extend);
+        EditEvent::Selection
+    }
+
+    /// Clear slots back to the group start, or forward to the group end.
+    fn clear_group(&mut self, backward: bool) -> EditEvent {
+        let selection = self.selection();
+        if !selection.is_empty() {
+            return self.replace(selection, "");
+        }
+        let Some(template) = &self.template else {
+            return EditEvent::Ignored;
+        };
+        let text = self.value();
+        let cursor = self.cursor();
+        let index = text[..cursor].graphemes(true).count();
+        let start = if backward {
+            let mut starts = template.group_starts().filter(|&start| start <= index);
+            let current = starts.next_back();
+            match current {
+                Some(start) if start < index => start,
+                Some(_) => starts.next_back().unwrap_or(index),
+                None => index,
+            }
+        } else {
+            index
+        };
+        let end = if backward {
+            index
+        } else {
+            template.group_end(index)
+        };
+        let range = template_offset(text, start)..template_offset(text, end);
+        self.replace(range, "")
     }
 
     fn insert_tab(&mut self) -> EditEvent {
@@ -656,7 +888,7 @@ impl Editor {
 
     pub(crate) fn caret_cells(&self) -> (u16, u16, u16) {
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let display = template.display(self.value());
+            let display = self.template_display(template);
             let offset = self.template_caret(template, &display);
             let width = display[offset..]
                 .graphemes(true)
@@ -721,7 +953,7 @@ impl Editor {
 
     pub(crate) fn scroll_limits(&self, columns: u16, rows: u16) -> (u16, u16) {
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let width = template.display(self.value()).width().saturating_add(1);
+            let width = self.template_display(template).width().saturating_add(1);
             return (
                 u16::try_from(width.saturating_sub(usize::from(columns))).unwrap_or(u16::MAX),
                 1u16.saturating_sub(rows),
@@ -834,19 +1066,21 @@ impl Editor {
         } = viewport;
         let selection = self.selection();
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let display = template.display(self.value());
+            let display = self.template_display(template);
             let caret = self.template_caret(template, &display);
             let mut source = self.value().grapheme_indices(true);
             let mut spans = Vec::new();
-            for (offset, grapheme) in display.grapheme_indices(true) {
-                let selected = source
-                    .next()
-                    .is_some_and(|(offset, _)| selection.contains(&offset));
+            for (index, (offset, grapheme)) in display.grapheme_indices(true).enumerate() {
+                let stored = source.next();
+                let selected = stored.is_some_and(|(offset, _)| selection.contains(&offset));
+                let empty = template.editable(index) && stored.is_none_or(|(_, text)| text == " ");
                 let glyph = editor_display_glyph(grapheme);
                 spans.push(if focused && offset == caret {
                     paint.caret.span(glyph)
                 } else if selected {
                     paint.selection.span(glyph)
+                } else if empty && !self.placeholder.is_empty() {
+                    PartStyle::layer(paint.placeholder, TEMPLATE_PLACEHOLDER.into()).span(glyph)
                 } else {
                     TextSpan::plain(glyph).into()
                 });
@@ -905,7 +1139,27 @@ impl Editor {
                 spans.push(style.span(format!("{line} │ ")));
             }
         }
-        if focused && self.cursor() == self.value().len() {
+        let preview = self.completion_preview().filter(|_| focused);
+        let at_end = focused && self.cursor() == self.value().len();
+        if let Some((_, suffix)) = preview {
+            // Caret reveal assumes a one-cell caret, so a wide first suffix
+            // grapheme keeps the plain caret cell in front of the preview.
+            let mut at_end = at_end;
+            for (index, grapheme) in suffix.graphemes(true).enumerate() {
+                let value: String = self
+                    .mask
+                    .map_or_else(|| editor_display_glyph(grapheme).into(), String::from);
+                if at_end && index == 0 && termite_render::display_symbol(&value).width() != 1 {
+                    spans.push(caret.span(" "));
+                    at_end = false;
+                }
+                spans.push(if at_end && index == 0 {
+                    caret.span(value)
+                } else {
+                    PartStyle::from(COMPLETION_PREVIEW).span(value)
+                });
+            }
+        } else if at_end {
             spans.push(caret.span(" "));
         }
         clipped(spans, scroll_x, scroll_y, rows)
@@ -1194,6 +1448,13 @@ struct EditorViewport {
 }
 
 // The editor uses its own document and caret geometry.
+/// Subdued style for empty template slots when a field has a placeholder.
+const TEMPLATE_PLACEHOLDER: TextStyle = TextStyle {
+    foreground: Some(crate::Color::Indexed(8)),
+    background: None,
+    bold: None,
+};
+
 fn editor_display_glyph(grapheme: &str) -> &str {
     if grapheme == "\t" {
         termite_render::display_symbol(grapheme)
@@ -1417,18 +1678,32 @@ impl EditorLayout {
 
 impl Editor {
     pub(crate) fn hit_unwrapped(&self, row: usize, column: usize) -> usize {
+        if let Some(template) = &self.template {
+            if row > 0 {
+                return self.value().len();
+            }
+            let mut start = 0;
+            let index = self
+                .template_display(template)
+                .graphemes(true)
+                .position(|glyph| {
+                    start += termite_render::display_symbol(glyph).width();
+                    start > column
+                });
+            let offset = index
+                .and_then(|index| self.value().grapheme_indices(true).nth(index))
+                .map_or(self.value().len(), |(offset, _)| offset);
+            return template.next_editable_offset(self.value(), offset);
+        }
         let mut base = 0;
         for (index, line) in self.value().split('\n').enumerate() {
             if index == row {
-                let gutter = if self.line_numbers && self.template.is_none() {
+                let gutter = if self.line_numbers {
                     (index + 1).to_string().len() + 3
                 } else {
                     0
                 };
-                let offset = base + self.offset_at_column(line, column.saturating_sub(gutter));
-                return self.template.as_ref().map_or(offset, |template| {
-                    template.next_editable_offset(self.value(), offset)
-                });
+                return base + self.offset_at_column(line, column.saturating_sub(gutter));
             }
             base += line.len() + 1;
         }
@@ -1513,6 +1788,13 @@ fn normalize(mode: EditMode, text: &str) -> String {
         EditMode::Field => normalized.replace('\n', " "),
         EditMode::Document => normalized,
     }
+}
+
+/// Byte offset of a template cell, clamped to the stored value.
+fn template_offset(text: &str, index: usize) -> usize {
+    text.grapheme_indices(true)
+        .nth(index)
+        .map_or(text.len(), |(offset, _)| offset)
 }
 
 fn previous_boundary(text: &str, offset: usize) -> usize {

@@ -12,7 +12,7 @@ The parser reports a diagnostic if the combined selector expressions exceed 8 Mi
 
 Define stylesheet variables at the top level with `$name: value;`. A newline can end a definition. Use `$name` in declaration values, including aliases such as `$size: $horizontal $vertical;`. A reference uses the latest preceding definition, or a registered runtime color token if there is no local definition. Runtime color references remain live, so a later token update changes the frame. Use `var(--name)` to reference a runtime color directly, including tokens registered after the stylesheet loads. Unknown dollar references produce a diagnostic at the reference and retain the current stylesheet. Variable substitutions share a separate 8 MiB expansion limit.
 
-Stylesheets and component queries support `:focus`, `:blur`, `:focus-within`, `:hover`, `:disabled`, `:enabled`, `:empty`, and `:inline`. Focus-within matches the focused node and its ancestors. Empty matches nodes without displayed children, regardless of the node's text. A child with `visibility: hidden` still counts, while `display: none` and inactive panes exclude children. Hover follows the last uncaptured pointer move and clears when mouse reports are disabled, the terminal loses focus, or the target unmounts. Inline matches sessions configured with the inline terminal viewport, including while that terminal is suspended. A state change reruns layout when a matching stylesheet rule can change scrollbar geometry.
+Stylesheets and component queries support `:focus`, `:blur`, `:focus-within`, `:hover`, `:disabled`, `:enabled`, `:empty`, `:inline`, `:ansi`, `:nocolor`, and, in ABI 1.106, `:maximized-view`. Focus-within matches the focused node and its ancestors. Empty matches nodes without displayed children, regardless of the node's text. A child with `visibility: hidden` still counts, while `display: none` and inactive panes exclude children. Hover follows the last uncaptured pointer move and clears when mouse reports are disabled, the terminal loses focus, or the target unmounts. Inline matches sessions configured with the inline terminal viewport, including while that terminal is suspended. `:ansi` and `:nocolor` follow the [color policy](#terminal-color-policies). `:maximized-view` matches while the screen presents a [maximized component](workspace-protocol.md#navigation-and-command-discovery). A state change reruns layout when a matching stylesheet rule can change scrollbar geometry.
 
 `:can-focus` matches controls with built-in focus support, explicit scroll containers, and custom nodes registered as text recipients. A disabled button still matches `:can-focus:disabled`. Use `:focus` to query the current focus owner.
 
@@ -39,7 +39,11 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `theme_state` |  | Current `name`, `appearance`, `styles`, and effective `tokens` |
 | `token` | `name` without leading dashes, `color` | `null` |
 | `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
+| `color_policy` | Optional `palette` of `native` or `rgb`, `no_color` of `true`, `false`, or `"environment"`, and `ansi_palette` | Applied [color policy](#terminal-color-policies) state |
+| `color_policy_state` | None | Current color policy state |
 | `advance_clock` | `millis` | `null`. Headless sessions only |
+| `wall_time` |  | `time` as `YYYY-MM-DDTHH:MM:SS±HH:MM` and its `zone` abbreviation |
+| `set_wall_time` | `time` as `YYYY-MM-DDTHH:MM:SS±HH:MM` | `null`. Headless sessions only |
 | `timer` | `owner` node key, `delay_ms`, `action`, optional `repeat_ms`, `ticks`, `paused`, `missed_ticks`, and `name` | `ticket` |
 | `timer_state` | `ticket` | Pending timer details or `null` |
 | `control_timer` | `ticket`, and `control` of `pause`, `resume`, or `reset` | `changed` |
@@ -53,10 +57,40 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `cancel_workers` | `owner` node key and optional `group` | Cancelled `tickets` in ticket order |
 | `finish_worker` | `ticket`, and `outcome` of `{"kind":"completed","value":42}` or `{"kind":"failed","message":"reason"}` | `accepted`. False means that ticket can no longer publish |
 | `cancel_task` | `ticket` | `cancelled` |
-| `poll_runtime` | Optional `timer_details` | One timer or worker event, or `null` |
+| `poll_runtime` | Optional `timer_details` | One timer, worker or scroll completion event, or `null` |
 | `input` | `input` object with `kind` and its fields | `null`. Headless sessions only |
 | `poll` | `timeout_ms` | One input event |
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
+| `feature_capabilities` | None | `features`, the sorted names of the supported [document features](#discover-document-features) |
+
+## Discover document features
+
+ABI 1.100 adds the read-only `feature_capabilities` operation. It replies
+with `features`, a sorted list of stable lowercase names. The shared
+runtime owns the list, so every language and every session reports the
+same names, including sessions served to a browser. The list does not
+depend on the backend, viewport or terminal. Use `transport_capabilities`
+and `backend_profiles` for options that depend on the active backend. The
+operation takes no other fields, and extra fields are rejected.
+
+The list contains each name of the ABI 1 capability mask, written in
+lowercase without the `TERMITE_CAP_` prefix. For example,
+`TERMITE_CAP_LINE_GAUGE` is listed as `line_gauge`. The mask keeps its
+values, so older consumers can continue to negotiate those bits. A
+feature added without a mask bit is listed by name only. The table gives
+each such name and the ABI minor that first supported it.
+
+| Name | First ABI |
+| --- | --- |
+| `radio_modes` | 1.93 |
+
+A library older than ABI 1.100 rejects the operation as an unknown
+request and reports an invalid argument. Check `termite_abi_version`
+before you send the request. With an older library, test the capability
+mask for legacy names and compare the ABI minor with the table for the
+other names. Native Rust code can read the same catalog from
+`termite::document::feature_capabilities`, `LEGACY_FEATURES` and
+`NAMED_FEATURES`.
 
 ABI 1.46 advertises `TERMITE_CAP_COMPONENT_QUERIES`. Both query
 operations accept comma-separated selectors. Each matching component
@@ -226,11 +260,113 @@ The policy affects width measurement and also applies to stylesheet grids.
 The units `w` and `h` reference the available parent dimensions. The units
 `vw` and `vh` reference the viewport dimensions.
 
+### Item grids
+
+In ABI 1.108, a `row` or `column` can set
+`item_grid: {"min_column_width": n, "stretch_height": true}` to arrange
+its children as a stylesheet grid whose column count follows its width.
+Nodes that omit it lay out as before.
+
+- The column count is the largest count whose columns are at least
+  `min_column_width` cells wide, counting the stylesheet column gutter
+  between them. It is at least one and at most the number of placed
+  children. A resize or a scrollbar recomputes it from the content width.
+- Children fill rows in authored order. Columns use the stylesheet
+  `grid-columns` tracks, one `1fr` each by default, so leftover cells are
+  spread across the columns. With a minimum of 10, five children form two
+  columns of 12 and 13 cells at 25 cells and five columns of 10, 10, 11, 10
+  and 11 cells at 52 cells.
+- Rows take the height of their tallest child unless `grid-rows` is set,
+  and the grid's own height is the sum of its rows and row gutters.
+  `stretch_height` defaults to `true` and gives every child the full row
+  height, even when the child declares a smaller height. With `false`, a
+  child keeps its declared or measured height inside the cell, and the
+  rest of the cell belongs to the grid.
+- `grid-gutter`, `grid-columns`, `grid-rows`, spans, margins and layers
+  apply as in a stylesheet grid. The `layout` and `grid-size` declarations
+  do not apply to an item grid. Each layer counts its own children.
+
+`min_column_width` must be at least 1. An item grid on another node kind
+is rejected. In Rust, use `Node::item_grid(min_column_width)` or
+`Node::with_item_grid(ItemGrid::new(min).stretch_height(false))`.
+
 `content-align` also positions the rendered content of editors, choice controls, trees, tables, calendars, Markdown viewers, and logs. Pointer selection follows the aligned rows and columns. Editors keep a cell for the caret so moving focus leaves the text in place. Aligned editors, Markdown viewers, and logs keep their configured visible row limits.
 
-Headers, footers, key panels, help panels, welcome text, digits, placeholders, and separators also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.
+Headers, footers, key panels, help panels, welcome text, digits, placeholders, separators, and rules also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.
 
-Structural text widgets use the measured width of their displayed content for `width: auto` and horizontal overflow. Mounted headers remeasure when the title changes. Footers and key or help panels remeasure when their shortcut hints or contextual help change. A separator spans its allocated box.
+Structural text widgets use the measured width of their displayed content for `width: auto` and horizontal overflow. Mounted headers remeasure when the title changes. Footers and key or help panels remeasure when their shortcut hints or contextual help change. A separator spans its allocated box. A horizontal rule spans its allocated width and a vertical rule measures one column.
+
+## Terminal color policies
+
+ABI 1.91 adds a session color policy. `color_policy` replaces the whole
+policy, and omitted fields use their defaults. Sessions that never set a
+policy keep native palette handling and no no-color preference, so their
+frames are unchanged.
+
+- `palette: "native"` keeps indexed and named colors for the terminal
+  palette and matches `:ansi`. `palette: "rgb"` resolves explicit indexed
+  colors, `1` (white) and `2` (cyan) through the fixed export palette.
+  `ansi_palette` can replace the first 16 slots with 16 RGB color codes.
+  White and cyan use slots 15 and 14. Terminal default colors stay implicit.
+- `no_color: true` or `false` sets the preference explicitly.
+  `"environment"` samples `NO_COLOR` from the host process once, when the
+  request is applied. A present variable counts even with an empty value.
+  The sample stays in effect until the next `color_policy` request, and the
+  environment is left untouched.
+- `:nocolor` matches while the preference is active or the depth is
+  `monochrome`. `:ansi` follows palette handling only. Queries, the
+  cascade, and screens suspended beneath a modal use both states. A change
+  reconciles visibility, focus, and layout before the next frame.
+- Conversion runs on the completed frame, after layout, blending, and
+  compositing, and applies to foreground, background, and underline color.
+  With the preference active, native handling uses terminal defaults and
+  RGB handling uses luminance grayscale (`0.2126` red, `0.7152` green,
+  `0.0722` blue, rounded). The configured depth then applies. At
+  `indexed` depth, grayscale maps to the closest neutral entry of the
+  6×6×6 cube or the gray ramp (indices 16 to 255). `monochrome` depth always
+  uses terminal defaults. Glyphs, text attributes, and hit regions are unchanged.
+
+The reply and `color_policy_state` report `palette`, `no_color`,
+`ansi_palette` (or `null`), the explicit or sampled `no_color_preference`,
+and the current `ansi` and `nocolor` selector matches. An unknown value,
+an unknown field, a palette without exactly 16 entries, or a palette entry
+that is not an RGB color code is rejected before the policy or frame
+changes. Both snapshot encodings, `inspect_cell`, SVG export, and terminal
+draws report the converted colors. Rust exposes `Session::set_color_policy`,
+`Session::color_policy`, `ColorPolicy`, `PaletteHandling`, and
+`NoColorPreference`. Crossterm also drops SGR colors on its own when the
+process has a nonempty `NO_COLOR`, and other backends can apply their own
+`NO_COLOR` handling. That backend behavior is separate from the logical
+frame, which always reflects the session policy.
+
+## Responsive breakpoints
+
+ABI 1.109 adds breakpoint classes. `set_breakpoints` takes optional
+`horizontal` and `vertical` arrays of `[threshold, class]` pairs, for
+example `{"op":"set_breakpoints","horizontal":[[0,"-narrow"],[40,"-normal"],[80,"-wide"]],"vertical":[[0,"-short"],[20,"-tall"]]}`.
+The root node of the active screen then carries, per axis, the class of
+the largest threshold that does not exceed the session width or height.
+The class is added before selector matching, so `.-narrow #side` and
+queries for `.-narrow` restyle and relayout in the frame that follows a
+resize. The root keeps its own classes. A size below every threshold of
+an axis adds no class for that axis. Each `set_breakpoints` replaces the
+whole session declaration, and an omitted axis has no breakpoints.
+`set_screen_breakpoints` takes the same fields for the active screen.
+A declared axis replaces the session axis while that screen is active,
+an empty array removes that axis, and an omitted or null axis inherits
+the session axis. Each screen keeps its declaration while it is
+suspended, a pushed screen starts with none, and a screen under a modal
+resolves its own classes against the current size. Both operations reply
+with the active `classes`. `breakpoint_classes` reads them, horizontal
+first, and `breakpoints` and `screen_breakpoints` read the declarations.
+Thresholds must be strictly ascending, and classes must be identifiers
+that are unique within one declaration. A rejected declaration leaves
+the previous one in place. Sessions without breakpoints keep their
+existing classes. [Breakpoint replay](../tests/fixtures/stylesheet-breakpoints.ndjson)
+Rust exposes `Breakpoints::with_horizontal`, `Breakpoints::with_vertical`,
+`Breakpoint`, `Session::set_breakpoints`, `Session::set_screen_breakpoints`,
+`Session::breakpoints`, `Session::screen_breakpoints` and
+`Session::breakpoint_classes`.
 
 ## Theme palettes
 
@@ -422,6 +558,40 @@ and `scroll_x` crops display columns. Use stylesheet padding, border
 and caption options for a framed paragraph. Span styling and targets
 follow the visible cells.
 
+### Deferred and staged mounting
+
+In ABI 1.104, a node can set `mount` to `immediate` (the default),
+`deferred` or `staged`. Nodes that omit it mount as before.
+
+- A `deferred` child of a `row` or `column` stays out of the active tree
+  until a frame has been painted without it. It mounts right after that
+  frame, so the next frame includes it. A deferred root, or a deferred
+  child of any other node kind, is rejected.
+- A `staged` `row` or `column` mounts with its parent, but its children
+  mount one at a time in authored order. The first child mounts after the
+  container's first frame. Each later child mounts on a later clock step,
+  at least `stage_interval_ms` after the previous one. The interval
+  defaults to 20 ms and must be nonzero. A step is an `advance_clock` or
+  any frame refresh, which also covers the realtime clock of live and
+  browser sessions. A step mounts at most one child per stage, however far
+  the clock moves. `stage_interval_ms` without `staged` is rejected.
+
+A pending node takes part in key validation, but queries, focus, layout,
+hit testing, updates, timers and workers ignore it until it mounts. Its
+submit reply omits it. A later `submit` keeps nodes that are already
+mounted, and keeps a stage's timing while its container stays mounted.
+Removing the parent discards its pending nodes. Each screen keeps its own
+pending nodes, and a suspended screen resumes them when it is shown again.
+A node below a released subtree that is itself deferred or staged waits for
+its own frame or step.
+
+`{"op":"poll_deferred_mounts"}` returns
+`{"lifecycle": [...], "pending": [keys]}`. `lifecycle` holds the mount
+events since the previous poll, in the same shape as the `submit` reply.
+`pending` lists the keys still waiting on the active screen, in the order
+they became pending. A `draw` reply lists the components after the frame,
+so it can already include nodes that the drawn frame left out.
+
 ## Scroll regions
 
 ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its child against the configured content extent and clips it to the allocated viewport. Wheel input and arrows reach the nearest enclosing region that can move after the target widget has handled its own input. Editors, choice lists, trees, tables, Markdown views, and logs forward each wheel axis that leaves their own offset unchanged. Page Up and Page Down move by one viewport height. Home and End move to the vertical limits. Focus on a descendant reveals it through nested regions. A caller can also explicitly focus the scroll node to scroll content that contains no controls. Scroll nodes leave ordinary Tab traversal to their descendants.
@@ -429,8 +599,9 @@ ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its c
 | Operation | Fields besides `op` | Reply |
 | --- | --- | --- |
 | `scroll_state` | Scroll node `key` | Effective `x`, `y`, `max_x`, `max_y` and viewport `columns` and `rows` |
-| `scroll_to` | Scroll node `key`, `x`, `y`, optional `force` | `null`. Sets the absolute offset within the current limits |
-| `reveal_component` | Descendant `key`, optional `force` | `changed`. Whether an enclosing region moved |
+| `scroll_to` | Scroll node `key`, `x`, `y`, optional `force` and `motion` | `null`. Sets the absolute offset within the current limits |
+| `scroll_by` | Scroll node `key`, optional signed `x` and `y`, `force` and `motion` | `null`. Moves relative to the current offset |
+| `reveal_component` | Descendant `key`, optional `force`, `align` and `motion` | `changed`. Whether an enclosing region moved or will move |
 
 Offsets clamp after an arranged viewport grows or content shrinks. The clamped position is retained on later resizes. Public frame geometry continues to report visible entries, including clipped edges.
 
@@ -439,6 +610,44 @@ ABI 1.18 advertises `TERMITE_CAP_FORCE_SCROLL`. The `force` boolean defaults to 
 Reveal works from the inner owner outward. Each outer owner reveals the
 part of the target that can fit within the inner viewports. A target fully
 clipped by a locked inner viewport leaves the outer offset alone.
+
+ABI 1.87 adds aligned reveal and timed scrolling. `align` sets `x` and
+`y` to `nearest`, `center`, or `start`; both default to `nearest`, which
+is the existing reveal. Placement uses the target's arranged bounds and
+each owner's effective viewport. A target larger than the viewport keeps
+its leading edge visible. Centering rounds a half-cell remainder toward
+the leading edge. With nested owners, the inner destination is computed
+first and the outer owner places the part of the target that remains
+visible. Locked axes stay put unless `force` is set.
+
+In `scroll_to` and `scroll_by`, `x` and `y` are optional, and an omitted
+axis is left unchanged. `scroll_by` adds signed deltas to the current
+offset, including the sampled offset of a moving axis.
+Add `motion` to move over time on the session clock:
+`{"timing": {"millis": 300}}` or `{"timing": {"speed": 20}}` in cells per
+second over the largest axis change, with an optional `easing` (`linear`,
+`ease_in`, `ease_out`, or `ease_in_out`) and an optional `action`. Each
+axis moves independently: a new request replaces only the axes it
+names, and any other axis continues. Paint, pointer targets,
+`scroll_state` and scrollbars use the sampled offset. A resize or
+content change clamps destinations to the new extent. Wheel, keyboard
+and scrollbar input, an immediate `scroll_to` or `scroll_by`, and a reveal
+that moves an axis stop motion on the axes they change. Reduced motion or
+a zero duration moves immediately.
+
+When every axis started by a request reaches its destination, the
+`action` is queued once for `poll_runtime` as
+`{"kind":"scroll_complete","owner":...,"generation":...,"action":...}`.
+The owner is the scroll node for `scroll_to` and `scroll_by`, and the
+revealed descendant for `reveal_component`. A request that moves nothing
+completes immediately. If any of its axes is replaced or stopped, or its
+owner or a moving region unmounts, the action is discarded. A region on
+an inactive screen is not sampled. When the screen returns, its motion
+continues on the session clock. Native Rust provides
+`Session::scroll_to_with`, `Session::scroll_by`, and
+`Session::reveal_component_with`, using `ScrollOptions`, `ScrollMotion`,
+`RevealAlignment` and `RevealPlacement`. Completion arrives as
+`RuntimeEvent::ScrollComplete`.
 
 ABI 1.12 advertises `TERMITE_CAP_SCROLLBARS`. A `scroll` node can include a `scrollbars` object. It accepts `horizontal` and `vertical` settings with `visibility` of `hidden`, `auto`, or `always` and a `thickness` in cells. The default hides both scrollbars. `stable_gutter: true` reserves space for an enabled axis even when its automatic bar is hidden. Right and bottom gutters reduce the reported content viewport, and occupied cells are clipped to that viewport. A small viewport always retains at least one content cell per axis.
 
@@ -514,6 +723,30 @@ outcome includes the selected keys in view order.
   Enter checks required slots before other validators. Use either a
   template or the password `mask` option. Rust exposes
   `InputTemplate::parse` and `Editor::set_template`.
+
+  ABI 1.88 shows a template field's `placeholder` by position. Its
+  graphemes are indexed by template position, counting separators, and
+  each empty editable slot shows the grapheme at its position in a
+  subdued color. Separators always come from the template, and slots
+  beyond the placeholder show the blank marker. Control or zero-width
+  graphemes also show the blank marker, as does the whole field when a
+  placeholder grapheme would join a neighbouring cell. Measurement, paint,
+  scrolling, caret placement and pointer hits use the same display, so
+  wide placeholder graphemes take two cells. A click past the stored
+  value places the cursor at its end. Submitting a new placeholder for a
+  mounted field keeps its value, cursor, selection, validation state and
+  undo history. Without a placeholder, template fields paint as before.
+
+  ABI 1.89 adds group commands to template fields. A run of
+  separators divides the template into editable groups. Ctrl+Left and
+  Ctrl+Right move between the start of the value, each group start,
+  and the end of the stored value. Add Shift to extend the selection.
+  Ctrl+W clears slots back to the current group start, or clears the
+  previous group from a group start. Ctrl+Backspace and Alt+Backspace
+  clear slots to the end of the current group. A selection is cleared
+  instead when present. Each deletion keeps separators, makes one undo
+  entry and respects `read_only`. Registered key bindings for the same
+  shortcut take precedence.
 - ABI 1.32 advertises `TERMITE_CAP_VALIDATION_EVENTS`. Set a field's
   `validate_on` to any combination of `changed`, `blur`, and
   `submitted`. The next `poll_widget` events include
@@ -548,6 +781,44 @@ outcome includes the selected keys in view order.
   validator ID and supplied detail. Edits, undo, and validator changes
   invalidate earlier results. Host calls use the session owner thread
   and may evaluate the snapshot on a separate worker.
+- ABI 1.90 adds host completion providers. Set a field's `completion`
+  option to `{"provider":7}`, optionally with `case_sensitive` (default
+  `true`) and `cache`, the number of values to remember (default `0`,
+  at most 256). Static `suggestions` and `apply_editor_suggestion`
+  are unchanged. `begin_field_completion` takes the field key and
+  returns `{"ticket":{"generation":2,"provider":7,"revision":3},"value":"ab"}`
+  for the current nonempty value, or null when nothing is pending.
+  Repeated calls return the same ticket until the value changes, so each
+  revision has at most one request. Send `finish_field_completion` with
+  the key, ticket and `completion` text, or null for no completion.
+  Results from an earlier value revision, provider or mount return
+  `accepted: false` and leave the current preview intact.
+
+  The runtime compares the completion with the value exactly or with
+  full Unicode case folding. A match must end on a grapheme boundary of
+  the completion. A result that does not match, or equals the value,
+  clears the preview. Line breaks in the completion become spaces, and
+  text over the field limit is rejected without consuming the ticket.
+  A focused field paints the remaining suffix in subdued text after its
+  value, with the caret on the first suffix cell. Masked fields paint
+  the mask for each suffix grapheme. The stored value and its
+  validation are unchanged. With a cache, results for a value,
+  including empty results, are reused for any later value with the same
+  normalized text, so `begin_field_completion` returns null.
+  `widget_state` adds `completion` with `provider`, `revision`,
+  `pending`, the canonical `completion`, the painted `suffix`, and
+  whether the result is `cached`.
+
+  Right with a collapsed caret at the end of the value accepts a visible
+  completion and stores its canonical text as one undoable edit. The
+  field reveals the new caret. An application shortcut bound to Right
+  takes precedence. Shift+Right, a read-only field, or a caret before
+  the end keep ordinary caret movement. Resubmitting a field with the
+  same provider options keeps the pending ticket and cache. Changing
+  them starts a new revision. A field with a `template` or in document
+  mode rejects the option. Rust exposes `FieldCompletion`,
+  `Editor::set_completion`, `Session::begin_field_completion`, and
+  `Session::finish_field_completion`.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.
@@ -611,6 +882,39 @@ outcome includes the selected keys in view order.
   option and a clearable select clears its value. Rust exposes
   `Choice::with_presentation`, `with_appearance`, `with_search`,
   `with_prompt` and `with_value_policy`.
+- ABI 1.93 adds `radio_mode` to `radio` choices. Other controls
+  reject it. The default `legacy` keeps the existing contract: an
+  enabled item is always committed and arrow keys commit as they move.
+  Both opt-in modes start unchecked unless `selected` names keys, accept
+  an empty `selected`, and may commit a disabled item. `widget_state`
+  reports the `radio_mode` of an opt-in radio.
+  `standalone` requires exactly one item. Space, Enter and a click on
+  the enabled item toggle it and emit one `chosen` outcome with the item
+  key and the resulting `[]` or one-key selection. Arrow keys leave the
+  value unchanged.
+  `set` is one focus stop with an enabled cursor and an optional
+  committed key. Arrow keys move the cursor, wrap, skip disabled rows
+  and emit `cursor` outcomes without committing. Space or Enter commits
+  the cursor row. A click on an enabled row moves the cursor and commits
+  that row. Committing the committed row again emits nothing, so a click
+  on it only reports any cursor movement. When focused, the cursor row is
+  drawn in the cursor style, independent of the `(*)` marker. If
+  `selected` names several keys, the first in display order is
+  committed, even when disabled. The cursor starts on the committed row
+  when it is enabled and otherwise on the first enabled row. Replacing a
+  set under the same key keeps the committed key while that item still
+  exists and keeps the cursor while its row is enabled. Changing
+  `radio_mode` starts from the replacement's own state.
+
+  `set_radio_value` takes `key`, `item`, `value` and an optional
+  `generation` and returns `{"changed": bool}`. A standalone radio
+  takes the requested value. In a set, `true` commits the item and moves
+  the cursor to it when it is enabled, and `false` on the committed item
+  keeps it. A change queues one `chosen` widget event. A `generation`
+  that is not the current mount of `key` changes nothing. Unknown items,
+  legacy radios and other controls are rejected without changing state.
+  Rust exposes `RadioMode`, `Choice::with_radio_mode` and
+  `Session::set_radio_value`.
 
 | Motion operation | Request fields besides `op` | Reply |
 | --- | --- | --- |
@@ -771,6 +1075,19 @@ sibling or parent, and Shift+Down moves to the next sibling or the
 parent's next sibling. Shift+Right moves directly to the parent's
 next sibling. A missing branch destination returns the cursor to the
 first visible node when the navigation resolves through a parent.
+
+ABI 1.96 adds Shift+Space to expand or collapse the current node's
+siblings, including the node itself. Top-level entries are siblings
+of each other. When none of the expandable siblings is expanded, each
+one expands; otherwise every expanded sibling collapses. Each changed
+branch reports its own `tree_expanded` event in sibling order, and
+each unloaded or failed directory reports its own
+`directory_requested` with a distinct ticket. A collapsed directory
+whose request is still pending expands again without a new ticket.
+Results are accepted per ticket in any order, and tickets for a
+removed entry or a changed directory path are rejected. The cursor
+stays on the current node and is revealed after the layout changes.
+A sibling group without branches leaves the key unhandled.
 
 A `table` takes `columns` with `key`, `header`, `width`, and optional
 `footer`, plus `rows` with `key` and a `cells` object keyed by column ID.
@@ -933,6 +1250,36 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   single-cell `symbol`, `style`, and text `attributes`. Invalid symbols
   reject the scene update. ABI 1.61 advertises `TERMITE_CAP_LINE_GAUGE`.
   Rust exposes `LineGauge`, `LineGaugeSegment`, and `Node::line_gauge`.
+- ABI 1.101 adds `progress_bar`, an opt-in one-row presentation beside the
+  integer `progress` scene. It takes finite, non-negative `progress`
+  (default 0) and `total`. An omitted or null `total` displays an
+  indeterminate track, `--%` and `--:--:--`; a zero total displays a
+  complete track and `100%`. The track fills the width left after the
+  status slots and rounds the fill to half cells: `━` for whole cells, `╸`
+  for a trailing half cell, and `╺` to start the unfilled part after a whole
+  cell. `show_bar`, `show_percentage` (five right-aligned cells) and
+  `show_eta` (nine right-aligned cells) default to `true` and are
+  independent. `bar` and `track` objects take `style` and `attributes` for
+  the filled and unfilled cells (defaults cyan and indexed 240). `gradient`
+  takes two or more color codes spaced evenly, or `{position, color}` stops
+  from 0 to 1 in non-decreasing order. Stops cannot mix the two forms or use
+  the terminal default color. The gradient replaces the filled cells'
+  foreground, including the half cell, while unfilled cells keep the track
+  style. As upstream, the leading filled cell takes the first stop and
+  earlier cells advance along the gradient by one step per track cell.
+  Colors pass through the session's color depth and policy. Without a total
+  the bar highlights a quarter of the track in the `bar` style, starting at
+  the caller-supplied integer `phase`. The percentage rounds half to even.
+  The ETA samples the session clock when a mounted bar's completed fraction
+  changes. It needs at least one second of samples within the last 60,
+  extrapolates for at most 30 seconds after the latest sample, shows at
+  least one second until complete, and shows `00:00:00` once complete. It
+  formats `HH:MM:SS`, whole hours past 99, and `+999999h` beyond that.
+  Mounting, a changed or missing total, and a decreasing fraction reset the
+  estimate. A displayed countdown repaints after `advance_clock` and, in a
+  live terminal, once per second while idle. Invalid values or stops reject
+  the scene update. Rust exposes `ProgressBar`, `ProgressBarSegment`,
+  `GradientStop`, `eta_text`, and `Node::progress_bar`.
 - `sparkline` takes integer `samples`, `columns`, and optional `bounds` as
   an inclusive minimum-maximum pair. Samples outside the bounds are clamped.
   Numeric samples without a `presentation` object keep the original one-row
@@ -948,6 +1295,28 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   and the extremes of the full sample list. The plot scales to its visible
   height. Rust exposes `Sparkline`, `SparklineSample`,
   `SparklineDirection`, and `Node::sparkline`.
+  ABI 1.98 adds an opt-in bucket summary. Set `presentation.summary` to
+  `maximum`, `minimum`, or `mean` to summarize the full sample list instead
+  of showing its first samples. The plot uses `min(width, samples)` buckets,
+  where `width` is the allocated width limited by `columns`. Bucket `i` of
+  `k` covers the samples from `floor(i * samples / k)` up to, but not
+  including, `floor((i + 1) * samples / k)`. Buckets are recomputed when
+  the allocated width changes. Applications with custom reducers can use the
+  same ranges and submit one value per bucket. Every bucket contains at
+  least one sample. When the plot is wider than the series, each sample
+  takes one column and the remaining columns are blank. An empty series
+  paints nothing. The reducers ignore missing samples. A bucket with only
+  missing samples uses the absent symbol, style, and attributes. Maximum
+  and minimum use the style and attributes of the first sample with that
+  value. Mean uses the style and attributes of the last numeric sample in
+  the bucket. The arithmetic mean is exact, and only the scaled bar height
+  is rounded down. The range is computed from the full source as for the
+  enhanced plot. With explicit `bounds`, the reduced value (including a
+  mean of unclamped samples) is clamped to the bounds. `direction` places
+  the first bucket at the left or right edge, and `rows` and `symbols`
+  apply as usual. In Rust, set `Sparkline::summary` or call
+  `Sparkline::with_summary` with a `SparklineSummary`, and use
+  `sparkline_buckets` to obtain the bucket ranges.
 - `chart` takes a `chart` object with integer `x` and `y` ranges as objects
   with `min` and `max`, `rows`, optional `x_label`, `y_label`, and `legend`,
   and `series`. Each series contains `name`, `kind` (`bar`, `line`, or
@@ -967,6 +1336,50 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   Compatible datasets combine occupied positions in the same cell.
   Later incompatible marks replace the cell's glyph and can leave an
   earlier filled background visible. In Rust, use `Node::chart_with_markers`.
+  ABI 1.99 accepts an opt-in `presentation` object in place of `chart`.
+  A node supplies exactly one of them, and `marker_modes` belongs to the
+  legacy `chart`. Existing `chart` requests render as before.
+  `presentation` takes `rows`, `x` and `y` axes, `datasets`, and `legend`.
+  Each axis has finite `min` and `max` numbers with `min` below `max`, an
+  optional `title`, a `ticks` list, an `alignment` (`start`, `center`, or
+  `end`), and a `style` for its rule. Titles and ticks accept a string or
+  styled spans with attributes and keep each grapheme's cell width. The
+  axis style is applied beneath their span styles. Ticks are placed in order
+  from the minimum to the maximum. X ticks start at, center on, or end at
+  their positions and are pulled inside the chart's edges. A tick that would
+  touch the previous label is omitted. Y ticks use the left gutter, aligned
+  to its start, center, or end next to the rule. An empty tick list omits
+  that axis's rule and gutter. The gutter covers the widest Y tick and any
+  part of the first X tick that falls left of the plot, up to a third of the
+  width. The chart reserves the X tick row before the rule and keeps a plot
+  of at least one cell. Ticks that do not fit, titles that do not fit the
+  plot, and titles in a plot shorter than two rows are omitted. The Y title
+  is drawn at the plot's top left and the X title at its bottom right.
+  Each dataset takes `kind` (`line`, `scatter`, `bar`, or `area`), `points`
+  as finite `x` and `y` numbers, optional `name`, `style`, `marker` (a
+  marker mode, with `{"custom": "x"}` for a single-cell glyph), and
+  `baseline` (default 0). Values are normalized against each range before
+  projection, and line segments are clipped in plot space before they are
+  rasterized. Scatter points outside either range and bars outside the X
+  range are omitted. A bar extends from the baseline, and an area fills
+  each visible column of its line toward the baseline. Both baselines are
+  clamped to the Y range. Without a style, datasets use the existing
+  palette. Without a marker, lines use `·`, scatter `●`, and bars and
+  areas `█`. Marker modes compose as described for `marker_modes`.
+  `legend` defaults to an overlay at `top_right` and `null` hides it.
+  An object accepts `position` (`top_left`, `top`, `top_right`, `left`,
+  `right`, `bottom_left`, `bottom`, or `bottom_right`) and `width` and
+  `height` limits as `{"cells": n}`, `{"fraction": f}` with `f` from 0 to 1
+  of the plot dimension, or `"uncapped"`. Each limit defaults to a quarter.
+  The legend boxes one row for each named dataset, showing its marker and
+  name with the dataset style over the name's spans. Datasets without a
+  `name` are omitted, while an empty name keeps a row with only the marker.
+  The legend is hidden when either limit or the plot is too small. A top or
+  bottom legend that covers a title moves one row inward, and a legend that
+  still covers a title is hidden. The legend never changes the plot area.
+  Invalid bounds, values, limits, markers, or text with control characters
+  reject the update. In Rust, use `ChartPresentation`, `ChartAxis`,
+  `ChartDataset`, `ChartLegend`, and `Node::chart_presentation`.
 - `calendar` takes `date` and optional `featured` dates as `year`, `month`,
   and `day`. Arrow keys move by day or week, Page Up and Page Down change
   month, and Enter activates the selected date. Date changes queue
@@ -1051,16 +1464,70 @@ label. The divider occupies its display width and leaves selection untouched
 when clicked. Left and Right wrap between tabs. Home and End select the
 first and last tabs. Rust exposes `Node::tabs_with_strip` and `TabStrip`.
 
+ABI 1.97 adds optional `tab_strip.track` for `mode: "tabs"`. A track
+reserves a second header row and draws a bar beneath the labels, with a
+highlighted run under the active label. `duration_ms` sets the indicator
+transition on the session clock (default 300, at most 60000, 0 moves it
+immediately) and `easing` takes the transition easing names (default
+`ease_in_out`). A new selection starts from the currently displayed
+range, so an interrupted transition retargets without jumping. Reduced
+motion and terminal resizes show the destination immediately. When the
+labels are wider than the strip, the label row and track scroll
+horizontally to center the active tab, clamped at both ends, and a
+partly visible wide glyph is left blank. A click on the track row
+selects the tab above it, and divider columns still leave the selection
+unchanged. A keyed replacement keeps the active tab and an in-flight
+transition while items are added, relabeled or reordered. With fewer
+than two rows the track is clipped, and the child content receives the
+rows below the header. Rust exposes `Node::with_tab_track` and
+`TabTrack`; other pane modes reject a track.
+
 Structural nodes include `header`, `footer`, `separator`,
 `placeholder` with `text`, `digits` with an integer `value`, and
 `welcome` with `title` and `subtitle`. `set_title` changes the title
 shown in headers. Footers display the current winning keyboard bindings.
 
+ABI 1.94 adds oriented rules and formatted digits. A `rule` node takes
+`orientation` (`horizontal` by default, or `vertical`) and `stroke`
+(`solid` by default, `ascii`, `dashed`, `double`, `heavy`, `thick`, or
+`blank` with the aliases `hidden` and `none`). Its stylesheet type is
+`rule`. A horizontal rule measures one row and repeats its stroke across
+the allocated width. A vertical rule measures one column and one row and
+repeats its stroke down whatever height its container allocates, such as
+a row's height. A blank rule keeps its box and paints only its
+background. Unless a stylesheet declaration sets that side, a horizontal
+rule has a margin of one row above and below, and a vertical rule has two
+columns on each side. Submitting the same key with a different
+orientation or stroke keeps the component mounted and reflows it. The
+legacy `separator` is unchanged.
+
+`digits` also accepts `text` in place of `value`. The string is kept
+exactly, including leading zeros and signs. Digits, `A` to `F` in either
+case, `+`, `-`, `=`, `×`, `x`, `*`, `/`, `%`, `$`, `€`, `£`, `¥`,
+parentheses, `.`, `,`, `:` and spaces use three-row forms. Any other
+grapheme is painted literally on the bottom row with blank cells of the
+same width above. One blank column separates neighboring graphemes, so
+every row has the same display width, including wide literals. That
+width drives `width: auto`, `content-align` and clipping. Formatted
+digits use light strokes, and heavy strokes when the resolved text style
+is bold. The integer form keeps its legacy bold light strokes. Exactly
+one of `value` and `text` is required, and text with control characters
+is rejected. `set_digits` with `key` and `text` replaces the string on a
+mounted `digits` node, switching an integer display to the formatted
+form, and returns `{"changed": bool}`. It validates before committing,
+keeps the component identity and relayouts only when the measured width
+changes. `selectable: true` is accepted on `digits`. Selection maps
+every painted cell of a three-row form to its source grapheme, so
+`text_selection` and `copy_text_selection` return the source string.
+Rust exposes `Node::rule`, `Rule`, `RuleOrientation`, `RuleStroke`,
+`Node::formatted_digits`, `Chrome::Rule`, `Chrome::FormattedDigits` and
+`Session::set_digits`.
+
 ABI 1.63 advertises `TERMITE_CAP_FOOTER_ACTIONS`. A primary-button press
 on a visible footer hint returns the binding's `action` as the routed
 input outcome. The current focus stays in place, including when the
 chosen binding is scoped to that component. Hint separators and clipped
-glyphs have no action. Applications can use `text_at` to inspect the
+glyphs have no action, except in the styled hints described below. Applications can use `text_at` to inspect the
 action target on a visible hint.
 
 ABI 1.65 adds horizontal scrolling to footers. A horizontal wheel event
@@ -1104,6 +1571,25 @@ action remain available from the keyboard. The separator between the
 two regions is inert. Rust exposes `FooterPalette` and
 `Node::with_footer_palette`.
 
+ABI 1.92 adds `footer.options.key_style` and
+`footer.options.description_style`. Supplying either one opts the footer
+into styled hints. Each object takes an optional `style` with
+`foreground`, `background` and `bold`, `attributes` like an attributed
+rich-text span, and `padding` as one cell count for both sides or a
+`[left, right]` pair. Unset style fields keep the default presentation,
+so compact shortcuts stay bold. The description shows the first line of
+the binding label without the usual leading space, and its padding is
+omitted when that line is empty. Padding cells use the run's colors
+but not its inline attributes, and they share the hint's pointer action.
+Group labels use the description style without an action, and the
+pinned palette entry uses both styles. Hint widths, scroll limits and
+`text_at` use the padded runs. When a styled hint's wide glyph is cut by
+either footer edge, its visible cell stays blank but keeps the hint's
+colors and action. The separators between hints and between grouped
+shortcuts stay inert. [Inline footer replay](../tests/fixtures/inline-footer-styles.ndjson)
+Rust exposes `FooterHintStyles`, `FooterRunStyle`, `ChromeTextStyle`
+and `Node::with_footer_hint_styles`.
+
 ABI 1.19 advertises `TERMITE_CAP_SESSION_SUBTITLE`. Send `set_subtitle`
 with a `subtitle` string to update it and `subtitle` to read it back.
 The subtitle is shared by session headers across screens. Headers display
@@ -1133,6 +1619,20 @@ A click routed from a popover to its header owner leaves header height unchanged
 `changed`. Rust exposes `HeaderOptions`, `Node::header`, and the two
 session methods.
 
+ABI 1.92 lets a `header` take `title_style` and `subtitle_style`.
+Each object takes an optional `style` with `foreground`, `background`
+and `bold`, and `attributes` like an attributed rich-text span.
+Supplying either one opts the header into styled fields. The styles apply
+to the resolved session or screen values, so inheritance, empty-string
+suppression and literal text are unchanged, and markup-like titles are
+never parsed. Unset fields keep the default bold title and normal-weight
+subtitle. The em dash separator takes the subtitle colors without its
+inline attributes. Glyphs keep their attributes when the header clips,
+expands, or moves its line to the middle row of a tall header.
+[Inline header replay](../tests/fixtures/inline-header-styles.ndjson)
+Rust exposes `HeaderTitleStyles`, `ChromeTextStyle` and
+`Node::with_header_title_styles`.
+
 ABI 1.69 adds an optional header `action` with a single-line `label`
 and an action ID. The label appears before the title. Pressing and
 releasing the primary button on it dispatches that action and keeps
@@ -1140,6 +1640,52 @@ the current focus and height. A header can use the same action ID as a
 keyboard binding and footer hint, as the workspace demo does for its
 command palette. Rust exposes `HeaderAction` and
 `Node::header_with_action`.
+
+ABI 1.95 adds an optional header `clock` that reserves a right-hand
+slot. It takes `format` (default `%X`), a positive column `width`
+(default 10), and `show` (default `true`). A slot with `show: false`
+stays blank. Without `clock`, a header keeps its previous layout and
+snapshot. The slot is reserved before the title is measured, so the
+title and leading action keep the same bounds with a blank or visible
+clock. When the header is narrower, the slot is clipped to the header and
+the title and action use the remaining cells, possibly none. With a slot,
+a title that no longer fits ends in an ellipsis. The clock is centered in
+its slot on the row the title uses, which is the middle row of a tall
+header. Its cells carry no action target, and a click on them follows
+the header's `expand_on_click` behavior. `header_clock` with `key`
+returns the active screen's header clock or `null`. `set_header_clock`
+with `key` and `clock` (an object or `null`) replaces it and reports
+`changed`. The change lasts until the header unmounts or a keyed update
+supplies a different clock. A request with an unsupported format, a zero
+width, or an unknown field fails before anything changes.
+
+Formats use a fixed English locale. Supported directives are `%a`, `%A`,
+`%b`, `%h`, `%B`, `%c`, `%C`, `%d`, `%D`, `%e`, `%F`, `%g`, `%G`, `%H`,
+`%I`, `%j`, `%k`, `%l`, `%m`, `%M`, `%p`, `%r`, `%R`, `%S`, `%T`, `%u`,
+`%U`, `%V`, `%w`, `%W`, `%x`, `%X`, `%y`, `%Y`, `%z`, `%Z`, and `%%`.
+`%c` is `%a %b %e %H:%M:%S %Y`, `%D` and `%x` are `%m/%d/%y`, `%F` is
+`%Y-%m-%d`, `%r` is `%I:%M:%S %p`, `%R` is `%H:%M`, and `%T` and `%X` are
+`%H:%M:%S`. `%p` is `AM` or `PM`, `%z` is `±HHMM`, `%V`, `%G`, and `%g`
+use ISO 8601 weeks, and `%U` and `%W` count weeks from the first Sunday
+or Monday. Other directives, a trailing `%`, and control characters are
+rejected.
+
+Clocks read the session's wall time, which is separate from the
+scheduler clock. Live terminals and the browser host sample the host's
+local date, time, UTC offset, and zone abbreviation. A live terminal
+whose frame shows a clock repaints it at each second boundary while a
+poll waits, without delivering an input, and samples the current time
+when it resumes or regains focus. The browser host refreshes on its
+existing heartbeat. A headless session starts at
+`1970-01-01T00:00:00+00:00` and follows `advance_clock`. `set_wall_time`
+restarts the headless wall time from the given value at the current
+scheduler instant, so timers, animations, and earlier advances keep
+their elapsed time. Headless `%Z` is `UTC` for a zero offset and
+`UTC±HH:MM` otherwise. Rust exposes `HeaderClock`, `ClockFormat`,
+`WallTime`, `Node::with_header_clock`, and the `header_clock`,
+`set_header_clock`, `wall_time`, and `set_wall_time` session methods.
+Alloc-only callers can format a supplied `WallTime` with the
+`termite-render` `ClockFormat`.
 
 ABI 1.20 advertises `TERMITE_CAP_TERMINAL_SUSPENSION`. On a live session,
 `suspend_terminal` releases terminal input and display modes so the host
@@ -1171,6 +1717,47 @@ and invalidates the affected senders. CRLF becomes a newline, and the log
 renders embedded terminal controls as inert text. The session accepts up
 to 128 pending records of 16 KiB each.
 When the queue is full, drain it by drawing the destination and retry.
+
+ABI 1.85 adds output subscriptions beside the direct route. Send
+`subscribe_output` with the `key` of a mounted component, a nonempty
+`streams` list, and an optional `delivery` of `event` (default) or `log`.
+Event delivery queues a nonbubbling widget event for the subscriber,
+`{"kind":"output","stream":"stderr","text":"..."}`, with the subscriber's
+`key` and mount `generation`. The text is the submitted data, controls
+included. Log delivery requires a mounted log and appends the record with
+the route's control handling. Subscribing the same component again
+replaces its streams and delivery and keeps its place in the delivery
+order. `unsubscribe_output` with a `key` replies `removed` and discards
+that component's pending records. Unmounting a subscriber cancels its
+subscription. Other subscribers and the direct routes stay active.
+
+Each `write_output` call is one record. It is queued once, counts once
+against the 128-record limit, and goes to the stream's route followed by
+matching subscribers in registration order. `accepted` is true when the
+stream has a route or a subscriber. `poll_widget` and `draw` deliver
+pending events in submission order, and `draw` also appends log
+deliveries. A record waits while its destination is on a saved screen and
+never reaches a component remounted at the same key. Rerouting a stream
+discards only the route's pending deliveries.
+
+Rust exposes `Session::subscribe_output` with `OutputSubscription` and
+`OutputDelivery`, `Session::unsubscribe_output`, and
+`Session::output_writer`. An `OutputWriter` is a thread-safe
+`std::io::Write` adapter. Each write call becomes one record of at most
+16 KiB, ending on a character boundary. The writer stays valid across
+reroutes until the session closes. Python provides
+`termite_tui.capture_output(session, stdout=True, stderr=True, tee=False)`.
+It replaces `sys.stdout` and `sys.stderr` within a `with` block, sends
+each write as one record, and restores the previous streams when the
+block exits, including by an exception. Writes from other threads wait
+until the next owner-thread write, flush, or exit. With `tee`, each write
+is also echoed to the replaced stream. After the session closes, a
+captured write raises `BrokenPipeError`. Writes with no destination are
+discarded. Go provides `NewOutputWriter`, an `io.Writer`. C provides
+`termite_document_write_output`. C++ provides `authoring::write_output`
+and `authoring::OutputBuffer`, a stream buffer that submits each flush.
+Lua provides `authoring.write_output` and `authoring.output_printer`.
+Writes to file descriptors 1 and 2 still go directly to the host.
 
 An `animated` node takes a numerical `transition` ID, a `child`, and a
 `property` of `position`, `x`, `y`, `width`, `height`, `foreground`,
@@ -1208,7 +1795,10 @@ Editors optionally highlight Rust or JSON tokens with the `syntax` option.
 Copy and cut from unmasked fields populate the session clipboard. The host
 can read it with `clipboard` or set it with `set_clipboard` and a
 `value` of text or `null`. Ctrl+V pastes session clipboard text. Terminal
-paste reports deliver pasted text directly.
+paste reports deliver pasted text directly. In ABI 1.86,
+`copy_to_clipboard` also replaces the session clipboard and, after
+`set_clipboard_export`, exports it to the host. `bell` requests a terminal
+bell. See [clipboard export and terminal bell](transport-protocol.md#clipboard-export-and-terminal-bell).
 
 Use `set_hyperlinks` with `enabled: true` to emit OSC 8 on a known capable
 terminal. `hyperlinks` reports the setting. Semantic link events remain
@@ -1218,7 +1808,7 @@ semantic-only.
 ### Text selection across components
 
 ABI 1.83 adds `selectable: true` on `label`, `rich_text` and `markup`
-nodes. Submitting it on any other node is rejected; `false` is accepted
+nodes. ABI 1.94 also accepts it on `digits`. Submitting it on any other node is rejected; `false` is accepted
 everywhere and is the default, so existing scenes are unchanged. Pressing the
 primary button on a selectable node starts a selection, and dragging moves
 its end over any selectable node on the active screen. Nodes without the
@@ -1250,3 +1840,26 @@ popping a screen discards its selection. Unmounting either end clears the
 selection, and later text updates clamp the ends to the new text. In Rust, use
 `Node::with_text_selection`, `Session::text_selection`,
 `Session::copy_text_selection` and `Session::clear_text_selection`.
+
+### Screen text selection
+
+ABI 1.110 adds `set_screen_selection` with `enabled`, which replies
+`{"screen_selection": enabled}`, and `screen_selection`, which returns the
+setting. It is off by default, so existing sessions are unchanged, and it
+applies to every screen of the session. While it is on, completed primary
+clicks counted by [click chains](workspace-protocol.md) act on selectable nodes:
+
+- The second click of a chain selects all text of the clicked node.
+- The third click selects from the start of the first to the end of the last
+  selectable node inside the clicked node's parent, skipping nodes without
+  `selectable`. A root node has no parent and selects only itself.
+- Every press still starts a new selection, so the first click and the fourth
+  and later clicks of a chain leave nothing selected. Dragging is unchanged.
+
+A Ctrl+C press with a nonempty selection copies its text with
+`copy_to_clipboard`, so the session clipboard is replaced and, after
+`set_clipboard_export`, the text is exported. The routed outcome is
+`updated` and the selection stays. Without a selection, or with the option
+off, Ctrl+C keeps interrupting. Application bindings on Ctrl+C and widgets
+that handle the key still take precedence. In Rust, use
+`Session::set_screen_selection` and `Session::screen_selection`.

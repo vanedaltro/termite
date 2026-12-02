@@ -389,7 +389,7 @@ fn marker(series: &ChartSeries) -> char {
     })
 }
 
-fn plot_style(index: usize) -> TextStyle {
+pub(crate) fn plot_style(index: usize) -> TextStyle {
     let colors = [6, 5, 3, 2, 4, 1];
     TextStyle {
         foreground: Some(Color::Indexed(colors[index % colors.len()])),

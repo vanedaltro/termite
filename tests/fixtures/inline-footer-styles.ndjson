@@ -1,0 +1,92 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":2}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":24,"rows":2}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"row","key":6,"children":[{"kind":"button","key":2,"text":"Body","action":1},{"kind":"button","key":3,"text":"Other","action":2}]},{"kind":"footer","key":5,"options":{"key_style":{"style":{"foreground":257,"background":260,"bold":true},"padding":1},"description_style":{"style":{"foreground":258},"attributes":{"underline":"single"},"padding":[2,1]}}}]}},"expect":{}}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"r"}},"label":"Run\nDetails","action":31}},"expect":null}
+{"request":{"op":"bind_key","scope":{"component":2},"binding":{"shortcut":{"key":{"character":"s"}},"label":"界Stop","action":32}},"expect":null}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":0,"max_x":0,"columns":24}}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1," r   Run    s   界"],[18,1,"Stop "]]}
+{"request":{"op":"inspect_cell","column":0,"row":1,"attributes":true},"expect":{"foreground":257,"background":260,"bold":true,"attributes":{"underline":"none"},"symbol":" ","text_target":{"key":5,"target":{"action":31}}}}
+{"request":{"op":"inspect_cell","column":1,"row":1,"attributes":true},"expect":{"foreground":257,"background":260,"bold":true,"attributes":{"underline":"none"},"symbol":"r"}}
+{"request":{"op":"inspect_cell","column":3,"row":1,"attributes":true},"expect":{"symbol":" ","foreground":258,"background":0,"bold":false,"attributes":{"underline":"none"},"text_target":{"key":5,"target":{"action":31}}}}
+{"request":{"op":"inspect_cell","column":5,"row":1,"attributes":true},"expect":{"symbol":"R","foreground":258,"bold":false,"attributes":{"underline":"single"}}}
+{"request":{"op":"inspect_cell","column":8,"row":1,"attributes":true},"expect":{"symbol":" ","foreground":258,"attributes":{"underline":"none"},"text_target":{"key":5,"target":{"action":31}}}}
+{"request":{"op":"inspect_cell","column":9,"row":1,"attributes":true},"expect":{"symbol":" ","foreground":1,"attributes":{"underline":"none"},"text_target":null}}
+{"request":{"op":"inspect_cell","column":16,"row":1,"attributes":true},"expect":{"symbol":"界","width":2,"foreground":258,"attributes":{"underline":"single"}}}
+{"request":{"op":"text_at","column":0,"row":1},"expect":{"key":5,"target":{"action":31}}}
+{"request":{"op":"text_at","column":8,"row":1},"expect":{"key":5,"target":{"action":31}}}
+{"request":{"op":"text_at","column":9,"row":1},"expect":null}
+{"request":{"op":"text_at","column":10,"row":1},"expect":null}
+{"request":{"op":"text_at","column":11,"row":1},"expect":{"key":5,"target":{"action":32}}}
+{"request":{"op":"text_at","column":22,"row":1},"expect":{"key":5,"target":{"action":32}}}
+{"request":{"op":"text_at","column":23,"row":1},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":3,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":31}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":22,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":32}}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":16,"rows":2}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":16,"rows":2}}}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":0,"max_x":7,"columns":16}}
+{"request":{"op":"scroll_to","key":5,"x":1,"y":0},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1,"r   Run    s    "]]}
+{"request":{"op":"inspect_cell","column":15,"row":1,"attributes":true},"expect":{"symbol":" ","foreground":258,"background":0,"attributes":{"underline":"none"},"text_target":{"key":5,"target":{"action":32}}}}
+{"request":{"op":"text_at","column":15,"row":1},"expect":{"key":5,"target":{"action":32}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":15,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":32}}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":4,"rows":2}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":4,"rows":2}}}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":1,"max_x":19,"columns":4}}
+{"request":{"op":"scroll_to","key":5,"x":17,"y":0},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1," Sto"]]}
+{"request":{"op":"inspect_cell","column":0,"row":1,"attributes":true},"expect":{"symbol":" ","foreground":258,"attributes":{"underline":"none"},"text_target":{"key":5,"target":{"action":32}}}}
+{"request":{"op":"inspect_cell","column":1,"row":1,"attributes":true},"expect":{"symbol":"S","foreground":258,"attributes":{"underline":"single"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":0,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":32}}}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":16,"rows":2}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":16,"rows":2}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":1,"pointer":{"wheel":{"x":100,"y":0}}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5}}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":7,"max_x":7}}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1,"n    s   界"],[11,1,"Stop "]]}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"row","key":6,"children":[{"kind":"button","key":2,"text":"Body","action":1},{"kind":"button","key":3,"text":"Other","action":2}]},{"kind":"footer","key":5,"options":{"compact":true,"key_style":{"style":{"foreground":257,"background":260},"padding":1},"description_style":{"style":{"foreground":258},"attributes":{"underline":"single"},"padding":[2,1]}}}]}},"expect":{"lifecycle":[]}}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":6,"max_x":6}}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,1,"un   s   界"],[11,1,"Stop "]]}
+{"request":{"op":"inspect_cell","column":3,"row":1,"attributes":true},"expect":{"symbol":" ","foreground":1,"background":0,"text_target":null}}
+{"request":{"op":"inspect_cell","column":5,"row":1,"attributes":true},"expect":{"foreground":257,"background":260,"bold":true,"attributes":{"underline":"none"},"symbol":"s","text_target":{"key":5,"target":{"action":32}}}}
+{"request":{"op":"text_at","column":3,"row":1},"expect":null}
+{"request":{"op":"text_at","column":4,"row":1},"expect":{"key":5,"target":{"action":32}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":4,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":32}}}
+{"request":{"op":"focus","key":3},"expect":null}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":0,"max_x":0}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1," r   Run        "]]}
+{"request":{"op":"text_at","column":8,"row":1},"expect":{"key":5,"target":{"action":31}}}
+{"request":{"op":"text_at","column":9,"row":1},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":30,"rows":2}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":30,"rows":2}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"row","key":6,"children":[{"kind":"button","key":2,"text":"Body","action":1},{"kind":"button","key":3,"text":"Other","action":2}]},{"kind":"footer","key":5,"options":{"compact":true,"deduplicate_actions":true,"groups":[{"label":"Move","actions":[41,42]}],"palette":{"shortcut":{"key":{"character":"p"},"modifiers":{"control":true}},"label":"Cmd"},"key_style":{"style":{"background":260},"padding":1},"description_style":{"attributes":{"italic":true},"padding":[1,0]}}}]}},"expect":{"lifecycle":[]}}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"r"}},"label":"","action":31}},"expect":null}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"h"}},"label":"Left","action":41}},"expect":null}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"l"}},"label":"Right","action":42}},"expect":null}
+{"request":{"op":"bind_key","scope":"screen","binding":{"shortcut":{"key":{"character":"q"}},"label":"Quit","action":43}},"expect":null}
+{"request":{"op":"bind_key","scope":"screen","binding":{"shortcut":{"key":{"character":"w"}},"label":"Quit","action":43}},"expect":null}
+{"request":{"op":"bind_key","scope":"global","binding":{"shortcut":{"key":{"character":"p"},"modifiers":{"control":true}},"label":"Commands","action":44}},"expect":null}
+{"request":{"op":"scroll_state","key":5},"expect":{"x":0,"max_x":6,"columns":16}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1," h    l  Move  q│  Ctrl+p  Cmd"]]}
+{"request":{"op":"inspect_cell","column":1,"row":1,"attributes":true},"expect":{"background":260,"bold":true,"attributes":{"italic":false},"symbol":"h","text_target":{"key":5,"target":{"action":41}}}}
+{"request":{"op":"inspect_cell","column":3,"row":1,"attributes":true},"expect":{"symbol":" ","background":0,"text_target":null}}
+{"request":{"op":"inspect_cell","column":7,"row":1,"attributes":true},"expect":{"background":260,"bold":true,"attributes":{"italic":false},"symbol":" ","text_target":{"key":5,"target":{"action":42}}}}
+{"request":{"op":"inspect_cell","column":8,"row":1,"attributes":true},"expect":{"symbol":" ","background":0,"attributes":{"italic":false},"text_target":null}}
+{"request":{"op":"inspect_cell","column":9,"row":1,"attributes":true},"expect":{"symbol":"M","attributes":{"italic":true},"text_target":null}}
+{"request":{"op":"inspect_cell","column":14,"row":1,"attributes":true},"expect":{"background":260,"bold":true,"attributes":{"italic":false},"symbol":" ","text_target":{"key":5,"target":{"action":43}}}}
+{"request":{"op":"inspect_cell","column":18,"row":1,"attributes":true},"expect":{"background":260,"bold":true,"attributes":{"italic":false},"symbol":" ","text_target":{"key":5,"target":{"action":44}}}}
+{"request":{"op":"inspect_cell","column":26,"row":1,"attributes":true},"expect":{"symbol":" ","background":0,"attributes":{"italic":false},"text_target":{"key":5,"target":{"action":44}}}}
+{"request":{"op":"inspect_cell","column":27,"row":1,"attributes":true},"expect":{"symbol":"C","attributes":{"italic":true},"text_target":{"key":5,"target":{"action":44}}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":7,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":42}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":26,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":44}}}
+{"request":{"op":"scroll_to","key":5,"x":6,"y":0},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"l  Move  q  Quit│"]]}
+{"request":{"op":"text_at","column":15,"row":1},"expect":{"key":5,"target":{"action":43}}}
+{"request":{"op":"inject_interaction","input":{"kind":"pointer","column":15,"row":1,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":5,"outcome":{"kind":"action","action":43}}}

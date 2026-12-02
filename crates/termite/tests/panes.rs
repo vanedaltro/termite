@@ -110,6 +110,7 @@ fn header_and_footer_follow_title_and_focused_binding() {
                     label: label.into(),
                     priority: 0,
                     repeat: false,
+                    id: None,
                 },
             )
             .unwrap();

@@ -1,0 +1,28 @@
+{"request":{"op":"transport_capabilities"},"expect":{"backend":"memory","clipboard_export":false,"bell":false}}
+{"request":{"op":"clipboard_export"},"expect":{"enabled":false}}
+{"request":{"op":"submit","root":{"key":1,"kind":"column","children":[{"key":2,"kind":"editor","mode":"field","value":"ab","rows":1},{"key":3,"kind":"label","text":"Status"}]}},"expect":{"lifecycle":[{"event":"mounted"},{"event":"mounted"},{"event":"mounted"}]}}
+{"request":{"op":"focus","key":2},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,0,"ab  "],[0,1,"Status"]]}
+{"request":{"op":"copy_to_clipboard","text":"Grüße 界\n\u0007"},"expect":{"effect":"unavailable","reason":"disabled"}}
+{"request":{"op":"clipboard"},"expect":"Grüße 界\n\u0007"}
+{"request":{"op":"set_clipboard_export","enabled":true},"expect":null}
+{"request":{"op":"clipboard_export"},"expect":{"enabled":true}}
+{"request":{"op":"transport_capabilities"},"expect":{"backend":"memory","clipboard_export":false,"bell":false}}
+{"request":{"op":"copy_to_clipboard","text":"Grüße 界"},"expect":{"effect":"unavailable","reason":"headless"}}
+{"request":{"op":"clipboard"},"expect":"Grüße 界"}
+{"request":{"op":"bell"},"expect":{"effect":"unavailable","reason":"headless"}}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,0,"ab  "],[0,1,"Status"]]}
+{"request":{"op":"widget_state","key":2},"expect":{"value":"ab","cursor":2,"selection":[2,2]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","phase":"press","key":{"character":"v"},"modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":2,"outcome":{"kind":"updated"}}}
+{"request":{"op":"poll_widget"},"expect":{"key":2,"outcome":{"kind":"edit","event":"changed"}}}
+{"request":{"op":"widget_state","key":2},"expect":{"value":"abGrüße 界"}}
+{"request":{"op":"copy_to_clipboard","text":""},"expect":{"effect":"unavailable","reason":"headless"}}
+{"request":{"op":"clipboard"},"expect":""}
+{"request":{"op":"set_clipboard","value":null},"expect":null}
+{"request":{"op":"clipboard"},"expect":null}
+{"request":{"op":"set_clipboard_export","enabled":false},"expect":null}
+{"request":{"op":"copy_to_clipboard","text":"local"},"expect":{"effect":"unavailable","reason":"disabled"}}
+{"request":{"op":"clipboard"},"expect":"local"}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,0,"abGrüße 界"],[0,1,"Status"]]}

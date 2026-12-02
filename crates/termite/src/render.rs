@@ -96,6 +96,10 @@ pub(crate) struct SelectMenu {
 pub(crate) struct ChromeMeasurements {
     pub(crate) header: bool,
     pub(crate) hints: bool,
+    /// A header painted a visible clock from the session's wall time.
+    pub(crate) clock: bool,
+    /// A progress bar painted an ETA that counts down as the session clock advances.
+    pub(crate) progress_eta: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -370,12 +374,12 @@ impl Frame {
     }
 
     pub(crate) fn quantize(&mut self, styles: &Styles) {
-        if styles.depth != crate::ColorDepth::TrueColor {
+        if styles.projects_colors() {
             for cell in Arc::make_mut(&mut self.cells) {
                 cell.style = styles.quantize(cell.style);
             }
             Arc::make_mut(&mut self.attributes).retain(|_, attributes| {
-                attributes.underline_color = styles.depth.resolve(attributes.underline_color);
+                attributes.underline_color = styles.project(attributes.underline_color);
                 *attributes != TextAttributes::default()
             });
         }
@@ -419,6 +423,12 @@ impl Frame {
 
     pub(crate) fn arranged_bounds(&self, key: Key) -> Option<Rect> {
         self.bounds_by_key.get(&key).copied()
+    }
+
+    /// Arranged bounds inside border and padding, including clipped components.
+    pub(crate) fn arranged_content_bounds(&self, key: Key) -> Option<Rect> {
+        let bounds = self.arranged_bounds(key)?;
+        Some(self.content_bounds.get(&key).copied().unwrap_or(bounds))
     }
 
     pub(crate) fn scroll_regions(&self) -> &[(Key, crate::scroll::ScrollLayout)] {
@@ -1315,6 +1325,8 @@ pub(crate) struct Details<'a> {
     pub stream_cache: Option<&'a RefCell<StreamCache>>,
     /// A component that replaces the screen's normal arrangement.
     pub maximized: Option<Key>,
+    /// The wall time that header clocks display.
+    pub wall_time: &'a crate::WallTime,
 }
 
 fn background_cell(theme: Theme, styles: &Styles) -> Cell {
@@ -1371,6 +1383,40 @@ pub(crate) fn draw_at(
     }
     frame.paint_effects = PaintEffects::default();
     Ok(frame)
+}
+
+/// The key that system help panel glyphs report. No mounted component uses it.
+const HELP_PANEL_KEY: Key = Key::MAX;
+
+/// Paint the system help panel docked to the right edge above the frame. It
+/// takes a third of the width between 30 and 60 columns and the full height.
+/// Like tooltips, it keeps the input targets of the cells it covers.
+pub(crate) fn paint_help_panel(
+    frame: &mut Frame,
+    theme: Theme,
+    styles: &Styles,
+    root: &Node,
+    details: Details<'_>,
+) {
+    let size = frame.size;
+    let third = u16::try_from(u32::from(size.columns) * 33 / 100).unwrap_or(u16::MAX);
+    let width = third.clamp(30, 60).min(size.columns);
+    if width == 0 || size.rows == 0 {
+        return;
+    }
+    let bounds = Rect::new(i32::from(size.columns - width), 0, width, size.rows);
+    let preserved_targets = (!frame.input_text_targets().is_empty()).then(|| {
+        frame
+            .input_text_targets
+            .take()
+            .unwrap_or_else(|| Arc::clone(&frame.text_targets))
+    });
+    with_painter(frame, theme, styles, root, details, |painter, _| {
+        painter.paint_system_help(bounds);
+    });
+    if let Some(targets) = preserved_targets {
+        frame.input_text_targets = Some(targets);
+    }
 }
 
 fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
@@ -1479,7 +1525,11 @@ pub(crate) fn repaint(
         unwrapped_editor_scrolls: Arc::default(),
         selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
-        chrome_measurements: previous.chrome_measurements,
+        chrome_measurements: ChromeMeasurements {
+            clock: false,
+            progress_eta: false,
+            ..previous.chrome_measurements
+        },
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
         select_menu: None,
@@ -1700,7 +1750,7 @@ impl StylesheetGrid<'_> {
     }
 
     fn row_track(&self, row: u16, auto_height: bool) -> GridTrack {
-        let default = if auto_height {
+        let default = if auto_height || self.style.item.is_some() {
             GridTrack::Auto
         } else {
             GridTrack::Fraction(1.0)
@@ -2239,7 +2289,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn node_margin(&mut self, node: &'view Node) -> EdgeInsets {
-        if !self.styles.uses_margins {
+        if !self.styles.margins_enabled() {
             return EdgeInsets::default();
         }
         self.path.push(node);
@@ -2371,10 +2421,11 @@ impl<'view> Painter<'_, 'view> {
             .layer_order
             .or_else(|| self.styles.layer_order(&self.path, self.details.selectors))
             .filter(|order| order.len() > 1)?;
-        let explicit = self
-            .styles
-            .layout(&self.path, self.details.selectors)
-            .is_some();
+        let explicit = node.item_grid.is_some()
+            || self
+                .styles
+                .layout(&self.path, self.details.selectors)
+                .is_some();
         let mut groups = BTreeMap::<_, Vec<_>>::new();
         let mut has_edges = false;
         for child in children {
@@ -2406,6 +2457,12 @@ impl<'view> Painter<'_, 'view> {
         let mut layers = Vec::new();
         for members in groups {
             let (viewport, edges) = self.flow_edges(members.iter().copied(), bounds);
+            let grid_style = match node.item_grid {
+                Some(item) => {
+                    Some(self.item_grid_style(item, members.iter().copied(), viewport.width))
+                }
+                None => grid_style,
+            };
             let flow = if let Some(style) = grid_style {
                 let grid = self.grid_members(style, members.iter().copied());
                 let columns = self.grid_columns(
@@ -2414,7 +2471,8 @@ impl<'view> Painter<'_, 'view> {
                     (fill || !natural[0]).then_some(viewport.width),
                 );
                 let intrinsic_rows = natural[1]
-                    || (grid.style.row_tracks.is_empty() && self.grid_has_intrinsic_height());
+                    || (grid.style.row_tracks.is_empty()
+                        && (grid.style.item.is_some() || self.grid_has_intrinsic_height()));
                 let rows = self.grid_rows(
                     &grid,
                     viewport,
@@ -2589,6 +2647,29 @@ impl<'view> Painter<'_, 'view> {
         content
     }
 
+    /// Fit an item grid child to its cell. A stretched child takes the cell's
+    /// height, and an unstretched child keeps its own height, cropped to the
+    /// cell, as Textual's grid layout does.
+    fn fit_item_grid_slot(&mut self, node: &'view Node, slot: Rect, stretch: bool) -> Rect {
+        let mut content = self.fit_grid_or_dock_slot(node, slot);
+        let cell = self.node_margin(node).content_bounds(slot);
+        content.height = if stretch {
+            cell.height
+        } else {
+            let [_, height] = self.box_axes(
+                node,
+                Rect {
+                    width: content.width,
+                    ..cell
+                },
+            );
+            height
+                .resolve(None, || self.desired_box_rows(node, content.width))
+                .min(cell.height)
+        };
+        content
+    }
+
     fn absolute_flow_box(&mut self, node: &'view Node, parent: Rect) -> Rect {
         let mut bounds = self.node_margin(node).content_bounds(parent);
         let height = if self.styles.uses_box_dimensions {
@@ -2607,7 +2688,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn flow_uses_styles(&self) -> bool {
-        self.styles.uses_margins
+        self.styles.margins_enabled()
             || self.styles.uses_display
             || self.styles.uses_position
             || self.styles.uses_flow_edges
@@ -3000,7 +3081,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn desired_flow_rows(&mut self, node: &'view Node, width: u16) -> u16 {
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(grid) = self.stylesheet_grid(node, width) {
             let bounds = Rect::new(0, 0, width, self.frame.size.rows);
             let columns = self.grid_columns(&grid, bounds, Some(width));
             return self.grid_rows(&grid, bounds, &columns, None).extent();
@@ -3101,7 +3182,7 @@ impl<'view> Painter<'_, 'view> {
                 .1
                 .columns;
         }
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(grid) = self.stylesheet_grid(node, self.frame.size.columns) {
             let size = self.frame.size;
             let bounds = Rect::new(0, 0, size.columns, size.rows);
             let columns = self.grid_columns(&grid, bounds, None).extent();
@@ -3130,23 +3211,28 @@ impl<'view> Painter<'_, 'view> {
                 crate::TextAlign::Start,
                 crate::TextOverflow::Wrap,
             ),
-            Kind::LineGauge(_) => 0,
+            Kind::LineGauge(_) | Kind::ProgressBar(_) => 0,
             Kind::Sparkline(plot) => plot.columns,
+            Kind::ChartPresentation(_) => 0,
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Header(header) => {
                 self.frame.chrome_measurements.header = true;
                 span_columns(
                     &header
-                        .display(self.details.title, self.details.subtitle)
+                        .display(self.details.title, self.details.subtitle, false)
+                        .as_text()
                         .spans,
                 )
+                .saturating_add(header.clock_columns())
             }
             Kind::Footer(footer) => {
                 self.frame.chrome_measurements.hints = true;
                 let (text, palette) = footer.display(self.details.hints);
-                let columns = span_columns(&text.spans);
-                let pinned = palette.as_ref().map_or(0, |text| span_columns(&text.spans));
+                let columns = span_columns(&text.as_text().spans);
+                let pinned = palette
+                    .as_ref()
+                    .map_or(0, |text| span_columns(&text.as_text().spans));
                 let separator = if columns > 0 && pinned > 0 { 2 } else { 0 };
                 columns.saturating_add(pinned).saturating_add(separator)
             }
@@ -3255,12 +3341,15 @@ impl<'view> Painter<'_, 'view> {
         if !horizontal && !vertical {
             return false;
         }
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(mut grid) = self.stylesheet_grid(node, bounds.width) {
             let (x, y) = node.flow_scroll;
             let mut size = Size::new(0, 0);
             let (layout, columns, rows) = loop {
                 let layout = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
                 let viewport = layout.viewport;
+                if node.item_grid.is_some() {
+                    grid = self.stylesheet_grid(node, viewport.width).unwrap_or(grid);
+                }
                 let columns = self.grid_columns(&grid, viewport, Some(viewport.width));
                 let rows = if vertical {
                     let natural = self.grid_rows(&grid, viewport, &columns, None);
@@ -3386,10 +3475,11 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect, absolute_bounds: Rect) {
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(grid) = self.stylesheet_grid(node, bounds.width) {
             let columns = self.grid_columns(&grid, bounds, Some(bounds.width));
-            let height = (!grid.style.row_tracks.is_empty() || !self.grid_has_intrinsic_height())
-                .then_some(bounds.height);
+            let intrinsic = grid.style.row_tracks.is_empty()
+                && (grid.style.item.is_some() || self.grid_has_intrinsic_height());
+            let height = (!intrinsic).then_some(bounds.height);
             let rows = self.grid_rows(&grid, bounds, &columns, height);
             self.paint_stylesheet_grid(grid, (&columns, &rows), bounds, clip, absolute_bounds);
             return;
@@ -3454,7 +3544,7 @@ impl<'view> Painter<'_, 'view> {
                         previous.map_or(margin.top, |bottom: i32| bottom.max(margin.top)),
                     );
                     if y >= bounds.bottom()
-                        && !self.styles.uses_margins
+                        && !self.styles.margins_enabled()
                         && !self.styles.uses_position
                         && !self.styles.uses_screen_overlays
                     {
@@ -3584,7 +3674,11 @@ impl<'view> Painter<'_, 'view> {
             Kind::Panes(panes) => {
                 self.paint_leaf(node, bounds, clip);
                 if let Some(child) = panes.child() {
-                    let header = u16::from(panes.has_header() && !self.node_absolute(child));
+                    let header = if self.node_absolute(child) {
+                        0
+                    } else {
+                        panes.header_rows()
+                    };
                     self.paint(
                         child,
                         Rect {
@@ -3721,12 +3815,36 @@ impl<'view> Painter<'_, 'view> {
                 .is_none()
     }
 
-    fn stylesheet_grid(&mut self, node: &'view Node) -> Option<StylesheetGrid<'view>> {
+    /// The stylesheet grid of a row or column whose content is `width` cells
+    /// wide. Only an item grid depends on the width.
+    fn stylesheet_grid(&mut self, node: &'view Node, width: u16) -> Option<StylesheetGrid<'view>> {
         let (Kind::Row(children) | Kind::Column(children)) = &node.kind else {
             return None;
         };
-        let style = self.styles.grid(&self.path, self.details.selectors)?;
+        let style = match node.item_grid {
+            Some(item) => self.item_grid_style(item, children, width),
+            None => self.styles.grid(&self.path, self.details.selectors)?,
+        };
         Some(self.grid_members(style, children))
+    }
+
+    fn item_grid_style(
+        &mut self,
+        item: crate::ItemGrid,
+        children: impl IntoIterator<Item = &'view Node>,
+        width: u16,
+    ) -> GridStyle<'view> {
+        let placed = children
+            .into_iter()
+            .filter(|&child| {
+                self.node_displayed(child)
+                    && !self.node_absolute(child)
+                    && self.node_flow_edge(child).is_none()
+                    && !self.node_screen_overlay(child)
+            })
+            .count();
+        self.styles
+            .item_grid(&self.path, self.details.selectors, item, width, placed)
     }
 
     fn grid_members(
@@ -3880,7 +3998,10 @@ impl<'view> Painter<'_, 'view> {
                 let (x, width) = columns.span(slot.column, slot.columns);
                 let (y, height) = rows.span(slot.row, slot.rows.min(grid.rows - slot.row));
                 let cell = Rect::new(bounds.x + x, bounds.y + y, width, height);
-                self.fit_grid_or_dock_slot(child, cell)
+                match grid.style.item {
+                    Some(item) => self.fit_item_grid_slot(child, cell, item.stretch_height),
+                    None => self.fit_grid_or_dock_slot(child, cell),
+                }
             } else if let Some(slot) = grid.overlay_slots.get(&child.key) {
                 let (x, width) = columns.span(slot.column, slot.columns);
                 let (y, height) = if slot.row < grid.rows {
@@ -4011,6 +4132,38 @@ impl<'view> Painter<'_, 'view> {
             .alignment(&self.path, self.details.selectors, true)
     }
 
+    /// Center the clock in its slot on the row the title uses.
+    fn paint_header_clock(
+        &mut self,
+        key: Key,
+        slot: Rect,
+        clip: Rect,
+        clock: &crate::HeaderClock,
+        middle: bool,
+    ) {
+        let Some(value) = clock.text(self.details.wall_time) else {
+            return;
+        };
+        self.frame.chrome_measurements.clock = true;
+        let text = crate::RichText {
+            spans: vec![crate::TextSpan::plain(value)],
+            align: crate::TextAlign::Center,
+            overflow: crate::TextOverflow::Clip,
+            rows: Some(1),
+            ..crate::RichText::default()
+        };
+        let mut glyphs = text.layout(slot.width, 1);
+        let row = if middle {
+            1
+        } else {
+            self.content_alignment()[1].offset(slot.height, 1)
+        };
+        for glyph in &mut glyphs {
+            glyph.row += row;
+        }
+        self.paint_glyphs(key, slot, clip.intersection(slot), self.theme.text, glyphs);
+    }
+
     fn paint_static_text(
         &mut self,
         key: Key,
@@ -4022,6 +4175,52 @@ impl<'view> Painter<'_, 'view> {
     ) {
         let (glyphs, _) = self.aligned_glyphs(text, bounds, flow, bounds.height, 0);
         self.paint_glyphs(key, bounds, clip, style, glyphs);
+    }
+
+    /// Paint a rule's stroke along its orientation within the allocated box.
+    fn paint_rule(&mut self, key: Key, rule: crate::Rule, bounds: Rect, clip: Rect) {
+        let glyph = rule.glyph().to_string();
+        let (source, rows) = match rule.orientation {
+            crate::RuleOrientation::Horizontal => (glyph.repeat(usize::from(bounds.width)), 1),
+            crate::RuleOrientation::Vertical => (
+                vec![glyph; usize::from(bounds.height)].join("\n"),
+                bounds.height,
+            ),
+        };
+        let text = crate::RichText {
+            spans: vec![crate::TextSpan::plain(source)],
+            overflow: crate::TextOverflow::Clip,
+            rows: Some(rows),
+            ..crate::RichText::default()
+        };
+        self.paint_static_text(key, bounds, clip, &text, None, self.theme.text);
+    }
+
+    /// Paint large digits. The legacy integer form keeps its bold light
+    /// strokes; the formatted form uses heavy strokes when its resolved text
+    /// style is bold. Painted glyphs map back to source graphemes so text
+    /// selection covers the retained value.
+    fn paint_digits(&mut self, key: Key, source: &str, legacy: bool, bounds: Rect, clip: Rect) {
+        let heavy = !legacy && self.glyph_style(self.theme.text).bold();
+        let layout = crate::structural::digits_layout(source, heavy);
+        let mut span = crate::TextSpan::plain(layout.text.as_str());
+        if legacy {
+            span = span.styled(TextStyle {
+                bold: Some(true),
+                ..TextStyle::default()
+            });
+        }
+        let text = crate::RichText {
+            spans: vec![span],
+            overflow: crate::TextOverflow::Clip,
+            rows: Some(3),
+            ..crate::RichText::default()
+        };
+        let (mut glyphs, _) = self.aligned_glyphs(&text, bounds, None, bounds.height, 0);
+        for glyph in &mut glyphs {
+            glyph.source = glyph.source.and_then(|offset| layout.source(offset));
+        }
+        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
     }
 
     fn paint_attributed_text(
@@ -4435,17 +4634,43 @@ impl<'view> Painter<'_, 'view> {
     fn paint_leaf_content(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         match &node.kind {
             Kind::Header(header) => {
-                let mut text = header.display(self.details.title, self.details.subtitle);
-                if header.tall
+                let middle = header.tall
                     && bounds.height > 1
-                    && self.content_alignment()[1] == AxisAlignment::Start
-                {
-                    text.spans.insert(0, crate::TextSpan::plain("\n"));
+                    && self.content_alignment()[1] == AxisAlignment::Start;
+                let text = header.display(self.details.title, self.details.subtitle, middle);
+                // Reserve the clock slot first; the title and action use what remains.
+                let slot = header.clock_columns().min(bounds.width);
+                let title = Rect::new(bounds.x, bounds.y, bounds.width - slot, bounds.height);
+                if slot == 0 {
+                    self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+                } else if title.width > 0 {
+                    self.paint_attributed_text(
+                        node.key,
+                        title,
+                        clip.intersection(title),
+                        &text,
+                        None,
+                        bounds.height,
+                    );
                 }
-                self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
+                if let Some(clock) = &header.clock
+                    && slot > 0
+                {
+                    let slot = Rect::new(title.right(), bounds.y, slot, bounds.height);
+                    self.paint_header_clock(node.key, slot, clip, clock, middle);
+                }
             }
             Kind::Chrome(crate::Chrome::HelpPanel { .. }) => {
                 self.paint_help(node.key, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::Rule(rule)) => {
+                self.paint_rule(node.key, *rule, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::Digits(value)) => {
+                self.paint_digits(node.key, &value.to_string(), true, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::FormattedDigits(text)) => {
+                self.paint_digits(node.key, text, false, bounds, clip)
             }
             Kind::Chrome(chrome) => {
                 let text = chrome.display(
@@ -4457,12 +4682,15 @@ impl<'view> Painter<'_, 'view> {
                 self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
             }
             Kind::Footer(footer) => {
-                let (mut text, palette) = footer.display(self.details.hints);
+                let (text, palette) = footer.display(self.details.hints);
                 let pinned = palette
                     .as_ref()
-                    .map_or(0, |line| span_columns(&line.spans))
+                    .map_or(0, |line| span_columns(&line.as_text().spans))
                     .min(bounds.width);
-                let gap = if pinned > 0 && !text.spans.is_empty() && bounds.width - pinned > 2 {
+                let gap = if pinned > 0
+                    && !text.as_text().spans.is_empty()
+                    && bounds.width - pinned > 2
+                {
                     2
                 } else {
                     0
@@ -4471,12 +4699,18 @@ impl<'view> Painter<'_, 'view> {
                     width: bounds.width - pinned - gap,
                     ..bounds
                 };
+                let columns = span_columns(&text.as_text().spans);
                 let layout = crate::scroll::ScrollLayout::horizontal_only(
                     viewport,
-                    span_columns(&text.spans),
+                    columns,
                     node.flow_scroll.0,
                 );
-                text.scroll_x = layout.state.x;
+                // Styled hints keep the cells of a wide glyph cut by either edge
+                // in their run, so paint and hit testing match the measured extents.
+                let unscrolled = footer.hint_styles.is_some().then(|| text.as_text().clone());
+                let plain = text.as_text();
+                let (scroll_y, rows) = (plain.scroll_y, plain.rows);
+                let text = text.with_viewport(layout.state.x, scroll_y, rows);
                 if self.frame.scroll_layout(node.key) != Some(layout) {
                     let regions = Arc::make_mut(&mut self.frame.scroll_regions);
                     if let Some((_, previous)) =
@@ -4487,14 +4721,30 @@ impl<'view> Painter<'_, 'view> {
                         regions.push((node.key, layout));
                     }
                 }
-                self.paint_static_text(
+                self.paint_attributed_text(
                     node.key,
                     viewport,
                     clip.intersection(viewport),
                     &text,
                     None,
-                    self.theme.text,
+                    viewport.height,
                 );
+                if let Some(unscrolled) = &unscrolled {
+                    let blanks = clipped_wide_glyph_cells(
+                        unscrolled.layout(columns, viewport.height),
+                        layout.state.x,
+                        viewport.width,
+                    );
+                    if !blanks.is_empty() {
+                        self.paint_glyphs(
+                            node.key,
+                            viewport,
+                            clip.intersection(viewport),
+                            self.theme.text,
+                            blanks,
+                        );
+                    }
+                }
                 if let Some(palette) = palette {
                     if gap > 0 {
                         let separator = crate::RichText::plain("│ ");
@@ -4517,13 +4767,13 @@ impl<'view> Painter<'_, 'view> {
                         width: pinned,
                         ..bounds
                     };
-                    self.paint_static_text(
+                    self.paint_attributed_text(
                         node.key,
                         area,
                         clip.intersection(area),
                         &palette,
                         None,
-                        self.theme.text,
+                        area.height,
                     );
                 }
             }
@@ -4533,7 +4783,9 @@ impl<'view> Painter<'_, 'view> {
                     height: 1,
                     ..bounds
                 };
-                let columns = span_columns(&text.as_text().spans);
+                let scroll = panes.track_scroll(bounds.width);
+                let columns = span_columns(&text.as_text().spans).saturating_sub(scroll);
+                let text = text.with_viewport(scroll, 0, Some(1));
                 let (glyphs, attributes, (column, _)) =
                     self.aligned_attributed_glyphs(&text, header, None, 1, columns);
                 if self.content_alignment()[0] != AxisAlignment::Start {
@@ -4543,7 +4795,7 @@ impl<'view> Painter<'_, 'view> {
                             bounds.x + i32::from(column),
                             bounds.y,
                             columns.min(bounds.width),
-                            1,
+                            panes.header_rows(),
                         ),
                     );
                 }
@@ -4555,6 +4807,30 @@ impl<'view> Painter<'_, 'view> {
                     glyphs,
                     &attributes,
                 );
+                if panes.tab_track.is_some() && bounds.height > 1 {
+                    let indicator = panes
+                        .indicator(self.details.now, self.details.timeline.reduced_motion)
+                        .map(|(start, end)| {
+                            let shift = i64::from(column) - i64::from(scroll);
+                            (start as i64 + shift, end as i64 + shift)
+                        });
+                    let bar = crate::panes::track_bar(bounds.width, indicator);
+                    let track = Rect {
+                        y: bounds.y + 1,
+                        height: 1,
+                        ..bounds
+                    };
+                    let (glyphs, attributes, _) =
+                        self.aligned_attributed_glyphs(&bar, track, None, 1, bounds.width);
+                    self.paint_glyphs_with_attributes(
+                        node.key,
+                        track,
+                        clip.intersection(track),
+                        self.theme.text,
+                        glyphs,
+                        &attributes,
+                    );
+                }
             }
             Kind::Buffer(buffer) => {
                 let size = buffer.size();
@@ -4648,6 +4924,17 @@ impl<'view> Painter<'_, 'view> {
             Kind::LineGauge(gauge) => {
                 let text = gauge.display(bounds.width);
                 self.paint_attributed_text(node.key, bounds, clip, &text, None, 1);
+            }
+            Kind::ChartPresentation(chart) => {
+                let text = chart.display(bounds.width, bounds.height);
+                self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+            }
+            Kind::ProgressBar(bar) => {
+                let display = bar.display(bounds.width, self.details.now);
+                if display.live_eta {
+                    self.frame.chrome_measurements.progress_eta = true;
+                }
+                self.paint_attributed_text(node.key, bounds, clip, &display.text, None, 1);
             }
             Kind::Sparkline(plot) => {
                 let area = Rect::new(
@@ -4823,6 +5110,28 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
+    /// A left edge line and one column of padding on each side surround the
+    /// contextual help and key bindings.
+    fn paint_system_help(&mut self, bounds: Rect) {
+        let style = self.color_for(self.glyph_style(self.theme.text));
+        let blank = " ".repeat(usize::from(bounds.width));
+        for row in 0..bounds.height {
+            let y = bounds.y + i32::from(row);
+            self.frame.write_text(bounds.x, y, bounds, &blank, style);
+            self.frame
+                .write_text(bounds.x, y, bounds, "\u{258f}", style);
+        }
+        let inner = Rect::new(
+            bounds.x + 2,
+            bounds.y,
+            bounds.width.saturating_sub(3),
+            bounds.height,
+        );
+        if !inner.empty() {
+            self.paint_help(HELP_PANEL_KEY, inner, inner);
+        }
+    }
+
     fn paint_help(&mut self, key: Key, bounds: Rect, clip: Rect) {
         let help = self
             .details
@@ -4933,6 +5242,34 @@ pub(crate) fn text_columns(text: &str) -> u16 {
         .max()
         .unwrap_or(0)
         .min(usize::from(u16::MAX)) as u16
+}
+
+/// Blank cells, in viewport columns, for the visible part of each wide glyph that a
+/// horizontal viewport cuts. Each blank keeps the glyph's colors and pointer target.
+fn clipped_wide_glyph_cells(
+    glyphs: Vec<TextGlyph<'_>>,
+    scroll: u16,
+    width: u16,
+) -> Vec<TextGlyph<'_>> {
+    let end = scroll.saturating_add(width);
+    let mut blanks = Vec::new();
+    for glyph in glyphs {
+        let right = glyph.column.saturating_add(glyph.width);
+        let visible = glyph.column.max(scroll)..right.min(end);
+        if glyph.width < 2 || visible.is_empty() || (glyph.column >= scroll && right <= end) {
+            continue;
+        }
+        for column in visible {
+            blanks.push(TextGlyph {
+                column: column - scroll,
+                text: " ".to_owned(),
+                width: 1,
+                source: None,
+                ..glyph.clone()
+            });
+        }
+    }
+    blanks
 }
 
 pub(crate) fn span_columns(spans: &[crate::TextSpan]) -> u16 {

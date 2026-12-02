@@ -52,6 +52,9 @@ pub(crate) struct Navigation {
     active: String,
     pub(crate) kind: ScreenKind,
     pub(crate) titles: ScreenTitles,
+    /// Whether Escape restores a maximized component on the active screen.
+    pub(crate) escape_restore: bool,
+    pub(crate) breakpoints: crate::Breakpoints,
     stack: Vec<SuspendedScreen>,
     ready: VecDeque<NavigationEvent>,
 }
@@ -76,9 +79,13 @@ struct ScreenView {
     focus: Option<Key>,
     focus_reveal: bool,
     maximized: Option<crate::ComponentId>,
+    deferred: crate::deferred_mount::DeferredMounts,
+    help_panel: bool,
     routing: Routing,
     overlays: Overlays,
     titles: ScreenTitles,
+    escape_restore: bool,
+    breakpoints: crate::Breakpoints,
 }
 
 impl Default for Navigation {
@@ -89,6 +96,8 @@ impl Default for Navigation {
             active: "root".into(),
             kind: ScreenKind::Screen,
             titles: ScreenTitles::default(),
+            escape_restore: true,
+            breakpoints: crate::Breakpoints::default(),
             stack: Vec::new(),
             ready: VecDeque::new(),
         }
@@ -235,7 +244,9 @@ impl Session {
                 if self.notifications.unmount(component.id) {
                     self.dirty = self.dirty.max(crate::Invalidation::Paint);
                 }
+                self.component_notifications.unmount(component.id);
                 self.scheduler.unmount(component.id);
+                self.scroll_motion.unmount(component.id);
                 self.output.unmount(component.id);
                 self.messages.unmount(component.id);
                 self.reactive.unmount(component.id);
@@ -385,7 +396,9 @@ impl Session {
         self.palette.cancel();
         for component in self.components.list() {
             self.notifications.unmount(component.id);
+            self.component_notifications.unmount(component.id);
             self.scheduler.unmount(component.id);
+            self.scroll_motion.unmount(component.id);
             self.output.unmount(component.id);
             self.messages.unmount(component.id);
             self.reactive.unmount(component.id);
@@ -433,9 +446,13 @@ impl Session {
             focus: self.focus.take(),
             focus_reveal: std::mem::take(&mut self.focus_reveal),
             maximized: self.maximized.take(),
+            deferred: std::mem::take(&mut self.deferred),
+            help_panel: std::mem::take(&mut self.help_panel),
             routing: std::mem::take(&mut self.routing),
             overlays: std::mem::take(&mut self.overlays),
             titles: std::mem::take(&mut self.navigation.titles),
+            escape_restore: std::mem::replace(&mut self.navigation.escape_restore, true),
+            breakpoints: std::mem::take(&mut self.navigation.breakpoints),
         }
     }
 
@@ -450,9 +467,13 @@ impl Session {
         self.focus = view.focus;
         self.focus_reveal = view.focus_reveal;
         self.maximized = view.maximized;
+        self.deferred = view.deferred;
+        self.help_panel = view.help_panel;
         self.routing = view.routing;
         self.overlays = view.overlays;
         self.navigation.titles = view.titles;
+        self.navigation.escape_restore = view.escape_restore;
+        self.navigation.breakpoints = view.breakpoints;
         self.reconcile_focus();
         self.invalidate(Invalidation::Layout);
     }
@@ -496,6 +517,13 @@ impl Session {
                         components,
                         routing: &view.routing,
                         siblings: None,
+                        maximized_view: view.maximized.is_some(),
+                        screen: crate::breakpoints::resolve(
+                            &self.breakpoints,
+                            &view.breakpoints,
+                            root.map(|root| root.key),
+                            self.size,
+                        ),
                         ..details.selectors
                     },
                     scroll_pointer: Default::default(),
@@ -522,6 +550,8 @@ impl Session {
                         backdrop.as_ref(),
                     )?;
                     if let Some(previous) = backdrop.take() {
+                        // A clock beneath the modal stays visible and due for refresh.
+                        frame.chrome_measurements.clock |= previous.chrome_measurements.clock;
                         frame.cover(previous, bounds);
                     }
                     frame

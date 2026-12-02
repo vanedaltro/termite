@@ -1,4 +1,9 @@
-use termite::{Chrome, Error, Node, Rect, ScreenKind, Session, Size, Theme, ViewError};
+use std::time::Duration;
+
+use termite::{
+    Chrome, Error, Event, Input, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Rect,
+    ScreenKind, Session, Size, Theme, ViewError,
+};
 
 fn screen() -> Node {
     Node::column(
@@ -131,4 +136,94 @@ fn closed_sessions_reject_maximize_requests() {
     assert!(matches!(session.maximize(11), Err(Error::Closed)));
     assert!(matches!(session.restore_maximized(), Err(Error::Closed)));
     assert!(matches!(session.maximized(), Err(Error::Closed)));
+    assert!(matches!(
+        session.set_escape_to_restore(false),
+        Err(Error::Closed)
+    ));
+    assert!(matches!(session.escape_to_restore(), Err(Error::Closed)));
+}
+
+fn escape(phase: KeyPhase) -> InteractionInput {
+    InteractionInput::Key {
+        key: KeySymbol::Escape,
+        phase,
+        modifiers: Modifiers::default(),
+    }
+}
+
+fn route(session: &mut Session, input: InteractionInput) -> Event {
+    assert!(session.inject_interaction(input).unwrap());
+    session
+        .poll_interaction(Duration::ZERO)
+        .unwrap()
+        .unwrap()
+        .outcome
+}
+
+#[test]
+fn only_an_escape_press_or_repeat_restores_the_layout() {
+    let mut session = session();
+    session.maximize(11).unwrap();
+    route(&mut session, escape(KeyPhase::Release));
+    assert_eq!(session.maximized().unwrap(), Some(11));
+    assert!(matches!(
+        route(&mut session, escape(KeyPhase::Repeat)),
+        Event::Updated
+    ));
+    assert_eq!(session.maximized().unwrap(), None);
+
+    // The legacy Escape input restores instead of quitting while maximized.
+    session.maximize(11).unwrap();
+    session.inject(Input::Escape).unwrap();
+    let routed = session.poll_interaction(Duration::ZERO).unwrap().unwrap();
+    assert!(matches!(routed.outcome, Event::Updated));
+    assert_eq!(session.maximized().unwrap(), None);
+    session.inject(Input::Escape).unwrap();
+    let routed = session.poll_interaction(Duration::ZERO).unwrap().unwrap();
+    assert!(matches!(routed.outcome, Event::Quit));
+}
+
+#[test]
+fn each_mode_remembers_its_escape_choice() {
+    let mut session = session();
+    session.set_escape_to_restore(false).unwrap();
+    session
+        .add_screen_mode(
+            "other",
+            Node::column(30, vec![Node::button(31, "Other", 7)]),
+        )
+        .unwrap();
+    session.switch_screen_mode("other").unwrap();
+    assert!(session.escape_to_restore().unwrap());
+    session.maximize(31).unwrap();
+    route(&mut session, escape(KeyPhase::Press));
+    assert_eq!(session.maximized().unwrap(), None);
+
+    session.switch_screen_mode("default").unwrap();
+    assert!(!session.escape_to_restore().unwrap());
+    session.maximize(11).unwrap();
+    route(&mut session, escape(KeyPhase::Press));
+    assert_eq!(session.maximized().unwrap(), Some(11));
+}
+
+#[test]
+fn maximized_view_selectors_follow_the_active_screen() {
+    let mut session = session();
+    assert!(session.query(":maximized-view").unwrap().is_empty());
+    session.maximize(10).unwrap();
+    assert_eq!(session.query("Footer:maximized-view").unwrap(), vec![15]);
+    assert_eq!(session.query("#outside:maximized-view").unwrap(), vec![13]);
+    session
+        .push_screen(
+            "dialog",
+            ScreenKind::Modal {
+                bounds: Rect::new(2, 1, 10, 3),
+            },
+            Node::button(20, "OK", 9),
+        )
+        .unwrap();
+    assert!(session.query(":maximized-view").unwrap().is_empty());
+    session.pop_screen(None).unwrap();
+    session.restore_maximized().unwrap();
+    assert!(session.query(":maximized-view").unwrap().is_empty());
 }

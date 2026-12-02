@@ -95,6 +95,21 @@ replacement. Verify multiple pending requests, failure and retry,
 mixed expanded state, resize, and mounted keyboard input.
 [Mounted comparison](catalog-evidence.md#tree-branch-navigation-and-sibling-expansion)
 
+Implementation notes:
+
+- Shift+Space is always on, matching the pinned binding. Before this
+  change the tree left the key unhandled, so no existing input changes.
+- Termite trees have no single root node, so top-level entries are
+  siblings of each other. Upstream returns early only for its root.
+- The press emits the existing per-branch events, in sibling order,
+  and only for branches whose state changes. Each unloaded or failed
+  directory takes the next ticket. A collapsed pending directory
+  reuses its outstanding ticket. No new event kind is needed.
+- A sibling group with no branches leaves the key unhandled, as Space
+  does on a leaf.
+- [Replay](../../../tests/fixtures/tree-sibling-expansion.ndjson) ·
+  [Rust tests](../../../crates/termite/tests/tree.rs)
+
 ## Proposed click chains
 
 Track one in-progress press and the last completed chain in the
@@ -175,8 +190,10 @@ Implementation notes:
   as they do in the normal layout. Textual keeps a configured height such
   as an Input's three rows. Termite has no comparable intrinsic height
   for the maximized root.
-- Textual's `-maximized` classes and Escape-to-minimize binding are not
-  included. Applications can bind their own restore action.
+- Textual's `-maximized` classes and Escape-to-minimize binding were not
+  part of this first step. The
+  [reconciliation follow-up](#proposed-documentation-reconciliation-follow-ups)
+  adds Escape restoration and the screen's maximized-view state.
 - When the maximized mounting is unmounted, replaced or hidden, the
   normal layout returns. Restoring reveals the focused component, like
   Textual's `minimize`.
@@ -326,6 +343,197 @@ fixture, named in its task, that runs through all six installed APIs.
 - The fuzzy score is an ordering contract, not a numeric one. Release cases
   assert relative order and matched character offsets but not Textual's
   floating-point scores.
+- Fuzzy ranking is `mode: "fuzzy"` on `begin_command_query`, and the default
+  is `terms`. A terms query omits `mode` from its reply and `offsets` from
+  its matches, so existing replies are unchanged. Like Textual's command
+  palette, a fuzzy query trims the text and matches labels only, not
+  descriptions. Matches are ranked by descending score across providers, and
+  a stable sort keeps provider and entry order for equal scores, as
+  Textual's `sorted` does.
+- `fuzzy_match` reproduces `FuzzySearch.match`: the substring shortcut with
+  its 1.5 and 2.0 boosts, the bounded candidate positions, word-start and
+  group scoring, and the first offsets in enumeration order among equal
+  scores. Textual enumerates every offset combination. Termite searches by
+  query index, position and group count, which bounds repetitive labels to
+  polynomial time. A one-off comparison against the pinned matcher on 7,824
+  random query and label pairs (1,724 matches) with mixed case, spaces,
+  punctuation and `é` agreed on every score and offset. Native tests keep the pinned probe values.
+- Offsets are character positions in the lowercase label. They equal label
+  positions unless lowercasing expands a character, as with `İ`, and Textual
+  reports the same positions. Unlike Textual's highlight, the offsets keep a
+  matched space, and the host decides how to paint it.
+- An empty or blank fuzzy query returns every published entry with empty
+  `offsets` in provider order. Termite providers publish entries for every
+  query, so this is how they offer Textual's discovery hits.
+- Component notifications use `component_notifications` with `key` and
+  `enabled` to subscribe one mount, and `poll_component_notification`
+  returns one notification at a time, like `poll_click`. Show, hide and
+  resize are diffs of painted frames against the last reported state, as
+  Textual derives Show and Hide from compositor reflows, so a hide and show
+  between two frames report nothing. Capture and release are recorded at
+  each capture change, and a moved capture reports `release` before
+  `capture`, as Textual posts MouseRelease before MouseCapture.
+- The first frame after subscribing reports `show` and `resize` for a
+  displayed mount, which stands in for Textual's Resize at mount. Hidden
+  mounts keep their last reported size, so showing one again reports
+  `resize` only when the allocation changed.
+- `size` is the allocation inside border and padding, and `virtual_size`
+  is the scrollable extent. Both equal the content size outside scroll
+  regions. Capture follows the application owner and the editor drag owner.
+  Scrollbar drags are excluded, because Termite scrollbars are not
+  components. Textual instead captures the separate ScrollBar widget.
+- Mounts on a suspended screen are skipped rather than hidden, and their
+  last reported state remains. Unsubscribing keeps notifications already
+  queued, and unmounting discards them. The queue keeps the latest 256.
+- Escape restoration follows Textual's `App.on_event` check, which runs
+  before priority bindings. An unmodified Escape press or repeat restores
+  the maximized component before bindings, widgets, Select dismissal and
+  modal pop, and the routed outcome is `updated`. A modified Escape and a
+  release keep their existing routing. The legacy `Input::Escape` also
+  restores instead of reporting `quit` while something is maximized.
+- The opt-out is per screen. `set_escape_to_restore` and
+  `Session::set_escape_to_restore` change the active screen only, and
+  every pushed screen, modal and mode starts enabled. Textual's
+  application-wide `ESCAPE_TO_MINIMIZE` default has no separate session
+  setting, because each screen already starts enabled.
+- Termite has no screen node to carry Textual's `-maximized-view` class.
+  The `:maximized-view` selector state matches every node of a screen
+  while it presents a maximized component, so `#form:maximized-view`
+  and `Footer:maximized-view` act like Textual's `Screen.-maximized-view`
+  descendant rules. Textual's default maximized-view stylesheet (hatch,
+  centering) and the widget's `-maximized` class are not added. A suspended
+  screen under a modal resolves the state from its own maximized
+  component. The replay case is `tests/fixtures/screen-maximize-escape.ndjson`,
+  separate from the earlier `screen-maximize.ndjson`, which stays
+  unchanged.
+- Keymaps are session state that `set_keymap` replaces and `update_keymap`
+  merges. Effective chords are resolved from the declared bindings on every
+  lookup, so a whole keymap, including a swap of two chords, takes effect
+  in one step and an empty keymap restores the declared chords. Entries
+  can name identifiers that are registered later, and they survive
+  unmounts. Textual takes keymap values as comma-separated key strings.
+  Termite takes an array of structured shortcuts and rejects blank
+  identifiers, empty entries and duplicate chords. A rejected keymap
+  leaves the previous one in place.
+- Textual drops a binding of the same node whose key a remapped binding
+  takes and passes it to `handle_bindings_clash`, which does nothing by
+  default. Termite shadows the declared chord of a same-owner binding in
+  the same way and returns the shadowed bindings from both keymap
+  operations. Across owners the usual priority and scope precedence
+  applies. When remapped bindings of one owner share a chord, the earlier
+  registration wins. Key hints list a remapped binding once per effective
+  chord.
+- Deferred and staged mounting is the node field `mount` (`deferred` or
+  `staged`, with `stage_interval_ms`). Rust has `Node::deferred`,
+  `Node::staged` and `Node::with_mount(MountMode)`. Pending nodes are held
+  outside the active tree, so queries, focus, updates, task owners and hit
+  testing treat them as unmounted. Validation still covers their keys.
+  Only children of rows and columns can be deferred, and only rows and
+  columns can stage. Other placements are rejected.
+- Mounts after a submit are reported by `poll_deferred_mounts`, which also
+  lists the pending keys. The submit reply reports only the nodes it mounts.
+- Textual's Reveal mounts its first child right away and each later child
+  20 ms after the previous one. Termite mounts the first staged child after
+  the container's first frame, like a deferred node, so the empty container
+  is painted once. Later children follow on clock steps at least the
+  interval apart, which defaults to 20 ms. A step is `advance_clock` or any
+  frame refresh, so live and browser sessions advance stages on their
+  realtime clocks. A step mounts at most one child per stage, so each child
+  arrives in order on its own step even after a long pause.
+- A node that mounts when nothing has focus can receive the default focus,
+  as with any submitted focusable node. Each screen keeps its own pending
+  nodes. A suspended screen keeps them until it is shown and painted again.
+- System commands use `set_system_commands` with `provider` and
+  `quit_action`. Both are off by default and independent. The built-in
+  provider is named `system`. The session fills its entries when a query
+  begins, so hosts never publish for it, and an application provider
+  cannot use the name while it is enabled. Entries use the pinned labels
+  and descriptions in label order, which is Textual's discovery order, and
+  carry action `0`. Search follows the query's mode: term matching over the
+  label and description by default, and with a fuzzy query the system
+  entries are ranked together with application matches, as Textual ranks
+  all providers' hits together.
+- Each system command runs an existing session operation. Quit reports the
+  session quit outcome, Maximize and Minimize call `maximize` and
+  `restore_maximized`, Screenshot returns `snapshot_svg` in the reply, and
+  Theme starts a query over the registered themes, as Textual pushes a
+  theme palette. Later searches filter themes until a theme is chosen, the
+  query is cancelled or the screen changes. Textual's theme preview on
+  highlight is not modeled, because the host renders the palette. The host
+  saves the SVG, and Textual's 0.1 second capture delay is not needed for
+  the same reason.
+- Keys toggles a per-screen help panel. It reuses the help panel paint at a
+  third of the width between 30 and 60 columns. It is painted above the
+  screen with a left edge line instead of splitting the layout, and like
+  toasts it does not take pointer input. The Keys description follows
+  this panel only, not help panels the application mounts.
+- Termite has no named quit action, so `quit_action` names the action that
+  quits. The hint uses the first winning binding with that action, and the
+  chord uses the key hint form `Ctrl+q` rather than Textual's `ctrl+q`. The
+  interrupt key keeps quitting when no such binding wins, and an
+  application binding on Ctrl+C still takes precedence.
+- An item grid is the node field `item_grid` (`min_column_width`, optional
+  `stretch_height`, default `true`) on a row or column. Rust has
+  `Node::item_grid`, `Node::with_item_grid` and `ItemGrid`. It reuses the
+  stylesheet grid's placement, track sizing, gutters, spans and layers. Its
+  column count is computed from the content width wherever the grid is
+  measured, painted or scrolled, so a vertical scrollbar can drop a column.
+  The [item grid replay](../../../tests/fixtures/item-grid.ndjson) matches
+  the pinned Textual geometry at 25, 30, 52 and 9 cells, with and without
+  stretching, and with `grid-gutter: 1 2`.
+- Textual's formula adds `grid_gutter_horizontal`, which is the row gutter,
+  to the column minimum. Termite adds the column gutter, so columns always
+  meet the minimum. The two agree when the gutter has one value.
+- Rows are automatic unless `grid-rows` is set, as in Textual's
+  `height: auto` default. The stylesheet `layout` and `grid-size`
+  declarations do not apply. An item grid also counts as an explicit layout
+  for named layers, so each layer counts and places its own children.
+- `max_column_width` and `regular` are not part of this unit. They can be
+  added later as further optional fields.
+- Breakpoints are `set_breakpoints` for the session and
+  `set_screen_breakpoints` for the active screen, each with optional
+  `horizontal` and `vertical` arrays of `[threshold, class]` pairs, as in
+  Textual's class variables. Termite has no separate Screen node, so the
+  classes match on the active screen's root node. They are resolved from
+  the session size whenever selectors run rather than stored on the node,
+  so the root keeps its own classes, submits and updates cannot remove
+  them, and a resize restyles the next frame without an extra step.
+- Like Textual's `_get_breakpoint_classes`, an axis adds no class when the
+  size is below its smallest threshold, so "exactly one class" holds only
+  when the axis starts at 0. Like `Screen.HORIZONTAL_BREAKPOINTS = []`, an
+  empty screen axis removes the session axis, and a missing one inherits it.
+- Textual sorts the pairs. Termite requires strictly ascending thresholds
+  and unique identifier classes within one declaration, and rejects the
+  whole declaration otherwise with `Error::InvalidBreakpoints`.
+- Textual updates only the resized active screen, so a background screen
+  keeps the classes of its last resize. Termite resolves a screen painted
+  under a modal against the current size with its own declaration.
+- Screen text selection is the session option `set_screen_selection`
+  (`enabled`), read with `screen_selection`, and in Rust
+  `Session::set_screen_selection` and `Session::screen_selection`. It is
+  off by default and applies to every screen. It builds on the existing
+  per-node `selectable` opt-in, so nodes without it are skipped, and the
+  drag selection works with the option on or off.
+- The completed click from the click chain drives it. A second click
+  selects the clicked node's whole text, as Textual's `text_select_all`
+  does. A third click selects every selectable node inside the clicked
+  node's parent. Textual's `select_container` picks the nearest ancestor
+  that `is_scrollable`, which is any widget with a layout or children and
+  is therefore the parent. A root node selects only itself. Each press
+  still starts a new selection, so the fourth and later clicks of a chain
+  select nothing, as in Textual, where each MouseDown resets the selection.
+- Ctrl+C copies a nonempty selection with `copy_to_clipboard`, following
+  Textual's screen `copy_text` binding, which raises `SkipAction` without a
+  selection so the key falls through to the quit handling. The copy runs
+  after application bindings and widget routing and before the interrupt.
+  The routed outcome is `updated` and the selection stays. Textual's
+  `super+c` alternative and Escape clearing are not added.
+- The browser host now marks a key press or pointer button as a gesture
+  while it routes the input as well as during the application dispatch,
+  so the Ctrl+C copy reaches `navigator.clipboard`. Before this change no
+  routing step wrote a clipboard effect, so existing copies are unchanged.
+- [Replay](../../../tests/fixtures/screen-text-selection.ndjson) ·
+  [Rust tests](../../../crates/termite/tests/screen_selection.rs)
 
 ## Proposed named document features
 
@@ -350,6 +558,28 @@ feature discovery through the same API in all six languages.
 - Verify deterministic names, older-library fallback, independent
   installed consumers, and change detection for one feature with
   no legacy bit assignment.
+
+Implementation notes:
+
+- The operation is `feature_capabilities` and replies with
+  `{"features": [...]}`. It takes no fields and does not read the
+  session, so a closed, headless or browser-served session reports the
+  same catalog. Rust exposes `document::feature_capabilities`,
+  `LEGACY_FEATURES` (indexed by mask bit) and `NAMED_FEATURES`.
+- Each legacy name is the lowercase C header constant without the
+  `TERMITE_CAP_` prefix. A native test compares the names and bit values
+  with the header, so a new mask name cannot drift from the catalog.
+- The first feature without a legacy bit is `radio_modes` (ABI 1.93),
+  which the radio design already discovered through the ABI minor.
+  Other additions since ABI 1.64 stay discoverable through the ABI minor
+  until each one is reviewed and given a name. `NAMED_FEATURES` records
+  the first ABI minor of each name, which is the fallback for libraries
+  that predate the operation.
+- The reply lists feature names but not document operation names.
+  Live terminal and backend options stay in `transport_capabilities`
+  and `backend_profiles`, and the browser protocol is unchanged.
+- The replay asserts the exact list, so adding or renaming a feature
+  changes a checked fixture in all six installed APIs.
 
 ## Proposed text attribute compatibility
 
@@ -418,6 +648,32 @@ identifies the emitted commands and the local clipboard behavior.
   state across all six consumers. Check actual command bytes in PTYs
   and browser routing on its supported gesture path.
 
+### Implementation notes
+
+- The operations are `set_clipboard_export`, `clipboard_export`,
+  `copy_to_clipboard` and `bell`. Rust exposes the same methods on
+  `Session`, returning `TransportEffect::Emitted` or
+  `TransportEffect::Unavailable` with a `disabled`, `headless`,
+  `suspended`, `gesture` or `unsupported` reason.
+- OSC 52 ends with ST (`ESC \`) like the existing OSC 8 and OSC 22
+  output, rather than Textual's BEL terminator. A BEL byte therefore
+  always means a bell request, and the payload stays exact.
+- Effects are written immediately after the last flushed frame rather
+  than queued for the next draw. Termwiz flushes its own buffer first.
+  The bell needs no opt-in, matching Textual's `bell()`.
+- An empty copy leaves the session clipboard as an empty string, which
+  is distinct from `set_clipboard` with `null`.
+- `transport_capabilities` gains `clipboard_export` and `bell`, which
+  are true only while the effect would be written.
+- The browser host treats key presses and repeats and pointer
+  presses and releases as gestures. A copy made during that dispatch is
+  attached to the response and written with `navigator.clipboard`.
+  Copies made at other times report `gesture`. The browser reports the
+  bell as `unsupported`, because there is no audible fallback.
+- Headless sessions cannot suspend, so the suspended case is verified
+  in the PTY profiles rather than in the shared replay. Rejections for closed
+  sessions and malformed requests are native Rust tests.
+
 ## Proposed application output subscriptions
 
 Keep the existing `route_output`, `write_output` and Rust sender
@@ -449,6 +705,41 @@ boundaries, and delivers each write to every matching subscriber.
   restoration. Run the shared checks across all six installed APIs
   and verify scoped Python capture without touching terminal protocol
   output.
+
+Implementation notes:
+
+- Subscriptions use `subscribe_output` (`key`, `streams`, `delivery`
+  of `event` or `log`) and `unsubscribe_output`. Output events reuse the
+  widget event queue as `{"kind":"output","stream","text"}` with the
+  subscriber's key and mount generation. Widget events never bubble, so
+  this queue gives the nonbubbling delivery. `poll_widget` delivers
+  pending events without a draw. Log deliveries wait for the next draw,
+  like the direct route.
+- A record lists its destinations when it is submitted. The direct route
+  comes first, followed by the subscribers in registration order. A
+  replaced filter keeps the owner's position, as a Python dict update
+  does upstream. Its pending records drop streams the owner no longer
+  receives. `write_output` reports `accepted` when either a route or a
+  subscriber matches. Rerouting removes only route deliveries, so pending
+  subscriber deliveries stay queued.
+- `OutputSender` keeps its route-bound contract and also feeds matching
+  subscribers. The new `OutputWriter` is not bound to a route. It stays
+  valid until the session closes, and it discards writes that have no
+  destination. Its `io::Write` implementation submits the longest valid
+  UTF-8 prefix, up to 16 KiB, so a character split at the end of one
+  write waits for the next call.
+- The Python helper submits on the session owner thread. Writes from
+  worker threads wait in order until the next owner-thread write, flush,
+  or scope exit, because the Python session is owned by one thread.
+  Echoing to the replaced stream is the explicit `tee=True` option, not
+  automatic for headless sessions. Captured streams expose no
+  `fileno()`, so writes to descriptors 1 and 2 stay with the host.
+- The C, C++, and Lua adapters build `write_output` requests. C++ also
+  provides a flush-driven `std::streambuf`, and Lua provides a
+  print-compatible function. Go provides a goroutine-safe `io.Writer`.
+  The shared replay, Rust tests, and Python capture check run against
+  the installed library. The C, C++, and Lua adapters have only local
+  checks. No local Go toolchain was available to compile the Go adapter.
 
 ## Empty ContentSwitcher selection
 
@@ -646,6 +937,30 @@ existing Rust and scene inputs.
 - Replay title inheritance, scoped hints, compact and regular footer
   spacing, resize, and pointer clicks through all six installed APIs.
 
+Implementation notes:
+
+- Header styling attaches to the header node (`title_style` and
+  `subtitle_style`), not to the title values. Session and screen titles
+  stay plain strings, so `screen_titles` replies, inheritance and empty
+  suppression are unchanged. This mirrors the upstream formatter, which
+  styles the resolved strings and never parses them as markup. Each style
+  is laid over the default bold title or normal-weight subtitle. The
+  separator takes the subtitle colors without its inline attributes.
+- Footer `key_style` and `description_style` each take a style,
+  attributes and `padding` (one count or `[left, right]`), so the
+  asymmetric upstream defaults can be expressed. Padding cells take the
+  run colors and action but not inline attributes. The description drops
+  the leading space of the plain layout, and an empty first line skips
+  the description run and its padding. The gaps between hints and between
+  grouped shortcuts stay as in the plain footer and remain inert. Group
+  labels use the description style without an action, and the pinned
+  palette entry uses both styles.
+- A wide glyph that a styled footer edge cuts is painted as blank cells
+  that keep the glyph's colors and action, so the clickable extent matches
+  the measured run. The plain footer keeps its existing inert clipping.
+- No rejection rule was added beyond scene validation: unknown fields,
+  invalid colors and out-of-range or malformed padding fail to parse.
+
 ## Proposed standalone radio buttons and radio sets
 
 The existing radio choice auto-selects an enabled item and commits on
@@ -680,6 +995,32 @@ found separate boolean and navigate-then-commit behavior in Textual.
   repeated commits, programmatic updates, preselected disabled members,
   group navigation, clipped clicks and keyed updates. Verify decorated
   cells, outcomes and focus across the six installed APIs.
+
+Implementation notes:
+
+- The scene field is `radio_mode` (`legacy`, `standalone` or `set`)
+  and Rust uses `RadioMode` with `Choice::with_radio_mode`. The builder
+  order does not matter. Discovery uses the ABI minor that introduces
+  the field because the named document feature list is not available
+  yet. `widget_state` reports `radio_mode` only for opt-in radios.
+- The typed update is the `set_radio_value` operation and
+  `Session::set_radio_value`, with an optional mount `generation`. A
+  stale generation returns `changed: false`. An unknown item, a legacy
+  radio or another control is rejected and leaves state unchanged.
+  Checking a disabled member programmatically commits it, as in the
+  pinned probe, and leaves the cursor on its enabled row.
+- The cursor starts on the committed row when it is enabled and
+  otherwise on the first enabled row. Pinned Textual always starts on
+  the first enabled row. A click on the committed row while the cursor
+  is elsewhere emits only a `cursor` outcome. Arrow keys that leave the
+  cursor in place emit nothing.
+- The focused cursor reuses the existing cyan, bold choice cursor style
+  and the marker shows the committed value. Choices draw no frame, so
+  the radio set is always compact and needs no separate option.
+- When a keyed replacement disables the committed item, the item stays
+  committed and the cursor moves to the first enabled row. A standalone
+  radio whose only item is disabled is not focusable and uses the
+  `:disabled` style like a checkbox.
 
 ## Proposed automatic hover tooltips
 
@@ -853,6 +1194,36 @@ the legacy presentations.
   with signed decimals, leading zeros, literal wide graphemes,
   stroke weight, alignment, live reflow, and source-value selection.
 
+Implementation notes:
+
+- The scene uses a new `rule` node with `orientation` and `stroke`,
+  and a new `rule` component and stylesheet type. Rust adds
+  `Node::rule` with `Rule::horizontal` and `Rule::vertical`. The
+  orientation glyphs match the pinned upstream tables.
+- Margin defaults are one row above and below a horizontal rule and
+  two columns beside a vertical one. A default applies to each side
+  that no matching declaration sets. When a session first mounts a
+  rule, margins take part in layout even without an authored margin.
+  Without authored margins, the margin-aware layout gives the same
+  geometry, so all earlier fixtures are unchanged.
+- A vertical rule measures one row, so it does not grow its parent
+  row. It fills whatever height the container allocates. In a row of
+  equal slots, it paints the first column of its slot. `width: auto`
+  shrinks the box to one column. A horizontal rule stays in the first
+  row of a taller slot.
+- Formatted Digits uses `text` beside the legacy integer `value`.
+  Exactly one is required. Neighboring graphemes are separated by one
+  blank column, as in the legacy display, so an integer string paints
+  the same strokes as the integer value. The supported set covers
+  digits, `A`–`F` in either case, `+ - = × x * / %`, `$ € £ ¥`,
+  parentheses, `. , :` and space. Punctuation and space are one column
+  wide. Control characters and zero-width graphemes are rejected.
+- Heavy strokes follow the resolved bold text style, as with the
+  upstream bold stylesheet. The integer form keeps its bold light
+  strokes. Keyed updates use `set_digits`, which switches an integer
+  display to the formatted form. Selection maps every painted cell of a
+  form to its source grapheme.
+
 ## Proposed header clock
 
 Add an optional clock slot to the header in Rust and the shared scene.
@@ -905,6 +1276,36 @@ the reserved slot, time refresh, format changes, and narrow geometry.
   removal through all six installed APIs. Include an idle live PTY and
   Chromium check and confirm that Rust alloc-only callers can render a
   supplied clock value without platform time services.
+
+Implementation notes:
+
+- The scene adds `clock` with `format` (default `%X`), `width` (default
+  10) and `show` (default `true`) to `header`. The document operations
+  are `header_clock`, `set_header_clock` (an object or `null`, which
+  removes the slot), `wall_time` and `set_wall_time`. Rust exposes
+  `HeaderClock` with `new`, `blank`, `with_format`, `with_width` and
+  `shown`, `Node::with_header_clock`, and the matching session methods.
+  `HeaderOptions` and the existing constructors are unchanged.
+- A runtime clock change persists across keyed submissions that supply
+  the same clock as the mounted one, like the header height mode, and a
+  different submitted clock replaces it.
+- `WallTime` and `ClockFormat` live in `termite-render`, so the
+  alloc-only profile formats a supplied value. A fixed start uses
+  `YYYY-MM-DDTHH:MM:SS±HH:MM` with whole seconds; `Z` and fractional
+  seconds are rejected, and local dates stay within years 1 to 9999.
+  Headless `%Z` is `UTC` for a zero offset and `UTC±HH:MM` otherwise.
+  Live zone data comes from `localtime_r` on Linux, Android, Apple
+  platforms and FreeBSD; other hosts use UTC.
+- The directive set is `%a %A %b %h %B %c %C %d %D %e %F %g %G %H %I %j
+  %k %l %m %M %p %r %R %S %T %u %U %V %w %W %x %X %y %Y %z %Z %%`.
+  `%n`, `%t` and other control characters are rejected because the slot
+  is one line.
+- With a slot, the title line uses ellipsis overflow, including when the
+  slot is blank, so both report the same title cells. The clock text is
+  clipped at the slot's right edge when it is wider than the slot.
+- A live poll that waits longer than the next second boundary wakes at
+  it and redraws only when the sampled time differs from the painted
+  one. A refocus report redraws a stale clock before it is returned.
 
 ## Proposed key and help binding tables
 
@@ -966,6 +1367,39 @@ numeric extent, subject to explicit bounds.
   missing samples, right-to-left paint, configured bounds, and keyed
   changes through all six installed APIs.
 
+Implementation notes:
+
+- The opt-in is `presentation.summary` (`maximum`, `minimum` or `mean`).
+  Rust adds `Sparkline::summary`, `Sparkline::with_summary`,
+  `SparklineSummary` and `sparkline_buckets`. Without `summary`, both
+  the legacy one-row path and the enhanced sample window are unchanged.
+- The bucket count is `min(width, samples)`, where `width` is the
+  allocated width limited by `columns`. Bucket `i` of `k` covers
+  `floor(i * n / k)..floor((i + 1) * n / k)`, so every bucket is
+  non-empty. The pinned bucket edges are the same when the series is
+  at least as long as the width. A wider viewport shows one sample per
+  column and leaves the remaining columns blank. Upstream repeats the
+  samples across the width. An empty series paints nothing (upstream
+  paints the lowest bar), and a singleton fills one column at the
+  height of that value on the shared scale. Upstream fills every
+  column.
+- Bars use the existing nine-level Termite scale with multiple rows
+  and a range that includes zero. Termite does not use the pinned
+  eight-glyph scale, where the lowest bar is always painted. On the
+  pinned data the bucket values match upstream. The maximum rows also
+  match (`▂▄█`, `▂▄██`). The mean rows are `▁▂▅` and `▁▁▄▅`, and the
+  minimum rows are `  ▂` and `▁ ▁▂`, because a zero minimum uses the
+  empty symbol.
+- Missing samples are ignored by the reducers. A bucket with only
+  missing samples uses the absent symbol and style. Maximum and minimum
+  use the style of the first sample with the chosen value, and mean uses
+  the style of the last numeric sample in the bucket. The mean is
+  computed exactly over the unclamped values in 128-bit integers. Only
+  the final value is clamped to explicit bounds, and the bar height is
+  rounded down.
+- Live profiles were not required. The plot already paints through the
+  shared rich-text path that the terminal and browser checks cover.
+
 ## Proposed progress bar gradient and status
 
 Add an opt-in progress presentation with independent track, percentage
@@ -990,6 +1424,34 @@ integer progress scene and caller-supplied phase.
 
 The [mounted probe](catalog-evidence.md#progress-bar-gradient-and-status)
 records gradient color precedence, status slots, and total handling.
+
+Implementation notes:
+
+- The presentation is a new `progress_bar` scene and Rust `ProgressBar`
+  node. The integer `progress` scene is unchanged. It uses a dedicated
+  renderer rather than the line gauge because the track has no label and
+  needs half-cell fill. Status slots have the upstream widths: five cells
+  for the percentage and nine for the ETA. The track takes the remaining
+  width, so narrow viewports reserve the slots first.
+- Fill and gradient sampling follow the pinned `Bar` renderer. The fill
+  rounds to half cells. The leading filled cell takes the first stop, and
+  each earlier cell moves one step along the gradient per track cell.
+  Channels are blended in RGB and truncated. Indexed and named stops
+  resolve through the fixed export palette. Negative or non-finite values
+  are rejected instead of clamped, and stops cannot use the terminal
+  default color.
+- The indeterminate track uses the caller-supplied `phase`. Automatic
+  clock-driven motion belongs to the
+  [loading indicator](#proposed-loading-indicators-and-component-covers)
+  work. An omitted total is indeterminate, as upstream.
+- The ETA uses the upstream estimator constants: a 60-second window,
+  30-second extrapolation, and a one-second minimum span. Samples are
+  taken on submit only when the completed fraction changes, because each
+  scene replacement repeats the progress value. Mounting a bar, changing
+  or removing its total, a decreasing fraction, and replacing its key with
+  another kind reset the samples. A counting-down ETA invalidates paint
+  when the session clock moves and wakes an idle live poll once per
+  second.
 
 ## Proposed loading indicators and component covers
 
@@ -1117,6 +1579,35 @@ records the four combinations.
   stale foreground, background, and underline colors. Include explicit
   policy and opt-in environment cases in native terminal PTYs, and report
   any backend-level suppression separately from logical frame results.
+
+Implementation notes:
+
+- The shared operation is `color_policy`. Each request replaces the whole
+  policy, so omitted fields return to native handling, no preference, and
+  no override. `color_policy_state` reads the policy without changing it.
+  Both replies report the explicit or sampled preference and the current
+  `:ansi` and `:nocolor` matches. The operation is documented for
+  ABI 1.91. It adds no capability bit.
+- The 16-entry override uses RGB color codes from the protocol's color
+  encoding. It is stored in either mode but only applies to RGB handling.
+  Named white and cyan resolve through slots 15 and 14, matching the
+  export palette and the bright ANSI colors that backends emit for them.
+- Grayscale uses integer arithmetic with halves rounded up. At indexed
+  depth it maps to the nearest neutral among the cube diagonal (16, 59,
+  102, 145, 188, 231) and the gray ramp (232 to 255), preferring the lower
+  index on ties. Slots 0 to 15 are skipped because their RGB values depend
+  on the terminal palette.
+- `set_color_depth` also reconciles selector states when switching into or
+  out of monochrome changes the `:nocolor` match. The conversion then
+  reaches the frame in the same draw.
+- Termite's RGB handling uses its fixed export palette, so native red
+  becomes `#800000` instead of the Textual theme's `#f4005f`. The native
+  test supplies `#f4005f` through the override and reproduces the pinned
+  `#3b3b3b` and `#b6b6b6` no-color shades.
+- The live Crossterm check samples an empty `NO_COLOR` value, which
+  Crossterm does not act on. A second run with `NO_COLOR=1` verifies that
+  Crossterm drops SGR colors itself while `inspect_cell` still reports the
+  projected grayscale.
 
 ## Proposed TextArea syntax profiles
 
@@ -1321,6 +1812,31 @@ immediate commands and their defaults.
   clipping, locked axes, intermediate and final frames, interruption,
   resize, completion and reduced motion through all six installed APIs.
   Check pointer targets during movement in Chromium and PTYs.
+
+Implementation notes:
+
+- `reveal_component` accepts `align` with `x` and `y` placements, and
+  `scroll_to`, the new `scroll_by` and `reveal_component` accept `motion`.
+  Rust exposes `reveal_component_with`, `scroll_to_with` and `scroll_by`
+  with `ScrollOptions`, `ScrollMotion` and `RevealAlignment`. The existing
+  operations and replies are unchanged.
+- Centering floors half-cell remainders, so an odd gap leaves the target
+  one cell nearer the leading edge. The pinned probe had an even gap.
+- Animated reveal calculates every owner's final offset with the
+  immediate inner-to-outer algorithm. It then restores the current
+  offsets and moves each changed axis.
+- Motion is owned by mounted scroll regions and sampled once per clock
+  reading before layout. Sampling is also run by `poll_runtime`, so
+  completion does not require drawing. A region on an inactive screen is
+  not sampled until it returns.
+- The completion action is reported once through `poll_runtime` as
+  `scroll_complete`, with the requesting owner: the region for
+  absolute or relative scrolling, or the revealed component. One request
+  can cover several owners and axes. Replacing or stopping any of its
+  axes discards the action, as does unmounting the owner or a moving
+  region. A request with nothing to move completes immediately.
+- `scroll_by` starts from the current sampled offset. Speed timing uses
+  the largest change across the request, so all axes finish together.
 
 ## Proposed stylesheet stream layout
 
@@ -1537,6 +2053,33 @@ late result after returning to an earlier value, remount, cache
 hits and misses, Unicode case folding, resize, masking, and
 application shortcut precedence. [Pinned completion probe](catalog-evidence.md#field-completion-providers)
 
+Implementation notes:
+
+- The provider is a field `completion` option with a `provider` ID,
+  `case_sensitive` (default true) and a `cache` size (default 0, at most
+  256). Hosts pull requests with `begin_field_completion`, as with custom
+  validation. The call returns the same ticket until the value changes,
+  which limits each revision to one request. An empty value makes no
+  request.
+- A ticket carries the mount generation, provider ID and value revision.
+  Every value change, including undo and redo, starts a new revision.
+  Changing the provider options on resubmission starts a later revision
+  and clears the cache, so tickets from a replaced provider stay stale.
+- Case folding uses full Unicode folding, so `STRASSE` matches `Straße`.
+  The suffix starts at the first grapheme boundary of the completion
+  whose folded prefix equals the folded value. A completion with no
+  remaining suffix clears the preview.
+- The cache is keyed by the folded value when matching is
+  case-insensitive. It stores empty and nonmatching results as misses,
+  evicts the least recently used entry, and records only accepted
+  results. `widget_state` reports whether the current result is cached.
+- Templates and document editors reject the option, because template
+  slots already own the cells after the value.
+- The caret at the end of the value covers the first suffix cell. Plain
+  Right accepts. Shift+Right, a read-only field and a caret before the
+  end keep ordinary movement. Shortcuts already route before focused
+  widgets, so a Right binding takes precedence without extra handling.
+
 ## Proposed template placeholders
 
 Use the existing field placeholder option as positional display text
@@ -1554,6 +2097,31 @@ end. Updating the placeholder on a mounted field retains the value,
 UTF-8 cursor and selection, validation state and undo history.
 Verify partial values, short and wide placeholders, live replacement,
 narrow or scrolled fields, and continued edits across all six APIs.
+
+Implementation notes:
+
+- The opt-in is a non-empty `placeholder` on a template field. Without
+  one, the display, cell styles and hit mapping match the previous
+  template behavior, so no new option or Rust builder is added; Rust
+  callers set `Editor::placeholder` as before.
+- The subdued style is the foreground `Indexed(8)` already used by
+  placeholder chrome. It applies to every empty slot, including blank
+  markers, only while a placeholder is set. The caret and selection
+  styles still take precedence.
+- Interior slots cleared to the stored space also count as empty, so a
+  value such as `12- 4` with placeholder `ab-cd` displays `12-c4`.
+- A placeholder grapheme that is a control character or has no width
+  shows the blank marker. If any shown placeholder grapheme would join
+  a neighbouring value or separator into one grapheme, the whole field
+  falls back to blank markers so each display grapheme still addresses
+  one template position.
+- Pointer hits on a template field now walk the shared display instead
+  of the stored text, so clicks after a wide placeholder in an interior
+  empty slot land on the painted position.
+- [Placeholder replay](../../../tests/fixtures/template-placeholders.ndjson)
+  covers the pinned `12-` probe, interior empty slots, wide placeholders
+  in a scrolled four-cell field, live replacement and undo. The protocol
+  entry is documented as ABI 1.88.
 
 ## Proposed template group commands
 
@@ -1579,6 +2147,23 @@ Verify both directions, adjacent separators, wide input, partial
 values, selection extension, application binding precedence,
 read-only, validation, and one-step undo across the installed APIs.
 [Pinned group probe](catalog-evidence.md#masked-input-group-commands)
+
+Implementation notes:
+
+- Group commands apply to every template field without a new option.
+  Fields without a template still leave these modified keys unclaimed.
+- Navigation boundaries also include offset 0, as the pinned field
+  does when no earlier separator exists. A leading separator therefore
+  has a boundary before it.
+- Ctrl+Left and Ctrl+Right start from the caret and collapse an
+  unextended selection. Ctrl+Alt, Super, Meta and Hyper combinations,
+  Ctrl+Shift+W and Ctrl+Shift+Backspace stay unclaimed.
+- From a separator, forward clearing covers the following group.
+  When nothing applies, the commands reuse the single-slot deletion
+  result and leave the value unchanged.
+- No scene field or capability is added. The shared document path
+  reaches the behavior through the existing editor key routing.
+  [Group replay](../../../tests/fixtures/input-template-groups.ndjson)
 
 ## Proposed floating Select menu
 
@@ -1696,6 +2281,28 @@ selection and resize, and maps clicks on the track to the tab above.
 Maintainer review is pending for the additional row, viewport scrolling,
 and animation contract.
 
+Implementation notes:
+
+- The opt-in is `tab_strip.track` with `duration_ms` (default 300, as
+  in Textual, capped at 60000) and `easing` (default `ease_in_out`).
+  Rust adds `TabTrack` and `Node::with_tab_track` so `TabStrip` struct
+  literals keep compiling. A track on a switcher or collapsible pane is
+  rejected. Horizontal reveal belongs to the same option: strips without
+  a track keep their single clipped row.
+- The indicator covers the label inside its one-column padding, like the
+  Textual highlight. Track cells use a dim bar and the indicator uses the
+  active label color. Cells next to the indicator use the Textual
+  half bars. Positions are whole cells.
+- Reveal centers the active tab's padded range and clamps the offset to
+  the strip, following Textual's `scroll_to_center`. The offset is
+  derived from the active key and width at paint and pointer time, so
+  the strip scrolls at once. It has no state of its own, so reordering
+  or relabeling cannot lose the selection. Only the indicator animates:
+  it starts from the displayed range in strip columns, which may be
+  off screen after the strip scrolls.
+- A resize shows the destination at once, like Textual's `_on_resize`.
+  The initial indicator is drawn in place.
+
 ## Proposed subcell raster for drawing and charts
 
 The pinned Ratatui Canvas and Chart use the same marker catalog. Dot,
@@ -1773,3 +2380,31 @@ records layout, style precedence and plot geometry.
   nonzero area baselines, clipped crossings, overlapping colors,
   invalid bounds and old snapshots. Compare cells and styles across all
   six installed consumers, then check PTY and browser output.
+
+Implementation notes:
+
+- The scene selects the presentation with a `presentation` object on the
+  existing `chart` node, in place of `chart`. The two are exclusive, and
+  `marker_modes` stays with the legacy chart because each presentation
+  dataset names its own `marker`. Switching between them at one key keeps
+  the mounted chart. Rust exposes `ChartPresentation`, `ChartAxis`,
+  `ChartDataset`, `ChartDatasetKind`, `ChartLegend`, `ChartLegendLimit`,
+  `ChartLegendPosition`, `ChartAlignment` and `Node::chart_presentation`.
+- Tick placement refines Ratatui's. Every tick, including a single one,
+  sits at its evenly spaced position. Alignment anchors X labels to the
+  tick and Y labels within the gutter. X labels are pulled inside the
+  chart, and a label that would touch the previous one is omitted, as is
+  a label wider than its space. The gutter is capped at a third of the
+  width, like Ratatui. The X tick row needs three rows and the rule two.
+- Titles follow the probe and sit inside the plot. The legend is a
+  bordered box listing each named dataset's full marker glyph before its
+  name. A legend at a top or bottom position steps one row inward to
+  clear a title, as Ratatui does, and is hidden if it still covers one.
+- Lines are split at midpoints in data space until each piece near the
+  plot is within a thousand plot extents, then clipped in plot space.
+  This keeps the direction of segments with extreme finite endpoints.
+  Bars use the dataset baseline, and presentation bars are not grouped.
+  The area fill extends each rasterized line position toward the baseline,
+  so only visible segments are filled.
+- Without an explicit style, datasets use the legacy chart's palette by
+  index. An explicit style replaces it.

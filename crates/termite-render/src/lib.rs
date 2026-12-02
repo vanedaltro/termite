@@ -4,6 +4,7 @@
 extern crate alloc;
 
 mod buffer;
+mod clock;
 mod geometry;
 mod markup;
 mod rich_text;
@@ -12,13 +13,16 @@ mod style;
 mod visual;
 
 pub use buffer::{CellBuffer, replace_cells};
+pub use clock::{ClockFormat, ClockFormatError, WallTime, WallTimeError};
 pub use geometry::{Rect, Size};
 pub use markup::{MarkupError, escape_markup};
 pub use rich_text::{
     AttributedRichText, AttributedTextSpan, RichText, TextAlign, TextFlow, TextGlyph, TextOverflow,
     TextSpan, TextStyle, TextTarget, display_symbol, rendered_graphemes,
 };
-pub use sparkline::{Sparkline, SparklineDirection, SparklineSample};
+pub use sparkline::{
+    Sparkline, SparklineDirection, SparklineSample, SparklineSummary, sparkline_buckets,
+};
 pub use style::{
     AttributedStyle, Blink, Cell, Color, Style, TextAttributeOverrides, TextAttributes, Underline,
 };

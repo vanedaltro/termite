@@ -30,6 +30,8 @@ pub struct Node {
     pub(crate) flow_scroll: (u16, u16),
     pub(crate) maximizable: Option<bool>,
     pub(crate) text_selection: bool,
+    pub(crate) mount: crate::MountMode,
+    pub(crate) item_grid: Option<crate::ItemGrid>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,12 +41,14 @@ pub(crate) enum Kind {
     Label(String),
     RichText(AttributedRichText),
     LineGauge(Box<crate::LineGauge>),
+    ProgressBar(Box<crate::ProgressBar>),
     Sparkline(Box<crate::Sparkline>),
     Widget(Widget),
     MarkedChart {
         widget: Widget,
         modes: Vec<Option<MarkerMode>>,
     },
+    ChartPresentation(Box<crate::ChartPresentation>),
     Panes(Panes),
     Header(crate::chrome::Header),
     Footer(crate::chrome::Footer),
@@ -170,6 +174,11 @@ impl Node {
         Self::new(key, Kind::LineGauge(Box::new(gauge)))
     }
 
+    /// A one-row progress presentation with optional gradient and status slots.
+    pub fn progress_bar(key: Key, bar: crate::ProgressBar) -> Self {
+        Self::new(key, Kind::ProgressBar(Box::new(bar)))
+    }
+
     pub fn sparkline(key: Key, plot: crate::Sparkline) -> Self {
         Self::new(key, Kind::Sparkline(Box::new(plot)))
     }
@@ -183,6 +192,19 @@ impl Node {
                 child: Box::new(child),
             },
         )
+    }
+
+    /// An oriented rule. Horizontal rules use one row and the allocated
+    /// width; vertical rules use one column and the allocated height.
+    pub fn rule(key: Key, rule: crate::Rule) -> Self {
+        Self::new(key, Kind::Chrome(Chrome::Rule(rule)))
+    }
+
+    /// Large digits that display and retain a formatted string, such as
+    /// `0012.5%`. Unsupported graphemes are painted literally on the bottom
+    /// row. Strings with control characters are rejected when submitted.
+    pub fn formatted_digits(key: Key, text: impl Into<String>) -> Self {
+        Self::new(key, Kind::Chrome(Chrome::FormattedDigits(text.into())))
     }
 
     pub fn chrome(key: Key, chrome: Chrome) -> Self {
@@ -208,8 +230,31 @@ impl Node {
                 options,
                 tall: options.tall,
                 action: action.into(),
+                styles: None,
+                submitted_clock: None,
+                clock: None,
             }),
         )
+    }
+
+    /// Opt in to styled header title and subtitle runs. The text keeps its inheritance.
+    pub fn with_header_title_styles(
+        mut self,
+        styles: impl Into<Option<crate::HeaderTitleStyles>>,
+    ) -> Self {
+        if let Kind::Header(header) = &mut self.kind {
+            header.styles = styles.into();
+        }
+        self
+    }
+
+    /// Reserve a right-hand clock slot on a header. Has no effect on other nodes.
+    pub fn with_header_clock(mut self, clock: impl Into<Option<crate::HeaderClock>>) -> Self {
+        if let Kind::Header(header) = &mut self.kind {
+            header.submitted_clock = clock.into();
+            header.clock = header.submitted_clock.clone();
+        }
+        self
     }
 
     pub fn footer(key: Key, options: crate::FooterOptions) -> Self {
@@ -237,6 +282,7 @@ impl Node {
                 presentation,
                 groups,
                 palette: None,
+                hint_styles: None,
                 motion: None,
             }),
         )
@@ -245,6 +291,17 @@ impl Node {
     pub fn with_footer_palette(mut self, palette: impl Into<Option<crate::FooterPalette>>) -> Self {
         if let Kind::Footer(footer) = &mut self.kind {
             footer.palette = palette.into();
+        }
+        self
+    }
+
+    /// Opt in to independent shortcut and description styles and padding.
+    pub fn with_footer_hint_styles(
+        mut self,
+        styles: impl Into<Option<crate::FooterHintStyles>>,
+    ) -> Self {
+        if let Kind::Footer(footer) = &mut self.kind {
+            footer.hint_styles = styles.into();
         }
         self
     }
@@ -265,6 +322,15 @@ impl Node {
     pub fn with_collapsible_symbols(mut self, symbols: crate::CollapsibleSymbols) -> Self {
         if let Kind::Panes(panes) = &mut self.kind {
             panes.collapsible_symbols = Some(symbols);
+        }
+        self
+    }
+
+    /// Add an animated indicator row beneath a tab strip and center the active tab
+    /// when the labels are wider than the strip. Other pane modes reject a track.
+    pub fn with_tab_track(mut self, track: crate::TabTrack) -> Self {
+        if let Kind::Panes(panes) = &mut self.kind {
+            panes.tab_track = Some(track);
         }
         self
     }
@@ -386,6 +452,11 @@ impl Node {
         )
     }
 
+    /// Draw a chart with measured ticks, an overlay legend and fractional datasets.
+    pub fn chart_presentation(key: Key, chart: crate::ChartPresentation) -> Self {
+        Self::new(key, Kind::ChartPresentation(Box::new(chart)))
+    }
+
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
         Self::new(key, Kind::Canvas(commands))
     }
@@ -425,7 +496,8 @@ impl Node {
         self
     }
 
-    /// Allow pointer selection of a label's or rich text's displayed text.
+    /// Allow pointer selection of a label's, rich text's or digits display's
+    /// source text.
     /// A selection can span successive selectable nodes on the same screen.
     /// Submitting this on any other kind of node is rejected.
     pub fn with_text_selection(mut self, enabled: bool) -> Self {
@@ -450,6 +522,8 @@ impl Node {
                         .into(),
                 ),
             },
+            Kind::Chrome(Chrome::Digits(value)) => Some(value.to_string().into()),
+            Kind::Chrome(Chrome::FormattedDigits(text)) => Some(text.as_str().into()),
             _ => None,
         }
     }
@@ -495,6 +569,8 @@ impl Node {
             flow_scroll: (0, 0),
             maximizable: None,
             text_selection: false,
+            mount: crate::MountMode::Immediate,
+            item_grid: None,
         }
     }
 
@@ -502,6 +578,9 @@ impl Node {
         let mut keys = HashSet::new();
         let mut buttons = Vec::new();
         let mut components = Vec::new();
+        if self.mount == crate::MountMode::Deferred {
+            return Err(ViewError::UnsupportedProperty(self.key));
+        }
         let mut pending = vec![(self, None, 0)];
         while let Some((node, parent, depth)) = pending.pop() {
             if depth >= 128 {
@@ -510,9 +589,18 @@ impl Node {
             if !keys.insert(node.key) {
                 return Err(ViewError::DuplicateKey(node.key));
             }
-            if node.text_selection && !matches!(node.kind, Kind::Label(_) | Kind::RichText(_)) {
+            if node.text_selection
+                && !matches!(
+                    node.kind,
+                    Kind::Label(_)
+                        | Kind::RichText(_)
+                        | Kind::Chrome(Chrome::Digits(_) | Chrome::FormattedDigits(_))
+                )
+            {
                 return Err(ViewError::UnsupportedProperty(node.key));
             }
+            node.validate_mount()?;
+            node.validate_item_grid()?;
             components.push(ComponentDescription {
                 key: node.key,
                 parent,
@@ -598,11 +686,22 @@ impl Node {
                 Kind::LineGauge(gauge) if !gauge.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
+                Kind::ProgressBar(bar) if !bar.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
                 Kind::Sparkline(plot) if !plot.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::ChartPresentation(chart) if !chart.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::Header(header)
                     if header.action.as_ref().is_some_and(|action| !action.valid()) =>
+                {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::Chrome(Chrome::FormattedDigits(text))
+                    if !crate::structural::valid_digits_text(text) =>
                 {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
@@ -659,7 +758,8 @@ impl Node {
         match &self.kind {
             Kind::Button { enabled, .. } => !enabled,
             Kind::Widget(Widget::Choice(choice)) => {
-                matches!(choice.kind(), ChoiceKind::Checkbox | ChoiceKind::Switch)
+                (matches!(choice.kind(), ChoiceKind::Checkbox | ChoiceKind::Switch)
+                    || choice.radio_mode() == crate::RadioMode::Standalone)
                     && !choice.enabled()
             }
             _ => false,
@@ -710,7 +810,7 @@ impl Node {
             Kind::Widget(Widget::Editor(_)) => Some("text"),
             Kind::Panes(panes) => {
                 let (column, row) = cell?;
-                let x = pane_header_column(frame, self.key, column, row)?;
+                let x = pane_header_column(frame, self.key, panes, column, row)?;
                 panes.click(x).map(|_| "pointer")
             }
             Kind::Widget(Widget::Choice(choice)) => {
@@ -803,7 +903,11 @@ impl Node {
         fn index<'a>(root: &'a Node, nodes: &mut HashMap<Key, &'a Node>) {
             if matches!(
                 root.kind,
-                Kind::Widget(_) | Kind::Panes(_) | Kind::Header(_) | Kind::Footer(_)
+                Kind::Widget(_)
+                    | Kind::Panes(_)
+                    | Kind::Header(_)
+                    | Kind::Footer(_)
+                    | Kind::ProgressBar(_)
             ) || root.flow_scroll != (0, 0)
             {
                 nodes.insert(root.key, root);
@@ -815,8 +919,14 @@ impl Node {
             match (&mut root.kind, previous.map(|node| &node.kind)) {
                 (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
                 (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
-                (Kind::Header(new), Some(Kind::Header(old))) if new.options == old.options => {
-                    new.tall = old.tall;
+                (Kind::ProgressBar(new), Some(Kind::ProgressBar(old))) => new.retain(old),
+                (Kind::Header(new), Some(Kind::Header(old))) => {
+                    if new.options == old.options {
+                        new.tall = old.tall;
+                    }
+                    if new.submitted_clock == old.submitted_clock {
+                        new.clock = old.clock.clone();
+                    }
                 }
                 (Kind::Footer(new), Some(Kind::Footer(old))) => {
                     root.flow_scroll = previous.map_or((0, 0), |node| node.flow_scroll);
@@ -824,6 +934,7 @@ impl Node {
                         && new.presentation == old.presentation
                         && new.groups == old.groups
                         && new.palette == old.palette
+                        && new.hint_styles == old.hint_styles
                     {
                         new.motion = old.motion;
                     }
@@ -840,6 +951,14 @@ impl Node {
         if !nodes.is_empty() {
             restore(self, &nodes);
         }
+    }
+
+    /// Sample every progress bar's current value for its ETA estimate.
+    pub(crate) fn observe_progress(&mut self, now: std::time::Duration) {
+        if let Kind::ProgressBar(bar) = &mut self.kind {
+            bar.observe(now);
+        }
+        self.visit_children_mut(|child| child.observe_progress(now));
     }
 
     pub(crate) fn visit_children_mut(&mut self, mut visit: impl FnMut(&mut Node)) {
@@ -903,13 +1022,17 @@ impl Node {
             Kind::Row(_) => ComponentKind::Row,
             Kind::Column(_) => ComponentKind::Column,
             Kind::Label(_) => ComponentKind::Label,
-            Kind::RichText(_) | Kind::LineGauge(_) | Kind::Sparkline(_) => ComponentKind::RichText,
+            Kind::RichText(_) | Kind::LineGauge(_) | Kind::ProgressBar(_) | Kind::Sparkline(_) => {
+                ComponentKind::RichText
+            }
             Kind::Widget(Widget::Editor(_)) => ComponentKind::Editor,
             Kind::Widget(Widget::Choice(_)) => ComponentKind::Choice,
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,
             Kind::Widget(Widget::Table(_)) => ComponentKind::Table,
             Kind::Widget(Widget::Calendar(_)) => ComponentKind::Calendar,
-            Kind::Widget(Widget::Chart(_)) | Kind::MarkedChart { .. } => ComponentKind::Chart,
+            Kind::Widget(Widget::Chart(_))
+            | Kind::MarkedChart { .. }
+            | Kind::ChartPresentation(_) => ComponentKind::Chart,
             Kind::Widget(Widget::Markdown(_)) => ComponentKind::Markdown,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Panes(_) => ComponentKind::Panes,
@@ -923,7 +1046,8 @@ impl Node {
                 Chrome::HelpPanel { .. } => ComponentKind::HelpPanel,
                 Chrome::Separator => ComponentKind::Separator,
                 Chrome::Placeholder(_) => ComponentKind::Placeholder,
-                Chrome::Digits(_) => ComponentKind::Digits,
+                Chrome::Digits(_) | Chrome::FormattedDigits(_) => ComponentKind::Digits,
+                Chrome::Rule(_) => ComponentKind::Rule,
                 Chrome::Welcome { .. } => ComponentKind::Welcome,
             },
             Kind::Button { .. } => ComponentKind::Button,
@@ -966,9 +1090,10 @@ impl Node {
                 .fold(0, u16::saturating_add),
             Kind::RichText(text) => text.desired_rows(width, None),
             Kind::Sparkline(plot) => plot.rows,
+            Kind::ChartPresentation(chart) => chart.rows,
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {
-                let header = u16::from(panes.has_header());
+                let header = panes.header_rows();
                 header.saturating_add(panes.child().map_or(0, |child| measure(child, width)))
             }
 

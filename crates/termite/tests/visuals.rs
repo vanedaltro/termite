@@ -281,3 +281,113 @@ fn invalid_sparkline_options_preserve_the_mounted_plot() {
     ));
     assert_eq!(line(&mut session, 0), " ▄█");
 }
+
+fn resize(session: &mut Session, columns: u16, rows: u16) {
+    session
+        .inject(termite::Input::Resize(Size::new(columns, rows)))
+        .unwrap();
+    session.poll_interaction(Duration::ZERO).unwrap();
+}
+
+#[test]
+fn sparkline_buckets_cover_the_series_in_order() {
+    use termite::sparkline_buckets;
+
+    let ranges = |samples, columns| sparkline_buckets(samples, columns).collect::<Vec<_>>();
+    assert_eq!(ranges(12, 3), [0..4, 4..8, 8..12]);
+    assert_eq!(ranges(12, 5), [0..2, 2..4, 4..7, 7..9, 9..12]);
+    assert_eq!(ranges(3, 6), [0..1, 1..2, 2..3]);
+    assert_eq!(ranges(1, 4), [0..1]);
+    assert!(ranges(0, 4).is_empty());
+    assert!(ranges(5, 0).is_empty());
+    assert_eq!(
+        ranges(usize::MAX, 2),
+        [0..usize::MAX / 2, usize::MAX / 2..usize::MAX]
+    );
+}
+
+#[test]
+fn summarized_sparklines_rebucket_the_full_series_on_resize() {
+    use termite::{Sparkline, SparklineSummary};
+
+    let samples = [1, 2, 2, 0, 4, 0, 4, 1, 8, 2, 8, 5];
+    let plot = |summary| {
+        Sparkline {
+            samples: samples.iter().copied().map(Into::into).collect(),
+            columns: 4,
+            ..Sparkline::default()
+        }
+        .with_summary(summary)
+    };
+    let mut session = Session::headless(Size::new(4, 1), Theme::default()).unwrap();
+    for (summary, wide, narrow) in [
+        (SparklineSummary::Maximum, "▂▄██", "▂▄█"),
+        (SparklineSummary::Mean, "▁▁▄▅", "▁▂▅"),
+        (SparklineSummary::Minimum, "▁ ▁▂", "  ▂"),
+    ] {
+        resize(&mut session, 4, 1);
+        session.submit(Node::sparkline(1, plot(summary))).unwrap();
+        assert_eq!(line(&mut session, 0), wide);
+        resize(&mut session, 3, 1);
+        assert_eq!(line(&mut session, 0), narrow);
+    }
+}
+
+#[test]
+fn summarized_means_stay_fractional_and_extreme_values_do_not_overflow() {
+    use termite::{Sparkline, SparklineSummary};
+
+    let mut session = Session::headless(Size::new(2, 1), Theme::default()).unwrap();
+    let mean = Sparkline {
+        samples: vec![1.into(), 2.into(), 0.into(), 2.into()],
+        columns: 2,
+        bounds: Some((0, 2)),
+        ..Sparkline::default()
+    }
+    .with_summary(SparklineSummary::Mean);
+    session.submit(Node::sparkline(1, mean)).unwrap();
+    assert_eq!(line(&mut session, 0), "▆▄");
+
+    let extreme = Sparkline {
+        samples: vec![
+            i64::MAX.into(),
+            i64::MAX.into(),
+            i64::MIN.into(),
+            i64::MIN.into(),
+        ],
+        columns: 2,
+        ..Sparkline::default()
+    }
+    .with_summary(SparklineSummary::Mean);
+    session.submit(Node::sparkline(1, extreme)).unwrap();
+    assert_eq!(line(&mut session, 0), "█ ");
+}
+
+#[test]
+fn an_invalid_sparkline_summary_leaves_the_mounted_plot_intact() {
+    let mut session = Session::headless(Size::new(3, 1), Theme::default()).unwrap();
+    termite::document::execute(
+        &mut session,
+        r#"{"op":"submit","root":{"kind":"sparkline","key":1,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":3,"presentation":{"summary":"maximum"}}}"#,
+    )
+    .unwrap();
+    let before = session.draw().unwrap();
+    assert_eq!(line(&mut session, 0), "▂▄█");
+    for summary in [r#""median""#, r#""Maximum""#, "1", "[]"] {
+        let request = format!(
+            r#"{{"op":"submit","root":{{"kind":"sparkline","key":1,"samples":[3,3,3],"columns":3,"presentation":{{"summary":{summary}}}}}}}"#
+        );
+        assert!(matches!(
+            termite::document::execute(&mut session, &request),
+            Err(termite::document::DocumentError::Syntax(_))
+        ));
+    }
+    let inverted = r#"{"op":"submit","root":{"kind":"sparkline","key":1,"samples":[1,2,3],"columns":3,"bounds":[4,0],"presentation":{"summary":"mean"}}}"#;
+    assert!(matches!(
+        termite::document::execute(&mut session, inverted),
+        Err(termite::document::DocumentError::Runtime(
+            termite::Error::InvalidView(termite::ViewError::InvalidWidget(1))
+        ))
+    ));
+    assert_eq!(session.draw().unwrap(), before);
+}

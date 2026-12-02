@@ -39,6 +39,21 @@ function authoring.table_row(key, cells)
     return string.format('{"key":%d,"cells":{%s}}', key, table.concat(columns, ","))
 end
 
+-- One captured write for "stdout" or "stderr" as a write_output request.
+function authoring.write_output(stream, text)
+    return string.format('{"op":"write_output","stream":%s,"text":%s}', quote(stream), quote(text))
+end
+
+-- Return a print-compatible function that submits each call as one
+-- record on the stream through session:runtime.
+function authoring.output_printer(session, stream)
+    return function(...)
+        local parts = table.pack(...)
+        for index = 1, parts.n do parts[index] = tostring(parts[index]) end
+        return session:runtime(authoring.write_output(stream, table.concat(parts, "\t", 1, parts.n) .. "\n"))
+    end
+end
+
 function authoring.submit(root)
     return '{"op":"submit","root":' .. root .. '}'
 end

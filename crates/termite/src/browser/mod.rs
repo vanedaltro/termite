@@ -169,6 +169,10 @@ impl BrowserHost {
                 "browser needs an in-memory session",
             ));
         }
+        // Clipboard exports reach the page only from a gesture-triggered dispatch.
+        session.browser_effects = Some(Default::default());
+        // Clocks show the host's local time; the heartbeat repaints them.
+        session.use_host_wall_time();
         let mut client = ClientState::default();
         let mut last_activity = Instant::now();
         loop {
@@ -302,10 +306,18 @@ impl ClientState {
         };
         let pointer = session.pointer_shape_for(&frame);
         self.last_view = Some((frame, cursor));
-        Ok(json!({
+        let clipboard = session
+            .browser_effects
+            .as_mut()
+            .and_then(|effects| effects.clipboard.take());
+        let mut payload = json!({
             "version": 1, "sequence": self.sequence, "input": session.input_modes().map_err(io::Error::other)?,
             "frame": view, "routed": result, "pointer": pointer,
-        }).to_string().into_bytes())
+        });
+        if let Some(text) = clipboard {
+            payload["clipboard"] = Value::String(text);
+        }
+        Ok(payload.to_string().into_bytes())
     }
 }
 
@@ -335,13 +347,34 @@ fn apply(
         } => (input, outside_viewport),
         _ => return Ok(Value::Null),
     };
+    // Chromium grants clipboard writes after a key press or pointer button activation.
+    // The grant covers routing, where a screen selection copy runs, and the dispatch.
+    let gesture = match &input {
+        InteractionInput::Key { phase, .. } => *phase != crate::KeyPhase::Release,
+        InteractionInput::Pointer { pointer, .. } => matches!(
+            pointer,
+            crate::PointerKind::Down(_) | crate::PointerKind::Up(_)
+        ),
+        _ => false,
+    };
     if !session.queue_interaction(input, outside_viewport)? {
         return Ok(Value::Null);
     }
-    let Some(routed) = session.poll_interaction(Duration::ZERO)? else {
+    if let Some(effects) = &mut session.browser_effects {
+        effects.gesture = gesture;
+    }
+    let dispatched = session
+        .poll_interaction(Duration::ZERO)
+        .and_then(|routed| match routed {
+            Some(routed) => dispatch(session, &routed).map(|()| Some(routed)),
+            None => Ok(None),
+        });
+    if let Some(effects) = &mut session.browser_effects {
+        effects.gesture = false;
+    }
+    let Some(routed) = dispatched? else {
         return Ok(Value::Null);
     };
-    dispatch(session, &routed)?;
     Ok(
         json!({"input": routed.input, "target": routed.target, "outcome": crate::document::event(routed.outcome)}),
     )

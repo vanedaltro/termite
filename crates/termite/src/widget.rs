@@ -572,6 +572,11 @@ pub enum WidgetOutcome {
         path: String,
         ticket: u64,
     },
+    /// A captured write delivered to an output subscriber.
+    Output {
+        stream: crate::OutputStream,
+        text: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -660,6 +665,7 @@ impl Session {
 
     pub fn poll_widget(&mut self) -> Result<Option<WidgetEvent>, Error> {
         self.ensure_open()?;
+        self.deliver_output_events();
         Ok(self.widget_events.pop_front())
     }
 
@@ -878,6 +884,10 @@ impl Session {
                 Kind::Footer(footer) => {
                     *changed |= footer.advance(&mut node.flow_scroll.0, now, reduced);
                     *animating |= footer.motion.is_some();
+                }
+                Kind::Panes(panes) => {
+                    *changed |= panes.advance_track(now, reduced);
+                    *animating |= panes.track_motion.is_some();
                 }
                 _ => {}
             }
@@ -1148,6 +1158,7 @@ impl Session {
         snapshot.styles = self.styles.clone();
         snapshot.submit(node)?;
         let width = if options.width.is_none() && options.negotiates(minimum) {
+            let wall_time = crate::WallTime::EPOCH;
             let preferred = crate::render::measure_node_columns(
                 Size::new(viewport.get(), rows.get()),
                 snapshot.theme,
@@ -1166,6 +1177,7 @@ impl Session {
                     now: std::time::Duration::ZERO,
                     stream_cache: None,
                     maximized: None,
+                    wall_time: &wall_time,
                 },
             );
             options.resolve(viewport, preferred, minimum)
@@ -1247,6 +1259,35 @@ impl Session {
         };
         Ok(view)
     }
+    /// Check or uncheck one item of a standalone radio or radio set. With a
+    /// `generation`, an update for an earlier mount of `key` changes nothing.
+    /// A committed change queues a `chosen` widget event.
+    pub fn set_radio_value(
+        &mut self,
+        key: Key,
+        item: Key,
+        value: bool,
+        generation: Option<u64>,
+    ) -> Result<bool, Error> {
+        self.ensure_open()?;
+        let mounted = self.component(key).map(|owner| owner.id.generation);
+        let Some(Widget::Choice(choice)) = self.widget_mut(key) else {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        };
+        if generation.is_some() && generation != mounted {
+            return Ok(false);
+        }
+        let outcome = choice
+            .set_radio_value(item, value)
+            .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))?;
+        let Some(outcome) = outcome else {
+            return Ok(false);
+        };
+        self.invalidate(Invalidation::Paint);
+        self.queue_widget(key, outcome);
+        Ok(true)
+    }
+
     /// Sort a mounted table by column keys and reveal its retained selection.
     pub fn sort_table(&mut self, key: Key, columns: &[crate::TableSort]) -> Result<bool, Error> {
         self.ensure_open()?;
@@ -1428,6 +1469,51 @@ impl Session {
             .editor
             .finish_host_validation(ticket.revision, results)
             .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))
+    }
+
+    /// Snapshot the outstanding completion request for a mounted field's current value.
+    ///
+    /// Each value revision has at most one request. Repeating the call returns the
+    /// same ticket until the host finishes it or the value changes.
+    pub fn begin_field_completion(
+        &self,
+        key: Key,
+    ) -> Result<Option<crate::FieldCompletionRequest>, Error> {
+        self.ensure_open()?;
+        let editor = self.widget_value(key)?;
+        if editor.completion().is_none() {
+            return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
+        }
+        let generation = self.task_owner(key)?.generation;
+        Ok(editor.completion_request(generation))
+    }
+
+    /// Publish the host's completion for a pending ticket. `None` reports no
+    /// completion. Tickets from an earlier mount, provider or value revision return false.
+    pub fn finish_field_completion(
+        &mut self,
+        key: Key,
+        ticket: crate::FieldCompletionTicket,
+        completion: Option<String>,
+    ) -> Result<bool, Error> {
+        self.ensure_open()?;
+        if self
+            .component(key)
+            .is_none_or(|component| component.id.generation != ticket.generation)
+        {
+            return Ok(false);
+        }
+        let Some(Widget::Editor(widget)) = self.widget_mut(key) else {
+            return Ok(false);
+        };
+        let accepted = widget
+            .editor
+            .finish_completion(ticket, completion)
+            .map_err(|()| Error::InvalidView(ViewError::InvalidWidget(key)))?;
+        if accepted {
+            self.invalidate(Invalidation::Paint);
+        }
+        Ok(accepted)
     }
 
     pub(crate) fn widget_mut(&mut self, key: Key) -> Option<&mut Widget> {
@@ -1619,6 +1705,37 @@ impl Session {
         let ticket = self.next_directory_ticket;
         let now = self.scheduler.now();
         let widget = self.widget_mut(key).expect("widget was checked");
+        if let (
+            Widget::Tree(tree),
+            InteractionInput::Key {
+                key: KeySymbol::Character(' '),
+                modifiers,
+                ..
+            },
+        ) = (&mut *widget, input)
+            && *modifiers
+                == (crate::Modifiers {
+                    shift: true,
+                    ..crate::Modifiers::default()
+                })
+        {
+            let outcomes = tree.toggle_siblings(ticket, bounds.height);
+            if outcomes.is_empty() {
+                return Ok(false);
+            }
+            let requested = outcomes
+                .iter()
+                .filter(|outcome| matches!(outcome, WidgetOutcome::DirectoryRequested { .. }))
+                .count();
+            self.next_directory_ticket = ticket
+                .checked_add(requested as u64)
+                .expect("directory tickets exhausted");
+            for outcome in outcomes {
+                self.queue_widget(key, outcome);
+            }
+            self.invalidate_widget_width();
+            return Ok(true);
+        }
         let before = widget.rows();
         let outcome = match (&mut *widget, markdown, wrapped_editor) {
             (Widget::Markdown(view), Some((viewport, links)), _) => {

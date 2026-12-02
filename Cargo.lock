@@ -1108,6 +1108,7 @@ dependencies = [
  "csscolorparser",
  "fluent-uri",
  "getrandom 0.3.4",
+ "libc",
  "pulldown-cmark",
  "regex",
  "serde",
@@ -1117,6 +1118,7 @@ dependencies = [
  "termite-render",
  "termwiz",
  "tiny_http",
+ "unicase",
  "unicode-segmentation",
  "unicode-width",
 ]

@@ -15,9 +15,9 @@ use crate::{
     AttributedRichText, AttributedTextSpan, Blink, Choice, ChoiceItem, ChoiceKind, Easing,
     EditMode, Editor, EditorSyntax, FLOATING_SELECT_ROWS, LogHighlight, LogHighlightRule,
     LogScroll, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion, MotionProperty,
-    MotionTiming, MotionValue, RichText, SelectAppearance, SelectPresentation, SelectValuePolicy,
-    TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, TextTarget, Underline,
-    Validation, ViewError, Widget,
+    MotionTiming, MotionValue, RadioMode, RichText, SelectAppearance, SelectPresentation,
+    SelectValuePolicy, TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle,
+    TextTarget, Underline, Validation, ViewError, Widget,
 };
 use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
@@ -104,6 +104,14 @@ enum Request {
     ColorDepth {
         depth: SceneDepth,
     },
+    ColorPolicy {
+        #[serde(default)]
+        palette: ScenePaletteHandling,
+        #[serde(default)]
+        no_color: SceneNoColor,
+        ansi_palette: Option<[u32; 16]>,
+    },
+    ColorPolicyState {},
     AdvanceClock {
         millis: u64,
     },
@@ -201,15 +209,27 @@ enum Request {
     },
     ScrollTo {
         key: Key,
-        x: u16,
-        y: u16,
+        x: Option<u16>,
+        y: Option<u16>,
         #[serde(default)]
         force: bool,
+        motion: Option<SceneScrollMotion>,
+    },
+    ScrollBy {
+        key: Key,
+        x: Option<i32>,
+        y: Option<i32>,
+        #[serde(default)]
+        force: bool,
+        motion: Option<SceneScrollMotion>,
     },
     RevealComponent {
         key: Key,
         #[serde(default)]
         force: bool,
+        #[serde(default)]
+        align: crate::RevealAlignment,
+        motion: Option<SceneScrollMotion>,
     },
     Input {
         input: SceneInput,
@@ -243,6 +263,11 @@ enum Request {
     },
     RestoreMaximized,
     Maximized,
+    PollDeferredMounts,
+    SetEscapeToRestore {
+        enabled: bool,
+    },
+    EscapeToRestore,
     PollFocusEvents,
     PollClick,
     SetClickInterval {
@@ -278,17 +303,45 @@ enum Request {
     CapturePointer {
         owner: Option<Key>,
     },
+    ComponentNotifications {
+        key: Key,
+        enabled: bool,
+    },
+    PollComponentNotification {},
     BindKey {
         scope: BindingScope,
         binding: KeyBinding,
     },
     KeyHints,
+    SetKeymap {
+        keymap: crate::Keymap,
+    },
+    UpdateKeymap {
+        keymap: crate::Keymap,
+    },
+    Keymap,
     HeaderTall {
         key: Key,
     },
     SetHeaderTall {
         key: Key,
         tall: bool,
+    },
+    SetDigits {
+        key: Key,
+        text: String,
+    },
+    HeaderClock {
+        key: Key,
+    },
+    SetHeaderClock {
+        key: Key,
+        clock: Option<SceneHeaderClock>,
+    },
+    WallTime,
+    SetWallTime {
+        #[serde(deserialize_with = "wall_time")]
+        time: crate::WallTime,
     },
     NameScreen {
         name: String,
@@ -359,6 +412,8 @@ enum Request {
     },
     BeginCommandQuery {
         text: String,
+        #[serde(default)]
+        mode: crate::CommandMatchMode,
     },
     PublishCommands {
         ticket: u64,
@@ -371,6 +426,17 @@ enum Request {
         id: String,
     },
     CancelCommandQuery,
+    SetSystemCommands {
+        #[serde(default)]
+        provider: bool,
+        #[serde(default)]
+        quit_action: Option<crate::ActionId>,
+    },
+    SystemCommands,
+    HelpPanel,
+    SetHelpPanel {
+        shown: bool,
+    },
     TextAt {
         column: u16,
         row: u16,
@@ -416,6 +482,18 @@ enum Request {
     TextSelection,
     CopyTextSelection,
     ClearTextSelection,
+    SetScreenSelection {
+        enabled: bool,
+    },
+    ScreenSelection,
+    ClipboardExport,
+    SetClipboardExport {
+        enabled: bool,
+    },
+    CopyToClipboard {
+        text: String,
+    },
+    Bell,
     JumpMarkdown {
         key: Key,
         heading: usize,
@@ -438,6 +516,17 @@ enum Request {
     SetScreenTitles {
         titles: ScreenTitles,
     },
+    SetBreakpoints {
+        horizontal: Option<Vec<crate::Breakpoint>>,
+        vertical: Option<Vec<crate::Breakpoint>>,
+    },
+    Breakpoints,
+    SetScreenBreakpoints {
+        horizontal: Option<Vec<crate::Breakpoint>>,
+        vertical: Option<Vec<crate::Breakpoint>>,
+    },
+    ScreenBreakpoints,
+    BreakpointClasses,
     SetPane {
         key: Key,
         pane: Option<Key>,
@@ -515,6 +604,15 @@ enum Request {
         stream: crate::OutputStream,
         text: String,
     },
+    SubscribeOutput {
+        key: Key,
+        streams: Vec<crate::OutputStream>,
+        #[serde(default)]
+        delivery: crate::OutputDelivery,
+    },
+    UnsubscribeOutput {
+        key: Key,
+    },
     ScrollLog {
         key: Key,
         x: u16,
@@ -523,6 +621,12 @@ enum Request {
     PollWidget,
     WidgetState {
         key: Key,
+    },
+    SetRadioValue {
+        key: Key,
+        item: Key,
+        value: bool,
+        generation: Option<u64>,
     },
     ValidateField {
         key: Key,
@@ -534,6 +638,14 @@ enum Request {
         key: Key,
         ticket: crate::FieldValidationTicket,
         results: Vec<crate::FieldValidationResult>,
+    },
+    BeginFieldCompletion {
+        key: Key,
+    },
+    FinishFieldCompletion {
+        key: Key,
+        ticket: crate::FieldCompletionTicket,
+        completion: Option<String>,
     },
     SortTable {
         key: Key,
@@ -574,6 +686,7 @@ enum Request {
     },
     TransportCapabilities,
     BackendProfiles,
+    FeatureCapabilities {},
     Cursor,
     SetCursor {
         cursor: Option<Cursor>,
@@ -623,6 +736,26 @@ enum SceneMotionTiming {
     Speed(f64),
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneScrollMotion {
+    timing: SceneMotionTiming,
+    #[serde(default)]
+    easing: Easing,
+    action: Option<u64>,
+}
+
+fn scroll_options(force: bool, motion: Option<SceneScrollMotion>) -> crate::ScrollOptions {
+    crate::ScrollOptions {
+        force,
+        motion: motion.map(|motion| crate::ScrollMotion {
+            timing: motion.timing.into(),
+            easing: motion.easing,
+            action: motion.action,
+        }),
+    }
+}
+
 impl From<SceneMotionTiming> for MotionTiming {
     fn from(timing: SceneMotionTiming) -> Self {
         match timing {
@@ -630,6 +763,54 @@ impl From<SceneMotionTiming> for MotionTiming {
             SceneMotionTiming::Speed(units_per_second) => Self::Speed(units_per_second),
         }
     }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum ScenePaletteHandling {
+    #[default]
+    Native,
+    Rgb,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneNoColor {
+    Explicit(bool),
+    Sample(SceneNoColorSource),
+}
+
+impl Default for SceneNoColor {
+    fn default() -> Self {
+        Self::Explicit(false)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneNoColorSource {
+    Environment,
+}
+
+fn color_policy_state(state: crate::ColorPolicyState) -> Value {
+    let policy = state.policy;
+    json!({
+        "palette": match policy.palette {
+            crate::PaletteHandling::Native => "native",
+            crate::PaletteHandling::Rgb => "rgb",
+        },
+        "no_color": match policy.no_color {
+            crate::NoColorPreference::Disabled => json!(false),
+            crate::NoColorPreference::Enabled => json!(true),
+            crate::NoColorPreference::Environment => json!("environment"),
+        },
+        "ansi_palette": policy.ansi_palette.map(|palette| {
+            palette.map(|rgb| crate::render::encode_color(Color::Rgb(rgb[0], rgb[1], rgb[2])))
+        }),
+        "no_color_preference": state.no_color_preference,
+        "ansi": state.ansi,
+        "nocolor": state.no_color,
+    })
 }
 
 #[derive(Deserialize)]
@@ -1014,6 +1195,140 @@ impl SceneInlineText {
     }
 }
 
+/// The opt-in chart presentation. See `ChartPresentation`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartPresentation {
+    rows: u16,
+    x: SceneChartAxis,
+    y: SceneChartAxis,
+    #[serde(default)]
+    datasets: Vec<SceneChartDataset>,
+    #[serde(default = "default_chart_legend")]
+    legend: Option<SceneChartLegend>,
+}
+
+fn default_chart_legend() -> Option<SceneChartLegend> {
+    Some(SceneChartLegend::default())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartAxis {
+    min: f64,
+    max: f64,
+    title: Option<SceneInlineText>,
+    #[serde(default)]
+    ticks: Vec<SceneInlineText>,
+    #[serde(default)]
+    alignment: crate::ChartAlignment,
+    #[serde(default)]
+    style: SceneTextStyle,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartPoint {
+    x: f64,
+    y: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartDataset {
+    name: Option<SceneInlineText>,
+    kind: crate::ChartDatasetKind,
+    #[serde(default)]
+    points: Vec<SceneChartPoint>,
+    style: Option<SceneTextStyle>,
+    marker: Option<crate::MarkerMode>,
+    #[serde(default)]
+    baseline: f64,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneChartLegend {
+    position: crate::ChartLegendPosition,
+    width: SceneChartLegendLimit,
+    height: SceneChartLegendLimit,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum SceneChartLegendLimit {
+    Cells(u16),
+    Fraction(f64),
+    Uncapped,
+}
+
+impl Default for SceneChartLegendLimit {
+    fn default() -> Self {
+        Self::Fraction(0.25)
+    }
+}
+
+impl SceneChartLegendLimit {
+    fn build(self) -> crate::ChartLegendLimit {
+        match self {
+            Self::Cells(cells) => crate::ChartLegendLimit::Cells(cells),
+            Self::Fraction(fraction) => crate::ChartLegendLimit::Fraction(fraction),
+            Self::Uncapped => crate::ChartLegendLimit::Uncapped,
+        }
+    }
+}
+
+impl SceneChartAxis {
+    fn build(self) -> Result<crate::ChartAxis, DocumentError> {
+        Ok(crate::ChartAxis {
+            min: self.min,
+            max: self.max,
+            title: self.title.map(SceneInlineText::build).transpose()?,
+            ticks: self
+                .ticks
+                .into_iter()
+                .map(SceneInlineText::build)
+                .collect::<Result<_, _>>()?,
+            alignment: self.alignment,
+            style: self.style.build()?,
+        })
+    }
+}
+
+impl SceneChartPresentation {
+    fn build(self) -> Result<crate::ChartPresentation, DocumentError> {
+        let datasets = self
+            .datasets
+            .into_iter()
+            .map(|dataset| {
+                Ok(crate::ChartDataset {
+                    name: dataset.name.map(SceneInlineText::build).transpose()?,
+                    kind: dataset.kind,
+                    points: dataset
+                        .points
+                        .iter()
+                        .map(|point| (point.x, point.y))
+                        .collect(),
+                    style: dataset.style.map(SceneTextStyle::build).transpose()?,
+                    marker: dataset.marker,
+                    baseline: dataset.baseline,
+                })
+            })
+            .collect::<Result<_, DocumentError>>()?;
+        Ok(crate::ChartPresentation {
+            rows: self.rows,
+            x: self.x.build()?,
+            y: self.y.build()?,
+            datasets,
+            legend: self.legend.map(|legend| crate::ChartLegend {
+                position: legend.position,
+                width: legend.width.build(),
+                height: legend.height.build(),
+            }),
+        })
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SceneGaugeSegment {
@@ -1029,6 +1344,79 @@ impl SceneGaugeSegment {
     ) -> Result<crate::LineGaugeSegment, DocumentError> {
         Ok(crate::LineGaugeSegment {
             symbol: self.symbol.unwrap_or(default.symbol),
+            style: self
+                .style
+                .map(SceneTextStyle::build)
+                .transpose()?
+                .unwrap_or(default.style),
+            attributes: self
+                .attributes
+                .map(SceneTextAttributes::build)
+                .transpose()?
+                .unwrap_or(default.attributes),
+        })
+    }
+}
+
+/// A gradient stop: a bare color code (evenly spaced) or a positioned stop.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneGradientStop {
+    Color(u32),
+    Positioned(ScenePositionedStop),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScenePositionedStop {
+    position: f64,
+    color: u32,
+}
+
+fn gradient_stops(
+    key: Key,
+    stops: Vec<SceneGradientStop>,
+) -> Result<Vec<crate::GradientStop>, DocumentError> {
+    if stops
+        .iter()
+        .all(|stop| matches!(stop, SceneGradientStop::Color(_)))
+    {
+        let colors = stops
+            .into_iter()
+            .map(|stop| match stop {
+                SceneGradientStop::Color(code) => color(code),
+                SceneGradientStop::Positioned(_) => unreachable!("bare colors"),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok(crate::GradientStop::even(&colors));
+    }
+    stops
+        .into_iter()
+        .map(|stop| match stop {
+            SceneGradientStop::Positioned(stop) => {
+                Ok(crate::GradientStop::new(stop.position, color(stop.color)?))
+            }
+            // Mixing bare and positioned stops is ambiguous.
+            SceneGradientStop::Color(_) => {
+                Err(Error::InvalidView(ViewError::InvalidWidget(key)).into())
+            }
+        })
+        .collect()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneProgressSegment {
+    style: Option<SceneTextStyle>,
+    attributes: Option<SceneTextAttributes>,
+}
+
+impl SceneProgressSegment {
+    fn build(
+        self,
+        default: crate::ProgressBarSegment,
+    ) -> Result<crate::ProgressBarSegment, DocumentError> {
+        Ok(crate::ProgressBarSegment {
             style: self
                 .style
                 .map(SceneTextStyle::build)
@@ -1092,6 +1480,7 @@ struct SceneSparklinePresentation {
     absent_style: SceneTextStyle,
     #[serde(default)]
     absent_attributes: SceneTextAttributes,
+    summary: Option<crate::SparklineSummary>,
 }
 
 impl SceneSparklinePresentation {
@@ -1112,8 +1501,59 @@ impl SceneSparklinePresentation {
             absent_symbol: self.absent_symbol.unwrap_or(default.absent_symbol),
             absent_style: self.absent_style.build()?,
             absent_attributes: self.absent_attributes.build()?,
+            summary: self.summary,
         })
     }
+}
+
+/// A header clock slot; formats are validated while the request is parsed.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneHeaderClock {
+    #[serde(default, deserialize_with = "clock_format")]
+    format: crate::ClockFormat,
+    #[serde(default = "default_clock_width")]
+    width: NonZeroU16,
+    #[serde(default = "default_true")]
+    show: bool,
+}
+
+impl SceneHeaderClock {
+    fn build(self) -> crate::HeaderClock {
+        crate::HeaderClock {
+            format: self.format,
+            width: self.width,
+            show: self.show,
+        }
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_clock_width() -> NonZeroU16 {
+    crate::HeaderClock::DEFAULT_WIDTH
+}
+
+fn clock_format<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<crate::ClockFormat, D::Error> {
+    let source = String::deserialize(deserializer)?;
+    crate::ClockFormat::parse(&source).map_err(serde::de::Error::custom)
+}
+
+fn wall_time<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<crate::WallTime, D::Error> {
+    let source = String::deserialize(deserializer)?;
+    crate::WallTime::parse(&source).map_err(serde::de::Error::custom)
+}
+
+fn header_clock_json(clock: Option<crate::HeaderClock>) -> Value {
+    clock.map_or(Value::Null, |clock| {
+        json!({ "format": clock.format.source(), "width": clock.width, "show": clock.show })
+    })
 }
 
 #[derive(Default, Deserialize)]
@@ -1124,6 +1564,80 @@ struct SceneFooterOptions {
     deduplicate_actions: bool,
     groups: Vec<crate::FooterGroup>,
     palette: Option<crate::FooterPalette>,
+    key_style: Option<SceneFooterRunStyle>,
+    description_style: Option<SceneFooterRunStyle>,
+}
+
+impl SceneFooterOptions {
+    fn hint_styles(
+        key: Option<SceneFooterRunStyle>,
+        description: Option<SceneFooterRunStyle>,
+    ) -> Result<Option<crate::FooterHintStyles>, DocumentError> {
+        if key.is_none() && description.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(crate::FooterHintStyles {
+            key: key.unwrap_or_default().build()?,
+            description: description.unwrap_or_default().build()?,
+        }))
+    }
+}
+
+/// Colors and inline attributes for a header or footer run, without text.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneChromeTextStyle {
+    style: SceneTextStyle,
+    attributes: SceneTextAttributes,
+}
+
+impl SceneChromeTextStyle {
+    fn build(self) -> Result<crate::ChromeTextStyle, DocumentError> {
+        Ok(crate::ChromeTextStyle {
+            style: self.style.build()?,
+            attributes: self.attributes.build()?,
+        })
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneFooterRunStyle {
+    style: SceneTextStyle,
+    attributes: SceneTextAttributes,
+    padding: SceneHorizontalPadding,
+}
+
+/// One cell count for both sides, or `[left, right]`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneHorizontalPadding {
+    Both(u16),
+    Sides([u16; 2]),
+}
+
+impl Default for SceneHorizontalPadding {
+    fn default() -> Self {
+        Self::Both(0)
+    }
+}
+
+impl SceneFooterRunStyle {
+    fn build(self) -> Result<crate::FooterRunStyle, DocumentError> {
+        let [left, right] = match self.padding {
+            SceneHorizontalPadding::Both(cells) => [cells, cells],
+            SceneHorizontalPadding::Sides(sides) => sides,
+        };
+        Ok(crate::FooterRunStyle {
+            text: SceneChromeTextStyle {
+                style: self.style,
+                attributes: self.attributes,
+            }
+            .build()?,
+            padding_left: left,
+            padding_right: right,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -1140,9 +1654,39 @@ struct SceneNode {
     #[serde(default)]
     selectable: bool,
     tooltip: Option<SceneInlineText>,
+    #[serde(default)]
+    mount: SceneMount,
+    stage_interval_ms: Option<u64>,
+    item_grid: Option<SceneItemGrid>,
     #[serde(flatten)]
     layout: SceneLayout,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneItemGrid {
+    min_column_width: u16,
+    #[serde(default = "default_true")]
+    stretch_height: bool,
+}
+
+impl SceneItemGrid {
+    fn build(self) -> crate::ItemGrid {
+        crate::ItemGrid::new(self.min_column_width).stretch_height(self.stretch_height)
+    }
+}
+
+#[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum SceneMount {
+    #[default]
+    Immediate,
+    Deferred,
+    Staged,
+}
+
+/// Textual's Reveal schedules each later child 20 ms after the previous one.
+const DEFAULT_STAGE_INTERVAL_MS: u64 = 20;
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -1196,6 +1740,9 @@ enum SceneLayout {
         #[serde(default)]
         options: crate::HeaderOptions,
         action: Option<crate::HeaderAction>,
+        title_style: Option<SceneChromeTextStyle>,
+        subtitle_style: Option<SceneChromeTextStyle>,
+        clock: Option<SceneHeaderClock>,
     },
     Footer {
         #[serde(default)]
@@ -1208,11 +1755,18 @@ enum SceneLayout {
         rows: u16,
     },
     Separator,
+    Rule {
+        #[serde(default)]
+        orientation: crate::RuleOrientation,
+        #[serde(default)]
+        stroke: crate::RuleStroke,
+    },
     Placeholder {
         text: String,
     },
     Digits {
-        value: i64,
+        value: Option<i64>,
+        text: Option<String>,
     },
     Welcome {
         title: String,
@@ -1222,7 +1776,7 @@ enum SceneLayout {
         mode: PaneMode,
         active: Option<Key>,
         items: Vec<ScenePane>,
-        tab_strip: Option<crate::TabStrip>,
+        tab_strip: Option<SceneTabStrip>,
         collapsible_symbols: Option<crate::CollapsibleSymbols>,
         #[serde(default)]
         allow_empty_selection: bool,
@@ -1239,6 +1793,24 @@ enum SceneLayout {
         #[serde(default)]
         indicator: ProgressKind,
     },
+    ProgressBar {
+        #[serde(default)]
+        progress: f64,
+        #[serde(default)]
+        total: Option<f64>,
+        #[serde(default)]
+        phase: u64,
+        #[serde(default)]
+        gradient: Vec<SceneGradientStop>,
+        bar: Option<SceneProgressSegment>,
+        track: Option<SceneProgressSegment>,
+        #[serde(default = "default_true")]
+        show_bar: bool,
+        #[serde(default = "default_true")]
+        show_percentage: bool,
+        #[serde(default = "default_true")]
+        show_eta: bool,
+    },
     LineGauge {
         #[serde(default)]
         position: u64,
@@ -1254,9 +1826,12 @@ enum SceneLayout {
         presentation: Option<Box<SceneSparklinePresentation>>,
     },
     Chart {
-        chart: Chart,
+        #[serde(default)]
+        chart: Option<Chart>,
         #[serde(default)]
         marker_modes: Vec<Option<crate::MarkerMode>>,
+        #[serde(default)]
+        presentation: Option<Box<SceneChartPresentation>>,
     },
     Calendar {
         date: CalendarDate,
@@ -1340,6 +1915,7 @@ enum SceneLayout {
         #[serde(default)]
         search: bool,
         prompt: Option<String>,
+        radio_mode: Option<RadioMode>,
     },
     Button {
         text: String,
@@ -1398,6 +1974,7 @@ struct SceneEditorOptions {
     syntax: Option<EditorSyntax>,
     indent: Option<String>,
     suggestions: Vec<String>,
+    completion: Option<crate::FieldCompletion>,
 }
 
 impl SceneEditorOptions {
@@ -1426,6 +2003,7 @@ impl SceneEditorOptions {
             editor.indent = indent;
         }
         editor.set_suggestions(self.suggestions);
+        editor.set_completion(self.completion)?;
         Ok(editor)
     }
 }
@@ -1501,6 +2079,14 @@ struct SceneGridItem {
     #[serde(default = "one")]
     row_span: u16,
     node: SceneNode,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneTabStrip {
+    divider: Option<String>,
+    active_underline: crate::Underline,
+    track: Option<crate::TabTrack>,
 }
 
 #[derive(Deserialize)]
@@ -1648,9 +2234,25 @@ impl SceneNode {
             border_subtitle,
             selectable,
             tooltip,
+            mount,
+            stage_interval_ms,
+            item_grid,
             layout,
         } = self;
         let mut node = layout.build(key)?;
+        node = node.with_mount(match (mount, stage_interval_ms) {
+            (SceneMount::Immediate, None) => crate::MountMode::Immediate,
+            (SceneMount::Deferred, None) => crate::MountMode::Deferred,
+            (SceneMount::Staged, interval) => crate::MountMode::Staged {
+                interval: Duration::from_millis(interval.unwrap_or(DEFAULT_STAGE_INTERVAL_MS)),
+            },
+            (_, Some(_)) => {
+                return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into());
+            }
+        });
+        if let Some(grid) = item_grid {
+            node = node.with_item_grid(grid.build());
+        }
         if let Some(id) = id {
             node = node.identified(id);
         }
@@ -1744,7 +2346,25 @@ impl SceneLayout {
                 property,
                 child,
             } => Node::animated(key, transition, property, child.build()?),
-            Self::Header { options, action } => Node::header_with_action(key, options, action),
+            Self::Header {
+                options,
+                action,
+                title_style,
+                subtitle_style,
+                clock,
+            } => {
+                let styles = if title_style.is_none() && subtitle_style.is_none() {
+                    None
+                } else {
+                    Some(crate::HeaderTitleStyles {
+                        title: title_style.unwrap_or_default().build()?,
+                        subtitle: subtitle_style.unwrap_or_default().build()?,
+                    })
+                };
+                Node::header_with_action(key, options, action)
+                    .with_header_title_styles(styles)
+                    .with_header_clock(clock.map(SceneHeaderClock::build))
+            }
             Self::Footer { options } => Node::footer_with_groups(
                 key,
                 crate::FooterOptions {
@@ -1756,12 +2376,30 @@ impl SceneLayout {
                 },
                 options.groups,
             )
-            .with_footer_palette(options.palette),
+            .with_footer_palette(options.palette)
+            .with_footer_hint_styles(SceneFooterOptions::hint_styles(
+                options.key_style,
+                options.description_style,
+            )?),
             Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
             Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
             Self::Separator => Node::chrome(key, Chrome::Separator),
             Self::Placeholder { text } => Node::chrome(key, Chrome::Placeholder(text)),
-            Self::Digits { value } => Node::chrome(key, Chrome::Digits(value)),
+            Self::Rule {
+                orientation,
+                stroke,
+            } => Node::rule(
+                key,
+                crate::Rule {
+                    orientation,
+                    stroke,
+                },
+            ),
+            Self::Digits { value, text } => match (value, text) {
+                (Some(value), None) => Node::chrome(key, Chrome::Digits(value)),
+                (None, Some(text)) => Node::formatted_digits(key, text),
+                _ => return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into()),
+            },
             Self::Welcome { title, subtitle } => {
                 Node::chrome(key, Chrome::Welcome { title, subtitle })
             }
@@ -1791,7 +2429,19 @@ impl SceneLayout {
                     if mode != PaneMode::Tabs {
                         return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
                     }
-                    Node::tabs_with_strip(key, items, active, strip)
+                    let node = Node::tabs_with_strip(
+                        key,
+                        items,
+                        active,
+                        crate::TabStrip {
+                            divider: strip.divider,
+                            active_underline: strip.active_underline,
+                        },
+                    );
+                    match strip.track {
+                        Some(track) => node.with_tab_track(track),
+                        None => node,
+                    }
                 } else {
                     Node::panes(key, mode, items, active)
                 };
@@ -1820,6 +2470,33 @@ impl SceneLayout {
                 }
                 .display(),
             ),
+            Self::ProgressBar {
+                progress,
+                total,
+                phase,
+                gradient,
+                bar,
+                track,
+                show_bar,
+                show_percentage,
+                show_eta,
+            } => {
+                let default = crate::ProgressBar::default();
+                let mut widget = crate::ProgressBar::new(progress, total)
+                    .with_gradient(gradient_stops(key, gradient)?)
+                    .with_slots(show_bar, show_percentage, show_eta)
+                    .with_segments(
+                        bar.map(|segment| segment.build(default.bar))
+                            .transpose()?
+                            .unwrap_or(default.bar),
+                        track
+                            .map(|segment| segment.build(default.track))
+                            .transpose()?
+                            .unwrap_or(default.track),
+                    );
+                widget.phase = phase;
+                Node::progress_bar(key, widget)
+            }
             Self::LineGauge {
                 position,
                 total,
@@ -1883,13 +2560,17 @@ impl SceneLayout {
             Self::Chart {
                 chart,
                 marker_modes,
-            } => {
-                if marker_modes.is_empty() {
+                presentation,
+            } => match (chart, presentation) {
+                (Some(chart), None) if marker_modes.is_empty() => {
                     Node::widget(key, Widget::chart(chart))
-                } else {
-                    Node::chart_with_markers(key, chart, marker_modes)
                 }
-            }
+                (Some(chart), None) => Node::chart_with_markers(key, chart, marker_modes),
+                (None, Some(presentation)) if marker_modes.is_empty() => {
+                    Node::chart_presentation(key, presentation.build()?)
+                }
+                _ => return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into()),
+            },
             Self::Calendar {
                 date,
                 featured,
@@ -2041,6 +2722,7 @@ impl SceneLayout {
                 value_policy,
                 search,
                 prompt,
+                radio_mode,
             } => {
                 let select_options = presentation.is_some()
                     || appearance.is_some()
@@ -2048,7 +2730,9 @@ impl SceneLayout {
                     || search
                     || prompt.is_some();
                 let invalid = || Error::InvalidView(ViewError::InvalidWidget(key));
-                if select_options && control != ChoiceKind::Select {
+                if (select_options && control != ChoiceKind::Select)
+                    || (radio_mode.is_some() && control != ChoiceKind::Radio)
+                {
                     return Err(invalid().into());
                 }
                 let presentation = presentation.unwrap_or_default();
@@ -2066,7 +2750,8 @@ impl SceneLayout {
                     .with_button_first(button_first.unwrap_or(true))
                     .with_presentation(presentation)
                     .with_appearance(appearance.unwrap_or_default())
-                    .with_search(search);
+                    .with_search(search)
+                    .with_radio_mode(radio_mode.unwrap_or_default());
                 if let Some(prompt) = prompt {
                     choice = choice.with_prompt(prompt);
                 }
@@ -2270,6 +2955,99 @@ struct OpenRequest {
     options: SessionOptions,
 }
 
+/// Names of the ABI 1 capability mask bits, indexed by bit position.
+///
+/// Each name is the lowercase form of the C header constant without its
+/// `TERMITE_CAP_` prefix. The `feature_capabilities` document operation
+/// reports every one of them.
+pub const LEGACY_FEATURES: [&str; 63] = [
+    "dashboard_document",
+    "interaction_document",
+    "content_document",
+    "transport_options",
+    "pointer_boundaries",
+    "focus_events",
+    "screen_modes",
+    "help_panels",
+    "message_routing",
+    "reactive_state",
+    "scroll_regions",
+    "scrollbars",
+    "scrollbar_interaction",
+    "scrollbar_stylesheet",
+    "theme_palettes",
+    "border_captions",
+    "pointer_shapes",
+    "force_scroll",
+    "session_subtitle",
+    "terminal_suspension",
+    "output_routing",
+    "timer_control",
+    "worker_groups",
+    "worker_progress",
+    "table_labels",
+    "styled_table_cells",
+    "table_row_heights",
+    "table_row_styles",
+    "table_sort_and_widths",
+    "field_validators",
+    "input_templates",
+    "validation_events",
+    "pattern_validators",
+    "host_validators",
+    "log_operations",
+    "log_wrap",
+    "log_line_limit",
+    "log_text_format",
+    "log_repr_highlight",
+    "log_highlight_rules",
+    "log_renderable",
+    "log_write_scroll",
+    "log_width_options",
+    "log_deferred_writes",
+    "log_animated_scroll",
+    "component_queries",
+    "timer_missed_ticks",
+    "timer_diagnostics",
+    "worker_states",
+    "reactive_refresh",
+    "table_cell_geometry",
+    "table_cursor_style",
+    "table_cursor_movement",
+    "table_click_activation",
+    "table_animated_reveal",
+    "attributed_snapshot",
+    "attributed_text",
+    "tab_strip",
+    "calendar_events",
+    "calendar_presentation",
+    "line_gauge",
+    "sparkline_presentation",
+    "footer_actions",
+];
+
+/// Named document features without a bit in the ABI 1 capability mask,
+/// with the ABI minor version that first supported each one.
+///
+/// A consumer that loads a library older than the `feature_capabilities`
+/// operation can compare the loaded ABI minor with these versions instead.
+pub const NAMED_FEATURES: [(&str, u16); 1] = [("radio_modes", 93)];
+
+/// Return the sorted, stable, lowercase names of the document features the
+/// shared runtime supports.
+///
+/// The catalog does not depend on a session, its backend or its terminal.
+/// Query the transport capabilities of a session for options that depend on
+/// the active backend.
+pub fn feature_capabilities() -> Vec<&'static str> {
+    let mut names: Vec<_> = LEGACY_FEATURES
+        .into_iter()
+        .chain(NAMED_FEATURES.into_iter().map(|(name, _)| name))
+        .collect();
+    names.sort_unstable();
+    names
+}
+
 /// Open a session from a versioned JSON options document.
 pub fn open(request: &str) -> Result<Session, DocumentError> {
     let request: OpenRequest = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
@@ -2326,17 +3104,7 @@ impl Request {
         Ok(match self {
             Self::Submit { root } => {
                 let changes = session.submit_with_lifecycle(root.build()?)?;
-                let lifecycle: Vec<_> = changes
-                    .into_iter()
-                    .map(|change| {
-                        let (event, node) = match change {
-                            Lifecycle::Mounted(node) => ("mounted", node),
-                            Lifecycle::Unmounted(node) => ("unmounted", node),
-                        };
-                        json!({ "event": event, "component": component(node) })
-                    })
-                    .collect();
-                json!({ "lifecycle": lifecycle })
+                json!({ "lifecycle": lifecycle(changes) })
             }
             Self::Query { selector, parent, children_only } => {
                 json!({ "keys": session.query_components(&selector, parent, children_only)? })
@@ -2435,6 +3203,36 @@ impl Request {
                 })?;
                 json!(null)
             }
+            Self::ColorPolicy { palette, no_color, ansi_palette } => {
+                let ansi_palette = ansi_palette
+                    .map(|codes| {
+                        let mut palette = [[0; 3]; 16];
+                        for (slot, code) in palette.iter_mut().zip(codes) {
+                            let Color::Rgb(red, green, blue) = color(code)? else {
+                                return Err(DocumentError::InvalidColor(code));
+                            };
+                            *slot = [red, green, blue];
+                        }
+                        Ok(palette)
+                    })
+                    .transpose()?;
+                let policy = crate::ColorPolicy {
+                    palette: match palette {
+                        ScenePaletteHandling::Native => crate::PaletteHandling::Native,
+                        ScenePaletteHandling::Rgb => crate::PaletteHandling::Rgb,
+                    },
+                    no_color: match no_color {
+                        SceneNoColor::Explicit(false) => crate::NoColorPreference::Disabled,
+                        SceneNoColor::Explicit(true) => crate::NoColorPreference::Enabled,
+                        SceneNoColor::Sample(SceneNoColorSource::Environment) => {
+                            crate::NoColorPreference::Environment
+                        }
+                    },
+                    ansi_palette,
+                };
+                color_policy_state(session.set_color_policy(policy)?)
+            }
+            Self::ColorPolicyState {} => color_policy_state(session.color_policy()?),
             Self::AdvanceClock { millis } => {
                 session.advance_clock(Duration::from_millis(millis))?;
                 json!(null)
@@ -2516,17 +3314,17 @@ impl Request {
             }
             Self::PendingRecomposition => json!(session.pending_recomposition()?),
             Self::ScrollState { key } => json!(session.scroll_state(key)?),
-            Self::ScrollTo { key, x, y, force } => {
-                if force {
-                    session.scroll_to_forced(key, x, y)?;
-                } else {
-                    session.scroll_to(key, x, y)?;
-                }
+            Self::ScrollTo { key, x, y, force, motion } => {
+                session.scroll_to_with(key, x, y, scroll_options(force, motion))?;
                 Value::Null
             }
-            Self::RevealComponent { key, force } => {
-                let changed = if force { session.reveal_component_forced(key)? }
-                    else { session.reveal_component(key)? };
+            Self::ScrollBy { key, x, y, force, motion } => {
+                session.scroll_by(key, x, y, scroll_options(force, motion))?;
+                Value::Null
+            }
+            Self::RevealComponent { key, force, align, motion } => {
+                let changed =
+                    session.reveal_component_with(key, align, scroll_options(force, motion))?;
                 json!({ "changed": changed })
             }
             Self::Input { input } => {
@@ -2567,6 +3365,15 @@ impl Request {
             }
             Self::RestoreMaximized => json!({ "restored": session.restore_maximized()? }),
             Self::Maximized => json!(session.maximized()?),
+            Self::PollDeferredMounts => {
+                let changes = session.poll_deferred_mounts()?;
+                json!({ "lifecycle": lifecycle(changes), "pending": session.pending_mounts()? })
+            }
+            Self::SetEscapeToRestore { enabled } => {
+                session.set_escape_to_restore(enabled)?;
+                json!({ "escape_to_restore": enabled })
+            }
+            Self::EscapeToRestore => json!(session.escape_to_restore()?),
             Self::PollFocusEvents => json!(session.poll_focus_events()?),
             Self::PollClick => json!(session.poll_click()?),
             Self::SetClickInterval { interval_ms } => {
@@ -2594,13 +3401,34 @@ impl Request {
                 session.capture_pointer(owner)?;
                 json!(null)
             }
+            Self::ComponentNotifications { key, enabled } => {
+                session.set_component_notifications(key, enabled)?;
+                json!(null)
+            }
+            Self::PollComponentNotification {} => json!(session.poll_component_notification()?),
             Self::BindKey { scope, binding } => {
                 session.bind_key(scope, binding)?;
                 json!(null)
             }
             Self::KeyHints => json!(session.key_hints()?),
+            Self::SetKeymap { keymap } => json!({ "shadowed": session.set_keymap(keymap)? }),
+            Self::UpdateKeymap { keymap } => json!({ "shadowed": session.update_keymap(keymap)? }),
+            Self::Keymap => json!(session.keymap()?),
             Self::HeaderTall { key } => json!(session.header_tall(key)?),
             Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
+            Self::SetDigits { key, text } => json!({"changed": session.set_digits(key, text)?}),
+            Self::HeaderClock { key } => header_clock_json(session.header_clock(key)?),
+            Self::SetHeaderClock { key, clock } => json!({
+                "changed": session.set_header_clock(key, clock.map(SceneHeaderClock::build))?
+            }),
+            Self::WallTime => {
+                let time = session.wall_time()?;
+                json!({ "time": time.to_rfc3339(), "zone": time.zone() })
+            }
+            Self::SetWallTime { time } => {
+                session.set_wall_time(time)?;
+                Value::Null
+            }
             Self::NameScreen { name } => {
                 session.name_screen(name)?;
                 json!(null)
@@ -2710,7 +3538,9 @@ impl Request {
                 session.set_command_providers(providers)?;
                 json!(null)
             }
-            Self::BeginCommandQuery { text } => json!(session.begin_command_query(text)?),
+            Self::BeginCommandQuery { text, mode } => {
+                json!(session.begin_command_query_with(text, mode)?)
+            }
             Self::PublishCommands {
                 ticket,
                 provider,
@@ -2720,8 +3550,24 @@ impl Request {
             }
             Self::CommandMatches => json!(session.command_matches()?),
             Self::InvokeCommand { provider, id } => session
-                .invoke_command(&provider, &id)?
-                .map_or(Value::Null, event),
+                .run_command(&provider, &id)?
+                .map_or(Value::Null, command_invocation),
+            Self::SetSystemCommands {
+                provider,
+                quit_action,
+            } => {
+                session.set_system_commands(crate::SystemCommands {
+                    provider,
+                    quit_action,
+                })?;
+                Value::Null
+            }
+            Self::SystemCommands => json!(session.system_commands()?),
+            Self::HelpPanel => json!({ "shown": session.help_panel()? }),
+            Self::SetHelpPanel { shown } => {
+                session.set_help_panel(shown)?;
+                Value::Null
+            }
             Self::CancelCommandQuery => json!({ "cancelled": session.cancel_command_query()? }),
             Self::StartTransition {
                 id,
@@ -2764,6 +3610,11 @@ impl Request {
             Self::TextSelection => json!({ "selection": session.text_selection()? }),
             Self::CopyTextSelection => json!({ "text": session.copy_text_selection()? }),
             Self::ClearTextSelection => json!({ "cleared": session.clear_text_selection()? }),
+            Self::SetScreenSelection { enabled } => {
+                session.set_screen_selection(enabled)?;
+                json!({ "screen_selection": enabled })
+            }
+            Self::ScreenSelection => json!(session.screen_selection()?),
             Self::SuspendTerminal => json!({"changed": session.suspend_terminal()?}),
             Self::ResumeTerminal => json!({"changed": session.resume_terminal()?}),
             Self::TerminalSuspended => json!({"suspended": session.terminal_suspended()?}),
@@ -2771,6 +3622,13 @@ impl Request {
                 session.set_clipboard(value)?;
                 Value::Null
             }
+            Self::ClipboardExport => json!({"enabled": session.clipboard_export()?}),
+            Self::SetClipboardExport { enabled } => {
+                session.set_clipboard_export(enabled)?;
+                Value::Null
+            }
+            Self::CopyToClipboard { text } => transport_effect(session.copy_to_clipboard(text)?),
+            Self::Bell => transport_effect(session.bell()?),
             Self::JumpMarkdown { key, heading } => {
                 json!({"scroll":session.jump_markdown(key, heading)?})
             }
@@ -2788,6 +3646,17 @@ impl Request {
                 Value::Null
             }
             Self::ScreenTitles => json!(session.screen_titles()?),
+            Self::SetBreakpoints { horizontal, vertical } => {
+                session.set_breakpoints(crate::Breakpoints { horizontal, vertical })?;
+                json!({ "classes": session.breakpoint_classes()? })
+            }
+            Self::Breakpoints => json!(session.breakpoints()?),
+            Self::SetScreenBreakpoints { horizontal, vertical } => {
+                session.set_screen_breakpoints(crate::Breakpoints { horizontal, vertical })?;
+                json!({ "classes": session.breakpoint_classes()? })
+            }
+            Self::ScreenBreakpoints => json!(session.screen_breakpoints()?),
+            Self::BreakpointClasses => json!({ "classes": session.breakpoint_classes()? }),
             Self::SetScreenTitles { titles } => {
                 session.set_screen_titles(titles)?;
                 Value::Null
@@ -2846,6 +3715,18 @@ impl Request {
                 Value::Null
             }
             Self::WriteOutput { stream, text } => json!({"accepted":session.write_output(stream, &text)?}),
+            Self::SubscribeOutput {
+                key,
+                streams,
+                delivery,
+            } => {
+                let subscription = crate::OutputSubscription::new(&streams).delivery(delivery);
+                session.subscribe_output(key, subscription)?;
+                Value::Null
+            }
+            Self::UnsubscribeOutput { key } => {
+                json!({ "removed": session.unsubscribe_output(key)? })
+            }
             Self::ScrollLog { key, x, y } => {
                 session.scroll_log(key, x, y)?;
                 Value::Null
@@ -2863,18 +3744,25 @@ impl Request {
                 match session.widget(key) {
                 Some(Widget::Editor(widget)) => {
                     let editor = &widget.editor;
-                    json!({
+                    let mut state = json!({
                         "kind": "editor", "value": editor.value(), "cursor": editor.cursor(),
                         "selection": [editor.selection().start, editor.selection().end],
                         "scroll": [widget.scroll_x, widget.scroll_y],
                         "suggestions": editor.suggestions().collect::<Vec<_>>(),
-                    })
+                    });
+                    if let Some(completion) = editor.completion_state() {
+                        state["completion"] = json!(completion);
+                    }
+                    state
                 }
                 Some(Widget::Choice(choice)) => {
                     let mut state = json!({
                         "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
                         "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
                     });
+                    if choice.radio_mode() != RadioMode::Legacy {
+                        state["radio_mode"] = json!(choice.radio_mode());
+                    }
                     if choice.value_policy() == SelectValuePolicy::Clearable {
                         state["blank_highlighted"] = json!(choice.blank_highlighted());
                     }
@@ -2917,6 +3805,9 @@ impl Request {
                 None => return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into()),
                 }
             }
+            Self::SetRadioValue { key, item, value, generation } => {
+                json!({"changed": session.set_radio_value(key, item, value, generation)?})
+            }
             Self::SortTable { key, columns } => json!({"changed": session.sort_table(key, &columns)?}),
             Self::MoveTableCursor { key, row, column, reveal, animate } => {
                 let position = crate::TablePosition { row, column };
@@ -2935,6 +3826,14 @@ impl Request {
             Self::BeginFieldValidation { key } => json!(session.begin_field_validation(key)?),
             Self::FinishFieldValidation { key, ticket, results } => json!({
                 "accepted": session.finish_field_validation(key, ticket, results)?,
+            }),
+            Self::BeginFieldCompletion { key } => json!(session.begin_field_completion(key)?),
+            Self::FinishFieldCompletion {
+                key,
+                ticket,
+                completion,
+            } => json!({
+                "accepted": session.finish_field_completion(key, ticket, completion)?,
             }),
             Self::ApplyEditorSuggestion { key, index } => {
                 json!(session.apply_editor_suggestion(key, index)?)
@@ -3035,6 +3934,7 @@ impl Request {
                 json!(profiles)
             }
             Self::TransportCapabilities => json!(session.transport_capabilities()?),
+            Self::FeatureCapabilities {} => json!({ "features": feature_capabilities() }),
             Self::Cursor => json!(session.cursor()?),
             Self::SetCursor { cursor } => {
                 session.set_cursor(cursor)?;
@@ -3071,6 +3971,28 @@ impl Request {
             }
         })
     }
+}
+
+pub(crate) fn transport_effect(effect: crate::TransportEffect) -> Value {
+    match effect {
+        crate::TransportEffect::Emitted => json!({"effect": "emitted"}),
+        crate::TransportEffect::Unavailable(reason) => {
+            json!({"effect": "unavailable", "reason": reason})
+        }
+    }
+}
+
+fn lifecycle(changes: Vec<Lifecycle>) -> Vec<Value> {
+    changes
+        .into_iter()
+        .map(|change| {
+            let (event, node) = match change {
+                Lifecycle::Mounted(node) => ("mounted", node),
+                Lifecycle::Unmounted(node) => ("unmounted", node),
+            };
+            json!({ "event": event, "component": component(node) })
+        })
+        .collect()
 }
 
 fn snapshot_hex(bytes: &[u8]) -> String {
@@ -3157,6 +4079,28 @@ pub(crate) fn event(value: Event) -> Value {
     }
 }
 
+/// Application entries reply with their action event. System commands add
+/// the command name and the state their session operation produced.
+fn command_invocation(invocation: crate::CommandInvocation) -> Value {
+    use crate::CommandInvocation as Invocation;
+    let mut value = event(invocation.event());
+    let (command, detail) = match invocation {
+        Invocation::Action(_) => return value,
+        Invocation::Quit => ("quit", None),
+        Invocation::HelpPanel(shown) => ("keys", Some(("help_panel", json!(shown)))),
+        Invocation::Maximized(Some(key)) => ("maximize", Some(("maximized", json!(key)))),
+        Invocation::Maximized(None) => ("minimize", Some(("maximized", Value::Null))),
+        Invocation::ThemeQuery(query) => ("theme", Some(("query", json!(query)))),
+        Invocation::Theme(name) => ("theme", Some(("theme", json!(name)))),
+        Invocation::Screenshot(svg) => ("screenshot", Some(("svg", json!(svg)))),
+    };
+    value["system"] = json!(command);
+    if let Some((name, detail)) = detail {
+        value[name] = detail;
+    }
+    value
+}
+
 fn runtime_event(event: RuntimeEvent) -> Value {
     match event {
         RuntimeEvent::Timer { id, owner, action } => json!({
@@ -3172,5 +4116,9 @@ fn runtime_event(event: RuntimeEvent) -> Value {
             json!({ "kind": "worker", "ticket": id, "owner": owner.key,
                     "generation": owner.generation, "outcome": outcome })
         }
+        RuntimeEvent::ScrollComplete { owner, action } => json!({
+            "kind": "scroll_complete", "owner": owner.key,
+            "generation": owner.generation, "action": action
+        }),
     }
 }

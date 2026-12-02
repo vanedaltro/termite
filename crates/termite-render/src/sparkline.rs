@@ -1,6 +1,7 @@
 //! Multi-row sparkline rendering with independently styled samples.
 
 use alloc::{string::ToString, vec::Vec};
+use core::ops::Range;
 
 use serde::Deserialize;
 use unicode_width::UnicodeWidthChar;
@@ -16,6 +17,28 @@ pub enum SparklineDirection {
     #[default]
     LeftToRight,
     RightToLeft,
+}
+
+/// Reducer for the opt-in bucket summary of a full sample series.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SparklineSummary {
+    Maximum,
+    Minimum,
+    Mean,
+}
+
+/// Returns the source sample range summarized by each displayed column.
+///
+/// The series is split into `min(columns, samples)` buckets. Bucket `i` of
+/// `k` covers `floor(i * samples / k)..floor((i + 1) * samples / k)`, so every
+/// bucket holds at least one sample and the buckets cover the whole series in
+/// order. A wider viewport than the data therefore shows one sample per
+/// column, and an empty series has no buckets.
+pub fn sparkline_buckets(samples: usize, columns: u16) -> impl Iterator<Item = Range<usize>> {
+    let count = samples.min(usize::from(columns));
+    let edge = move |index: usize| (index as u128 * samples as u128 / count as u128) as usize;
+    (0..count).map(move |index| edge(index)..edge(index + 1))
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -46,6 +69,9 @@ pub struct Sparkline {
     pub absent_symbol: char,
     pub absent_style: TextStyle,
     pub absent_attributes: TextAttributeOverrides,
+    /// Summarizes the full series into one bucket per visible column instead
+    /// of showing the first individual samples.
+    pub summary: Option<SparklineSummary>,
 }
 
 impl Default for Sparkline {
@@ -60,6 +86,7 @@ impl Default for Sparkline {
             absent_symbol: '░',
             absent_style: TextStyle::default(),
             absent_attributes: TextAttributeOverrides::default(),
+            summary: None,
         }
     }
 }
@@ -76,6 +103,12 @@ impl Sparkline {
                 .all(|symbol| !symbol.is_control() && symbol.width() == Some(1))
     }
 
+    /// Selects the bucket summary presentation with the given reducer.
+    pub fn with_summary(mut self, summary: SparklineSummary) -> Self {
+        self.summary = Some(summary);
+        self
+    }
+
     pub fn display(&self, columns: u16, rows: u16) -> AttributedRichText {
         let columns = columns.min(self.columns);
         let rows = rows.min(self.rows);
@@ -90,20 +123,63 @@ impl Sparkline {
         });
         let range = i128::from(max) - i128::from(min);
         let height = i128::from(rows) * 8;
-        let mut samples: Vec<_> = self
-            .samples
-            .iter()
-            .take(usize::from(columns))
-            .map(|sample| {
-                let ticks = sample.value.map(|value| {
-                    if range == 0 {
-                        return 0;
+        let scale = |value: i64| {
+            if range == 0 {
+                return 0;
+            }
+            (i128::from(value.clamp(min, max)) - i128::from(min)) * height / range
+        };
+        let mut samples: Vec<(TextStyle, TextAttributeOverrides, Option<i128>)> = match self.summary
+        {
+            None => self
+                .samples
+                .iter()
+                .take(usize::from(columns))
+                .map(|sample| (sample.style, sample.attributes, sample.value.map(scale)))
+                .collect(),
+            Some(summary) => sparkline_buckets(self.samples.len(), columns)
+                .map(|bucket| {
+                    let bucket = &self.samples[bucket];
+                    let present = || {
+                        bucket
+                            .iter()
+                            .filter_map(|sample| sample.value.map(|value| (sample, value)))
+                    };
+                    let chosen = match summary {
+                        SparklineSummary::Maximum => present()
+                            .reduce(|best, next| if next.1 > best.1 { next } else { best })
+                            .map(|(sample, value)| (sample, scale(value))),
+                        SparklineSummary::Minimum => present()
+                            .reduce(|best, next| if next.1 < best.1 { next } else { best })
+                            .map(|(sample, value)| (sample, scale(value))),
+                        SparklineSummary::Mean => {
+                            let (count, sum) = present()
+                                .fold((0i128, 0i128), |(count, sum), (_, value)| {
+                                    (count + 1, sum + i128::from(value))
+                                });
+                            present().next_back().map(|(sample, _)| {
+                                let ticks = if range == 0 {
+                                    0
+                                } else {
+                                    let offset =
+                                        (sum - i128::from(min) * count).clamp(0, range * count);
+                                    offset * height / (range * count)
+                                };
+                                (sample, ticks)
+                            })
+                        }
+                    };
+                    match chosen {
+                        Some((sample, ticks)) => (sample.style, sample.attributes, Some(ticks)),
+                        None => (
+                            TextStyle::default(),
+                            TextAttributeOverrides::default(),
+                            None,
+                        ),
                     }
-                    (i128::from(value.clamp(min, max)) - i128::from(min)) * height / range
-                });
-                (sample, ticks)
-            })
-            .collect();
+                })
+                .collect(),
+        };
         let align = match self.direction {
             SparklineDirection::LeftToRight => TextAlign::Start,
             SparklineDirection::RightToLeft => {
@@ -116,11 +192,11 @@ impl Sparkline {
             if row != rows - 1 {
                 spans.push(TextSpan::plain("\n").into());
             }
-            for &(sample, ticks) in &samples {
+            for &(sample_style, sample_attributes, ticks) in &samples {
                 let (symbol, style, attributes) = match ticks {
                     Some(ticks) => {
                         let level = (ticks - i128::from(row) * 8).clamp(0, 8) as usize;
-                        (self.symbols[level], sample.style, sample.attributes)
+                        (self.symbols[level], sample_style, sample_attributes)
                     }
                     None => (
                         self.absent_symbol,

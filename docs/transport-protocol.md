@@ -79,6 +79,55 @@ Other profiles report the capability as false. Inline insertion uses
 full-screen line feeds when the viewport reaches the bottom of the
 terminal. The emulator determines how much scrollback it retains.
 
+### Clipboard export and terminal bell
+
+ABI 1.86 adds explicit, write-only transport effects. Native Rust uses
+`Session::set_clipboard_export`, `Session::copy_to_clipboard` and
+`Session::bell`, which return a `TransportEffect`.
+
+| Document operation | Fields and result |
+| --- | --- |
+| `set_clipboard_export` | Takes `enabled`. Export is off until the application opts in |
+| `clipboard_export` | Returns `{"enabled": bool}` |
+| `copy_to_clipboard` | Takes UTF-8 `text`, replaces the session clipboard, and exports it when enabled on a capable transport |
+| `bell` | Requests one terminal bell |
+
+Both effects return `{"effect":"emitted"}` when the command was written,
+or `{"effect":"unavailable","reason":...}`. The reason is `disabled`
+(export is off), `headless`, `suspended`, `gesture` (a browser copy outside
+a key press or pointer button) or `unsupported`. The session clipboard
+keeps the copied text in every case, and editor copy, cut and Ctrl+V
+continue to use it. An empty `text` exports an empty payload and leaves
+the session clipboard as an empty string. Effects never repaint or change
+the frame, focus or editor state. A closed session rejects them.
+
+A live terminal receives one OSC 52 write, `ESC ] 52 ; c ; <base64> ESC \`,
+carrying the text's exact UTF-8 bytes, or one BEL byte. They are written
+immediately after the last flushed frame through the fullscreen adapter
+or the fixed and inline panel. Termite never sends an OSC 52 query, so a
+terminal response cannot change the session value. Terminal and emulator
+settings decide whether the copy is accepted and how the bell is shown
+or heard.
+
+`transport_capabilities` reports `clipboard_export` and `bell`. They are
+true only while a live terminal is attached and not suspended, and
+`clipboard_export` also requires the opt-in.
+
+| Profile | Clipboard export | Bell |
+| --- | --- | --- |
+| Crossterm fullscreen, fixed and inline; Termina, Termion and Termwiz fullscreen | OSC 52 when enabled | BEL |
+| Suspended terminal | Unavailable, local value kept | Unavailable |
+| Headless memory session | Unavailable, local value kept | Unavailable |
+| Browser client | Written with `navigator.clipboard` when copied while dispatching a key press or pointer button | Unavailable |
+
+The browser host attaches the copied text to the response for that input.
+In ABI 1.110 the gesture also covers routing the input, so the Ctrl+C copy of
+a [screen text selection](dashboard-protocol.md#screen-text-selection) reaches
+the page.
+The page writes it within the gesture's activation and reports the
+result with a `termite:clipboard` event. Browser permission policy decides
+whether the write succeeds.
+
 Run `cargo run --locked -p termite-tui --example transport -- inline`
 or pass `fixed` to try the example. Escape closes the session. In inline
 mode, press `l` to insert a line above the viewport.
