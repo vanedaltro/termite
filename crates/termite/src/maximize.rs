@@ -98,7 +98,7 @@ impl Session {
     /// Whether a displayed component may be maximized. An explicit node
     /// setting wins; otherwise focusable components other than scroll
     /// containers qualify.
-    fn maximize_allowed(&self, key: Key) -> bool {
+    pub(crate) fn maximize_allowed(&self, key: Key) -> bool {
         if !self.layout_visible(key) {
             return false;
         }

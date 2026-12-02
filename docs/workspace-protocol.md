@@ -92,8 +92,12 @@ owner-routed popovers do not activate the button beneath them.
 | `begin_command_query` | Search `text`, optional `mode` (ABI 1.105) | Query `ticket`, `text`, and requested `providers`, plus `mode` for a fuzzy query |
 | `publish_commands` | `ticket`, `provider`, `entries` | `accepted`. False for a stale or cancelled ticket |
 | `command_matches` | None | Ordered matches with provider and entry, plus `offsets` for a fuzzy query |
-| `invoke_command` | `provider`, command `id` | One action event for an available match, or `null` |
+| `invoke_command` | `provider`, command `id` | One action event for an available match, or `null`. System entries add the details below |
 | `cancel_command_query` | None | `cancelled` |
+| `set_system_commands` | Optional `provider` and `quit_action` | `null` |
+| `system_commands` | None | `provider` and `quit_action` |
+| `set_help_panel` | `shown` | `null` |
+| `help_panel` | None | `shown` for the active screen |
 
 The `screen` value is `"screen"` or `{"modal":{"bounds":{"x":4,"y":1,"width":20,"height":4}}}`. A modal draws over the suspended frame while pointer targeting and focus traversal use the active view. Dismissing it restores the suspended view's last valid focus, with the first eligible control as fallback. Escape dismisses an unbound modal. Overlays use the same rectangle fields and a kind of `popover`, `tooltip`, or `notification`. Tooltips and notifications are input-transparent. A popover can route pointer input to its mounted owner.
 
@@ -198,5 +202,25 @@ Deliveries identify the target and recipient by mount generation and carry the o
 Each command entry has `id`, `label`, `description`, `available`, and `action`. Providers may finish asynchronously and publish results on the session owner. Search matches all the case-insensitive query terms across the label and description. Provider registration order and entry order determine display order. Successful invocation consumes the query. Screen transitions also clear the active query.
 
 ABI 1.105 adds an opt-in fuzzy matching mode. Set `mode` to `fuzzy` on `begin_command_query`. The default `terms` mode keeps the behavior above, and its replies are unchanged. A fuzzy query trims the text and matches it against labels only, ignoring case. An entry matches when every query character appears in its label in order, and other entries are excluded. Matches are ranked by descending score across all providers. Equal scores keep provider and entry order. The score follows the Textual 8.2.8 matcher, which favors contiguous runs, word starts and exact labels, but replies report the order rather than the number. Each fuzzy match has `offsets`, the character positions of the matched characters in the lowercase label, ready for highlighting. An empty or blank fuzzy query keeps every published entry in provider and entry order with empty `offsets`, so providers can publish their discovery entries. Rust exposes `CommandMatchMode`, `Session::begin_command_query_with` and `fuzzy_match`. `mode` accepts only `terms` and `fuzzy`.
+
+ABI 1.107 adds the opt-in system commands. `set_system_commands` with `"provider":true` registers the built-in `system` provider after the application providers. The session fills its entries when a query begins, so `begin_command_query` does not list it in `providers` and hosts never publish for it. While it is enabled, an application provider cannot be named `system`. Its entries carry action `0` and appear in label order: Keys, Maximize or Minimize, Quit, Screenshot and Theme, with the pinned Textual labels and descriptions. Maximize is offered when the focused component may be maximized, and Minimize replaces it while a component is maximized. Search uses the query's mode, like application entries. A fuzzy query ranks system entries together with application matches, and equal scores keep application matches first. Changing the configuration cancels the active query.
+
+Invoking a system entry runs its session operation and replies with the routed event plus `system`, the command name:
+
+| Command | Operation | Reply |
+| --- | --- | --- |
+| `keys` | Toggle the active screen's help panel | `{"kind":"updated","system":"keys","help_panel":true}` |
+| `maximize` | `maximize` the focused component | `{"kind":"updated","system":"maximize","maximized":3}` |
+| `minimize` | `restore_maximized` | `{"kind":"updated","system":"minimize","maximized":null}` |
+| `quit` | Report the session quit outcome | `{"kind":"quit","system":"quit"}` |
+| `screenshot` | Capture the current frame like `snapshot_svg` | `{"kind":"updated","system":"screenshot","svg":"<svg ...>"}` |
+| `theme` | Start a theme query | `{"kind":"updated","system":"theme","query":{"ticket":10,"text":"","providers":[]}}` |
+| `theme:<name>` | `switch_theme` | `{"kind":"updated","system":"theme","theme":"light"}` |
+
+The Theme command starts a new query that offers one `theme:<name>` entry per registered theme, in name order. Later `begin_command_query` calls search the themes until a theme is chosen, the query is cancelled, or the screen changes. The host saves the screenshot SVG, because file delivery belongs to the host.
+
+The help panel is per screen. It is docked to the right edge above the screen, takes a third of the width between 30 and 60 columns, and shows the focused component's contextual help followed by the winning key bindings. It does not take pointer input. `set_help_panel` shows or hides it directly.
+
+`quit_action` names the application action that quits. When a winning binding invokes that action, the interrupt key (Ctrl+C) no longer quits. It shows the notification "Do you want to quit?" with the text "Press **Ctrl+q** to quit the app", using the first such binding's chord, and the routed outcome is `updated`. Without such a binding, Ctrl+C quits as before. An application binding on Ctrl+C still wins. The [system command replay](../tests/fixtures/system-commands.ndjson) covers each command through the six APIs.
 
 The [shared replay](../tests/fixtures/workspace.ndjson) checks expected replies, styled snapshots, and routing through all six language APIs. The [consumer harness](../tests/verify-consumers.sh) also drives the live workspace on a pseudoterminal.

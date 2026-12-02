@@ -12,8 +12,8 @@ use termite::{
     KeyBinding, KeySymbol, Keymap, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node,
     Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar,
     RichText, RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session,
-    Shortcut, Size, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions,
-    Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
+    Shortcut, Size, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme,
+    TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
 };
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
@@ -73,6 +73,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--deferred-mount") {
         session = Session::headless(Size::new(30, 6), Theme::default())?;
         configure_deferred_mount(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--system-commands") {
+        session = Session::headless(Size::new(40, 8), Theme::default())?;
+        configure_system_commands(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
@@ -121,6 +124,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .with_severity(NotificationSeverity::Warning)
                         .with_timeout(Duration::from_secs(60)),
                     )?;
+                }
+                (KEYS_ACTION, _) => {
+                    // A host palette selection of the Keys system command.
+                    session.begin_command_query("keys")?;
+                    let invocation =
+                        session.run_command(termite::SYSTEM_COMMAND_PROVIDER, "keys")?;
+                    eprintln!("SystemCommand({invocation:?})");
                 }
                 (BRIEF_ACTION, _) => {
                     session.notify(
@@ -353,6 +363,48 @@ fn clipboard_effects(
         session.clipboard()?
     );
     Ok(())
+}
+
+const QUIT_ACTION: u64 = 77;
+const KEYS_ACTION: u64 = 78;
+
+/// A quit binding that the interrupt hint names and a key that runs the
+/// Keys system command, as a host palette selection would.
+fn configure_system_commands(session: &mut Session) -> Result<(), termite::Error> {
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::button(3, "Edit", 30).with_help("**Edit** guide"),
+            Node::button(4, "View", 40),
+        ],
+    ))?;
+    for (key, control, label, action) in [
+        (KeySymbol::Character('q'), true, "Quit", QUIT_ACTION),
+        (KeySymbol::Function(2), false, "Keys", KEYS_ACTION),
+    ] {
+        session.bind_key(
+            BindingScope::Screen,
+            KeyBinding {
+                shortcut: Shortcut {
+                    key,
+                    modifiers: Modifiers {
+                        control,
+                        ..Modifiers::default()
+                    },
+                },
+                action,
+                label: label.into(),
+                priority: 0,
+                repeat: false,
+                id: None,
+            },
+        )?;
+    }
+    session.set_system_commands(
+        SystemCommands::new()
+            .with_provider()
+            .with_quit_action(QUIT_ACTION),
+    )
 }
 
 const NOTIFY_ACTION: u64 = 72;

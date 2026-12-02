@@ -386,6 +386,7 @@ async function verify() {
         await verifyKeymaps(page);
         await verifyDeferredMount(page);
         await verifyNotifications(page);
+        await verifySystemCommands(page);
         await verifyClipboard(page);
         await verifyHeaderClock(page);
         await verifyComponentNotifications(page);
@@ -909,6 +910,57 @@ async function verifyDeferredMount(page) {
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /Action\(61\)/);
         console.log("Chromium verified deferred and staged mounts across live frames and pointer input");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifySystemCommands(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--system-commands"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 320, height: 128});
+        await page.goto(url);
+        const textAt = (column, row, text) => page.waitForFunction(([column, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            const start = row * frame?.columns + column;
+            return frame?.columns === 40 && frame.cells.slice(start, start + text.length)
+                .map((cell) => cell.symbol).join("") === text;
+        }, [column, row, text]);
+        await textAt(0, 0, "Edit");
+        // Ctrl+C names the quit binding in a toast instead of quitting.
+        const start = await page.evaluate(() => window.termiteFrames.length);
+        await page.keyboard.press("Control+c");
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "key" && event.input.modifiers.control && event.outcome.kind === "updated"),
+        start);
+        await textAt(20, 5, "\u258c Press Ctrl+q to");
+        assert.equal(await page.evaluate((start) => window.termiteFrames.slice(start).some((event) =>
+            event.outcome.kind === "quit"), start), false);
+        // The Keys command docks the help panel over the right edge.
+        await page.keyboard.press("F2");
+        await textAt(10, 0, "\u258f Edit guide");
+        await textAt(10, 2, "\u258f F2 Keys");
+        assert.equal(await page.evaluate(() => {
+            const frame = window.lastTermiteFrame;
+            return frame.cells[12].bold && !frame.cells[17].bold;
+        }), true);
+        // The panel does not take input from the button it covers.
+        const before = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(14 * 8 + 4, 1 * 16 + 8);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 4 && event.outcome.action === 40), before);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /SystemCommand\(Some\(HelpPanel\(true\)\)\)/);
+        console.log("Chromium verified the interrupt quit hint, the Keys help panel and its input transparency");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

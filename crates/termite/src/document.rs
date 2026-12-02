@@ -426,6 +426,17 @@ enum Request {
         id: String,
     },
     CancelCommandQuery,
+    SetSystemCommands {
+        #[serde(default)]
+        provider: bool,
+        #[serde(default)]
+        quit_action: Option<crate::ActionId>,
+    },
+    SystemCommands,
+    HelpPanel,
+    SetHelpPanel {
+        shown: bool,
+    },
     TextAt {
         column: u16,
         row: u16,
@@ -3505,8 +3516,24 @@ impl Request {
             }
             Self::CommandMatches => json!(session.command_matches()?),
             Self::InvokeCommand { provider, id } => session
-                .invoke_command(&provider, &id)?
-                .map_or(Value::Null, event),
+                .run_command(&provider, &id)?
+                .map_or(Value::Null, command_invocation),
+            Self::SetSystemCommands {
+                provider,
+                quit_action,
+            } => {
+                session.set_system_commands(crate::SystemCommands {
+                    provider,
+                    quit_action,
+                })?;
+                Value::Null
+            }
+            Self::SystemCommands => json!(session.system_commands()?),
+            Self::HelpPanel => json!({ "shown": session.help_panel()? }),
+            Self::SetHelpPanel { shown } => {
+                session.set_help_panel(shown)?;
+                Value::Null
+            }
             Self::CancelCommandQuery => json!({ "cancelled": session.cancel_command_query()? }),
             Self::StartTransition {
                 id,
@@ -4000,6 +4027,28 @@ pub(crate) fn event(value: Event) -> Value {
         Event::Targeted(key) => json!({ "kind": "targeted", "key": key }),
         Event::Quit => json!({ "kind": "quit" }),
     }
+}
+
+/// Application entries reply with their action event. System commands add
+/// the command name and the state their session operation produced.
+fn command_invocation(invocation: crate::CommandInvocation) -> Value {
+    use crate::CommandInvocation as Invocation;
+    let mut value = event(invocation.event());
+    let (command, detail) = match invocation {
+        Invocation::Action(_) => return value,
+        Invocation::Quit => ("quit", None),
+        Invocation::HelpPanel(shown) => ("keys", Some(("help_panel", json!(shown)))),
+        Invocation::Maximized(Some(key)) => ("maximize", Some(("maximized", json!(key)))),
+        Invocation::Maximized(None) => ("minimize", Some(("maximized", Value::Null))),
+        Invocation::ThemeQuery(query) => ("theme", Some(("query", json!(query)))),
+        Invocation::Theme(name) => ("theme", Some(("theme", json!(name)))),
+        Invocation::Screenshot(svg) => ("screenshot", Some(("svg", json!(svg)))),
+    };
+    value["system"] = json!(command);
+    if let Some((name, detail)) = detail {
+        value[name] = detail;
+    }
+    value
 }
 
 fn runtime_event(event: RuntimeEvent) -> Value {
