@@ -1766,6 +1766,69 @@ locally:
 The fixture has not yet been replayed through the five installed
 non-Rust APIs. That happens in the release suite.
 
+### Animated tab track and active-tab reveal in ABI 1.97
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+- **Candidate:** verified natively against `de7da01`. The five non-Rust
+  APIs were not run locally, so their pass in the release suite is
+  still pending.
+- **Replay:** the new
+  [`tab-track.ndjson`](../../../tests/fixtures/tab-track.ndjson) has 93
+  steps and is registered in `tests/verify_workspace.py`, so it runs
+  through all six installed APIs in the release suite. It covers:
+  - default and custom track settings
+  - keyboard selection (Right, Left, Home, End)
+  - pointer selection on the label row and the track row, and no
+    selection on divider columns
+  - pointer hints
+  - a wide-label strip wider than the viewport with the active tab
+    centered, and a cut wide glyph hidden
+  - a transition interrupted and retargeted
+  - a resize showing the destination at once
+  - reduced motion
+  - a keyed replacement that reorders tabs and keeps the active key
+  - centered content alignment with track clicks
+  - short viewports of 2 and 1 rows that clip the child content, then
+    the track
+- **Rust tests:**
+  [`tab_track.rs`](../../../crates/termite/tests/tab_track.rs) adds 4
+  tests: Rust builder animation on the controlled clock, programmatic
+  selection with zero duration, rejection of a track outside tabs or
+  over the duration cap plus malformed track JSON, and unchanged
+  single-row strips without a track.
+- **Branch gate:**
+  - Native replay of all 156 registered fixtures passed.
+  - `cargo test --workspace --all-targets --locked` passed 183 tests
+    with 0 failures.
+  - `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+    --all-targets --locked` passed, re-run after touching `panes.rs`.
+  - `verify_dependency_profiles.py` passed. It builds the alloc-only
+    renderer profile and keeps Ratatui out.
+  - `openspec validate --all --strict` passed 13 of 13.
+  - `cargo fmt` was clean. Clippy reports nothing in the changed files.
+- **Live checks:** the PTY check at 26x8 with crossterm passed
+  natively, and the full Chromium run of `tests/verify_browser.cjs`
+  with `--chromium-single-process` passed, including the new
+  `verifyTabTrack`.
+
+The branch marked the new `dashboard-protocol.md` entry "ABI 1.NEXT".
+The merge assigned ABI 1.97. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean after formatting the merged
+  import list in `crates/termite/examples/browser.rs`.
+- `cargo test --workspace --all-targets --locked` passed 205 tests in
+  47 suites with 0 failures.
+- Native replay of all 160 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The fixture has not yet been replayed through the five installed
+non-Rust APIs. That happens in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
