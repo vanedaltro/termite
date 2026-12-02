@@ -1481,6 +1481,54 @@ locally:
 The Chromium run and replay through the six installed APIs were not run
 here. They are left to the release suite.
 
+### Inline header and footer styles in ABI 1.92
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Inline header and footer styles were checked again on commit `bfbadd6`
+(`m6/inline-chrome`, based on `verify/milestone-6-handoff`). Results:
+
+- `cargo fmt --all --check`: clean.
+- `cargo test --workspace --all-targets --locked`: 154 tests passed and
+  0 failed across 41 suites. This includes the 4 tests in
+  [`inline_chrome.rs`](../../../crates/termite/tests/inline_chrome.rs):
+  styled header with literal titles, padded footer runs matching targets
+  and scrolling, scene footer styles matching the Rust builder, and
+  malformed styles rejected.
+- Native replay of all 147 registered fixtures: 147 passed. The new
+  [`inline-header-styles.ndjson`](../../../tests/fixtures/inline-header-styles.ndjson)
+  matched all 46 replies and
+  [`inline-footer-styles.ndjson`](../../../tests/fixtures/inline-footer-styles.ndjson)
+  matched all 92.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: clean.
+- `openspec validate --all --strict`: 13 of 13 items passed.
+- `verify_dependency_profiles.py`: the alloc-only renderer checked 11
+  packages and the full workspace checked 142.
+
+This unit requires no live profiles.
+
+The branch marked the protocol entries "ABI 1.NEXT". The merge assigned
+ABI 1.92. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 175 tests in
+  43 suites with 0 failures.
+- Native replay of all 154 registered fixtures passed, including all 46
+  inline header and 92 inline footer replies.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: alloc-only renderer 11
+  packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

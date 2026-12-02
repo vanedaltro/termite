@@ -1245,7 +1245,7 @@ action remain available from the keyboard. The separator between the
 two regions is inert. Rust exposes `FooterPalette` and
 `Node::with_footer_palette`.
 
-ABI 1.NEXT adds `footer.options.key_style` and
+ABI 1.92 adds `footer.options.key_style` and
 `footer.options.description_style`. Supplying either one opts the footer
 into styled hints. Each object takes an optional `style` with
 `foreground`, `background` and `bold`, `attributes` like an attributed
@@ -1293,7 +1293,7 @@ A click routed from a popover to its header owner leaves header height unchanged
 `changed`. Rust exposes `HeaderOptions`, `Node::header`, and the two
 session methods.
 
-ABI 1.NEXT lets a `header` take `title_style` and `subtitle_style`.
+ABI 1.92 lets a `header` take `title_style` and `subtitle_style`.
 Each object takes an optional `style` with `foreground`, `background`
 and `bold`, and `attributes` like an attributed rich-text span.
 Supplying either one opts the header into styled fields. The styles apply
