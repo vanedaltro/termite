@@ -2626,6 +2626,65 @@ This matches the pinned Textual 8.2.8 probe:
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Editor cursor-line, bracket matching and caret blink in ABI 1.111
+
+Local native evidence on macOS (branch m6/editor-cursor-decorations at
+commit ea2094a, merged onto verify/milestone-6-handoff). Installed-suite
+totals for the other APIs are recorded at release. The branch marked the
+`dashboard-protocol.md` entry "ABI 1.NEXT". The merge assigned ABI 1.111.
+The branch added no capability flags.
+
+Editors accept `options.cursor_line` and `options.matching_bracket` text
+styles and `options.caret_blink` (in Rust `Editor::set_cursor_decorations`
+and `Editor::caret_blink`). Decorations change only cell styles.
+
+- **Shared replay:** [`editor-cursor-decorations.ndjson`](../../../tests/fixtures/editor-cursor-decorations.ndjson)
+  has 90 steps and is registered in `tests/verify_workspace.py`. It covers:
+  - An undecorated editor with the same text, showing only the caret as
+    styled.
+  - Re-submitting with the options: caret, text and geometry are kept, the
+    cursor line fills to column 15, and the brace at (0,8) is matched to
+    (2,0), as in the pinned Textual probe.
+  - The caret hiding at 500 ms (the bracket style shows through) and
+    returning at 1000 ms.
+  - Input restarting the blink as visible.
+  - Backward matching from a closing bracket, a nested pair within one
+    line, and selection hiding both brackets.
+  - Reduced motion keeping the caret steady.
+  - A press on the filled part of the line still moving the caret.
+  - An unmatched bracket staying unstyled, a read-only editor not blinking,
+    and an unfocused editor keeping its cursor line and brackets without a
+    caret.
+  - A soft-wrapped line-numbered editor whose wrapped rows share the line
+    style while the gutter stays unstyled.
+
+  Every expectation was checked by hand against probe output.
+- **Native Rust tests:** five new tests in
+  [`editor_cursor_decorations.rs`](../../../crates/termite/tests/editor_cursor_decorations.rs)
+  cover scene rejections, Rust setter rejection that keeps the previous
+  styles, Textual bracket nesting rules, blink with focus restart and
+  reduced motion, and identical symbols and hit tests with and without
+  decorations.
+- **PTY:** `verify_live_editor_decorations` in the fullscreen crossterm
+  block of `tests/verify_transport.py` (26x8) passed on 3 consecutive
+  native runs.
+- **Chromium:** the full suite passed in single-process mode, including the
+  new `verifyEditorDecorations` in `tests/verify_browser.cjs`.
+- **Branch gates:** native replay of all 175 registered fixtures passed.
+  `cargo test --workspace --all-targets --locked` passed with 57 suites,
+  279 tests and 0 failed. The Rust 1.88 check with all features, `cargo fmt
+  --check`, `openspec validate --all --strict` (13 of 13) and
+  `verify_dependency_profiles.py` (alloc-only renderer 11 packages,
+  all-features 142 packages) passed.
+- **Merge resolution:** the merge applied without conflicts.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 289 passed and 0 failed.
+  Native replay passes 177 of 177 registered fixtures. The crossterm PTY
+  suspension check (26x8) passes. `openspec validate --all --strict` passes
+  13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

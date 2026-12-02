@@ -471,7 +471,7 @@ In ABI 1.72, document editors display literal tabs at four-cell stops by default
 
 Set `options.tab_mode` to `indent` (the default) to insert the configured indent, `literal` to insert a tab byte, `spaces` to insert spaces through the next stop, or `focus` to move focus with Tab and Shift+Tab. In the Rust API, use `Editor::set_document_tabs` with a positive width and a `DocumentTabMode`.
 
-In ABI 1.NEXT, editors accept three optional cursor decorations, all off by default:
+In ABI 1.111, editors accept three optional cursor decorations, all off by default:
 
 - `options.cursor_line` is a text style (`foreground`, `background`, `bold`) for the caret's source line. It covers every visible row of that line, including soft-wrapped continuations, and extends from the end of the text to the editor's right edge. The line-number gutter keeps its own style. Syntax colors paint over the cursor-line style.
 - `options.matching_bracket` is a text style for a `(`, `[` or `{` (or its closing partner) directly after the caret and for its matching partner. The search skips nested pairs of any kind and ignores a closing bracket that does not close the innermost open one, like Textual's TextArea. It styles nothing while text is selected or when the bracket has no partner.
