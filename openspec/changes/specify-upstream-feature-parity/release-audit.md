@@ -3088,6 +3088,86 @@ the structured list block in `verify_suspension` in
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### End-anchored scroll regions in ABI 1.117
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Branch `m6/scroll-anchor` adds the session operation `anchor_scroll` with
+`key` and an optional `anchor` flag. An anchored region follows its
+vertical end as content grows, releases when an offset change leaves the
+end, and resumes following when an offset returns to the end.
+`scroll_state` reports `anchor` as `following` or `released` for an
+anchored region. Rust adds `Session::anchor_scroll`,
+`Session::scroll_anchor` and `ScrollAnchor`. The operation is documented
+in [`dashboard-protocol.md`](../../../docs/dashboard-protocol.md).
+
+Branch evidence, from the branch author:
+
+I ran every check against copied snapshots of this branch's binaries in
+the scratchpad (`dr-anchor` and `anchor-browser/`), so builds from other
+worktrees in the shared target could not overwrite them. Results:
+
+- `cargo fmt --check`: clean.
+- [`scroll_anchor.rs`](../../../crates/termite/tests/scroll_anchor.rs)
+  native tests: 7 of 7 pass, including the 2 new ones. With the fix
+  reverted, both new tests fail.
+- `cargo test --workspace --locked`: 52 test binaries, 263 passed, 0
+  failed.
+- Native replay: all 172 registered fixtures pass, and
+  [`scroll-anchor.ndjson`](../../../tests/fixtures/scroll-anchor.ndjson)
+  matches all 119 replies. I checked the new fixture expectations by
+  hand:
+  - 8 labels at 12x4 give max_y 4, and 9 labels give y=5, max_y=5,
+    following.
+  - Wide rows with a horizontal scrollbar give 3 visible rows. 6 rows
+    give max_y 3, and 8 rows give x=5, y=5, following halfway through
+    the motion.
+  - 9 rows give x=10, y=6, following, with the cells showing rows 6 to 8.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: passes for the whole workspace, which the
+  reviewer had not run.
+- `openspec validate --all --strict`: 13 of 13 pass.
+- `verify_dependency_profiles.py`: alloc-only 11 packages, all-features
+  142 packages, Ratatui still absent.
+- The thumbv7em-none-eabihf embedded build succeeds.
+- clippy reports no warnings in the files I touched.
+- The PTY fullscreen crossterm `verify_suspension` block, including
+  `verify_live_scroll_anchor`, passes at 26x8.
+- Chromium `verify_browser.cjs` passes in full, including
+  `verifyScrollAnchor` ("Chromium verified an anchored feed following
+  appends, releasing at A04 and resuming at the end").
+
+Free disk went as low as 3.6 GB. I deleted
+`target/worktrees/debug/incremental` once, as the task allows.
+
+Integration into `verify/milestone-6-handoff`:
+
+- **ABI:** the branch marked the protocol entries "ABI 1.NEXT" and did
+  not touch `termite_abi_version`. The merge assigned ABI 1.117. It adds
+  no capability bit.
+- **Conflicts resolved:** `lib.rs`, `design.md`, `verify_browser.cjs` and
+  `verify_transport.py`. The paint path runs the anchor follow pass
+  first and then syncs structured list offsets, so the list offsets come
+  from the final arranged frame. Both design notes, both Chromium checks
+  and both live PTY checks are kept. The PTY check keeps the shared
+  deadline that later checks extend.
+- **Fix in the merge:** the browser example gave the anchored feed's
+  append button action 97, which the loading cover toggle already used,
+  so the toggle arm was unreachable. The append action is now 98.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passed 337 tests in 65 result
+  groups with 0 failures. Native replay passes 187 of 187 registered
+  fixtures, including `scroll-anchor` (119 replies). The crossterm PTY
+  suspension check (26x8) passed. The Chromium check passed in full with
+  `--chromium-single-process`, including the anchored feed and loading
+  cover checks. `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+  --all-features --all-targets --locked` passed. `verify_dependency_profiles.py`
+  passed: alloc-only renderer 11 packages, all-features workspace 142
+  packages. `openspec validate --all --strict` passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
