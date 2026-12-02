@@ -1965,6 +1965,54 @@ locally:
 The fixtures replay through all six installed APIs in the release
 suite. That suite was not run in this step.
 
+### Named document features in ABI 1.100
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+At 87d32b6 on `m6/named-features`, based on `verify/milestone-6-handoff`
+(f741f1d is an ancestor), the new `feature_capabilities` document
+operation returns the sorted catalog: the 63 legacy mask names plus
+`radio_modes`, the first feature with no mask bit (ABI 1.93).
+
+- **Replays:** the
+  [`feature-capabilities`](../../../tests/fixtures/feature-capabilities.ndjson)
+  replay (7 replies) asserts the exact list before and after mounting a
+  `radio_mode` "set" choice, plus that choice's widget_state and drawn
+  cells. Native replay of all 162 registered fixtures passed (162 of
+  162).
+- **Native Rust tests:** `cargo test --workspace --all-targets --locked`
+  passed: 48 suites, 215 tests, 0 failures. Five new tests in
+  [`feature_capabilities.rs`](../../../crates/termite/tests/feature_capabilities.rs)
+  cover:
+  - sorting, uniqueness and lowercase names;
+  - legacy names and bit values matching
+    [`termite.h`](../../../crates/termite-ffi/include/termite.h)
+    one-for-one, with a mask of (1<<63)-1;
+  - named features having no legacy bit;
+  - the same catalog across separate, mounted and closed sessions;
+  - rejection without frame changes for extra fields and for an unknown
+    operation, which is how an older library answers.
+- **FFI test:** one test checks the two-pass `termite_runtime` reply
+  bytes against the Rust catalog and `termite_capabilities`.
+- **Gates:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+  --all-features --all-targets --locked` passed after forcing
+  termite-render, termite-tui and termite-tui-ffi to recheck. `openspec
+  validate --all --strict` passed 13 of 13 items. verify_dependency_profiles
+  passed (browser 73, alloc-only 11, all-features 142 packages).
+
+The branch marked the `dashboard-protocol.md` entries "ABI 1.NEXT". The
+merge assigned ABI 1.100. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 223 tests in
+  49 suites with 0 failures.
+- Native replay of all 166 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
