@@ -873,6 +873,10 @@ impl Session {
                     *changed |= footer.advance(&mut node.flow_scroll.0, now, reduced);
                     *animating |= footer.motion.is_some();
                 }
+                Kind::Panes(panes) => {
+                    *changed |= panes.advance_track(now, reduced);
+                    *animating |= panes.track_motion.is_some();
+                }
                 _ => {}
             }
             node.visit_children_mut(|child| {

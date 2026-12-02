@@ -111,7 +111,7 @@ use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandQuery};
-pub use panes::{CollapsibleSymbols, Pane, PaneMode, TabStrip};
+pub use panes::{CollapsibleSymbols, Pane, PaneMode, TabStrip, TabTrack};
 pub use raster::MarkerMode;
 pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
@@ -949,6 +949,7 @@ impl Session {
             Input::Resize(size) => {
                 cell_count(size)?;
                 self.size = size;
+                self.settle_tab_tracks();
                 self.invalidate(Invalidation::Layout);
                 Ok(Event::Resized(size))
             }

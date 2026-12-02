@@ -376,6 +376,7 @@ async function verify() {
         console.log("Chromium SVG glyph clipping and decoration colors, input, pointer exit and cancellation, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
         await verifyScreenOverlay(page);
         await verifyScrollMotion(page);
+        await verifyTabTrack(page);
         await verifyMaximize(page);
         await verifyNotifications(page);
         await verifyClipboard(page);
@@ -561,6 +562,63 @@ async function verifyScreenOverlay(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, and cross-widget text selection and copy");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyTabTrack(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--tab-track"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 128, height: 64});
+        await page.goto(url);
+        const rows = (columns, expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every(([row, column, text]) =>
+                frame.cells.slice(row * columns + column, row * columns + column + text.length)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        // Record each distinct track row painted while the indicator moves on the realtime clock.
+        await page.evaluate(() => {
+            window.trackRows = [];
+            document.addEventListener("termite:frame", (event) => {
+                const frame = event.detail.frame;
+                const row = frame && frame.cells.slice(frame.columns, 2 * frame.columns)
+                    .map((cell) => cell.symbol).join("");
+                if (row && window.trackRows[window.trackRows.length - 1] !== row) {
+                    window.trackRows.push(row);
+                }
+            }, true);
+        });
+        await rows(16, [[0, 0, " One |"], [1, 0, "╸━━━╺━━━━━━━━━━━"], [2, 0, "First"]]);
+        assert.notEqual(await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[columns + 1].foreground === cells[columns].foreground;
+        }), true);
+        // Clicking the partly visible label centers it and slides the indicator from off screen.
+        await page.mouse.click(14 * 8 + 4, 8);
+        await rows(16, [[0, 3, " | Three | Fo"], [1, 0, "━━━━━╸━━━━━╺━━━━"], [2, 0, "Third"]]);
+        const slid = await page.evaluate(() => window.trackRows.slice());
+        assert.ok(slid.some((row) => row !== "━━━━━╸━━━━━╺━━━━" && row !== "╸━━━╺━━━━━━━━━━━" &&
+            row !== "━".repeat(16)), JSON.stringify(slid));
+        await page.keyboard.press("End");
+        await rows(16, [[0, 0, " | Three | Four "], [1, 0, "━━━━━━━━━━╸━━━━╺"], [2, 0, "Fourth"]]);
+        // The track row selects the tab above it; the divider column leaves the selection.
+        await page.mouse.click(1 * 8 + 4, 16 + 8);
+        await page.mouse.click(5 * 8 + 4, 16 + 8);
+        await rows(16, [[1, 0, "━━━━━╸━━━━━╺━━━━"], [2, 0, "Third"]]);
+        // A narrower viewport recenters the active tab and moves the indicator at once.
+        await page.setViewportSize({width: 96, height: 64});
+        await rows(12, [[0, 0, "  | Three | "], [1, 0, "━━━╸━━━━━╺━━"], [2, 0, "Third"]]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified the animated tab track, active-tab reveal, track clicks and resize");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

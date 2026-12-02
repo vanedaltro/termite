@@ -1,5 +1,7 @@
 //! Keyed content containers with an optional navigable header.
 
+use std::time::Duration;
+
 use serde::Deserialize;
 
 use crate::{
@@ -29,6 +31,63 @@ pub struct Pane {
 pub struct TabStrip {
     pub divider: Option<String>,
     pub active_underline: Underline,
+}
+
+/// Longest accepted tab indicator transition.
+const MAX_TRACK_DURATION_MS: u32 = 60_000;
+
+/// An indicator row beneath the tab labels that follows the active tab.
+///
+/// Enabling a track also scrolls the label row horizontally so that the
+/// active tab is centered whenever the strip is wider than its viewport.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TabTrack {
+    /// Length of the indicator transition on the session clock. Zero moves it immediately.
+    pub duration_ms: u32,
+    pub easing: crate::Easing,
+}
+
+impl Default for TabTrack {
+    fn default() -> Self {
+        Self {
+            duration_ms: 300,
+            easing: crate::Easing::EaseInOut,
+        }
+    }
+}
+
+impl TabTrack {
+    /// A track whose indicator moves over `duration_ms` milliseconds.
+    pub fn with_duration_ms(mut self, duration_ms: u32) -> Self {
+        self.duration_ms = duration_ms;
+        self
+    }
+
+    pub fn with_easing(mut self, easing: crate::Easing) -> Self {
+        self.easing = easing;
+        self
+    }
+
+    fn duration(self) -> Duration {
+        Duration::from_millis(u64::from(self.duration_ms))
+    }
+}
+
+/// An indicator transition, from the range displayed when it started towards the active label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TrackMotion {
+    from: (usize, usize),
+    started: Duration,
+}
+
+/// Columns of one tab in the unscrolled strip.
+struct TabRange {
+    key: Key,
+    /// The padded title, which receives pointer selection.
+    title: (usize, usize),
+    /// The label inside the padding, which the indicator covers.
+    label: (usize, usize),
 }
 
 /// Leading symbols for the closed and open states of a collapsible pane.
@@ -63,21 +122,32 @@ pub(crate) struct Panes {
     pub items: Vec<Pane>,
     pub active: Option<Key>,
     pub(crate) tab_strip: TabStrip,
+    pub(crate) tab_track: Option<TabTrack>,
+    pub(crate) track_motion: Option<TrackMotion>,
     pub(crate) collapsible_symbols: Option<CollapsibleSymbols>,
     pub(crate) allow_empty_selection: bool,
 }
 
-pub(crate) fn pane_header_column(frame: &Frame, key: Key, column: u16, row: u16) -> Option<u16> {
+/// The unscrolled strip column under a pointer on a pane header, including a tab track row.
+pub(crate) fn pane_header_column(
+    frame: &Frame,
+    key: Key,
+    panes: &Panes,
+    column: u16,
+    row: u16,
+) -> Option<u16> {
     if frame.pointer_hits_inset(key, column, row) {
         return None;
     }
     let geometry = frame.widget_geometry(key)?;
-    if geometry.bounds.y != i32::from(row)
+    let offset = i32::from(row) - geometry.bounds.y;
+    if !(0..i32::from(panes.header_rows())).contains(&offset)
         || !geometry.clip.contains(i32::from(column), i32::from(row))
     {
         return None;
     }
-    u16::try_from(i32::from(column) - geometry.bounds.x).ok()
+    let x = u16::try_from(i32::from(column) - geometry.bounds.x).ok()?;
+    Some(x.saturating_add(panes.track_scroll(geometry.bounds.width)))
 }
 
 impl Panes {
@@ -92,6 +162,8 @@ impl Panes {
             items,
             active,
             tab_strip: TabStrip::default(),
+            tab_track: None,
+            track_motion: None,
             collapsible_symbols: None,
             allow_empty_selection: false,
         }
@@ -108,6 +180,9 @@ impl Panes {
                 .is_none_or(|symbols| self.mode == PaneMode::Collapsible && symbols.valid())
             && self.tab_strip.divider.as_ref().is_none_or(|divider| {
                 !divider.chars().any(char::is_control) && crate::render::text_columns(divider) > 0
+            })
+            && self.tab_track.is_none_or(|track| {
+                self.mode == PaneMode::Tabs && track.duration_ms <= MAX_TRACK_DURATION_MS
             })
     }
 
@@ -133,7 +208,115 @@ impl Panes {
     pub fn retain(&mut self, previous: &Self) {
         if self.mode == previous.mode && self.can_select(previous.active) {
             self.active = previous.active;
+            if self.tab_track.is_some() && previous.tab_track.is_some() {
+                self.track_motion = previous.track_motion;
+            }
         }
+    }
+
+    /// Rows above the displayed child: the label row and an optional tab track.
+    pub(crate) fn header_rows(&self) -> u16 {
+        match (self.has_header(), self.tab_track.is_some()) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => 2,
+        }
+    }
+
+    fn tab_ranges(&self) -> Vec<TabRange> {
+        let divider = self
+            .tab_strip
+            .divider
+            .as_deref()
+            .map_or(0, crate::render::text_columns);
+        let mut end = 0;
+        let mut ranges = Vec::with_capacity(self.items.len());
+        for (index, pane) in self.items.iter().enumerate() {
+            if index != 0 {
+                end += usize::from(divider);
+            }
+            let start = end;
+            end += usize::from(crate::render::text_columns(&title(pane)));
+            ranges.push(TabRange {
+                key: pane.node.key,
+                title: (start, end),
+                label: (start + 1, end.saturating_sub(1).max(start + 1)),
+            });
+        }
+        ranges
+    }
+
+    fn active_range(&self) -> Option<TabRange> {
+        let active = self.active?;
+        self.tab_ranges()
+            .into_iter()
+            .find(|range| range.key == active)
+    }
+
+    /// The horizontal strip offset that centers the active tab in a track of `width` columns.
+    pub(crate) fn track_scroll(&self, width: u16) -> u16 {
+        if self.tab_track.is_none() || self.mode != PaneMode::Tabs {
+            return 0;
+        }
+        let ranges = self.tab_ranges();
+        let total = ranges.last().map_or(0, |range| range.title.1);
+        let width = usize::from(width);
+        if total <= width {
+            return 0;
+        }
+        let Some(active) = self
+            .active
+            .and_then(|key| ranges.iter().find(|range| range.key == key))
+        else {
+            return 0;
+        };
+        let center = (active.title.0 + active.title.1) / 2;
+        let scroll = center.saturating_sub(width / 2).min(total - width);
+        u16::try_from(scroll).unwrap_or(u16::MAX)
+    }
+
+    /// The indicator columns in the unscrolled strip at `now`.
+    pub(crate) fn indicator(&self, now: Duration, reduced: bool) -> Option<(usize, usize)> {
+        let track = self.tab_track?;
+        let target = self.active_range()?.label;
+        let Some(motion) = self.track_motion.filter(|_| !reduced) else {
+            return Some(target);
+        };
+        let elapsed = now.saturating_sub(motion.started);
+        let duration = track.duration();
+        if elapsed >= duration {
+            return Some(target);
+        }
+        let eased = track
+            .easing
+            .apply(elapsed.as_secs_f64() / duration.as_secs_f64());
+        let step = |from: usize, to: usize| {
+            let (from, to) = (from as f64, to as f64);
+            (from + (to - from) * eased).round().max(0.0) as usize
+        };
+        Some((step(motion.from.0, target.0), step(motion.from.1, target.1)))
+    }
+
+    /// Start the indicator transition from the displayed range before `active` is selected.
+    fn retarget_track(&mut self, active: Option<Key>, now: Duration, reduced: bool) {
+        let Some(track) = self.tab_track else {
+            return;
+        };
+        let from = self.indicator(now, reduced);
+        self.track_motion = from
+            .filter(|_| !reduced && track.duration_ms > 0 && active.is_some())
+            .map(|from| TrackMotion { from, started: now });
+    }
+
+    /// Finish an elapsed indicator transition. Returns whether the track must be repainted.
+    pub(crate) fn advance_track(&mut self, now: Duration, reduced: bool) -> bool {
+        let (Some(track), Some(motion)) = (self.tab_track, self.track_motion) else {
+            return false;
+        };
+        if reduced || now.saturating_sub(motion.started) >= track.duration() {
+            self.track_motion = None;
+        }
+        true
     }
 
     pub fn key(&self, key: &KeySymbol) -> Option<Option<Key>> {
@@ -163,25 +346,14 @@ impl Panes {
         if self.mode == PaneMode::Collapsible {
             return Some(self.toggle());
         }
-        let mut end = 0;
-        let divider = self
-            .tab_strip
-            .divider
-            .as_deref()
-            .map_or(0, crate::render::text_columns);
-        for (index, pane) in self.items.iter().enumerate() {
-            if index != 0 {
-                end += usize::from(divider);
-                if usize::from(x) < end {
-                    return None;
-                }
-            }
-            end += usize::from(crate::render::text_columns(&title(pane)));
-            if usize::from(x) < end && self.mode == PaneMode::Tabs {
-                return Some(Some(pane.node.key));
-            }
+        if self.mode != PaneMode::Tabs {
+            return None;
         }
-        None
+        let x = usize::from(x);
+        self.tab_ranges()
+            .into_iter()
+            .find(|range| range.title.0 <= x && x < range.title.1)
+            .map(|range| Some(range.key))
     }
 
     fn toggle(&self) -> Option<Key> {
@@ -262,6 +434,48 @@ impl Panes {
     }
 }
 
+/// The tab track row: a dim bar with a highlighted run under the indicator columns.
+///
+/// Cells beside the highlight use half bars, so the highlight reads as a separate segment.
+pub(crate) fn track_bar(width: u16, indicator: Option<(i64, i64)>) -> AttributedRichText {
+    const BAR: &str = "━";
+    let track = TextStyle {
+        foreground: Some(Color::Indexed(8)),
+        ..TextStyle::default()
+    };
+    let highlight = TextStyle {
+        foreground: Some(Color::Cyan),
+        ..TextStyle::default()
+    };
+    let (start, end) = indicator
+        .filter(|(start, end)| start < end)
+        .unwrap_or((i64::MIN, i64::MIN));
+    let mut spans: Vec<(String, TextStyle)> = Vec::new();
+    for x in 0..i64::from(width) {
+        let (symbol, style) = if (start..end).contains(&x) {
+            (BAR, highlight)
+        } else if start != i64::MIN && x + 1 == start {
+            ("╸", track)
+        } else if start != i64::MIN && x == end {
+            ("╺", track)
+        } else {
+            (BAR, track)
+        };
+        match spans.last_mut() {
+            Some((text, last)) if *last == style => text.push_str(symbol),
+            _ => spans.push((symbol.to_owned(), style)),
+        }
+    }
+    AttributedRichText::new(
+        spans
+            .into_iter()
+            .map(|(text, style)| TextSpan::plain(text).styled(style).into())
+            .collect(),
+    )
+    .with_flow(TextAlign::Start, TextOverflow::Clip)
+    .with_viewport(0, 0, Some(1))
+}
+
 fn clean_label(pane: &Pane) -> &str {
     pane.label.split(['\r', '\n']).next().unwrap_or_default()
 }
@@ -290,7 +504,9 @@ impl Session {
         if panes.active == active {
             return Ok(false);
         }
+        panes.retarget_track(active, self.scheduler.now(), self.timeline.reduced_motion);
         panes.active = active;
+        self.has_widget_motion |= panes.track_motion.is_some();
         self.reconcile_focus();
         self.invalidate(Invalidation::Layout);
         self.queue_widget(key, WidgetOutcome::PaneChanged { pane: active });
@@ -316,8 +532,10 @@ impl Session {
                 pointer: PointerKind::Down(PointerButton::Left),
                 ..
             } => {
-                let frame = self.refresh_frame()?;
-                let Some(x) = pane_header_column(frame, key, *column, *row) else {
+                self.refresh_frame()?;
+                let frame = self.frame.as_ref().expect("refreshed frame");
+                let Some(x) = pane_header_column(frame, key, self.panes_at(key)?, *column, *row)
+                else {
                     return Ok(false);
                 };
                 self.set_focus(Some(key));
@@ -330,6 +548,19 @@ impl Session {
             return Ok(true);
         }
         Ok(false)
+    }
+
+    /// Show every tab indicator at its destination, as after a resize.
+    pub(crate) fn settle_tab_tracks(&mut self) {
+        fn settle(node: &mut Node) {
+            if let Kind::Panes(panes) = &mut node.kind {
+                panes.track_motion = None;
+            }
+            node.visit_children_mut(settle);
+        }
+        if let Some(root) = &mut self.root {
+            settle(root);
+        }
     }
 
     fn panes_at(&self, key: Key) -> Result<&Panes, Error> {

@@ -1225,6 +1225,24 @@ label. The divider occupies its display width and leaves selection untouched
 when clicked. Left and Right wrap between tabs. Home and End select the
 first and last tabs. Rust exposes `Node::tabs_with_strip` and `TabStrip`.
 
+ABI 1.NEXT adds optional `tab_strip.track` for `mode: "tabs"`. A track
+reserves a second header row and draws a bar beneath the labels, with a
+highlighted run under the active label. `duration_ms` sets the indicator
+transition on the session clock (default 300, at most 60000, 0 moves it
+immediately) and `easing` takes the transition easing names (default
+`ease_in_out`). A new selection starts from the currently displayed
+range, so an interrupted transition retargets without jumping. Reduced
+motion and terminal resizes show the destination immediately. When the
+labels are wider than the strip, the label row and track scroll
+horizontally to center the active tab, clamped at both ends, and a
+partly visible wide glyph is left blank. A click on the track row
+selects the tab above it, and divider columns still leave the selection
+unchanged. A keyed replacement keeps the active tab and an in-flight
+transition while items are added, relabeled or reordered. With fewer
+than two rows the track is clipped, and the child content receives the
+rows below the header. Rust exposes `Node::with_tab_track` and
+`TabTrack`; other pane modes reject a track.
+
 Structural nodes include `header`, `footer`, `separator`,
 `placeholder` with `text`, `digits` with an integer `value`, and
 `welcome` with `title` and `subtitle`. `set_title` changes the title

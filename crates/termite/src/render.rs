@@ -3587,7 +3587,11 @@ impl<'view> Painter<'_, 'view> {
             Kind::Panes(panes) => {
                 self.paint_leaf(node, bounds, clip);
                 if let Some(child) = panes.child() {
-                    let header = u16::from(panes.has_header() && !self.node_absolute(child));
+                    let header = if self.node_absolute(child) {
+                        0
+                    } else {
+                        panes.header_rows()
+                    };
                     self.paint(
                         child,
                         Rect {
@@ -4517,7 +4521,9 @@ impl<'view> Painter<'_, 'view> {
                     height: 1,
                     ..bounds
                 };
-                let columns = span_columns(&text.as_text().spans);
+                let scroll = panes.track_scroll(bounds.width);
+                let columns = span_columns(&text.as_text().spans).saturating_sub(scroll);
+                let text = text.with_viewport(scroll, 0, Some(1));
                 let (glyphs, attributes, (column, _)) =
                     self.aligned_attributed_glyphs(&text, header, None, 1, columns);
                 if self.content_alignment()[0] != AxisAlignment::Start {
@@ -4527,7 +4533,7 @@ impl<'view> Painter<'_, 'view> {
                             bounds.x + i32::from(column),
                             bounds.y,
                             columns.min(bounds.width),
-                            1,
+                            panes.header_rows(),
                         ),
                     );
                 }
@@ -4539,6 +4545,30 @@ impl<'view> Painter<'_, 'view> {
                     glyphs,
                     &attributes,
                 );
+                if panes.tab_track.is_some() && bounds.height > 1 {
+                    let indicator = panes
+                        .indicator(self.details.now, self.details.timeline.reduced_motion)
+                        .map(|(start, end)| {
+                            let shift = i64::from(column) - i64::from(scroll);
+                            (start as i64 + shift, end as i64 + shift)
+                        });
+                    let bar = crate::panes::track_bar(bounds.width, indicator);
+                    let track = Rect {
+                        y: bounds.y + 1,
+                        height: 1,
+                        ..bounds
+                    };
+                    let (glyphs, attributes, _) =
+                        self.aligned_attributed_glyphs(&bar, track, None, 1, bounds.width);
+                    self.paint_glyphs_with_attributes(
+                        node.key,
+                        track,
+                        clip.intersection(track),
+                        self.theme.text,
+                        glyphs,
+                        &attributes,
+                    );
+                }
             }
             Kind::Buffer(buffer) => {
                 let size = buffer.size();
