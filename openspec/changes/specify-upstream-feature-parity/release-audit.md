@@ -2268,6 +2268,62 @@ yet been run on the other five installed APIs.
   each appear in later separate frames at a 300 ms interval. A click on
   the mounted button dispatches Action(61).
 
+### Opt-in fuzzy command ranking with match offsets in ABI 1.105
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Fuzzy command ranking was added in ABI 1.105. It was verified natively
+on macOS. The release suite has not yet been run on the installed APIs.
+The branch marked the protocol entries "ABI 1.NEXT". The merge assigned
+ABI 1.105.
+
+- **Replay fixture:** [`command-fuzzy.ndjson`](../../../tests/fixtures/command-fuzzy.ndjson)
+  has 35 replies, each checked by hand, and is registered in
+  `tests/verify_workspace.py`. It covers:
+  - The probe case `qt`: Quit [0,3], then Toggle quiet mode [7,11], then
+    Quick start [0,7]. Theme is left out even though its description
+    contains "Quit", because only labels are matched.
+  - Out-of-order exclusion: `tq` matches only Toggle quiet mode.
+  - Ranking across providers, with equal scores kept in provider order:
+    `  sc ` gives Close screen, Screenshot, Scroll, then Save changes.
+  - A later provider outranking an earlier one: `o r` gives Open report
+    before Close report.
+  - Case folding: `TH`.
+  - A blank fuzzy query returning every entry in provider order with
+    empty offsets.
+  - The default and explicit `terms` modes behaving as before (`qt`
+    matches nothing; `quit` matches the description and the label, with
+    no offsets).
+  - A stale ticket, invoking a fuzzy match, and the query being used up
+    after invoking.
+- **Expected values:** every expected value was checked by hand against
+  the Textual 8.2.8 `FuzzySearch.match` probe.
+- **All registered fixtures:** 169 of 169 passed on the native replay
+  binary on the branch. After the merge, 171 of 171 pass.
+- **Native Rust tests:** 8 tests in
+  [`command_fuzzy.rs`](../../../crates/termite/tests/command_fuzzy.rs),
+  covering:
+  - Pinned scores and offsets (qt/Quit 3.75 [0,3]; exact match 12.0;
+    substring 6.0).
+  - Offsets counted in characters for `é`.
+  - Bounded run time on a 400-repeat label.
+  - Ranking and invoking.
+  - Label-only matching and blank-query discovery.
+  - Entry validation and stale tickets under fuzzy mode.
+  - Replies with no `mode` or `offsets` for terms queries.
+  - Rejection of unknown modes (`prefix`, `Fuzzy`, 1, null).
+- **Matcher cross-check:** a one-off comparison against the pinned
+  matcher on 7,824 random query/label pairs (1,724 of them matches)
+  agreed on every score and offset.
+- **Workspace tests:** `cargo test --workspace --all-targets --locked`
+  passed on the branch (246 tests, 0 failed). After the merge it passes
+  with 256 tests and 0 failed.
+- **Other checks:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+  --all-features --all-targets --locked` is clean. `openspec validate
+  --all --strict` passes 13 of 13. `verify_dependency_profiles.py`
+  passes. Clippy reports nothing for the changed files.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
