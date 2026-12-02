@@ -1194,8 +1194,11 @@ Implementation notes:
   regions and retained state stay current. The cover then repaints the
   clipped box. Hit testing treats the cover as above every geometry entry
   recorded before it, which is the owner and its subtree. Later siblings
-  and overlays remain reachable. Covered descendants promoted with
-  `overlay: screen` are not raised above their cover.
+  and overlays remain reachable, except that a popover owned by a covered
+  component still paints but consumes pointer input with no target.
+  Appearing covers also clear a covered hover and its tooltip. Covered
+  descendants promoted with `overlay: screen` are not raised above their
+  cover.
 - A custom cover is drawn as a separate scene sized to the clipped box and
   copied into the frame. Its keys never enter the hit geometry or
   component registry. Validation allows only visual nodes.

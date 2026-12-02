@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use termite::{
     BindingScope, Error, Event, InteractionInput, KeyBinding, KeyPhase, KeySymbol, LoadingCover,
-    Modifiers, Node, PointerButton, PointerKind, Session, Shortcut, Size, Theme, ViewError,
+    Modifiers, Node, Overlay, OverlayKind, PointerButton, PointerKind, Rect, RichText, Session,
+    Shortcut, Size, Style, Theme, ViewError,
 };
 
 fn screen() -> Node {
@@ -255,4 +256,199 @@ fn custom_covers_lay_out_wide_glyphs_within_the_owner_rectangle() {
         .collect();
     assert_eq!(symbols[..5], ["表", "", "格", "", " "]);
     assert_eq!(symbols[5], "x");
+}
+
+#[test]
+fn popovers_of_covered_components_consume_pointer_input() {
+    let mut session = session();
+    session
+        .show_overlay(Overlay {
+            id: 1,
+            kind: OverlayKind::Popover,
+            bounds: Rect::new(10, 4, 6, 1),
+            text: "menu".into(),
+            style: Style::default(),
+            owner: Some(4),
+        })
+        .unwrap();
+    let routed = dispatch(
+        &mut session,
+        press(11, 4, PointerKind::Down(PointerButton::Left)),
+    );
+    assert_eq!(routed.target, Some(4));
+    dispatch(
+        &mut session,
+        press(11, 4, PointerKind::Up(PointerButton::Left)),
+    );
+    assert!(
+        session
+            .set_loading(2, Some(LoadingCover::Indicator))
+            .unwrap()
+    );
+    for pointer in [
+        PointerKind::Move,
+        PointerKind::Down(PointerButton::Left),
+        PointerKind::Up(PointerButton::Left),
+    ] {
+        let routed = dispatch(&mut session, press(11, 4, pointer));
+        assert_eq!(routed.target, None, "{pointer:?}");
+        assert_ne!(routed.outcome, Event::Action(1), "{pointer:?}");
+    }
+    // The popover reaches its owner again once the cover clears.
+    assert!(session.set_loading(2, None).unwrap());
+    let routed = dispatch(
+        &mut session,
+        press(11, 4, PointerKind::Down(PointerButton::Left)),
+    );
+    assert_eq!(routed.target, Some(4));
+}
+
+#[test]
+fn a_cover_clears_hover_and_the_tooltip_of_a_covered_component() {
+    let mut session = session();
+    session
+        .set_stylesheet("scroll { height: 3; } #inside:hover { text-style: bold; }")
+        .unwrap();
+    session
+        .submit(Node::column(
+            1,
+            vec![
+                Node::scroll(
+                    2,
+                    Size::new(20, 6),
+                    0,
+                    0,
+                    Node::column(
+                        3,
+                        vec![
+                            Node::button(4, "Inside", 1)
+                                .identified("inside")
+                                .with_tooltip(RichText::plain("Hint")),
+                            Node::button(5, "Second", 2),
+                        ],
+                    ),
+                ),
+                Node::button(9, "Outside", 3),
+            ],
+        ))
+        .unwrap();
+    dispatch(&mut session, press(1, 0, PointerKind::Move));
+    session.advance_clock(Duration::from_millis(500)).unwrap();
+    assert!(session.tooltip().unwrap().unwrap().visible);
+    let frame = session.draw().unwrap();
+    assert!(frame.cell(1, 0).unwrap().style.bold);
+    assert!(
+        session
+            .set_loading(2, Some(LoadingCover::Indicator))
+            .unwrap()
+    );
+    assert_eq!(session.tooltip().unwrap(), None);
+    // Without another pointer move, clearing the cover shows no stale hover.
+    assert!(session.set_loading(2, None).unwrap());
+    session.advance_clock(Duration::from_millis(500)).unwrap();
+    assert_eq!(session.tooltip().unwrap(), None);
+    let frame = session.draw().unwrap();
+    assert_eq!(frame.cell(1, 0).unwrap().symbol, "n");
+    assert!(!frame.cell(1, 0).unwrap().style.bold);
+}
+
+/// A bordered inner scroll region inside a three-row outer scroll region.
+fn nested_scrolls(session: &mut Session) {
+    session
+        .set_stylesheet("#outer { height: 3; } #inner { height: 4; border: solid; }")
+        .unwrap();
+    session
+        .submit(Node::column(
+            1,
+            vec![
+                Node::scroll(
+                    2,
+                    Size::new(16, 8),
+                    0,
+                    0,
+                    Node::column(
+                        3,
+                        vec![
+                            Node::label(4, "top"),
+                            Node::scroll(
+                                20,
+                                Size::new(12, 6),
+                                0,
+                                0,
+                                Node::column(
+                                    21,
+                                    vec![Node::button(22, "a", 1), Node::button(23, "b", 2)],
+                                ),
+                            )
+                            .identified("inner"),
+                            Node::label(5, "tail"),
+                            Node::label(6, "end"),
+                        ],
+                    ),
+                )
+                .identified("outer"),
+                Node::button(9, "Outside", 3),
+            ],
+        ))
+        .unwrap();
+}
+
+#[test]
+fn covers_clip_and_center_within_scrolled_ancestors() {
+    let mut session = Session::headless(Size::new(16, 5), Theme::default()).unwrap();
+    session.set_reduced_motion(true).unwrap();
+    nested_scrolls(&mut session);
+    session
+        .set_loading(20, Some(LoadingCover::Indicator))
+        .unwrap();
+    // The cover takes the inner region's box as clipped by the outer region,
+    // border included, and centers its label in the visible part.
+    for (y, rows) in [
+        (
+            0,
+            ["top             ", "   Loading...   ", "                "],
+        ),
+        (
+            2,
+            ["                ", "   Loading...   ", "                "],
+        ),
+        (
+            4,
+            ["   Loading...   ", "tail            ", "end             "],
+        ),
+    ] {
+        session.scroll_to(2, 0, y).unwrap();
+        for (row, text) in rows.iter().enumerate() {
+            assert_eq!(row_text(&mut session, row as u16), *text, "y={y}");
+        }
+        assert_eq!(row_text(&mut session, 3), "Outside         ");
+    }
+    // Input over the clipped cover reaches neither the covered buttons nor
+    // the inner region, while the visible rows beside it stay reachable.
+    session.scroll_to(2, 0, 2).unwrap();
+    session.draw().unwrap();
+    for row in 0..3 {
+        let routed = dispatch(
+            &mut session,
+            press(3, row, PointerKind::Down(PointerButton::Left)),
+        );
+        assert_eq!(routed.target, None, "row {row}");
+        dispatch(
+            &mut session,
+            press(3, row, PointerKind::Up(PointerButton::Left)),
+        );
+    }
+    dispatch(&mut session, press(3, 1, PointerKind::Wheel { x: 0, y: 1 }));
+    assert_eq!(session.scroll_state(20).unwrap().y, 0);
+    assert_eq!(session.scroll_state(2).unwrap().y, 2);
+    assert!(matches!(session.focus(22), Err(Error::InvalidFocus(22))));
+    assert!(matches!(session.focus(20), Err(Error::InvalidFocus(20))));
+    session.scroll_to(2, 0, 4).unwrap();
+    session.draw().unwrap();
+    let routed = dispatch(
+        &mut session,
+        press(0, 1, PointerKind::Down(PointerButton::Left)),
+    );
+    assert_ne!(routed.target, None);
+    assert_ne!(routed.target, Some(20));
 }

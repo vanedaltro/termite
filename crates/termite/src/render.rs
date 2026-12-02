@@ -1552,7 +1552,8 @@ pub(crate) fn repaint(
         paint_effects: PaintEffects::default(),
         select_menu: None,
         notifications: Arc::default(),
-        covers: Arc::clone(&previous.covers),
+        // Incremental repaints run only without covers.
+        covers: Arc::default(),
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
@@ -4160,7 +4161,6 @@ impl<'view> Painter<'_, 'view> {
         self.paint_glyphs(key, bounds, clip, style, glyphs);
     }
 
-    /// Paint a rule's stroke along its orientation within the allocated box.
     /// Center the loading dots, or the reduced-motion label, in the clipped box.
     fn paint_loading(&mut self, key: Key, clip: Rect) {
         let reduced = self.details.timeline.reduced_motion;
@@ -4227,6 +4227,7 @@ impl<'view> Painter<'_, 'view> {
         Arc::make_mut(&mut self.frame.covers).push(CoverRegion { clip, geometry_end });
     }
 
+    /// Paint a rule's stroke along its orientation within the allocated box.
     fn paint_rule(&mut self, key: Key, rule: crate::Rule, bounds: Rect, clip: Rect) {
         let glyph = rule.glyph().to_string();
         let (source, rows) = match rule.orientation {

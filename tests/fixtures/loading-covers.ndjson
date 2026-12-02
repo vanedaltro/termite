@@ -24,6 +24,7 @@
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":null,"outcome":{"kind":"updated"}}}
 {"request":{"op":"inject_interaction","input":{"kind":"pointer","column":1,"row":1,"pointer":{"wheel":{"x":0,"y":1}}}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":null,"outcome":{"kind":"updated"}}}
+{"request":{"op":"scroll_state","key":2},"expect":{"x":0,"y":1}}
 {"request":{"op":"inject_interaction","input":{"kind":"pointer","column":23,"row":2,"pointer":{"down":"left"}}},"expect":{"accepted":true}}
 {"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":null,"outcome":{"kind":"updated"}}}
 {"request":{"op":"inject_interaction","input":{"kind":"pointer","column":23,"row":2,"pointer":{"up":"left"}}},"expect":{"accepted":true}}

@@ -194,9 +194,35 @@ impl Session {
                 .any(|node| self.loading.covers(node.id))
     }
 
-    /// Release pointer state owned by covered components and move focus out
-    /// of covered subtrees.
+    /// The pointer hit of a popover at a cell: `Some(None)` when the popover
+    /// belongs to a covered component, whose cover consumes the input, and
+    /// `None` when no popover is there.
+    pub(crate) fn popover_hit(&self, column: u16, row: u16) -> Option<Option<Key>> {
+        self.overlays
+            .pointer_target(column, row)
+            .map(|owner| Some(owner).filter(|owner| !self.covered(*owner)))
+    }
+
+    /// Release pointer state owned by covered components, clear a covered
+    /// hover with its tooltip, and move focus out of covered subtrees.
     pub(crate) fn reconcile_covered_input(&mut self) {
+        if self
+            .routing
+            .hovered_key()
+            .is_some_and(|key| self.covered(key))
+        {
+            let repaint_links =
+                self.styles.uses_action_link_hover && self.routing.hover_cell.is_some();
+            let table_hover = self.routing.table_hover;
+            self.routing.clear_hover();
+            self.clear_tooltip();
+            if repaint_links || table_hover {
+                self.invalidate(Invalidation::Paint);
+            }
+            if let Some(invalidation) = self.styles.hover_invalidation() {
+                self.invalidate(invalidation);
+            }
+        }
         if self
             .routing
             .pointer_press

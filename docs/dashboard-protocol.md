@@ -1132,7 +1132,10 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   owner's subtree stays mounted and receives scene updates and resizes, and
   it keeps its field values and scroll offsets, so clearing the cover
   reveals the current content. Pointer input over the cover reaches no
-  component (`target` is `null`). Covered components leave the focus order.
+  component (`target` is `null`), and neither does pointer input over a
+  popover whose owner is covered. A cover clears hover state and the
+  tooltip of a covered hovered component. Covered components leave the
+  focus order.
   Focus inside them moves on using the hidden-focus rules, and pointer
   capture by them is released. Screen-level key bindings keep working. A
   cover inside another cover is not painted and does not animate until the

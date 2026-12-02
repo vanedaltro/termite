@@ -1252,9 +1252,10 @@ impl Session {
             {
                 return None;
             }
-            self.overlays
-                .pointer_target(column, row)
-                .or_else(|| frame.hit_test(column, row))?
+            match self.popover_hit(column, row) {
+                Some(hit) => hit?,
+                None => frame.hit_test(column, row)?,
+            }
         };
         let mut path = Vec::new();
         if !root.find_displayed_path(target, &mut path) {

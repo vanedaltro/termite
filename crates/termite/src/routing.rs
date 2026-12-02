@@ -155,6 +155,13 @@ impl Routing {
         self.capture.or(self.editor_capture)
     }
 
+    /// Forget the hovered component and its hover cell.
+    pub(crate) fn clear_hover(&mut self) {
+        self.hovered = None;
+        self.hover_cell = None;
+        self.table_hover = false;
+    }
+
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.editor_capture = None;
@@ -293,8 +300,8 @@ impl Session {
         {
             return Ok(None);
         }
-        let key = match self.overlays.pointer_target(column, row) {
-            Some(key) => Some(key),
+        let key = match self.popover_hit(column, row) {
+            Some(hit) => hit,
             None => self.refresh_frame()?.hit_test(column, row),
         };
         Ok(key.and_then(|key| self.component(key)).map(|node| node.id))
@@ -792,8 +799,8 @@ impl Session {
                     && self.notification_at(*column, *row)?.is_none()
                     && self.navigation.permits_pointer(self.size, *column, *row)
                 {
-                    match self.overlays.pointer_target(*column, *row) {
-                        Some(key) => Some(key),
+                    match self.popover_hit(*column, *row) {
+                        Some(hit) => hit,
                         None => self.refresh_frame()?.hit_test(*column, *row),
                     }
                 } else {

@@ -238,7 +238,6 @@ const MAXIMIZE_ACTION: u64 = 70;
 const RESTORE_ACTION: u64 = 71;
 const SCROLL_DONE_ACTION: u64 = 91;
 
-/// A slow, timed scroll that starts with the session clock on connection.
 const TOGGLE_LOADING_ACTION: u64 = 77;
 
 /// A focused field behind a loading cover, an outside toggle and a standalone indicator.
@@ -264,6 +263,7 @@ fn configure_loading_cover(session: &mut Session) -> Result<(), termite::Error> 
     Ok(())
 }
 
+/// A slow, timed scroll that starts with the session clock on connection.
 fn configure_scroll_motion(session: &mut Session) -> Result<(), termite::Error> {
     session.submit(Node::scroll(
         60,
