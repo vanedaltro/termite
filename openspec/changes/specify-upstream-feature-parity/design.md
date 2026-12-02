@@ -420,6 +420,24 @@ fixture, named in its task, that runs through all six installed APIs.
 - A node that mounts when nothing has focus can receive the default focus,
   as with any submitted focusable node. Each screen keeps its own pending
   nodes. A suspended screen keeps them until it is shown and painted again.
+- Breakpoints are `set_breakpoints` for the session and
+  `set_screen_breakpoints` for the active screen, each with optional
+  `horizontal` and `vertical` arrays of `[threshold, class]` pairs, as in
+  Textual's class variables. Termite has no separate Screen node, so the
+  classes match on the active screen's root node. They are resolved from
+  the session size whenever selectors run rather than stored on the node,
+  so the root keeps its own classes, submits and updates cannot remove
+  them, and a resize restyles the next frame without an extra step.
+- Like Textual's `_get_breakpoint_classes`, an axis adds no class when the
+  size is below its smallest threshold, so "exactly one class" holds only
+  when the axis starts at 0. Like `Screen.HORIZONTAL_BREAKPOINTS = []`, an
+  empty screen axis removes the session axis, and a missing one inherits it.
+- Textual sorts the pairs. Termite requires strictly ascending thresholds
+  and unique identifier classes within one declaration, and rejects the
+  whole declaration otherwise with `Error::InvalidBreakpoints`.
+- Textual updates only the resized active screen, so a background screen
+  keeps the classes of its last resize. Termite resolves a screen painted
+  under a modal against the current size with its own declaration.
 
 ## Proposed named document features
 

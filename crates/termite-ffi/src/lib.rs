@@ -112,6 +112,7 @@ fn map_error(error: Error) -> Status {
         | Error::InvalidScreen
         | Error::InvalidCommand
         | Error::InvalidKeymap
+        | Error::InvalidBreakpoints
         | Error::InvalidReactive(_)
         | Error::InvalidTheme
         | Error::WorkerLimit => INVALID_ARGUMENT,

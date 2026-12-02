@@ -497,6 +497,17 @@ enum Request {
     SetScreenTitles {
         titles: ScreenTitles,
     },
+    SetBreakpoints {
+        horizontal: Option<Vec<crate::Breakpoint>>,
+        vertical: Option<Vec<crate::Breakpoint>>,
+    },
+    Breakpoints,
+    SetScreenBreakpoints {
+        horizontal: Option<Vec<crate::Breakpoint>>,
+        vertical: Option<Vec<crate::Breakpoint>>,
+    },
+    ScreenBreakpoints,
+    BreakpointClasses,
     SetPane {
         key: Key,
         pane: Option<Key>,
@@ -3571,6 +3582,17 @@ impl Request {
                 Value::Null
             }
             Self::ScreenTitles => json!(session.screen_titles()?),
+            Self::SetBreakpoints { horizontal, vertical } => {
+                session.set_breakpoints(crate::Breakpoints { horizontal, vertical })?;
+                json!({ "classes": session.breakpoint_classes()? })
+            }
+            Self::Breakpoints => json!(session.breakpoints()?),
+            Self::SetScreenBreakpoints { horizontal, vertical } => {
+                session.set_screen_breakpoints(crate::Breakpoints { horizontal, vertical })?;
+                json!({ "classes": session.breakpoint_classes()? })
+            }
+            Self::ScreenBreakpoints => json!(session.screen_breakpoints()?),
+            Self::BreakpointClasses => json!({ "classes": session.breakpoint_classes()? }),
             Self::SetScreenTitles { titles } => {
                 session.set_screen_titles(titles)?;
                 Value::Null

@@ -313,6 +313,8 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) inline: bool,
     pub(crate) ansi: bool,
     pub(crate) no_color: bool,
+    /// Breakpoint classes carried by the active screen's root node.
+    pub(crate) screen: crate::breakpoints::ScreenClasses<'a>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -2930,10 +2932,10 @@ impl Compound {
                 .id
                 .as_deref()
                 .is_none_or(|id| node.selector_id.as_deref() == Some(id))
-            && self
-                .classes
-                .iter()
-                .all(|class| node.classes.iter().any(|value| value == class))
+            && self.classes.iter().all(|class| {
+                node.classes.iter().any(|value| value == class)
+                    || context.screen.matches(node.key, class)
+            })
             && self.states.iter().all(|state| match state {
                 State::Focus => Some(node.key) == context.focus,
                 State::CanFocus => node.can_focus_for_style(

@@ -309,6 +309,35 @@ process has a nonempty `NO_COLOR`, and other backends can apply their own
 `NO_COLOR` handling. That backend behavior is separate from the logical
 frame, which always reflects the session policy.
 
+## Responsive breakpoints
+
+ABI 1.NEXT adds breakpoint classes. `set_breakpoints` takes optional
+`horizontal` and `vertical` arrays of `[threshold, class]` pairs, for
+example `{"op":"set_breakpoints","horizontal":[[0,"-narrow"],[40,"-normal"],[80,"-wide"]],"vertical":[[0,"-short"],[20,"-tall"]]}`.
+The root node of the active screen then carries, per axis, the class of
+the largest threshold that does not exceed the session width or height.
+The class is added before selector matching, so `.-narrow #side` and
+queries for `.-narrow` restyle and relayout in the frame that follows a
+resize. The root keeps its own classes. A size below every threshold of
+an axis adds no class for that axis. Each `set_breakpoints` replaces the
+whole session declaration, and an omitted axis has no breakpoints.
+`set_screen_breakpoints` takes the same fields for the active screen.
+A declared axis replaces the session axis while that screen is active,
+an empty array removes that axis, and an omitted or null axis inherits
+the session axis. Each screen keeps its declaration while it is
+suspended, a pushed screen starts with none, and a screen under a modal
+resolves its own classes against the current size. Both operations reply
+with the active `classes`. `breakpoint_classes` reads them, horizontal
+first, and `breakpoints` and `screen_breakpoints` read the declarations.
+Thresholds must be strictly ascending, and classes must be identifiers
+that are unique within one declaration. A rejected declaration leaves
+the previous one in place. Sessions without breakpoints keep their
+existing classes. [Breakpoint replay](../tests/fixtures/stylesheet-breakpoints.ndjson)
+Rust exposes `Breakpoints::with_horizontal`, `Breakpoints::with_vertical`,
+`Breakpoint`, `Session::set_breakpoints`, `Session::set_screen_breakpoints`,
+`Session::breakpoints`, `Session::screen_breakpoints` and
+`Session::breakpoint_classes`.
+
 ## Theme palettes
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.

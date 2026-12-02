@@ -52,6 +52,7 @@ pub(crate) struct Navigation {
     active: String,
     pub(crate) kind: ScreenKind,
     pub(crate) titles: ScreenTitles,
+    pub(crate) breakpoints: crate::Breakpoints,
     stack: Vec<SuspendedScreen>,
     ready: VecDeque<NavigationEvent>,
 }
@@ -80,6 +81,7 @@ struct ScreenView {
     routing: Routing,
     overlays: Overlays,
     titles: ScreenTitles,
+    breakpoints: crate::Breakpoints,
 }
 
 impl Default for Navigation {
@@ -90,6 +92,7 @@ impl Default for Navigation {
             active: "root".into(),
             kind: ScreenKind::Screen,
             titles: ScreenTitles::default(),
+            breakpoints: crate::Breakpoints::default(),
             stack: Vec::new(),
             ready: VecDeque::new(),
         }
@@ -442,6 +445,7 @@ impl Session {
             routing: std::mem::take(&mut self.routing),
             overlays: std::mem::take(&mut self.overlays),
             titles: std::mem::take(&mut self.navigation.titles),
+            breakpoints: std::mem::take(&mut self.navigation.breakpoints),
         }
     }
 
@@ -460,6 +464,7 @@ impl Session {
         self.routing = view.routing;
         self.overlays = view.overlays;
         self.navigation.titles = view.titles;
+        self.navigation.breakpoints = view.breakpoints;
         self.reconcile_focus();
         self.invalidate(Invalidation::Layout);
     }
@@ -503,6 +508,12 @@ impl Session {
                         components,
                         routing: &view.routing,
                         siblings: None,
+                        screen: crate::breakpoints::resolve(
+                            &self.breakpoints,
+                            &view.breakpoints,
+                            root.map(|root| root.key),
+                            self.size,
+                        ),
                         ..details.selectors
                     },
                     scroll_pointer: Default::default(),
