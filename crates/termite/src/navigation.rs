@@ -50,8 +50,11 @@ pub(crate) struct Navigation {
     mode: String,
     inactive_modes: HashMap<String, ScreenMode>,
     active: String,
-    kind: ScreenKind,
+    pub(crate) kind: ScreenKind,
     pub(crate) titles: ScreenTitles,
+    /// Whether Escape restores a maximized component on the active screen.
+    pub(crate) escape_restore: bool,
+    pub(crate) breakpoints: crate::Breakpoints,
     stack: Vec<SuspendedScreen>,
     ready: VecDeque<NavigationEvent>,
 }
@@ -75,9 +78,15 @@ struct ScreenView {
     buttons: HashMap<Key, ActionId>,
     focus: Option<Key>,
     focus_reveal: bool,
+    maximized: Option<crate::ComponentId>,
+    deferred: crate::deferred_mount::DeferredMounts,
+    help_panel: bool,
+    loading: crate::loading::LoadingCovers,
     routing: Routing,
     overlays: Overlays,
     titles: ScreenTitles,
+    escape_restore: bool,
+    breakpoints: crate::Breakpoints,
 }
 
 impl Default for Navigation {
@@ -88,6 +97,8 @@ impl Default for Navigation {
             active: "root".into(),
             kind: ScreenKind::Screen,
             titles: ScreenTitles::default(),
+            escape_restore: true,
+            breakpoints: crate::Breakpoints::default(),
             stack: Vec::new(),
             ready: VecDeque::new(),
         }
@@ -105,8 +116,28 @@ impl Navigation {
         }
     }
 
+    /// The bounds that transient surfaces on the active screen may occupy.
+    pub(crate) fn active_bounds(&self, size: Size) -> Rect {
+        match self.kind {
+            ScreenKind::Screen => Rect::new(0, 0, size.columns, size.rows),
+            ScreenKind::Modal { bounds } => bounds,
+        }
+    }
+
     pub(crate) fn is_modal(&self) -> bool {
         matches!(self.kind, ScreenKind::Modal { .. })
+    }
+
+    /// Views of suspended screens and inactive modes.
+    pub(crate) fn suspended_roots(&self) -> impl Iterator<Item = &Node> {
+        self.stack
+            .iter()
+            .chain(
+                self.inactive_modes
+                    .values()
+                    .flat_map(|mode| std::iter::once(&mode.active).chain(&mode.stack)),
+            )
+            .filter_map(|screen| screen.view.root.as_ref())
     }
 }
 
@@ -223,7 +254,12 @@ impl Session {
             .ok_or(Error::InvalidScreen)?;
         for screen in mode.stack.iter().chain(std::iter::once(&mode.active)) {
             for component in screen.view.components.list() {
+                if self.notifications.unmount(component.id) {
+                    self.dirty = self.dirty.max(crate::Invalidation::Paint);
+                }
+                self.component_notifications.unmount(component.id);
                 self.scheduler.unmount(component.id);
+                self.scroll_motion.unmount(component.id);
                 self.output.unmount(component.id);
                 self.messages.unmount(component.id);
                 self.reactive.unmount(component.id);
@@ -372,7 +408,10 @@ impl Session {
         }
         self.palette.cancel();
         for component in self.components.list() {
+            self.notifications.unmount(component.id);
+            self.component_notifications.unmount(component.id);
             self.scheduler.unmount(component.id);
+            self.scroll_motion.unmount(component.id);
             self.output.unmount(component.id);
             self.messages.unmount(component.id);
             self.reactive.unmount(component.id);
@@ -405,6 +444,12 @@ impl Session {
     }
 
     fn take_screen_view(&mut self) -> ScreenView {
+        // A suspended screen keeps its committed choice but not an open menu.
+        if let Some(key) = self.focus {
+            self.dismiss_select(key);
+        }
+        self.stream_cache.get_mut().clear();
+        self.tooltip_screen_changed();
         let same_generation = Components::starting_at(self.components.generation());
         self.invalidate(Invalidation::Layout);
         ScreenView {
@@ -413,13 +458,21 @@ impl Session {
             buttons: std::mem::take(&mut self.buttons),
             focus: self.focus.take(),
             focus_reveal: std::mem::take(&mut self.focus_reveal),
+            maximized: self.maximized.take(),
+            deferred: std::mem::take(&mut self.deferred),
+            help_panel: std::mem::take(&mut self.help_panel),
+            loading: std::mem::take(&mut self.loading),
             routing: std::mem::take(&mut self.routing),
             overlays: std::mem::take(&mut self.overlays),
             titles: std::mem::take(&mut self.navigation.titles),
+            escape_restore: std::mem::replace(&mut self.navigation.escape_restore, true),
+            breakpoints: std::mem::take(&mut self.navigation.breakpoints),
         }
     }
 
     fn restore_screen_view(&mut self, mut view: ScreenView) {
+        self.stream_cache.get_mut().clear();
+        self.tooltip_screen_changed();
         view.components
             .raise_generation(self.components.generation());
         self.root = view.root;
@@ -427,9 +480,15 @@ impl Session {
         self.buttons = view.buttons;
         self.focus = view.focus;
         self.focus_reveal = view.focus_reveal;
+        self.maximized = view.maximized;
+        self.deferred = view.deferred;
+        self.help_panel = view.help_panel;
+        self.loading = view.loading;
         self.routing = view.routing;
         self.overlays = view.overlays;
         self.navigation.titles = view.titles;
+        self.navigation.escape_restore = view.escape_restore;
+        self.navigation.breakpoints = view.breakpoints;
         self.reconcile_focus();
         self.invalidate(Invalidation::Layout);
     }
@@ -458,14 +517,17 @@ impl Session {
             )));
         for (kind, root, focus, overlays, suspended) in views {
             let hints;
+            let binding_table;
             let details = if let Some(view) = suspended {
                 let components = &view.components;
                 let (title, subtitle) = view.titles.resolve(&self.title, &self.subtitle);
-                hints = crate::chrome::format_hints(&self.shortcuts.hints_for(components, focus));
+                hints = self.shortcuts.chrome_hints(components, focus);
+                binding_table = self.shortcuts.table_for(components, focus);
                 render::Details {
                     title,
                     subtitle,
                     hints: &hints,
+                    binding_table: &binding_table,
                     contextual_help: crate::contextual_help(root, components, focus),
                     selectors: crate::stylesheet::SelectorContext {
                         focus,
@@ -473,10 +535,23 @@ impl Session {
                         components,
                         routing: &view.routing,
                         siblings: None,
+                        maximized_view: view.maximized.is_some(),
+                        screen: crate::breakpoints::resolve(
+                            &self.breakpoints,
+                            &view.breakpoints,
+                            root.map(|root| root.key),
+                            self.size,
+                        ),
+                        // Samples belong to the active root; keys repeat
+                        // across screens.
+                        motion: false,
                         ..details.selectors
                     },
                     scroll_pointer: Default::default(),
                     hover_cell: None,
+                    stream_cache: None,
+                    maximized: view.maximized.map(|id| id.key),
+                    loading: Some(&view.loading),
                     ..details
                 }
             } else {
@@ -497,11 +572,19 @@ impl Session {
                         backdrop.as_ref(),
                     )?;
                     if let Some(previous) = backdrop.take() {
+                        // A clock beneath the modal stays visible and due for refresh.
+                        frame.chrome_measurements.clock |= previous.chrome_measurements.clock;
+                        frame.chrome_measurements.loading |= previous.chrome_measurements.loading;
+                        frame.chrome_measurements.loading_animated |=
+                            previous.chrome_measurements.loading_animated;
                         frame.cover(previous, bounds);
                     }
                     frame
                 }
             };
+            if suspended.is_none() {
+                self.compose_select_menu(&mut frame, focus, self.transient_viewport());
+            }
             match kind {
                 ScreenKind::Screen => overlays.paint(&mut frame, None),
                 ScreenKind::Modal { bounds } => overlays.paint(&mut frame, Some(bounds)),

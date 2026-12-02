@@ -198,6 +198,20 @@ pub struct RoutedInput {
     pub outcome: Event,
 }
 
+/// A completed pointer click and its place in a chain of consecutive clicks.
+///
+/// A chain continues while the same button completes clicks on the same mounted
+/// component and release cell within the session's click interval.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct PointerClick {
+    pub component: crate::ComponentId,
+    pub button: PointerButton,
+    pub column: u16,
+    pub row: u16,
+    pub modifiers: Modifiers,
+    pub count: u32,
+}
+
 /// A pointer crossed the boundary of a mounted component.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]

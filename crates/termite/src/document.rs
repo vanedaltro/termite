@@ -6,17 +6,18 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
-    Calendar, CalendarDate, Chart, Chrome, Drawing, DrawingCommand, DrawingShape, Pane, PaneMode,
-    Progress, ProgressKind, ScreenTitles, Table, TableColumn, TableOptions, TableRow, Tree,
-    TreeEntry, sparkline,
+    Calendar, CalendarDate, Chart, Chrome, DrawingCommand, DrawingShape, Pane, PaneMode, Progress,
+    ProgressKind, ScreenTitles, Table, TableColumn, TableOptions, TableRow, Tree, TreeEntry,
+    sparkline,
 };
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Blink, Choice, ChoiceItem, ChoiceKind, Easing,
-    EditMode, Editor, EditorSyntax, LogHighlight, LogHighlightRule, LogScroll, LogView, LogWidth,
-    MarkdownDocument, MarkdownView, Motion, MotionProperty, MotionTiming, MotionValue, RichText,
-    TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, TextTarget, Underline,
-    Validation, ViewError, Widget,
+    EditMode, Editor, EditorSyntax, FLOATING_SELECT_ROWS, ListItem, LogHighlight, LogHighlightRule,
+    LogScroll, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion, MotionProperty,
+    MotionTiming, MotionValue, RadioMode, RichText, SelectAppearance, SelectPresentation,
+    SelectValuePolicy, StructuredList, TextAlign, TextAttributeOverrides, TextOverflow, TextSpan,
+    TextStyle, TextTarget, Underline, Validation, ViewError, Widget,
 };
 use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
@@ -95,6 +96,26 @@ enum Request {
         name: String,
     },
     ThemeNames,
+    SyntaxCatalog,
+    DefineSyntaxTheme {
+        name: String,
+        styles: BTreeMap<String, SceneSyntaxStyle>,
+    },
+    RemoveSyntaxTheme {
+        name: String,
+    },
+    DefineSyntaxProfile {
+        name: String,
+        grammar: String,
+        theme: String,
+        query: Option<String>,
+    },
+    RemoveSyntaxProfile {
+        name: String,
+    },
+    RemoveSyntaxGrammar {
+        name: String,
+    },
     ThemeState,
     Token {
         name: String,
@@ -103,6 +124,14 @@ enum Request {
     ColorDepth {
         depth: SceneDepth,
     },
+    ColorPolicy {
+        #[serde(default)]
+        palette: ScenePaletteHandling,
+        #[serde(default)]
+        no_color: SceneNoColor,
+        ansi_palette: Option<[u32; 16]>,
+    },
+    ColorPolicyState {},
     AdvanceClock {
         millis: u64,
     },
@@ -198,17 +227,34 @@ enum Request {
     ScrollState {
         key: Key,
     },
+    AnchorScroll {
+        key: Key,
+        #[serde(default = "default_true")]
+        anchor: bool,
+    },
     ScrollTo {
         key: Key,
-        x: u16,
-        y: u16,
+        x: Option<u16>,
+        y: Option<u16>,
         #[serde(default)]
         force: bool,
+        motion: Option<SceneScrollMotion>,
+    },
+    ScrollBy {
+        key: Key,
+        x: Option<i32>,
+        y: Option<i32>,
+        #[serde(default)]
+        force: bool,
+        motion: Option<SceneScrollMotion>,
     },
     RevealComponent {
         key: Key,
         #[serde(default)]
         force: bool,
+        #[serde(default)]
+        align: crate::RevealAlignment,
+        motion: Option<SceneScrollMotion>,
     },
     Input {
         input: SceneInput,
@@ -235,7 +281,23 @@ enum Request {
     Focus {
         key: Key,
     },
+    Maximize {
+        key: Key,
+        #[serde(default)]
+        container: bool,
+    },
+    RestoreMaximized,
+    Maximized,
+    PollDeferredMounts,
+    SetEscapeToRestore {
+        enabled: bool,
+    },
+    EscapeToRestore,
     PollFocusEvents,
+    PollClick,
+    SetClickInterval {
+        interval_ms: u64,
+    },
     BindMessage {
         owner: Key,
         name: String,
@@ -266,17 +328,70 @@ enum Request {
     CapturePointer {
         owner: Option<Key>,
     },
+    ComponentNotifications {
+        key: Key,
+        enabled: bool,
+    },
+    PollComponentNotification {},
     BindKey {
         scope: BindingScope,
         binding: KeyBinding,
     },
     KeyHints,
+    SetKeymap {
+        keymap: crate::Keymap,
+    },
+    UpdateKeymap {
+        keymap: crate::Keymap,
+    },
+    Keymap,
+    RegisterBinding {
+        scope: BindingScope,
+        binding: KeyBinding,
+        #[serde(default)]
+        presentation: SceneBindingPresentation,
+        #[serde(default)]
+        availability: crate::BindingAvailability,
+    },
+    SetBindingAvailability {
+        scope: BindingScope,
+        shortcut: crate::Shortcut,
+        availability: crate::BindingAvailability,
+    },
+    SetBindingHeading {
+        scope: BindingScope,
+        heading: Option<String>,
+    },
+    BindingTable,
     HeaderTall {
         key: Key,
     },
     SetHeaderTall {
         key: Key,
         tall: bool,
+    },
+    SetDigits {
+        key: Key,
+        text: String,
+    },
+    SetLoading {
+        key: Key,
+        loading: SceneLoading,
+    },
+    Loading {
+        key: Key,
+    },
+    HeaderClock {
+        key: Key,
+    },
+    SetHeaderClock {
+        key: Key,
+        clock: Option<SceneHeaderClock>,
+    },
+    WallTime,
+    SetWallTime {
+        #[serde(deserialize_with = "wall_time")]
+        time: crate::WallTime,
     },
     NameScreen {
         name: String,
@@ -323,11 +438,32 @@ enum Request {
         id: u64,
     },
     Overlays,
+    Notify {
+        title: Option<String>,
+        #[serde(default)]
+        severity: crate::NotificationSeverity,
+        body: Option<SceneNotificationBody>,
+        timeout_ms: Option<u64>,
+        owner: Option<Key>,
+    },
+    DismissNotification {
+        id: u64,
+    },
+    ClearNotifications,
+    Notifications,
+    PollNotification,
+    TooltipOptions {
+        delay_ms: Option<u64>,
+        max_width: Option<u16>,
+    },
+    Tooltip,
     SetCommandProviders {
         providers: Vec<String>,
     },
     BeginCommandQuery {
         text: String,
+        #[serde(default)]
+        mode: crate::CommandMatchMode,
     },
     PublishCommands {
         ticket: u64,
@@ -340,6 +476,17 @@ enum Request {
         id: String,
     },
     CancelCommandQuery,
+    SetSystemCommands {
+        #[serde(default)]
+        provider: bool,
+        #[serde(default)]
+        quit_action: Option<crate::ActionId>,
+    },
+    SystemCommands,
+    HelpPanel,
+    SetHelpPanel {
+        shown: bool,
+    },
     TextAt {
         column: u16,
         row: u16,
@@ -382,9 +529,31 @@ enum Request {
     SetClipboard {
         value: Option<String>,
     },
+    TextSelection,
+    CopyTextSelection,
+    ClearTextSelection,
+    SetScreenSelection {
+        enabled: bool,
+    },
+    ScreenSelection,
+    ClipboardExport,
+    SetClipboardExport {
+        enabled: bool,
+    },
+    CopyToClipboard {
+        text: String,
+    },
+    Bell,
     JumpMarkdown {
         key: Key,
         heading: usize,
+    },
+    AppendMarkdown {
+        key: Key,
+        source: String,
+    },
+    FinishMarkdown {
+        key: Key,
     },
     SetTitle {
         title: String,
@@ -397,6 +566,17 @@ enum Request {
     SetScreenTitles {
         titles: ScreenTitles,
     },
+    SetBreakpoints {
+        horizontal: Option<Vec<crate::Breakpoint>>,
+        vertical: Option<Vec<crate::Breakpoint>>,
+    },
+    Breakpoints,
+    SetScreenBreakpoints {
+        horizontal: Option<Vec<crate::Breakpoint>>,
+        vertical: Option<Vec<crate::Breakpoint>>,
+    },
+    ScreenBreakpoints,
+    BreakpointClasses,
     SetPane {
         key: Key,
         pane: Option<Key>,
@@ -474,6 +654,15 @@ enum Request {
         stream: crate::OutputStream,
         text: String,
     },
+    SubscribeOutput {
+        key: Key,
+        streams: Vec<crate::OutputStream>,
+        #[serde(default)]
+        delivery: crate::OutputDelivery,
+    },
+    UnsubscribeOutput {
+        key: Key,
+    },
     ScrollLog {
         key: Key,
         x: u16,
@@ -482,6 +671,12 @@ enum Request {
     PollWidget,
     WidgetState {
         key: Key,
+    },
+    SetRadioValue {
+        key: Key,
+        item: Key,
+        value: bool,
+        generation: Option<u64>,
     },
     ValidateField {
         key: Key,
@@ -493,6 +688,14 @@ enum Request {
         key: Key,
         ticket: crate::FieldValidationTicket,
         results: Vec<crate::FieldValidationResult>,
+    },
+    BeginFieldCompletion {
+        key: Key,
+    },
+    FinishFieldCompletion {
+        key: Key,
+        ticket: crate::FieldCompletionTicket,
+        completion: Option<String>,
     },
     SortTable {
         key: Key,
@@ -533,6 +736,7 @@ enum Request {
     },
     TransportCapabilities,
     BackendProfiles,
+    FeatureCapabilities {},
     Cursor,
     SetCursor {
         cursor: Option<Cursor>,
@@ -582,6 +786,26 @@ enum SceneMotionTiming {
     Speed(f64),
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneScrollMotion {
+    timing: SceneMotionTiming,
+    #[serde(default)]
+    easing: Easing,
+    action: Option<u64>,
+}
+
+fn scroll_options(force: bool, motion: Option<SceneScrollMotion>) -> crate::ScrollOptions {
+    crate::ScrollOptions {
+        force,
+        motion: motion.map(|motion| crate::ScrollMotion {
+            timing: motion.timing.into(),
+            easing: motion.easing,
+            action: motion.action,
+        }),
+    }
+}
+
 impl From<SceneMotionTiming> for MotionTiming {
     fn from(timing: SceneMotionTiming) -> Self {
         match timing {
@@ -589,6 +813,54 @@ impl From<SceneMotionTiming> for MotionTiming {
             SceneMotionTiming::Speed(units_per_second) => Self::Speed(units_per_second),
         }
     }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum ScenePaletteHandling {
+    #[default]
+    Native,
+    Rgb,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneNoColor {
+    Explicit(bool),
+    Sample(SceneNoColorSource),
+}
+
+impl Default for SceneNoColor {
+    fn default() -> Self {
+        Self::Explicit(false)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneNoColorSource {
+    Environment,
+}
+
+fn color_policy_state(state: crate::ColorPolicyState) -> Value {
+    let policy = state.policy;
+    json!({
+        "palette": match policy.palette {
+            crate::PaletteHandling::Native => "native",
+            crate::PaletteHandling::Rgb => "rgb",
+        },
+        "no_color": match policy.no_color {
+            crate::NoColorPreference::Disabled => json!(false),
+            crate::NoColorPreference::Enabled => json!(true),
+            crate::NoColorPreference::Environment => json!("environment"),
+        },
+        "ansi_palette": policy.ansi_palette.map(|palette| {
+            palette.map(|rgb| crate::render::encode_color(Color::Rgb(rgb[0], rgb[1], rgb[2])))
+        }),
+        "no_color_preference": state.no_color_preference,
+        "ansi": state.ansi,
+        "nocolor": state.no_color,
+    })
 }
 
 #[derive(Deserialize)]
@@ -683,6 +955,35 @@ struct SceneAttributedSpan {
     target: Option<TextTarget>,
     #[serde(default)]
     attributes: SceneTextAttributes,
+}
+
+/// Style fields for one syntax capture.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneSyntaxStyle {
+    foreground: Option<u32>,
+    background: Option<u32>,
+    bold: Option<bool>,
+    dim: Option<bool>,
+    italic: Option<bool>,
+    underline: Option<Underline>,
+    strike: Option<bool>,
+    reverse: Option<bool>,
+}
+
+impl SceneSyntaxStyle {
+    fn build(self) -> Result<crate::SyntaxStyle, DocumentError> {
+        Ok(crate::SyntaxStyle {
+            foreground: self.foreground.map(color).transpose()?,
+            background: self.background.map(color).transpose()?,
+            bold: self.bold,
+            dim: self.dim,
+            italic: self.italic,
+            underline: self.underline,
+            strike: self.strike,
+            reverse: self.reverse,
+        })
+    }
 }
 
 #[derive(Default, Deserialize)]
@@ -930,11 +1231,74 @@ impl SceneTableCursorStyle {
     }
 }
 
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneBindingPresentation {
+    display: Option<String>,
+    description: Option<SceneInlineText>,
+    tooltip: Option<String>,
+    #[serde(default)]
+    system: bool,
+}
+
+fn binding_table_reply(sections: &[crate::BindingTableSection]) -> Value {
+    Value::Array(
+        sections
+            .iter()
+            .map(|section| {
+                json!({
+                    "heading": section.heading,
+                    "rows": section.rows.iter().map(|row| json!({
+                        "action": row.action,
+                        "keys": row.keys,
+                        "description": row
+                            .description
+                            .as_text()
+                            .spans
+                            .iter()
+                            .map(|span| span.text.as_str())
+                            .collect::<String>(),
+                        "tooltip": row.tooltip,
+                        "available": row.available,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect(),
+    )
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum SceneInlineText {
     Plain(String),
     Styled(Vec<SceneAttributedSpan>),
+}
+
+/// A notification body: plain text, attributed spans or explicit markup.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneNotificationBody {
+    Plain(String),
+    Styled(Vec<SceneAttributedSpan>),
+    Markup(SceneMarkup),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneMarkup {
+    markup: String,
+}
+
+impl SceneNotificationBody {
+    fn build(self) -> Result<AttributedRichText, DocumentError> {
+        match self {
+            Self::Plain(text) => Ok(RichText::plain(text).into()),
+            Self::Styled(spans) => attributed_spans(spans),
+            Self::Markup(SceneMarkup { markup }) => {
+                AttributedRichText::from_markup(&markup).map_err(DocumentError::Markup)
+            }
+        }
+    }
 }
 
 impl SceneInlineText {
@@ -943,6 +1307,140 @@ impl SceneInlineText {
             Self::Plain(text) => Ok(RichText::plain(text).into()),
             Self::Styled(spans) => attributed_spans(spans),
         }
+    }
+}
+
+/// The opt-in chart presentation. See `ChartPresentation`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartPresentation {
+    rows: u16,
+    x: SceneChartAxis,
+    y: SceneChartAxis,
+    #[serde(default)]
+    datasets: Vec<SceneChartDataset>,
+    #[serde(default = "default_chart_legend")]
+    legend: Option<SceneChartLegend>,
+}
+
+fn default_chart_legend() -> Option<SceneChartLegend> {
+    Some(SceneChartLegend::default())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartAxis {
+    min: f64,
+    max: f64,
+    title: Option<SceneInlineText>,
+    #[serde(default)]
+    ticks: Vec<SceneInlineText>,
+    #[serde(default)]
+    alignment: crate::ChartAlignment,
+    #[serde(default)]
+    style: SceneTextStyle,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartPoint {
+    x: f64,
+    y: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartDataset {
+    name: Option<SceneInlineText>,
+    kind: crate::ChartDatasetKind,
+    #[serde(default)]
+    points: Vec<SceneChartPoint>,
+    style: Option<SceneTextStyle>,
+    marker: Option<crate::MarkerMode>,
+    #[serde(default)]
+    baseline: f64,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneChartLegend {
+    position: crate::ChartLegendPosition,
+    width: SceneChartLegendLimit,
+    height: SceneChartLegendLimit,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum SceneChartLegendLimit {
+    Cells(u16),
+    Fraction(f64),
+    Uncapped,
+}
+
+impl Default for SceneChartLegendLimit {
+    fn default() -> Self {
+        Self::Fraction(0.25)
+    }
+}
+
+impl SceneChartLegendLimit {
+    fn build(self) -> crate::ChartLegendLimit {
+        match self {
+            Self::Cells(cells) => crate::ChartLegendLimit::Cells(cells),
+            Self::Fraction(fraction) => crate::ChartLegendLimit::Fraction(fraction),
+            Self::Uncapped => crate::ChartLegendLimit::Uncapped,
+        }
+    }
+}
+
+impl SceneChartAxis {
+    fn build(self) -> Result<crate::ChartAxis, DocumentError> {
+        Ok(crate::ChartAxis {
+            min: self.min,
+            max: self.max,
+            title: self.title.map(SceneInlineText::build).transpose()?,
+            ticks: self
+                .ticks
+                .into_iter()
+                .map(SceneInlineText::build)
+                .collect::<Result<_, _>>()?,
+            alignment: self.alignment,
+            style: self.style.build()?,
+        })
+    }
+}
+
+impl SceneChartPresentation {
+    fn build(self) -> Result<crate::ChartPresentation, DocumentError> {
+        let datasets = self
+            .datasets
+            .into_iter()
+            .map(|dataset| {
+                Ok(crate::ChartDataset {
+                    name: dataset.name.map(SceneInlineText::build).transpose()?,
+                    kind: dataset.kind,
+                    points: dataset
+                        .points
+                        .iter()
+                        .map(|point| (point.x, point.y))
+                        .collect(),
+                    style: dataset.style.map(SceneTextStyle::build).transpose()?,
+                    marker: dataset.marker,
+                    baseline: dataset.baseline,
+                })
+            })
+            .collect::<Result<_, DocumentError>>()?;
+        Ok(crate::ChartPresentation {
+            rows: self.rows,
+            x: self.x.build()?,
+            y: self.y.build()?,
+            datasets,
+            legend: self.legend.map(|legend| crate::ChartLegend {
+                position: legend.position,
+                width: legend.width.build(),
+                height: legend.height.build(),
+            }),
+        })
     }
 }
 
@@ -961,6 +1459,79 @@ impl SceneGaugeSegment {
     ) -> Result<crate::LineGaugeSegment, DocumentError> {
         Ok(crate::LineGaugeSegment {
             symbol: self.symbol.unwrap_or(default.symbol),
+            style: self
+                .style
+                .map(SceneTextStyle::build)
+                .transpose()?
+                .unwrap_or(default.style),
+            attributes: self
+                .attributes
+                .map(SceneTextAttributes::build)
+                .transpose()?
+                .unwrap_or(default.attributes),
+        })
+    }
+}
+
+/// A gradient stop: a bare color code (evenly spaced) or a positioned stop.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneGradientStop {
+    Color(u32),
+    Positioned(ScenePositionedStop),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScenePositionedStop {
+    position: f64,
+    color: u32,
+}
+
+fn gradient_stops(
+    key: Key,
+    stops: Vec<SceneGradientStop>,
+) -> Result<Vec<crate::GradientStop>, DocumentError> {
+    if stops
+        .iter()
+        .all(|stop| matches!(stop, SceneGradientStop::Color(_)))
+    {
+        let colors = stops
+            .into_iter()
+            .map(|stop| match stop {
+                SceneGradientStop::Color(code) => color(code),
+                SceneGradientStop::Positioned(_) => unreachable!("bare colors"),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok(crate::GradientStop::even(&colors));
+    }
+    stops
+        .into_iter()
+        .map(|stop| match stop {
+            SceneGradientStop::Positioned(stop) => {
+                Ok(crate::GradientStop::new(stop.position, color(stop.color)?))
+            }
+            // Mixing bare and positioned stops is ambiguous.
+            SceneGradientStop::Color(_) => {
+                Err(Error::InvalidView(ViewError::InvalidWidget(key)).into())
+            }
+        })
+        .collect()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneProgressSegment {
+    style: Option<SceneTextStyle>,
+    attributes: Option<SceneTextAttributes>,
+}
+
+impl SceneProgressSegment {
+    fn build(
+        self,
+        default: crate::ProgressBarSegment,
+    ) -> Result<crate::ProgressBarSegment, DocumentError> {
+        Ok(crate::ProgressBarSegment {
             style: self
                 .style
                 .map(SceneTextStyle::build)
@@ -1024,6 +1595,7 @@ struct SceneSparklinePresentation {
     absent_style: SceneTextStyle,
     #[serde(default)]
     absent_attributes: SceneTextAttributes,
+    summary: Option<crate::SparklineSummary>,
 }
 
 impl SceneSparklinePresentation {
@@ -1044,8 +1616,59 @@ impl SceneSparklinePresentation {
             absent_symbol: self.absent_symbol.unwrap_or(default.absent_symbol),
             absent_style: self.absent_style.build()?,
             absent_attributes: self.absent_attributes.build()?,
+            summary: self.summary,
         })
     }
+}
+
+/// A header clock slot; formats are validated while the request is parsed.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneHeaderClock {
+    #[serde(default, deserialize_with = "clock_format")]
+    format: crate::ClockFormat,
+    #[serde(default = "default_clock_width")]
+    width: NonZeroU16,
+    #[serde(default = "default_true")]
+    show: bool,
+}
+
+impl SceneHeaderClock {
+    fn build(self) -> crate::HeaderClock {
+        crate::HeaderClock {
+            format: self.format,
+            width: self.width,
+            show: self.show,
+        }
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_clock_width() -> NonZeroU16 {
+    crate::HeaderClock::DEFAULT_WIDTH
+}
+
+fn clock_format<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<crate::ClockFormat, D::Error> {
+    let source = String::deserialize(deserializer)?;
+    crate::ClockFormat::parse(&source).map_err(serde::de::Error::custom)
+}
+
+fn wall_time<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<crate::WallTime, D::Error> {
+    let source = String::deserialize(deserializer)?;
+    crate::WallTime::parse(&source).map_err(serde::de::Error::custom)
+}
+
+fn header_clock_json(clock: Option<crate::HeaderClock>) -> Value {
+    clock.map_or(Value::Null, |clock| {
+        json!({ "format": clock.format.source(), "width": clock.width, "show": clock.show })
+    })
 }
 
 #[derive(Default, Deserialize)]
@@ -1056,6 +1679,98 @@ struct SceneFooterOptions {
     deduplicate_actions: bool,
     groups: Vec<crate::FooterGroup>,
     palette: Option<crate::FooterPalette>,
+    key_style: Option<SceneFooterRunStyle>,
+    description_style: Option<SceneFooterRunStyle>,
+}
+
+impl SceneFooterOptions {
+    fn hint_styles(
+        key: Option<SceneFooterRunStyle>,
+        description: Option<SceneFooterRunStyle>,
+    ) -> Result<Option<crate::FooterHintStyles>, DocumentError> {
+        if key.is_none() && description.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(crate::FooterHintStyles {
+            key: key.unwrap_or_default().build()?,
+            description: description.unwrap_or_default().build()?,
+        }))
+    }
+}
+
+/// Colors and inline attributes for a header or footer run, without text.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneChromeTextStyle {
+    style: SceneTextStyle,
+    attributes: SceneTextAttributes,
+}
+
+impl SceneChromeTextStyle {
+    fn build(self) -> Result<crate::ChromeTextStyle, DocumentError> {
+        Ok(crate::ChromeTextStyle {
+            style: self.style.build()?,
+            attributes: self.attributes.build()?,
+        })
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneFooterRunStyle {
+    style: SceneTextStyle,
+    attributes: SceneTextAttributes,
+    padding: SceneHorizontalPadding,
+}
+
+/// One cell count for both sides, or `[left, right]`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneHorizontalPadding {
+    Both(u16),
+    Sides([u16; 2]),
+}
+
+impl Default for SceneHorizontalPadding {
+    fn default() -> Self {
+        Self::Both(0)
+    }
+}
+
+impl SceneFooterRunStyle {
+    fn build(self) -> Result<crate::FooterRunStyle, DocumentError> {
+        let [left, right] = match self.padding {
+            SceneHorizontalPadding::Both(cells) => [cells, cells],
+            SceneHorizontalPadding::Sides(sides) => sides,
+        };
+        Ok(crate::FooterRunStyle {
+            text: SceneChromeTextStyle {
+                style: self.style,
+                attributes: self.attributes,
+            }
+            .build()?,
+            padding_left: left,
+            padding_right: right,
+        })
+    }
+}
+
+/// A plain choice item with an optional attributed label, or a structured
+/// list item that owns mounted children.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChoiceItem {
+    key: Key,
+    /// Absent, explicit `null`, or a label. A plain item rejects `null` with
+    /// the type error it had before items could own children.
+    #[serde(default, deserialize_with = "explicit_option")]
+    label: Option<Option<String>>,
+    #[serde(default)]
+    disabled: bool,
+    #[serde(default)]
+    separator: bool,
+    styled_label: Option<SceneNotificationBody>,
+    children: Option<Vec<SceneNode>>,
 }
 
 #[derive(Deserialize)]
@@ -1066,11 +1781,73 @@ struct SceneNode {
     classes: Vec<String>,
     style: Option<SceneStyle>,
     help: Option<String>,
+    maximizable: Option<bool>,
     border_title: Option<SceneInlineText>,
     border_subtitle: Option<SceneInlineText>,
+    #[serde(default)]
+    selectable: bool,
+    tooltip: Option<SceneInlineText>,
+    #[serde(default)]
+    mount: SceneMount,
+    stage_interval_ms: Option<u64>,
+    item_grid: Option<SceneItemGrid>,
+    loading: Option<SceneLoading>,
     #[serde(flatten)]
     layout: SceneLayout,
 }
+
+/// A loading state: `true` for the default indicator, `false` for none, or a
+/// custom visual cover.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneLoading {
+    Flag(bool),
+    Cover(SceneLoadingCover),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneLoadingCover {
+    cover: Box<SceneNode>,
+}
+
+impl SceneLoading {
+    fn build(self) -> Result<Option<crate::LoadingCover>, DocumentError> {
+        Ok(match self {
+            Self::Flag(false) => None,
+            Self::Flag(true) => Some(crate::LoadingCover::Indicator),
+            Self::Cover(SceneLoadingCover { cover }) => {
+                Some(crate::LoadingCover::Custom(Box::new(cover.build()?)))
+            }
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneItemGrid {
+    min_column_width: u16,
+    #[serde(default = "default_true")]
+    stretch_height: bool,
+}
+
+impl SceneItemGrid {
+    fn build(self) -> crate::ItemGrid {
+        crate::ItemGrid::new(self.min_column_width).stretch_height(self.stretch_height)
+    }
+}
+
+#[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum SceneMount {
+    #[default]
+    Immediate,
+    Deferred,
+    Staged,
+}
+
+/// Textual's Reveal schedules each later child 20 ms after the previous one.
+const DEFAULT_STAGE_INTERVAL_MS: u64 = 20;
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -1091,6 +1868,8 @@ enum SceneLayout {
         #[serde(default)]
         overflow: TextOverflow,
         #[serde(default)]
+        trim_wrap: bool,
+        #[serde(default)]
         scroll_x: u16,
         #[serde(default)]
         scroll_y: u16,
@@ -1104,6 +1883,8 @@ enum SceneLayout {
         source: String,
         #[serde(default = "one")]
         rows: u16,
+        #[serde(default)]
+        tail_anchor: bool,
     },
     Markdown {
         source: String,
@@ -1120,6 +1901,9 @@ enum SceneLayout {
         #[serde(default)]
         options: crate::HeaderOptions,
         action: Option<crate::HeaderAction>,
+        title_style: Option<SceneChromeTextStyle>,
+        subtitle_style: Option<SceneChromeTextStyle>,
+        clock: Option<SceneHeaderClock>,
     },
     Footer {
         #[serde(default)]
@@ -1127,16 +1911,28 @@ enum SceneLayout {
     },
     KeyPanel {
         rows: u16,
+        #[serde(default)]
+        table: bool,
     },
     HelpPanel {
         rows: u16,
+        #[serde(default)]
+        table: bool,
     },
     Separator,
+    LoadingIndicator,
+    Rule {
+        #[serde(default)]
+        orientation: crate::RuleOrientation,
+        #[serde(default)]
+        stroke: crate::RuleStroke,
+    },
     Placeholder {
         text: String,
     },
     Digits {
-        value: i64,
+        value: Option<i64>,
+        text: Option<String>,
     },
     Welcome {
         title: String,
@@ -1146,7 +1942,10 @@ enum SceneLayout {
         mode: PaneMode,
         active: Option<Key>,
         items: Vec<ScenePane>,
-        tab_strip: Option<crate::TabStrip>,
+        tab_strip: Option<SceneTabStrip>,
+        collapsible_symbols: Option<crate::CollapsibleSymbols>,
+        #[serde(default)]
+        allow_empty_selection: bool,
     },
     Progress {
         label: String,
@@ -1159,6 +1958,24 @@ enum SceneLayout {
         columns: u16,
         #[serde(default)]
         indicator: ProgressKind,
+    },
+    ProgressBar {
+        #[serde(default)]
+        progress: f64,
+        #[serde(default)]
+        total: Option<f64>,
+        #[serde(default)]
+        phase: u64,
+        #[serde(default)]
+        gradient: Vec<SceneGradientStop>,
+        bar: Option<SceneProgressSegment>,
+        track: Option<SceneProgressSegment>,
+        #[serde(default = "default_true")]
+        show_bar: bool,
+        #[serde(default = "default_true")]
+        show_percentage: bool,
+        #[serde(default = "default_true")]
+        show_eta: bool,
     },
     LineGauge {
         #[serde(default)]
@@ -1175,7 +1992,12 @@ enum SceneLayout {
         presentation: Option<Box<SceneSparklinePresentation>>,
     },
     Chart {
-        chart: Chart,
+        #[serde(default)]
+        chart: Option<Chart>,
+        #[serde(default)]
+        marker_modes: Vec<Option<crate::MarkerMode>>,
+        #[serde(default)]
+        presentation: Option<Box<SceneChartPresentation>>,
     },
     Calendar {
         date: CalendarDate,
@@ -1188,7 +2010,7 @@ enum SceneLayout {
     Drawing {
         columns: u16,
         rows: u16,
-        commands: Vec<SceneDrawingCommand>,
+        commands: Vec<SceneDrawingStep>,
     },
     Table {
         columns: Vec<SceneTableColumn>,
@@ -1212,7 +2034,7 @@ enum SceneLayout {
         row_styles: SceneTableRowStyles,
     },
     Tree {
-        entries: Vec<TreeEntry>,
+        entries: Vec<SceneTreeEntry>,
         #[serde(default = "one")]
         rows: u16,
     },
@@ -1249,16 +2071,25 @@ enum SceneLayout {
     },
     Choice {
         control: ChoiceKind,
-        items: Vec<ChoiceItem>,
-        #[serde(default = "one")]
-        rows: u16,
+        items: Vec<SceneChoiceItem>,
+        rows: Option<u16>,
         selected: Option<Vec<Key>>,
+        button_first: Option<bool>,
+        presentation: Option<SelectPresentation>,
+        appearance: Option<SelectAppearance>,
+        value_policy: Option<SelectValuePolicy>,
+        #[serde(default)]
+        search: bool,
+        prompt: Option<String>,
+        radio_mode: Option<RadioMode>,
+        styled_prompt: Option<SceneNotificationBody>,
     },
     Button {
         text: String,
         action: u64,
         #[serde(default)]
         disabled: bool,
+        styled_label: Option<SceneNotificationBody>,
     },
     Grid {
         columns: Vec<SceneTrack>,
@@ -1306,9 +2137,17 @@ struct SceneEditorOptions {
     template: Option<String>,
     line_numbers: bool,
     soft_wrap: bool,
+    tab_width: Option<std::num::NonZeroU16>,
+    tab_mode: Option<crate::DocumentTabMode>,
     syntax: Option<EditorSyntax>,
+    syntax_profile: Option<String>,
     indent: Option<String>,
     suggestions: Vec<String>,
+    completion: Option<crate::FieldCompletion>,
+    cursor_line: Option<SceneTextStyle>,
+    matching_bracket: Option<SceneTextStyle>,
+    caret_blink: bool,
+    restrict: Option<crate::FieldRestriction>,
 }
 
 impl SceneEditorOptions {
@@ -1325,11 +2164,32 @@ impl SceneEditorOptions {
         }
         editor.line_numbers = self.line_numbers;
         editor.soft_wrap = self.soft_wrap;
+        if self.tab_width.is_some() || self.tab_mode.is_some() {
+            editor.set_document_tabs(
+                self.tab_width
+                    .unwrap_or(crate::editor::DEFAULT_DOCUMENT_TAB_WIDTH),
+                self.tab_mode.unwrap_or_default(),
+            )?;
+        }
+        if self.syntax.is_some() && self.syntax_profile.is_some() {
+            return Err("syntax and syntax_profile are exclusive");
+        }
         editor.syntax = self.syntax;
+        editor.syntax_profile = self.syntax_profile;
         if let Some(indent) = self.indent {
             editor.indent = indent;
         }
         editor.set_suggestions(self.suggestions);
+        editor.set_completion(self.completion)?;
+        let style = |style: Option<SceneTextStyle>| {
+            style
+                .map(SceneTextStyle::build)
+                .transpose()
+                .map_err(|_| "invalid editor decoration color")
+        };
+        editor.set_cursor_decorations(style(self.cursor_line)?, style(self.matching_bracket)?)?;
+        editor.caret_blink = self.caret_blink;
+        editor.set_restriction(self.restrict)?;
         Ok(editor)
     }
 }
@@ -1407,11 +2267,64 @@ struct SceneGridItem {
     node: SceneNode,
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneTabStrip {
+    divider: Option<String>,
+    active_underline: crate::Underline,
+    track: Option<crate::TabTrack>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ScenePane {
     label: String,
     node: SceneNode,
+    styled_label: Option<SceneNotificationBody>,
+}
+
+/// A tree entry with an optional attributed label.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneTreeEntry {
+    key: Key,
+    label: String,
+    #[serde(default)]
+    children: SceneTreeChildren,
+    styled_label: Option<SceneNotificationBody>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneTreeChildren {
+    #[default]
+    Leaf,
+    Branch(Vec<SceneTreeEntry>),
+    Directory(String),
+}
+
+type StyledLabels = Vec<(Key, AttributedRichText)>;
+
+impl SceneTreeEntry {
+    fn build(self, labels: &mut StyledLabels) -> Result<TreeEntry, DocumentError> {
+        if let Some(label) = self.styled_label {
+            labels.push((self.key, label.build()?));
+        }
+        Ok(TreeEntry {
+            key: self.key,
+            label: self.label,
+            children: match self.children {
+                SceneTreeChildren::Leaf => crate::TreeChildren::Leaf,
+                SceneTreeChildren::Branch(entries) => crate::TreeChildren::Branch(
+                    entries
+                        .into_iter()
+                        .map(|entry| entry.build(labels))
+                        .collect::<Result<_, _>>()?,
+                ),
+                SceneTreeChildren::Directory(path) => crate::TreeChildren::Directory(path),
+            },
+        })
+    }
 }
 
 const fn default_progress_columns() -> u16 {
@@ -1425,6 +2338,56 @@ struct SceneDrawingCommand {
     marker: Option<char>,
     #[serde(default)]
     style: SceneTextStyle,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneDrawingStep {
+    Command(SceneDrawingCommand),
+    Markers(SceneMarkerBatchCommand),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneMarkerBatchCommand {
+    marker_batch: SceneMarkerBatch,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneMarkerBatch {
+    mode: crate::MarkerMode,
+    shapes: Vec<SceneMarkerShape>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneMarkerShape {
+    geometry: DrawingShape,
+    #[serde(default)]
+    style: SceneTextStyle,
+}
+
+impl SceneDrawingStep {
+    fn build(self) -> Result<crate::DrawingStep, DocumentError> {
+        Ok(match self {
+            Self::Command(command) => crate::DrawingStep::Command(command.build()?),
+            Self::Markers(command) => crate::DrawingStep::Markers(crate::MarkerBatch {
+                mode: command.marker_batch.mode,
+                shapes: command
+                    .marker_batch
+                    .shapes
+                    .into_iter()
+                    .map(|shape| {
+                        Ok(crate::MarkerShape {
+                            geometry: shape.geometry,
+                            style: shape.style.build()?,
+                        })
+                    })
+                    .collect::<Result<_, DocumentError>>()?,
+            }),
+        })
+    }
 }
 
 impl SceneDrawingCommand {
@@ -1497,11 +2460,31 @@ impl SceneNode {
             classes,
             style,
             help,
+            maximizable,
             border_title,
             border_subtitle,
+            selectable,
+            tooltip,
+            mount,
+            stage_interval_ms,
+            item_grid,
+            loading,
             layout,
         } = self;
         let mut node = layout.build(key)?;
+        node = node.with_mount(match (mount, stage_interval_ms) {
+            (SceneMount::Immediate, None) => crate::MountMode::Immediate,
+            (SceneMount::Deferred, None) => crate::MountMode::Deferred,
+            (SceneMount::Staged, interval) => crate::MountMode::Staged {
+                interval: Duration::from_millis(interval.unwrap_or(DEFAULT_STAGE_INTERVAL_MS)),
+            },
+            (_, Some(_)) => {
+                return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into());
+            }
+        });
+        if let Some(grid) = item_grid {
+            node = node.with_item_grid(grid.build());
+        }
         if let Some(id) = id {
             node = node.identified(id);
         }
@@ -1514,11 +2497,23 @@ impl SceneNode {
         if let Some(help) = help {
             node = node.with_help(help);
         }
+        if let Some(allowed) = maximizable {
+            node = node.maximizable(allowed);
+        }
         if let Some(title) = border_title {
             node = node.with_attributed_border_title(title.build()?);
         }
         if let Some(subtitle) = border_subtitle {
             node = node.with_attributed_border_subtitle(subtitle.build()?);
+        }
+        if selectable {
+            node = node.with_text_selection(true);
+        }
+        if let Some(tooltip) = tooltip {
+            node = node.with_tooltip(tooltip.build()?);
+        }
+        if let Some(cover) = loading.map(SceneLoading::build).transpose()?.flatten() {
+            node = node.with_loading(cover);
         }
         Ok(node)
     }
@@ -1534,6 +2529,7 @@ impl SceneLayout {
                 spans,
                 align,
                 overflow,
+                trim_wrap,
                 scroll_x,
                 scroll_y,
                 rows,
@@ -1541,6 +2537,7 @@ impl SceneLayout {
                 key,
                 attributed_spans(spans)?
                     .with_flow(align, overflow)
+                    .with_wrap_trim(trim_wrap)
                     .with_viewport(scroll_x, scroll_y, rows),
             ),
             Self::Markup { source, rows } => {
@@ -1548,9 +2545,16 @@ impl SceneLayout {
                     AttributedRichText::from_markup(&source).map_err(DocumentError::Markup)?;
                 Node::attributed_text(key, text.with_viewport(0, 0, rows))
             }
-            Self::MarkdownViewer { source, rows } => Node::widget(
+            Self::MarkdownViewer {
+                source,
+                rows,
+                tail_anchor,
+            } => Node::widget(
                 key,
-                Widget::markdown(MarkdownView::new(MarkdownDocument::parse(&source), rows)),
+                Widget::markdown(
+                    MarkdownView::new(MarkdownDocument::parse(&source), rows)
+                        .with_tail_anchor(tail_anchor),
+                ),
             ),
             Self::Markdown {
                 source,
@@ -1577,7 +2581,25 @@ impl SceneLayout {
                 property,
                 child,
             } => Node::animated(key, transition, property, child.build()?),
-            Self::Header { options, action } => Node::header_with_action(key, options, action),
+            Self::Header {
+                options,
+                action,
+                title_style,
+                subtitle_style,
+                clock,
+            } => {
+                let styles = if title_style.is_none() && subtitle_style.is_none() {
+                    None
+                } else {
+                    Some(crate::HeaderTitleStyles {
+                        title: title_style.unwrap_or_default().build()?,
+                        subtitle: subtitle_style.unwrap_or_default().build()?,
+                    })
+                };
+                Node::header_with_action(key, options, action)
+                    .with_header_title_styles(styles)
+                    .with_header_clock(clock.map(SceneHeaderClock::build))
+            }
             Self::Footer { options } => Node::footer_with_groups(
                 key,
                 crate::FooterOptions {
@@ -1589,12 +2611,45 @@ impl SceneLayout {
                 },
                 options.groups,
             )
-            .with_footer_palette(options.palette),
-            Self::KeyPanel { rows } => Node::chrome(key, Chrome::KeyPanel { rows }),
-            Self::HelpPanel { rows } => Node::chrome(key, Chrome::HelpPanel { rows }),
+            .with_footer_palette(options.palette)
+            .with_footer_hint_styles(SceneFooterOptions::hint_styles(
+                options.key_style,
+                options.description_style,
+            )?),
+            Self::KeyPanel { rows, table } => Node::chrome(
+                key,
+                if table {
+                    Chrome::BindingTable { rows, help: false }
+                } else {
+                    Chrome::KeyPanel { rows }
+                },
+            ),
+            Self::HelpPanel { rows, table } => Node::chrome(
+                key,
+                if table {
+                    Chrome::BindingTable { rows, help: true }
+                } else {
+                    Chrome::HelpPanel { rows }
+                },
+            ),
             Self::Separator => Node::chrome(key, Chrome::Separator),
+            Self::LoadingIndicator => Node::loading_indicator(key),
             Self::Placeholder { text } => Node::chrome(key, Chrome::Placeholder(text)),
-            Self::Digits { value } => Node::chrome(key, Chrome::Digits(value)),
+            Self::Rule {
+                orientation,
+                stroke,
+            } => Node::rule(
+                key,
+                crate::Rule {
+                    orientation,
+                    stroke,
+                },
+            ),
+            Self::Digits { value, text } => match (value, text) {
+                (Some(value), None) => Node::chrome(key, Chrome::Digits(value)),
+                (None, Some(text)) => Node::formatted_digits(key, text),
+                _ => return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into()),
+            },
             Self::Welcome { title, subtitle } => {
                 Node::chrome(key, Chrome::Welcome { title, subtitle })
             }
@@ -1603,23 +2658,55 @@ impl SceneLayout {
                 active,
                 items,
                 tab_strip,
+                collapsible_symbols,
+                allow_empty_selection,
             } => {
+                let mut labels = Vec::new();
                 let items = items
                     .into_iter()
                     .map(|pane| {
+                        let node = pane.node.build()?;
+                        if let Some(label) = pane.styled_label {
+                            labels.push((node.key, label.build()?));
+                        }
                         Ok(Pane {
                             label: pane.label,
-                            node: pane.node.build()?,
+                            node,
                         })
                     })
                     .collect::<Result<_, DocumentError>>()?;
-                if let Some(strip) = tab_strip {
+                let node = if allow_empty_selection {
+                    if mode != PaneMode::Switcher || tab_strip.is_some() {
+                        return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
+                    }
+                    Node::switcher_allowing_empty(key, items, active)
+                } else if let Some(strip) = tab_strip {
                     if mode != PaneMode::Tabs {
                         return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
                     }
-                    Node::tabs_with_strip(key, items, active, strip)
+                    let node = Node::tabs_with_strip(
+                        key,
+                        items,
+                        active,
+                        crate::TabStrip {
+                            divider: strip.divider,
+                            active_underline: strip.active_underline,
+                        },
+                    );
+                    match strip.track {
+                        Some(track) => node.with_tab_track(track),
+                        None => node,
+                    }
                 } else {
                     Node::panes(key, mode, items, active)
+                };
+                let node = labels.into_iter().fold(node, |node, (pane, label)| {
+                    node.with_pane_styled_label(pane, label)
+                });
+                if let Some(symbols) = collapsible_symbols {
+                    node.with_collapsible_symbols(symbols)
+                } else {
+                    node
                 }
             }
             Self::Progress {
@@ -1641,6 +2728,33 @@ impl SceneLayout {
                 }
                 .display(),
             ),
+            Self::ProgressBar {
+                progress,
+                total,
+                phase,
+                gradient,
+                bar,
+                track,
+                show_bar,
+                show_percentage,
+                show_eta,
+            } => {
+                let default = crate::ProgressBar::default();
+                let mut widget = crate::ProgressBar::new(progress, total)
+                    .with_gradient(gradient_stops(key, gradient)?)
+                    .with_slots(show_bar, show_percentage, show_eta)
+                    .with_segments(
+                        bar.map(|segment| segment.build(default.bar))
+                            .transpose()?
+                            .unwrap_or(default.bar),
+                        track
+                            .map(|segment| segment.build(default.track))
+                            .transpose()?
+                            .unwrap_or(default.track),
+                    );
+                widget.phase = phase;
+                Node::progress_bar(key, widget)
+            }
             Self::LineGauge {
                 position,
                 total,
@@ -1701,7 +2815,20 @@ impl SceneLayout {
                     )
                 }
             },
-            Self::Chart { chart } => Node::widget(key, Widget::chart(chart)),
+            Self::Chart {
+                chart,
+                marker_modes,
+                presentation,
+            } => match (chart, presentation) {
+                (Some(chart), None) if marker_modes.is_empty() => {
+                    Node::widget(key, Widget::chart(chart))
+                }
+                (Some(chart), None) => Node::chart_with_markers(key, chart, marker_modes),
+                (None, Some(presentation)) if marker_modes.is_empty() => {
+                    Node::chart_presentation(key, presentation.build()?)
+                }
+                _ => return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into()),
+            },
             Self::Calendar {
                 date,
                 featured,
@@ -1724,16 +2851,13 @@ impl SceneLayout {
                 columns,
                 rows,
                 commands,
-            } => Node::drawing(
+            } => Node::drawing_with_steps(
                 key,
-                Drawing {
-                    columns,
-                    rows,
-                    commands: commands
-                        .into_iter()
-                        .map(SceneDrawingCommand::build)
-                        .collect::<Result<_, _>>()?,
-                },
+                Size::new(columns, rows),
+                commands
+                    .into_iter()
+                    .map(SceneDrawingStep::build)
+                    .collect::<Result<_, _>>()?,
             ),
             Self::Table {
                 columns,
@@ -1799,7 +2923,17 @@ impl SceneLayout {
                 Node::widget(key, Widget::table(table))
             }
             Self::Tree { entries, rows } => {
-                Node::widget(key, Widget::tree(Tree::new(entries, rows)))
+                let mut labels = Vec::new();
+                let entries = entries
+                    .into_iter()
+                    .map(|entry| entry.build(&mut labels))
+                    .collect::<Result<_, _>>()?;
+                let tree = labels
+                    .into_iter()
+                    .fold(Tree::new(entries, rows), |tree, (key, label)| {
+                        tree.with_styled_label(key, label)
+                    });
+                Node::widget(key, Widget::tree(tree))
             }
             Self::Log {
                 limit,
@@ -1850,21 +2984,144 @@ impl SceneLayout {
                 items,
                 rows,
                 selected,
+                button_first,
+                presentation,
+                appearance,
+                value_policy,
+                search,
+                prompt,
+                radio_mode,
+                styled_prompt,
             } => {
-                let choice = Choice::new(control, items, rows);
-                let choice = if let Some(keys) = selected {
-                    choice.initially_selected(keys)
-                } else {
-                    choice
-                };
+                let select_options = presentation.is_some()
+                    || appearance.is_some()
+                    || value_policy.is_some()
+                    || search
+                    || prompt.is_some()
+                    || styled_prompt.is_some();
+                let invalid = || Error::InvalidView(ViewError::InvalidWidget(key));
+                let structured = items.iter().any(|item| item.children.is_some());
+                // Other controls keep rejecting `children` as an unknown field,
+                // ahead of option checks, as when items could not own children.
+                if structured && control != ChoiceKind::List {
+                    return Err(DocumentError::Syntax(serde::de::Error::unknown_field(
+                        "children",
+                        &["key", "label", "disabled", "separator", "styled_label"],
+                    )));
+                }
+                if (select_options && control != ChoiceKind::Select)
+                    || (radio_mode.is_some() && control != ChoiceKind::Radio)
+                {
+                    return Err(invalid().into());
+                }
+                if structured {
+                    // Opt-in structured list: every item has a label or children, not both.
+                    // Structured items carry their styling in their children.
+                    if button_first.is_some()
+                        || selected.as_ref().is_some_and(|keys| keys.len() > 1)
+                        || items
+                            .iter()
+                            .any(|item| item.styled_label.is_some() || item.separator)
+                    {
+                        return Err(invalid().into());
+                    }
+                    let items = items
+                        .into_iter()
+                        .map(|item| {
+                            let entry = match (item.label.flatten(), item.children) {
+                                (Some(label), None) => ListItem::label(item.key, label),
+                                (None, Some(children)) => {
+                                    ListItem::new(item.key, build_nodes(children)?)
+                                }
+                                _ => return Err(invalid().into()),
+                            };
+                            Ok(if item.disabled {
+                                entry.disabled()
+                            } else {
+                                entry
+                            })
+                        })
+                        .collect::<Result<Vec<_>, DocumentError>>()?;
+                    let mut list = StructuredList::new(items, rows.unwrap_or(1));
+                    if let Some(&key) = selected.as_ref().and_then(|keys| keys.first()) {
+                        list = list.initially_selected(key);
+                    }
+                    return Ok(Node::structured_list(key, list));
+                }
+                let mut labels = Vec::new();
+                let items = items
+                    .into_iter()
+                    .map(|item| {
+                        // A plain item keeps the syntax errors it had before items could own children.
+                        let label = match item.label {
+                            Some(Some(label)) => label,
+                            // A separator row draws a rule and needs no label.
+                            None if item.separator => String::new(),
+                            Some(None) => {
+                                return Err(DocumentError::Syntax(serde::de::Error::invalid_type(
+                                    serde::de::Unexpected::Unit,
+                                    &"a string",
+                                )));
+                            }
+                            None => {
+                                return Err(DocumentError::Syntax(
+                                    serde::de::Error::missing_field("label"),
+                                ));
+                            }
+                        };
+                        if let Some(label) = item.styled_label {
+                            labels.push((item.key, label.build()?));
+                        }
+                        Ok(ChoiceItem {
+                            key: item.key,
+                            label,
+                            disabled: item.disabled,
+                            separator: item.separator,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, DocumentError>>()?;
+                let presentation = presentation.unwrap_or_default();
+                // A required select cannot be submitted with an explicitly empty value.
+                if value_policy == Some(SelectValuePolicy::Required)
+                    && selected.as_ref().is_some_and(Vec::is_empty)
+                {
+                    return Err(invalid().into());
+                }
+                let rows = rows.unwrap_or(match presentation {
+                    SelectPresentation::Floating => FLOATING_SELECT_ROWS,
+                    SelectPresentation::Inline => 1,
+                });
+                let mut choice = Choice::new(control, items, rows)
+                    .with_button_first(button_first.unwrap_or(true))
+                    .with_presentation(presentation)
+                    .with_appearance(appearance.unwrap_or_default())
+                    .with_search(search)
+                    .with_radio_mode(radio_mode.unwrap_or_default());
+                if let Some(prompt) = prompt {
+                    choice = choice.with_prompt(prompt);
+                }
+                if let Some(prompt) = styled_prompt {
+                    choice = choice.with_styled_prompt(prompt.build()?);
+                }
+                for (item, label) in labels {
+                    choice = choice.with_styled_label(item, label);
+                }
+                if let Some(keys) = selected {
+                    choice = choice.initially_selected(keys);
+                }
+                let choice = choice.with_value_policy(value_policy.unwrap_or_default());
                 Node::widget(key, Widget::Choice(choice))
             }
             Self::Button {
                 text,
                 action,
                 disabled,
+                styled_label,
             } => {
-                let button = Node::button(key, text, action);
+                let mut button = Node::button(key, text, action);
+                if let Some(label) = styled_label {
+                    button = button.with_styled_label(label.build()?);
+                }
                 if disabled { button.disabled() } else { button }
             }
             Self::Grid {
@@ -1957,6 +3214,15 @@ impl SceneLayout {
     }
 }
 
+/// Keep an explicit `null` apart from an absent field.
+fn explicit_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
 fn build_nodes(nodes: Vec<SceneNode>) -> Result<Vec<Node>, DocumentError> {
     nodes.into_iter().map(SceneNode::build).collect()
 }
@@ -1984,6 +3250,10 @@ enum SceneUpdate {
         key: Key,
         x: u16,
         y: u16,
+    },
+    Tooltip {
+        key: Key,
+        value: Option<SceneInlineText>,
     },
 }
 
@@ -2033,6 +3303,10 @@ impl SceneUpdate {
                 });
             }
             Self::Scroll { key, x, y } => (key, Property::Scroll { x, y }),
+            Self::Tooltip { key, value } => (
+                key,
+                Property::Tooltip(value.map(SceneInlineText::build).transpose()?),
+            ),
         };
         Ok(BuiltSceneUpdate::Standard(Update { key, property }))
     }
@@ -2043,6 +3317,99 @@ impl SceneUpdate {
 struct OpenRequest {
     version: u16,
     options: SessionOptions,
+}
+
+/// Names of the ABI 1 capability mask bits, indexed by bit position.
+///
+/// Each name is the lowercase form of the C header constant without its
+/// `TERMITE_CAP_` prefix. The `feature_capabilities` document operation
+/// reports every one of them.
+pub const LEGACY_FEATURES: [&str; 63] = [
+    "dashboard_document",
+    "interaction_document",
+    "content_document",
+    "transport_options",
+    "pointer_boundaries",
+    "focus_events",
+    "screen_modes",
+    "help_panels",
+    "message_routing",
+    "reactive_state",
+    "scroll_regions",
+    "scrollbars",
+    "scrollbar_interaction",
+    "scrollbar_stylesheet",
+    "theme_palettes",
+    "border_captions",
+    "pointer_shapes",
+    "force_scroll",
+    "session_subtitle",
+    "terminal_suspension",
+    "output_routing",
+    "timer_control",
+    "worker_groups",
+    "worker_progress",
+    "table_labels",
+    "styled_table_cells",
+    "table_row_heights",
+    "table_row_styles",
+    "table_sort_and_widths",
+    "field_validators",
+    "input_templates",
+    "validation_events",
+    "pattern_validators",
+    "host_validators",
+    "log_operations",
+    "log_wrap",
+    "log_line_limit",
+    "log_text_format",
+    "log_repr_highlight",
+    "log_highlight_rules",
+    "log_renderable",
+    "log_write_scroll",
+    "log_width_options",
+    "log_deferred_writes",
+    "log_animated_scroll",
+    "component_queries",
+    "timer_missed_ticks",
+    "timer_diagnostics",
+    "worker_states",
+    "reactive_refresh",
+    "table_cell_geometry",
+    "table_cursor_style",
+    "table_cursor_movement",
+    "table_click_activation",
+    "table_animated_reveal",
+    "attributed_snapshot",
+    "attributed_text",
+    "tab_strip",
+    "calendar_events",
+    "calendar_presentation",
+    "line_gauge",
+    "sparkline_presentation",
+    "footer_actions",
+];
+
+/// Named document features without a bit in the ABI 1 capability mask,
+/// with the ABI minor version that first supported each one.
+///
+/// A consumer that loads a library older than the `feature_capabilities`
+/// operation can compare the loaded ABI minor with these versions instead.
+pub const NAMED_FEATURES: [(&str, u16); 1] = [("radio_modes", 93)];
+
+/// Return the sorted, stable, lowercase names of the document features the
+/// shared runtime supports.
+///
+/// The catalog does not depend on a session, its backend or its terminal.
+/// Query the transport capabilities of a session for options that depend on
+/// the active backend.
+pub fn feature_capabilities() -> Vec<&'static str> {
+    let mut names: Vec<_> = LEGACY_FEATURES
+        .into_iter()
+        .chain(NAMED_FEATURES.into_iter().map(|(name, _)| name))
+        .collect();
+    names.sort_unstable();
+    names
 }
 
 /// Open a session from a versioned JSON options document.
@@ -2101,17 +3468,7 @@ impl Request {
         Ok(match self {
             Self::Submit { root } => {
                 let changes = session.submit_with_lifecycle(root.build()?)?;
-                let lifecycle: Vec<_> = changes
-                    .into_iter()
-                    .map(|change| {
-                        let (event, node) = match change {
-                            Lifecycle::Mounted(node) => ("mounted", node),
-                            Lifecycle::Unmounted(node) => ("unmounted", node),
-                        };
-                        json!({ "event": event, "component": component(node) })
-                    })
-                    .collect();
-                json!({ "lifecycle": lifecycle })
+                json!({ "lifecycle": lifecycle(changes) })
             }
             Self::Query { selector, parent, children_only } => {
                 json!({ "keys": session.query_components(&selector, parent, children_only)? })
@@ -2173,6 +3530,55 @@ impl Request {
                 json!(null)
             }
             Self::ThemeNames => json!({ "names": session.theme_names()? }),
+            Self::SyntaxCatalog => {
+                let catalog = session.syntax_catalog()?;
+                let grammars: Vec<_> = catalog
+                    .grammars
+                    .iter()
+                    .map(|grammar| {
+                        json!({
+                            "name": grammar.name,
+                            "abi": grammar.abi,
+                            "packaged": grammar.packaged,
+                            "packaged_query": grammar.packaged_query,
+                        })
+                    })
+                    .collect();
+                json!({
+                    "available": catalog.available,
+                    "grammars": grammars,
+                    "themes": catalog.themes,
+                    "profiles": catalog.profiles,
+                })
+            }
+            Self::DefineSyntaxTheme { name, styles } => {
+                let theme = styles.into_iter().try_fold(
+                    crate::SyntaxTheme::new(),
+                    |theme, (capture, style)| -> Result<_, DocumentError> {
+                        Ok(theme.style(capture, style.build()?))
+                    },
+                )?;
+                session.define_syntax_theme(&name, theme)?;
+                json!(null)
+            }
+            Self::RemoveSyntaxTheme { name } => {
+                session.remove_syntax_theme(&name)?;
+                json!(null)
+            }
+            Self::DefineSyntaxProfile { name, grammar, theme, query } => {
+                let mut profile = crate::SyntaxProfile::new(grammar, theme);
+                profile.query = query;
+                session.define_syntax_profile(&name, profile)?;
+                json!(null)
+            }
+            Self::RemoveSyntaxProfile { name } => {
+                session.remove_syntax_profile(&name)?;
+                json!(null)
+            }
+            Self::RemoveSyntaxGrammar { name } => {
+                session.remove_syntax_grammar(&name)?;
+                json!(null)
+            }
             Self::ThemeState => {
                 let state = session.theme_state()?;
                 let encode = crate::render::encode_color;
@@ -2210,6 +3616,36 @@ impl Request {
                 })?;
                 json!(null)
             }
+            Self::ColorPolicy { palette, no_color, ansi_palette } => {
+                let ansi_palette = ansi_palette
+                    .map(|codes| {
+                        let mut palette = [[0; 3]; 16];
+                        for (slot, code) in palette.iter_mut().zip(codes) {
+                            let Color::Rgb(red, green, blue) = color(code)? else {
+                                return Err(DocumentError::InvalidColor(code));
+                            };
+                            *slot = [red, green, blue];
+                        }
+                        Ok(palette)
+                    })
+                    .transpose()?;
+                let policy = crate::ColorPolicy {
+                    palette: match palette {
+                        ScenePaletteHandling::Native => crate::PaletteHandling::Native,
+                        ScenePaletteHandling::Rgb => crate::PaletteHandling::Rgb,
+                    },
+                    no_color: match no_color {
+                        SceneNoColor::Explicit(false) => crate::NoColorPreference::Disabled,
+                        SceneNoColor::Explicit(true) => crate::NoColorPreference::Enabled,
+                        SceneNoColor::Sample(SceneNoColorSource::Environment) => {
+                            crate::NoColorPreference::Environment
+                        }
+                    },
+                    ansi_palette,
+                };
+                color_policy_state(session.set_color_policy(policy)?)
+            }
+            Self::ColorPolicyState {} => color_policy_state(session.color_policy()?),
             Self::AdvanceClock { millis } => {
                 session.advance_clock(Duration::from_millis(millis))?;
                 json!(null)
@@ -2290,18 +3726,29 @@ impl Request {
                 Value::Null
             }
             Self::PendingRecomposition => json!(session.pending_recomposition()?),
-            Self::ScrollState { key } => json!(session.scroll_state(key)?),
-            Self::ScrollTo { key, x, y, force } => {
-                if force {
-                    session.scroll_to_forced(key, x, y)?;
-                } else {
-                    session.scroll_to(key, x, y)?;
+            Self::ScrollState { key } => {
+                let mut state = json!(session.scroll_state(key)?);
+                // Only anchored regions report an anchor, so other replies stay unchanged.
+                if let Some(anchor) = session.scroll_anchor(key)? {
+                    state["anchor"] = json!(anchor);
                 }
+                state
+            }
+            Self::AnchorScroll { key, anchor } => {
+                session.anchor_scroll(key, anchor)?;
                 Value::Null
             }
-            Self::RevealComponent { key, force } => {
-                let changed = if force { session.reveal_component_forced(key)? }
-                    else { session.reveal_component(key)? };
+            Self::ScrollTo { key, x, y, force, motion } => {
+                session.scroll_to_with(key, x, y, scroll_options(force, motion))?;
+                Value::Null
+            }
+            Self::ScrollBy { key, x, y, force, motion } => {
+                session.scroll_by(key, x, y, scroll_options(force, motion))?;
+                Value::Null
+            }
+            Self::RevealComponent { key, force, align, motion } => {
+                let changed =
+                    session.reveal_component_with(key, align, scroll_options(force, motion))?;
                 json!({ "changed": changed })
             }
             Self::Input { input } => {
@@ -2332,7 +3779,31 @@ impl Request {
                 session.focus(key)?;
                 json!(null)
             }
+            Self::Maximize { key, container } => {
+                let maximized = if container {
+                    session.maximize_container(key)?
+                } else {
+                    session.maximize(key)?
+                };
+                json!({ "maximized": maximized })
+            }
+            Self::RestoreMaximized => json!({ "restored": session.restore_maximized()? }),
+            Self::Maximized => json!(session.maximized()?),
+            Self::PollDeferredMounts => {
+                let changes = session.poll_deferred_mounts()?;
+                json!({ "lifecycle": lifecycle(changes), "pending": session.pending_mounts()? })
+            }
+            Self::SetEscapeToRestore { enabled } => {
+                session.set_escape_to_restore(enabled)?;
+                json!({ "escape_to_restore": enabled })
+            }
+            Self::EscapeToRestore => json!(session.escape_to_restore()?),
             Self::PollFocusEvents => json!(session.poll_focus_events()?),
+            Self::PollClick => json!(session.poll_click()?),
+            Self::SetClickInterval { interval_ms } => {
+                session.set_click_interval(Duration::from_millis(interval_ms))?;
+                json!(null)
+            }
             Self::BindMessage { owner, name, action } => {
                 session.bind_message(owner, name, action)?;
                 Value::Null
@@ -2354,13 +3825,69 @@ impl Request {
                 session.capture_pointer(owner)?;
                 json!(null)
             }
+            Self::ComponentNotifications { key, enabled } => {
+                session.set_component_notifications(key, enabled)?;
+                json!(null)
+            }
+            Self::PollComponentNotification {} => json!(session.poll_component_notification()?),
             Self::BindKey { scope, binding } => {
                 session.bind_key(scope, binding)?;
                 json!(null)
             }
             Self::KeyHints => json!(session.key_hints()?),
+            Self::SetKeymap { keymap } => json!({ "shadowed": session.set_keymap(keymap)? }),
+            Self::UpdateKeymap { keymap } => json!({ "shadowed": session.update_keymap(keymap)? }),
+            Self::Keymap => json!(session.keymap()?),
+            Self::RegisterBinding {
+                scope,
+                binding,
+                presentation,
+                availability,
+            } => {
+                let mut registration = crate::BindingRegistration::new(binding)
+                    .system(presentation.system)
+                    .availability(availability);
+                registration.display = presentation.display;
+                registration.tooltip = presentation.tooltip;
+                registration.description = presentation
+                    .description
+                    .map(SceneInlineText::build)
+                    .transpose()?;
+                session.register_binding(scope, registration)?;
+                json!(null)
+            }
+            Self::SetBindingAvailability {
+                scope,
+                shortcut,
+                availability,
+            } => {
+                session.set_binding_availability(scope, &shortcut, availability)?;
+                json!(null)
+            }
+            Self::SetBindingHeading { scope, heading } => {
+                session.set_binding_heading(scope, heading)?;
+                json!(null)
+            }
+            Self::BindingTable => binding_table_reply(&session.binding_table()?),
             Self::HeaderTall { key } => json!(session.header_tall(key)?),
             Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
+            Self::SetDigits { key, text } => json!({"changed": session.set_digits(key, text)?}),
+            Self::SetLoading { key, loading } => {
+                json!({"changed": session.set_loading(key, loading.build()?)?})
+            }
+            Self::Loading { key } => json!({"loading": session.loading(key)?}),
+            Self::HeaderClock { key } => header_clock_json(session.header_clock(key)?),
+            Self::SetHeaderClock { key, clock } => json!({
+                "changed": session.set_header_clock(key, clock.map(SceneHeaderClock::build))?
+            }),
+            Self::WallTime => {
+                let time = session.wall_time()?;
+                json!({ "time": time.to_rfc3339(), "zone": time.zone() })
+            }
+            Self::SetWallTime { time } => {
+                session.set_wall_time(time)?;
+                Value::Null
+            }
             Self::NameScreen { name } => {
                 session.name_screen(name)?;
                 json!(null)
@@ -2412,6 +3939,48 @@ impl Request {
                 json!(null)
             }
             Self::DismissOverlay { id } => json!({ "removed": session.dismiss_overlay(id)? }),
+            Self::Notify {
+                title,
+                severity,
+                body,
+                timeout_ms,
+                owner,
+            } => {
+                let body = body
+                    .map(SceneNotificationBody::build)
+                    .transpose()?
+                    .unwrap_or_default();
+                let notification = crate::Notification {
+                    title,
+                    severity,
+                    body,
+                    timeout: timeout_ms.map(Duration::from_millis),
+                    owner,
+                };
+                json!({ "id": session.notify(notification)? })
+            }
+            Self::DismissNotification { id } => {
+                json!({ "removed": session.dismiss_notification(id)? })
+            }
+            Self::ClearNotifications => json!({ "cleared": session.clear_notifications()? }),
+            Self::Notifications => json!(session.notifications()?),
+            Self::PollNotification => json!(session.poll_notification()?),
+            Self::TooltipOptions {
+                delay_ms,
+                max_width,
+            } => {
+                let current = session.tooltip_options()?;
+                let options = crate::TooltipOptions {
+                    delay: delay_ms.map_or(current.delay, Duration::from_millis),
+                    max_width: max_width.unwrap_or(current.max_width),
+                };
+                session.set_tooltip_options(options)?;
+                json!({
+                    "delay_ms": u64::try_from(options.delay.as_millis()).unwrap_or(u64::MAX),
+                    "max_width": options.max_width,
+                })
+            }
+            Self::Tooltip => json!(session.tooltip()?),
             Self::Overlays => {
                 let rows: Vec<_> = session
                     .overlays()?
@@ -2428,7 +3997,9 @@ impl Request {
                 session.set_command_providers(providers)?;
                 json!(null)
             }
-            Self::BeginCommandQuery { text } => json!(session.begin_command_query(text)?),
+            Self::BeginCommandQuery { text, mode } => {
+                json!(session.begin_command_query_with(text, mode)?)
+            }
             Self::PublishCommands {
                 ticket,
                 provider,
@@ -2438,8 +4009,24 @@ impl Request {
             }
             Self::CommandMatches => json!(session.command_matches()?),
             Self::InvokeCommand { provider, id } => session
-                .invoke_command(&provider, &id)?
-                .map_or(Value::Null, event),
+                .run_command(&provider, &id)?
+                .map_or(Value::Null, command_invocation),
+            Self::SetSystemCommands {
+                provider,
+                quit_action,
+            } => {
+                session.set_system_commands(crate::SystemCommands {
+                    provider,
+                    quit_action,
+                })?;
+                Value::Null
+            }
+            Self::SystemCommands => json!(session.system_commands()?),
+            Self::HelpPanel => json!({ "shown": session.help_panel()? }),
+            Self::SetHelpPanel { shown } => {
+                session.set_help_panel(shown)?;
+                Value::Null
+            }
             Self::CancelCommandQuery => json!({ "cancelled": session.cancel_command_query()? }),
             Self::StartTransition {
                 id,
@@ -2479,6 +4066,14 @@ impl Request {
                 Value::Null
             }
             Self::Clipboard => json!(session.clipboard()?),
+            Self::TextSelection => json!({ "selection": session.text_selection()? }),
+            Self::CopyTextSelection => json!({ "text": session.copy_text_selection()? }),
+            Self::ClearTextSelection => json!({ "cleared": session.clear_text_selection()? }),
+            Self::SetScreenSelection { enabled } => {
+                session.set_screen_selection(enabled)?;
+                json!({ "screen_selection": enabled })
+            }
+            Self::ScreenSelection => json!(session.screen_selection()?),
             Self::SuspendTerminal => json!({"changed": session.suspend_terminal()?}),
             Self::ResumeTerminal => json!({"changed": session.resume_terminal()?}),
             Self::TerminalSuspended => json!({"suspended": session.terminal_suspended()?}),
@@ -2486,9 +4081,20 @@ impl Request {
                 session.set_clipboard(value)?;
                 Value::Null
             }
+            Self::ClipboardExport => json!({"enabled": session.clipboard_export()?}),
+            Self::SetClipboardExport { enabled } => {
+                session.set_clipboard_export(enabled)?;
+                Value::Null
+            }
+            Self::CopyToClipboard { text } => transport_effect(session.copy_to_clipboard(text)?),
+            Self::Bell => transport_effect(session.bell()?),
             Self::JumpMarkdown { key, heading } => {
                 json!({"scroll":session.jump_markdown(key, heading)?})
             }
+            Self::AppendMarkdown { key, source } => {
+                json!({"retained_bytes":session.append_markdown(key, &source)?})
+            }
+            Self::FinishMarkdown { key } => json!({"changed":session.finish_markdown(key)?}),
             Self::SetTitle { title } => {
                 session.set_title(title)?;
                 Value::Null
@@ -2499,6 +4105,17 @@ impl Request {
                 Value::Null
             }
             Self::ScreenTitles => json!(session.screen_titles()?),
+            Self::SetBreakpoints { horizontal, vertical } => {
+                session.set_breakpoints(crate::Breakpoints { horizontal, vertical })?;
+                json!({ "classes": session.breakpoint_classes()? })
+            }
+            Self::Breakpoints => json!(session.breakpoints()?),
+            Self::SetScreenBreakpoints { horizontal, vertical } => {
+                session.set_screen_breakpoints(crate::Breakpoints { horizontal, vertical })?;
+                json!({ "classes": session.breakpoint_classes()? })
+            }
+            Self::ScreenBreakpoints => json!(session.screen_breakpoints()?),
+            Self::BreakpointClasses => json!({ "classes": session.breakpoint_classes()? }),
             Self::SetScreenTitles { titles } => {
                 session.set_screen_titles(titles)?;
                 Value::Null
@@ -2557,11 +4174,36 @@ impl Request {
                 Value::Null
             }
             Self::WriteOutput { stream, text } => json!({"accepted":session.write_output(stream, &text)?}),
+            Self::SubscribeOutput {
+                key,
+                streams,
+                delivery,
+            } => {
+                let subscription = crate::OutputSubscription::new(&streams).delivery(delivery);
+                session.subscribe_output(key, subscription)?;
+                Value::Null
+            }
+            Self::UnsubscribeOutput { key } => {
+                json!({ "removed": session.unsubscribe_output(key)? })
+            }
             Self::ScrollLog { key, x, y } => {
                 session.scroll_log(key, x, y)?;
                 Value::Null
             }
             Self::PollWidget => json!(session.poll_widget()?),
+            Self::WidgetState { key } if session.structured_list(key).is_some() => {
+                let frame = session.inspect_frame()?;
+                let layout = frame.list_layout(key).cloned();
+                let list = session.structured_list(key).expect("list was checked");
+                json!({
+                    "kind": "choice", "control": "list", "structured": true,
+                    "cursor": list.cursor(), "selected": list.selected().into_iter().collect::<Vec<_>>(),
+                    "expanded": false, "scroll": list.scroll(),
+                    "items": layout.map_or_else(Vec::new, |layout| layout.items.iter().map(|item| {
+                        json!([item.key, item.top, item.height])
+                    }).collect()),
+                })
+            }
             Self::WidgetState { key } => {
                 let widget_bounds = if matches!(session.widget(key), Some(Widget::Log { .. } | Widget::Table(_))) {
                     session.inspect_frame()?.widget_geometry(key).map(|geometry| geometry.bounds)
@@ -2574,20 +4216,48 @@ impl Request {
                 match session.widget(key) {
                 Some(Widget::Editor(widget)) => {
                     let editor = &widget.editor;
-                    json!({
+                    let mut state = json!({
                         "kind": "editor", "value": editor.value(), "cursor": editor.cursor(),
                         "selection": [editor.selection().start, editor.selection().end],
                         "scroll": [widget.scroll_x, widget.scroll_y],
                         "suggestions": editor.suggestions().collect::<Vec<_>>(),
-                    })
+                    });
+                    if let Some(completion) = editor.completion_state() {
+                        state["completion"] = json!(completion);
+                    }
+                    state
                 }
-                Some(Widget::Choice(choice)) => json!({
-                    "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
-                    "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
-                }),
-                Some(Widget::Markdown(view)) => json!({
-                    "kind":"markdown_viewer", "scroll":view.scroll(), "headings":headings(view.headings()),
-                }),
+                Some(Widget::Choice(choice)) => {
+                    let mut state = json!({
+                        "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
+                        "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
+                    });
+                    if choice.radio_mode() != RadioMode::Legacy {
+                        state["radio_mode"] = json!(choice.radio_mode());
+                    }
+                    if choice.value_policy() == SelectValuePolicy::Clearable {
+                        state["blank_highlighted"] = json!(choice.blank_highlighted());
+                    }
+                    if choice.search_enabled() {
+                        state["query"] = json!(choice.search_query(session.scheduler.now()));
+                    }
+                    if choice.presentation() == SelectPresentation::Floating {
+                        state["menu"] = json!(session.select_menu_bounds(key)?.map(|menu| {
+                            json!({"x": menu.x, "y": menu.y, "width": menu.width, "height": menu.height})
+                        }));
+                    }
+                    state
+                }
+                Some(Widget::Markdown(view)) => {
+                    let mut state = json!({
+                        "kind":"markdown_viewer", "scroll":view.scroll(), "headings":headings(view.headings()),
+                        "finished":view.document().is_finished(),
+                    });
+                    if let Some(engaged) = view.tail_engaged() {
+                        state["tail_engaged"] = json!(engaged);
+                    }
+                    state
+                }
                 Some(Widget::Calendar(calendar)) => {
                     json!({"kind":"calendar", "date":calendar.date()})
                 }
@@ -2607,6 +4277,9 @@ impl Request {
                 None => return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into()),
                 }
             }
+            Self::SetRadioValue { key, item, value, generation } => {
+                json!({"changed": session.set_radio_value(key, item, value, generation)?})
+            }
             Self::SortTable { key, columns } => json!({"changed": session.sort_table(key, &columns)?}),
             Self::MoveTableCursor { key, row, column, reveal, animate } => {
                 let position = crate::TablePosition { row, column };
@@ -2625,6 +4298,14 @@ impl Request {
             Self::BeginFieldValidation { key } => json!(session.begin_field_validation(key)?),
             Self::FinishFieldValidation { key, ticket, results } => json!({
                 "accepted": session.finish_field_validation(key, ticket, results)?,
+            }),
+            Self::BeginFieldCompletion { key } => json!(session.begin_field_completion(key)?),
+            Self::FinishFieldCompletion {
+                key,
+                ticket,
+                completion,
+            } => json!({
+                "accepted": session.finish_field_completion(key, ticket, completion)?,
             }),
             Self::ApplyEditorSuggestion { key, index } => {
                 json!(session.apply_editor_suggestion(key, index)?)
@@ -2675,6 +4356,9 @@ impl Request {
                         "bold": cell.style.bold,
                         "owner": frame.hit_test(column, row), "text_target": target,
                     });
+                    if let Some((id, target)) = frame.notification_hit(column, row) {
+                        result["notification"] = json!({ "id": id, "target": target });
+                    }
                     if attributes {
                         let attr = frame.text_attributes(column, row).expect("visible frame cell");
                         result["attributes"] = json!({
@@ -2722,6 +4406,7 @@ impl Request {
                 json!(profiles)
             }
             Self::TransportCapabilities => json!(session.transport_capabilities()?),
+            Self::FeatureCapabilities {} => json!({ "features": feature_capabilities() }),
             Self::Cursor => json!(session.cursor()?),
             Self::SetCursor { cursor } => {
                 session.set_cursor(cursor)?;
@@ -2758,6 +4443,28 @@ impl Request {
             }
         })
     }
+}
+
+pub(crate) fn transport_effect(effect: crate::TransportEffect) -> Value {
+    match effect {
+        crate::TransportEffect::Emitted => json!({"effect": "emitted"}),
+        crate::TransportEffect::Unavailable(reason) => {
+            json!({"effect": "unavailable", "reason": reason})
+        }
+    }
+}
+
+fn lifecycle(changes: Vec<Lifecycle>) -> Vec<Value> {
+    changes
+        .into_iter()
+        .map(|change| {
+            let (event, node) = match change {
+                Lifecycle::Mounted(node) => ("mounted", node),
+                Lifecycle::Unmounted(node) => ("unmounted", node),
+            };
+            json!({ "event": event, "component": component(node) })
+        })
+        .collect()
 }
 
 fn snapshot_hex(bytes: &[u8]) -> String {
@@ -2844,6 +4551,28 @@ pub(crate) fn event(value: Event) -> Value {
     }
 }
 
+/// Application entries reply with their action event. System commands add
+/// the command name and the state their session operation produced.
+fn command_invocation(invocation: crate::CommandInvocation) -> Value {
+    use crate::CommandInvocation as Invocation;
+    let mut value = event(invocation.event());
+    let (command, detail) = match invocation {
+        Invocation::Action(_) => return value,
+        Invocation::Quit => ("quit", None),
+        Invocation::HelpPanel(shown) => ("keys", Some(("help_panel", json!(shown)))),
+        Invocation::Maximized(Some(key)) => ("maximize", Some(("maximized", json!(key)))),
+        Invocation::Maximized(None) => ("minimize", Some(("maximized", Value::Null))),
+        Invocation::ThemeQuery(query) => ("theme", Some(("query", json!(query)))),
+        Invocation::Theme(name) => ("theme", Some(("theme", json!(name)))),
+        Invocation::Screenshot(svg) => ("screenshot", Some(("svg", json!(svg)))),
+    };
+    value["system"] = json!(command);
+    if let Some((name, detail)) = detail {
+        value[name] = detail;
+    }
+    value
+}
+
 fn runtime_event(event: RuntimeEvent) -> Value {
     match event {
         RuntimeEvent::Timer { id, owner, action } => json!({
@@ -2859,5 +4588,9 @@ fn runtime_event(event: RuntimeEvent) -> Value {
             json!({ "kind": "worker", "ticket": id, "owner": owner.key,
                     "generation": owner.generation, "outcome": outcome })
         }
+        RuntimeEvent::ScrollComplete { owner, action } => json!({
+            "kind": "scroll_complete", "owner": owner.key,
+            "generation": owner.generation, "action": action
+        }),
     }
 }

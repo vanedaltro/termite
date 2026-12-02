@@ -11,6 +11,11 @@ Tab moves focus, and Enter activates the button. The client uses the same
 normalized events and logical frame rendering as a hosted headless session.
 It preserves wide glyph occupancy and handles browser viewport changes.
 
+Pass `-- --screen-overlays` after the same command to try a raised button.
+Scroll over the left column to move its anchor, then narrow the browser to
+see the button clamp to the viewport. The button accepts clicks outside
+the column.
+
 The reference host listens only on IPv4 loopback. A single client connects
 using the short-lived token in the URL fragment. The browser removes the
 fragment after reading it. Requests must match the server host and origin.

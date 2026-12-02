@@ -282,3 +282,24 @@ class Session:
         reply = (ct.c_uint8 * length.value)()
         _check(self._lib.termite_runtime_reply(self._handle, reply, length, ct.byref(length)))
         return bytes(reply).decode("utf-8")
+
+    def register_syntax_grammar(self, name: str, language) -> None:
+        """Register a trusted generated grammar entry point by name.
+
+        ``language`` is the parser's C entry point, such as
+        ``ctypes.CDLL(path).tree_sitter_json``, or its address. Keep the loaded
+        module alive until the grammar is removed or the session closes.
+        """
+        register = getattr(self._lib, "termite_register_syntax_grammar", None)
+        if register is None:
+            raise RuntimeError("Termite library lacks syntax grammar registration")
+        register.argtypes = [ct.c_uint64, ct.c_char_p, ct.c_size_t, ct.c_void_p]
+        register.restype = ct.c_int32
+        address = language if isinstance(language, int) else ct.cast(language, ct.c_void_p).value
+        if not address:
+            raise ValueError("expected a grammar entry point")
+        data = name.encode("utf-8")
+        _check(register(self._handle, data, len(data), address))
+
+
+from .capture import OutputCapture, capture_output  # noqa: E402

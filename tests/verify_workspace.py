@@ -90,11 +90,120 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
                 assert document.tag == "{http://www.w3.org/2000/svg}svg"
                 spans = [node.text for node in document if node.tag.endswith("}text")]
                 assert spans == step["svg_spans"], (name, index, spans)
+            if "svg_fills" in step:
+                document = ET.fromstring(reply["svg"])
+                fills = sorted({node.get("fill") for node in document.iter() if node.get("fill")})
+                assert fills == step["svg_fills"], (name, index, fills)
         if reference is None:
             reference = replies
         else:
             assert replies == reference, (name, "replies differ from native Rust")
         print(f"{name}: all {len(steps)} {fixture} replies match")
+
+
+SYNTAX_FIXTURES = ("editor-syntax-catalog", "editor-syntax-profiles", "editor-syntax-switching")
+
+
+def syntax_available(stage, lua):
+    """Every consumer reports the same optional syntax support."""
+    request = json.dumps({"op": "syntax_catalog"}) + "\n"
+    answers = {}
+    for name, command in dashboard_consumers(stage, lua).items():
+        result = subprocess.run(command, input=request, cwd=stage, timeout=15,
+                                capture_output=True, text=True)
+        assert result.returncode == 0, (name, result.stderr)
+        reply = json.loads(result.stdout)
+        if not reply["available"]:
+            assert reply == {"available": False, "grammars": [], "themes": [], "profiles": []}, (
+                name, reply)
+        answers[name] = reply["available"]
+    assert len(set(answers.values())) == 1, answers
+    return next(iter(answers.values()))
+
+
+def verify_syntax_replays(stage, lua):
+    """Replay grammar-backed editors when the installed library has the syntax feature."""
+    if not syntax_available(stage, lua):
+        print("All consumers report syntax profiles unavailable in this installation")
+        return
+    for fixture in SYNTAX_FIXTURES:
+        verify_replay(stage, lua, fixture)
+
+
+def verify_python_capture():
+    """Scoped Python print capture reaches stream subscribers in order."""
+    import io
+    import threading
+    from termite_tui import Session, capture_output
+
+    def request(session, document):
+        return json.loads(session.runtime(json.dumps(document)))
+
+    def events(session):
+        received = []
+        while (event := request(session, {"op": "poll_widget"})) is not None:
+            assert event["outcome"]["kind"] == "output", event
+            received.append((event["key"], event["outcome"]["stream"], event["outcome"]["text"]))
+        return received
+
+    scene = {"kind": "column", "key": 1, "children": [
+        {"kind": "log", "key": 3, "limit": 4, "rows": 2},
+        {"kind": "label", "key": 4, "text": "both"},
+        {"kind": "label", "key": 5, "text": "errors"},
+    ]}
+    host_out, host_err = sys.stdout, sys.stderr
+    with Session(headless=True, columns=12, rows=4) as session:
+        request(session, {"op": "submit", "root": scene})
+        request(session, {"op": "subscribe_output", "key": 4, "streams": ["stdout", "stderr"]})
+        request(session, {"op": "subscribe_output", "key": 5, "streams": ["stderr"]})
+        with capture_output(session) as capture:
+            print("a", "b")
+            sys.stderr.write("warn")
+            worker = threading.Thread(target=print, args=("thread",))
+            worker.start()
+            worker.join()
+            try:
+                sys.stdout.fileno()
+                raise AssertionError("captured stdout exposed a descriptor")
+            except io.UnsupportedOperation:
+                pass
+        assert sys.stdout is host_out and sys.stderr is host_err
+        assert capture.session is session
+        assert events(session) == [
+            (4, "stdout", "a"), (4, "stdout", " "), (4, "stdout", "b"), (4, "stdout", "\n"),
+            (4, "stderr", "warn"), (5, "stderr", "warn"),
+            (4, "stdout", "thread"), (4, "stdout", "\n"),
+        ], "Python capture order"
+        with capture_output(session, stderr=False):
+            sys.stdout.write("é" * 9000)
+        assert events(session) == [(4, "stdout", "é" * 8192), (4, "stdout", "é" * 808)]
+
+        request(session, {"op": "unsubscribe_output", "key": 4})
+        echo = io.StringIO()
+        sys.stderr = echo
+        try:
+            try:
+                with capture_output(session, stdout=False, tee=True):
+                    assert sys.stdout is host_out and sys.stderr is not echo
+                    print("tee", file=sys.stderr)
+                    raise KeyError("scope")
+            except KeyError:
+                pass
+            assert sys.stdout is host_out and sys.stderr is echo
+        finally:
+            sys.stderr = host_err
+        assert echo.getvalue() == "tee\n", echo.getvalue()
+        assert events(session) == [(5, "stderr", "tee"), (5, "stderr", "\n")]
+
+        with capture_output(session, stdout=False) as closing:
+            session.close()
+            try:
+                sys.stderr.write("closed")
+                raise AssertionError("closed session accepted captured output")
+            except BrokenPipeError:
+                pass
+        assert sys.stderr is host_err and closing.session is session
+    print("Python: scoped output capture matches stream subscribers")
 
 
 def verify_terminal(stage, enhanced):
@@ -196,11 +305,22 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2])
     verify_replay(stage, sys.argv[2], "focus")
     verify_replay(stage, sys.argv[2], "screen-modes")
+    verify_replay(stage, sys.argv[2], "screen-maximize")
+    verify_replay(stage, sys.argv[2], "deferred-mount")
+    verify_replay(stage, sys.argv[2], "screen-maximize-escape")
+    verify_replay(stage, sys.argv[2], "notifications")
+    verify_replay(stage, sys.argv[2], "color-policy")
     verify_replay(stage, sys.argv[2], "help-panels")
+    verify_replay(stage, sys.argv[2], "binding-tables")
+    verify_replay(stage, sys.argv[2], "binding-table-scroll")
+    verify_replay(stage, sys.argv[2], "binding-table-measure")
+    verify_replay(stage, sys.argv[2], "binding-footer-availability")
     verify_replay(stage, sys.argv[2], "messages")
     verify_replay(stage, sys.argv[2], "reactive-state")
     verify_replay(stage, sys.argv[2], "reactive-refresh")
     verify_replay(stage, sys.argv[2], "scroll-regions")
+    verify_replay(stage, sys.argv[2], "aligned-reveal")
+    verify_replay(stage, sys.argv[2], "scroll-motion")
     verify_replay(stage, sys.argv[2], "scrollbars")
     verify_replay(stage, sys.argv[2], "scrollbar-styles")
     verify_replay(stage, sys.argv[2], "stylesheet-nesting")
@@ -229,53 +349,100 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-pointer")
     verify_replay(stage, sys.argv[2], "pointer-defaults")
     verify_replay(stage, sys.argv[2], "list-viewport")
+    verify_replay(stage, sys.argv[2], "structured-list-items")
     verify_replay(stage, sys.argv[2], "select-dismissal")
     verify_replay(stage, sys.argv[2], "choice-viewport")
+    verify_replay(stage, sys.argv[2], "select-floating")
+    verify_replay(stage, sys.argv[2], "select-search")
+    verify_replay(stage, sys.argv[2], "select-values")
+    verify_replay(stage, sys.argv[2], "choice-paging")
+    verify_replay(stage, sys.argv[2], "tree-navigation")
+    verify_replay(stage, sys.argv[2], "tree-sibling-expansion")
+    verify_replay(stage, sys.argv[2], "toggle-position")
+    verify_replay(stage, sys.argv[2], "radio-modes")
     verify_replay(stage, sys.argv[2], "calendar-events")
     verify_replay(stage, sys.argv[2], "calendar-presentation")
     verify_replay(stage, sys.argv[2], "chart-and-gauge")
     verify_replay(stage, sys.argv[2], "drawing-markers")
+    verify_replay(stage, sys.argv[2], "subcell-markers")
+    verify_replay(stage, sys.argv[2], "chart-presentation")
+    verify_replay(stage, sys.argv[2], "chart-presentation-ticks")
+    verify_replay(stage, sys.argv[2], "chart-presentation-legend")
+    verify_replay(stage, sys.argv[2], "chart-presentation-geometry")
+    verify_replay(stage, sys.argv[2], "component-notifications")
+    verify_replay(stage, sys.argv[2], "system-commands")
     verify_replay(stage, sys.argv[2], "sparkline-presentation")
+    verify_replay(stage, sys.argv[2], "sparkline-buckets")
+    verify_replay(stage, sys.argv[2], "progress-presentation")
     verify_replay(stage, sys.argv[2], "footer-actions")
+    verify_replay(stage, sys.argv[2], "keymaps")
     verify_replay(stage, sys.argv[2], "screen-titles")
     verify_replay(stage, sys.argv[2], "footer-scroll")
     verify_replay(stage, sys.argv[2], "header-expansion")
     verify_replay(stage, sys.argv[2], "footer-animation")
     verify_replay(stage, sys.argv[2], "footer-presentation")
     verify_replay(stage, sys.argv[2], "header-action")
+    verify_replay(stage, sys.argv[2], "header-clock")
     verify_replay(stage, sys.argv[2], "button-pointer")
     verify_replay(stage, sys.argv[2], "footer-groups")
     verify_replay(stage, sys.argv[2], "footer-palette")
+    verify_replay(stage, sys.argv[2], "inline-header-styles")
+    verify_replay(stage, sys.argv[2], "inline-footer-styles")
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
+    verify_replay(stage, sys.argv[2], "paragraph-wrap-trim")
+    verify_replay(stage, sys.argv[2], "stylesheet-line-padding")
+    verify_replay(stage, sys.argv[2], "stylesheet-transitions")
+    verify_replay(stage, sys.argv[2], "rendered-tabs")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-attributes")
+    verify_replay(stage, sys.argv[2], "markdown-stream")
     verify_replay(stage, sys.argv[2], "editor-soft-wrap")
+    verify_replay(stage, sys.argv[2], "editor-tabs")
+    verify_syntax_replays(stage, sys.argv[2])
     verify_replay(stage, sys.argv[2], "editor-pointer-selection")
+    verify_replay(stage, sys.argv[2], "editor-cursor-decorations")
+    verify_replay(stage, sys.argv[2], "cross-widget-selection")
+    verify_replay(stage, sys.argv[2], "screen-text-selection")
+    verify_replay(stage, sys.argv[2], "rule-orientation")
+    verify_replay(stage, sys.argv[2], "digits-formatted")
     verify_replay(stage, sys.argv[2], "stylesheet-spacing")
     verify_replay(stage, sys.argv[2], "stylesheet-placement")
     verify_replay(stage, sys.argv[2], "stylesheet-display")
     verify_replay(stage, sys.argv[2], "stylesheet-layers")
     verify_replay(stage, sys.argv[2], "stylesheet-position")
+    verify_replay(stage, sys.argv[2], "stylesheet-constraints")
+    verify_replay(stage, sys.argv[2], "stylesheet-screen-overlays")
     verify_replay(stage, sys.argv[2], "stylesheet-shadows")
     verify_replay(stage, sys.argv[2], "stylesheet-overflow")
     verify_replay(stage, sys.argv[2], "stylesheet-flow-scroll")
     verify_replay(stage, sys.argv[2], "scroll-policy")
+    verify_replay(stage, sys.argv[2], "scroll-anchor")
     verify_replay(stage, sys.argv[2], "stylesheet-widget-overflow")
     verify_replay(stage, sys.argv[2], "grid-and-docking")
     verify_replay(stage, sys.argv[2], "grid-slot-sizing")
     verify_replay(stage, sys.argv[2], "grid-span-sizing")
+    verify_replay(stage, sys.argv[2], "item-grid")
     verify_replay(stage, sys.argv[2], "stylesheet-flow-edges")
     verify_replay(stage, sys.argv[2], "stylesheet-grid")
     verify_replay(stage, sys.argv[2], "stylesheet-box-sizing")
     verify_replay(stage, sys.argv[2], "stylesheet-flow-sizing")
+    verify_replay(stage, sys.argv[2], "stylesheet-stream")
     verify_replay(stage, sys.argv[2], "stylesheet-layout-switch")
     verify_replay(stage, sys.argv[2], "stylesheet-layer-layout")
     verify_replay(stage, sys.argv[2], "stylesheet-widget-alignment")
     verify_replay(stage, sys.argv[2], "stylesheet-chrome-alignment")
     verify_replay(stage, sys.argv[2], "tab-strip")
+    verify_replay(stage, sys.argv[2], "tab-track")
+    verify_replay(stage, sys.argv[2], "loading-covers")
+    verify_replay(stage, sys.argv[2], "collapsible-symbols")
+    verify_replay(stage, sys.argv[2], "styled-labels")
+    verify_replay(stage, sys.argv[2], "styled-choices")
+    verify_replay(stage, sys.argv[2], "switcher-empty")
     verify_replay(stage, sys.argv[2], "stylesheet-chrome-sizing")
     verify_replay(stage, sys.argv[2], "session-subtitle")
     verify_replay(stage, sys.argv[2], "application-output")
+    verify_replay(stage, sys.argv[2], "output-subscriptions")
+    verify_python_capture()
     verify_replay(stage, sys.argv[2], "timer-control")
     verify_replay(stage, sys.argv[2], "timer-missed-ticks")
     verify_replay(stage, sys.argv[2], "timer-diagnostics")
@@ -298,9 +465,14 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "data-table-sort")
     verify_replay(stage, sys.argv[2], "field-validation")
     verify_replay(stage, sys.argv[2], "input-template")
+    verify_replay(stage, sys.argv[2], "template-placeholders")
+    verify_replay(stage, sys.argv[2], "input-template-groups")
     verify_replay(stage, sys.argv[2], "field-validation-events")
     verify_replay(stage, sys.argv[2], "field-patterns")
     verify_replay(stage, sys.argv[2], "host-field-validation")
+    verify_replay(stage, sys.argv[2], "field-completion")
+    verify_replay(stage, sys.argv[2], "field-completion-lifecycle")
+    verify_replay(stage, sys.argv[2], "field-restrictions")
     verify_replay(stage, sys.argv[2], "log-operations")
     verify_replay(stage, sys.argv[2], "log-wrap")
     verify_replay(stage, sys.argv[2], "log-line-limit")
@@ -314,6 +486,14 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "log-deferred-writes")
     verify_replay(stage, sys.argv[2], "log-animated-scroll")
     verify_replay(stage, sys.argv[2], "component-queries")
+    verify_replay(stage, sys.argv[2], "click-chains")
+    verify_replay(stage, sys.argv[2], "tooltip-lifecycle")
+    verify_replay(stage, sys.argv[2], "tooltip-placement")
+    verify_replay(stage, sys.argv[2], "clipboard-bell")
+    verify_replay(stage, sys.argv[2], "feature-capabilities")
+    verify_replay(stage, sys.argv[2], "command-fuzzy")
+    verify_replay(stage, sys.argv[2], "stylesheet-breakpoints")
+    verify_replay(stage, sys.argv[2], "widget-part-styles")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

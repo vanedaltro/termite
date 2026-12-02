@@ -98,6 +98,13 @@ Stylesheets SHALL support type, ID, class, universal and state selectors, child 
 - AND the invalid reload preserves the previous stylesheet and queued transitions
 - AND unmounting removes outstanding work for that generation
 
+#### Scenario: Apply responsive breakpoint classes
+- GIVEN an application declares ordered horizontal and vertical breakpoint thresholds with class names
+- WHEN the session starts or the terminal is resized across a threshold
+- THEN the active screen SHALL carry exactly one class per declared axis, chosen by the largest threshold not above the current size
+- AND selectors using those classes SHALL restyle and relayout in the same frame
+- AND a screen-level declaration SHALL override the session-level declaration, while sessions without breakpoints keep their existing classes
+
 ### Requirement: Theme tokens and switching
 Termite SHALL support built-in light and dark themes, custom palettes and semantic tokens, style serialization and runtime switching. Styles SHALL resolve truecolor, indexed and named colors, terminal defaults and supported text modifiers, including optional underline color.
 
@@ -302,6 +309,20 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND a zero-opacity modal preserves complete backdrop glyphs and their attributes across its clip boundary while keeping suspended text targets inactive
 - AND zero text opacity hides complete graphemes and their text targets while keeping their background
 
+#### Scenario: Paint widget parts with independent styles
+- GIVEN a widget has style overrides for named parts
+- WHEN its cursor, focus, hover or selection changes or a stylesheet reloads
+- THEN each part SHALL resolve its own style against the current widget state
+- AND paint, measurement and pointer targeting SHALL use the same arranged geometry
+- AND applying paint overrides SHALL preserve the mounted identity and retained widget state
+
+#### Scenario: Highlight an editor's active line and matching bracket
+- GIVEN an editor has distinct active-line and matching-bracket treatments
+- WHEN the caret moves onto a bracket and then to another line
+- THEN the editor SHALL paint the active line and matching bracket using their configured styles
+- AND moving away SHALL clear the old match and move the active-line treatment
+- AND both treatments SHALL preserve selection and grapheme geometry across resize
+
 #### Scenario: Action links repaint independently on hover
 - GIVEN a rich-text widget contains multiple inline actions and an external URL
 - WHEN the pointer moves from one action to another inside the widget
@@ -334,6 +355,14 @@ Widgets SHALL support per-edge borders, collapsed borders, styled titles and sub
 - AND ellipsis mode marks overflow caused by trailing spaces on a paragraph's final line
 - AND justified paragraphs distribute space on soft lines while the final line retains start alignment
 - AND visible link and action targets follow the laid-out text, with no target on a generated ellipsis
+
+#### Scenario: Opt into paragraph wrap trimming
+- GIVEN a rich-text paragraph has leading whitespace and enables wrap trimming
+- WHEN it is wrapped, resized, or scrolled by visual rows
+- THEN each displayed row starts at the first non-whitespace glyph or nonbreaking space
+- AND each authored blank hard line keeps one row
+- AND measurement, attributed cells, and inline targets follow the trimmed rows
+- AND the original spans remain available when a matching nowrap rule disables trimming
 
 #### Scenario: Expand literal tabs in rendered text
 - GIVEN plain and attributed content contain literal tabs after ASCII, wide, or combining graphemes

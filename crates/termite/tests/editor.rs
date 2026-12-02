@@ -273,3 +273,199 @@ fn suggestions_obey_prefix_order_and_undo_restores_input() {
     assert_eq!(editor.undo(), EditEvent::Changed);
     assert_eq!(editor.value(), "Ca");
 }
+
+#[test]
+fn template_placeholders_fill_empty_slots_by_template_position() {
+    let subdued = TextStyle {
+        foreground: Some(Color::Indexed(8)),
+        ..TextStyle::default()
+    };
+    let shown = |field: &Editor| -> Vec<(String, TextStyle)> {
+        field
+            .display(TextStyle::default(), 0, 0, 1)
+            .spans
+            .into_iter()
+            .map(|span| (span.text, span.style))
+            .collect()
+    };
+    let text =
+        |field: &Editor| -> String { shown(field).into_iter().map(|(text, _)| text).collect() };
+
+    let mut field = Editor::new(EditMode::Field, "12 4");
+    field
+        .set_template(InputTemplate::parse("99-99;_").unwrap())
+        .unwrap();
+    assert_eq!(field.value(), "12- 4");
+    assert!(
+        shown(&field)
+            .iter()
+            .all(|(_, style)| *style == TextStyle::default())
+    );
+    field.placeholder = "ab-cd".into();
+    assert_eq!(text(&field), "12-c4");
+    let styles: Vec<_> = shown(&field).into_iter().map(|(_, style)| style).collect();
+    assert_eq!(styles[3], subdued);
+    assert!(
+        styles
+            .iter()
+            .enumerate()
+            .all(|(index, style)| index == 3 || *style == TextStyle::default())
+    );
+    assert_eq!(field.value(), "12- 4");
+
+    // Placeholder graphemes that cannot occupy a cell fall back to the blank marker.
+    let mut field = Editor::new(EditMode::Field, "");
+    field
+        .set_template(InputTemplate::parse("999;_").unwrap())
+        .unwrap();
+    field.placeholder = "\tY\u{301}".into();
+    assert_eq!(text(&field), "_Y\u{301}_");
+    assert!(shown(&field).iter().all(|(_, style)| *style == subdued));
+
+    // A placeholder that would join a separator into one grapheme is not shown.
+    let template = InputTemplate::parse("X\u{1F1F8};_").unwrap();
+    let mut field = Editor::new(EditMode::Field, "");
+    field.set_template(template).unwrap();
+    field.placeholder = "\u{1F1FA}".into();
+    assert_eq!(text(&field), "_\u{1F1F8}");
+}
+
+#[test]
+fn template_group_commands_move_between_groups_and_clear_one_group() {
+    let control = Modifiers {
+        control: true,
+        ..Modifiers::default()
+    };
+    let control_shift = Modifiers {
+        shift: true,
+        ..control
+    };
+    let alt = Modifiers {
+        alt: true,
+        ..Modifiers::default()
+    };
+    let mut field = Editor::new(EditMode::Field, "12-34-56");
+    field
+        .set_template(InputTemplate::parse("99-99-99;_").unwrap())
+        .unwrap();
+    let mut cursors = Vec::new();
+    for _ in 0..4 {
+        assert_eq!(
+            field.handle_input(&press(KeySymbol::Left, control)),
+            EditEvent::Selection
+        );
+        cursors.push(field.cursor());
+    }
+    assert_eq!(cursors, [6, 3, 0, 0]);
+    field.handle_input(&press(KeySymbol::Right, control_shift));
+    field.handle_input(&press(KeySymbol::Right, control_shift));
+    assert_eq!(field.selection(), 0..6);
+    field.handle_input(&press(KeySymbol::Right, control));
+    assert_eq!(field.selection(), 8..8);
+
+    // Ctrl+W at a group start clears the previous group, keeping separators.
+    field.handle_input(&press(KeySymbol::Left, control));
+    assert_eq!(
+        field.handle_input(&press(KeySymbol::Character('w'), control)),
+        EditEvent::Changed
+    );
+    assert_eq!((field.value(), field.cursor()), ("12-  -56", 3));
+    assert_eq!(field.undo(), EditEvent::Changed);
+    assert_eq!((field.value(), field.selection()), ("12-34-56", 6..6));
+
+    // Ctrl+Backspace and Alt+Backspace clear to the end of the group.
+    for modifiers in [control, alt] {
+        field.handle_input(&press(KeySymbol::Left, control));
+        assert_eq!(field.cursor(), 3);
+        assert_eq!(
+            field.handle_input(&press(KeySymbol::Backspace, modifiers)),
+            EditEvent::Changed
+        );
+        assert_eq!((field.value(), field.cursor()), ("12-  -56", 3));
+        field.undo();
+        field.handle_input(&press(KeySymbol::Right, control));
+    }
+    // Shortcuts outside the design stay unclaimed.
+    let control_alt = Modifiers {
+        alt: true,
+        ..control
+    };
+    for (key, modifiers) in [
+        (KeySymbol::Delete, control),
+        (KeySymbol::Backspace, control_alt),
+        (KeySymbol::Left, control_alt),
+        (KeySymbol::Character('w'), control_shift),
+    ] {
+        assert_eq!(
+            field.handle_input(&press(key, modifiers)),
+            EditEvent::Ignored
+        );
+    }
+    assert_eq!(field.value(), "12-34-56");
+
+    field.read_only = true;
+    assert_eq!(
+        field.handle_input(&press(KeySymbol::Character('w'), control)),
+        EditEvent::ReadOnly
+    );
+    assert_eq!(
+        field.handle_input(&press(KeySymbol::Left, control)),
+        EditEvent::Selection
+    );
+
+    // Fields without a template keep the modified keys unclaimed.
+    let mut plain = Editor::new(EditMode::Field, "ab cd");
+    for (key, modifiers) in [
+        (KeySymbol::Left, control),
+        (KeySymbol::Character('w'), control),
+        (KeySymbol::Backspace, alt),
+    ] {
+        assert_eq!(
+            plain.handle_input(&press(key, modifiers)),
+            EditEvent::Ignored
+        );
+    }
+    assert_eq!((plain.value(), plain.cursor()), ("ab cd", 5));
+}
+
+#[test]
+fn template_group_commands_handle_edges_of_partial_and_wide_values() {
+    let control = Modifiers {
+        control: true,
+        ..Modifiers::default()
+    };
+    // A leading separator has no group before the first one.
+    let mut field = Editor::new(EditMode::Field, "12");
+    field
+        .set_template(InputTemplate::parse("(99) 99;_").unwrap())
+        .unwrap();
+    assert_eq!((field.value(), field.cursor()), ("(12) ", 5));
+    field.handle_input(&press(KeySymbol::Left, control));
+    assert_eq!(field.cursor(), 1);
+    field.handle_input(&press(KeySymbol::Left, control));
+    assert_eq!(field.cursor(), 0);
+    field.handle_input(&press(KeySymbol::Right, control));
+    assert_eq!(field.cursor(), 1);
+    field.handle_input(&press(KeySymbol::Character('w'), control));
+    assert_eq!((field.value(), field.cursor()), ("(12) ", 1));
+    // Clearing the only filled group empties the stored value.
+    assert_eq!(
+        field.handle_input(&press(KeySymbol::Backspace, control)),
+        EditEvent::Changed
+    );
+    assert_eq!((field.value(), field.cursor()), ("", 0));
+    assert_eq!(field.undo(), EditEvent::Changed);
+    assert_eq!((field.value(), field.cursor()), ("(12) ", 1));
+
+    // Wide graphemes map group boundaries to UTF-8 byte offsets.
+    let mut wide = Editor::new(EditMode::Field, "界a-b界");
+    wide.set_template(InputTemplate::parse("XX-XX;_").unwrap())
+        .unwrap();
+    wide.handle_input(&press(KeySymbol::Left, control));
+    assert_eq!(wide.cursor(), "界a-".len());
+    assert_eq!(
+        wide.handle_input(&press(KeySymbol::Character('w'), control)),
+        EditEvent::Changed
+    );
+    assert_eq!((wide.value(), wide.cursor()), ("  -b界", 0));
+}

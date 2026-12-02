@@ -1,0 +1,80 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":48,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":48,"rows":6}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"help":"Root guide","children":[{"kind":"button","key":3,"text":"Edit","action":3,"help":"**Edit** guide"},{"kind":"button","key":4,"text":"View","action":4}]}},"expect":{}}
+{"request":{"op":"bind_key","scope":"screen","binding":{"shortcut":{"key":{"character":"q"},"modifiers":{"control":true}},"action":90,"label":"Quit"}},"expect":null}
+{"request":{"op":"set_command_providers","providers":["app"]},"expect":null}
+{"request":{"op":"system_commands"},"expect":{"provider":false,"quit_action":null}}
+{"request":{"op":"begin_command_query","text":""},"expect":{"ticket":1,"text":"","providers":["app"]}}
+{"request":{"op":"publish_commands","ticket":1,"provider":"app","entries":[{"id":"open","label":"Open","description":"Open a file","available":true,"action":7}]},"expect":{"accepted":true}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"app","entry":{"id":"open","label":"Open","description":"Open a file","available":true,"action":7}}]}
+{"request":{"op":"invoke_command","provider":"system","id":"quit"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"c"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"quit"}}}
+{"request":{"op":"set_system_commands","provider":true,"quit_action":90},"expect":null}
+{"request":{"op":"system_commands"},"expect":{"provider":true,"quit_action":90}}
+{"request":{"op":"begin_command_query","text":""},"expect":{"ticket":2,"text":"","providers":["app"]}}
+{"request":{"op":"publish_commands","ticket":2,"provider":"app","entries":[{"id":"open","label":"Open","description":"Open a file","available":true,"action":7}]},"expect":{"accepted":true}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"app","entry":{"id":"open","label":"Open","description":"Open a file","available":true,"action":7}},{"provider":"system","entry":{"id":"keys","label":"Keys","description":"Show help for the focused widget and a summary of available keys","available":true,"action":0}},{"provider":"system","entry":{"id":"maximize","label":"Maximize","description":"Maximize the focused widget","available":true,"action":0}},{"provider":"system","entry":{"id":"quit","label":"Quit","description":"Quit the application as soon as possible","available":true,"action":0}},{"provider":"system","entry":{"id":"screenshot","label":"Screenshot","description":"Save an SVG 'screenshot' of the current screen","available":true,"action":0}},{"provider":"system","entry":{"id":"theme","label":"Theme","description":"Change the current theme","available":true,"action":0}}]}
+{"request":{"op":"begin_command_query","text":"keys"},"expect":{"ticket":3,"text":"keys"}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"system","entry":{"id":"keys","label":"Keys","description":"Show help for the focused widget and a summary of available keys","available":true,"action":0}}]}
+{"request":{"op":"invoke_command","provider":"system","id":"keys"},"expect":{"kind":"updated","system":"keys","help_panel":true}}
+{"request":{"op":"help_panel"},"expect":{"shown":true}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,0,"Edit              ▏ Edit guide                  "],[0,1,"View              ▏ Ctrl+q Quit                 "],[18,5,"▏"]],"cell_styles":[[20,0,{"bold":true}],[25,0,{"bold":false}]]}
+{"request":{"op":"begin_command_query","text":""},"expect":{"ticket":4}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"system","entry":{"id":"keys","label":"Keys","description":"Hide the keys and widget help panel","available":true,"action":0}},{"provider":"system","entry":{"id":"maximize","label":"Maximize","description":"Maximize the focused widget","available":true,"action":0}},{"provider":"system","entry":{"id":"quit","label":"Quit","description":"Quit the application as soon as possible","available":true,"action":0}},{"provider":"system","entry":{"id":"screenshot","label":"Screenshot","description":"Save an SVG 'screenshot' of the current screen","available":true,"action":0}},{"provider":"system","entry":{"id":"theme","label":"Theme","description":"Change the current theme","available":true,"action":0}}]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"c"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"updated"}}}
+{"request":{"op":"notifications"},"expect":[{"id":1,"title":"Do you want to quit?","severity":"information"}]}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[24,2,"▌ Do you want to quit?  "],[24,3,"▌ Press Ctrl+q to quit  "],[24,4,"▌ the app               "]],"cell_styles":[[32,3,{"bold":true}],[37,3,{"bold":true}],[38,3,{"bold":false}],[31,3,{"bold":false}]]}
+{"request":{"op":"clear_notifications"},"expect":{"cleared":1}}
+{"request":{"op":"push_screen","name":"second","screen":"screen","root":{"kind":"button","key":50,"text":"Second","action":50}},"expect":null}
+{"request":{"op":"help_panel"},"expect":{"shown":false}}
+{"request":{"op":"draw"},"expect":{"focus":50},"cells":[[0,0,"Second                                          "]]}
+{"request":{"op":"pop_screen"},"expect":null}
+{"request":{"op":"help_panel"},"expect":{"shown":true}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[18,0,"▏ Edit guide"]]}
+{"request":{"op":"begin_command_query","text":"keys"},"expect":{"ticket":5}}
+{"request":{"op":"invoke_command","provider":"system","id":"keys"},"expect":{"kind":"updated","system":"keys","help_panel":false}}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,0,"Edit                                            "]]}
+{"request":{"op":"begin_command_query","text":"max"},"expect":{"ticket":6}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"system","entry":{"id":"maximize","label":"Maximize","description":"Maximize the focused widget","available":true,"action":0}}]}
+{"request":{"op":"invoke_command","provider":"system","id":"maximize"},"expect":{"kind":"updated","system":"maximize","maximized":3}}
+{"request":{"op":"draw"},"expect":{"focus":3,"geometry":[{"key":3,"bounds":[0,0,48,6]}]},"cells":[[0,1,"                                                "]]}
+{"request":{"op":"begin_command_query","text":"size"},"expect":{"ticket":7}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"system","entry":{"id":"minimize","label":"Minimize","description":"Minimize the widget and restore to normal size","available":true,"action":0}}]}
+{"request":{"op":"invoke_command","provider":"system","id":"minimize"},"expect":{"kind":"updated","system":"minimize","maximized":null}}
+{"request":{"op":"maximized"},"expect":null}
+{"request":{"op":"draw"},"expect":{"focus":3},"cells":[[0,1,"View"]]}
+{"request":{"op":"begin_command_query","text":"svg"},"expect":{"ticket":8}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"system","entry":{"id":"screenshot","label":"Screenshot","description":"Save an SVG 'screenshot' of the current screen","available":true,"action":0}}]}
+{"request":{"op":"invoke_command","provider":"system","id":"screenshot"},"expect":{"kind":"updated","system":"screenshot"},"svg_spans":["E","d","i","t","V","i","e","w"]}
+{"request":{"op":"invoke_command","provider":"system","id":"screenshot"},"expect":null}
+{"request":{"op":"begin_command_query","text":"theme"},"expect":{"ticket":9}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"system","entry":{"id":"theme","label":"Theme","description":"Change the current theme","available":true,"action":0}}]}
+{"request":{"op":"invoke_command","provider":"system","id":"theme"},"expect":{"kind":"updated","system":"theme","query":{"ticket":10,"text":"","providers":[]}}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"system","entry":{"id":"theme:dark","label":"dark","description":"","available":true,"action":0}},{"provider":"system","entry":{"id":"theme:light","label":"light","description":"","available":true,"action":0}}]}
+{"request":{"op":"begin_command_query","text":"LI"},"expect":{"ticket":11,"text":"LI","providers":[]}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"system","entry":{"id":"theme:light","label":"light","description":"","available":true,"action":0}}]}
+{"request":{"op":"invoke_command","provider":"system","id":"theme:light"},"expect":{"kind":"updated","system":"theme","theme":"light"}}
+{"request":{"op":"theme_state"},"expect":{"name":"light","appearance":"light"}}
+{"request":{"op":"begin_command_query","text":"dark"},"expect":{"ticket":12,"providers":["app"]}}
+{"request":{"op":"command_matches"},"expect":[]}
+{"request":{"op":"begin_command_query","text":"theme"},"expect":{"ticket":13}}
+{"request":{"op":"invoke_command","provider":"system","id":"theme"},"expect":{"query":{"ticket":14,"providers":[]}}}
+{"request":{"op":"cancel_command_query"},"expect":{"cancelled":true}}
+{"request":{"op":"begin_command_query","text":"dark"},"expect":{"ticket":15,"providers":["app"]}}
+{"request":{"op":"command_matches"},"expect":[]}
+{"request":{"op":"theme_state"},"expect":{"name":"light"}}
+{"request":{"op":"begin_command_query","text":"quit"},"expect":{"ticket":16}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"system","entry":{"id":"quit","label":"Quit","description":"Quit the application as soon as possible","available":true,"action":0}}]}
+{"request":{"op":"invoke_command","provider":"system","id":"quit"},"expect":{"kind":"quit","system":"quit"}}
+{"request":{"op":"command_matches"},"expect":[]}
+{"request":{"op":"bind_key","scope":"screen","binding":{"shortcut":{"key":{"character":"c"},"modifiers":{"control":true}},"action":91,"label":"Copy"}},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"c"},"phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":3,"outcome":{"kind":"action","action":91}}}
+{"request":{"op":"notifications"},"expect":[]}
+{"request":{"op":"set_system_commands"},"expect":null}
+{"request":{"op":"begin_command_query","text":""},"expect":{"ticket":17,"providers":["app"]}}
+{"request":{"op":"publish_commands","ticket":17,"provider":"app","entries":[{"id":"open","label":"Open","description":"Open a file","available":true,"action":7}]},"expect":{"accepted":true}}
+{"request":{"op":"command_matches"},"expect":[{"provider":"app","entry":{"id":"open","label":"Open","description":"Open a file","available":true,"action":7}}]}
+{"request":{"op":"invoke_command","provider":"system","id":"keys"},"expect":null}

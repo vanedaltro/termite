@@ -4,8 +4,28 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, RichText, TextAttributeOverrides, TextFlow,
-    TextSpan, TextStyle, TextTarget, widget::ScrollMovement,
+    TextSpan, TextStyle, TextTarget,
+    parts::{Part, PartStyle, WidgetParts},
+    widget::ScrollMovement,
 };
+
+/// Paint regions a rendered span belongs to, as bit flags.
+const STRONG: u8 = 1;
+const EMPHASIS: u8 = 1 << 1;
+const STRIKE: u8 = 1 << 2;
+const INLINE_CODE: u8 = 1 << 3;
+const TABLE_HEADER: u8 = 1 << 4;
+const TABLE_LINE: u8 = 1 << 5;
+
+/// Markdown parts from the bottom layer to the top, with the region each styles.
+const REGION_PARTS: [(u8, Part); 6] = [
+    (STRONG, Part::MarkdownStrong),
+    (EMPHASIS, Part::MarkdownEmphasis),
+    (STRIKE, Part::MarkdownStrike),
+    (INLINE_CODE, Part::MarkdownCode),
+    (TABLE_HEADER, Part::MarkdownTableHeader),
+    (TABLE_LINE, Part::MarkdownTableLine),
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
@@ -17,38 +37,183 @@ pub struct Heading {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkdownDocument {
     text: AttributedRichText,
+    /// The paint regions of each span in `text`.
+    regions: Vec<u8>,
     headings: Vec<Heading>,
+    stream: MarkdownStream,
+}
+
+/// Retained source and the boundary before the last top-level block.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct MarkdownStream {
+    source: String,
+    authored: usize,
+    checkpoint: Checkpoint,
+    definitions: bool,
+    finished: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Checkpoint {
+    source: usize,
+    spans: usize,
+    headings: usize,
+}
+
+struct Rendered {
+    spans: Vec<AttributedTextSpan>,
+    regions: Vec<u8>,
+    headings: Vec<Heading>,
+    checkpoint: Checkpoint,
+    definitions: bool,
+}
+
+fn render(source: &str, after_text: bool) -> Rendered {
+    let parser = Parser::new_ext(
+        source,
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+    );
+    let definitions = parser.reference_definitions().iter().next().is_some();
+    let mut output = MarkdownBuilder {
+        after_text,
+        ..MarkdownBuilder::default()
+    };
+    // A later line can still change the block holding the last complete line,
+    // for example by turning it into a table header, so keep that block open.
+    let last_line = source.rfind('\n').map_or(0, |end| {
+        source[..end].rfind('\n').map_or(0, |index| index + 1)
+    });
+    let mut checkpoint = Checkpoint::default();
+    let mut depth = 0usize;
+    for (event, range) in parser.into_offset_iter() {
+        if depth == 0 && !matches!(event, Event::End(_)) {
+            let line = source[..range.start]
+                .rfind('\n')
+                .map_or(0, |index| index + 1);
+            if line <= last_line {
+                checkpoint = Checkpoint {
+                    source: line,
+                    spans: output.spans.len(),
+                    headings: output.headings.len(),
+                };
+            }
+        }
+        match event {
+            Event::Start(tag) => {
+                depth += 1;
+                output.start(tag);
+            }
+            Event::End(tag) => {
+                depth = depth.saturating_sub(1);
+                output.end(tag);
+            }
+            Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => {
+                output.write(&text, false)
+            }
+            Event::Code(text) => output.write(&text, true),
+            Event::SoftBreak => output.write(" ", false),
+            Event::HardBreak => output.newline(),
+            Event::Rule => {
+                output.newline();
+                output.write("───", false);
+                output.newline();
+            }
+            _ => {}
+        }
+    }
+    Rendered {
+        spans: output.spans,
+        regions: output.regions,
+        headings: output.headings,
+        checkpoint,
+        definitions,
+    }
 }
 
 impl MarkdownDocument {
     /// Parse CommonMark and tables. Raw HTML is shown literally.
     pub fn parse(source: &str) -> Self {
-        let mut output = MarkdownBuilder::default();
-        for event in Parser::new_ext(
-            source,
-            Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
-        ) {
-            match event {
-                Event::Start(tag) => output.start(tag),
-                Event::End(tag) => output.end(tag),
-                Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => {
-                    output.write(&text, false)
-                }
-                Event::Code(text) => output.write(&text, true),
-                Event::SoftBreak => output.write(" ", false),
-                Event::HardBreak => output.newline(),
-                Event::Rule => {
-                    output.newline();
-                    output.write("───", false);
-                    output.newline();
-                }
-                _ => {}
-            }
-        }
+        let rendered = render(source, false);
         Self {
-            text: AttributedRichText::new(output.spans),
-            headings: output.headings,
+            text: AttributedRichText::new(rendered.spans),
+            regions: rendered.regions,
+            headings: rendered.headings,
+            stream: MarkdownStream {
+                source: source.into(),
+                authored: source.len(),
+                checkpoint: rendered.checkpoint,
+                definitions: rendered.definitions,
+                finished: false,
+            },
         }
+    }
+
+    /// The authored source followed by every appended fragment.
+    pub fn source(&self) -> &str {
+        &self.stream.source
+    }
+
+    /// Append a fragment and parse the whole source as one document.
+    ///
+    /// Rendered top-level blocks before the block holding the last complete
+    /// line are kept. That block and the text after it are parsed again. A document with link
+    /// reference definitions is parsed again in full because a definition
+    /// can change the meaning of earlier text. Returns the number of
+    /// leading source bytes whose rendered blocks were kept, or `None`
+    /// after [`finish`](Self::finish).
+    pub fn append(&mut self, fragment: &str) -> Option<usize> {
+        if self.stream.finished {
+            return None;
+        }
+        self.stream.source.push_str(fragment);
+        let mut base = if self.stream.definitions {
+            Checkpoint::default()
+        } else {
+            self.stream.checkpoint
+        };
+        let mut rendered = self.render_from(base);
+        if rendered.definitions && base.source > 0 {
+            base = Checkpoint::default();
+            rendered = self.render_from(base);
+        }
+        self.headings.truncate(base.headings);
+        self.headings
+            .extend(rendered.headings.into_iter().map(|mut heading| {
+                heading.first_span += base.spans;
+                heading
+            }));
+        self.text.replace_spans_from(base.spans, rendered.spans);
+        self.regions.truncate(base.spans);
+        self.regions.extend(rendered.regions);
+        self.stream.checkpoint = Checkpoint {
+            source: base.source + rendered.checkpoint.source,
+            spans: base.spans + rendered.checkpoint.spans,
+            headings: base.headings + rendered.checkpoint.headings,
+        };
+        self.stream.definitions = rendered.definitions;
+        Some(base.source)
+    }
+
+    fn render_from(&self, base: Checkpoint) -> Rendered {
+        let after_text = base.spans > 0
+            && self.text.as_text().spans[..base.spans]
+                .last()
+                .is_some_and(|span| !span.text.ends_with('\n'));
+        render(&self.stream.source[base.source..], after_text)
+    }
+
+    /// Mark the stream complete. Later appends are rejected.
+    pub fn finish(&mut self) -> bool {
+        !std::mem::replace(&mut self.stream.finished, true)
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.stream.finished
+    }
+
+    /// Whether the source contains text appended after the authored source.
+    pub fn is_appended(&self) -> bool {
+        self.stream.source.len() > self.stream.authored
     }
 
     pub fn text(&self) -> &RichText {
@@ -100,6 +265,8 @@ impl MarkdownDocument {
 #[derive(Default)]
 struct MarkdownBuilder {
     spans: Vec<AttributedTextSpan>,
+    regions: Vec<u8>,
+    table_line: bool,
     headings: Vec<Heading>,
     heading: Option<Heading>,
     emphasis: usize,
@@ -110,6 +277,7 @@ struct MarkdownBuilder {
     lists: Vec<Option<u64>>,
     table_cell: usize,
     table_head: bool,
+    after_text: bool,
 }
 
 impl MarkdownBuilder {
@@ -144,7 +312,9 @@ impl MarkdownBuilder {
             Tag::TableRow => self.table_cell = 0,
             Tag::TableCell => {
                 if self.table_cell != 0 {
+                    self.table_line = true;
                     self.write(" │ ", false);
+                    self.table_line = false;
                 }
                 self.table_cell += 1;
             }
@@ -216,6 +386,21 @@ impl MarkdownBuilder {
             bold: (self.heading.is_some() || self.strong > 0 || self.table_head).then_some(true),
             ..TextStyle::default()
         };
+        let region = if self.table_line {
+            TABLE_LINE
+        } else {
+            [
+                (self.strong > 0, STRONG),
+                (self.emphasis > 0, EMPHASIS),
+                (self.strike > 0, STRIKE),
+                (inline_code, INLINE_CODE),
+                (self.table_head, TABLE_HEADER),
+            ]
+            .into_iter()
+            .filter(|(active, _)| *active)
+            .fold(0, |region, (_, flag)| region | flag)
+        };
+        self.regions.push(region);
         self.spans.push(AttributedTextSpan {
             span: TextSpan {
                 text: text.into(),
@@ -234,8 +419,9 @@ impl MarkdownBuilder {
         if self
             .spans
             .last()
-            .is_some_and(|span| !span.span.text.ends_with('\n'))
+            .map_or(self.after_text, |span| !span.span.text.ends_with('\n'))
         {
+            self.regions.push(0);
             self.spans.push(AttributedTextSpan {
                 span: TextSpan::plain("\n"),
                 attributes: TextAttributeOverrides::default(),
@@ -251,11 +437,13 @@ pub struct MarkdownView {
     rows: u16,
     selected_link: Option<TextTarget>,
     heading_anchor: Option<usize>,
+    tail: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MarkdownViewport {
     pub flow: Option<TextFlow>,
+    pub columns: u16,
     pub scroll: u16,
     max_scroll: u16,
     pub height: u16,
@@ -268,7 +456,53 @@ impl MarkdownView {
             rows: rows.max(1),
             selected_link: None,
             heading_anchor: None,
+            tail: None,
         }
+    }
+
+    /// Keep the last row in view while the reader stays at the end.
+    ///
+    /// Scrolling away from the end releases the anchor, and returning to the
+    /// last row engages it again. The anchor starts engaged.
+    pub fn with_tail_anchor(mut self, enabled: bool) -> Self {
+        self.tail = enabled.then_some(true);
+        self
+    }
+
+    /// `None` without a tail anchor, otherwise whether it is engaged.
+    pub fn tail_engaged(&self) -> Option<bool> {
+        self.tail
+    }
+
+    pub fn document(&self) -> &MarkdownDocument {
+        &self.document
+    }
+
+    /// Append a Markdown fragment. See [`MarkdownDocument::append`].
+    pub fn append(&mut self, fragment: &str) -> Option<usize> {
+        let retained = self.document.append(fragment)?;
+        if let Some(selected) = &self.selected_link
+            && !self
+                .document
+                .text()
+                .spans
+                .iter()
+                .any(|span| span.target.as_ref() == Some(selected))
+        {
+            self.selected_link = None;
+        }
+        if self
+            .heading_anchor
+            .is_some_and(|heading| heading >= self.document.headings.len())
+        {
+            self.heading_anchor = None;
+        }
+        Some(retained)
+    }
+
+    /// Mark the stream complete. See [`MarkdownDocument::finish`].
+    pub fn finish(&mut self) -> bool {
+        self.document.finish()
     }
 
     pub fn headings(&self) -> &[Heading] {
@@ -288,10 +522,20 @@ impl MarkdownView {
     }
 
     pub(crate) fn retain(&mut self, previous: &Self) {
+        let stream = &previous.document.stream;
+        if (stream.source.len() > stream.authored || stream.finished)
+            && self.document.stream.source == stream.source[..stream.authored]
+        {
+            // The authored source is unchanged, so keep the streamed document.
+            self.document = previous.document.clone();
+        }
         if self.document.text().spans == previous.document.text().spans {
             self.document.text.set_scroll_y(previous.scroll());
             self.selected_link = previous.selected_link.clone();
             self.heading_anchor = previous.heading_anchor;
+            if self.tail.is_some() && previous.tail.is_some() {
+                self.tail = previous.tail;
+            }
         }
     }
 
@@ -302,6 +546,9 @@ impl MarkdownView {
         self.document.text.set_scroll_y(scroll);
         self.heading_anchor = Some(heading);
         self.selected_link = None;
+        if self.tail.is_some() {
+            self.tail = Some(false);
+        }
         true
     }
 
@@ -312,12 +559,16 @@ impl MarkdownView {
             .text()
             .total_rows(bounds.width, flow)
             .saturating_sub(height);
-        let scroll = self
-            .heading_anchor
-            .and_then(|heading| self.document.heading_row(heading, bounds.width, flow))
-            .unwrap_or_else(|| self.scroll().min(max_scroll));
+        let scroll = if self.tail == Some(true) {
+            max_scroll
+        } else {
+            self.heading_anchor
+                .and_then(|heading| self.document.heading_row(heading, bounds.width, flow))
+                .unwrap_or_else(|| self.scroll().min(max_scroll))
+        };
         MarkdownViewport {
             flow,
+            columns: bounds.width,
             scroll,
             max_scroll,
             height,
@@ -337,11 +588,58 @@ impl MarkdownView {
     }
 
     pub(crate) fn display(&self, focused: bool, scroll: u16) -> AttributedRichText {
-        let mut text = self
-            .document
-            .text
-            .clone()
-            .with_viewport(0, scroll, Some(self.rows));
+        self.display_parts(focused, scroll, None)
+    }
+
+    /// Display the document, layering configured inline and table parts over
+    /// each span's default style. Parts change paint only, so wrapping,
+    /// heading rows and link targets use the same text.
+    pub(crate) fn display_parts(
+        &self,
+        focused: bool,
+        scroll: u16,
+        parts: Option<&WidgetParts>,
+    ) -> AttributedRichText {
+        let document = &self.document;
+        let mut text = match parts {
+            Some(parts)
+                if REGION_PARTS
+                    .iter()
+                    .any(|&(_, part)| parts.get(part).is_some()) =>
+            {
+                let flow = document.text.as_text();
+                let (align, overflow) = (flow.align, flow.overflow);
+                let spans = document
+                    .text
+                    .clone()
+                    .into_spans()
+                    .into_iter()
+                    .zip(document.regions.iter().copied())
+                    .map(|(span, region)| {
+                        let style = REGION_PARTS
+                            .iter()
+                            .filter(|&&(flag, _)| region & flag != 0)
+                            .fold(
+                                PartStyle {
+                                    style: span.span.style,
+                                    attributes: span.attributes,
+                                },
+                                |under, &(_, part)| PartStyle::layer(parts.get(part), under),
+                            );
+                        AttributedTextSpan {
+                            span: TextSpan {
+                                style: style.style,
+                                ..span.span
+                            },
+                            attributes: style.attributes,
+                        }
+                    })
+                    .collect();
+                AttributedRichText::new(spans).with_flow(align, overflow)
+            }
+            _ => document.text.clone(),
+        }
+        .with_viewport(0, scroll, Some(self.rows));
         if focused && let Some(selected) = &self.selected_link {
             text.map_span_styles(|span| {
                 if span.target.as_ref() == Some(selected) {
@@ -421,6 +719,9 @@ impl MarkdownView {
             self.document.text.set_scroll_y(scroll);
             self.heading_anchor = None;
             self.selected_link = None;
+        }
+        if self.tail.is_some() && (scroll != viewport.scroll || update_on_noop) {
+            self.tail = Some(scroll >= viewport.max_scroll);
         }
         ScrollMovement {
             before: (0, usize::from(viewport.scroll)),

@@ -1,17 +1,41 @@
 //! Pure, viewport-independent text and selection state.
 
-use std::{collections::VecDeque, ops::Range};
+use std::{collections::VecDeque, num::NonZeroU16, ops::Range};
 
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    EditorSyntax, InteractionInput, KeyPhase, KeySymbol, Modifiers, RichText, TextOverflow,
-    TextSpan, TextStyle,
+    AttributedRichText, AttributedTextSpan, EditorSyntax, InteractionInput, KeyPhase, KeySymbol,
+    Modifiers, RichText, TextSpan, TextStyle,
+    parts::{Part, PartStyle, WidgetParts},
+    syntax_profile::SyntaxPaint,
 };
 
 const HISTORY_LIMIT: usize = 64;
+/// Subdued text for the suffix of a provider completion.
+const COMPLETION_PREVIEW: TextStyle = TextStyle {
+    foreground: Some(crate::Color::Indexed(8)),
+    background: None,
+    bold: None,
+};
 const DOCUMENT_LIMIT: usize = 1 << 20;
+pub(crate) const DEFAULT_DOCUMENT_TAB_WIDTH: NonZeroU16 = NonZeroU16::new(4).unwrap();
+
+/// What the Tab key does in a document editor.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentTabMode {
+    /// Insert the editor's configured indent.
+    #[default]
+    Indent,
+    /// Insert one literal tab byte.
+    Literal,
+    /// Insert spaces through the next document tab stop.
+    Spaces,
+    /// Route Tab and Shift+Tab through focus traversal.
+    Focus,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -39,6 +63,8 @@ pub enum EditEvent {
     Submitted(String),
     ReadOnly,
     LimitExceeded,
+    /// The field's input restriction rejected the edit and kept the previous state.
+    Restricted,
     ValidationError(&'static str),
 }
 
@@ -83,6 +109,10 @@ pub struct Editor {
     undo: VecDeque<Snapshot>,
     redo: Vec<Snapshot>,
     suggestions: Vec<String>,
+    completion: Option<crate::field_completion::Completion>,
+    /// Highest completion revision ever issued, kept across provider removal
+    /// so a re-added provider never reuses a revision an old ticket carries.
+    completion_revision: u64,
     pub read_only: bool,
     pub validation: Validation,
     validators: Vec<crate::FieldValidator>,
@@ -90,12 +120,26 @@ pub struct Editor {
     allow_empty: bool,
     validate_on: Vec<crate::ValidationTrigger>,
     template: Option<crate::InputTemplate>,
+    restriction: Option<crate::FieldRestriction>,
     pub placeholder: String,
     pub mask: Option<char>,
     pub indent: String,
     pub line_numbers: bool,
     pub soft_wrap: bool,
+    tab_width: NonZeroU16,
+    tab_mode: DocumentTabMode,
     pub syntax: Option<EditorSyntax>,
+    /// Optional style for every cell of the caret's source line, painted to
+    /// the editor's right edge. Selection and the visible caret take priority.
+    pub cursor_line: Option<TextStyle>,
+    /// Optional style for a bracket after the caret and its matching partner
+    /// while nothing is selected.
+    pub matching_bracket: Option<TextStyle>,
+    /// Blink the focused caret on the session clock unless the editor is
+    /// read-only or the session prefers reduced motion.
+    pub caret_blink: bool,
+    /// A session syntax profile name. When set it replaces `syntax` paint.
+    pub syntax_profile: Option<String>,
     pub(crate) scroll_anchor: ScrollAnchor,
     preferred_column: Option<usize>,
 }
@@ -120,6 +164,8 @@ impl Editor {
             undo: VecDeque::new(),
             redo: Vec::new(),
             suggestions: Vec::new(),
+            completion: None,
+            completion_revision: 0,
             read_only: false,
             validation: Validation::None,
             validators: Vec::new(),
@@ -127,12 +173,19 @@ impl Editor {
             allow_empty: false,
             validate_on: Vec::new(),
             template: None,
+            restriction: None,
             placeholder: String::new(),
             mask: None,
             indent: "    ".into(),
             line_numbers: false,
             soft_wrap: false,
+            tab_width: DEFAULT_DOCUMENT_TAB_WIDTH,
+            tab_mode: DocumentTabMode::Indent,
             syntax: None,
+            cursor_line: None,
+            matching_bracket: None,
+            caret_blink: false,
+            syntax_profile: None,
             scroll_anchor: ScrollAnchor::Initial,
             preferred_column: None,
         }
@@ -140,6 +193,23 @@ impl Editor {
 
     pub fn mode(&self) -> EditMode {
         self.mode
+    }
+
+    /// Configure literal tab stops and the Tab key's action for a document.
+    pub fn set_document_tabs(
+        &mut self,
+        width: NonZeroU16,
+        mode: DocumentTabMode,
+    ) -> Result<(), &'static str> {
+        if self.mode != EditMode::Document {
+            return Err("tab options require a document editor");
+        }
+        if width != self.tab_width {
+            self.preferred_column = None;
+        }
+        self.tab_width = width;
+        self.tab_mode = mode;
+        Ok(())
     }
 
     pub(crate) fn retain_state(&mut self, previous: &Self) {
@@ -151,14 +221,53 @@ impl Editor {
         {
             self.host_validation.invalidate();
         }
-        if self.mode != previous.mode || self.template != previous.template {
-            return;
+        if self.mode == previous.mode && self.template == previous.template {
+            self.state = previous.state.clone();
+            self.undo = previous.undo.clone();
+            self.redo = previous.redo.clone();
+            self.scroll_anchor = previous.scroll_anchor;
+            self.preferred_column = if self.tab_width == previous.tab_width {
+                previous.preferred_column
+            } else {
+                None
+            };
         }
-        self.state = previous.state.clone();
-        self.undo = previous.undo.clone();
-        self.redo = previous.redo.clone();
-        self.scroll_anchor = previous.scroll_anchor;
-        self.preferred_column = previous.preferred_column;
+        self.retain_completion(previous);
+    }
+
+    /// Keep an unchanged provider's revision, pending request and cache. A
+    /// replaced or re-added provider starts after every revision issued
+    /// before, so earlier tickets stay stale.
+    fn retain_completion(&mut self, previous: &Self) {
+        self.completion_revision = previous.issued_completion_revision();
+        let Some(config) = self.completion.as_ref().map(|state| state.config()) else {
+            return;
+        };
+        match &previous.completion {
+            Some(old) if old.config() == config => self.completion = Some(old.clone()),
+            _ => {
+                self.completion = Some(crate::field_completion::Completion::new(
+                    config,
+                    self.next_completion_revision(),
+                    &self.state.text,
+                ));
+            }
+        }
+    }
+
+    /// The highest completion revision this editor has issued.
+    fn issued_completion_revision(&self) -> u64 {
+        self.completion
+            .as_ref()
+            .map_or(self.completion_revision, |state| {
+                state.revision().max(self.completion_revision)
+            })
+    }
+
+    fn next_completion_revision(&self) -> u64 {
+        self.issued_completion_revision()
+            .checked_add(1)
+            .expect("completion revisions exhausted")
     }
 
     pub fn value(&self) -> &str {
@@ -177,6 +286,12 @@ impl Editor {
         if self.mode != EditMode::Field || self.mask.is_some() {
             return Err("templates require a field without password masking");
         }
+        if self.completion.is_some() {
+            return Err("completion providers require a field without a template");
+        }
+        if self.restriction.is_some() {
+            return Err("input restrictions require a field without a template");
+        }
         if self.template.as_ref() == Some(&template) {
             return Ok(());
         }
@@ -194,6 +309,11 @@ impl Editor {
         self.undo.clear();
         self.redo.clear();
         Ok(())
+    }
+
+    /// The template display shared by measurement, paint, scrolling and hits.
+    fn template_display(&self, template: &crate::InputTemplate) -> String {
+        template.display_with(self.value(), &self.placeholder)
     }
 
     fn template_caret(&self, template: &crate::InputTemplate, display: &str) -> usize {
@@ -324,6 +444,99 @@ impl Editor {
         template.into_iter().chain(legacy).chain(configured)
     }
 
+    /// Configure an opt-in restriction that rejects disallowed edits.
+    ///
+    /// The current value is kept even when the restriction would reject it.
+    pub fn set_restriction(
+        &mut self,
+        restriction: Option<crate::FieldRestriction>,
+    ) -> Result<(), &'static str> {
+        if restriction.is_some() && (self.mode != EditMode::Field || self.template.is_some()) {
+            return Err("input restrictions require a field without a template");
+        }
+        self.restriction = restriction;
+        Ok(())
+    }
+
+    /// The configured input restriction.
+    pub fn restriction(&self) -> Option<&crate::FieldRestriction> {
+        self.restriction.as_ref()
+    }
+
+    /// Configure an opt-in host completion provider for a field.
+    ///
+    /// Reconfiguring an identical provider keeps its pending request and cache.
+    pub fn set_completion(
+        &mut self,
+        completion: Option<crate::FieldCompletion>,
+    ) -> Result<(), &'static str> {
+        let Some(config) = completion else {
+            self.completion_revision = self.issued_completion_revision();
+            self.completion = None;
+            return Ok(());
+        };
+        if self.mode != EditMode::Field || self.template.is_some() {
+            return Err("completion providers require a field without a template");
+        }
+        if !config.valid() {
+            return Err("completion cache exceeds its limit");
+        }
+        if self
+            .completion
+            .as_ref()
+            .is_some_and(|state| state.config() == config)
+        {
+            return Ok(());
+        }
+        let revision = self.next_completion_revision();
+        self.completion = Some(crate::field_completion::Completion::new(
+            config,
+            revision,
+            self.value(),
+        ));
+        Ok(())
+    }
+
+    /// The configured completion provider.
+    pub fn completion(&self) -> Option<crate::FieldCompletion> {
+        self.completion.as_ref().map(|state| state.config())
+    }
+
+    /// The current provider result, its revision and the displayed suffix.
+    pub fn completion_state(&self) -> Option<crate::FieldCompletionState> {
+        self.completion.as_ref().map(|state| state.state())
+    }
+
+    pub(crate) fn completion_request(
+        &self,
+        generation: u64,
+    ) -> Option<crate::FieldCompletionRequest> {
+        self.completion.as_ref()?.request(generation, self.value())
+    }
+
+    pub(crate) fn finish_completion(
+        &mut self,
+        ticket: crate::FieldCompletionTicket,
+        completion: Option<String>,
+    ) -> Result<bool, ()> {
+        let completion = completion.map(|text| normalize(self.mode, &text));
+        if completion
+            .as_ref()
+            .is_some_and(|text| text.len() > DOCUMENT_LIMIT)
+        {
+            return Err(());
+        }
+        let Some(state) = &mut self.completion else {
+            return Ok(false);
+        };
+        Ok(state.finish(ticket, &self.state.text, completion))
+    }
+
+    /// The canonical completion and painted suffix of a visible preview.
+    fn completion_preview(&self) -> Option<(&str, &str)> {
+        self.completion.as_ref()?.visible()
+    }
+
     pub fn set_suggestions(&mut self, suggestions: Vec<String>) {
         self.suggestions = suggestions;
     }
@@ -375,7 +588,7 @@ impl Editor {
             self.redo.clear();
             self.state.text = text;
             self.move_to(position, false);
-            self.host_validation.invalidate();
+            self.value_changed();
             return EditEvent::Changed;
         }
         if self.state.text.len() - range.len() + pending.len() > DOCUMENT_LIMIT {
@@ -384,14 +597,28 @@ impl Editor {
         if self.state.text[range.clone()] == pending {
             return EditEvent::Ignored;
         }
+        if let Some(restriction) = &self.restriction {
+            let mut candidate = self.state.text.clone();
+            candidate.replace_range(range.clone(), &pending);
+            if !restriction.allows(&candidate) {
+                return EditEvent::Restricted;
+            }
+        }
         self.push_undo(self.state.clone());
         self.redo.clear();
         self.state.text.replace_range(range.clone(), &pending);
         let position = range.start + pending.len();
         // Insertion can merge adjacent graphemes, so recheck the new boundary.
         self.move_to(boundary_at_or_after(&self.state.text, position), false);
-        self.host_validation.invalidate();
+        self.value_changed();
         EditEvent::Changed
+    }
+
+    fn value_changed(&mut self) {
+        self.host_validation.invalidate();
+        if let Some(completion) = &mut self.completion {
+            completion.invalidate(&self.state.text);
+        }
     }
 
     fn push_undo(&mut self, state: Snapshot) {
@@ -408,7 +635,7 @@ impl Editor {
         if let Some(previous) = self.undo.pop_back() {
             self.redo.push(std::mem::replace(&mut self.state, previous));
             self.preferred_column = None;
-            self.host_validation.invalidate();
+            self.value_changed();
             EditEvent::Changed
         } else {
             EditEvent::Ignored
@@ -423,7 +650,7 @@ impl Editor {
             let previous = std::mem::replace(&mut self.state, next);
             self.push_undo(previous);
             self.preferred_column = None;
-            self.host_validation.invalidate();
+            self.value_changed();
             EditEvent::Changed
         } else {
             EditEvent::Ignored
@@ -443,6 +670,9 @@ impl Editor {
     }
 
     fn key(&mut self, key: &KeySymbol, modifiers: Modifiers) -> EditEvent {
+        if let Some(event) = self.template_group_key(key, modifiers) {
+            return event;
+        }
         if modifiers.control || modifiers.super_key {
             return self.shortcut(key, modifiers.shift);
         }
@@ -480,7 +710,20 @@ impl Editor {
                     .collect();
                 self.insert(&format!("\n{indentation}"))
             }
-            KeySymbol::Tab if self.mode == EditMode::Document => self.insert(&self.indent.clone()),
+            KeySymbol::Tab if self.mode == EditMode::Document && !modifiers.shift => {
+                self.insert_tab()
+            }
+            KeySymbol::Right
+                if !modifiers.shift
+                    && !self.read_only
+                    && self.selection().is_empty()
+                    && cursor == self.value().len()
+                    && self.completion_preview().is_some() =>
+            {
+                let (completion, _) = self.completion_preview().expect("visible completion");
+                let completion = completion.to_owned();
+                self.replace(0..self.value().len(), &completion)
+            }
             KeySymbol::Left
             | KeySymbol::Right
             | KeySymbol::Home
@@ -488,6 +731,102 @@ impl Editor {
             | KeySymbol::Up
             | KeySymbol::Down => self.move_cursor(key, modifiers.shift),
             _ => EditEvent::Ignored,
+        }
+    }
+
+    /// Group navigation and deletion between template separator runs.
+    fn template_group_key(&mut self, key: &KeySymbol, modifiers: Modifiers) -> Option<EditEvent> {
+        if self.template.is_none() || modifiers.super_key || modifiers.meta || modifiers.hyper {
+            return None;
+        }
+        let only_control = modifiers.control && !modifiers.alt;
+        Some(match key {
+            KeySymbol::Left | KeySymbol::Right if only_control => {
+                self.move_group(*key == KeySymbol::Right, modifiers.shift)
+            }
+            KeySymbol::Character('w' | 'W') if only_control && !modifiers.shift => {
+                self.clear_group(true)
+            }
+            KeySymbol::Backspace if modifiers.control != modifiers.alt && !modifiers.shift => {
+                self.clear_group(false)
+            }
+            _ => return None,
+        })
+    }
+
+    /// Byte offsets of the start, each editable group start, and the end.
+    fn group_boundaries(&self) -> Vec<usize> {
+        let Some(template) = &self.template else {
+            return Vec::new();
+        };
+        let text = self.value();
+        let mut boundaries: Vec<usize> = std::iter::once(0)
+            .chain(
+                template
+                    .group_starts()
+                    .map(|index| template_offset(text, index)),
+            )
+            .chain(std::iter::once(text.len()))
+            .collect();
+        boundaries.dedup();
+        boundaries
+    }
+
+    fn move_group(&mut self, forward: bool, extend: bool) -> EditEvent {
+        let cursor = self.cursor();
+        let boundaries = self.group_boundaries();
+        let position = if forward {
+            boundaries.into_iter().find(|&offset| offset > cursor)
+        } else {
+            boundaries.into_iter().rev().find(|&offset| offset < cursor)
+        };
+        self.move_to(position.unwrap_or(cursor), extend);
+        EditEvent::Selection
+    }
+
+    /// Clear slots back to the group start, or forward to the group end.
+    fn clear_group(&mut self, backward: bool) -> EditEvent {
+        let selection = self.selection();
+        if !selection.is_empty() {
+            return self.replace(selection, "");
+        }
+        let Some(template) = &self.template else {
+            return EditEvent::Ignored;
+        };
+        let text = self.value();
+        let cursor = self.cursor();
+        let index = text[..cursor].graphemes(true).count();
+        let start = if backward {
+            let mut starts = template.group_starts().filter(|&start| start <= index);
+            let current = starts.next_back();
+            match current {
+                Some(start) if start < index => start,
+                Some(_) => starts.next_back().unwrap_or(index),
+                None => index,
+            }
+        } else {
+            index
+        };
+        let end = if backward {
+            index
+        } else {
+            template.group_end(index)
+        };
+        let range = template_offset(text, start)..template_offset(text, end);
+        self.replace(range, "")
+    }
+
+    fn insert_tab(&mut self) -> EditEvent {
+        match self.tab_mode {
+            DocumentTabMode::Indent => self.insert(&self.indent.clone()),
+            DocumentTabMode::Literal => self.insert("\t"),
+            DocumentTabMode::Spaces => {
+                let offset = self.selection().start;
+                let (start, _) = line_bounds(self.value(), offset);
+                let column = self.display_columns(&self.value()[start..offset]);
+                self.insert(&" ".repeat(self.tab_padding(column)))
+            }
+            DocumentTabMode::Focus => EditEvent::Ignored,
         }
     }
 
@@ -598,7 +937,7 @@ impl Editor {
 
     pub(crate) fn caret_cells(&self) -> (u16, u16, u16) {
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let display = template.display(self.value());
+            let display = self.template_display(template);
             let offset = self.template_caret(template, &display);
             let width = display[offset..]
                 .graphemes(true)
@@ -613,7 +952,8 @@ impl Editor {
         let prefix = &self.value()[..self.cursor()];
         let line = prefix.bytes().filter(|&byte| byte == b'\n').count();
         let tail = prefix.rsplit('\n').next().unwrap_or_default();
-        let mut column = self.display_columns(tail);
+        let text_column = self.display_columns(tail);
+        let mut column = text_column;
         if self.line_numbers {
             column += (line + 1).to_string().len() + 3;
         }
@@ -621,7 +961,7 @@ impl Editor {
             .graphemes(true)
             .next()
             .filter(|glyph| *glyph != "\n")
-            .map_or(1, |glyph| self.glyph_width(glyph));
+            .map_or(1, |glyph| self.glyph_width(glyph, text_column));
         (
             u16::try_from(column).unwrap_or(u16::MAX),
             u16::try_from(line).unwrap_or(u16::MAX),
@@ -629,9 +969,40 @@ impl Editor {
         )
     }
 
+    /// Visible display rows, relative to the viewport, of the caret's document line.
+    pub(crate) fn cursor_line_rows(
+        &self,
+        layout: Option<&EditorLayout>,
+        scroll: u16,
+        rows: u16,
+    ) -> Range<u16> {
+        let (first, last) = match layout {
+            Some(layout) => {
+                let (start, end) = line_bounds(self.value(), self.cursor());
+                (layout.row_at(start), layout.row_at(end))
+            }
+            None => {
+                let line = self.value()[..self.cursor()]
+                    .bytes()
+                    .filter(|&byte| byte == b'\n')
+                    .count();
+                (line, line)
+            }
+        };
+        let row = |index: usize| {
+            u16::try_from(index.saturating_sub(usize::from(scroll)))
+                .unwrap_or(u16::MAX)
+                .min(rows)
+        };
+        if last < usize::from(scroll) {
+            return 0..0;
+        }
+        row(first)..row(last + 1)
+    }
+
     pub(crate) fn scroll_limits(&self, columns: u16, rows: u16) -> (u16, u16) {
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let width = template.display(self.value()).width().saturating_add(1);
+            let width = self.template_display(template).width().saturating_add(1);
             return (
                 u16::try_from(width.saturating_sub(usize::from(columns))).unwrap_or(u16::MAX),
                 1u16.saturating_sub(rows),
@@ -657,10 +1028,78 @@ impl Editor {
 
     pub(crate) fn aligned_width(&self) -> u16 {
         if self.value().is_empty() && self.template.is_none() {
-            crate::render::text_columns(&self.placeholder).saturating_add(1)
+            crate::render::text_columns(&editor_surface_text(&self.placeholder)).saturating_add(1)
         } else {
             self.scroll_limits(0, 0).0
         }
+    }
+
+    /// Set the cursor-line and matching-bracket styles. They are rejected for
+    /// a masked or template field, whose cells must not reveal the value's
+    /// structure, and the previous styles are kept.
+    pub fn set_cursor_decorations(
+        &mut self,
+        cursor_line: Option<TextStyle>,
+        matching_bracket: Option<TextStyle>,
+    ) -> Result<(), &'static str> {
+        if (cursor_line.is_some() || matching_bracket.is_some()) && !self.decorated() {
+            return Err("cursor decorations need an unmasked editor without a template");
+        }
+        self.cursor_line = cursor_line;
+        self.matching_bracket = matching_bracket;
+        Ok(())
+    }
+
+    /// Paint-only decorations apply to editors without a mask or template.
+    pub(crate) fn decorated(&self) -> bool {
+        self.mask.is_none() && self.template.is_none()
+    }
+
+    /// Whether the focused caret blinks, given the session's motion preference.
+    pub(crate) fn caret_blinks(&self, reduced_motion: bool) -> bool {
+        self.caret_blink && !self.read_only && !reduced_motion
+    }
+
+    /// Byte offsets of the bracket after the caret and its partner. Like
+    /// Textual, the search skips nested pairs of any bracket kind, ignores a
+    /// closing bracket that does not close the innermost opening one, and
+    /// reports nothing while text is selected.
+    pub(crate) fn matching_brackets(&self) -> Option<[usize; 2]> {
+        if !self.selection().is_empty() {
+            return None;
+        }
+        const PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
+        let text = self.value();
+        let cursor = self.cursor();
+        let bracket = text[cursor..].chars().next()?;
+        let opening = |c: char| PAIRS.iter().find(|pair| pair.0 == c).map(|pair| pair.1);
+        let closing = |c: char| PAIRS.iter().find(|pair| pair.1 == c).map(|pair| pair.0);
+        let mut stack = Vec::new();
+        if opening(bracket).is_some() {
+            for (offset, candidate) in text[cursor..].char_indices() {
+                if let Some(close) = opening(candidate) {
+                    stack.push(close);
+                } else if closing(candidate).is_some() && stack.last() == Some(&candidate) {
+                    stack.pop();
+                    if stack.is_empty() {
+                        return Some([cursor, cursor + offset]);
+                    }
+                }
+            }
+        } else if closing(bracket).is_some() {
+            let end = cursor + bracket.len_utf8();
+            for (offset, candidate) in text[..end].char_indices().rev() {
+                if let Some(open) = closing(candidate) {
+                    stack.push(open);
+                } else if opening(candidate).is_some() && stack.last() == Some(&candidate) {
+                    stack.pop();
+                    if stack.is_empty() {
+                        return Some([offset, cursor]);
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// Convert the model to styled, scrollable text without exposing masked characters.
@@ -671,77 +1110,121 @@ impl Editor {
         scroll_y: u16,
         rows: u16,
     ) -> RichText {
-        self.display_for_widget(selection_style, scroll_x, scroll_y, rows, false)
+        self.display_for_widget(
+            selection_style,
+            None,
+            (scroll_x, scroll_y),
+            u16::MAX,
+            rows,
+            EditorCaret::default(),
+            None,
+        )
+        .into_text()
     }
 
     pub(crate) fn display_for_widget(
         &self,
         selection_style: TextStyle,
-        scroll_x: u16,
-        scroll_y: u16,
+        parts: Option<&WidgetParts>,
+        (scroll_x, scroll_y): (u16, u16),
+        columns: u16,
         rows: u16,
-        focused: bool,
-    ) -> RichText {
-        self.display_view(selection_style, scroll_x, scroll_y, rows, focused, None)
+        caret: EditorCaret,
+        syntax: Option<SyntaxPaint>,
+    ) -> AttributedRichText {
+        self.display_view(
+            EditorPaint::new(self, selection_style, parts),
+            EditorViewport {
+                columns,
+                rows,
+                scroll_x,
+                scroll_y,
+            },
+            caret,
+            None,
+            syntax,
+        )
     }
 
     pub(crate) fn display_wrapped(
         &self,
         selection_style: TextStyle,
+        parts: Option<&WidgetParts>,
         scroll: u16,
         rows: u16,
-        focused: bool,
+        caret: EditorCaret,
         layout: &EditorLayout,
-    ) -> RichText {
-        self.display_view(selection_style, 0, scroll, rows, focused, Some(layout))
+        syntax: Option<SyntaxPaint>,
+    ) -> AttributedRichText {
+        self.display_view(
+            EditorPaint::new(self, selection_style, parts),
+            EditorViewport {
+                columns: layout.columns,
+                rows,
+                scroll_x: 0,
+                scroll_y: scroll,
+            },
+            caret,
+            Some(layout),
+            syntax,
+        )
     }
 
     fn display_view(
         &self,
-        selection_style: TextStyle,
-        scroll_x: u16,
-        scroll_y: u16,
-        rows: u16,
-        focused: bool,
+        paint: EditorPaint,
+        viewport: EditorViewport,
+        caret_state: EditorCaret,
         layout: Option<&EditorLayout>,
-    ) -> RichText {
+        syntax: Option<SyntaxPaint>,
+    ) -> AttributedRichText {
+        let focused = caret_state.focused;
+        if self.mode == EditMode::Document && self.mask.is_none() && self.value().contains('\t') {
+            return self.display_tabbed(viewport, paint, caret_state, layout, syntax);
+        }
+        let EditorViewport {
+            rows,
+            scroll_x,
+            scroll_y,
+            ..
+        } = viewport;
         let selection = self.selection();
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let display = template.display(self.value());
+            let display = self.template_display(template);
             let caret = self.template_caret(template, &display);
             let mut source = self.value().grapheme_indices(true);
             let mut spans = Vec::new();
-            for (offset, grapheme) in display.grapheme_indices(true) {
-                let selected = source
-                    .next()
-                    .is_some_and(|(offset, _)| selection.contains(&offset));
-                let span = TextSpan::plain(grapheme);
-                spans.push(if selected || (focused && offset == caret) {
-                    span.styled(selection_style)
+            for (index, (offset, grapheme)) in display.grapheme_indices(true).enumerate() {
+                let stored = source.next();
+                let selected = stored.is_some_and(|(offset, _)| selection.contains(&offset));
+                let empty = template.editable(index) && stored.is_none_or(|(_, text)| text == " ");
+                let glyph = editor_display_glyph(grapheme);
+                spans.push(if caret_state.shown() && offset == caret {
+                    paint.caret.span(glyph)
+                } else if selected {
+                    paint.selection.span(glyph)
+                } else if empty && !self.placeholder.is_empty() {
+                    PartStyle::layer(paint.placeholder, TEMPLATE_PLACEHOLDER.into()).span(glyph)
                 } else {
-                    span
+                    TextSpan::plain(glyph).into()
                 });
             }
-            if focused && caret == display.len() {
-                spans.push(TextSpan::plain(" ").styled(selection_style));
+            if caret_state.shown() && caret == display.len() {
+                spans.push(paint.caret.span(" "));
+            } else if focused && caret == display.len() {
+                spans.push(TextSpan::plain(" ").into());
             }
-            return RichText {
-                spans,
-                overflow: TextOverflow::Clip,
-                scroll_x,
-                scroll_y,
-                rows: Some(rows),
-                ..RichText::default()
-            };
+            return clipped(spans, scroll_x, scroll_y, rows);
         }
-        let highlights = self
-            .syntax
-            .filter(|_| self.mask.is_none())
-            .map_or_else(Vec::new, |syntax| syntax.highlights(self.value()));
-        let mut highlights = highlights.iter().peekable();
-        let mut spans = Vec::new();
+        let mut styles = EditorStyles::new(self, paint, caret_state, syntax);
+        let caret = styles.caret_style();
+        let mut spans: Vec<AttributedTextSpan> = Vec::new();
         if self.state.text.is_empty() {
-            spans.push(TextSpan::plain(self.placeholder.clone()));
+            // The placeholder sits on the (empty) cursor line.
+            spans.push(
+                PartStyle::layer(paint.placeholder, styles.line(0))
+                    .span(editor_surface_text(&self.placeholder)),
+            );
         } else {
             let mut line = 1;
             let mut visual_rows = layout
@@ -751,20 +1234,20 @@ impl Editor {
             for (offset, grapheme) in self.state.text.grapheme_indices(true) {
                 if let Some(layout) = layout {
                     if let Some(row) = visual_rows.next_if(|row| row.start == offset) {
-                        push_editor_row(&mut spans, layout.gutter, row);
+                        push_editor_row(&mut spans, layout.gutter, row, styles.gutter());
                     }
                 } else if self.line_numbers
                     && (offset == 0 || self.state.text.as_bytes()[offset - 1] == b'\n')
                 {
-                    spans.push(TextSpan::plain(format!("{line} │ ")));
+                    spans.push(styles.gutter().span(format!("{line} │ ")));
                     line += 1;
                 }
                 if focused && offset == self.cursor() && grapheme == "\n" {
-                    spans.push(TextSpan::plain(" ").styled(selection_style));
+                    spans.push(caret.span(" "));
                 }
                 let mut value = match self.mask {
                     Some(mask) if grapheme != "\n" => mask.to_string(),
-                    _ => grapheme.into(),
+                    _ => editor_display_glyph(grapheme).into(),
                 };
                 if let Some(layout) = layout
                     && grapheme != "\n"
@@ -772,48 +1255,419 @@ impl Editor {
                 {
                     value = "�".into();
                 }
-                let mut span = TextSpan::plain(value);
-                while highlights
-                    .peek()
-                    .is_some_and(|(range, _)| range.end <= offset)
-                {
-                    highlights.next();
-                }
-                if let Some((range, style)) = highlights.peek()
-                    && range.contains(&offset)
-                {
-                    span.style = *style;
-                }
-                if selection.contains(&offset) || (focused && offset == self.cursor()) {
-                    span.style = selection_style;
-                }
-                spans.push(span);
+                spans.push(styles.at(offset).span(value));
             }
             if let Some(layout) = layout {
                 if let Some(row) = visual_rows.next() {
-                    push_editor_row(&mut spans, layout.gutter, row);
+                    push_editor_row(&mut spans, layout.gutter, row, styles.gutter());
                 }
             } else if self.line_numbers && self.state.text.ends_with('\n') {
-                spans.push(TextSpan::plain(format!("{line} │ ")));
+                let style = styles.gutter();
+                spans.push(style.span(format!("{line} │ ")));
             }
         }
-        if focused && self.cursor() == self.value().len() {
-            spans.push(TextSpan::plain(" ").styled(selection_style));
+        let preview = self.completion_preview().filter(|_| focused);
+        let at_end = focused && self.cursor() == self.value().len();
+        if let Some((_, suffix)) = preview {
+            // Caret reveal assumes a one-cell caret, so a wide first suffix
+            // grapheme keeps the plain caret cell in front of the preview.
+            let mut at_end = at_end;
+            for (index, grapheme) in suffix.graphemes(true).enumerate() {
+                let value: String = self
+                    .mask
+                    .map_or_else(|| editor_display_glyph(grapheme).into(), String::from);
+                if at_end && index == 0 && termite_render::display_symbol(&value).width() != 1 {
+                    spans.push(caret.span(" "));
+                    at_end = false;
+                }
+                spans.push(if at_end && index == 0 && caret_state.shown() {
+                    caret.span(value)
+                } else {
+                    styles.paint.suggestion.span(value)
+                });
+            }
+        } else if at_end {
+            spans.push(caret.span(" "));
         }
-        RichText {
-            spans,
-            overflow: TextOverflow::Clip,
-            scroll_x,
-            scroll_y,
-            rows: Some(rows),
-            ..RichText::default()
+        clipped(spans, scroll_x, scroll_y, rows)
+    }
+
+    fn display_tabbed(
+        &self,
+        viewport: EditorViewport,
+        paint: EditorPaint,
+        caret_state: EditorCaret,
+        layout: Option<&EditorLayout>,
+        syntax: Option<SyntaxPaint>,
+    ) -> AttributedRichText {
+        let focused = caret_state.focused;
+        let mut styles = EditorStyles::new(self, paint, caret_state, syntax);
+        let caret = styles.caret_style();
+        let mut spans: Vec<AttributedTextSpan> = Vec::new();
+        let first = usize::from(viewport.scroll_y);
+        let left = usize::from(viewport.scroll_x);
+        let window = left..left + usize::from(viewport.columns);
+        let mut paint = |index, row: EditorRow, gutter, row_width| {
+            if index != first {
+                spans.push(TextSpan::plain("\n").into());
+            }
+            self.paint_tabbed_row(&mut spans, &mut styles, row, gutter, row_width, &window);
+            if focused
+                && row.end == self.cursor()
+                && layout.is_none_or(|layout| layout.row_at(self.cursor()) == index)
+                && (row.end == self.value().len() || self.value().as_bytes()[row.end] == b'\n')
+            {
+                let column = gutter
+                    + self
+                        .line_cells(&self.value()[row.start..row.end], row.source_column)
+                        .map(|(_, _, _, width)| width.min(row_width))
+                        .sum::<usize>();
+                if window.contains(&column) {
+                    spans.push(caret.span(" "));
+                }
+            }
+        };
+        let rows = usize::from(viewport.rows);
+        if let Some(layout) = layout {
+            for (index, row) in layout
+                .rows
+                .iter()
+                .copied()
+                .enumerate()
+                .skip(first)
+                .take(rows)
+            {
+                paint(index, row, layout.gutter, layout.width);
+            }
+        } else {
+            let mut start = 0;
+            let source_rows = self.value().split('\n').enumerate().map(|(index, line)| {
+                let row = EditorRow {
+                    start,
+                    end: start + line.len(),
+                    source_column: 0,
+                    line_number: self.line_numbers.then_some(index + 1),
+                    continuation: false,
+                };
+                start = row.end + 1;
+                (index, row)
+            });
+            for (index, row) in source_rows.skip(first).take(rows) {
+                let gutter = row
+                    .line_number
+                    .map_or(0, |number| number.to_string().len() + 3);
+                paint(index, row, gutter, usize::MAX);
+            }
         }
+        clipped(spans, 0, 0, viewport.rows)
+    }
+
+    fn paint_tabbed_row(
+        &self,
+        spans: &mut Vec<AttributedTextSpan>,
+        styles: &mut EditorStyles,
+        row: EditorRow,
+        gutter: usize,
+        row_width: usize,
+        window: &Range<usize>,
+    ) {
+        if gutter > 0 {
+            let style = styles.gutter();
+            for (column, glyph) in editor_gutter(gutter, row.line_number)
+                .graphemes(true)
+                .enumerate()
+            {
+                if window.contains(&column) {
+                    spans.push(style.span(glyph));
+                }
+            }
+        }
+        let mut column = gutter;
+        for (offset, glyph, _, source_width) in
+            self.line_cells(&self.value()[row.start..row.end], row.source_column)
+        {
+            if column >= window.end {
+                break;
+            }
+            let end = column + source_width.min(row_width);
+            let visible = end.min(window.end).saturating_sub(column.max(window.start));
+            if visible > 0 {
+                let tab = self.expands_tab(glyph);
+                let whole = column >= window.start && end <= window.end;
+                let (text, style) = if tab {
+                    (" ".repeat(visible), styles.at(row.start + offset))
+                } else if whole {
+                    let symbol = if source_width > row_width {
+                        "�"
+                    } else {
+                        glyph
+                    };
+                    (symbol.into(), styles.at(row.start + offset))
+                } else {
+                    (" ".repeat(visible), styles.line(row.start + offset))
+                };
+                spans.push(style.span(text));
+            }
+            column = end;
+        }
+    }
+}
+
+fn clipped(
+    spans: Vec<AttributedTextSpan>,
+    scroll_x: u16,
+    scroll_y: u16,
+    rows: u16,
+) -> AttributedRichText {
+    AttributedRichText::new(spans)
+        .with_flow(crate::TextAlign::default(), crate::TextOverflow::Clip)
+        .with_viewport(scroll_x, scroll_y, Some(rows))
+}
+
+/// Resolved part styles for one editor paint.
+#[derive(Clone, Copy)]
+pub(crate) struct EditorPaint {
+    caret: PartStyle,
+    selection: PartStyle,
+    placeholder: Option<PartStyle>,
+    suggestion: PartStyle,
+    gutter: Option<PartStyle>,
+    cursor_line: Option<PartStyle>,
+    bracket_match: Option<PartStyle>,
+}
+
+impl EditorPaint {
+    fn new(editor: &Editor, selection_style: TextStyle, parts: Option<&WidgetParts>) -> Self {
+        let part = |part| parts.and_then(|parts| parts.get(part));
+        let selection = PartStyle::layer(part(Part::Selection), selection_style.into());
+        // The cursor-line and bracket-match parts layer over the editor's own
+        // `cursor_line` and `matching_bracket` styles, and either one turns the
+        // decoration on. Neither paints on a masked or template field.
+        let decoration = |part: Option<PartStyle>, own: Option<TextStyle>| {
+            (part.is_some() || own.is_some())
+                .then(|| PartStyle::layer(part, own.map(PartStyle::from).unwrap_or_default()))
+                .filter(|_| editor.decorated())
+        };
+        Self {
+            caret: PartStyle::layer(part(Part::Caret), selection),
+            selection,
+            placeholder: part(Part::Placeholder),
+            suggestion: PartStyle::layer(part(Part::Suggestion), COMPLETION_PREVIEW.into()),
+            gutter: part(Part::Gutter),
+            cursor_line: decoration(part(Part::CursorLine), editor.cursor_line),
+            bracket_match: decoration(part(Part::BracketMatch), editor.matching_bracket),
+        }
+    }
+
+    /// The cursor-line style to fill past the end of each cursor-line row.
+    pub(crate) fn cursor_line(&self) -> Option<PartStyle> {
+        self.cursor_line
+    }
+
+    pub(crate) fn resolve(editor: &Editor, parts: Option<&WidgetParts>) -> Self {
+        Self::new(editor, crate::widget::EDITOR_SELECTION, parts)
+    }
+}
+
+/// How the caret of an editor being painted appears.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct EditorCaret {
+    /// The editor has focus, so it has a caret position to paint.
+    pub(crate) focused: bool,
+    /// The caret is in the hidden phase of its blink.
+    pub(crate) blink_hidden: bool,
+}
+
+impl EditorCaret {
+    fn shown(self) -> bool {
+        self.focused && !self.blink_hidden
+    }
+}
+
+/// The interval between caret visibility changes, as in Textual's TextArea.
+pub(crate) const CARET_BLINK_INTERVAL: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Whether a blinking caret is in its visible phase, counting from the last
+/// focus change or input at `epoch`.
+pub(crate) fn caret_blink_visible(epoch: std::time::Duration, now: std::time::Duration) -> bool {
+    (now.saturating_sub(epoch).as_millis() / CARET_BLINK_INTERVAL.as_millis()).is_multiple_of(2)
+}
+
+struct EditorStyles {
+    highlights: Vec<(Range<usize>, TextStyle)>,
+    index: usize,
+    syntax: Option<SyntaxPaint>,
+    selection: Range<usize>,
+    paint: EditorPaint,
+    caret: Option<usize>,
+    /// The caret offset, which marks the cursor line even while the caret is hidden.
+    cursor: usize,
+    active_line: Option<std::ops::RangeInclusive<usize>>,
+    brackets: [Option<usize>; 2],
+}
+
+impl EditorStyles {
+    fn new(
+        editor: &Editor,
+        paint: EditorPaint,
+        caret: EditorCaret,
+        syntax: Option<SyntaxPaint>,
+    ) -> Self {
+        let cursor = editor.cursor();
+        let syntax = syntax.filter(|_| editor.mask.is_none());
+        Self {
+            highlights: editor
+                .syntax
+                .filter(|_| editor.mask.is_none() && syntax.is_none())
+                .map_or_else(Vec::new, |syntax| syntax.highlights(editor.value())),
+            index: 0,
+            syntax,
+            selection: editor.selection(),
+            paint,
+            caret: caret.shown().then_some(cursor),
+            cursor,
+            active_line: paint.cursor_line.map(|_| {
+                let (start, end) = line_bounds(editor.value(), cursor);
+                start..=end
+            }),
+            // Like Textual's TextArea, a selection suppresses bracket matching.
+            brackets: match paint.bracket_match {
+                Some(_) => editor
+                    .matching_brackets()
+                    .map_or([None; 2], |pair| pair.map(Some)),
+                None => [None; 2],
+            },
+        }
+    }
+
+    /// The cursor-line layer underneath every other part on the active line.
+    fn line(&self, offset: usize) -> PartStyle {
+        match (&self.active_line, self.paint.cursor_line) {
+            (Some(line), Some(style)) if line.contains(&offset) => style,
+            _ => PartStyle::default(),
+        }
+    }
+
+    /// The style of a focused caret cell that has no source grapheme. In the
+    /// hidden phase of a blink it shows only the cursor line.
+    fn caret_style(&self) -> PartStyle {
+        let line = self.line(self.cursor);
+        if self.caret.is_some() {
+            self.paint.caret.over(line)
+        } else {
+            line
+        }
+    }
+
+    /// The line-number gutter keeps its own style on the cursor line.
+    fn gutter(&self) -> PartStyle {
+        self.paint.gutter.unwrap_or_default()
+    }
+
+    /// The run of profile paint that covers `offset`, if a profile paints.
+    fn syntax_run(&mut self, offset: usize) -> Option<PartStyle> {
+        let runs = self.syntax.as_ref()?;
+        while runs
+            .get(self.index)
+            .is_some_and(|(range, ..)| range.end <= offset)
+        {
+            self.index += 1;
+        }
+        Some(
+            runs.get(self.index)
+                .filter(|(range, ..)| range.contains(&offset))
+                .map_or_else(PartStyle::default, |(_, style, attributes)| PartStyle {
+                    style: *style,
+                    attributes: *attributes,
+                }),
+        )
+    }
+
+    fn at(&mut self, offset: usize) -> PartStyle {
+        let line = self.line(offset);
+        let selected = self.caret == Some(offset) || self.selection.contains(&offset);
+        if let Some(mut run) = self.syntax_run(offset) {
+            // Profile paint composes under the selection and caret, whose set
+            // fields win; a selected cell drops the profile's reverse flag.
+            if selected {
+                run.attributes.reverse = None;
+                let part = if self.caret == Some(offset) {
+                    self.paint.caret
+                } else {
+                    self.paint.selection
+                };
+                return part.over(run.over(line));
+            }
+            let syntax = run.over(line);
+            return match self.paint.bracket_match {
+                Some(bracket) if self.brackets.contains(&Some(offset)) => bracket.over(syntax),
+                _ => syntax,
+            };
+        }
+        if self.caret == Some(offset) {
+            return self.paint.caret.over(line);
+        }
+        if self.selection.contains(&offset) {
+            return self.paint.selection.over(line);
+        }
+        while self
+            .highlights
+            .get(self.index)
+            .is_some_and(|(range, _)| range.end <= offset)
+        {
+            self.index += 1;
+        }
+        let syntax = self
+            .highlights
+            .get(self.index)
+            .filter(|(range, _)| range.contains(&offset))
+            .map_or_else(PartStyle::default, |(_, style)| PartStyle::from(*style))
+            .over(line);
+        // Like Textual, syntax colors paint over the cursor line and the
+        // bracket style paints over both.
+        match self.paint.bracket_match {
+            Some(bracket) if self.brackets.contains(&Some(offset)) => bracket.over(syntax),
+            _ => syntax,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct EditorViewport {
+    columns: u16,
+    rows: u16,
+    scroll_x: u16,
+    scroll_y: u16,
+}
+
+// The editor uses its own document and caret geometry.
+/// Subdued style for empty template slots when a field has a placeholder.
+const TEMPLATE_PLACEHOLDER: TextStyle = TextStyle {
+    foreground: Some(crate::Color::Indexed(8)),
+    background: None,
+    bold: None,
+};
+
+fn editor_display_glyph(grapheme: &str) -> &str {
+    if grapheme == "\t" {
+        termite_render::display_symbol(grapheme)
+    } else {
+        grapheme
+    }
+}
+
+fn editor_surface_text(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.contains('\t') {
+        text.replace('\t', editor_display_glyph("\t")).into()
+    } else {
+        text.into()
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct EditorLayout {
     rows: Vec<EditorRow>,
+    columns: u16,
     gutter: usize,
     width: usize,
     end_caret_wrap: bool,
@@ -823,6 +1677,7 @@ pub(crate) struct EditorLayout {
 struct EditorRow {
     start: usize,
     end: usize,
+    source_column: usize,
     line_number: Option<usize>,
     continuation: bool,
 }
@@ -845,6 +1700,7 @@ impl EditorLayout {
         let width = usize::from(columns).saturating_sub(gutter + 1).max(1);
         let mut layout = Self {
             rows: Vec::new(),
+            columns,
             gutter,
             width,
             end_caret_wrap: usize::from(columns) == gutter + width,
@@ -859,40 +1715,52 @@ impl EditorLayout {
 
     fn wrap_line(&mut self, editor: &Editor, line: &str, base: usize, number: usize) {
         let width = self.width;
-        let mut start = 0;
+        let mut start = (0, 0);
         let mut columns = 0;
         let mut gap = None;
-        for (offset, grapheme) in line.grapheme_indices(true) {
-            let size = editor.glyph_width(grapheme).min(width);
+        for (offset, grapheme, column, glyph_width) in editor.line_cells(line, 0) {
+            let size = glyph_width.min(width);
             if columns != 0 && columns + size > width {
-                let (end, carried) = gap.unwrap_or((offset, 0));
-                self.push_row(base, start, end, number);
+                let (end, carried) = gap.unwrap_or(((offset, column), 0));
+                self.push_row(base, start, end.0, number);
                 start = end;
                 columns = carried;
                 gap = None;
                 if columns != 0 && columns + size > width {
                     self.push_row(base, start, offset, number);
-                    start = offset;
+                    start = (offset, column);
                     columns = 0;
                 }
             }
             columns += size;
             if grapheme == " " && columns <= width {
-                gap = Some((offset + grapheme.len(), 0));
+                gap = Some(((offset + grapheme.len(), column + glyph_width), 0));
             } else if let Some((_, carried)) = &mut gap {
                 *carried += size;
             }
         }
         self.push_row(base, start, line.len(), number);
         if self.end_caret_wrap && columns >= width && !line.is_empty() {
-            self.push_row(base, line.len(), line.len(), number);
+            self.push_row(
+                base,
+                (line.len(), editor.display_columns(line)),
+                line.len(),
+                number,
+            );
         }
     }
 
-    fn push_row(&mut self, base: usize, start: usize, end: usize, number: usize) {
+    fn push_row(
+        &mut self,
+        base: usize,
+        (start, source_column): (usize, usize),
+        end: usize,
+        number: usize,
+    ) {
         self.rows.push(EditorRow {
             start: base + start,
             end: base + end,
+            source_column,
             line_number: (start == 0).then_some(number),
             continuation: start != 0,
         });
@@ -911,15 +1779,19 @@ impl EditorLayout {
             .skip(usize::from(first))
             .take(usize::from(rows))
             .map(|row| {
-                let width = editor.value()[row.start..row.end]
-                    .graphemes(true)
-                    .map(|glyph| editor.glyph_width(glyph).min(self.width))
-                    .sum::<usize>();
+                let width = self.row_columns(editor, *row, row.end);
                 self.gutter.saturating_add(width).saturating_add(1)
             })
             .max()
             .unwrap_or(0)
             .min(usize::from(u16::MAX)) as u16
+    }
+
+    fn row_columns(&self, editor: &Editor, row: EditorRow, end: usize) -> usize {
+        editor
+            .line_cells(&editor.value()[row.start..end], row.source_column)
+            .map(|(_, _, _, width)| width.min(self.width))
+            .sum()
     }
 
     pub(crate) fn caret_row(&self, cursor: usize) -> u16 {
@@ -937,8 +1809,10 @@ impl EditorLayout {
         let row = self.rows.get(index)?;
         let column = column.saturating_sub(self.gutter);
         let mut cells = 0;
-        for (offset, grapheme) in editor.value()[row.start..row.end].grapheme_indices(true) {
-            cells += editor.glyph_width(grapheme).min(self.width);
+        for (offset, _, _, width) in
+            editor.line_cells(&editor.value()[row.start..row.end], row.source_column)
+        {
+            cells += width.min(self.width);
             if cells > column {
                 return Some(row.start + offset);
             }
@@ -979,12 +1853,9 @@ impl EditorLayout {
                     KeySymbol::Up => index.saturating_sub(1),
                     _ => (index + 1).min(self.rows.len() - 1),
                 };
-                let column: usize = editor.preferred_column.unwrap_or_else(|| {
-                    editor.value()[row.start..editor.cursor()]
-                        .graphemes(true)
-                        .map(|glyph| editor.glyph_width(glyph).min(self.width))
-                        .sum()
-                });
+                let column: usize = editor
+                    .preferred_column
+                    .unwrap_or_else(|| self.row_columns(editor, row, editor.cursor()));
                 preferred = Some(column);
                 (next != index)
                     .then(|| self.hit(editor, next, column + self.gutter))
@@ -1000,42 +1871,79 @@ impl EditorLayout {
 
 impl Editor {
     pub(crate) fn hit_unwrapped(&self, row: usize, column: usize) -> usize {
+        if let Some(template) = &self.template {
+            if row > 0 {
+                return self.value().len();
+            }
+            let mut start = 0;
+            let index = self
+                .template_display(template)
+                .graphemes(true)
+                .position(|glyph| {
+                    start += termite_render::display_symbol(glyph).width();
+                    start > column
+                });
+            let offset = index
+                .and_then(|index| self.value().grapheme_indices(true).nth(index))
+                .map_or(self.value().len(), |(offset, _)| offset);
+            return template.next_editable_offset(self.value(), offset);
+        }
         let mut base = 0;
         for (index, line) in self.value().split('\n').enumerate() {
             if index == row {
-                let gutter = if self.line_numbers && self.template.is_none() {
+                let gutter = if self.line_numbers {
                     (index + 1).to_string().len() + 3
                 } else {
                     0
                 };
-                let offset = base + self.offset_at_column(line, column.saturating_sub(gutter));
-                return self.template.as_ref().map_or(offset, |template| {
-                    template.next_editable_offset(self.value(), offset)
-                });
+                return base + self.offset_at_column(line, column.saturating_sub(gutter));
             }
             base += line.len() + 1;
         }
         self.value().len()
     }
 
-    fn glyph_width(&self, grapheme: &str) -> usize {
+    fn tab_padding(&self, column: usize) -> usize {
+        let width = usize::from(self.tab_width.get());
+        width - column % width
+    }
+
+    fn expands_tab(&self, grapheme: &str) -> bool {
+        self.mode == EditMode::Document && self.mask.is_none() && grapheme == "\t"
+    }
+
+    fn glyph_width(&self, grapheme: &str, column: usize) -> usize {
+        if self.expands_tab(grapheme) {
+            return self.tab_padding(column);
+        }
         self.mask.map_or_else(
             || termite_render::display_symbol(grapheme).width(),
             |mask| termite_render::display_symbol(&mask.to_string()).width(),
         )
     }
 
+    fn line_cells<'a>(
+        &'a self,
+        text: &'a str,
+        mut column: usize,
+    ) -> impl Iterator<Item = (usize, &'a str, usize, usize)> {
+        text.grapheme_indices(true).map(move |(offset, grapheme)| {
+            let start = column;
+            let width = self.glyph_width(grapheme, start);
+            column += width;
+            (offset, grapheme, start, width)
+        })
+    }
+
     fn display_columns(&self, text: &str) -> usize {
-        text.graphemes(true)
-            .map(|grapheme| self.glyph_width(grapheme))
-            .sum()
+        self.line_cells(text, 0)
+            .last()
+            .map_or(0, |(_, _, column, width)| column + width)
     }
 
     fn offset_at_column(&self, text: &str, column: usize) -> usize {
-        let mut cells = 0;
-        for (offset, grapheme) in text.grapheme_indices(true) {
-            cells += self.glyph_width(grapheme);
-            if cells > column {
+        for (offset, _, start, width) in self.line_cells(text, 0) {
+            if start + width > column {
                 return offset;
             }
         }
@@ -1043,20 +1951,28 @@ impl Editor {
     }
 }
 
-fn push_editor_row(spans: &mut Vec<TextSpan>, gutter: usize, row: &EditorRow) {
+fn push_editor_row(
+    spans: &mut Vec<AttributedTextSpan>,
+    gutter: usize,
+    row: &EditorRow,
+    style: PartStyle,
+) {
     if row.continuation {
-        spans.push(TextSpan::plain("\n"));
+        spans.push(TextSpan::plain("\n").into());
     }
     if gutter > 0 {
-        let text = row.line_number.map_or_else(
-            || " ".repeat(gutter),
-            |number| {
-                let digits = gutter - 3;
-                format!("{number:>digits$} │ ")
-            },
-        );
-        spans.push(TextSpan::plain(text));
+        spans.push(style.span(editor_gutter(gutter, row.line_number)));
     }
+}
+
+fn editor_gutter(gutter: usize, number: Option<usize>) -> String {
+    number.map_or_else(
+        || " ".repeat(gutter),
+        |number| {
+            let digits = gutter - 3;
+            format!("{number:>digits$} │ ")
+        },
+    )
 }
 
 fn normalize(mode: EditMode, text: &str) -> String {
@@ -1065,6 +1981,13 @@ fn normalize(mode: EditMode, text: &str) -> String {
         EditMode::Field => normalized.replace('\n', " "),
         EditMode::Document => normalized,
     }
+}
+
+/// Byte offset of a template cell, clamped to the stored value.
+fn template_offset(text: &str, index: usize) -> usize {
+    text.grapheme_indices(true)
+        .nth(index)
+        .map_or(text.len(), |(offset, _)| offset)
 }
 
 fn previous_boundary(text: &str, offset: usize) -> usize {

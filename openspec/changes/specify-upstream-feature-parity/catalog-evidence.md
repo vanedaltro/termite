@@ -6,6 +6,11 @@ All six staged APIs passed the 204-step gallery locally on macOS 26.7 arm64, inc
 
 ## Widget cases
 
+All 42 names exported by the pinned `textual.widgets` are present in
+the inventory. The widget guides also show behavior within those
+families, including the progress bar's [gradient and status slots](#progress-bar-gradient-and-status).
+[Pinned widget exports](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/__init__.py)
+
 Every one of the 42 names exported by pinned `textual.widgets.__all__`
 appears in the first column below. A catalog entry can link to a working
 equivalent, a narrower existing behavior, or a proposed capability.
@@ -29,7 +34,7 @@ equivalent, a narrower existing behavior, or a proposed capability.
 | Collapsible and ContentSwitcher | The installed gallery checks [collapse, reopening, focus recovery and editor retention](../../../tests/fixtures/gallery-content.ndjson#L73) and [pane switching](../../../tests/fixtures/gallery-content.ndjson#L180) | Verify hosted release installs |
 | Label, Static and Paragraph | Gallery 115–116 checks a static label following wrapped styled text. Gallery 194–195 checks end alignment and ellipsis. The [static content replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L47) checks keyed reflow after grow and shrink, automatic width and paint-only styles. The [paragraph replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L64) checks viewport cropping, wrapped-row offsets, alignment and visible span styles. [Document equivalent](../../../docs/dashboard-protocol.md#describe-the-view) | Review optimal width expansion and verify hosted installs |
 | Link | Gallery 2–6 checks styled text link activation. The [standalone-link replay](../../../tests/fixtures/standalone-link.ndjson) checks focus, hover, underline, wide-cell link hits, and the URL returned on keyboard and pointer activation. The [transport PTY verifier](../../../tests/verify_transport.py) checks styled OSC 8 runs and repainting after opt-out | Verify release fixtures on the declared hosts |
-| Header and Footer | Gallery 72–84 checks the title and active footer hint. [Screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), and [header actions](../../../tests/fixtures/header-action.ndjson) check modes, gestures, reflow and a command palette action. [Footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [animation](../../../tests/fixtures/footer-animation.ndjson), [presentation](../../../tests/fixtures/footer-presentation.ndjson), and [groups](../../../tests/fixtures/footer-groups.ndjson) cover wheel routing, resize, reduced motion, compact density, aliases, group labels and individual action targets. [Pinned palette](../../../tests/fixtures/footer-palette.ndjson) covers hidden bindings, scope changes, alias handling, narrow widths and stable click targets while ordinary hints scroll | The [mounted header clock probe](#header-clock) identified live time, formatting, and slot geometry to cover. |
+| Header and Footer | Gallery 72–84 checks the title and active footer hint. [Screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), and [header actions](../../../tests/fixtures/header-action.ndjson) check modes, gestures, reflow and a command palette action. [Footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [animation](../../../tests/fixtures/footer-animation.ndjson), [presentation](../../../tests/fixtures/footer-presentation.ndjson), and [groups](../../../tests/fixtures/footer-groups.ndjson) cover wheel routing, resize, reduced motion, compact density, aliases, group labels and individual action targets. [Pinned palette](../../../tests/fixtures/footer-palette.ndjson) covers hidden bindings, scope changes, alias handling, narrow widths and stable click targets while ordinary hints scroll | The [mounted header clock probe](#header-clock) identified live time, formatting, and slot geometry to cover. The [inline chrome probe](#header-and-footer-inline-style) tracks attributed titles and shortcut and description styles. |
 | HelpPanel and KeyPanel | [Help panels](../../../tests/fixtures/help-panels.ndjson) verify active scoped bindings and ancestor Markdown as focus changes, including modal suspension. [Intrinsic chrome](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) verifies the width of the help content. | The [mounted KeyPanel probe](#key-panel-binding-tables) confirms namespace headings, grouped aliases, styled inline descriptions, and scrolling gaps. Review the [binding table design](design.md#proposed-key-and-help-binding-tables). |
 | Tooltip | [Workspace overlay cases](../../../tests/fixtures/workspace.ndjson#L38) verify explicit tooltip paint and screen-stack retention. The [tooltip hover probe](#tooltip-hover-behavior) covers the automatic lifecycle. | Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips). |
 | Toast and application notifications | The [workspace overlay replay](../../../tests/fixtures/workspace.ndjson#L40) verifies an explicit rectangular notification overlay. | The [mounted toast probe](#application-notification-lifecycle) confirms timed expiry, click dismissal, application-level retention and stacked severity styling. Review the [notification design](design.md#proposed-timed-notifications). |
@@ -39,6 +44,107 @@ equivalent, a narrower existing behavior, or a proposed capability.
 | Canvas, Shape, Points, Line, Rectangle, Circle, Map, Clear and Fill | Gallery 66–67 and 172–179 checks clipping and layering, clear and fill, rectangle, circle, mapped coordinates and Braille. Gallery 194–195 checks single and multiple points. The [marker replay](../../../tests/fixtures/drawing-markers.ndjson) checks default dot, literal block, bar and custom glyphs, all eight Braille positions, same-cell replacement, clipping after resize and projected marks | Review the proposed raster for shared marker layers, two-color half-blocks and quadrant, sextant and octant patterns |
 | Monthly and CalendarEventStore | Gallery 61–65 checks leap-day selection and featured-date styling. [Calendar events](../../../tests/fixtures/calendar-events.ndjson) checks per-date styles, replacement and removal, retained selection, and events on another month. [Calendar presentation](../../../tests/fixtures/calendar-presentation.ndjson) checks independently styled headers, adjacent-month dates, layered day and event styles, compact layout, pointer navigation, and supported date bounds. [Native calendar tests](../../../crates/termite/tests/visuals.rs) check invalid-date rollback | Verify the release installs on the declared hosts |
 | Logo, Mascot and Block | Custom drawing and cell-buffer paths provide building blocks for original artwork and framed content | Document the branded equivalents and verify the remaining titled border cases |
+
+### Widget part styling
+
+The Textual 8.2.8 export audit loaded all 42 public widget classes.
+Twelve expose named component classes after excluding the shared
+scrollbar parts. Several more compose public-facing internal parts
+such as the footer shortcut, progress bar, and tab underline. The
+table records functional equivalents and the cases still to deliver.
+[Pinned exports](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/__init__.py#L52)
+
+| Pinned component parts | Termite evidence and remaining scope |
+| --- | --- |
+| Input, MaskedInput and TextArea cursor, selection, placeholder, suggestion, gutter, cursor line and matching bracket | [Editor replays](../../../tests/fixtures/editor-soft-wrap.ndjson) cover focus and selection paint, line numbers, syntax colors and resize. The [editor label probe](#editor-part-styling) identifies the independently configurable parts and matching state to add. |
+| Checkbox, RadioButton and Switch button, label and slider | [Toggle replay](../../../tests/fixtures/toggle-position.ndjson) covers indicator order and existing label display. [Widget parts](design.md#proposed-widget-part-styles) tracks independent indicator and slider paint. |
+| OptionList and SelectionList options, separator, hover, disabled and selection indicators | [Choice viewport](../../../tests/fixtures/choice-viewport.ndjson) and [paging](../../../tests/fixtures/choice-paging.ndjson) cover state and routing. [Widget parts](design.md#proposed-widget-part-styles) tracks explicit separators and independently styled rows and indicators. |
+| Tree and DirectoryTree cursor, guides, labels, files, folders, extensions and hidden entries | [Tree navigation](../../../tests/fixtures/tree-navigation.ndjson) covers keyed navigation, branch state, and provider results. [Widget parts](design.md#proposed-widget-part-styles) tracks configurable guides and directory segment paint. |
+| DataTable header, pinned bands, cursor, hover and stripes | [Table cursor style](../../../tests/fixtures/data-table-cursor-style.ndjson), [hover](../../../tests/fixtures/data-table-hover.ndjson), and [headers and stripes](../../../tests/fixtures/data-table-header-and-stripes.ndjson) cover the corresponding paint bands. [Widget parts](design.md#proposed-widget-part-styles) tracks independent styles at band intersections. |
+| Sparkline minimum and maximum colors, ProgressBar track and state, and loading cover | [Sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson) verifies per-sample paint. [Sparkline summaries](design.md#proposed-sparkline-bucket-summaries), [progress presentation](design.md#proposed-progress-bar-gradient-and-status), and [loading cover](design.md#proposed-loading-indicators-and-component-covers) track configurable bounds, gradients and status treatments. |
+| Footer shortcut and description, KeyPanel subsections, tab track, and toast title | The [inline chrome](design.md#proposed-inline-header-and-footer-styles), [binding tables](design.md#proposed-key-and-help-binding-tables), [tab track](design.md#proposed-animated-tab-track-and-active-tab-reveal), and [notification](design.md#proposed-timed-notifications) designs cover these parts. |
+| Markdown emphasis, inline code, and table header and lines | [Markdown attributes](../../../tests/fixtures/markdown-attributes.ndjson) checks styled inline runs. [Widget parts](design.md#proposed-widget-part-styles) tracks configurable inline and table paint. |
+
+### Editor part styling
+
+A mounted Textual Input painted its placeholder in red while the
+cursor kept its own style. A TextArea containing `f(a)` showed a
+green active line and a blue matching close bracket when the caret
+landed on the open bracket. Moving to the second line removed the
+bracket highlight and moved the green background to the new active
+line. Termite uses a shared selection and caret style and preserves
+literal placeholder text, but the independently configurable regions
+and matching-bracket paint are open. The native Termite replay accepted
+the two nested part selector declarations and produced the identical
+frame before and after the stylesheet change.
+
+The pinned TextArea source decides both treatments without focus. It
+highlights the cursor line whenever the widget has a usable cursor, so
+an unfocused editable TextArea keeps it. It draws matched brackets only
+when the selection start equals its end, whether or not the widget has
+focus. Termite's `cursor-line` and `bracket-match` parts follow both
+rules. [Cursor line](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1454) · [Bracket match](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1510)
+[Pinned Input](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_input.py#L171) · [Pinned TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L197)
+
+### Consecutive clicks and canceled gestures
+
+A mounted Textual 8.2.8 app received timed mouse events through
+`App.on_event`. The first three presses and releases at the same
+screen cell generated click counts 1, 2, and 3. Moving the next click
+one column on the same label reset the count to 1. A 600 ms interval
+also reset it. The pinned app groups completed clicks by screen cell
+and a 500 ms threshold, and does not use the button number as a chain
+key. A press on the label released over another widget generated no
+click, but the next valid click at the label continued the chain.
+
+The Termite scenario requires a chain reset on cancellation and
+binds the sequence to the same button and mounted target. Apply the
+same-cell rule as well, so adjacent spots on one widget have
+independent sequences. The existing Termite [button replay](../../../tests/fixtures/button-pointer.ndjson)
+verifies one action per completed left click and cancellation.
+[Pinned click dispatch](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L4083)
+
+### Screen maximize and restore
+
+A mounted Textual 8.2.8 screen placed an edited input beside a peer
+inside an eligible row, with an outside input and a footer. Direct
+maximize selected the edited input, hid the outside input and peer,
+and kept the footer at the screen edge. The input filled the screen
+width and kept its configured three-row height. At 40 columns it
+grew with the viewport while remaining focused. The ancestor form
+maximized the eligible row and kept both children visible. The label
+was rejected as ineligible.
+
+Actual Tab input stayed on the maximized input in the direct case and
+cycled between the peers in the ancestor case. After restore the
+original arrangement returned at the new terminal size, Tab reached
+the outside input, and the edited value remained intact.
+[Pinned maximize and restore](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L931) · [Pinned focus restriction](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L853)
+
+### Streamed Markdown and split inline markup
+
+A mounted Textual 8.2.8 MarkdownViewer began with an overview and
+twelve paragraphs. With its scroll offset at 3, a producer wrote
+`**bo`, `ld** and [do`, the rest of the link, and a second heading in
+separate writes. When the stream stopped, `bold` painted in bold and
+`docs` exposed the action for the completed URL. Both headings
+appeared in the table of contents, the original heading widget
+was retained, and the scroll offset remained at 3. The existing
+Termite path parses a replacement source and retains viewport state
+by key. It still needs an append and finish path for successive writes.
+[Pinned stream implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_markdown.py#L41)
+
+### Cross-widget selection and copy
+
+In a pinned Textual 8.2.8 screen, two labels wrapped at 12 columns.
+The first began with bold `Alpha` followed by ` beta gamma`. Dragging
+from the third character of that label to the fifth-cell boundary of
+the second label selected `pha beta gamma\nDelt`. Copy produced the
+same plain text. The soft wrap added no separator and the boundary
+between nodes added one newline. The pinned screen's selection
+traversal operates on selectable widgets between the endpoints.
+Termite currently provides editor selection and copy within one widget.
+[Pinned selection retrieval](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L963)
 
 ### Static content and paragraph viewports
 
@@ -62,8 +168,13 @@ matched the visible rows for horizontal clipping, vertical offsets
 and right-aligned wrapped text. In both engines, a seven-cell
 paragraph containing two leading spaces followed by `abc def` took
 two rows with indentation preserved. Ratatui's explicit
-`Wrap { trim: true }` instead fit `abc def` on one row. The opt-in
-whitespace-trimming equivalent remains open.
+`Wrap { trim: true }` instead fit `abc def` on one row. A second pinned
+probe confirmed that it preserves a blank hard line and keeps
+`de fg` together when there is room for the whole word on the next
+row. The Termite opt-in uses the same boundaries for those cases and
+for the wide-glyph and continuation-gap fixtures. Termite consumes
+leading breakable whitespace before fitting a row, so a long leading
+run does not create an extra empty visual row.
 [Pinned Paragraph](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/paragraph.rs) · [Paragraph viewport replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L64)
 
 ### Unwrapped editor resize
@@ -200,6 +311,95 @@ first-line measurement, paint, and row targeting agree across two
 items, including a click on the wide glyph's continuation cell.
 [Pinned Selection prompt](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_selection_list.py#L57) · [Termite replay](../../../tests/fixtures/choice-viewport.ndjson#L80)
 
+### Toggle labels and indicator order
+
+A mounted Textual 8.2.8 Checkbox and RadioButton placed the indicator
+after the first line of a multiline label when configured with
+`button_first=False`. Trailing label spaces were removed and the
+marked wide glyph retained italic styling. Clicking the glyph and
+pressing Space both changed the control's value. A Collapsible title
+also preserved inline italic markup. Input placeholders and standalone
+Link text displayed the same markup brackets literally.
+
+Termite's optional trailing indicator covers checkbox and radio
+geometry and activation. Its replay verifies a tab in the label,
+intrinsic width, keyboard and pointer activation, disabled rows and
+a keyed update with a wide label. Attributed toggle and Collapsible
+labels remain part of the [styled widget label design](design.md#proposed-styled-widget-labels).
+[Pinned toggle renderer](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_toggle_button.py#L181) · [Shared replay](../../../tests/fixtures/toggle-position.ndjson)
+
+### Collapsible title and symbols
+
+A mounted Textual 8.2.8 Collapsible rendered `界+ Original` while
+closed and `− Original` after a click. Updating the title while open
+rendered `− Updated` and preserved the open state. Enter closed it
+and restored the custom wide prefix. Termite's replay checks the
+same paint and state transitions, clicks on wide continuation cells,
+resize clipping, optional prefixes, and programmatic activation.
+[Pinned Collapsible guide](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/widgets/collapsible.md) · [Shared replay](../../../tests/fixtures/collapsible-symbols.ndjson)
+
+### Multiline tab and disclosure captions
+
+In a mounted Textual 8.2.8 app, a tab labeled `A\nHidden long line`
+painted `A` in a one-row slot. The slot was 18 cells wide, including
+padding, because the second line contributed to its width. In the same
+app, a collapsible title labeled `First\nSecond` occupied two rows.
+A primary click on the second title row expanded the body and moved
+the following label down.
+[Pinned Tab](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tabs.py#L95) · [Pinned CollapsibleTitle](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_collapsible.py#L18)
+
+Termite's plain captions reserve one row and measure their first line.
+The tab replay checks that an LF in the first caption preserves the
+divider and later caption's hit cells. The disclosure replay checks a
+CRLF caption and a keyed LF title replacement with the existing content
+origin and open state. All six staged APIs matched the 38 tab and
+24 disclosure checkpoints. The [styled label design](design.md#proposed-styled-widget-labels)
+tracks opt-in measurement and routing for the pinned behavior.
+[Tab replay](../../../tests/fixtures/tab-strip.ndjson) · [Disclosure replay](../../../tests/fixtures/collapsible-symbols.ndjson)
+
+### Empty ContentSwitcher selection
+
+A mounted Textual 8.2.8 ContentSwitcher with no initial ID showed no
+child. Setting `current` to a child's ID revealed it, and setting it
+back to `None` hid it. Adding an unselected child kept the switcher
+empty. Revealing the first input again restored its edited value.
+Termite's opt-in empty switcher uses the same visibility and
+retention outcomes. The existing default selects the first item.
+[Pinned ContentSwitcher implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_content_switcher.py) · [Shared replay](../../../tests/fixtures/switcher-empty.ndjson)
+
+### Aligned reveal and scroll motion
+
+A mounted Textual 8.2.8 scroll region had six visible rows and
+a two-row target starting at content row 10. Nearest reveal
+stopped at offset 6, centered reveal at 8, and top alignment
+at 10. A separate linear scroll to offset 16 produced an
+intermediate offset and called the completion callback once.
+[Pinned reveal](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L3525) · [Pinned scroll timing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L2859)
+
+Termite's `reveal_component` reached the same nearest-edge offset.
+Explicit `scroll_to` requests at offsets 8 and 10 produced the same
+centered and leading-edge frames. The current general scroll API
+requires callers to calculate those offsets and moves immediately.
+All six staged APIs passed the 44 scroll-region checkpoints.
+The [aligned reveal and motion design](design.md#proposed-aligned-reveal-and-scroll-motion)
+tracks the missing calculation and timing. Existing widget-specific
+animations cover [table reveal](../../../tests/fixtures/data-table-animated-reveal.ndjson),
+[log tail following](../../../tests/fixtures/log-animated-scroll.ndjson),
+and [footer wheel movement](../../../tests/fixtures/footer-animation.ndjson).
+[Shared scroll replay](../../../tests/fixtures/scroll-regions.ndjson#L32)
+
+In a second Textual 8.2.8 probe, the target was below a three-row
+locked inner viewport. Ordinary reveal returned false and both owners
+stayed at offset 0. Forced reveal moved the inner viewport to offset 4
+and left the outer at 0. The corresponding Termite replay initially
+moved the outer owner during ordinary reveal. Reveal now carries the
+inner viewport's visible slice outward, while preserving the promoted
+screen clip for raised descendants.
+All 58 scroll-region checkpoints passed across the six staged APIs.
+The overlay and named-layer replays and local Chromium suite passed
+on the same runtime.
+[Nested reveal regression](../../../tests/fixtures/scroll-regions.ndjson#L45)
+
 ### Collection viewport height
 
 A mounted Textual tree with six leaves and two visible rows showed
@@ -218,6 +418,69 @@ steps exercise wheel movement, explicit offsets, a per-write hold,
 viewport changes during an explicit animated tail reveal, and queued
 wrapped and plain writes applied to a two-row viewport.
 [Log viewport replay](../../../tests/fixtures/log-animated-scroll.ndjson#L43)
+
+### Structured list item content
+
+A mounted Textual 8.2.8 ListView used a ListItem containing two Label
+children. At 36 columns the item took two rows, the title painted in
+bold red over the highlighted item's background, and the detail used
+its own underline style. Down skipped the disabled second item and
+Enter activated the third. Clicking the first item's detail activated
+that enclosing item and left keyboard focus on the list. At 16 columns
+the detail wrapped, increasing the first item's height to three rows.
+[Pinned ListItem](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_list_item.py) · [Pinned ListView](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_list_view.py)
+
+Termite's current list choice accepts a flat label and rejects a
+`children` field on the item. The probe also found that a newline in
+that label could displace the next painted item without moving its
+pointer target. The list replay now checks a CRLF label beside a
+disabled item and verifies that paint, highlight and activation agree.
+The Select replay covers the same first-line rule in the closed preview
+and open menu. The [structured list design](design.md#proposed-structured-list-items)
+tracks the separate retained-child and measured-height work.
+[List regression](../../../tests/fixtures/list-viewport.ndjson#L40) · [Select replay](../../../tests/fixtures/select-dismissal.ndjson#L3)
+
+All six staged consumers passed the 46 list and 55 Select checkpoints.
+Chromium verified that an option's second label line leaves the next
+option at its expected cell and that paging still moves the highlight.
+[Chromium verifier](../../../tests/verify_browser.cjs)
+
+### Tree branch navigation and sibling expansion
+
+A mounted Textual 8.2.8 Tree with three allocated rows moved two
+visible nodes on Page Down. Starting at the first child of branch A,
+Shift+Down highlighted its sibling and Shift+Right jumped to branch
+B. Space expanded B. Shift+Down from the final sibling returned
+the highlight to the root when there was no next branch. Shift+Left
+selects the parent and Shift+Up selects the preceding sibling or
+the parent. The Termite replay checks these keys, recalculates the
+page size after resize, and exercises the directory result ticket.
+
+A mounted tree also rendered the first line of a multiline label and
+kept the following entry on the next row. Clicking that row selected
+the following entry. The Termite replay exercises a CRLF label and a
+multiline directory error, then checks paint and pointer selection on
+the next row.
+[Pinned label processing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L852) · [Tree row replay](../../../tests/fixtures/tree-navigation.ndjson#L89)
+
+The pinned Shift+Space action expanded two collapsed sibling
+branches together and collapsed both on the next press, keeping
+the cursor on A. That bulk operation remains tracked separately
+because a DirectoryTree may need multiple provider tickets.
+[Pinned tree actions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L1487) · [Shared tree replay](../../../tests/fixtures/tree-navigation.ndjson)
+
+### OptionList and SelectionList paging
+
+A mounted Textual 8.2.8 OptionList and SelectionList each used three
+visible rows over nine options, with items 1, 5 and 9 disabled. Starting
+at Home, Page Down highlighted item 6 and Page Up highlighted item 3.
+A second Page Up left no highlight because there was no enabled row
+at or before the target. Page Down from no highlight moved to item 8.
+At the bottom boundary, Page Down cleared the highlight and Down
+restored the first enabled item. The SelectionList kept its selected
+value throughout. The Termite replay also checks a two-row viewport,
+keyed replacement and a repeated End key inside a scroll region.
+[Pinned OptionList bindings](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_option_list.py#L112) · [Shared paging replay](../../../tests/fixtures/choice-paging.ndjson)
 
 ### Horizontal log wheel routing
 
@@ -285,6 +548,19 @@ slots, triggers incomplete-template validation, and restores the value
 and caret together on undo.
 [Pinned binding map](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_input.py#L83) · [Pinned masked actions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_masked_input.py#L632) · [Proposed group commands](design.md#proposed-template-group-commands)
 
+### Canvas subcell occupancy and color
+
+A one-cell canvas probe on pinned Ratatui drew red in the upper left
+and blue in the lower right of the same cell. Quadrant, Sextant,
+Braille and Octant kept both occupied positions as `▚`, `🬟`, `⢁`
+and `𜵱`, respectively, with the latest blue foreground. HalfBlock
+encoded red above blue as `▀` with red foreground and blue
+background. Overpainting the lower half alone produced `▄` with the
+new blue foreground. Two blue halves produced `█` with both colors
+blue. A blue dot on a later layer over a red block kept the red
+background.
+[Pinned canvas raster](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/canvas.rs)
+
 ### Chart axes, legends and datasets
 
 A standalone Rust probe rendered Ratatui 0.30.2 into cell buffers with
@@ -305,6 +581,30 @@ fractional points, area series, tick labels and legend placement were
 rejected by the current document shape. The [proposed presentation](design.md#proposed-chart-axes-legends-and-datasets)
 adds these behaviors while retaining existing chart requests.
 [Pinned chart source](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/chart.rs) · [Termite chart source](../../../crates/termite/src/chart.rs)
+
+### Header and footer inline style
+
+A mounted Textual 8.2.8 header displayed brackets in the default
+title literally and dimmed the subtitle. Overriding the title
+formatter returned a green bold title and an underlined subtitle.
+The same run styled FooterKey's shortcut and description separately,
+using bold red text and one cell of padding on the shortcut and
+green underlined text and two cells of padding on the description.
+The one-row hint for `Run\nDetails` displayed `Run`, and `Stop`
+remained visible in the next hint.
+[Pinned title formatter](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L1039) · [Pinned FooterKey](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_footer.py#L32)
+
+Termite's plain header and compact shortcut style are covered by
+the [title](../../../tests/fixtures/screen-titles.ndjson) and
+[footer presentation](../../../tests/fixtures/footer-presentation.ndjson)
+replays. A description used to push later hints to another line and
+hide their action targets. The compact and regular footer replays
+now exercise CRLF and LF descriptions and verify subsequent hits,
+width measurement and horizontal scroll limits. All six staged APIs
+matched the 48 presentation and 54 scroll checkpoints, along with the
+existing footer group, palette and help-panel replays. The [inline chrome design](design.md#proposed-inline-header-and-footer-styles)
+tracks configurable title spans and independent shortcut paint and padding.
+[Regular footer replay](../../../tests/fixtures/footer-scroll.ndjson)
 
 ### Header clock
 
@@ -376,6 +676,45 @@ adds a separate managed presentation for the pinned lifecycle.
 [Pinned toast behavior](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_toast.py) ·
 [Termite overlay contract](../../../crates/termite/src/overlay.rs)
 
+### Sparkline bucket summaries
+
+A mounted Textual 8.2.8 Sparkline summarized
+`[1, 2, 2, 0, 4, 0, 4, 1, 8, 2, 8, 5]` at two widths. The default
+maximum, arithmetic mean, and minimum reducers produced distinct
+bars. All reducers used the full source extent for scaling.
+
+| Reducer | Three visible columns | Four visible columns |
+| --- | --- | --- |
+| Maximum | `▂▄█` | `▂▄██` |
+| Mean | `▂▂▆` | `▂▂▄▅` |
+| Minimum | `▁▁▂` | `▁▁▁▂` |
+
+An empty series painted the minimum bar across the width. A singleton
+painted full-height bars across the width. With the same twelve values
+and three columns, Termite's legacy replay painted `▁█▄` from the tail
+and its enhanced presentation painted `▁▂▂` from the first three
+samples. The existing sample-window modes remain available. The
+optional bucket presentation is tracked in the [implementation tasks](tasks.md).
+[Pinned Sparkline guide](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/widgets/sparkline.md) · [Pinned renderer](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/renderables/sparkline.py)
+
+### Progress bar gradient and status
+
+A mounted Textual 8.2.8 probe used a ten-cell bar, progress of 4.5 out
+of 8 and a red-to-blue gradient. The first five cells and the partial
+sixth cell each used a different gradient color even with a green CSS
+fill. The unfilled cells kept the CSS track color. The independent
+percentage and ETA columns showed `56%` and `--:--:--`. A percentage-only
+bar mounted only its percentage column and displayed `25%`. A missing
+total displayed `--%`. Setting the total to zero displayed `100%`.
+[Pinned ProgressBar guide](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/widgets/progress_bar.md) · [Pinned implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_progress_bar.py)
+
+Termite's existing progress scene accepts integer totals and positions,
+a caller-supplied phase, and built-in bar, gauge, inline and busy
+displays. Its thin line gauge supplies separate filled and unfilled
+styles. The progress scene still needs the optional gradient,
+fractional cells, independent percentage and ETA slots, and an
+explicit distinction between a missing total and a zero total.
+
 ### Loading indicator and component cover
 
 Headless probes of pinned Textual 8.2.8 exercised the reactive
@@ -404,17 +743,17 @@ style documentation pages. The reset probe establishes name recognition.
 Behavior is verified by the individual cases in the next section.
 [Pinned declaration handlers](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/css/_styles_builder.py) · [Pinned style pages](https://github.com/Textualize/textual/tree/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/styles)
 
-The pinned Textual parser accepted the concrete values below. The Termite
-replay returned an invalid-declaration diagnostic for each.
+The pinned Textual parser accepted the concrete values below. The initial
+Termite probe returned an invalid-declaration diagnostic for each.
 
 | Declaration or value | Observed upstream behavior | Termite evidence and remaining release work |
 | --- | --- | --- |
-| `constrain: inside inflect`, `constrain-x: inside`, `constrain-y: inflect` | The [constraint cases](#screen-overlays-and-placement-constraints) cover mixed axes, margins, negative offsets and oversized boxes. The shorthand resolved both axes. The pinned parser stored the longhands under literal keys while resolved axes stayed at `none`. | [Absolute placement](../../../tests/fixtures/stylesheet-position.ndjson) covers explicit offsets and clipping. Review the [constraint design](design.md#proposed-screen-overlays-and-placement-constraints). |
-| `expand: optimal` | [Mounted probes](#optimal-width-expansion) distinguish auto-width contribution from final allocation, including nested flow and grid tracks. | The [width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106) verifies both policies in Rust. Verify the installed consumers. |
-| `line-pad: 2` | The [mounted probe](#stylesheet-line-padding) verifies wrapping, intrinsic width, alignment and differences between measurement and paint. | [Spacing](../../../tests/fixtures/stylesheet-spacing.ndjson) reserves box padding. Review the [per-line padding design](design.md#proposed-stylesheet-line-padding). |
-| `overlay: screen` | An [ordinary button](#screen-overlays-and-placement-constraints) escaped its scroll clip, tracked its parent while scrolling and received pointer hits outside the parent. [Select geometry](release-audit.md#pinned-select-overlay-geometry) covers a separate menu case. | Public popovers use explicit rectangles. Review the [generic overlay design](design.md#proposed-screen-overlays-and-placement-constraints). |
+| `constrain: inside inflect`, `constrain-x: inside`, `constrain-y: inflect` | The [constraint cases](#screen-overlays-and-placement-constraints) cover mixed axes, margins, negative offsets and oversized boxes. The shorthand resolved both axes. The pinned parser stored the longhands under literal keys while resolved axes stayed at `none`. | The [placement replay](../../../tests/fixtures/stylesheet-constraints.ndjson) verifies both axes, cascade, reset, ancestor clipping, and modal bounds through all six staged APIs. |
+| `expand: optimal` | [Mounted probes](#optimal-width-expansion) distinguish auto-width contribution from final allocation, including nested flow and grid tracks. | The [width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106) verifies both policies through all six staged APIs. |
+| `line-pad: 2` | The [mounted probe](#stylesheet-line-padding) verifies wrapping, intrinsic width, alignment and differences between measurement and paint. | The [line-padding replay](../../../tests/fixtures/stylesheet-line-padding.ndjson) verifies intrinsic sizing, wrap modes, alignment, focused captions, and link coordinates in all six staged APIs. |
+| `overlay: screen` | An [ordinary button](#screen-overlays-and-placement-constraints) escaped its scroll clip, tracked its parent while scrolling and received pointer hits outside the parent. [Select geometry](release-audit.md#pinned-select-overlay-geometry) covers a separate menu case. | The [screen overlay replay](../../../tests/fixtures/stylesheet-screen-overlays.ndjson) verifies those behaviors across staged APIs, including modal clip and capture cleanup. |
 | `transition: opacity 200ms linear 50ms` | [Mounted transitions](#stylesheet-triggered-transitions) verify class-triggered opacity, width, color, delay, reversal and reduced motion. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Review the [stylesheet transition design](design.md#proposed-stylesheet-transitions). |
-| `layout: stream` | [Mounted probes](#stylesheet-stream-layout) verify full-width content-sized rows, fixed height bounds, layers, resizing and append. | [Layout switching](../../../tests/fixtures/stylesheet-layout-switch.ndjson) covers horizontal, vertical and grid. Review the [stream layout design](design.md#proposed-stylesheet-stream-layout). |
+| `layout: stream` | [Mounted probes](#stylesheet-stream-layout) verify full-width content-sized rows, fixed height bounds, layers, resizing and append. | [Stream replay](../../../tests/fixtures/stylesheet-stream.ndjson) verifies the Termite placements, scrolling, focus and pointer routing through all six staged APIs. |
 
 ### Stylesheet-triggered transitions
 
@@ -486,6 +825,15 @@ one row moved its hit area to `(12, 3)`. Hiding it exposed the underlying
 screen label at `(12, 4)`. In a second probe, the last of two overlapping
 overlays painted above the first and owned the hit.
 
+A mounted probe also placed a raised button inside an auto-height column
+containing only that button. The column's layout region started at
+`(1, 1)` and had zero height, while the raised button at `(3, 3)`
+painted and accepted a click. The next ordinary label still started at
+row 1. The [overlay replay](../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L58)
+verifies this behavior with two collapsed ancestors, absolute positioning,
+and automatic overflow. It also checks that excluding an ancestor from
+display removes the overlay's hit area.
+
 The pinned region solver used a 20 × 15 viewport for these cases. Mounted
 shorthand `constrain: inside inflect` moved an ordinary 6 × 2 label from
 `(17, 14)` to `(14, 12)`, where it owned the visible hit.
@@ -498,15 +846,18 @@ shorthand `constrain: inside inflect` moved an ordinary 6 × 2 label from
 | `(-2, -1, 6, 2)` | `1, 2, 1, 3` | `inflect inside` | `(7, 1, 6, 2)` |
 | `(17, 14, 24, 18)` | `1, 2, 1, 3` | `inside inside` | `(3, 1, 24, 18)` |
 
-The local Termite replay rejected the overlay and constrain declarations
-at their source offsets. [Pinned compositor](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_compositor.py#L620) · [Pinned region solver](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/geometry.py#L1043)
+The [placement replay](../../../tests/fixtures/stylesheet-constraints.ndjson)
+covers the constraint cases and the
+[screen overlay replay](../../../tests/fixtures/stylesheet-screen-overlays.ndjson)
+covers promotion, nested scrolling, stacking order and modal routing.
+[Pinned compositor](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_compositor.py#L620) · [Pinned region solver](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/geometry.py#L1043)
 
 ### Stylesheet stream layout
 
 Mounted pinned Textual children in a 14-cell stream had the following
 boxes. Coordinates are local to the stream and list `x, y, width, height`.
-Termite's native replay rejected the `layout: stream` declaration at the
-source offset.
+Termite's [stream replay](../../../tests/fixtures/stylesheet-stream.ndjson)
+exercises the corresponding sizing, scroll retention and layer cases.
 
 | Child setup | Upstream box |
 | --- | --- |
@@ -530,8 +881,10 @@ maximum rose to 4. [Pinned stream layout](https://github.com/Textualize/textual/
 
 ### Stylesheet line padding
 
-Mounted pinned Textual labels used `line-pad: 2`. The native Termite
-document replay rejected the same declaration at its source offset.
+Mounted pinned Textual labels used `line-pad: 2`. Termite's
+[line-padding replay](../../../tests/fixtures/stylesheet-line-padding.ndjson)
+exercises the same feature, including the symmetric narrow-width rule
+and matching nowrap measurement and paint described in the design.
 
 | Case | Pinned Textual result |
 | --- | --- |
@@ -700,7 +1053,7 @@ folding in nowrap mode still need separate review.
 Mounted labels at 16 columns and native Termite rich-text replays used
 the following source strings. Columns are zero-based positions of `X`.
 
-| Source | Pinned Textual plain | Pinned Textual bold span | Termite plain or bold span |
+| Source | Pinned Textual plain | Pinned Textual bold span | Termite before this change |
 | --- | --- | --- | --- |
 | `ab\tX` | 8 | 8 | 3 |
 | `界\tX` | 9 | 8 | 3 |
@@ -709,8 +1062,11 @@ the following source strings. Columns are zero-based positions of `X`.
 Textual painted six bold spaces when only the ASCII tab was bold. An
 auto-width Textual label with `ab\tX`, nowrap and clip measured three
 cells and clipped the final `X`. In the Termite replays the tab appeared
-as one replacement glyph with or without a style. The [rendered-tab design](design.md#proposed-tab-stops-in-rendered-text)
-uses display cells consistently for expansion and intrinsic measurement.
+as one replacement glyph with or without a style. The
+[rendered-tab replay](../../../tests/fixtures/rendered-tabs.ndjson) now
+places `X` at column 8 in all three Termite cases. It checks automatic
+width, attributed cell styles and link targets, line resets, resize,
+clipping and folding, tables, Markdown and retained logs.
 
 In the pinned ASCII formatter, adjacent tabs in `a\t\tX\nb\tY`
 put `X` at column 16 and `Y` at column 8. At five columns, nowrap
@@ -761,3 +1117,62 @@ blank cell. The shared replay checks that continuation cells retain
 attributes and that neither concealed text nor spaces become SVG
 text elements.
 [Chromium raster harness](../../../tests/verify_browser.cjs) · [Attributed SVG replay](../../../tests/fixtures/transport.ndjson#L23)
+
+## Documentation and export reconciliation
+
+The widget table, the declaration reconciliation and the pseudo-class
+reconciliation above cover `textual.widgets.__all__`, the style pages and
+the selector names. At `ac40a77` the rest of the pinned terminal UI
+documentation was compared with the inventory. The comparison covered the 18 guides, 29 event pages, 49 API pages, the 14 classes in
+`textual.containers`, the 40 distinct built-in `action_*` names on App,
+Screen, Widget and DOMNode, and the default bindings and system commands.
+Each documented behavior falls into one of three groups. Some
+already map to an inventory row with case evidence or a proposed design.
+Some are host-language or packaging concerns that belong to the
+[integration profiles](../../../docs/support-matrix.md#upstream-integration-profiles).
+The remaining behaviors were missing from the inventory. They are listed
+under [omitted behaviors](#omitted-observable-behaviors), each with its
+new task and planned release case.
+[Pinned guides](https://github.com/Textualize/textual/tree/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/guide) · [Pinned events](https://github.com/Textualize/textual/tree/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/events) · [Pinned API pages](https://github.com/Textualize/textual/tree/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/api) · [Pinned containers](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/containers.py)
+
+### Mapped documentation families
+
+| Pinned family | Termite mapping |
+| --- | --- |
+| Events: Key, Paste, Click, MouseDown, MouseUp, MouseMove, the four MouseScroll events, Enter, Leave, Focus, Blur, DescendantFocus, DescendantBlur, AppFocus, AppBlur, Mount, Unmount, Print, ScreenSuspend, ScreenResume | [Input normalization](specs/input-and-navigation/spec.md#requirement-input-normalization-and-targeting), [focus](specs/input-and-navigation/spec.md#requirement-scoped-shortcuts-and-focus), [lifecycle](specs/application-model/spec.md#requirement-component-lifecycle-and-queries), [captured output](specs/application-model/spec.md#requirement-application-helpers) and [screen events](../../../docs/workspace-protocol.md#navigation-and-command-discovery) |
+| Events: Show, Hide, Resize for each widget, MouseCapture, MouseRelease; `Click.chain` | Omitted. See [component notifications](#omitted-observable-behaviors) and [click chains](#omitted-observable-behaviors) |
+| Event: Load | Host-owned. A session accepts operations before its first frame |
+| Guides: app (run, inline, ANSI colors, exit, suspend, title), screens (stack, modes, modal results, screen opacity), input (keys, focus, bindings, mouse), actions, events, queries, reactivity, workers, animation, content markup and links, widgets (tooltips, loading, Line API, border titles), layout, CSS, styles, design, testing, devtools | Existing inventory rows and the designs for [tooltips](design.md#proposed-automatic-hover-tooltips), [loading covers](design.md#proposed-loading-indicators-and-component-covers), [terminal color policies](design.md#proposed-terminal-color-policies) and [output subscriptions](design.md#proposed-application-output-subscriptions). Process exit codes and typed return values belong to the host |
+| Command palette guide: providers, `discover`, `search`, screen commands, binding and disabling | [Command discovery](specs/input-and-navigation/spec.md#requirement-command-discovery-and-invocation). An empty query already returns every entry. Fuzzy ranking with match highlights and the system command set are [omitted](#omitted-observable-behaviors) |
+| Containers: Container, Vertical, VerticalGroup, VerticalScroll, Horizontal, HorizontalGroup, HorizontalScroll, ScrollableContainer, Center, Right, Middle, CenterMiddle, Grid | Stylesheet flow, `align`, `overflow` and grid cases in the [style table](#other-stylesheet-cases) |
+| Container: ItemGrid | Omitted. See [item grids](#omitted-observable-behaviors) |
+| API: Lazy and Reveal | Omitted. See [deferred mounting](#omitted-observable-behaviors) |
+| Built-in actions: quit, bell, focus, focus_next, focus_previous, blur, push_screen, pop_screen, switch_screen, switch_mode, back, dismiss, notify, command_palette, show_help_panel, hide_help_panel, toggle_dark, scroll and page actions, toggle, add_class, remove_class, toggle_class, simulate_key | Hosts dispatch each action ID to the equivalent session operation. These include `focus`, screen and mode operations, `switch_theme`, scroll offsets, scene updates for classes and state, and headless `inject_interaction`. The bell and notifications follow the [clipboard and bell design](design.md#proposed-clipboard-export-and-terminal-bell) and the [notification design](design.md#proposed-timed-notifications) |
+| Built-in actions: maximize, minimize, copy_text, change_theme, screenshot, help_quit | Omitted. See [maximization](#omitted-observable-behaviors), [text selection](#omitted-observable-behaviors) and [system commands](#omitted-observable-behaviors) |
+| Built-in action: suspend_process | Host-owned. Applications can suspend the session and then send the platform's job-control signal |
+| Input reactives: `restrict`, `type`, `max_length` | Omitted. See [input restrictions](#omitted-observable-behaviors). Field validators already cover `valid_empty` and the validation classes |
+| TextArea reactives: `highlight_cursor_line`, `match_cursor_bracket`, `cursor_blink` | Omitted. See [editor cursor decorations](#omitted-observable-behaviors). The [syntax](design.md#proposed-textarea-syntax-profiles) and [tab](design.md#proposed-textarea-tab-stops-and-tab-key-modes) designs cover the remaining editor options |
+| Screen and App class variables: `HORIZONTAL_BREAKPOINTS`, `VERTICAL_BREAKPOINTS`, `ALLOW_SELECT`, `ESCAPE_TO_MINIMIZE`, `CLICK_CHAIN_TIME_THRESHOLD` | Omitted. See [omitted behaviors](#omitted-observable-behaviors) |
+| App: `set_keymap`, `update_keymap`, binding `id` | Omitted. See [keymaps](#omitted-observable-behaviors) |
+| API: `open_url`, `deliver_text`, `deliver_binary`, `deliver_screenshot`, Signal, `data_bind`, getters, walk, cache, geometry, errors and types | Host-owned or structural. Link activation returns the URL to the host, and SVG export returns the screenshot document. Reactive transactions and message routing provide the observable outcomes |
+
+### Omitted observable behaviors
+
+On macOS 26.7 arm64, Textual 8.2.8 from PyPI was mounted with
+`App.run_test`. The probe scripts were not committed. The table lists
+the observations used to write each new scenario and task.
+
+| Behavior | Pinned observation | Task and planned release case |
+| --- | --- | --- |
+| Responsive breakpoint classes | With horizontal breakpoints `(0, -narrow)`, `(40, -normal)`, `(80, -wide)` and vertical breakpoints `(0, -short)`, `(20, -tall)`, the screen carried `-narrow -short` at 39×10, `-normal -tall` at 40×20, and `-wide -short` at 120×5. [Pinned breakpoints](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L488) | Section 2.3. `stylesheet-breakpoints.ndjson` |
+| Widget maximization | Maximizing a focused button in a 30×10 screen centered it at x=7, y=3. Its sibling received a zero region, and the screen gained `-maximized-view`. Escape restored the layout. `container=False` maximized the widget itself. A non-focusable Static was refused. [Pinned maximize](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L931) | Section 2.2. `screen-maximize.ndjson` |
+| Click chains and screen text selection | A double-click on a Static selected `hello world`. A triple-click selected the enclosing container's text, `hello world\nsecond line`, and Ctrl+C copied that text. Dragging from column 6 of the first row to column 5 of the second selected `world\nsecon`. A single click cleared the selection. [Pinned click handling](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L4695) · [Pinned selection text](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L963) | Section 3.2. `screen-text-selection.ndjson` with a Chromium drag check |
+| Field input restrictions | Typing `-1a2.5` into an integer Input produced `-125` and two bells. Typing `abcdef` with `max_length=3` produced `abc` and three bells. `restrict=[a-c]*` rejected `x` and `d`. [Pinned Input restrictions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_input.py#L275) | Section 3.2. `field-restrictions.ndjson` |
+| Keymaps | A binding with `id="ring"` on F1 stopped responding to F1 after `set_keymap({"ring": "f2"})`, and F2 then dispatched it. [Pinned keymap](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L4011) | Section 2.1. `keymaps.ndjson` |
+| System commands and the interrupt hint | The default system commands were Theme, Quit, Keys, Maximize and Screenshot. With a widget maximized, Minimize replaced Maximize. Ctrl+C showed the notification “Do you want to quit?” with the text “Press **ctrl+q** to quit the app”. [Pinned system commands](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L1318) · [Pinned interrupt hint](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L3990) | Section 2.1. `system-commands.ndjson` |
+| Fuzzy command ranking | The pinned matcher scored `qt` against `Quit` at 3.75 and highlighted offsets 0 and 3. It scored `Theme` at 0. Termite matches each whitespace-separated term as a substring. [Pinned matcher](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/fuzzy.py#L155) | Section 2.1. `command-fuzzy.ndjson` |
+| Component notifications | A 50%-wide Static received Resize with size and virtual size 20×3 at mount and 15×3 after a 30-column resize. Setting `display` and `visible` produced Hide and Show. Capturing the mouse produced MouseCapture. Moving capture to another widget produced MouseRelease on the first. [Pinned events](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/events.py#L183) | Section 2.1. `component-notifications.ndjson` |
+| Deferred mounting | A Lazy subtree was absent at the first test frame and was mounted after two idle pauses. The pinned Reveal source mounts its children one at a time, scheduling each subsequent child with a 20 ms timer. [Pinned Lazy and Reveal](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/lazy.py) | Section 2.1. `deferred-mount.ndjson` |
+| Item grids | With `min_column_width=10`, five items formed two columns at 25 cells, with widths of 12 and 13. They formed three columns of 10 at 30 cells and five columns at 52 cells, with widths of 10, 10, 11, 10 and 11. [Pinned ItemGrid](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/containers.py#L257) | Section 2.2. `item-grid.ndjson` |
+| Scroll anchoring | An anchored VerticalScroll stayed at `max_scroll_y` 7 after 11 appends. After a scroll to the top, one more append left the offset at 0 with a maximum of 8. [Pinned anchor](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L800) | Section 2.2. `scroll-anchor.ndjson` |
+| Editor cursor decorations | The TextArea defaults to `highlight_cursor_line`, `match_cursor_bracket` and `cursor_blink`. With the caret on the opening brace at (0, 8), the matched partner was at (2, 0). [Pinned TextArea reactives](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L508) | Section 3.2. `editor-cursor-decorations.ndjson` |

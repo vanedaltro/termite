@@ -26,9 +26,11 @@ pub enum ComponentKind {
     KeyPanel,
     HelpPanel,
     Separator,
+    Rule,
     Placeholder,
     Digits,
     Welcome,
+    LoadingIndicator,
     Log,
     Button,
     Grid,
@@ -61,9 +63,11 @@ impl ComponentKind {
             Self::KeyPanel => "key_panel",
             Self::HelpPanel => "help_panel",
             Self::Separator => "separator",
+            Self::Rule => "rule",
             Self::Placeholder => "placeholder",
             Self::Digits => "digits",
             Self::Welcome => "welcome",
+            Self::LoadingIndicator => "loading_indicator",
             Self::Log => "log",
             Self::Button => "button",
             Self::Grid => "grid",
@@ -170,6 +174,10 @@ impl Components {
 
     pub(crate) fn get(&self, key: Key) -> Option<MountedComponent> {
         self.indices.get(&key).map(|&index| self.mounted[index])
+    }
+
+    pub(crate) fn authored_index(&self, key: Key) -> Option<usize> {
+        self.indices.get(&key).copied()
     }
 
     pub(crate) fn list(&self) -> &[MountedComponent] {

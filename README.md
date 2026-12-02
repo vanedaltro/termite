@@ -4,13 +4,21 @@ Termite is a Rust terminal UI runtime with C, C++, Python, Go, and Lua bindings.
 
 ## Screenshot gallery
 
-These captures show UIs rendered by Termite.
+These captures show frames rendered by Termite's bundled examples.
+
+### Array 07 field notes
+
+A scrollable observation log with content-sized cards, wrapped text, and a retained scroll position as entries are appended. The stream layout uses the shared runtime available to all six language APIs.
+
+![Termite field log with timestamped observation cards and an independent scrollbar](docs/screenshots/showcase-notes.png)
 
 ### Array 07 signal monitor
 
-A Milestone 6 preview showing simulated telemetry in two Braille plots. The dashboard pairs a two-series latency chart with a custom throughput trace. [Milestone 6 roadmap](openspec/roadmap.md)
+A two-series chart and a custom trace share the dashboard's 2 × 4 Braille subcell renderer. The chart includes axes and a legend. The example runs in a live terminal and exports the same logical frame as SVG.
 
-![Array 07 signal monitor showing three metrics, a two-series Braille latency chart, and a custom throughput trace](docs/screenshots/showcase-signals.png)
+![Termite signal dashboard with three metrics, a two-series Braille chart, and a custom Braille trace](docs/screenshots/showcase-signals.png)
+
+[Run the Array 07 showcase](#run-the-array-07-showcase)
 
 ### Dashboard
 
@@ -47,6 +55,18 @@ Gallery **F3** shows checkboxes, radio buttons, a select control, a directory tr
 Gallery **F4** shows a chart, calendar, progress bar, sparkline, and custom cell drawing.
 
 ![Termite widget gallery with a line and scatter chart next to a February calendar, above progress and custom drawing](docs/screenshots/gallery-visuals.png)
+
+## Run the Array 07 showcase
+
+```sh
+cargo run --locked -p termite-tui --example showcase -- notes
+cargo run --locked -p termite-tui --example showcase -- signals
+```
+
+In the field notes scene, use the mouse wheel to scroll and press `a` to
+append a sample entry. Press Escape to exit either scene. Add `--svg`
+after either scene name to export a
+94 × 24 logical frame to standard output.
 
 ## Run the foundation counter
 

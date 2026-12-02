@@ -107,6 +107,13 @@ Termite SHALL expose integer positions, sizes, rectangles, margins, intersection
 - AND explicitly revealing the appended child scrolls it into view
 - AND resizing or changing an earlier row invalidates affected placements and recomputes the extent
 
+#### Scenario: Promote and restore a mounted stream item
+- GIVEN a scrolled stream contains a focused item that still has its mounted identity
+- WHEN a stylesheet promotes the item to a screen overlay
+- THEN the stream SHALL exclude its footprint and clamp the previous scroll offset
+- AND explicit reveal and pointer input SHALL address the raised item through the screen clip
+- AND resetting the overlay SHALL restore flow placement with the same mounted identity and focus
+
 ### Requirement: Grid and docking
 Grid SHALL support explicit rows and columns, track sizing, gutters and cell spans. Docked and split panes SHALL reserve edges before laying out remaining flow content.
 
@@ -144,6 +151,13 @@ Grid SHALL support explicit rows and columns, track sizing, gutters and cell spa
 - THEN occupancy and edge reservations apply within their own layer
 - AND each layer clips to its own remaining viewport while fixed edges stay in place
 - AND changing layer order changes painting and hit testing while preserving the positions within each layer
+
+#### Scenario: Derive item grid columns from a minimum width
+- GIVEN an item grid has a minimum column width and more children than fit in one row
+- WHEN the container is laid out at several widths
+- THEN the column count SHALL be the largest count whose columns meet the minimum, with at least one column
+- AND children SHALL fill rows in order, and leftover cells SHALL be distributed across the columns
+- AND row heights SHALL stretch children to the tallest member unless stretching is disabled
 
 ### Requirement: Positioning and layer composition
 The compositor SHALL support offsets, overlay and flow positioning, ordered layers, visibility, excluded layout nodes, shadows and clipped painting; hit testing SHALL use the same visible stacking order.
@@ -188,6 +202,22 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 - AND the normal siblings and scroll extent exclude the raised footprints
 - AND the later visible overlay paints and owns hits above the earlier overlay
 - AND hiding or suspending it removes its hit regions without changing its mounted identity
+- AND the overlay SHALL retain the opacity of its mounted ancestors when composited against the raised backdrop
+
+#### Scenario: Raised paint covers a focused editor's caret
+- GIVEN a raised opaque surface covers a focused editor's visible caret
+- WHEN the user types and later hides the raised surface
+- THEN the overlay SHALL cover the rendered caret while it is visible
+- AND the editor SHALL keep keyboard focus and retain the edit
+- AND the uncovered editor SHALL paint its updated caret
+
+#### Scenario: Raise a child inside a collapsed layout container
+- GIVEN an otherwise empty auto-sized container has a screen overlay as a descendant
+- WHEN the container's ordinary footprint collapses to zero rows
+- THEN the overlay SHALL retain its anchored screen geometry and pointer hits
+- AND absolute positioning SHALL use the parent's anchor and preserve the raised box's height
+- AND the collapsed ancestors SHALL remain absent from painted and hit regions
+- AND excluding an ancestor from display SHALL remove the overlay
 
 #### Scenario: Resolve per-axis viewport constraints
 - GIVEN a widget with margins and a positioned offset crosses two viewport edges
@@ -207,6 +237,21 @@ The compositor SHALL support offsets, overlay and flow positioning, ordered laye
 
 ### Requirement: Scrollable regions
 Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scrollbar position and size, gutter reservation and visibility, programmatic reveal, and clamped offsets after resize or content changes.
+
+#### Scenario: Reveal a descendant using explicit alignment
+- GIVEN a target is mounted inside nested scrollable owners
+- WHEN the caller requests center or start alignment on an enabled axis
+- THEN the runtime SHALL calculate offsets from arranged bounds and effective viewports
+- AND each offset SHALL respect the applicable overflow policy and clamp to the current extent
+- AND the existing reveal operation SHALL continue to use nearest placement
+
+#### Scenario: Retain geometry during an animated scroll
+- GIVEN a mounted scroll region starts a timed scroll with an optional completion action
+- WHEN the clock advances, the extent changes, or one axis receives a replacement request
+- THEN sampled offsets SHALL determine paint, pointer targets, and scrollbar state
+- AND the destination SHALL clamp to available content and an unchanged axis SHALL keep moving
+- AND normal completion SHALL dispatch the action once while removed owners SHALL discard it
+- AND reduced motion SHALL reach the destination immediately
 
 #### Scenario: Hand unused widget wheel axes to enclosing regions
 - GIVEN a field, editor, choice list, tree, table, Markdown view, or log is mounted inside a scroll region
@@ -234,6 +279,13 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - GIVEN a child is focused beyond the lower edge of a scrolling container
 - WHEN the runtime reveals the focused child and the container then grows
 - THEN the child is visible and the new scroll offset remains within the new bounds
+
+#### Scenario: Reveal uses the visible slice of an inner viewport
+- GIVEN a target lies entirely outside a locked inner viewport inside an outer scrolling region
+- WHEN the runtime performs an ordinary reveal
+- THEN it SHALL retain both scroll offsets
+- AND a forced reveal SHALL move the inner viewport within its extent
+- AND outer reveal SHALL use only the slice the inner viewport can display
 
 #### Scenario: Reserve a scrollbar gutter
 
@@ -281,3 +333,11 @@ Scrollable containers SHALL support both axes, wheel and keyboard scrolling, scr
 - THEN the thumb SHALL use its active style during the drag
 - AND the offset SHALL clamp to the track's corresponding limit
 - AND the released pointer SHALL follow normal hit testing
+
+#### Scenario: Keep an anchored region at its end
+
+- GIVEN an application anchors a scroll region to its end
+- WHEN children are appended or grow
+- THEN the region SHALL keep its offset at the new end
+- AND a user or programmatic scroll away from the end SHALL release the anchor while keeping the position
+- AND returning to the end SHALL restore following

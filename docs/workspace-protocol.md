@@ -21,10 +21,21 @@ C ABI 1.2 adds `TERMITE_CAP_INTERACTION_DOCUMENT` to `termite_capabilities`. It 
 | `poll_interaction_with_pointer_boundaries` | `timeout_ms` | `routed` with the usual input reply and an ordered `pointer_boundaries` array, or `null` |
 | `focus` | `key` | `null` |
 | `poll_focus_events` | None | Ordered component and ancestor notifications for one focus transition, or `null` |
+| `poll_click` | None | The next completed click with its `component`, `button`, `column`, `row`, `modifiers` and consecutive `count`, or `null` |
+| `set_click_interval` | `interval_ms` greater than zero | `null` |
 | `text_recipient` | `key`, `enabled` | `null` |
 | `capture_pointer` | Nullable `owner` | `null` |
+| `component_notifications` | `key`, `enabled` | `null` |
+| `poll_component_notification` | None | The next `show`, `hide`, `resize`, `capture` or `release` notification, or `null` |
 | `bind_key` | `scope`, `binding` | `null` |
 | `key_hints` | None | Winning bindings in declaration order |
+| `set_keymap` | `keymap` object from binding `id` to an array of shortcuts | `shadowed` declared bindings, in registration order |
+| `update_keymap` | `keymap` entries to merge | `shadowed` declared bindings, in registration order |
+| `keymap` | None | The current keymap |
+| `register_binding` | `scope`, `binding`, optional `presentation` and `availability` | `null` |
+| `set_binding_availability` | `scope`, `shortcut`, `availability` | `null` |
+| `set_binding_heading` | `scope`, nullable `heading` | `null` |
+| `binding_table` | None | Binding-table sections with `heading` and `rows` |
 
 For example, send a press with `{"kind":"key","key":{"character":"k"},"phase":"press","modifiers":{"control":true}}`. Named keys use strings such as `"tab"`, `"page_down"`, and `"escape"`. Function keys use `{"function":2}`. Modifiers include `shift`, `control`, `alt`, `super_key`, `hyper`, and `meta`. Key phases are `press`, `repeat`, and `release`. Terminal BackTab normalizes to Tab with Shift.
 
@@ -34,9 +45,15 @@ ABI 1.5 advertises `TERMITE_CAP_POINTER_BOUNDARIES` for the extended poll. Rust 
 
 ABI 1.6 advertises `TERMITE_CAP_FOCUS_EVENTS`. Rust applications can use `Session::poll_focus_events`. Each transition reports `blur` on the previous component and `descendant_blur` up its ancestor chain, followed by `focus` on the new component and `descendant_focus` up its chain. Events carry the receiving `component` with its key and mount generation. Ancestor events also carry the focused or blurred `descendant`. Moving a retained focused component between parents notifies ancestors that lost or gained it. Editing a suspended screen produces no active focus events. The session retains the latest 64 complete transitions.
 
+ABI 1.79 adds click chains. Rust applications can use `Session::poll_click`, `Session::click_interval` and `Session::set_click_interval`. A click completes when a pointer button is pressed and released over the same mounted component, with the same application capture owner. Polling the release with `poll_interaction` records the click. Existing routed inputs and button activation are unchanged. Successive clicks continue one chain when they use the same button, component mount `generation`, and release cell, and each follows the previous click within the interval. The interval defaults to 500 ms on the session clock, and a click exactly at the interval continues the chain. A drag, a release with another button or away from the component, a press that no component owns, a capture change, removal of the component, disabled mouse reports, terminal blur and a screen change clear the chain. Pointer moves between clicks do not. Each screen tracks its own chain, and a modal only counts clicks inside its bounds. The session retains the latest 64 completed clicks.
+
+ABI 1.102 adds opt-in component notifications. Rust applications can use `Session::set_component_notifications` and `Session::poll_component_notification`. `component_notifications` with `enabled: true` subscribes the current mount of a mounted `key`, and `enabled: false` ends the subscription without discarding notifications already queued. An unknown key is rejected. Each notification carries `kind` and a `component` with its `key` and mount `generation`. Show, hide and resize compare each painted frame with the last reported state, so changes between frames coalesce. A component is shown while it has a nonempty, visible allocation in the active screen, including when it is scrolled out of its viewport. `display: none`, `visibility: hidden`, maximizing another component and a zero allocation hide it. A `resize` carries `size`, the content size inside border and padding, and `virtual_size`, the scrollable extent. Both are `columns` and `rows`, and for a scroll region `size` is the viewport inside its scrollbars. The first frame after subscribing reports `show` and `resize` for a displayed component. A shown component reports `resize` only when either size differs from the last report. `capture` and `release` follow the application capture owner and the editor drag owner as each change happens, and a moved capture reports `release` before `capture`. Scrollbar drags are not component capture. Components on a suspended screen keep their last reported state. Unmounting discards the subscription and its queued notifications, and a remount starts unsubscribed. Polling refreshes the frame first. Existing focus, pointer boundary and click replies are unchanged. The session retains the latest 256 notifications.
+
 Live sessions request mouse, bracketed paste, and focus reporting only when configured. The corresponding flags record which modes Termite enabled. Individual reports depend on the emulator. Key-phase support is probed, with ordinary press-only keyboard handling as the fallback. Termite restores acquired modes on exit. Headless sessions can simulate a limited transport by disabling flags. A captured pointer takes precedence over hit testing, and terminal focus loss, unmount, or a screen transition releases capture.
 
 A shortcut binding has `shortcut` containing `key` and optional `modifiers`, plus `action`, `label`, optional `priority`, and optional `repeat`. Scopes are `"global"`, `"screen"`, and `{"component":2}`. Higher priority wins, and nearest scope breaks a tie. Only the winning binding can emit an action. Releases do not emit actions. Paste goes to the focused registered text recipient as one payload. Applications can use the same recipient for text editing.
+
+ABI 1.103 adds keymaps. A binding can carry an optional `id`. `set_keymap` replaces the whole keymap in one step, for example `{"op":"set_keymap","keymap":{"ring":[{"key":{"function":2}}]}}`. Every registration whose `id` has an entry then responds only to the entry's chords, in any scope, and keeps its action, label, priority and repeat flag. Bindings without an entry keep their declared chord. `update_keymap` merges entries into the current keymap, and an empty `set_keymap` restores every declared chord. Entries may name identifiers that are registered later, and the keymap survives unmounts and screen changes. A remapped chord follows the usual priority and scope precedence across owners. Within one owner, a binding that keeps its declared chord loses that chord to a remapped binding that takes it. The reply lists those `shadowed` bindings. When two remapped bindings of one owner share a chord, the earlier registration wins. `key_hints`, footers and key panels report a remapped binding once per effective chord, carrying that chord. A rejected keymap leaves the previous one in place. Identifiers must not be blank, and each entry needs at least one chord without duplicates. Registering the same owner and declared chord again still replaces the earlier registration. Rust applications use `KeyBinding::with_id`, `Keymap::with_entry`, `Session::set_keymap`, `Session::update_keymap` and `Session::keymap`.
 
 Pressing the primary pointer button on an enabled button moves focus
 to it. Releasing over the same mounted button emits its action once.
@@ -60,15 +77,31 @@ owner-routed popovers do not activate the button beneath them.
 | `active_screen_mode` | None | Active mode name |
 | `screen_modes` | None | Registered mode names in sorted order |
 | `poll_navigation` | None | One `suspended`, `resumed`, or `modal_result` event, or `null` |
+| `maximize` | Component `key`, optional `container` | `maximized` key |
+| `restore_maximized` | None | `restored` key, or `null` when nothing was maximized |
+| `maximized` | None | Maximized key on the active screen, or `null` |
+| `set_escape_to_restore` | `enabled` | `escape_to_restore` boolean |
+| `escape_to_restore` | None | Whether Escape restores on the active screen |
 | `show_overlay` | `id`, `overlay`, `bounds`, `text`, `style`, optional `owner` | `null` |
 | `dismiss_overlay` | Overlay `id` | `removed` |
 | `overlays` | None | Active overlays in paint order |
+| `notify` | `body`, optional `title`, `severity`, `timeout_ms`, `owner` | Managed notification `id` |
+| `dismiss_notification` | Notification `id` | `removed` |
+| `clear_notifications` | None | `cleared` count |
+| `notifications` | None | Unexpired notifications, oldest first, with `id`, `title`, `severity`, `owner`, and `remaining_ms` |
+| `poll_notification` | None | One click-dismissed notification `id` with its inline `target`, or `null` |
+| `tooltip_options` | Optional `delay_ms` and `max_width` | Effective `delay_ms` and `max_width` |
+| `tooltip` | None | The automatic tooltip's `target`, `source`, `visible`, `bounds`, and `remaining` milliseconds, or `null` |
 | `set_command_providers` | Ordered `providers` | `null` |
-| `begin_command_query` | Search `text` | Query `ticket`, `text`, and requested `providers` |
+| `begin_command_query` | Search `text`, optional `mode` (ABI 1.105) | Query `ticket`, `text`, and requested `providers`, plus `mode` for a fuzzy query |
 | `publish_commands` | `ticket`, `provider`, `entries` | `accepted`. False for a stale or cancelled ticket |
-| `command_matches` | None | Ordered matches with provider and entry |
-| `invoke_command` | `provider`, command `id` | One action event for an available match, or `null` |
+| `command_matches` | None | Ordered matches with provider and entry, plus `offsets` for a fuzzy query |
+| `invoke_command` | `provider`, command `id` | One action event for an available match, or `null`. System entries add the details below |
 | `cancel_command_query` | None | `cancelled` |
+| `set_system_commands` | Optional `provider` and `quit_action` | `null` |
+| `system_commands` | None | `provider` and `quit_action` |
+| `set_help_panel` | `shown` | `null` |
+| `help_panel` | None | `shown` for the active screen |
 
 The `screen` value is `"screen"` or `{"modal":{"bounds":{"x":4,"y":1,"width":20,"height":4}}}`. A modal draws over the suspended frame while pointer targeting and focus traversal use the active view. Dismissing it restores the suspended view's last valid focus, with the first eligible control as fallback. Escape dismisses an unbound modal. Overlays use the same rectangle fields and a kind of `popover`, `tooltip`, or `notification`. Tooltips and notifications are input-transparent. A popover can route pointer input to its mounted owner.
 
@@ -77,6 +110,38 @@ notifications. The `inspect_cell` reply can report an overlay glyph and the
 underlying semantic target in the same cell. With terminal hyperlinks
 enabled, OSC 8 sequences apply only to visible link glyphs.
 
+ABI 1.82 adds managed, timed notifications beside the explicit
+notification overlay. `notify` accepts a `body` given as plain text, an
+array of attributed spans, or `{"markup":"..."}`. `severity` is
+`information` (the default), `warning`, or `error`, and selects the theme's
+`success`, `warning`, or `error` color for the accent bar and bold title.
+Each notification expires `timeout_ms` after submission on the session
+clock, five seconds by default. Expired notifications disappear during the
+next poll or draw, so a live host or browser refresh removes them without
+input. Notifications belong to the application, so screen pushes, pops,
+and mode switches keep unexpired ones without extending their deadlines.
+An `owner` ties one to that component's mount generation instead, and
+unmounting or closing the owner's screen removes it. A zero timeout or an
+unknown owner rejects the request.
+
+Toasts stack from the lower-right corner of the frame, newest lowest, one
+blank row apart and one column from the right edge. Each is half the
+frame width minus two columns, at most 60 columns, with an accent bar and
+one cell of padding. Bodies word-wrap. When the stack does not fit, the
+newest whole toasts stay visible and the newest is clipped to the viewport
+height. Toasts take no focus. Their cells consume pointer input, so the
+scene beneath receives no hit, hover, or click there, even outside a
+modal's bounds. A primary press and release on the same toast dismisses it
+once. When both land on the same inline action or link, the release
+reports that `action` outcome, and `poll_notification` reports the target.
+Pointer capture keeps routing to its owner. `inspect_cell` adds a
+`notification` field with the toast `id` and inline `target`. Rust exposes
+`Session::notify`, `dismiss_notification`, `clear_notifications`,
+`notifications`, `poll_notification`, `Frame::notification_at`, and a
+thread-safe `NotificationSender` from `Session::notification_sender` that
+delivers on the owner thread at the next poll or draw.
+ABI 1.84 adds automatic hover tooltips alongside these explicit overlays. A node's optional `tooltip` field holds a literal string or styled spans, and the `tooltip` update property replaces or clears it. An uncaptured pointer move takes content from the hovered component or its nearest ancestor that has one. After a dwell on the session clock, 500 ms by default, the surface appears one row below the pointer. When the bottom edge would overflow, it appears above the pointer instead. If neither side fits, it is clamped to the active screen or modal bounds. Content is word-wrapped within `max_width`, 40 cells by default including one padding column on each side, and the available width. A move over another target or source restarts the dwell, and moves within the same target keep a visible surface in place. Leaving the content's path, capture, terminal blur, disabled mouse reports, any screen transition, removing or remounting the target or source, or clearing the source's content cancels a pending tooltip and removes a visible one. Resuming a screen does not restore it. Content updates and resizes repaint the visible surface on the next frame. Like explicit tooltips, the surface is input-transparent and stays out of layout and focus traversal. It uses the palette's `foreground` on `panel` when a theme palette is active, and black on white otherwise. Stylesheet rules apply only when their selector is a lone `Tooltip` type, optionally with `:dark`, `:light`, or `:inline`. Such rules can set `color`, `background`, `text-style`, and `underline-color`. Rust applications use `Node::with_tooltip`, `Property::Tooltip`, `Session::set_tooltip_options`, and `Session::tooltip`. Live hosts draw after the dwell elapses, for example after the `remaining` time reported by `tooltip`.
+
 Uncaptured pointer hits and cursor hints respect the viewport and the
 active modal's bounds. A resize clears the cursor hint when the last
 reported pointer position falls outside the viewport, even when a
@@ -84,7 +149,49 @@ popover still spans those coordinates.
 
 ABI 1.7 advertises `TERMITE_CAP_SCREEN_MODES`. Every session starts in the `default` mode. Each mode holds its own screen names, stack, and focus. A switch can suspend a modal and restores it on return. The switch emits the existing screen suspend and resume events, releases pointer capture, and cancels the active command query. Adding an inactive mode leaves the visible screen and focus in place. Removing one releases its owners, shortcuts, and timers. Existing screen commands address the active mode.
 
+ABI 1.80 adds screen maximize and restore. `maximize` presents a
+mounted component in the active screen's whole presentation area, or the
+modal's bounds on a modal. Footer nodes that are children of the
+component's ancestors stay at the bottom edge in their natural height.
+The component keeps its stylesheet ancestry, so selectors resolve as in the
+normal layout. Other components leave pointer hits and Tab traversal, and
+focus outside the maximized subtree moves to its first eligible control.
+Resizing rearranges the maximized view. By default a focusable component
+other than a scroll container may be maximized. Set `maximizable` on any
+scene node to `true` or `false` to override that. With `container: true`,
+an eligible component selects its nearest eligible ancestor instead, or
+itself when no ancestor qualifies. An unmounted key, a hidden component,
+or an ineligible component rejects the request and leaves the current
+state unchanged. `restore_maximized` returns the normal arrangement
+without remounting, keeps valid focus, and reveals it. Each screen
+remembers its maximized component while suspended, so a modal cannot
+maximize the screen beneath it. Removing, replacing, or hiding the
+maximized component restores the layout. Rust exposes
+`Session::maximize`, `Session::maximize_container`,
+`Session::restore_maximized`, `Session::maximized`, and
+`Node::maximizable`.
+
+ABI 1.106 adds Escape restoration and the `:maximized-view` selector
+state. While a component is maximized, an Escape press or repeat without
+modifiers restores the normal arrangement before key bindings, widgets
+or modal dismissal see the key. The routed outcome is `updated`, and
+focus is kept as with `restore_maximized`. `set_escape_to_restore` with
+`enabled: false` leaves Escape to the active screen's bindings and
+widgets instead. Each pushed screen, modal and mode starts with Escape
+restoring and remembers its own choice while suspended. A modified
+Escape, a key release, and Escape with nothing maximized behave as
+before. Stylesheet rules and component queries can use `:maximized-view`,
+which matches every node of a screen while that screen presents a
+maximized component, so `Footer:maximized-view` styles the retained
+footer. A suspended screen beneath a modal keeps its own state. Rust
+exposes `Session::set_escape_to_restore` and
+`Session::escape_to_restore`.
+
 ABI 1.8 advertises `TERMITE_CAP_HELP_PANELS`. Mount a `key_panel` or `help_panel` node with a reserved `rows` count. Both automatically show the labeled bindings returned by `key_hints`, one per line. `help_panel` also shows the nearest nonempty `help` Markdown from the focused node or its ancestors. The panels follow focus and binding changes and clip to their available rows. Rust applications use `Chrome::KeyPanel`, `Chrome::HelpPanel`, and `Node::with_help`.
+
+ABI 1.115 adds binding tables. Set `"table": true` on a `key_panel` or `help_panel` node to group the active bindings instead of listing one line per hint; panels without it keep the flat rendering. `register_binding` accepts the usual `binding` plus an optional `presentation` with `display` (chord text replacing the formatted shortcut), `description` (a string or attributed spans, defaulting to the label), plain `tooltip` text shown dim after the description, and `system` (dispatch normally, never listed). `availability` is `enabled` (the default), `listed`, or `hidden`. Unavailable registrations never dispatch, so a key press falls through to the next enabled binding on that key. A `listed` registration still wins discovery precedence, while a `hidden` one is skipped, which also removes it from `key_hints` and footers. Footers draw a listed winner in a muted color with no action target, so clicking it emits no action, and binding-table rows with `available` false are drawn dim. `set_binding_availability` changes the registration for one owner and declared shortcut without discarding its presentation or moving it. Registering the same owner and shortcut again with `bind_key` or `register_binding` replaces its metadata in place. `set_binding_heading` names the global, screen, or component namespace; screen and component headings belong to the mounted owner and are dropped with it.
+
+The table walks the winning bindings in `key_hints` order, so a binding remapped by the keymap is listed under its effective chords. Each consecutive run of one owner starts a section with that owner's heading, or none. Within a section, bindings with the same action share one row that lists their distinct chord labels in order and uses the first alias's description and tooltip. A shared row is available, and drawn normally, when any of its chords dispatches. Rows with neither description nor tooltip are omitted. `binding_table` returns the same sections, each row with `action`, `keys`, plain `description`, nullable `tooltip`, and `available`. Headings render bold across the panel, chords occupy their own column measured in terminal cells (wide and combining graphemes included), and descriptions wrap beside it. When the chord column fills the panel width, chords clip and descriptions are omitted. The `key_hints` reply carries no availability, so a client drawing its own footer from it should read `binding_table` to tell which hints dispatch. When the rows exceed the panel, the table becomes a vertical scroll region with an automatic scrollbar: the wheel and scrollbar move it without changing focus, `scroll_state` reports its offset, and the offset is clamped when a resize or binding change shortens the table. In a `help_panel`, contextual help keeps at most half of the rows above the table. Rust applications use `Chrome::BindingTable`, `Session::register_binding` with `BindingRegistration`, `Session::set_binding_availability`, `Session::set_binding_heading`, and `Session::binding_table`.
 
 ## Application messages
 
@@ -101,5 +208,27 @@ ABI 1.9 advertises `TERMITE_CAP_MESSAGE_ROUTING`. A message has a `name`, a stru
 Deliveries identify the target and recipient by mount generation and carry the original message and action ID. After running a handler, set `control.stop` to skip the remaining ancestors or `control.prevent_default` to suppress the default action. Either flag can be used independently. A named default resolves from the target through its ancestors, then the screen, then the global scope. Old acknowledgements cannot consume the next delivery. The session keeps up to 64 pending routes and releases a route when its target is unmounted.
 
 Each command entry has `id`, `label`, `description`, `available`, and `action`. Providers may finish asynchronously and publish results on the session owner. Search matches all the case-insensitive query terms across the label and description. Provider registration order and entry order determine display order. Successful invocation consumes the query. Screen transitions also clear the active query.
+
+ABI 1.105 adds an opt-in fuzzy matching mode. Set `mode` to `fuzzy` on `begin_command_query`. The default `terms` mode keeps the behavior above, and its replies are unchanged. A fuzzy query trims the text and matches it against labels only, ignoring case. An entry matches when every query character appears in its label in order, and other entries are excluded. Matches are ranked by descending score across all providers. Equal scores keep provider and entry order. The score follows the Textual 8.2.8 matcher, which favors contiguous runs, word starts and exact labels, but replies report the order rather than the number. Each fuzzy match has `offsets`, the character positions of the matched characters in the lowercase label, ready for highlighting. An empty or blank fuzzy query keeps every published entry in provider and entry order with empty `offsets`, so providers can publish their discovery entries. Rust exposes `CommandMatchMode`, `Session::begin_command_query_with` and `fuzzy_match`. `mode` accepts only `terms` and `fuzzy`.
+
+ABI 1.107 adds the opt-in system commands. `set_system_commands` with `"provider":true` registers the built-in `system` provider after the application providers. The session fills its entries when a query begins, so `begin_command_query` does not list it in `providers` and hosts never publish for it. While it is enabled, an application provider cannot be named `system`. Its entries carry action `0` and appear in label order: Keys, Maximize or Minimize, Quit, Screenshot and Theme, with the pinned Textual labels and descriptions. Maximize is offered when the focused component may be maximized, and Minimize replaces it while a component is maximized. Search uses the query's mode, like application entries. A fuzzy query ranks system entries together with application matches, and equal scores keep application matches first. Changing the configuration cancels the active query.
+
+Invoking a system entry runs its session operation and replies with the routed event plus `system`, the command name:
+
+| Command | Operation | Reply |
+| --- | --- | --- |
+| `keys` | Toggle the active screen's help panel | `{"kind":"updated","system":"keys","help_panel":true}` |
+| `maximize` | `maximize` the focused component | `{"kind":"updated","system":"maximize","maximized":3}` |
+| `minimize` | `restore_maximized` | `{"kind":"updated","system":"minimize","maximized":null}` |
+| `quit` | Report the session quit outcome | `{"kind":"quit","system":"quit"}` |
+| `screenshot` | Capture the current frame like `snapshot_svg` | `{"kind":"updated","system":"screenshot","svg":"<svg ...>"}` |
+| `theme` | Start a theme query | `{"kind":"updated","system":"theme","query":{"ticket":10,"text":"","providers":[]}}` |
+| `theme:<name>` | `switch_theme` | `{"kind":"updated","system":"theme","theme":"light"}` |
+
+The Theme command starts a new query that offers one `theme:<name>` entry per registered theme, in name order. Later `begin_command_query` calls search the themes until a theme is chosen, the query is cancelled, or the screen changes. The host saves the screenshot SVG, because file delivery belongs to the host.
+
+The help panel is per screen. It is docked to the right edge above the screen, takes a third of the width between 30 and 60 columns, and shows the focused component's contextual help followed by the winning key bindings. It does not take pointer input. `set_help_panel` shows or hides it directly.
+
+`quit_action` names the application action that quits. When a winning binding invokes that action, the interrupt key (Ctrl+C) no longer quits. It shows the notification "Do you want to quit?" with the text "Press **Ctrl+q** to quit the app", using the first such binding's chord, and the routed outcome is `updated`. Without such a binding, Ctrl+C quits as before. An application binding on Ctrl+C still wins. The [system command replay](../tests/fixtures/system-commands.ndjson) covers each command through the six APIs.
 
 The [shared replay](../tests/fixtures/workspace.ndjson) checks expected replies, styled snapshots, and routing through all six language APIs. The [consumer harness](../tests/verify-consumers.sh) also drives the live workspace on a pseudoterminal.

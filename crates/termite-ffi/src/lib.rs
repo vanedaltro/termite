@@ -111,8 +111,11 @@ fn map_error(error: Error) -> Status {
         | Error::InvalidFocus(_)
         | Error::InvalidScreen
         | Error::InvalidCommand
+        | Error::InvalidKeymap
+        | Error::InvalidBreakpoints
         | Error::InvalidReactive(_)
         | Error::InvalidTheme
+        | Error::InvalidSyntax(_)
         | Error::WorkerLimit => INVALID_ARGUMENT,
         Error::InvalidView(_) | Error::InvalidStyle(_) => INVALID_VIEW,
         Error::Closed => CLOSED,
@@ -123,7 +126,7 @@ fn map_error(error: Error) -> Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 71
+    (1 << 16) | 120
 }
 
 #[unsafe(no_mangle)]
@@ -371,6 +374,51 @@ pub unsafe extern "C" fn termite_snapshot_attributed(
     })
 }
 
+/// A generated Tree-sitter parser entry point, such as `tree_sitter_json`.
+pub type SyntaxLanguageEntry = unsafe extern "C" fn() -> *const ();
+
+/// # Safety
+/// `name` must be readable for `length` bytes. `language` must be a trusted
+/// generated parser entry point. Its code and grammar storage must remain
+/// valid until the grammar is removed or the session is closed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_register_syntax_grammar(
+    handle: Handle,
+    name: *const u8,
+    length: usize,
+    language: Option<SyntaxLanguageEntry>,
+) -> Status {
+    boundary(|| {
+        with_entry(handle, |entry| {
+            if name.is_null() || length == 0 || length > 64 {
+                return Err(INVALID_ARGUMENT);
+            }
+            let name = str::from_utf8(unsafe { slice::from_raw_parts(name, length) })
+                .map_err(|_| INVALID_UTF8)?;
+            let language = language.ok_or(INVALID_ARGUMENT)?;
+            register_grammar(&mut entry.session, name, language)
+        })
+    })
+}
+
+#[cfg(feature = "syntax")]
+fn register_grammar(
+    session: &mut Session,
+    name: &str,
+    language: SyntaxLanguageEntry,
+) -> Fallible<()> {
+    // SAFETY: the caller guarantees a generated parser entry point.
+    let language = unsafe { termite::SyntaxLanguageFn::from_raw(language) };
+    session
+        .register_syntax_grammar(name, language.into())
+        .map_err(map_error)
+}
+
+#[cfg(not(feature = "syntax"))]
+fn register_grammar(_: &mut Session, _: &str, _: SyntaxLanguageEntry) -> Fallible<()> {
+    Err(UNSUPPORTED)
+}
+
 unsafe fn copy_output(
     bytes: &[u8],
     output: *mut u8,
@@ -398,6 +446,84 @@ unsafe fn copy_output(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Link the separately built caller grammar's C entry point.
+    use tree_sitter_powershell as _;
+
+    unsafe extern "C" {
+        fn tree_sitter_powershell() -> *const ();
+    }
+
+    fn runtime_reply(handle: Handle, input: &str) -> Result<String, Status> {
+        let status = unsafe { termite_runtime(handle, input.as_ptr(), input.len()) };
+        if status != 0 {
+            return Err(status);
+        }
+        let mut length = 0;
+        let query = unsafe { termite_runtime_reply(handle, ptr::null_mut(), 0, &mut length) };
+        assert!(query == 0 || query == BUFFER_TOO_SMALL);
+        let mut bytes = vec![0; length];
+        let copy =
+            unsafe { termite_runtime_reply(handle, bytes.as_mut_ptr(), bytes.len(), &mut length) };
+        assert_eq!(copy, 0);
+        Ok(String::from_utf8(bytes).unwrap())
+    }
+
+    #[test]
+    fn caller_grammar_registration_validates_its_inputs() {
+        let mut handle = 0;
+        assert_eq!(unsafe { termite_open(1, 12, 1, &mut handle) }, 0);
+        let entry: SyntaxLanguageEntry = tree_sitter_powershell;
+        let register = |name: &[u8], language| unsafe {
+            termite_register_syntax_grammar(handle, name.as_ptr(), name.len(), language)
+        };
+        assert_eq!(
+            unsafe { termite_register_syntax_grammar(handle, ptr::null(), 4, Some(entry)) },
+            INVALID_ARGUMENT
+        );
+        assert_eq!(register(b"pwsh", None), INVALID_ARGUMENT);
+        assert_eq!(register(b"\xff", Some(entry)), INVALID_UTF8);
+        assert_eq!(
+            unsafe { termite_register_syntax_grammar(0, b"x".as_ptr(), 1, Some(entry)) },
+            INVALID_HANDLE
+        );
+        let catalog = runtime_reply(handle, r#"{"op":"syntax_catalog"}"#).unwrap();
+        if cfg!(feature = "syntax") {
+            assert!(catalog.starts_with(r#"{"available":true"#), "{catalog}");
+            assert_eq!(register(b"json", Some(entry)), INVALID_ARGUMENT);
+            assert_eq!(register(b"pwsh", Some(entry)), 0);
+            assert!(
+                runtime_reply(handle, r#"{"op":"syntax_catalog"}"#)
+                    .unwrap()
+                    .contains(
+                        r#"{"abi":15,"name":"pwsh","packaged":false,"packaged_query":false}"#
+                    )
+            );
+            for request in [
+                r#"{"op":"define_syntax_theme","name":"t","styles":{"variable":{"foreground":259}}}"#,
+                r#"{"op":"define_syntax_profile","name":"p","grammar":"pwsh","theme":"t","query":"(variable) @variable"}"#,
+                r#"{"op":"submit","root":{"kind":"editor","mode":"document","key":1,"value":"$a = 1","rows":1,"options":{"syntax_profile":"p"}}}"#,
+            ] {
+                runtime_reply(handle, request).unwrap();
+            }
+            assert_eq!(termite_draw(handle), 0);
+            let cell =
+                runtime_reply(handle, r#"{"op":"inspect_cell","column":0,"row":0}"#).unwrap();
+            assert!(cell.contains(r#""foreground":259"#), "{cell}");
+            // Removal is rejected while the grammar is referenced.
+            assert_eq!(
+                runtime_reply(handle, r#"{"op":"remove_syntax_grammar","name":"pwsh"}"#),
+                Err(INVALID_ARGUMENT)
+            );
+        } else {
+            assert_eq!(
+                catalog,
+                r#"{"available":false,"grammars":[],"profiles":[],"themes":[]}"#
+            );
+            assert_eq!(register(b"pwsh", Some(entry)), UNSUPPORTED);
+        }
+        assert_eq!(termite_close(handle), 0);
+    }
 
     #[test]
     fn attributed_snapshot_uses_the_last_draw_and_two_pass_copy() {
@@ -448,6 +574,39 @@ mod tests {
         assert_eq!(termite_draw(handle), 0);
         assert_eq!(copy(&mut bytes, &mut length), 0);
         assert_eq!(&bytes[21..23], &[0, 0]);
+        assert_eq!(termite_close(handle), 0);
+    }
+
+    #[test]
+    fn feature_catalog_extends_the_legacy_mask() {
+        let mut handle = 0;
+        assert_eq!(unsafe { termite_open(1, 1, 1, &mut handle) }, 0);
+        let request = br#"{"op":"feature_capabilities"}"#;
+        assert_eq!(
+            unsafe { termite_runtime(handle, request.as_ptr(), request.len()) },
+            0
+        );
+        let mut length = 0;
+        assert_eq!(
+            unsafe { termite_runtime_reply(handle, ptr::null_mut(), 0, &mut length) },
+            0
+        );
+        let mut reply = vec![0; length];
+        assert_eq!(
+            unsafe { termite_runtime_reply(handle, reply.as_mut_ptr(), length, &mut length) },
+            0
+        );
+        let features = termite::document::feature_capabilities();
+        let quoted: Vec<_> = features.iter().map(|name| format!("\"{name}\"")).collect();
+        let expected = format!(r#"{{"features":[{}]}}"#, quoted.join(","));
+        assert_eq!(str::from_utf8(&reply), Ok(expected.as_str()));
+        let legacy = termite::document::LEGACY_FEATURES;
+        assert_eq!(termite_capabilities(), (1 << legacy.len()) - 1);
+        assert!(legacy.iter().all(|name| features.contains(name)));
+        assert_eq!(
+            features.len(),
+            legacy.len() + termite::document::NAMED_FEATURES.len()
+        );
         assert_eq!(termite_close(handle), 0);
     }
 

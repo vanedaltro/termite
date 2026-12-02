@@ -33,6 +33,15 @@ lua_pkg="${LUA_PKG_CONFIG:-lua5.4}"
 cc_cmd="${CC:-cc}"
 cxx_cmd="${CXX:-c++}"
 python_cmd="${PYTHON:-python3}"
+# Optional Cargo features for a feature-enabled install, such as "syntax".
+features="${TERMITE_FEATURES:-}"
+feature_args=()
+toml_features=""
+if [[ -n "$features" ]]; then
+    feature_args=(--features "$features")
+    toml_features=", features = [\"${features//,/\", \"}\"]"
+    printf 'Building consumers with Cargo features: %s\n' "$features"
+fi
 
 for tool in cargo "$go_cmd" "$lua_cmd" "$cc_cmd" "$cxx_cmd" "$python_cmd" pkg-config; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
@@ -48,14 +57,20 @@ esac
 mkdir -p "$stage" "$prefix/lib" "$prefix/share/lua/5.4"
 cd "$source"
 export CARGO_TARGET_DIR="$build"
-cargo build --locked -p termite-tui-ffi
+cargo build --locked -p termite-tui-ffi ${feature_args[@]+"${feature_args[@]}"}
 rust_examples=(counter dashboard dashboard_replay workspace gallery transport)
+syntax_enabled=false
+if [[ ",$features," == *",syntax,"* ]]; then
+    syntax_enabled=true
+    # Registers a separately built grammar module through the typed Rust API.
+    rust_examples+=(syntax_grammar)
+fi
 if [[ "$source" == "$root" ]]; then
     example_args=()
     for example in "${rust_examples[@]}"; do
         example_args+=(--example "$example")
     done
-    cargo build --locked -p termite-tui "${example_args[@]}"
+    cargo build --locked -p termite-tui "${example_args[@]}" ${feature_args[@]+"${feature_args[@]}"}
     rust_bins="$build/debug/examples"
 else
     rust_project="$work/rust-consumer"
@@ -63,14 +78,14 @@ else
     for example in "${rust_examples[@]}"; do
         cp "$source/crates/termite/examples/$example.rs" "$rust_project/src/bin/"
     done
-    cat > "$rust_project/Cargo.toml" <<'TOML'
+    cat > "$rust_project/Cargo.toml" <<TOML
 [package]
 name = "termite-release-consumer"
 version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-termite-tui = { path = "../source/crates/termite" }
+termite-tui = { path = "../source/crates/termite"$toml_features }
 serde_json = "1"
 TOML
     cp "$source/Cargo.lock" "$rust_project/"
@@ -84,6 +99,9 @@ cp "$rust_bins/dashboard" "$stage/rust-live-dashboard"
 cp "$rust_bins/workspace" "$stage/rust-workspace"
 cp "$rust_bins/gallery" "$stage/rust-gallery"
 cp "$rust_bins/transport" "$stage/rust-transport"
+if [[ "$syntax_enabled" == true ]]; then
+    cp "$rust_bins/syntax_grammar" "$stage/rust-syntax-grammar"
+fi
 probe="$(cargo test --locked -p termite-tui --lib \
     --no-run --message-format=json | "$python_cmd" -c '
 import json, sys
@@ -142,10 +160,33 @@ build_foreign_clients() {
     )
 }
 
+# Clients that register a separately built grammar module. They build in
+# both library profiles; a feature-free library reports TERMITE_UNSUPPORTED.
+build_syntax_grammar_clients() {
+    local clients="$source/tests/syntax_grammar" headers="$prefix/include"
+    local dl_args=()
+    if [[ "$host" == Linux ]]; then dl_args=(-ldl); fi
+    "$cc_cmd" -std=c11 -Wall -Wextra -Werror -I "$headers" "$clients/syntax_grammar.c" \
+        "${link_args[@]}" ${dl_args[@]+"${dl_args[@]}"} -o "$stage/c-syntax-grammar"
+    "$cxx_cmd" -std=c++20 -Wall -Wextra -Werror -I "$headers" "$clients/syntax_grammar.cpp" \
+        "${link_args[@]}" ${dl_args[@]+"${dl_args[@]}"} -o "$stage/cpp-syntax-grammar"
+    "$cc_cmd" -std=c11 -Wall -Wextra -Werror -shared -fPIC $(pkg-config --cflags "$lua_pkg") \
+        "$clients/grammar_loader.c" $(pkg-config --libs "$lua_pkg") ${dl_args[@]+"${dl_args[@]}"} \
+        -o "$prefix/lib/lua/5.4/termite_grammar_loader.so"
+    cp "$clients/syntax_grammar.py" "$clients/syntax_grammar.lua" "$stage"
+    cp -R "$clients/syntax_grammar" "$prefix/go-consumer/"
+    (
+        cd "$prefix/go-consumer"
+        go_consumer_environment "$headers"
+        "$go_cmd" build -o "$stage/go-syntax-grammar" ./syntax_grammar
+    )
+}
+
 mkdir -p "$prefix/include"
 cp bindings/c/termite_authoring.h "$prefix/include"
 cp bindings/lua/termite_authoring.lua "$prefix/share/lua/5.4"
 build_foreign_clients "$source" "$prefix" "$stage" counter dashboard
+build_syntax_grammar_clients
 
 if [[ "$source" != "$root" ]]; then
     legacy_prefix="$work/legacy install prefix"
@@ -163,7 +204,7 @@ export TERM=xterm-256color
     go_consumer_environment "$prefix/include"
     "$prefix/venv/bin/python" "$source/tests/verify_capabilities.py" "$prefix" "$go_cmd" "$lua_cmd"
 )
-for suite in foundation dashboard workspace gallery transport; do
+for suite in foundation dashboard workspace gallery transport syntax_grammar; do
     "$prefix/venv/bin/python" "$source/tests/verify_$suite.py" "$stage" "$lua_cmd"
 done
 if [[ "$source" != "$root" ]]; then

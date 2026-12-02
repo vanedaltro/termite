@@ -67,6 +67,19 @@ def main():
                 ("-p", package, "--target", "all", "--features", f"backend-{backend}"),
                 (package, backend, "termite-render"),
             )
+    for package in ("termite-tui", "termite-tui-ffi"):
+        default = verify_tree(
+            f"{package} without syntax",
+            ("-p", package, "--target", "all", "-e", "normal,build"),
+            (package, "termite-render"),
+        )
+        if any(name.startswith("tree-sitter") for name in default):
+            raise SystemExit(f"{package} resolves Tree-sitter without the syntax feature")
+        verify_tree(
+            f"{package} with syntax",
+            ("-p", package, "--target", "all", "--features", "syntax"),
+            (package, "tree-sitter", "tree-sitter-json", "tree-sitter-python", "termite-render"),
+        )
     verify_tree(
         "Browser runtime",
         ("-p", "termite-tui", "--target", "all", "--features", "browser"),
@@ -77,7 +90,8 @@ def main():
         ("-p", "termite-embedded-example", "--target", "thumbv7em-none-eabihf"),
         ("termite-embedded-example", "termite-render", "serde"),
     )
-    hosted = embedded.keys() & {"termite-tui", "termite-tui-ffi", "crossterm", "tiny_http", *BACKENDS}
+    hosted = embedded.keys() & {"termite-tui", "termite-tui-ffi", "crossterm", "tiny_http",
+                                "tree-sitter", *BACKENDS}
     if hosted or "std" in embedded["serde"] or "std" in embedded.get("serde_core", ()):
         raise SystemExit("Alloc-only renderer resolves a hosted runtime or Serde std")
     verify_tree(

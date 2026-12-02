@@ -385,6 +385,7 @@ pub(crate) struct GridSlot {
     pub(crate) rows: u16,
 }
 
+#[derive(Clone)]
 pub(crate) struct GridCursor {
     column: u16,
     row: u16,

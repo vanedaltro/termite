@@ -92,6 +92,7 @@ type StyledGlyph<'text, 'target> = (
     TextStyle,
     Option<&'target TextTarget>,
     usize,
+    usize,
 );
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -126,13 +127,14 @@ impl From<TextSpan> for AttributedTextSpan {
 pub struct AttributedRichText {
     text: RichText,
     attributes: Vec<TextAttributeOverrides>,
+    trim_wrap: bool,
 }
 
 impl From<RichText> for AttributedRichText {
     fn from(text: RichText) -> Self {
         Self {
             text,
-            attributes: Vec::new(),
+            ..Self::default()
         }
     }
 }
@@ -152,6 +154,7 @@ impl AttributedRichText {
         Self {
             text: RichText::new(spans),
             attributes,
+            trim_wrap: false,
         }
     }
 
@@ -168,6 +171,35 @@ impl AttributedRichText {
         self
     }
 
+    /// Word-wrap paragraphs and remove leading breakable spaces on each visual row.
+    pub fn with_wrap_trim(mut self, trim: bool) -> Self {
+        self.trim_wrap = trim;
+        self
+    }
+
+    pub fn wrap_trim(&self) -> bool {
+        self.trim_wrap
+    }
+
+    fn default_flow(&self) -> TextFlow {
+        let mut flow = self.text.default_flow();
+        flow.word_wrap |= self.trim_wrap && flow.overflow == TextOverflow::Wrap;
+        flow
+    }
+
+    pub fn total_rows(&self, width: u16, flow: Option<TextFlow>) -> u16 {
+        let flow = flow.unwrap_or_else(|| self.default_flow());
+        self.text.count_rows(width, flow, self.trim_wrap)
+    }
+
+    pub fn desired_rows(&self, width: u16, flow: Option<TextFlow>) -> u16 {
+        self.text.rows.unwrap_or_else(|| {
+            self.total_rows(width, flow)
+                .saturating_sub(self.text.scroll_y)
+                .max(1)
+        })
+    }
+
     pub fn as_text(&self) -> &RichText {
         &self.text
     }
@@ -180,6 +212,25 @@ impl AttributedRichText {
     pub fn map_span_styles(&mut self, mut style: impl FnMut(&TextSpan) -> TextStyle) {
         for span in &mut self.text.spans {
             span.style = style(span);
+        }
+    }
+
+    /// Replace the spans from `start` onward and keep earlier spans, flow and viewport.
+    pub fn replace_spans_from(&mut self, start: usize, spans: Vec<AttributedTextSpan>) {
+        let start = start.min(self.text.spans.len());
+        self.text.spans.truncate(start);
+        self.attributes
+            .resize(start, TextAttributeOverrides::default());
+        for span in spans {
+            self.text.spans.push(span.span);
+            self.attributes.push(span.attributes);
+        }
+        if self
+            .attributes
+            .iter()
+            .all(|attributes| *attributes == TextAttributeOverrides::default())
+        {
+            self.attributes.clear();
         }
     }
 
@@ -215,14 +266,15 @@ impl AttributedRichText {
         height: u16,
         flow: Option<TextFlow>,
     ) -> Vec<(TextGlyph<'_>, TextAttributeOverrides)> {
-        let flow = flow.unwrap_or_else(|| self.text.default_flow());
-        self.text.layout_mapped(width, height, flow, |glyph, span| {
-            (
-                glyph,
-                span.and_then(|index| self.attributes.get(index).copied())
-                    .unwrap_or_default(),
-            )
-        })
+        let flow = flow.unwrap_or_else(|| self.default_flow());
+        self.text
+            .layout_mapped(width, height, flow, self.trim_wrap, |glyph, span| {
+                (
+                    glyph,
+                    span.and_then(|index| self.attributes.get(index).copied())
+                        .unwrap_or_default(),
+                )
+            })
     }
 }
 
@@ -234,6 +286,9 @@ pub struct TextGlyph<'a> {
     pub width: u16,
     pub style: TextStyle,
     pub target: Option<&'a TextTarget>,
+    /// Byte offset of the source grapheme in the concatenated span text.
+    /// Synthetic glyphs such as an overflow ellipsis have no source.
+    pub source: Option<usize>,
 }
 
 impl RichText {
@@ -262,9 +317,13 @@ impl RichText {
     /// Count the laid-out rows before viewport scrolling or height reservation.
     pub fn total_rows(&self, width: u16, flow: Option<TextFlow>) -> u16 {
         let flow = flow.unwrap_or_else(|| self.default_flow());
+        self.count_rows(width, flow, false)
+    }
+
+    fn count_rows(&self, width: u16, flow: TextFlow, trim_wrap: bool) -> u16 {
         if flow.word_wrap {
             let mut count = 0u16;
-            self.lines(usize::from(width), flow, |_, _| {
+            self.lines(usize::from(width), flow, trim_wrap, |_, _| {
                 count = count.saturating_add(1)
             });
             count
@@ -272,8 +331,7 @@ impl RichText {
             let text: String = self.spans.iter().map(|span| span.text.as_str()).collect();
             let mut rows = 1u16;
             let mut columns = 0;
-            for glyph in text.graphemes(true) {
-                let columns_needed = display_symbol(glyph).width();
+            for (_, glyph, columns_needed) in rendered_graphemes(&text) {
                 let hard = matches!(glyph, "\n" | "\r\n");
                 let wrap = flow.overflow == TextOverflow::Wrap && width > 0;
                 if hard
@@ -315,7 +373,7 @@ impl RichText {
     }
 
     pub fn layout_with_flow(&self, width: u16, height: u16, flow: TextFlow) -> Vec<TextGlyph<'_>> {
-        self.layout_mapped(width, height, flow, |glyph, _| glyph)
+        self.layout_mapped(width, height, flow, false, |glyph, _| glyph)
     }
 
     fn layout_mapped<'a, T>(
@@ -323,6 +381,7 @@ impl RichText {
         width: u16,
         height: u16,
         flow: TextFlow,
+        trim_wrap: bool,
         mut map: impl FnMut(TextGlyph<'a>, Option<usize>) -> T,
     ) -> Vec<T> {
         if width == 0 || height == 0 {
@@ -330,7 +389,7 @@ impl RichText {
         }
         let mut glyphs = Vec::new();
         let mut index = 0usize;
-        self.lines(usize::from(width), flow, |line, soft_break| {
+        self.lines(usize::from(width), flow, trim_wrap, |line, soft_break| {
             let row = index.checked_sub(usize::from(self.scroll_y));
             index += 1;
             if let Some(row) = row.filter(|row| *row < usize::from(height)) {
@@ -367,13 +426,13 @@ impl RichText {
         };
         let mut spans = Vec::<AttributedTextSpan>::new();
         let mut first = true;
-        self.lines(usize::from(width.get()), flow, |line, _| {
+        self.lines(usize::from(width.get()), flow, false, |line, _| {
             if !first {
                 spans.push(TextSpan::plain("\n").into());
             }
             first = false;
             let start = spans.len();
-            for &(symbol, _, style, target, index) in line {
+            for &(symbol, _, style, target, index, _) in line {
                 let attributes = attributes(index);
                 if spans.len() > start
                     && let Some(previous) = spans.last_mut()
@@ -401,6 +460,7 @@ impl RichText {
         &'a self,
         width: usize,
         flow: TextFlow,
+        trim_wrap: bool,
         mut emit: impl FnMut(&[StyledGlyph<'_, 'a>], bool),
     ) {
         let mut text = String::new();
@@ -414,24 +474,29 @@ impl RichText {
 
         let mut line = Vec::new();
         let mut span_index = 0;
-        for (offset, grapheme) in text.grapheme_indices(true) {
+        for (offset, symbol, size) in rendered_graphemes(&text) {
             while offset >= ranges[span_index].0 {
                 span_index += 1;
             }
-            if matches!(grapheme, "\n" | "\r\n") {
-                flow_lines(&line, width, flow, &mut emit);
+            if matches!(symbol, "\n" | "\r\n") {
+                flow_lines(&line, width, flow, trim_wrap, &mut emit);
                 line.clear();
                 continue;
             }
-            let symbol = display_symbol(grapheme);
-            let size = symbol.width();
             if size == 0 || (width > 0 && size > width && flow.overflow == TextOverflow::Wrap) {
                 continue;
             }
             let (_, span, index) = ranges[span_index];
-            line.push((symbol, size, span.style, span.target.as_ref(), index));
+            line.push((
+                symbol,
+                size,
+                span.style,
+                span.target.as_ref(),
+                index,
+                offset,
+            ));
         }
-        flow_lines(&line, width, flow, &mut emit);
+        flow_lines(&line, width, flow, trim_wrap, &mut emit);
     }
 
     fn place_line<'a>(
@@ -457,7 +522,7 @@ impl RichText {
             0
         };
         let mut free = width.saturating_sub(length);
-        for (index, &(symbol, columns, style, target, span)) in line.iter().enumerate() {
+        for (index, &(symbol, columns, style, target, span, source)) in line.iter().enumerate() {
             if column >= start && column + columns <= limit {
                 emit(
                     TextGlyph {
@@ -467,6 +532,7 @@ impl RichText {
                         width: columns as u16,
                         style,
                         target,
+                        source: Some(source),
                     },
                     Some(span),
                 );
@@ -492,6 +558,7 @@ impl RichText {
                     width: 1,
                     style: TextStyle::default(),
                     target: None,
+                    source: None,
                 },
                 None,
             );
@@ -513,11 +580,16 @@ fn flow_lines<'a>(
     mut line: &[StyledGlyph<'_, 'a>],
     width: usize,
     flow: TextFlow,
+    trim_wrap: bool,
     emit: &mut impl FnMut(&[StyledGlyph<'_, 'a>], bool),
 ) {
     if width == 0 || (!flow.word_wrap && flow.overflow != TextOverflow::Wrap) {
         emit(line, false);
         return;
+    }
+    let trim_wrap = trim_wrap && flow.word_wrap;
+    if trim_wrap {
+        line = trim_line_start(line);
     }
     let mut columns = 0;
     let mut fit = 0;
@@ -562,10 +634,15 @@ fn flow_lines<'a>(
             };
             (end, resume)
         };
+        let remaining = if trim_wrap {
+            trim_line_start(&line[next..])
+        } else {
+            &line[next..]
+        };
         if end > 0 {
-            emit(&line[..end], next < line.len());
+            emit(&line[..end], !remaining.is_empty());
         }
-        line = &line[next..];
+        line = remaining;
         columns = 0;
         fit = 0;
         gap = None;
@@ -579,6 +656,44 @@ fn flow_lines<'a>(
         })
         .map_or(line.len(), |(end, _)| end);
     emit(&line[..end], false);
+}
+
+fn trim_line_start<'slice, 'text, 'target>(
+    line: &'slice [StyledGlyph<'text, 'target>],
+) -> &'slice [StyledGlyph<'text, 'target>] {
+    let length = line
+        .iter()
+        .take_while(|glyph| breakable_space(glyph.0))
+        .count();
+    &line[length..]
+}
+
+/// Iterate rendered glyphs as (source byte offset, symbol, cell width).
+/// Each tab expands to spaces sharing its source offset. Hard breaks have zero width.
+pub fn rendered_graphemes(text: &str) -> impl Iterator<Item = (usize, &str, usize)> {
+    const TAB_STOP: usize = 8;
+    let mut column = 0usize;
+    text.grapheme_indices(true)
+        .flat_map(move |(offset, glyph)| {
+            let (symbol, width, count) = match glyph {
+                "\n" | "\r\n" => {
+                    column = 0;
+                    (glyph, 0, 1)
+                }
+                "\t" => {
+                    let spaces = TAB_STOP - column % TAB_STOP;
+                    column += spaces;
+                    (" ", 1, spaces)
+                }
+                _ => {
+                    let symbol = display_symbol(glyph);
+                    let width = symbol.width();
+                    column += width;
+                    (symbol, width, 1)
+                }
+            };
+            core::iter::repeat_n((offset, symbol, width), count)
+        })
 }
 
 pub fn display_symbol(grapheme: &str) -> &str {

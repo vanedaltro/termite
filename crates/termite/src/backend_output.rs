@@ -278,6 +278,24 @@ impl Fullscreen {
         }
     }
 
+    /// Write an out-of-band control sequence in order with the painted frames.
+    pub(crate) fn write_control(&mut self, command: &[u8]) -> io::Result<()> {
+        match &mut self.device {
+            Device::Crossterm(output) => output.write_all(command).and_then(|()| output.flush()),
+            #[cfg(all(unix, feature = "backend-termion"))]
+            Device::Termion(output) => output.write_all(command).and_then(|()| output.flush()),
+            #[cfg(all(unix, feature = "backend-termina"))]
+            Device::Termina(output) => output.write_all(command).and_then(|()| output.flush()),
+            #[cfg(all(unix, feature = "backend-termwiz"))]
+            Device::Termwiz(output) => {
+                use termwiz::terminal::Terminal;
+                output.flush().map_err(io::Error::other)?;
+                let mut stdout = io::stdout().lock();
+                stdout.write_all(command).and_then(|()| stdout.flush())
+            }
+        }
+    }
+
     pub(crate) fn scroll(&mut self, region: Range<u16>, amount: i16) -> io::Result<()> {
         let output = match &mut self.device {
             Device::Crossterm(output) => output,

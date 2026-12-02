@@ -5,11 +5,13 @@ use std::{
 
 use crate::{
     ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, KeyPhase,
-    KeySymbol, Mode, Modifiers, PointerBoundary, PointerButton, PointerKind, RoutedInput, Session,
-    view::Kind,
+    KeySymbol, Mode, Modifiers, PointerBoundary, PointerButton, PointerClick, PointerKind,
+    RoutedInput, Session, view::Kind,
 };
 
 const FOCUS_HISTORY: usize = 64;
+const CLICK_HISTORY: usize = 64;
+const DEFAULT_CLICK_INTERVAL: Duration = Duration::from_millis(500);
 
 /// One notification sent to a component when keyboard focus changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -89,23 +91,63 @@ impl FocusNotifications {
     }
 }
 
+/// Completed clicks waiting for the client and the configured chain interval.
+pub(crate) struct Clicks {
+    interval: Duration,
+    pub(crate) ready: VecDeque<PointerClick>,
+    /// Whether click chains and the copy key act on screen text selection.
+    pub(crate) screen_selection: bool,
+}
+
+impl Default for Clicks {
+    fn default() -> Self {
+        Self {
+            interval: DEFAULT_CLICK_INTERVAL,
+            ready: VecDeque::new(),
+            screen_selection: false,
+        }
+    }
+}
+
+/// A press that can complete a click on the component it started over.
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct PointerPress {
+struct ClickPress {
     owner: ComponentId,
+    button: PointerButton,
+    capture: Option<ComponentId>,
+}
+
+/// The last completed click that a following click can extend.
+#[derive(Clone, Copy)]
+struct ClickChain {
+    owner: ComponentId,
+    button: PointerButton,
+    cell: (u16, u16),
+    completed: Duration,
+    count: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PointerPress {
+    pub(crate) owner: ComponentId,
     action: Option<crate::ActionId>,
 }
 
 #[derive(Default)]
 pub(crate) struct Routing {
-    capture: Option<ComponentId>,
+    pub(crate) capture: Option<ComponentId>,
     pub(crate) editor_capture: Option<ComponentId>,
-    pointer_press: Option<PointerPress>,
+    pub(crate) pointer_press: Option<PointerPress>,
+    pub(crate) label_press: Option<crate::label::LabelPress>,
+    click_press: Option<ClickPress>,
+    click_chain: Option<ClickChain>,
     hovered: Option<ComponentId>,
     pub(crate) hover_cell: Option<(u16, u16)>,
     pub(crate) table_hover: bool,
     pub(crate) pointer_cell: Option<(u16, u16)>,
     text_recipients: HashSet<ComponentId>,
     pub(crate) scroll_pointer: crate::scroll::ScrollPointer,
+    pub(crate) text_selection: crate::selection::TextSelectionState,
 }
 
 impl Routing {
@@ -117,15 +159,25 @@ impl Routing {
         self.capture.or(self.editor_capture)
     }
 
+    /// Forget the hovered component and its hover cell.
+    pub(crate) fn clear_hover(&mut self) {
+        self.hovered = None;
+        self.hover_cell = None;
+        self.table_hover = false;
+    }
+
     pub(crate) fn release_pointer(&mut self) {
         self.capture = None;
         self.editor_capture = None;
         self.pointer_press = None;
+        self.label_press = None;
+        self.clear_clicks();
         self.hovered = None;
         self.hover_cell = None;
         self.table_hover = false;
         self.pointer_cell = None;
         self.scroll_pointer = Default::default();
+        self.text_selection.release_pointer();
     }
 
     fn pointer_boundaries(&mut self, next: Option<ComponentId>) -> Vec<PointerBoundary> {
@@ -140,9 +192,20 @@ impl Routing {
             .collect()
     }
 
+    fn clear_clicks(&mut self) {
+        self.click_press = None;
+        self.click_chain = None;
+    }
+
     pub(crate) fn unmount(&mut self, id: ComponentId) {
         self.text_recipients.remove(&id);
+        if self.click_press.is_some_and(|press| press.owner == id)
+            || self.click_chain.is_some_and(|chain| chain.owner == id)
+        {
+            self.clear_clicks();
+        }
         self.scroll_pointer.unmount(id);
+        self.text_selection.unmount(id);
         if self.capture == Some(id) {
             self.capture = None;
         }
@@ -183,6 +246,7 @@ impl Session {
         let repaint_links = self.styles.uses_action_link_hover && self.routing.hover_cell.is_some();
         self.clear_scroll_pointer();
         self.routing.release_pointer();
+        self.clear_tooltip();
         if repaint_links {
             self.invalidate(Invalidation::Paint);
         }
@@ -196,6 +260,138 @@ impl Session {
     pub fn poll_focus_events(&mut self) -> Result<Option<Vec<FocusEvent>>, Error> {
         self.ensure_open()?;
         Ok(self.focus_notifications.ready.pop_front())
+    }
+
+    /// Read the next completed pointer click with its consecutive click count.
+    /// The session retains the most recent 64 clicks.
+    pub fn poll_click(&mut self) -> Result<Option<PointerClick>, Error> {
+        self.ensure_open()?;
+        Ok(self.clicks.ready.pop_front())
+    }
+
+    /// The longest time between completed clicks that continues a click chain.
+    pub fn click_interval(&self) -> Result<Duration, Error> {
+        self.ensure_open()?;
+        Ok(self.clicks.interval)
+    }
+
+    /// Set the longest time between completed clicks that continues a click chain.
+    /// The default is 500 ms. A zero interval is rejected.
+    pub fn set_click_interval(&mut self, interval: Duration) -> Result<(), Error> {
+        self.ensure_open()?;
+        if interval.is_zero() {
+            return Err(Error::InvalidMotion);
+        }
+        self.clicks.interval = interval;
+        Ok(())
+    }
+
+    /// The component that owns a click at this cell: the application capture owner,
+    /// or the uncaptured hit within the active screen.
+    fn click_owner(
+        &mut self,
+        column: u16,
+        row: u16,
+        outside_viewport: bool,
+    ) -> Result<Option<ComponentId>, Error> {
+        if outside_viewport {
+            return Ok(None);
+        }
+        if let Some(owner) = self.routing.capture {
+            return Ok(Some(owner));
+        }
+        if self.notification_at(column, row)?.is_some()
+            || !self.navigation.permits_pointer(self.size, column, row)
+        {
+            return Ok(None);
+        }
+        let key = match self.popover_hit(column, row) {
+            Some(hit) => hit,
+            None => self.refresh_frame()?.hit_test(column, row),
+        };
+        Ok(key.and_then(|key| self.component(key)).map(|node| node.id))
+    }
+
+    /// Track click chains and return the click this input completes.
+    fn track_click(
+        &mut self,
+        input: &InteractionInput,
+        outside_viewport: bool,
+    ) -> Result<Option<PointerClick>, Error> {
+        let InteractionInput::Pointer {
+            column,
+            row,
+            pointer,
+            modifiers,
+        } = *input
+        else {
+            return Ok(None);
+        };
+        match pointer {
+            PointerKind::Down(button) => {
+                let capture = self.routing.capture;
+                self.routing.click_press =
+                    self.click_owner(column, row, outside_viewport)?
+                        .map(|owner| ClickPress {
+                            owner,
+                            button,
+                            capture,
+                        });
+                // A press that no component can own still interrupts the chain.
+                if self.routing.click_press.is_none() {
+                    self.routing.click_chain = None;
+                }
+            }
+            PointerKind::Drag(_) => self.routing.clear_clicks(),
+            PointerKind::Up(button) => {
+                let Some(press) = self.routing.click_press.take() else {
+                    return Ok(None);
+                };
+                let owner = self.click_owner(column, row, outside_viewport)?;
+                if press.button != button
+                    || owner != Some(press.owner)
+                    || self.routing.capture != press.capture
+                {
+                    self.routing.click_chain = None;
+                    return Ok(None);
+                }
+                let now = self.scheduler.now();
+                let cell = (column, row);
+                let count = match self.routing.click_chain {
+                    Some(chain)
+                        if chain.owner == press.owner
+                            && chain.button == button
+                            && chain.cell == cell
+                            && now.saturating_sub(chain.completed) <= self.clicks.interval =>
+                    {
+                        chain.count.saturating_add(1)
+                    }
+                    _ => 1,
+                };
+                self.routing.click_chain = Some(ClickChain {
+                    owner: press.owner,
+                    button,
+                    cell,
+                    completed: now,
+                    count,
+                });
+                if self.clicks.ready.len() == CLICK_HISTORY {
+                    self.clicks.ready.pop_front();
+                }
+                let click = PointerClick {
+                    component: press.owner,
+                    button,
+                    column,
+                    row,
+                    modifiers,
+                    count,
+                };
+                self.clicks.ready.push_back(click);
+                return Ok(Some(click));
+            }
+            PointerKind::Move | PointerKind::Wheel { .. } => {}
+        }
+        Ok(None)
     }
 
     /// Enable focus and paste delivery for a mounted text control.
@@ -227,10 +423,15 @@ impl Session {
     pub fn capture_pointer(&mut self, owner: Option<Key>) -> Result<(), Error> {
         self.ensure_open()?;
         self.routing.capture = owner.map(|key| self.task_owner(key)).transpose()?;
+        if self.routing.capture.is_some() {
+            self.clear_tooltip();
+        }
         self.routing.pointer_press = None;
+        self.routing.clear_clicks();
         self.clear_table_hover();
         self.routing.editor_capture = None;
         self.clear_scroll_pointer();
+        self.sync_capture_notifications();
         Ok(())
     }
 
@@ -321,7 +522,18 @@ impl Session {
         &mut self,
         timeout: Duration,
     ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {
-        let Some(next) = self.next_input(timeout)? else {
+        let polled = self.route_next_interaction(timeout);
+        self.sync_capture_notifications();
+        polled
+    }
+
+    fn route_next_interaction(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {
+        let next = self.next_input(timeout)?;
+        self.expire_notifications();
+        let Some(next) = next else {
             return Ok(None);
         };
         if matches!(&self.mode, Mode::Headless)
@@ -339,6 +551,9 @@ impl Session {
         };
         self.reconcile_hidden_focus();
         let target = self.target_for(&input, outside_viewport)?;
+        let click = self.track_click(&input, outside_viewport)?;
+        // Resolve toast clicks against the frame that produced the target.
+        let notification_action = self.route_notification_pointer(&input, outside_viewport)?;
         if let InteractionInput::Pointer { column, row, .. } = input {
             self.routing.pointer_cell = (!outside_viewport).then_some((column, row));
         }
@@ -382,6 +597,7 @@ impl Session {
             {
                 self.invalidate(Invalidation::Paint);
             }
+            self.hover_tooltip(hovered, (column, row));
             self.routing.pointer_boundaries(hovered)
         } else {
             Vec::new()
@@ -400,25 +616,35 @@ impl Session {
         {
             self.clear_table_hover();
         }
-        let outcome = if let Some(action) = self.shortcut_action(&input) {
+        let outcome = if self.escape_restores(&input)? {
+            Event::Updated
+        } else if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
         } else {
             let hit = target.filter(|_| !outside_viewport);
             let scrollbar =
                 self.routing.capture_owner().is_none() && self.route_scroll_pointer(hit, &input)?;
+            self.route_text_selection(&input, outside_viewport, scrollbar)?;
+            if let Some(click) = click.filter(|_| !scrollbar) {
+                self.select_clicked_text(&click)?;
+            }
+            let label_handled = self.route_label_target(hit.filter(|_| !scrollbar), &input)?;
             let click_action = self.route_click(hit.filter(|_| !scrollbar), &input)?;
             let pointer_action = if scrollbar {
                 None
             } else {
                 click_action.or(self.footer_action(hit, &input)?)
-            };
+            }
+            .or(notification_action);
             let handled = scrollbar
                 || pointer_action.is_some()
+                || label_handled
                 || match target {
                     Some(key) => {
                         self.route_widget(key, &input)?
                             || self.route_pane(key, &input)?
                             || self.route_text_target(key, &input)?
+                            || self.route_list(key, &input)?
                             || self.route_scroll(key, &input)?
                     }
                     None => false,
@@ -433,6 +659,11 @@ impl Session {
                     Event::Updated
                 }
                 _ if handled => Event::Updated,
+                InteractionInput::Key { .. }
+                    if legacy == Input::Interrupt && self.copy_screen_selection()? =>
+                {
+                    Event::Updated
+                }
                 InteractionInput::Key { .. }
                     if legacy == Input::Escape && self.navigation.is_modal() =>
                 {
@@ -450,6 +681,14 @@ impl Session {
             }
         ) {
             self.routing.editor_capture = None;
+        }
+        if self
+            .routing
+            .capture_owner()
+            .or(self.routing.scroll_pointer.capture())
+            .is_some()
+        {
+            self.clear_tooltip();
         }
         Ok(Some((
             RoutedInput {
@@ -588,11 +827,15 @@ impl Session {
                 {
                     Some(owner.key)
                 } else if !outside_viewport
+                    && self.notification_at(*column, *row)?.is_none()
                     && self.navigation.permits_pointer(self.size, *column, *row)
                 {
-                    match self.overlays.pointer_target(*column, *row) {
-                        Some(key) => Some(key),
-                        None => self.refresh_frame()?.hit_test(*column, *row),
+                    match self.popover_hit(*column, *row) {
+                        Some(hit) => hit,
+                        None => self
+                            .refresh_frame()?
+                            .hit_test(*column, *row)
+                            .map(|key| self.disabled_list_owner(key).unwrap_or(key)),
                     }
                 } else {
                     None
@@ -612,11 +855,19 @@ impl Session {
     }
 
     pub(crate) fn focusable(&self, key: Key) -> bool {
-        if !self.styled_visible(key) {
+        self.within_maximized(key) && self.focusable_in_layout(key) && !self.covered(key)
+    }
+
+    /// Focus eligibility in the screen's normal arrangement.
+    pub(crate) fn focusable_in_layout(&self, key: Key) -> bool {
+        if !self.layout_visible(key) || self.disabled_list_owner(key).is_some() {
             return false;
         }
         if let Some(widget) = self.widget(key) {
             return widget.focusable();
+        }
+        if let Some(list) = self.structured_list(key) {
+            return list.enabled();
         }
         if self.scroll_container(key) {
             return true;
@@ -632,7 +883,7 @@ impl Session {
             })
     }
 
-    fn scroll_container(&self, key: Key) -> bool {
+    pub(crate) fn scroll_container(&self, key: Key) -> bool {
         use crate::ComponentKind;
         match self.component(key).map(|node| node.kind) {
             Some(ComponentKind::Scroll) => true,
@@ -649,6 +900,11 @@ impl Session {
     }
 
     pub(crate) fn styled_visible(&self, key: Key) -> bool {
+        self.layout_visible(key) && self.presented(key)
+    }
+
+    /// Visibility in the screen's normal arrangement, ignoring maximization.
+    pub(crate) fn layout_visible(&self, key: Key) -> bool {
         let Some(root) = &self.root else { return false };
         if !self.styles.filters_presentation() {
             return root.visible(key);
@@ -673,9 +929,9 @@ impl Session {
     }
 
     pub(crate) fn reconcile_hidden_focus(&mut self) {
-        if self.styles.filters_presentation()
-            && self.focus.is_some_and(|key| !self.styled_visible(key))
-        {
+        if self.focus.is_some_and(|key| {
+            (self.styles.filters_presentation() && !self.styled_visible(key)) || self.covered(key)
+        }) {
             self.reconcile_focus();
         }
     }
@@ -692,6 +948,7 @@ impl Session {
             self.routing.editor_capture = None;
             self.clear_scroll_pointer();
         }
+        self.release_covered_capture();
     }
 
     pub(crate) fn reconcile_focus(&mut self) {
@@ -728,6 +985,7 @@ impl Session {
                 self.routing.editor_capture = None;
             }
             self.focus = key;
+            self.restart_caret_blink();
             self.focus_reveal = key.is_some();
             self.invalidate(self.styles.state_invalidation());
         }

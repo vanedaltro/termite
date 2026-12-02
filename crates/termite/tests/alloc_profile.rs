@@ -8,7 +8,7 @@ fn hosted_and_alloc_renderers_share_styled_cells() {
     let size = Size::new(16, 4);
     let screen = Rect::new(0, 0, 16, 4);
     let theme = Theme::default();
-    let text = RichText::new(vec![TextSpan::plain("A界 e\u{301}").styled(TextStyle {
+    let text = RichText::new(vec![TextSpan::plain("A界\te\u{301}").styled(TextStyle {
         bold: Some(true),
         foreground: Some(Color::Cyan),
         ..TextStyle::default()
@@ -26,6 +26,11 @@ fn hosted_and_alloc_renderers_share_styled_cells() {
     for (row, text) in [&text, &progress, &samples].into_iter().enumerate() {
         buffer.paint(text, Rect::new(0, row as i32, 16, 1), screen, theme.text);
     }
+    assert_eq!(buffer.cell(8, 0).unwrap().symbol, "e\u{301}");
+    let pad = buffer.cell(7, 0).unwrap();
+    assert_eq!(pad.symbol, " ");
+    assert_eq!(pad.style.foreground, Color::Cyan);
+    assert!(pad.style.bold);
     let mut session = Session::headless(size, theme).unwrap();
     session
         .submit(Node::column(

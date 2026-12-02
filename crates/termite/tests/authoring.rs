@@ -128,3 +128,65 @@ fn document_inspection_requires_an_open_session() {
         ));
     }
 }
+
+#[test]
+fn invalid_editor_tabs_leave_the_previous_scene_mounted() {
+    use serde_json::json;
+    use termite::document;
+
+    let mut session = Session::headless(Size::new(12, 2), Theme::default()).unwrap();
+    let submit = |session: &mut Session, mode, options| {
+        document::execute(
+            session,
+            &json!({
+                "op": "submit",
+                "root": {
+                    "kind": "editor", "mode": mode, "key": 1, "value": "x\tY",
+                    "rows": 2, "options": options
+                }
+            })
+            .to_string(),
+        )
+    };
+    submit(
+        &mut session,
+        "document",
+        json!({ "tab_width": 8, "tab_mode": "literal" }),
+    )
+    .unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(frame.cell(8, 0).unwrap().symbol, "Y");
+    let initial = frame.snapshot_svg();
+
+    for (mode, options) in [
+        ("document", json!({ "tab_width": 0 })),
+        ("document", json!({ "tab_width": 65_536 })),
+        ("document", json!({ "tab_mode": "unknown" })),
+        ("field", json!({ "tab_width": 4 })),
+    ] {
+        assert!(submit(&mut session, mode, options).is_err());
+        assert_eq!(session.draw().unwrap().snapshot_svg(), initial);
+    }
+}
+
+#[test]
+fn invalid_subcell_marker_scenes_leave_the_previous_scene_mounted() {
+    use termite::document::execute;
+
+    let mut session = Session::headless(Size::new(8, 5), Theme::default()).unwrap();
+    session.submit(Node::label(1, "Keep")).unwrap();
+    let initial = session.draw().unwrap().snapshot_svg();
+
+    for candidate in [
+        r#"{"op":"submit","root":{"key":1,"kind":"drawing","columns":8,"rows":5,
+            "commands":[{"marker_batch":{"mode":{"custom":"界"},"shapes":[]}}]}}"#,
+        r#"{"op":"submit","root":{"key":1,"kind":"drawing","columns":8,"rows":5,
+            "commands":[{"marker_batch":{"mode":"braille","shapes":[
+            {"geometry":{"shape":"clear","at":{"x":0,"y":0},"width":1,"height":1}}]}}]}}"#,
+        r#"{"op":"submit","root":{"key":1,"kind":"chart","marker_modes":["half_block"],
+            "chart":{"x":{"min":0,"max":1},"y":{"min":0,"max":1},"rows":5,"series":[]}}}"#,
+    ] {
+        assert!(execute(&mut session, candidate).is_err());
+        assert_eq!(session.draw().unwrap().snapshot_svg(), initial);
+    }
+}

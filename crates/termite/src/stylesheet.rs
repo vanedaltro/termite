@@ -5,6 +5,9 @@ use std::{
     fmt,
 };
 
+mod transition;
+
+pub(crate) use transition::StyleMotion;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
@@ -24,6 +27,22 @@ pub enum ColorDepth {
     TrueColor,
     Indexed,
     Monochrome,
+}
+
+/// The closest neutral entry of the fixed xterm cube and gray ramp.
+fn nearest_neutral(level: u8) -> Color {
+    const CUBE: [(u8, u8); 6] = [
+        (16, 0),
+        (59, 95),
+        (102, 135),
+        (145, 175),
+        (188, 215),
+        (231, 255),
+    ];
+    CUBE.into_iter()
+        .chain((232..=255).map(|index| (index, 8 + (index - 232) * 10)))
+        .min_by_key(|&(index, value)| (value.abs_diff(level), index))
+        .map_or(Color::Default, |(index, _)| Color::Indexed(index))
 }
 
 impl ColorDepth {
@@ -62,6 +81,8 @@ pub(crate) struct Styles {
     resolved_paint_tokens: BTreeMap<&'static str, PaintColor>,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) depth: ColorDepth,
+    pub(crate) color_policy: crate::ColorPolicy,
+    pub(crate) no_color_preference: bool,
     uses_layout_styles: bool,
     hover_invalidation: Option<Invalidation>,
     uses_sibling_positions: bool,
@@ -69,9 +90,14 @@ pub(crate) struct Styles {
     uses_borders: bool,
     uses_padding: bool,
     pub(crate) uses_margins: bool,
+    /// Set once a submitted view contains a rule, whose default margins
+    /// take part in the cascade even without authored margins.
+    pub(crate) rule_margins: bool,
     pub(crate) uses_visibility: bool,
     pub(crate) uses_display: bool,
     uses_offsets: bool,
+    uses_constraints: bool,
+    pub(crate) uses_screen_overlays: bool,
     uses_layer_rules: bool,
     pub(crate) uses_shadows: bool,
     pub(crate) uses_overflow: bool,
@@ -82,10 +108,14 @@ pub(crate) struct Styles {
     pub(crate) uses_box_dimensions: bool,
     pub(crate) uses_width_expansion: bool,
     uses_action_links: bool,
+    uses_parts: bool,
     inherited_text_rules: Vec<usize>,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
     uses_text_flow: bool,
+    /// Properties named by any transition declaration, tracked on every node.
+    transition_properties: Vec<Property>,
+    pub(crate) motion: StyleMotion,
 }
 
 #[derive(Clone)]
@@ -132,6 +162,9 @@ enum State {
     Enabled,
     Empty,
     Inline,
+    Ansi,
+    NoColor,
+    MaximizedView,
     Appearance(ThemeAppearance),
     Sibling(SiblingSelector),
 }
@@ -286,6 +319,16 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) visible_parity: bool,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) inline: bool,
+    pub(crate) ansi: bool,
+    pub(crate) no_color: bool,
+    /// Whether the screen being styled presents a maximized component.
+    pub(crate) maximized_view: bool,
+    /// Breakpoint classes carried by the active screen's root node.
+    pub(crate) screen: crate::breakpoints::ScreenClasses<'a>,
+    /// Whether the tree is the tracked active root, whose stylesheet
+    /// transition samples apply. Suspended screens drawn from the navigation
+    /// stack reuse node keys and must resolve their raw cascade instead.
+    pub(crate) motion: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -306,9 +349,96 @@ enum Property {
     LinkColorHover,
     LinkBackgroundHover,
     LinkStyleHover,
+    PartCaretColor,
+    PartCaretBackground,
+    PartCaretStyle,
+    PartSelectionColor,
+    PartSelectionBackground,
+    PartSelectionStyle,
+    PartPlaceholderColor,
+    PartPlaceholderBackground,
+    PartPlaceholderStyle,
+    PartSuggestionColor,
+    PartSuggestionBackground,
+    PartSuggestionStyle,
+    PartGutterColor,
+    PartGutterBackground,
+    PartGutterStyle,
+    PartCursorLineColor,
+    PartCursorLineBackground,
+    PartCursorLineStyle,
+    PartBracketMatchColor,
+    PartBracketMatchBackground,
+    PartBracketMatchStyle,
+    PartIndicatorColor,
+    PartIndicatorBackground,
+    PartIndicatorStyle,
+    PartIndicatorSelectedColor,
+    PartIndicatorSelectedBackground,
+    PartIndicatorSelectedStyle,
+    PartOptionHighlightColor,
+    PartOptionHighlightBackground,
+    PartOptionHighlightStyle,
+    PartOptionDisabledColor,
+    PartOptionDisabledBackground,
+    PartOptionDisabledStyle,
+    PartSliderColor,
+    PartSliderBackground,
+    PartSliderStyle,
+    PartOptionSeparatorColor,
+    PartOptionSeparatorBackground,
+    PartOptionSeparatorStyle,
+    PartTreeGuideColor,
+    PartTreeGuideBackground,
+    PartTreeGuideStyle,
+    PartTreeFolderColor,
+    PartTreeFolderBackground,
+    PartTreeFolderStyle,
+    PartTreeFileColor,
+    PartTreeFileBackground,
+    PartTreeFileStyle,
+    PartTreeExtensionColor,
+    PartTreeExtensionBackground,
+    PartTreeExtensionStyle,
+    PartTreeHiddenColor,
+    PartTreeHiddenBackground,
+    PartTreeHiddenStyle,
+    PartTableHeaderCursorColor,
+    PartTableHeaderCursorBackground,
+    PartTableHeaderCursorStyle,
+    PartTableHeaderHoverColor,
+    PartTableHeaderHoverBackground,
+    PartTableHeaderHoverStyle,
+    PartTableFixedCursorColor,
+    PartTableFixedCursorBackground,
+    PartTableFixedCursorStyle,
+    PartTableFixedHoverColor,
+    PartTableFixedHoverBackground,
+    PartTableFixedHoverStyle,
+    PartMarkdownEmphasisColor,
+    PartMarkdownEmphasisBackground,
+    PartMarkdownEmphasisStyle,
+    PartMarkdownStrongColor,
+    PartMarkdownStrongBackground,
+    PartMarkdownStrongStyle,
+    PartMarkdownStrikeColor,
+    PartMarkdownStrikeBackground,
+    PartMarkdownStrikeStyle,
+    PartMarkdownCodeColor,
+    PartMarkdownCodeBackground,
+    PartMarkdownCodeStyle,
+    PartMarkdownTableHeaderColor,
+    PartMarkdownTableHeaderBackground,
+    PartMarkdownTableHeaderStyle,
+    PartMarkdownTableLineColor,
+    PartMarkdownTableLineBackground,
+    PartMarkdownTableLineStyle,
     Pointer,
     OffsetX,
     OffsetY,
+    ConstrainX,
+    ConstrainY,
+    ScreenOverlay,
     Visibility,
     Display,
     Layer,
@@ -349,6 +479,7 @@ enum Property {
     TextAlign,
     TextWrap,
     TextOverflow,
+    LinePad,
     Hatch,
     Keyline,
     OutlineTop,
@@ -381,10 +512,153 @@ enum Property {
     ScrollbarActiveTrack,
     ScrollbarActiveThumb,
     ScrollbarCorner,
+    Transition,
 }
 
 impl Property {
-    const COUNT: usize = Self::ScrollbarCorner as usize + 1;
+    const COUNT: usize = Self::Transition as usize + 1;
+    const PARTS: [[Self; 3]; crate::parts::Part::COUNT] = [
+        [
+            Self::PartCaretColor,
+            Self::PartCaretBackground,
+            Self::PartCaretStyle,
+        ],
+        [
+            Self::PartSelectionColor,
+            Self::PartSelectionBackground,
+            Self::PartSelectionStyle,
+        ],
+        [
+            Self::PartPlaceholderColor,
+            Self::PartPlaceholderBackground,
+            Self::PartPlaceholderStyle,
+        ],
+        [
+            Self::PartSuggestionColor,
+            Self::PartSuggestionBackground,
+            Self::PartSuggestionStyle,
+        ],
+        [
+            Self::PartGutterColor,
+            Self::PartGutterBackground,
+            Self::PartGutterStyle,
+        ],
+        [
+            Self::PartCursorLineColor,
+            Self::PartCursorLineBackground,
+            Self::PartCursorLineStyle,
+        ],
+        [
+            Self::PartBracketMatchColor,
+            Self::PartBracketMatchBackground,
+            Self::PartBracketMatchStyle,
+        ],
+        [
+            Self::PartIndicatorColor,
+            Self::PartIndicatorBackground,
+            Self::PartIndicatorStyle,
+        ],
+        [
+            Self::PartIndicatorSelectedColor,
+            Self::PartIndicatorSelectedBackground,
+            Self::PartIndicatorSelectedStyle,
+        ],
+        [
+            Self::PartOptionHighlightColor,
+            Self::PartOptionHighlightBackground,
+            Self::PartOptionHighlightStyle,
+        ],
+        [
+            Self::PartOptionDisabledColor,
+            Self::PartOptionDisabledBackground,
+            Self::PartOptionDisabledStyle,
+        ],
+        [
+            Self::PartSliderColor,
+            Self::PartSliderBackground,
+            Self::PartSliderStyle,
+        ],
+        [
+            Self::PartOptionSeparatorColor,
+            Self::PartOptionSeparatorBackground,
+            Self::PartOptionSeparatorStyle,
+        ],
+        [
+            Self::PartTreeGuideColor,
+            Self::PartTreeGuideBackground,
+            Self::PartTreeGuideStyle,
+        ],
+        [
+            Self::PartTreeFolderColor,
+            Self::PartTreeFolderBackground,
+            Self::PartTreeFolderStyle,
+        ],
+        [
+            Self::PartTreeFileColor,
+            Self::PartTreeFileBackground,
+            Self::PartTreeFileStyle,
+        ],
+        [
+            Self::PartTreeExtensionColor,
+            Self::PartTreeExtensionBackground,
+            Self::PartTreeExtensionStyle,
+        ],
+        [
+            Self::PartTreeHiddenColor,
+            Self::PartTreeHiddenBackground,
+            Self::PartTreeHiddenStyle,
+        ],
+        [
+            Self::PartTableHeaderCursorColor,
+            Self::PartTableHeaderCursorBackground,
+            Self::PartTableHeaderCursorStyle,
+        ],
+        [
+            Self::PartTableHeaderHoverColor,
+            Self::PartTableHeaderHoverBackground,
+            Self::PartTableHeaderHoverStyle,
+        ],
+        [
+            Self::PartTableFixedCursorColor,
+            Self::PartTableFixedCursorBackground,
+            Self::PartTableFixedCursorStyle,
+        ],
+        [
+            Self::PartTableFixedHoverColor,
+            Self::PartTableFixedHoverBackground,
+            Self::PartTableFixedHoverStyle,
+        ],
+        [
+            Self::PartMarkdownEmphasisColor,
+            Self::PartMarkdownEmphasisBackground,
+            Self::PartMarkdownEmphasisStyle,
+        ],
+        [
+            Self::PartMarkdownStrongColor,
+            Self::PartMarkdownStrongBackground,
+            Self::PartMarkdownStrongStyle,
+        ],
+        [
+            Self::PartMarkdownStrikeColor,
+            Self::PartMarkdownStrikeBackground,
+            Self::PartMarkdownStrikeStyle,
+        ],
+        [
+            Self::PartMarkdownCodeColor,
+            Self::PartMarkdownCodeBackground,
+            Self::PartMarkdownCodeStyle,
+        ],
+        [
+            Self::PartMarkdownTableHeaderColor,
+            Self::PartMarkdownTableHeaderBackground,
+            Self::PartMarkdownTableHeaderStyle,
+        ],
+        [
+            Self::PartMarkdownTableLineColor,
+            Self::PartMarkdownTableLineBackground,
+            Self::PartMarkdownTableLineStyle,
+        ],
+    ];
     const OUTLINE: [Self; 4] = [
         Self::OutlineTop,
         Self::OutlineRight,
@@ -415,6 +689,22 @@ impl Property {
         Self::BORDER.contains(&self)
     }
 
+    fn is_part(self) -> bool {
+        Self::PARTS.iter().flatten().any(|&part| part == self)
+    }
+
+    fn part_property(name: &str) -> Option<Self> {
+        crate::parts::Part::ALL.iter().find_map(|&part| {
+            let [color, background, style] = Self::PARTS[part as usize];
+            match name.strip_prefix(part.name())? {
+                "-color" => Some(color),
+                "-background" => Some(background),
+                "-style" => Some(style),
+                _ => None,
+            }
+        })
+    }
+
     fn is_link_hover(self) -> bool {
         matches!(
             self,
@@ -431,6 +721,9 @@ impl Property {
                 Self::TextAlign
                     | Self::OffsetX
                     | Self::OffsetY
+                    | Self::ConstrainX
+                    | Self::ConstrainY
+                    | Self::ScreenOverlay
                     | Self::Visibility
                     | Self::Display
                     | Self::Layer
@@ -461,6 +754,7 @@ impl Property {
                     | Self::RowSpan
                     | Self::TextWrap
                     | Self::TextOverflow
+                    | Self::LinePad
                     | Self::ScrollbarHorizontalSize
                     | Self::ScrollbarVerticalSize
                     | Self::ScrollbarVisibility
@@ -471,7 +765,7 @@ impl Property {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct PaintColor {
     color: Color,
     opacity: u8,
@@ -614,7 +908,7 @@ impl LinkStyles {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, PartialEq)]
 struct TextFlags {
     bold: Option<bool>,
     attributes: TextAttributeOverrides,
@@ -698,6 +992,10 @@ impl PaintStyle {
             ((u16::from(self.foreground.opacity) * u16::from(opacity) + 127) / 255) as u8;
         self.hide_glyphs |= opacity == 0;
         self
+    }
+
+    pub(crate) fn bold(self) -> bool {
+        self.bold
     }
 
     pub(crate) fn hides_glyphs(self) -> bool {
@@ -889,7 +1187,7 @@ pub(crate) struct ScrollbarPaint {
     pub(crate) active_thumb: Option<PaintStyle>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 enum Value {
     Color(PaintColor),
     Token(String, u8),
@@ -912,6 +1210,8 @@ enum Value {
     Cells(u16),
     Spacing(i16),
     Offset(OffsetAmount),
+    Constraint(PlacementConstraint),
+    ScreenOverlay(bool),
     AutoSize,
     BoxFraction(f64),
     WidthExpansion(WidthExpansion),
@@ -923,16 +1223,17 @@ enum Value {
     Keyline(KeylineWeight, Box<Value>),
     LineEdge(LineKind, Box<Value>),
     BorderMerge(BorderMerge),
+    Transitions(Vec<transition::Entry>),
     Initial,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct OffsetAmount {
     value: f64,
     unit: OffsetUnit,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum OffsetUnit {
     Cells,
     Percent,
@@ -981,7 +1282,7 @@ impl OffsetAmount {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) enum GridTrack {
     Auto,
     Fraction(f64),
@@ -1020,12 +1321,15 @@ pub(crate) struct GridStyle<'a> {
     pub(crate) row_gap: u16,
     pub(crate) column_tracks: &'a [GridTrack],
     pub(crate) row_tracks: &'a [GridTrack],
+    /// Set for an item grid, whose column count follows its width.
+    pub(crate) item: Option<crate::ItemGrid>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LayoutKind {
     Horizontal,
     Vertical,
+    Stream,
     Grid,
 }
 
@@ -1177,6 +1481,56 @@ pub(crate) enum FlowEdge {
 pub(crate) struct PlacementStyle {
     pub visible: Option<bool>,
     pub offset: (i32, i32),
+    pub constraints: [PlacementConstraint; 2],
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ResolvedTextFlow {
+    pub flow: TextFlow,
+    line_pad: u16,
+}
+
+impl ResolvedTextFlow {
+    fn padding(self, width: u16) -> u16 {
+        self.line_pad.min(width.saturating_sub(1) / 2)
+    }
+
+    pub(crate) fn width(self, width: u16) -> u16 {
+        width - 2 * self.padding(width)
+    }
+
+    pub(crate) fn inset(self, bounds: crate::Rect) -> crate::Rect {
+        crate::Rect {
+            x: bounds
+                .x
+                .saturating_add(i32::from(self.padding(bounds.width))),
+            width: self.width(bounds.width),
+            ..bounds
+        }
+    }
+
+    pub(crate) fn intrinsic_width(self, columns: u16) -> u16 {
+        columns.saturating_add(self.line_pad.saturating_mul(2))
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum PlacementConstraint {
+    #[default]
+    None,
+    Inside,
+    Inflect,
+}
+
+impl PlacementConstraint {
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "none" => Some(Self::None),
+            "inside" => Some(Self::Inside),
+            "inflect" => Some(Self::Inflect),
+            _ => None,
+        }
+    }
 }
 
 impl Value {
@@ -1269,6 +1623,20 @@ impl Styles {
             .any(|declaration| {
                 matches!(declaration.property, Property::OffsetX | Property::OffsetY)
             });
+        self.uses_constraints =
+            rules
+                .iter()
+                .flat_map(|rule| &rule.declarations)
+                .any(|declaration| {
+                    matches!(
+                        declaration.property,
+                        Property::ConstrainX | Property::ConstrainY
+                    )
+                });
+        self.uses_screen_overlays = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::ScreenOverlay);
         self.uses_layer_rules = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -1344,7 +1712,10 @@ impl Styles {
             .any(|declaration| {
                 matches!(
                     declaration.property,
-                    Property::TextAlign | Property::TextWrap | Property::TextOverflow
+                    Property::TextAlign
+                        | Property::TextWrap
+                        | Property::TextOverflow
+                        | Property::LinePad
                 )
             });
         self.uses_action_links = self.uses_action_link_hover
@@ -1357,6 +1728,10 @@ impl Styles {
                         Property::LinkColor | Property::LinkBackground | Property::LinkStyle
                     )
                 });
+        self.uses_parts = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property.is_part());
         self.inherited_text_rules = rules
             .iter()
             .enumerate()
@@ -1394,6 +1769,19 @@ impl Styles {
                             | Property::OutlineLeft
                     )
                 });
+        let mut transition_properties: Vec<Property> = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .filter_map(|declaration| match &declaration.value {
+                Value::Transitions(entries) => Some(entries),
+                _ => None,
+            })
+            .flatten()
+            .map(|entry| entry.property)
+            .collect();
+        transition_properties.sort_unstable();
+        transition_properties.dedup();
+        self.transition_properties = transition_properties;
         self.uses_layout_styles = uses_layout_styles;
         self.rules = rules;
         Ok(invalidation)
@@ -1442,6 +1830,42 @@ impl Styles {
                 Property::LinkStyleHover,
             ),
         })
+    }
+
+    /// Resolve every declared widget part for a node in its current state.
+    pub(crate) fn widget_parts(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Option<crate::parts::WidgetParts> {
+        if !self.uses_parts {
+            return None;
+        }
+        let winners = self.winners(path, context);
+        let value = |property: Property| {
+            winners[property as usize]
+                .map(|(_, value)| value)
+                .filter(|value| !matches!(value, Value::Initial))
+        };
+        let color =
+            |property| value(property).map(|value| self.color(value, Color::Default.into()).color);
+        let parts = Property::PARTS.map(|[foreground, background, style]| {
+            let flags = value(style).map(|value| flags_from(Some(value)));
+            let (foreground, background) = (color(foreground), color(background));
+            (foreground.is_some() || background.is_some() || flags.is_some()).then(|| {
+                let flags = flags.unwrap_or_default();
+                crate::parts::PartStyle {
+                    style: crate::TextStyle {
+                        foreground,
+                        background,
+                        bold: flags.bold,
+                    },
+                    attributes: flags.attributes,
+                }
+            })
+        });
+        let parts = crate::parts::WidgetParts::new(parts);
+        (parts != crate::parts::WidgetParts::default()).then_some(parts)
     }
 
     pub(crate) fn sibling_positions(
@@ -1522,6 +1946,14 @@ impl Styles {
             && matches!(
                 self.winners(path, context)[Property::Position as usize],
                 Some((_, Value::Absolute(true)))
+            )
+    }
+
+    pub(crate) fn screen_overlay(&self, path: &[&Node], context: SelectorContext<'_>) -> bool {
+        self.uses_screen_overlays
+            && matches!(
+                self.winners(path, context)[Property::ScreenOverlay as usize],
+                Some((_, Value::ScreenOverlay(true)))
             )
     }
 
@@ -1628,6 +2060,37 @@ impl Styles {
         })
     }
 
+    pub(crate) fn stream_height_limits(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> (u16, u16) {
+        if !self.uses_box_dimensions {
+            return (0, u16::MAX);
+        }
+        let values = self.winners(path, context);
+        let insets = crate::decoration::extent(Self::resolved_content_insets(&values).vertical());
+        let content_box = matches!(
+            values[Property::BoxSizing as usize],
+            Some((_, Value::ContentBox(true)))
+        );
+        let limit = |property: Property, fallback| match values[property as usize] {
+            Some((_, Value::Offset(length))) if matches!(length.unit, OffsetUnit::Cells) => {
+                let cells = length.value.round_ties_even() as u16;
+                if content_box {
+                    cells.saturating_add(insets)
+                } else {
+                    cells.max(insets)
+                }
+            }
+            _ => fallback,
+        };
+        (
+            limit(Property::MinHeight, 0),
+            limit(Property::MaxHeight, u16::MAX),
+        )
+    }
+
     pub(crate) fn alignment(
         &self,
         path: &[&Node],
@@ -1675,7 +2138,36 @@ impl Styles {
             row_gap: rule_cells(&values, Property::GridRowGap),
             column_tracks: tracks(Property::GridColumns),
             row_tracks: tracks(Property::GridRows),
+            item: None,
         })
+    }
+
+    /// The grid of an item grid `width` cells wide with `children` placed
+    /// children. The stylesheet supplies gutters and tracks, and the layout
+    /// property is ignored.
+    pub(crate) fn item_grid(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        item: crate::ItemGrid,
+        width: u16,
+        children: usize,
+    ) -> GridStyle<'_> {
+        let values = self.winners(path, context);
+        let tracks = |property: Property| match values[property as usize] {
+            Some((_, Value::GridTracks(tracks))) => tracks.as_slice(),
+            _ => &[],
+        };
+        let column_gap = rule_cells(&values, Property::GridColumnGap);
+        GridStyle {
+            columns: item.columns(width, column_gap, children),
+            rows: 0,
+            column_gap,
+            row_gap: rule_cells(&values, Property::GridRowGap),
+            column_tracks: tracks(Property::GridColumns),
+            row_tracks: tracks(Property::GridRows),
+            item: Some(item),
+        }
     }
 
     pub(crate) fn layout(
@@ -1736,7 +2228,8 @@ impl Styles {
         context: SelectorContext<'_>,
         align: TextAlign,
         overflow: TextOverflow,
-    ) -> Option<TextFlow> {
+        default_wrap: bool,
+    ) -> Option<ResolvedTextFlow> {
         if !self.uses_text_flow {
             return None;
         }
@@ -1744,24 +2237,41 @@ impl Styles {
         let text_align = winners[Property::TextAlign as usize];
         let text_wrap = winners[Property::TextWrap as usize];
         let text_overflow = winners[Property::TextOverflow as usize];
-        if text_align.is_none() && text_wrap.is_none() && text_overflow.is_none() {
+        let line_pad = match winners[Property::LinePad as usize] {
+            Some((_, Value::Cells(cells)))
+                if !matches!(text_wrap, Some((_, Value::WordWrap(false)))) =>
+            {
+                *cells
+            }
+            _ => 0,
+        };
+        if line_pad == 0 && text_align.is_none() && text_wrap.is_none() && text_overflow.is_none() {
             return None;
         }
         let align = match text_align {
             Some((_, Value::Align(align))) => *align,
             _ => align,
         };
-        Some(TextFlow {
-            align,
-            overflow: match text_overflow {
-                Some((_, Value::Overflow(overflow))) => *overflow,
-                _ if matches!(text_wrap, Some((_, Value::WordWrap(true)))) => TextOverflow::Wrap,
-                _ => overflow,
-            },
-            word_wrap: match text_wrap {
-                Some((_, Value::WordWrap(wrap))) => *wrap,
-                None => align == TextAlign::Justify && overflow == TextOverflow::Wrap,
-                Some(_) => false,
+        Some(ResolvedTextFlow {
+            line_pad,
+            flow: TextFlow {
+                align,
+                overflow: match text_overflow {
+                    Some((_, Value::Overflow(overflow))) => *overflow,
+                    _ if line_pad > 0 || matches!(text_wrap, Some((_, Value::WordWrap(true)))) => {
+                        TextOverflow::Wrap
+                    }
+                    _ => overflow,
+                },
+                word_wrap: match text_wrap {
+                    Some((_, Value::WordWrap(wrap))) => *wrap,
+                    _ if line_pad > 0 => true,
+                    None => {
+                        (default_wrap || align == TextAlign::Justify)
+                            && overflow == TextOverflow::Wrap
+                    }
+                    Some(_) => false,
+                },
             },
         })
     }
@@ -1816,7 +2326,120 @@ impl Styles {
     }
 
     fn winners(&self, path: &[&Node], context: SelectorContext<'_>) -> Winners<'_> {
-        self.winners_for(path, context, self.rules.iter().enumerate())
+        let mut winners = self.winners_for(path, context, self.rules.iter().enumerate());
+        self.overlay_motion(path, context, &mut winners);
+        winners
+    }
+
+    /// Overlay the sampled stylesheet transitions of the last node in `path`
+    /// on its raw cascade.
+    fn overlay_motion<'a>(
+        &'a self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        winners: &mut Winners<'a>,
+    ) {
+        if context.motion
+            && self.motion.has_samples()
+            && let Some(node) = path.last()
+        {
+            for &property in &self.transition_properties {
+                if let Some((priority, value)) = self.motion.sample(node.key, property) {
+                    winners[property as usize] = value.as_ref().map(|value| (*priority, value));
+                }
+            }
+        }
+    }
+
+    pub(crate) fn has_transition_state(&self) -> bool {
+        !self.transition_properties.is_empty() || !self.motion.is_empty()
+    }
+
+    /// Compare the winning values of every mounted node with the previous
+    /// pass, start or retarget stylesheet transitions and resample them.
+    /// Returns whether any sampled value changed.
+    pub(crate) fn sync_transitions(
+        &mut self,
+        root: Option<&Node>,
+        context: SelectorContext<'_>,
+        now: std::time::Duration,
+        reduced: bool,
+    ) -> bool {
+        let Some(root) = root.filter(|_| !self.transition_properties.is_empty()) else {
+            return self.motion.clear();
+        };
+        let siblings = self.sibling_positions(root, context);
+        let context = SelectorContext {
+            siblings: siblings.as_ref(),
+            ..context
+        };
+        let mut observed = Vec::new();
+        self.observe_transitions(root, context, &mut Vec::new(), &mut observed);
+        self.motion.sync(observed, now, reduced)
+    }
+
+    fn observe_transitions<'node>(
+        &self,
+        node: &'node Node,
+        context: SelectorContext<'_>,
+        path: &mut Vec<&'node Node>,
+        observed: &mut Vec<transition::Observed>,
+    ) {
+        path.push(node);
+        let winners = self.winners_for(path, context, self.rules.iter().enumerate());
+        let entries = match winners[Property::Transition as usize] {
+            Some((_, Value::Transitions(entries))) => entries.clone(),
+            _ => Vec::new(),
+        };
+        let unset: Priority = (false, (0, 0, 0), 0, 0);
+        let targets = self
+            .transition_properties
+            .iter()
+            .map(|&property| match winners[property as usize] {
+                Some((priority, Value::Initial)) => (property, None, priority),
+                Some((priority, value @ Value::Token(..))) => (
+                    property,
+                    Some(Value::Color(self.color(value, Color::Default.into()))),
+                    priority,
+                ),
+                Some((priority, value)) => (property, Some(value.clone()), priority),
+                None => (property, None, unset),
+            })
+            .collect();
+        observed.push(transition::Observed {
+            key: node.key,
+            generation: context
+                .components
+                .get(node.key)
+                .map_or(0, |component| component.id.generation),
+            entries,
+            targets,
+        });
+        node.visit_children(|child| self.observe_transitions(child, context, path, observed));
+        path.pop();
+    }
+
+    pub(crate) fn stream_layout_signature(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        output: &mut Vec<(usize, usize)>,
+    ) {
+        let winners = self.winners(path, context);
+        output.push((usize::MAX, usize::from(self.displayed(path, context))));
+        output.extend(self.rules.iter().enumerate().flat_map(|(rule, value)| {
+            value
+                .declarations
+                .iter()
+                .enumerate()
+                .filter_map(move |(index, declaration)| {
+                    let current = winners[declaration.property as usize]?;
+                    (declaration.property.affects_layout()
+                        && current.0.2 == rule
+                        && current.0.3 == index)
+                        .then_some((rule, index))
+                })
+        }));
     }
 
     fn winners_for<'a>(
@@ -1825,12 +2448,20 @@ impl Styles {
         context: SelectorContext<'_>,
         rules: impl Iterator<Item = (usize, &'a Rule)>,
     ) -> Winners<'a> {
+        self.winners_matching(rules, |selector| selector.matches(path, context))
+    }
+
+    fn winners_matching<'a>(
+        &'a self,
+        rules: impl Iterator<Item = (usize, &'a Rule)>,
+        matches: impl Fn(&Selector) -> bool,
+    ) -> Winners<'a> {
         let mut winners = [None; Property::COUNT];
         for (rule_order, rule) in rules {
             let Some(specificity) = rule
                 .selectors
                 .iter()
-                .filter(|selector| selector.matches(path, context))
+                .filter(|selector| matches(selector))
                 .map(|selector| selector.specificity)
                 .max()
             else {
@@ -1871,7 +2502,9 @@ impl Styles {
                 .inherited_text_rules
                 .iter()
                 .map(|&index| (index, &self.rules[index]));
-            let winners = self.winners_for(&path[..depth], context, rules);
+            let mut winners = self.winners_for(&path[..depth], context, rules);
+            // Ancestors pass their moving text values down as well.
+            self.overlay_motion(&path[..depth], context, &mut winners);
             let flags = flags_from(winners[Property::TextFlags as usize].map(|(_, value)| value));
             flags.apply(style);
             self.apply_underline_color(style, &winners);
@@ -1943,6 +2576,62 @@ impl Styles {
                 }
                 _ => unreachable!("resolve only visits cell style properties"),
             }
+        }
+        style
+    }
+
+    pub(crate) fn raised_opacity(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        mut opacity: u8,
+    ) -> u8 {
+        for end in (1..path.len()).rev() {
+            if opacity == 0 {
+                break;
+            }
+            if let Some((_, Value::Opacity(ancestor))) =
+                self.winners(&path[..end], context)[Property::Opacity as usize]
+            {
+                opacity = ((u16::from(opacity) * u16::from(*ancestor) + 127) / 255) as u8;
+            }
+        }
+        opacity
+    }
+
+    /// Resolve the automatic tooltip surface. Only rules whose selector is a lone `Tooltip`
+    /// type, optionally with `:dark`, `:light` or `:inline`, apply to it.
+    pub(crate) fn tooltip_style(
+        &self,
+        context: SelectorContext<'_>,
+        theme: crate::Theme,
+    ) -> PaintStyle {
+        let default = match (self.token("foreground"), self.token("panel")) {
+            (Some(foreground), Some(panel)) => Style {
+                foreground: foreground.color,
+                background: panel.color,
+                bold: false,
+            },
+            _ => Style {
+                foreground: Color::Indexed(0),
+                background: Color::White,
+                bold: theme.text.bold,
+            },
+        };
+        let winners = self.winners_matching(self.rules.iter().enumerate(), |selector| {
+            selector.rest.is_empty() && selector.first.matches_surface("tooltip", context)
+        });
+        let mut style = PaintStyle::from(default);
+        flags_from(winners[Property::TextFlags as usize].map(|(_, value)| value)).apply(&mut style);
+        if let Some((_, Value::Bold(bold))) = winners[Property::Bold as usize] {
+            style.bold = *bold;
+        }
+        self.apply_underline_color(&mut style, &winners);
+        if let Some((_, value)) = winners[Property::Foreground as usize] {
+            style.foreground = self.color(value, default.foreground.into());
+        }
+        if let Some((_, value)) = winners[Property::Background as usize] {
+            style.background = self.color(value, default.background.into());
         }
         style
     }
@@ -2072,12 +2761,30 @@ impl Styles {
         .combined(Self::spacing(winners, Property::PADDING))
     }
 
+    pub(crate) fn margins_enabled(&self) -> bool {
+        self.uses_margins || self.rule_margins
+    }
+
+    /// The resolved margin. A rule supplies orientation defaults for each
+    /// side that no matching declaration sets.
     pub(crate) fn margin(&self, path: &[&Node], context: SelectorContext<'_>) -> EdgeInsets {
-        if self.uses_margins {
-            Self::spacing(&self.winners(path, context), Property::MARGIN)
-        } else {
-            EdgeInsets::default()
+        let defaults = match path.last().map(|node| &node.kind) {
+            Some(crate::view::Kind::Chrome(crate::Chrome::Rule(rule))) => rule.default_margin(),
+            _ => [0; 4],
+        };
+        if !self.uses_margins {
+            return EdgeInsets::new(defaults);
         }
+        let winners = self.winners(path, context);
+        let mut sides = defaults;
+        for (side, property) in sides.iter_mut().zip(Property::MARGIN) {
+            match winners[property as usize] {
+                Some((_, Value::Spacing(cells))) => *side = i32::from(*cells),
+                Some(_) => *side = 0,
+                None => {}
+            }
+        }
+        EdgeInsets::new(sides)
     }
 
     pub(crate) fn placement(
@@ -2088,7 +2795,7 @@ impl Styles {
         viewport: crate::Size,
     ) -> PlacementStyle {
         let visible = self.visibility(path, context);
-        if !self.uses_offsets {
+        if !self.uses_offsets && !self.uses_constraints {
             return PlacementStyle {
                 visible,
                 ..PlacementStyle::default()
@@ -2105,6 +2812,12 @@ impl Styles {
                 offset(Property::OffsetX, bounds.width),
                 offset(Property::OffsetY, bounds.height),
             ),
+            constraints: [Property::ConstrainX, Property::ConstrainY].map(|property| match winners
+                [property as usize]
+            {
+                Some((_, Value::Constraint(constraint))) => *constraint,
+                _ => PlacementConstraint::None,
+            }),
         }
     }
 
@@ -2292,9 +3005,60 @@ impl Styles {
 
     pub(crate) fn quantize(&self, style: Style) -> Style {
         Style {
-            foreground: self.depth.resolve(style.foreground),
-            background: self.depth.resolve(style.background),
+            foreground: self.project(style.foreground),
+            background: self.project(style.background),
             ..style
+        }
+    }
+
+    /// A resolved theme or stylesheet color token.
+    pub(crate) fn token_color(&self, name: &str) -> Option<Color> {
+        self.resolved_tokens.get(name).copied()
+    }
+
+    /// Whether the final frame needs a color conversion pass.
+    pub(crate) fn projects_colors(&self) -> bool {
+        self.depth != ColorDepth::TrueColor
+            || self.no_color_preference
+            || self.color_policy.palette == crate::PaletteHandling::Rgb
+    }
+
+    /// `:ansi` follows palette handling only.
+    pub(crate) fn ansi_state(&self) -> bool {
+        self.color_policy.palette == crate::PaletteHandling::Native
+    }
+
+    /// `:nocolor` follows the explicit or sampled preference and monochrome depth.
+    pub(crate) fn no_color_state(&self) -> bool {
+        self.no_color_preference || self.depth == ColorDepth::Monochrome
+    }
+
+    /// Convert one completed-frame color through the session policy and depth.
+    pub(crate) fn project(&self, color: Color) -> Color {
+        if self.depth == ColorDepth::Monochrome {
+            return Color::Default;
+        }
+        match self.color_policy.palette {
+            crate::PaletteHandling::Native if self.no_color_preference => Color::Default,
+            crate::PaletteHandling::Native => self.depth.resolve(color),
+            crate::PaletteHandling::Rgb => {
+                let Some([red, green, blue]) = self.color_policy.export_rgb(color) else {
+                    return Color::Default;
+                };
+                if !self.no_color_preference {
+                    return self.depth.resolve(Color::Rgb(red, green, blue));
+                }
+                let level = ((2126 * u32::from(red)
+                    + 7152 * u32::from(green)
+                    + 722 * u32::from(blue)
+                    + 5000)
+                    / 10000) as u8;
+                if self.depth == ColorDepth::Indexed {
+                    nearest_neutral(level)
+                } else {
+                    Color::Rgb(level, level, level)
+                }
+            }
         }
     }
 
@@ -2602,10 +3366,10 @@ impl Compound {
                 .id
                 .as_deref()
                 .is_none_or(|id| node.selector_id.as_deref() == Some(id))
-            && self
-                .classes
-                .iter()
-                .all(|class| node.classes.iter().any(|value| value == class))
+            && self.classes.iter().all(|class| {
+                node.classes.iter().any(|value| value == class)
+                    || context.screen.matches(node.key, class)
+            })
             && self.states.iter().all(|state| match state {
                 State::Focus => Some(node.key) == context.focus,
                 State::CanFocus => node.can_focus_for_style(
@@ -2627,10 +3391,27 @@ impl Compound {
                     |siblings| !siblings.parents_with_children.contains(&node.key),
                 ),
                 State::Inline => context.inline,
+                State::Ansi => context.ansi,
+                State::NoColor => context.no_color,
+                State::MaximizedView => context.maximized_view,
                 State::Appearance(appearance) => context.appearance == Some(*appearance),
                 State::Sibling(selector) => context.siblings.is_some_and(|siblings| {
                     siblings.matches(node.key, selector, context.visible_parity)
                 }),
+            })
+    }
+}
+
+impl Compound {
+    /// Match a runtime surface that has a type name but no node, id, classes or interaction.
+    fn matches_surface(&self, kind: &str, context: SelectorContext<'_>) -> bool {
+        self.kind.as_deref() == Some(kind)
+            && self.id.is_none()
+            && self.classes.is_empty()
+            && self.states.iter().all(|state| match state {
+                State::Inline => context.inline,
+                State::Appearance(appearance) => context.appearance == Some(*appearance),
+                _ => false,
             })
     }
 }
@@ -2794,6 +3575,9 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
                     "enabled" => State::Enabled,
                     "empty" => State::Empty,
                     "inline" => State::Inline,
+                    "ansi" => State::Ansi,
+                    "nocolor" => State::NoColor,
+                    "maximized-view" => State::MaximizedView,
                     "light" => State::Appearance(ThemeAppearance::Light),
                     "dark" => State::Appearance(ThemeAppearance::Dark),
                     "first-child" => State::Sibling(SiblingSelector::First),
@@ -2828,6 +3612,129 @@ fn take_identifier<'a>(cursor: &mut &'a str) -> Option<&'a str> {
     Some(identifier)
 }
 
+/// Resolve one hyphenated longhand property name.
+fn longhand(name: &str) -> Option<Property> {
+    Some(match name {
+        "color" => Property::Foreground,
+        "background" => Property::Background,
+        "background-tint" => Property::BackgroundTint,
+        "tint" => Property::Tint,
+        "opacity" => Property::Opacity,
+        "text-opacity" => Property::TextOpacity,
+        "link-color" => Property::LinkColor,
+        "link-background" => Property::LinkBackground,
+        "link-style" => Property::LinkStyle,
+        "link-color-hover" => Property::LinkColorHover,
+        "link-background-hover" => Property::LinkBackgroundHover,
+        "link-style-hover" => Property::LinkStyleHover,
+        "pointer" => Property::Pointer,
+        "offset-x" => Property::OffsetX,
+        "offset-y" => Property::OffsetY,
+        "constrain-x" => Property::ConstrainX,
+        "constrain-y" => Property::ConstrainY,
+        "overlay" => Property::ScreenOverlay,
+        "visibility" => Property::Visibility,
+        "display" => Property::Display,
+        "layer" => Property::Layer,
+        "layers" => Property::Layers,
+        "position" => Property::Position,
+        "dock" => Property::Dock,
+        "split" => Property::Split,
+        "width" => Property::Width,
+        "height" => Property::Height,
+        "min-width" => Property::MinWidth,
+        "min-height" => Property::MinHeight,
+        "max-width" => Property::MaxWidth,
+        "expand" => Property::Expand,
+        "max-height" => Property::MaxHeight,
+        "box-sizing" => Property::BoxSizing,
+        "align-horizontal" => Property::AlignX,
+        "align-vertical" => Property::AlignY,
+        "content-align-horizontal" => Property::ContentAlignX,
+        "content-align-vertical" => Property::ContentAlignY,
+        "layout" => Property::Layout,
+        "grid-size-columns" => Property::GridColumnCount,
+        "grid-size-rows" => Property::GridRowCount,
+        "grid-gutter-horizontal" => Property::GridColumnGap,
+        "grid-gutter-vertical" => Property::GridRowGap,
+        "grid-columns" => Property::GridColumns,
+        "grid-rows" => Property::GridRows,
+        "column-span" => Property::ColumnSpan,
+        "row-span" => Property::RowSpan,
+        "shadow" => Property::Shadow,
+        "padding-top" => Property::PaddingTop,
+        "padding-right" => Property::PaddingRight,
+        "padding-bottom" => Property::PaddingBottom,
+        "padding-left" => Property::PaddingLeft,
+        "margin-top" => Property::MarginTop,
+        "margin-right" => Property::MarginRight,
+        "margin-bottom" => Property::MarginBottom,
+        "margin-left" => Property::MarginLeft,
+        "text-align" => Property::TextAlign,
+        "text-wrap" => Property::TextWrap,
+        "text-overflow" => Property::TextOverflow,
+        "line-pad" => Property::LinePad,
+        "hatch" => Property::Hatch,
+        "keyline" => Property::Keyline,
+        "outline-top" => Property::OutlineTop,
+        "outline-right" => Property::OutlineRight,
+        "outline-bottom" => Property::OutlineBottom,
+        "outline-left" => Property::OutlineLeft,
+        "border-top" => Property::BorderTop,
+        "border-right" => Property::BorderRight,
+        "border-bottom" => Property::BorderBottom,
+        "border-left" => Property::BorderLeft,
+        "border-merge" => Property::BorderMerge,
+        "border-title-align" => Property::BorderTitleAlign,
+        "border-title-background" => Property::BorderTitleBackground,
+        "border-title-color" => Property::BorderTitleColor,
+        "border-title-style" => Property::BorderTitleStyle,
+        "border-subtitle-align" => Property::BorderSubtitleAlign,
+        "border-subtitle-background" => Property::BorderSubtitleBackground,
+        "border-subtitle-color" => Property::BorderSubtitleColor,
+        "border-subtitle-style" => Property::BorderSubtitleStyle,
+        "bold" => Property::Bold,
+        "text-style" => Property::TextFlags,
+        "underline-color" => Property::UnderlineColor,
+        "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
+        "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
+        "scrollbar-visibility" => Property::ScrollbarVisibility,
+        "overflow-x" => Property::OverflowX,
+        "overflow-y" => Property::OverflowY,
+        "scrollbar-gutter" => Property::ScrollbarGutter,
+        "scrollbar-background" => Property::ScrollbarTrack,
+        "scrollbar-color" => Property::ScrollbarThumb,
+        "scrollbar-background-hover" => Property::ScrollbarHoverTrack,
+        "scrollbar-color-hover" => Property::ScrollbarHoverThumb,
+        "scrollbar-background-active" => Property::ScrollbarActiveTrack,
+        "scrollbar-color-active" => Property::ScrollbarActiveThumb,
+        "scrollbar-corner-color" => Property::ScrollbarCorner,
+        name => Property::part_property(name)?,
+    })
+}
+
+/// Resolve a property name, including shorthands, to the longhands it sets.
+fn property_group(name: &str) -> Option<Vec<Property>> {
+    Some(match name {
+        "align" => vec![Property::AlignX, Property::AlignY],
+        "content-align" => vec![Property::ContentAlignX, Property::ContentAlignY],
+        "grid-size" => vec![Property::GridColumnCount, Property::GridRowCount],
+        "grid-gutter" => vec![Property::GridRowGap, Property::GridColumnGap],
+        "overflow" => vec![Property::OverflowX, Property::OverflowY],
+        "offset" => vec![Property::OffsetX, Property::OffsetY],
+        "constrain" => vec![Property::ConstrainX, Property::ConstrainY],
+        "padding" => Property::PADDING.to_vec(),
+        "margin" => Property::MARGIN.to_vec(),
+        "scrollbar-size" => vec![
+            Property::ScrollbarHorizontalSize,
+            Property::ScrollbarVerticalSize,
+        ],
+        "outline" => Property::OUTLINE.to_vec(),
+        "border" => Property::BORDER.to_vec(),
+        _ => vec![longhand(name)?],
+    })
+}
+
 fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
     let property = property.trim();
     let value = value.trim();
@@ -2838,6 +3745,12 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
         value,
         important,
     };
+    if property == "transition" {
+        return Some(vec![declaration(
+            Property::Transition,
+            transition::parse(value)?,
+        )]);
+    }
     if matches!(property, "align" | "content-align") {
         let alignment = if value == "initial" {
             [Value::Initial, Value::Initial]
@@ -2929,6 +3842,26 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 .collect(),
         );
     }
+    if property == "constrain" {
+        let axes = if value == "initial" {
+            [Value::Initial, Value::Initial]
+        } else {
+            let mut fields = value.split_ascii_whitespace();
+            let x = PlacementConstraint::parse(fields.next()?)?;
+            let y = fields.next().map_or(Some(x), PlacementConstraint::parse)?;
+            if fields.next().is_some() {
+                return None;
+            }
+            [Value::Constraint(x), Value::Constraint(y)]
+        };
+        return Some(
+            [Property::ConstrainX, Property::ConstrainY]
+                .into_iter()
+                .zip(axes)
+                .map(|(property, value)| declaration(property, value))
+                .collect(),
+        );
+    }
     let spacing = match property {
         "padding" => Some(Property::PADDING),
         "margin" => Some(Property::MARGIN),
@@ -2990,99 +3923,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 .into(),
         );
     }
-    let property = match property {
-        "color" => Property::Foreground,
-        "background" => Property::Background,
-        "background-tint" => Property::BackgroundTint,
-        "tint" => Property::Tint,
-        "opacity" => Property::Opacity,
-        "text-opacity" => Property::TextOpacity,
-        "link-color" => Property::LinkColor,
-        "link-background" => Property::LinkBackground,
-        "link-style" => Property::LinkStyle,
-        "link-color-hover" => Property::LinkColorHover,
-        "link-background-hover" => Property::LinkBackgroundHover,
-        "link-style-hover" => Property::LinkStyleHover,
-        "pointer" => Property::Pointer,
-        "offset-x" => Property::OffsetX,
-        "offset-y" => Property::OffsetY,
-        "visibility" => Property::Visibility,
-        "display" => Property::Display,
-        "layer" => Property::Layer,
-        "layers" => Property::Layers,
-        "position" => Property::Position,
-        "dock" => Property::Dock,
-        "split" => Property::Split,
-        "width" => Property::Width,
-        "height" => Property::Height,
-        "min-width" => Property::MinWidth,
-        "min-height" => Property::MinHeight,
-        "max-width" => Property::MaxWidth,
-        "expand" => Property::Expand,
-        "max-height" => Property::MaxHeight,
-        "box-sizing" => Property::BoxSizing,
-        "align-horizontal" => Property::AlignX,
-        "align-vertical" => Property::AlignY,
-        "content-align-horizontal" => Property::ContentAlignX,
-        "content-align-vertical" => Property::ContentAlignY,
-        "layout" => Property::Layout,
-        "grid-size-columns" => Property::GridColumnCount,
-        "grid-size-rows" => Property::GridRowCount,
-        "grid-gutter-horizontal" => Property::GridColumnGap,
-        "grid-gutter-vertical" => Property::GridRowGap,
-        "grid-columns" => Property::GridColumns,
-        "grid-rows" => Property::GridRows,
-        "column-span" => Property::ColumnSpan,
-        "row-span" => Property::RowSpan,
-        "shadow" => Property::Shadow,
-        "padding-top" => Property::PaddingTop,
-        "padding-right" => Property::PaddingRight,
-        "padding-bottom" => Property::PaddingBottom,
-        "padding-left" => Property::PaddingLeft,
-        "margin-top" => Property::MarginTop,
-        "margin-right" => Property::MarginRight,
-        "margin-bottom" => Property::MarginBottom,
-        "margin-left" => Property::MarginLeft,
-        "text-align" => Property::TextAlign,
-        "text-wrap" => Property::TextWrap,
-        "text-overflow" => Property::TextOverflow,
-        "hatch" => Property::Hatch,
-        "keyline" => Property::Keyline,
-        "outline-top" => Property::OutlineTop,
-        "outline-right" => Property::OutlineRight,
-        "outline-bottom" => Property::OutlineBottom,
-        "outline-left" => Property::OutlineLeft,
-        "border-top" => Property::BorderTop,
-        "border-right" => Property::BorderRight,
-        "border-bottom" => Property::BorderBottom,
-        "border-left" => Property::BorderLeft,
-        "border-merge" => Property::BorderMerge,
-        "border-title-align" => Property::BorderTitleAlign,
-        "border-title-background" => Property::BorderTitleBackground,
-        "border-title-color" => Property::BorderTitleColor,
-        "border-title-style" => Property::BorderTitleStyle,
-        "border-subtitle-align" => Property::BorderSubtitleAlign,
-        "border-subtitle-background" => Property::BorderSubtitleBackground,
-        "border-subtitle-color" => Property::BorderSubtitleColor,
-        "border-subtitle-style" => Property::BorderSubtitleStyle,
-        "bold" => Property::Bold,
-        "text-style" => Property::TextFlags,
-        "underline-color" => Property::UnderlineColor,
-        "scrollbar-size-horizontal" => Property::ScrollbarHorizontalSize,
-        "scrollbar-size-vertical" => Property::ScrollbarVerticalSize,
-        "scrollbar-visibility" => Property::ScrollbarVisibility,
-        "overflow-x" => Property::OverflowX,
-        "overflow-y" => Property::OverflowY,
-        "scrollbar-gutter" => Property::ScrollbarGutter,
-        "scrollbar-background" => Property::ScrollbarTrack,
-        "scrollbar-color" => Property::ScrollbarThumb,
-        "scrollbar-background-hover" => Property::ScrollbarHoverTrack,
-        "scrollbar-color-hover" => Property::ScrollbarHoverThumb,
-        "scrollbar-background-active" => Property::ScrollbarActiveTrack,
-        "scrollbar-color-active" => Property::ScrollbarActiveThumb,
-        "scrollbar-corner-color" => Property::ScrollbarCorner,
-        _ => return None,
-    };
+    let property = longhand(property)?;
     let value = if value == "initial" {
         Value::Initial
     } else {
@@ -3103,12 +3944,17 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::Keyline => parse_keyline(value)?,
             Property::Pointer => Value::Pointer(parse_pointer_shape(value)?),
             Property::OffsetX | Property::OffsetY => Value::Offset(OffsetAmount::parse(value)?),
+            Property::ConstrainX | Property::ConstrainY => {
+                Value::Constraint(PlacementConstraint::parse(value)?)
+            }
+            Property::ScreenOverlay => Value::ScreenOverlay(keyword(value, "screen", "none")?),
             Property::Visibility => Value::Visible(keyword(value, "visible", "hidden")?),
             Property::Display => Value::Visible(keyword(value, "block", "none")?),
             Property::Position => Value::Absolute(keyword(value, "absolute", "relative")?),
             Property::Layout => Value::Layout(match value {
                 "horizontal" => LayoutKind::Horizontal,
                 "vertical" => LayoutKind::Vertical,
+                "stream" => LayoutKind::Stream,
                 "grid" => LayoutKind::Grid,
                 _ => return None,
             }),
@@ -3209,6 +4055,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 "justify" => TextAlign::Justify,
                 _ => return None,
             }),
+            Property::LinePad => Value::Cells(value.parse::<std::num::NonZeroU16>().ok()?.get()),
             Property::TextWrap => Value::WordWrap(keyword(value, "wrap", "nowrap")?),
             Property::TextOverflow => Value::Overflow(match value {
                 "fold" => TextOverflow::Wrap,
@@ -3260,6 +4107,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 Value::ScrollOverflow(parse_scroll_overflow(value)?)
             }
             Property::ScrollbarGutter => Value::Stable(keyword(value, "stable", "auto")?),
+            part if part.is_part() => parse_part_value(part, value)?,
             _ => parse_color(value, property == Property::Foreground)?,
         }
     };
@@ -3474,6 +4322,21 @@ fn keyword(value: &str, yes: &str, no: &str) -> Option<bool> {
         Some(false)
     } else {
         None
+    }
+}
+
+fn parse_part_value(property: Property, value: &str) -> Option<Value> {
+    if Property::PARTS
+        .iter()
+        .any(|[_, _, style]| *style == property)
+    {
+        return Some(Value::TextFlags(parse_text_flags(value)?));
+    }
+    // Part colors paint inside widget text, so they must be opaque.
+    match parse_color(value, false)? {
+        Value::Color(color) if color.opacity == 255 => Some(Value::Color(color)),
+        Value::Token(token, 255) => Some(Value::Token(token, 255)),
+        _ => None,
     }
 }
 

@@ -1,5 +1,6 @@
 """Verify options through the staged bindings and exercise live viewports in a PTY."""
 
+import datetime
 import fcntl
 import json
 import os
@@ -118,6 +119,1051 @@ def verify_text_effects(request, wait, output, backend):
     assert b'"hidden":true' in output and b'"dim":true' in output, (backend, output)
 
 
+def verify_live_tooltip(master, send, request, wait, output):
+    """Show an automatic tooltip from a real pointer report and clear it on terminal blur."""
+    request({"op": "submit", "root": {"kind": "column", "key": 2, "children": [
+        {"kind": "label", "key": 5, "text": "Hover", "tooltip": "Live hint"},
+    ]}}, b'"lifecycle"')
+    request({"op": "tooltip_options", "delay_ms": 150}, b'"delay_ms":150')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # Requests and terminal reports share the PTY, so report only while the poll waits.
+    send({"op": "poll_interaction", "timeout_ms": 3000})
+    time.sleep(0.2)
+    os.write(master, b"\x1b[<35;2;1M")
+    wait(b'"target":5')
+    request({"op": "tooltip"}, b'"source":5')
+    time.sleep(0.3)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert b"Live" in output and b"hint" in output, output
+    request({"op": "tooltip"}, b'"visible":true')
+    wait(b'}\n')
+    assert b'"bounds":{"height":1,"width":11,"x":1,"y":1}' in output, output
+    request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":"L"')
+    wait(b'}\n')
+    assert b'"owner":2' in output, output
+    send({"op": "poll_interaction", "timeout_ms": 3000})
+    time.sleep(0.2)
+    os.write(master, b"\x1b[O")
+    wait(b'"terminal_focus"')
+    request({"op": "tooltip"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
+
+
+def verify_live_command_fuzzy(master, send, request, wait, output):
+    """Keys typed in a real terminal drive an opt-in fuzzy query whose offsets mark cells."""
+    def reply(payload, marker, end=b'}\n'):
+        request(payload, marker)
+        wait(end)
+        line = output.decode(errors="replace").strip().splitlines()[-1]
+        return json.loads(re.split(r"\x1b\[[0-9;?]*[A-Za-z]", line)[-1])
+
+    field = {"kind": "editor", "key": 81, "mode": "field"}
+    request({"op": "submit", "root": {"kind": "column", "key": 80, "children": [field]}},
+            b'"lifecycle"')
+    request({"op": "focus", "key": 81}, b"null")
+    for key in (b"q", b"t"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, key)
+        wait(b'"target":81')
+        wait(b'}\n')
+    text = reply({"op": "widget_state", "key": 81}, b'"value"')["value"]
+    assert text == "qt", text
+    request({"op": "set_command_providers", "providers": ["app", "system"]}, b"null")
+    query = reply({"op": "begin_command_query", "text": text, "mode": "fuzzy"}, b'"ticket"')
+    assert query["mode"] == "fuzzy", query
+
+    def entry(id, label, action):
+        return {"id": id, "label": label, "description": "", "available": True, "action": action}
+
+    for provider, entries in [
+        ("system", [entry("start", "Quick start", 3), entry("theme", "Theme", 4)]),
+        ("app", [entry("shot", "Screenshot", 5), entry("quit", "Quit", 1),
+                 entry("quiet", "Toggle quiet mode", 2)]),
+    ]:
+        request({"op": "publish_commands", "ticket": query["ticket"], "provider": provider,
+                 "entries": entries}, b'{"accepted":true}')
+    matches = reply({"op": "command_matches"}, b'"offsets"', end=b']\n')
+    assert [(row["entry"]["label"], row["offsets"]) for row in matches] == [
+        ("Quit", [0, 3]), ("Toggle quiet mode", [7, 11]), ("Quick start", [0, 7]),
+    ], matches
+    # Paint each ranked label with its matched characters in bold.
+    rows = [{"kind": "rich_text", "key": 90 + index, "spans": [
+        {"text": character, "style": {"bold": offset in row["offsets"]}}
+        for offset, character in enumerate(row["entry"]["label"])
+    ]} for index, row in enumerate(matches)]
+    request({"op": "submit", "root": {"kind": "column", "key": 80, "children": [field, *rows]}},
+            b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    for column, row, symbol, bold in [(0, 1, "Q", True), (1, 1, "u", False), (3, 1, "t", True),
+                                      (7, 2, "q", True), (11, 2, "t", True), (0, 2, "T", False),
+                                      (0, 3, "Q", True), (7, 3, "t", True)]:
+        cell = reply({"op": "inspect_cell", "column": column, "row": row}, b'"symbol"')
+        assert (cell["symbol"], cell["bold"]) == (symbol, bold), (column, row, cell)
+    request({"op": "invoke_command", "provider": "app", "id": "quit"}, b'{"action":1,"kind":"action"}')
+    request({"op": "command_matches"}, b"[]")
+
+
+def verify_live_breakpoints(slave, process, request, wait):
+    """Real terminal resizes switch the screen's breakpoint classes and restyle the next frame."""
+    request({"op": "stylesheet", "css": "#side { width: 6; } .-narrow #side { display: none; }"},
+            b"null")
+    request({"op": "submit", "root": {"kind": "row", "key": 70, "children": [
+        {"kind": "label", "key": 71, "id": "side", "text": "Side"},
+        {"kind": "label", "key": 72, "text": "Main"},
+    ]}}, b'"lifecycle"')
+    request({"op": "set_breakpoints", "horizontal": [[0, "-narrow"], [24, "-wide"]],
+             "vertical": [[0, "-short"], [8, "-tall"]]}, b'{"classes":["-wide","-tall"]}')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The terminal writes only changed cells, so inspect the committed frame.
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"S"')
+    wait(b'}\n')
+
+    def resize(columns, classes, symbol):
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, columns, 0, 0))
+        os.kill(process.pid, signal.SIGWINCH)
+        request({"op": "poll_interaction", "timeout_ms": 1500}, b'"resized"')
+        wait(b'}\n')
+        request({"op": "breakpoint_classes"}, classes)
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        request({"op": "inspect_cell", "column": 0, "row": 0}, symbol)
+        wait(b'}\n')
+
+    resize(20, b'{"classes":["-narrow","-tall"]}', b'"symbol":"M"')
+    resize(26, b'{"classes":["-wide","-tall"]}', b'"symbol":"S"')
+    request({"op": "set_breakpoints"}, b'{"classes":[]}')
+    request({"op": "stylesheet", "css": ""}, b"null")
+
+
+def verify_live_component_notifications(master, slave, process, send, request, wait):
+    """Real terminal resizes and pointer drags reach subscribed components as notifications."""
+    request({"op": "stylesheet", "css": "#half { width: 50%; }"}, b"null")
+    request({"op": "submit", "root": {"kind": "column", "key": 70, "children": [
+        {"kind": "label", "key": 71, "id": "half", "text": "Half"},
+        {"kind": "editor", "key": 72, "mode": "field", "value": "hello world"},
+    ]}}, b'"lifecycle"')
+    request({"op": "component_notifications", "key": 71, "enabled": True}, b"null")
+    request({"op": "component_notifications", "key": 72, "enabled": True}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    for marker in [b'"key":71},"kind":"show"}',
+                   b'"key":71},"kind":"resize","size":{"columns":13,"rows":1},'
+                   b'"virtual_size":{"columns":13,"rows":1}}',
+                   b'"key":72},"kind":"show"}',
+                   b'"key":72},"kind":"resize","size":{"columns":26,"rows":1}']:
+        request({"op": "poll_component_notification"}, marker)
+    request({"op": "poll_component_notification"}, b"null")
+
+    def resize(columns, half):
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, columns, 0, 0))
+        os.kill(process.pid, signal.SIGWINCH)
+        request({"op": "poll_interaction", "timeout_ms": 1500}, b'"resized"')
+        wait(b'}\n')
+        request({"op": "poll_component_notification"},
+                f'"key":71}},"kind":"resize","size":{{"columns":{half},"rows":1}}'.encode())
+        request({"op": "poll_component_notification"},
+                f'"key":72}},"kind":"resize","size":{{"columns":{columns},"rows":1}}'.encode())
+        request({"op": "poll_component_notification"}, b"null")
+
+    resize(20, 10)
+    resize(26, 13)
+    # A live press on the field captures the pointer for its drag, and the release ends it.
+    for report in (b"\x1b[<0;3;2M", b"\x1b[<32;6;2M"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, report)
+        wait(b'"target":72')
+        wait(b'}\n')
+    request({"op": "poll_component_notification"}, b'"key":72},"kind":"capture"}')
+    request({"op": "poll_component_notification"}, b"null")
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x1b[<0;6;2m")
+    wait(b'"target":72')
+    wait(b'}\n')
+    request({"op": "poll_component_notification"}, b'"key":72},"kind":"release"}')
+    request({"op": "poll_component_notification"}, b"null")
+    request({"op": "stylesheet", "css": ""}, b"null")
+
+
+def verify_live_system_commands(master, send, request, wait, output):
+    """A real Ctrl+C shows the quit hint, and the Keys command docks the help panel."""
+    # An earlier check registers an application provider named "system", which
+    # the built-in provider reserves while it is enabled.
+    request({"op": "set_command_providers", "providers": []}, b"null")
+    request({"op": "submit", "root": {"kind": "column", "key": 80, "children": [
+        {"kind": "button", "key": 81, "text": "Edit", "action": 81, "help": "Edit guide"},
+    ]}}, b'"lifecycle"')
+    request({"op": "bind_key", "scope": "screen", "binding": {
+        "shortcut": {"key": {"character": "q"}, "modifiers": {"control": True}},
+        "action": 90, "label": "Quit"}}, b"null")
+    request({"op": "set_system_commands", "provider": True, "quit_action": 90}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The raw terminal delivers Ctrl+C as a key, so the session stays open.
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x03")
+    wait(b'"outcome":{"kind":"updated"},"target":81')
+    request({"op": "notifications"}, b'"title":"Do you want to quit?"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 15, "row": 4}, b'"symbol":"C"')
+    wait(b'}\n')
+    assert b'"bold":true' in output, output
+    request({"op": "clear_notifications"}, b'{"cleared":1}')
+    request({"op": "begin_command_query", "text": "keys"}, b'"ticket"')
+    request({"op": "invoke_command", "provider": "system", "id": "keys"}, b'"help_panel":true')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 7}, "\u258f".encode())
+    request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":"C"')
+    request({"op": "set_help_panel", "shown": False}, b"null")
+    request({"op": "set_system_commands"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 7}, b'"symbol":" "')
+
+
+def verify_terminal_effects(request, wait, output, snapshot_bytes):
+    """Clipboard export and bell write their exact commands without repainting the frame."""
+    import base64
+
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    before = snapshot_bytes()
+    request({"op": "transport_capabilities"}, b'"clipboard_export":false')
+    assert b'"bell":true' in output, output
+    text = "Grüße 界\n\x07"
+    request({"op": "copy_to_clipboard", "text": text}, b'"reason":"disabled"')
+    assert b"\x1b]52;" not in output, output
+    request({"op": "set_clipboard_export", "enabled": True}, b"null")
+    request({"op": "transport_capabilities"}, b'"clipboard_export":true')
+    request({"op": "copy_to_clipboard", "text": text}, b'{"effect":"emitted"}')
+    command = b"\x1b]52;c;" + base64.b64encode(text.encode()) + b"\x1b\\"
+    assert output.count(b"\x1b]52;") == 1 and output.startswith(command), output
+    request({"op": "clipboard"}, json.dumps(text, ensure_ascii=False).encode())
+    request({"op": "bell"}, b'{"effect":"emitted"}')
+    assert output.startswith(b"\x07") and output.count(b"\x07") == 1, output
+    request({"op": "copy_to_clipboard", "text": ""}, b'{"effect":"emitted"}')
+    assert output.startswith(b"\x1b]52;c;\x1b\\") and output.count(b"\x1b]52;") == 1, output
+    request({"op": "clipboard"}, b'""')
+    request({"op": "set_clipboard_export", "enabled": False}, b"null")
+    request({"op": "copy_to_clipboard", "text": "local"}, b'"reason":"disabled"')
+    assert b"\x1b]52;" not in output, output
+    request({"op": "clipboard"}, b'"local"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert snapshot_bytes() == before
+    request({"op": "set_clipboard_export", "enabled": True}, b"null")
+
+
+def verify_live_scroll_motion(master, send, request, wait, output):
+    """Route a real pointer press against a timed scroll's sampled offset."""
+    rows = [{"kind": "label", "key": 100 + row, "text": f"M{row:02}"} for row in range(30)]
+    request({"op": "submit", "root": {"kind": "scroll", "key": 60, "columns": 26, "rows": 30,
+                                      "content": {"kind": "column", "key": 61, "children": rows}}},
+            b'"lifecycle"')
+    # Two rows over four seconds keep the intermediate offset for two seconds.
+    request({"op": "scroll_to", "key": 60, "y": 2,
+             "motion": {"timing": {"millis": 4000}, "action": 62}}, b"null")
+    time.sleep(1.2)
+    request({"op": "scroll_state", "key": 60}, b'"y":1')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"1"')
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x1b[<0;2;2M")
+    wait(b'"target":102')
+    wait(b'}\n')
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x1b[<0;2;2m")
+    wait(b'"target":102')
+    wait(b'}\n')
+    request({"op": "poll_runtime"}, b"null")
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    request({"op": "scroll_state", "key": 60}, b'"y":2')
+    request({"op": "poll_runtime"}, b'"kind":"scroll_complete"')
+    wait(b'}\n')
+    assert b'"action":62' in output and b'"owner":60' in output, output
+    request({"op": "poll_runtime"}, b"null")
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"2"')
+
+
+def verify_live_loading(master, send, request, wait, output):
+    """A loading cover animates while a poll waits idle and blocks real input to its subtree."""
+    fixture = Path(__file__).parent / "fixtures" / "loading-covers.ndjson"
+    scene = next(step["request"] for step in map(json.loads, fixture.read_text().splitlines())
+                 if step["request"]["op"] == "submit")
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "stylesheet", "css": "#box { height: 4; }"}, b"null")
+    request(scene, b'"lifecycle"')
+    request({"op": "focus", "key": 4}, b"null")
+    request({"op": "set_loading", "key": 2, "loading": True}, b'{"changed":true}')
+    request({"op": "draw"}, b'"focus":9')
+    wait(b'}\n')
+    # A 26-column box centers the dots in columns 8-16 of its second row.
+    request({"op": "inspect_cell", "column": 8, "row": 1}, '"symbol":"●"'.encode())
+    request({"op": "inspect_cell", "column": 25, "row": 0}, b'"owner":null')
+    # No input arrives, yet the dots repaint on the realtime clock.
+    send({"op": "poll_interaction", "timeout_ms": 700})
+    wait(b"null")
+    assert "●".encode() in output, bytes(output)
+    # A real click on the cover reaches nothing; Tab and Enter stay outside.
+    for sequence, marker in [(b"\x1b[<0;2;1M", b'"target":null'), (b"\x1b[<0;2;1m", b'"target":null'),
+                             (b"\t", b'"target":9'), (b"\r", b'"action":2')]:
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b'}\n')
+    # Reduced motion commits a static label and idle polls stop repainting.
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    request({"op": "draw"}, b'"focus":9')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 8, "row": 1}, b'"symbol":"L"')
+    send({"op": "poll_interaction", "timeout_ms": 600})
+    wait(b"null")
+    assert "●".encode() not in output and b"Loading" not in output, bytes(output)
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    # Clearing the cover reveals the retained content.
+    request({"op": "set_loading", "key": 2, "loading": False}, b'{"changed":true}')
+    request({"op": "draw"}, b'"focus":9')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"I"')
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"owner":4')
+
+
+def verify_live_structured_list(master, send, request, wait, output):
+    """Drive a list with multi-row items from real key, click and wheel reports."""
+    def call(payload, marker):
+        # Read the whole reply so its tail cannot satisfy a later wait.
+        request(payload, marker)
+        wait(b"\n")
+
+    call({"op": "submit", "root": {"kind": "column", "key": 70, "children": [
+        {"kind": "choice", "key": 71, "control": "list", "rows": 4, "items": [
+            {"key": 1, "children": [{"kind": "label", "key": 72, "text": "Alpha"},
+                                    {"kind": "label", "key": 73, "text": "Detail"}]},
+            {"key": 2, "disabled": True, "label": "Off"},
+            {"key": 3, "children": [{"kind": "label", "key": 74, "text": "Gamma"},
+                                    {"kind": "button", "key": 75, "text": "Go", "action": 76}]},
+            {"key": 4, "label": "Delta"},
+        ]},
+        {"kind": "label", "key": 77, "text": "Below"},
+    ]}}, b'"lifecycle"')
+    # Earlier live checks may leave widget outcomes queued; drain them first.
+    for _ in range(32):
+        call({"op": "poll_widget"}, b"\n")
+        if b"null" in output:
+            break
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":71' in output, output
+
+    def report(sequence, marker):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b"\n")
+
+    # Down skips the disabled item and reveals the two-row cursor item.
+    report(b"\x1b[B", b'"target":71')
+    call({"op": "poll_widget"}, b'"kind":"cursor"')
+    assert b'"item":3' in output, output
+    call({"op": "draw"}, b'"snapshot"')
+    call({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"G"')
+    assert b'"background":260' in output, output
+    report(b"\r", b'"target":71')
+    call({"op": "poll_widget"}, b'"kind":"activated"')
+    assert b'"item":3' in output, output
+    # The descendant button handles its own click without activating its item.
+    report(b"\x1b[<0;1;4M", b'"target":75')
+    report(b"\x1b[<0;1;4m", b'"action":76')
+    call({"op": "poll_widget"}, b"null")
+    # A click on the detail row of the first item activates that item.
+    report(b"\x1b[<0;2;1M", b'"target":73')
+    # Activation reveals the whole item, so the release lands on its first row.
+    report(b"\x1b[<0;2;1m", b'"target":72')
+    call({"op": "poll_widget"}, b'"kind":"activated"')
+    assert b'"item":1' in output, output
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":71' in output, output
+    # The wheel pans to the end of the measured extent; the second report
+    # lands on the descendant button, which leaves the wheel to the list.
+    for offset, sequence, target in ((1, b"\x1b[<65;2;2M", b'"target":73'),
+                                     (2, b"\x1b[<65;2;4M", b'"target":75')):
+        report(sequence, target)
+        call({"op": "poll_widget"}, b'"kind":"scrolled"')
+        assert f'"y":{offset}'.encode() in output, output
+    call({"op": "draw"}, b'"snapshot"')
+    call({"op": "inspect_cell", "column": 0, "row": 3}, b'"symbol":"D"')
+    call({"op": "inspect_cell", "column": 0, "row": 4}, b'"symbol":"B"')
+
+    # A disabled item disables its descendants, and focusing a descendant
+    # scrolls the list to show it.
+    call({"op": "submit", "root": {"kind": "column", "key": 80, "children": [
+        {"kind": "choice", "key": 81, "control": "list", "rows": 3, "items": [
+            {"key": 1, "label": "One"},
+            {"key": 2, "disabled": True, "children": [
+                {"kind": "label", "key": 82, "text": "Off"},
+                {"kind": "button", "key": 83, "text": "Dead", "action": 84}]},
+            {"key": 3, "children": [
+                {"kind": "label", "key": 85, "text": "Three"},
+                {"kind": "button", "key": 86, "text": "Go", "action": 87}]},
+        ]},
+        {"kind": "label", "key": 88, "text": "Below"},
+    ]}}, b'"lifecycle"')
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":81' in output, output
+    report(b"\x1b[<0;2;3M", b'"target":81')
+    report(b"\x1b[<0;2;3m", b'"target":81')
+    call({"op": "poll_widget"}, b"null")
+    report(b"\t", b'"target":81')
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":86' in output, output
+    call({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"D"')
+    call({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"G"')
+    report(b"\r", b'"action":87')
+
+
+def color_policy_scene():
+    fixture = Path(__file__).parent / "fixtures" / "color-policy.ndjson"
+    requests = [step["request"] for step in map(json.loads, fixture.read_text().splitlines())]
+    return (next(item for item in requests if item["op"] == "submit"),
+            next(item for item in requests if item["op"] == "stylesheet"))
+
+
+def verify_color_policy_environment(command, stage):
+    """Sample an opt-in NO_COLOR value in a live Crossterm terminal."""
+    scene, stylesheet = color_policy_scene()
+    gray = f'"foreground":{0x011b1b1b},'.encode()
+    for value in ("", "1"):
+        master, slave = pty.openpty()
+        process = None
+        try:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 26, 0, 0))
+            options = {"version": 1, "options": {"backend": "crossterm",
+                                                 "viewport": {"kind": "fullscreen"}}}
+            environment = os.environ.copy()
+            environment["NO_COLOR"] = value
+            process = subprocess.Popen(
+                [*command, json.dumps(options)], cwd=stage, stdin=slave, stdout=slave,
+                stderr=subprocess.PIPE, start_new_session=True, env=environment,
+            )
+            output = bytearray()
+            deadline = time.monotonic() + 8
+
+            def request(payload, marker):
+                output.clear()
+                os.write(master, json.dumps(payload).encode() + b"\n")
+                wait_for(master, output, marker, deadline)
+
+            wait_for(master, output, b"\x1b[?25l", deadline)
+            request(scene, b'"lifecycle"')
+            request(stylesheet, b"null")
+            # The session ignores the environment until a policy update asks for a sample.
+            request({"op": "query", "selector": ":nocolor"}, b'{"keys":[]}')
+            request({"op": "draw"}, b'"focus":3')
+            wait_for(master, output, b'}\n', deadline)
+            request({"op": "color_policy", "palette": "rgb", "no_color": "environment"},
+                    b'"no_color_preference":true')
+            request({"op": "query", "selector": "#hue:nocolor"}, b'{"keys":[3]}')
+            request({"op": "draw"}, b'"focus":4')
+            wait_for(master, output, b'}\n', deadline)
+            # Crossterm itself drops SGR colors for a nonempty NO_COLOR. The logical
+            # frame still carries the projected grayscale in both cases.
+            painted = b"\x1b[38;2;27;27;27m" in output and b"\x1b[48;2;182;182;182m" in output
+            assert painted == (value == ""), (value, bytes(output))
+            assert (b"\x1b[38;2;" in output) == (value == ""), (value, bytes(output))
+            request({"op": "inspect_cell", "column": 0, "row": 0}, gray)
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"G"')
+            request({"op": "color_policy", "no_color": False}, b'"nocolor":false')
+            request({"op": "draw"}, b'"focus":4')
+            wait_for(master, output, b'}\n', deadline)
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"foreground":257,')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"H"')
+            request({"op": "suspend_terminal"}, b'{"changed":true}')
+            os.write(master, b"\x04")
+            assert process.wait(timeout=4) == 0, process.stderr.read()
+        finally:
+            if process is not None:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                process.stderr.close()
+            os.close(master)
+            os.close(slave)
+
+
+def verify_live_syntax(request, send, wait, output, master):
+    """A grammar-backed editor repaints live edits, undo and query replacement."""
+    request({"op": "syntax_catalog"}, b'"available"')
+    wait(b'}\n')
+    if b'"available":false' in output:
+        return
+    request({"op": "define_syntax_theme", "name": "live",
+             "styles": {"string": {"foreground": 258, "italic": True}}}, b"null")
+    request({"op": "define_syntax_profile", "name": "live", "grammar": "json", "theme": "live",
+             "query": "(string) @string"}, b"null")
+    request({"op": "submit", "root": {"kind": "editor", "mode": "document", "key": 60,
+                                      "value": '["ab"]', "rows": 1,
+                                      "options": {"syntax_profile": "live"}}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    sgr = [code.split(b";") for code in re.findall(rb"\x1b\[([0-9;]*)m", output)]
+    assert any(b"3" in codes for codes in sgr), output
+    request({"op": "inspect_cell", "column": 2, "row": 0, "attributes": True},
+            b'"italic":true')
+    assert b'"foreground":258' in output and b'"symbol":"a"' in output, output
+    wait(b'}\n')
+
+    def key(sequence):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(b'"target":60')
+        wait(b'}\n')
+
+    # Home, two steps right, then a wide character inside the string.
+    for sequence in (b"\x1b[H", b"\x1b[C", b"\x1b[C", "界".encode()):
+        key(sequence)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 0, "attributes": True},
+            b'"italic":true')
+    assert '"symbol":"界"'.encode() in output and b'"width":2' in output, output
+    assert b'"foreground":258' in output, output
+    wait(b'}\n')
+    key(b"\x1a")
+    request({"op": "widget_state", "key": 60}, b'"value":"[\\"ab\\"]"')
+    wait(b'}\n')
+    request({"op": "define_syntax_profile", "name": "live", "grammar": "json", "theme": "live",
+             "query": "(array) @string"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 0, "attributes": True},
+            b'"italic":true')
+    assert b'"symbol":"["' in output and b'"foreground":258' in output, output
+    wait(b'}\n')
+    request({"op": "widget_state", "key": 60}, b'"cursor":2')
+    wait(b'}\n')
+    # Drain the editor's queued edit and selection events.
+    for _ in range(32):
+        send({"op": "poll_widget"})
+        wait(b"\n")
+        if output.startswith(b"null"):
+            break
+    else:
+        raise AssertionError("editor events were not drained")
+
+
+def verify_live_header_clock(request, send, wait, output):
+    """A live header clock shows host local time and repaints while a poll waits idle."""
+    request({"op": "submit", "root": {"kind": "header", "key": 60, "clock": {"format": "%H:%M:%S"}}},
+            b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "wall_time"}, b'"zone"')
+    wait(b'}\n')
+    sampled = time.time()
+    reply = re.search(rb'\{"time":"([^"]+)","zone":"([^"]*)"\}', output)
+    assert reply, output
+    wall = datetime.datetime.fromisoformat(reply.group(1).decode())
+    local = time.localtime(sampled)
+    assert abs(wall.timestamp() - sampled) < 3, (wall, sampled)
+    assert wall.utcoffset().total_seconds() == local.tm_gmtoff, (wall, local)
+    assert reply.group(2).decode() == local.tm_zone, (reply.group(2), local.tm_zone)
+    # A 26-column header reserves columns 16-25 and centers the time in 17-24.
+    symbols = []
+    for column in range(17, 25):
+        request({"op": "inspect_cell", "column": column, "row": 0}, b'"symbol"')
+        wait(b'}\n')
+        symbols.append(re.search(rb'"symbol":"([^"]*)"', output).group(1).decode())
+    assert re.fullmatch(r"\d\d:\d\d:\d\d", "".join(symbols)), symbols
+    request({"op": "inspect_cell", "column": 20, "row": 0}, b'"owner":60')
+    # No input arrives, yet each passing second rewrites changed clock cells.
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    wait(b"null")
+    columns = {int(column) for column in re.findall(rb"\x1b\[1;(\d+)H", output)}
+    assert columns & set(range(18, 26)), bytes(output)
+
+
+def verify_live_progress_bar(request, send, wait, output):
+    """A live progress bar paints gradient cells and counts its ETA down while idle."""
+    request({"op": "submit", "root": {"kind": "progress_bar", "key": 61, "progress": 6, "total": 8,
+                                      "gradient": [33488896, 16777471],
+                                      "track": {"style": {"foreground": 259}}}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # 26 columns leave a 12-cell track: nine gradient cells, then the track style.
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"foreground":19792080')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 8, "row": 0}, b'"foreground":31916055')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 9, "row": 0}, b'"foreground":259')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 16, "row": 0}, b'"symbol":"%"')
+    wait(b'}\n')
+    request({"op": "submit", "root": {"kind": "progress_bar", "key": 61, "progress": 0, "total": 100}},
+            b'"lifecycle"')
+    time.sleep(1.2)
+    request({"op": "submit", "root": {"kind": "progress_bar", "key": 61, "progress": 10, "total": 100}},
+            b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    symbols = []
+    for column in range(18, 26):
+        request({"op": "inspect_cell", "column": column, "row": 0}, b'"symbol"')
+        wait(b'}\n')
+        symbols.append(re.search(rb'"symbol":"([^"]*)"', output).group(1).decode())
+    assert re.fullmatch(r"00:00:\d\d", "".join(symbols)), symbols
+    # No input arrives, yet the counting-down ETA rewrites its changed cells.
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    wait(b"null")
+    columns = {int(column) for column in re.findall(rb"\x1b\[1;(\d+)H", output)}
+    assert columns & set(range(19, 27)), bytes(output)
+
+
+def verify_live_keymaps(request, send, wait, output, master):
+    """A keymap moves an identified binding from F1 to F2 for terminal key reports and the footer."""
+    request({"op": "submit", "root": {"kind": "column", "key": 71, "children": [
+        {"kind": "button", "key": 72, "text": "Ring", "action": 72},
+        {"kind": "footer", "key": 73},
+    ]}}, b'"lifecycle"')
+    request({"op": "focus", "key": 72}, b"null")
+    request({"op": "bind_key", "scope": {"component": 72}, "binding": {
+        "shortcut": {"key": {"function": 1}}, "label": "Ring", "action": 74, "id": "ring"}}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 1, "row": 1}, b'"symbol":"1"')
+    wait(b'}\n')
+
+    def press(sequence, marker):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b'}\n')
+
+    press(b"\x1bOP", b'"action":74')
+    request({"op": "set_keymap", "keymap": {"ring": [{"key": {"function": 2}}]}}, b'"shadowed":[]')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The terminal writes only changed cells, so inspect the committed hint.
+    request({"op": "inspect_cell", "column": 1, "row": 1}, b'"symbol":"2"')
+    wait(b'}\n')
+    press(b"\x1bOP", b'"kind":"updated"')
+    press(b"\x1bOQ", b'"action":74')
+    request({"op": "set_keymap", "keymap": {}}, b'"shadowed":[]')
+    press(b"\x1bOP", b'"action":74')
+
+
+def verify_live_field_restrictions(request, send, wait, output, master):
+    """Real keys and bracketed paste are rejected by field restrictions, with an opt-in bell."""
+    request({"op": "submit", "root": {"kind": "column", "key": 91, "children": [
+        {"kind": "editor", "key": 92, "mode": "field", "value": "", "rows": 1,
+         "options": {"restrict": {"type": "integer", "bell": True}}},
+        {"kind": "editor", "key": 93, "mode": "field", "value": "", "rows": 1,
+         "options": {"restrict": {"max_length": 2}}},
+    ]}}, b'"lifecycle"')
+    request({"op": "focus", "key": 92}, b"null")
+
+    def press(sequence, marker):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b'}\n')
+
+    press(b"1", b'"kind":"updated"')
+    assert b"\x07" not in output, output
+    request({"op": "poll_widget"}, b'"event":"changed"')
+    press(b"a", b'"kind":"updated"')
+    assert output.count(b"\x07") == 1, output
+    request({"op": "poll_widget"}, b'"event":"restricted"')
+    press(b"\x1b[200~2a\x1b[201~", b'"kind":"updated"')
+    assert output.count(b"\x07") == 1, output
+    request({"op": "poll_widget"}, b'"event":"restricted"')
+    press(b"\x1b[200~-0\x1b[201~", b'"kind":"updated"')
+    assert output.count(b"\x07") == 1, output
+    request({"op": "poll_widget"}, b'"event":"restricted"')
+    press(b"2", b'"kind":"updated"')
+    assert b"\x07" not in output, output
+    request({"op": "poll_widget"}, b'"event":"changed"')
+    request({"op": "widget_state", "key": 92}, b'"value":"12"')
+    assert b'"cursor":2' in output, output
+    request({"op": "focus", "key": 93}, b"null")
+    for character in b"abc":
+        press(bytes([character]), b'"kind":"updated"')
+    assert b"\x07" not in output, output
+    request({"op": "poll_widget"}, b'"event":"changed"')
+    request({"op": "poll_widget"}, b'"event":"changed"')
+    request({"op": "poll_widget"}, b'"event":"restricted"')
+    request({"op": "poll_widget"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The terminal writes only changed cells, so inspect the committed values.
+    request({"op": "inspect_cell", "column": 1, "row": 0}, b'"symbol":"2"')
+    request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":" "')
+    request({"op": "inspect_cell", "column": 1, "row": 1}, b'"symbol":"b"')
+    request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
+
+
+def verify_live_deferred_mount(request, wait, output):
+    """A live frame leaves deferred and staged nodes out, then the next frames add them."""
+    request({"op": "submit", "root": {"kind": "column", "key": 70, "children": [
+        {"kind": "label", "key": 71, "text": "Now"},
+        {"kind": "label", "key": 72, "text": "Later", "mount": "deferred"},
+        {"kind": "column", "key": 73, "mount": "staged", "stage_interval_ms": 50, "children": [
+            {"kind": "label", "key": 74, "text": "s1"},
+            {"kind": "label", "key": 75, "text": "s2"}]}]}}, b'"lifecycle"')
+    request({"op": "poll_deferred_mounts"}, b'"pending":[72,74,75]')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert b"Now" in output and b"Later" not in output, bytes(output)
+    request({"op": "poll_deferred_mounts"}, b'"pending":[75]')
+    assert b'"key":72' in output and b'"key":74' in output, bytes(output)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert b"Later" in output and b"s1" in output and b"s2" not in output, bytes(output)
+    request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"L"')
+    wait(b'}\n')
+    # The live clock reaches the stage interval; the next frame steps the stage.
+    time.sleep(0.1)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "poll_deferred_mounts"}, b'"pending":[]')
+    assert b'"key":75' in output, bytes(output)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert b"s2" in output, bytes(output)
+    request({"op": "inspect_cell", "column": 1, "row": 3}, b'"symbol":"2"')
+    wait(b'}\n')
+
+
+def verify_live_item_grid(request, wait, output, slave, process):
+    """A live item grid derives its columns from the terminal width and follows a resize."""
+    request({"op": "submit", "root": {"kind": "column", "key": 80, "children": [
+        {"kind": "column", "key": 81, "item_grid": {"min_column_width": 10}, "children": [
+            {"kind": "label", "key": 82, "text": "I0"},
+            {"kind": "rich_text", "key": 83, "spans": [{"text": "Two\nlines"}]},
+            {"kind": "label", "key": 84, "text": "I2"},
+            {"kind": "label", "key": 85, "text": "I3"},
+            {"kind": "label", "key": 86, "text": "I4"}]},
+        {"kind": "label", "key": 87, "text": "After"}]}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # 26 columns hold two columns of 13; the two-line item stretches its row.
+    request({"op": "inspect_cell", "column": 13, "row": 0}, b'"owner":83')
+    request({"op": "inspect_cell", "column": 13, "row": 1}, b'"symbol":"l"')
+    request({"op": "inspect_cell", "column": 0, "row": 1}, b'"owner":82')
+    request({"op": "inspect_cell", "column": 13, "row": 2}, b'"owner":85')
+    request({"op": "inspect_cell", "column": 0, "row": 4}, b'"symbol":"A"')
+    wait(b'}\n')
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 31, 0, 0))
+    os.kill(process.pid, signal.SIGWINCH)
+    request({"op": "poll_interaction", "timeout_ms": 1500}, b'"resized"')
+    wait(b'}\n')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # 31 columns hold three columns of at least 10, so two rows remain.
+    request({"op": "inspect_cell", "column": 10, "row": 0}, b'"owner":83')
+    request({"op": "inspect_cell", "column": 30, "row": 1}, b'"owner":84')
+    request({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"I"')
+    request({"op": "inspect_cell", "column": 0, "row": 3}, b'"symbol":"A"')
+    wait(b'}\n')
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 26, 0, 0))
+    os.kill(process.pid, signal.SIGWINCH)
+    request({"op": "poll_interaction", "timeout_ms": 1500}, b'"resized"')
+    wait(b'}\n')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 4}, b'"symbol":"A"')
+    wait(b'}\n')
+
+
+def verify_live_widget_parts(master, send, request, wait, output):
+    """Move a document caret with real key reports and follow the line and bracket parts."""
+    request({"op": "stylesheet", "css":
+             "#doc { cursor-line-background: #008000; bracket-match-color: #0000ff; }"}, b"null")
+    request({"op": "submit", "root": {"kind": "editor", "id": "doc", "key": 60,
+                                      "mode": "document", "rows": 3, "value": "f(a)\nb"}},
+            b'"lifecycle"')
+    request({"op": "focus", "key": 60}, b"null")
+    for sequence in (b"\x1b[A", b"\x1b[H", b"\x1b[C"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(b'"target":60')
+        wait(b'}\n')
+    request({"op": "widget_state", "key": 60}, b'"cursor":1')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The matching bracket and the filled cursor line are committed cells.
+    request({"op": "inspect_cell", "column": 3, "row": 0}, b'"symbol":")"')
+    wait(b'}\n')
+    assert b'"foreground":16777471' in output and b'"background":16809984' in output, output
+    request({"op": "inspect_cell", "column": 20, "row": 0}, b'"symbol":" "')
+    wait(b'}\n')
+    assert b'"background":16809984' in output, output
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x1b[B")
+    wait(b'"target":60')
+    wait(b'}\n')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 3, "row": 0}, b'"symbol":")"')
+    wait(b'}\n')
+    assert b'"foreground":1,' in output and b'"background":0,' in output, output
+    request({"op": "inspect_cell", "column": 20, "row": 1}, b'"symbol":" "')
+    wait(b'}\n')
+    assert b'"background":16809984' in output, output
+    # Tree guides and a separator row follow real key reports in the same frame.
+    request({"op": "stylesheet", "css":
+             "#files { tree-guide-color: #ff0000; } #opts { option-separator-color: #0000ff; }"},
+            b"null")
+    request({"op": "submit", "root": {"kind": "column", "key": 61, "children": [
+        {"kind": "tree", "id": "files", "key": 62, "rows": 3, "entries": [
+            {"key": 71, "label": "root", "children": {"branch": [
+                {"key": 72, "label": "a"}, {"key": 73, "label": "b"}]}}]},
+        {"kind": "choice", "id": "opts", "key": 63, "control": "multi_select", "rows": 3,
+         "items": [{"key": 81, "label": "A"}, {"key": 82, "separator": True},
+                   {"key": 83, "label": "B"}]}]}}, b'"lifecycle"')
+    for key, sequence in ((62, b"\x1b[C"), (63, b"\x1b[B")):
+        request({"op": "focus", "key": key}, b"null")
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(b'"target":%d' % key)
+        wait(b'}\n')
+    request({"op": "widget_state", "key": 63}, b'"cursor":83')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    for column, row, symbol, foreground in ((0, 1, "\u251c", 33488896), (0, 2, "\u2514", 33488896),
+                                            (0, 4, "\u2500", 16777471), (25, 4, "\u2500", 16777471)):
+        request({"op": "inspect_cell", "column": column, "row": row},
+                b'"symbol":"' + symbol.encode() + b'"')
+        wait(b'}\n')
+        assert b'"foreground":%d' % foreground in output, output
+    request({"op": "stylesheet", "css": ""}, b"null")
+
+
+def verify_live_editor_decorations(master, send, request, wait, output):
+    """A live editor paints its cursor line and brackets and blinks its caret while idle."""
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "submit", "root": {"kind": "editor", "mode": "document", "key": 90, "rows": 4,
+                                      "value": "fn main {\n  a(b)\n}", "options": {
+                                          "cursor_line": {"background": 492},
+                                          "matching_bracket": {"background": 259, "bold": True},
+                                          "caret_blink": True}}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # A real pointer press places the caret on the opening brace at (8, 0).
+    for suffix in (b"M", b"m"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, b"\x1b[<0;9;1" + suffix)
+        wait(b'"target":90')
+        wait(b'}\n')
+    request({"op": "widget_state", "key": 90}, b'"cursor":8')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The cursor line reaches the right edge; the partner brace has the bracket style.
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background":492')
+    request({"op": "inspect_cell", "column": 25, "row": 0}, b'"background":492')
+    request({"op": "inspect_cell", "column": 25, "row": 0}, b'"owner":90')
+    request({"op": "inspect_cell", "column": 0, "row": 2}, b'"background":259')
+    request({"op": "inspect_cell", "column": 0, "row": 1}, b'"background":0')
+    # With no input, the idle poll repaints the caret cell as it blinks, and
+    # the committed caret cell shows both phases over two intervals.
+    send({"op": "poll_interaction", "timeout_ms": 700})
+    wait(b"null")
+    assert b"\x1b[1;9H" in output, bytes(output)
+    phases = set()
+    deadline = time.monotonic() + 1.2
+    while len(phases) < 2 and time.monotonic() < deadline:
+        request({"op": "inspect_cell", "column": 8, "row": 0}, b'"background"')
+        wait(b'}\n')
+        phases.add(int(re.search(rb'"background":(\d+)', output).group(1)))
+        time.sleep(0.1)
+    assert phases == {259, 260}, phases
+    # Reduced motion keeps the caret steady.
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    for _ in range(3):
+        request({"op": "inspect_cell", "column": 8, "row": 0}, b'"background":260')
+        wait(b'}\n')
+        time.sleep(0.25)
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    # Drain the click and the selection event the caret placement recorded.
+    request({"op": "poll_click"}, b'"key":90')
+    wait(b'}\n')
+    request({"op": "poll_click"}, b"null")
+    request({"op": "poll_widget"}, b'"event":"selection"')
+    wait(b'}\n')
+    request({"op": "poll_widget"}, b"null")
+
+
+def verify_live_styled_labels(master, send, request, wait, output):
+    """Click inline targets in styled control labels through real terminal reports."""
+    request({"op": "submit", "root": {"kind": "column", "key": 2, "children": [
+        {"kind": "button", "key": 6, "text": "Go", "action": 7,
+         "styled_label": {"markup": "[action=71]界[/] go"}},
+        {"kind": "tree", "key": 8, "rows": 1, "entries": [
+            {"key": 21, "label": "root",
+             "styled_label": [{"text": "界", "target": {"action": 72}}, {"text": " r"}],
+             "children": {"branch": [{"key": 22, "label": "leaf"}]}},
+        ]},
+    ]}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"text_target":{"key":6')
+    wait(b'}\n')
+    assert '"symbol":"界"'.encode() in output, output
+
+    def click(report, down, up):
+        # Requests and terminal reports share the PTY, so report only while the poll waits.
+        send({"op": "poll_interaction", "timeout_ms": 3000})
+        time.sleep(0.2)
+        os.write(master, report + b"M" + report + b"m")
+        wait(b'"down":"left"')
+        wait(b'}\n')
+        assert down in output, output
+        request({"op": "poll_interaction", "timeout_ms": 3000}, b'"up":"left"')
+        wait(b'}\n')
+        assert up in output, output
+
+    # A button reports the text activation and keeps its release action.
+    click(b"\x1b[<0;2;1", b'"key":6,"kind":"targeted"', b'"action":7')
+    request({"op": "poll_widget"}, b'"text_activated"')
+    wait(b'}\n')
+    assert b'"target":{"action":71}' in output, output
+    # An unfocused tree takes focus on press and moves its cursor after the activation.
+    click(b"\x1b[<0;4;2", b'"key":8,"kind":"targeted"', b'"key":8,"kind":"targeted"')
+    request({"op": "poll_widget"}, b'"text_activated"')
+    wait(b'}\n')
+    assert b'"target":{"action":72}' in output, output
+    request({"op": "poll_widget"}, b'"kind":"cursor"')
+    wait(b'}\n')
+    assert b'"item":21' in output, output
+    request({"op": "poll_widget"}, b"null")
+    request({"op": "widget_state", "key": 8}, b'"cursor":21')
+    request({"op": "inspect", "selector": "#none"}, b'"focus":8')
+
+
+def verify_style_transitions(request, wait, output):
+    """Class-triggered stylesheet motion on the realtime clock of a live terminal."""
+    navy, red = 16777216 + 0x000080, 16777216 + 0xFF0000
+
+    def background():
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background"')
+        wait(b'}\n')
+        return int(re.search(rb'"background":(\d+)', output).group(1))
+
+    def scene(classes):
+        return {"op": "submit", "root": {"kind": "column", "key": 60, "children": [
+            {"kind": "label", "key": 61, "id": "fade", "classes": classes, "text": "Fade"}]}}
+
+    request(scene([]), b'"lifecycle"')
+    request({"op": "stylesheet", "css": "#fade { background: #000080; "
+             "transition: background 30s linear 20s; }\n#fade.on { background: #ff0000; }"},
+            b"null")
+    assert background() == navy
+    request(scene(["on"]), b'"lifecycle"')
+    # The long delay holds the displayed value; reduced motion applies the target.
+    assert background() == navy
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    assert background() == red
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "stylesheet", "css": "#fade { background: #000080; "
+             "transition: background 800ms linear; }\n#fade.on { background: #ff0000; }"},
+            b"null")
+    assert background() == red
+    request(scene([]), b'"lifecycle"')
+    # The reverse starts from the displayed red on the realtime clock.
+    start = background()
+    assert (start >> 16) & 0xFF >= 0xC0, start
+    time.sleep(0.25)
+    sample = background()
+    assert 0 < (sample >> 16) & 0xFF < 0xFF, sample
+    time.sleep(0.8)
+    assert background() == navy
+    request({"op": "stylesheet", "css": ""}, b"null")
+
+
+def verify_live_scroll_anchor(request, send, wait, output, master):
+    """An anchored region follows live appends, releases on a wheel report and resumes at the end."""
+    def feed(count):
+        return {"op": "submit", "root": {"kind": "column", "key": 80, "id": "anchored", "children": [
+            {"kind": "label", "key": 800 + n, "text": f"E{n:02}"} for n in range(1, count + 1)]}}
+
+    def wheel(report):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        # Let the document reader hand the terminal to the mouse poll.
+        time.sleep(0.05)
+        os.write(master, report)
+        wait(b'"target":')
+        wait(b'}\n')
+
+    def bottom_row(n):
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        request({"op": "inspect_cell", "column": 2, "row": 7}, f'"symbol":"{n % 10}"'.encode())
+        wait(b'}\n')
+
+    request({"op": "stylesheet", "css":
+             "#anchored { layout: stream; overflow-y: auto; scrollbar-visibility: hidden; }"}, b"null")
+    request(feed(12), b'"lifecycle"')
+    wait(b'}\n')
+    request({"op": "anchor_scroll", "key": 80}, b"null")
+    request({"op": "scroll_state", "key": 80}, b'"anchor":"following"')
+    wait(b'}\n')
+    assert b'"y":4' in output, bytes(output)
+    request(feed(13), b'"lifecycle"')
+    wait(b'}\n')
+    bottom_row(13)
+    wheel(b"\x1b[<64;2;2M")
+    request({"op": "scroll_state", "key": 80}, b'"anchor":"released"')
+    wait(b'}\n')
+    released = int(re.search(rb'"y":(\d+)', output).group(1))
+    assert released < 5, bytes(output)
+    request(feed(14), b'"lifecycle"')
+    wait(b'}\n')
+    request({"op": "scroll_state", "key": 80}, f'"y":{released}'.encode())
+    wait(b'}\n')
+    assert b'"anchor":"released"' in output, bytes(output)
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 2, "row": 0}, f'"symbol":"{(released + 1) % 10}"'.encode())
+    wait(b'}\n')
+    for _ in range(6):
+        wheel(b"\x1b[<65;2;2M")
+    request({"op": "scroll_state", "key": 80}, b'"anchor":"following"')
+    wait(b'}\n')
+    assert b'"y":6' in output, bytes(output)
+    request(feed(15), b'"lifecycle"')
+    wait(b'}\n')
+    bottom_row(15)
+    # Unmount the feed here so later checks read short lifecycle replies.
+    request({"op": "submit", "root": {"kind": "label", "key": 81, "text": "Done"}}, b'"lifecycle"')
+    wait(b'}\n')
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -136,12 +1182,23 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             stderr=subprocess.PIPE, start_new_session=True, env=environment,
         )
         output = bytearray()
-        deadline = time.monotonic() + 12
+        deadline = [time.monotonic() + 20]
 
         def wait(marker):
-            wait_for(master, output, marker, deadline)
+            wait_for(master, output, marker, deadline[0])
+
+        def with_own_deadline(seconds, check, *args):
+            # A chained live check gets its own bound, so a slow one neither
+            # eats into nor stretches the bound the other checks share.
+            remaining = deadline[0] - time.monotonic()
+            deadline[0] = time.monotonic() + seconds
+            check(*args)
+            deadline[0] = time.monotonic() + remaining
 
         def send(payload):
+            # Every request gets at least five seconds to answer, so a slow
+            # hosted runner cannot exhaust the session budget part way.
+            deadline[0] = max(deadline[0], time.monotonic() + 5)
             output.clear()
             os.write(master, json.dumps(payload).encode() + b"\n")
 
@@ -210,6 +1267,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
                 b'"lifecycle"')
         request({"op": "draw"}, b'"snapshot"')
         wait(b'}\n')
+        verify_terminal_effects(request, wait, output, snapshot_bytes)
 
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         check_terminal_modes("suspension", raw=False)
@@ -218,6 +1276,13 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         request({"op": "query", "selector": "#body:inline"}, inline_keys)
         request({"op": "suspend_terminal"}, b'{"changed":false}')
         request({"op": "terminal_suspended"}, b'{"suspended":true}')
+        # A suspended session keeps the copy local and writes no terminal effects.
+        request({"op": "copy_to_clipboard", "text": "held"}, b'"reason":"suspended"')
+        request({"op": "bell"}, b'"reason":"suspended"')
+        assert b"\x1b]52;" not in output and b"\x07" not in output, output
+        request({"op": "transport_capabilities"}, b'"clipboard_export":false')
+        assert b'"bell":false' in output, output
+        request({"op": "clipboard"}, b'"held"')
         request({"op": "poll_interaction", "timeout_ms": 0}, b"null")
         request({"op": "set_title", "title": "Resumed"}, b"null")
         request({"op": "draw"}, b'"snapshot"')
@@ -235,10 +1300,441 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
         assert (b"\x1b[?1049h" in output) == (kind == "fullscreen")
         request({"op": "resume_terminal"}, b'{"changed":false}')
         request({"op": "terminal_suspended"}, b'{"suspended":false}')
+        request({"op": "bell"}, b'{"effect":"emitted"}')
+        assert output.startswith(b"\x07"), output
         request({"op": "transport_capabilities"}, f'"backend":"{backend}"'.encode())
         width, height = dimensions
         request({"op": "inspect", "selector": "#body"}, f'"bounds":[0,0,{width},{height}]'.encode())
+        if kind == "fullscreen" and backend == "crossterm":
+            request({"op": "submit", "root": {"kind": "label", "key": 49, "text": "Tab\tStop"}},
+                    b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            assert b"Tab     Stop" in output
+            wait(b'}\n')
+            verify_live_header_clock(request, send, wait, output)
+            verify_live_progress_bar(request, send, wait, output)
+            verify_live_keymaps(request, send, wait, output, master)
+            verify_live_deferred_mount(request, wait, output)
+            verify_live_item_grid(request, wait, output, slave, process)
+            verify_live_editor_decorations(master, send, request, wait, output)
+            verify_live_scroll_anchor(request, send, wait, output, master)
+            verify_live_syntax(request, send, wait, output, master)
+            verify_live_field_restrictions(request, send, wait, output, master)
+            request({"op": "stylesheet", "css":
+                     "#clip { width: 4; height: auto; }"
+                     "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")
+            request({"op": "submit", "root": {"kind": "column", "key": 50, "children": [
+                {"kind": "column", "key": 51, "id": "clip", "children": [
+                    {"kind": "button", "key": 52, "id": "raised", "text": "Raised", "action": 53},
+                ]},
+            ]}}, b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            assert b"Raised" in output
+            wait(b'}\n')
+            for report, marker in [(b"\x1b[<0;9;2M", b'"target":52'),
+                                   (b"\x1b[<0;9;2m", b'"action":53')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                # Let the document reader hand the terminal to the mouse poll.
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+            # Live clicks on the raised button form one chain; a canceled press clears it.
+            request({"op": "poll_click"}, b'"count":1')
+            assert b'"key":52' in output and b'"button":"left"' in output, output
+            request({"op": "set_click_interval", "interval_ms": 5000}, b"null")
+            for report, marker in [(b"\x1b[<0;9;2M", b'"target":52'), (b"\x1b[<0;9;2m", b'"action":53'),
+                                   (b"\x1b[<0;9;2M", b'"target":52'), (b"\x1b[<0;9;2m", b'"action":53'),
+                                   (b"\x1b[<0;9;2M", b'"target":52'), (b"\x1b[<0;1;1m", b'"target":'),
+                                   (b"\x1b[<0;9;2M", b'"target":52'), (b"\x1b[<0;9;2m", b'"action":53')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+            for count in (2, 3, 1):
+                request({"op": "poll_click"}, f'"count":{count}'.encode())
+                assert b'"key":52' in output and b'"button":"left"' in output, output
+            request({"op": "poll_click"}, b"null")
+            request({"op": "stylesheet", "css": ""}, b"null")
+            paging = Path(__file__).parent / "fixtures" / "choice-paging.ndjson"
+            choice = next(step["request"] for step in map(json.loads, paging.read_text().splitlines())
+                          if step["request"]["op"] == "submit")
+            choice["root"]["rows"] = 3
+            request(choice, b'"lifecycle"')
+            for sequence, item in [(b"\x1b[6~", 6), (b"\x1b[H", 2)]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, f'"item":{item}'.encode())
+            tree_navigation = Path(__file__).parent / "fixtures" / "tree-navigation.ndjson"
+            tree = next(step["request"] for step in map(json.loads, tree_navigation.read_text().splitlines())
+                        if step["request"]["op"] == "submit")
+            request(tree, b'"lifecycle"')
+            for sequence, item in [(b" ", 11), (b"\x1b[B", 12), (b"\x1b[1;2B", 15)]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, f'"item":{item}'.encode())
+            floating = Path(__file__).parent / "fixtures" / "select-floating.ndjson"
+            select = next(step["request"] for step in map(json.loads, floating.read_text().splitlines())
+                          if step["request"]["op"] == "submit")
+            request(select, b'"lifecycle"')
+            # Open with Enter, skip the disabled row, then commit a menu row drawn over the button.
+            for sequence, item in [(b"\r", 11), (b"\x1b[B", 13)]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, f'"item":{item}'.encode())
+            request({"op": "draw"}, b'"snapshot"')
+            assert "    Four".encode() in output
+            request({"op": "inspect_cell", "column": 4, "row": 1}, b'"owner":1')
+            # The press commits and closes the menu, so the release reaches the cell beneath.
+            for report, marker in [(b"\x1b[<0;6;5M", b'"target":1'), (b"\x1b[<0;6;5m", b'"target":')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+            request({"op": "poll_widget"}, b'"kind":"chosen","selected":[14]')
+            # The terminal writes only changed cells, so inspect the committed preview.
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"F"')
+            request({"op": "inspect_cell", "column": 4, "row": 1}, b'"owner":9')
+            values = Path(__file__).parent / "fixtures" / "select-values.ndjson"
+            value_scenes = [step["request"] for step in map(json.loads, values.read_text().splitlines())
+                            if step["request"]["op"] == "submit"]
+            reset = {"op": "submit", "root": {"kind": "label", "key": 8, "text": "Reset"}}
+
+            def select_key(sequence, marker):
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, marker)
+
+            # A bordered menu fills rows 3-7; its border ignores clicks and a row commits.
+            request(reset, b'"lifecycle"')
+            request(value_scenes[0], b'"lifecycle"')
+            select_key(b"\r", b'"item":12')
+            for report, marker in [(b"\x1b[<0;6;4M", b"null"), (b"\x1b[<0;6;5M", b'"selected":[11]')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(b'"target":1')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, marker)
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 3, "row": 1}, b'"symbol":"A"')
+            request({"op": "inspect_cell", "column": 0, "row": 3}, b'"owner":9')
+            # The clear row commits once and restores the prompt.
+            clearable = next(scene for scene in value_scenes
+                             if scene["root"]["children"][0].get("prompt") == "Pick one")
+            request(reset, b'"lifecycle"')
+            request(clearable, b'"lifecycle"')
+            for sequence, marker in [(b"\r", b'"item":12'), (b"\x1b[A", b'"item":11'),
+                                     (b"\x1b[A", b'"item":null'), (b"\r", b'"select_cleared"')]:
+                select_key(sequence, marker)
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"P"')
+            # A live arrow key and a click on the tab track move the indicator on the
+            # realtime clock; the click also scrolls the strip to reveal the last tab.
+            track_fixture = Path(__file__).parent / "fixtures" / "tab-track.ndjson"
+            track_scene = next(step["request"] for step in map(json.loads, track_fixture.read_text().splitlines())
+                               if step["request"]["op"] == "submit")
+            request(reset, b'"lifecycle"')
+            request(track_scene, b'"lifecycle"')
+            for sequence, pane in [(b"\x1b[C", 12), (b"\x1b[<0;24;2M", 14)]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":10')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, f'"pane":{pane}'.encode())
+                time.sleep(0.45)
+                request({"op": "draw"}, b'"focus":10')
+                wait(b'}\n')
+                if pane == 12:
+                    request({"op": "inspect_cell", "column": 7, "row": 1}, '"foreground":2,'.encode())
+                    request({"op": "inspect_cell", "column": 6, "row": 1}, '"symbol":"╸"'.encode())
+            send({"op": "poll_interaction", "timeout_ms": 1500})
+            time.sleep(0.05)
+            os.write(master, b"\x1b[<0;24;2m")
+            wait(b'"target":')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"O"')
+            request({"op": "inspect_cell", "column": 20, "row": 1}, '"symbol":"╸"'.encode())
+            request({"op": "inspect_cell", "column": 21, "row": 1}, '"foreground":2,'.encode())
+            request({"op": "inspect_cell", "column": 25, "row": 1}, '"symbol":"╺"'.encode())
+            request({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"F"')
+            # Maximize a row with real Tab and pointer input, then restore the layout.
+            maximize = Path(__file__).parent / "fixtures" / "screen-maximize.ndjson"
+            scene = next(step["request"] for step in map(json.loads, maximize.read_text().splitlines())
+                         if step["request"]["op"] == "submit")
+            request(reset, b'"lifecycle"')
+            request(scene, b'"lifecycle"')
+            request({"op": "maximize", "key": 11, "container": True}, b'{"maximized":10}')
+            request({"op": "draw"}, b'"focus":11')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"owner":11')
+            for sequence, marker, focus in [(b"\t", b'"target":11', b'"focus":12'),
+                                            (b"\t", b'"target":12', b'"focus":11'),
+                                            (b"\x1b[<0;21;4M", b'"target":12', b'"focus":12'),
+                                            (b"\x1b[<0;21;4m", b'"target":12', b'"focus":12')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(marker)
+                wait(b'}\n')
+                request({"op": "draw"}, focus)
+                wait(b'}\n')
+            request({"op": "restore_maximized"}, b'{"restored":10}')
+            request({"op": "draw"}, b'"focus":12')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"owner":13')
+            send({"op": "poll_interaction", "timeout_ms": 1500})
+            time.sleep(0.05)
+            os.write(master, b"\t")
+            wait(b'"target":12')
+            wait(b'}\n')
+            request({"op": "draw"}, b'"focus":13')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"a"')
+            # A real Escape key restores a maximized field before any binding.
+            request({"op": "maximize", "key": 13}, b'{"maximized":13}')
+            request({"op": "draw"}, b'"focus":13')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"o"')
+            send({"op": "poll_interaction", "timeout_ms": 1500})
+            time.sleep(0.05)
+            os.write(master, b"\x1b")
+            wait(b'"escape"')
+            wait(b'"updated"')
+            wait(b'}\n')
+            request({"op": "maximized"}, b"null")
+            request({"op": "draw"}, b'"focus":13')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"a"')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"owner":13')
+            # A managed toast over buttons takes a real click on its inline action,
+            # dismisses once, and expires on the realtime clock without input.
+            toast_scene = {"op": "submit", "root": {"kind": "column", "key": 19, "children": [
+                {"kind": "button", "key": 20 + index, "text": f"Button {index} " + "." * 20,
+                 "action": 120 + index} for index in range(8)]}}
+            request(reset, b'"lifecycle"')
+            request(toast_scene, b'"lifecycle"')
+            request({"op": "focus", "key": 20}, b"null")
+            request({"op": "notify", "title": "Hi", "timeout_ms": 60000,
+                     "body": [{"text": "ok", "target": {"action": 7}}]}, b'"id":')
+            request({"op": "draw"}, b'"focus":20')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 13, "row": 4}, '"symbol":"▌"'.encode())
+            request({"op": "inspect_cell", "column": 15, "row": 6}, b'"target":{"action":7}}')
+            for report, marker in [(b"\x1b[<0;16;7M", b'"kind":"updated"'),
+                                   (b"\x1b[<0;16;7m", b'"outcome":{"action":7,"kind":"action"}')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+                assert b'"target":null' in output, output
+            request({"op": "poll_notification"}, b'"target":{"action":7}}')
+            request({"op": "draw"}, b'"focus":20')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 15, "row": 6}, b'"owner":26')
+            request({"op": "notify", "body": "brief", "timeout_ms": 300}, b'"id":')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 15, "row": 6}, b'"notification":')
+            time.sleep(0.5)
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 15, "row": 6}, b'"owner":26')
+            request({"op": "notifications"}, b"[]")
+            # Drag a text selection across two opted-in nodes with live SGR mouse reports.
+            request(reset, b'"lifecycle"')
+            request({"op": "submit", "root": {"kind": "column", "key": 60, "children": [
+                {"kind": "rich_text", "key": 61, "selectable": True, "trim_wrap": True,
+                 "spans": [{"text": "Alpha", "style": {"bold": True}}, {"text": " beta gamma"}]},
+                {"kind": "label", "key": 62, "selectable": True, "text": "Delta epsilon"},
+            ]}}, b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            for report, marker in [(b"\x1b[<0;3;1M", b'"target":61'), (b"\x1b[<32;5;2M", b'"target":62'),
+                                   (b"\x1b[<0;5;2m", b'"target":62')]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(marker)
+                wait(b'}\n')
+            request({"op": "text_selection"}, b'"text":"pha beta gamma\\nDelt"')
+            request({"op": "copy_text_selection"}, b'{"text":"pha beta gamma\\nDelt"}')
+            request({"op": "clipboard"}, b'"pha beta gamma\\nDelt"')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 2, "row": 0}, b'"background":260')
+            request({"op": "inspect_cell", "column": 4, "row": 1}, b'"background":0')
+            # A click elsewhere in the terminal clears the selection.
+            for report in (b"\x1b[<0;20;6M", b"\x1b[<0;20;6m"):
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(b'"target":')
+                wait(b'}\n')
+            request({"op": "text_selection"}, b'{"selection":null}')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 2, "row": 0}, b'"background":0')
+            # With screen selection, a live double click selects the label, a triple
+            # click its container, and a real Ctrl+C exports it with OSC 52.
+            import base64
+            request({"op": "set_screen_selection", "enabled": True}, b'{"screen_selection":true}')
+            request({"op": "set_clipboard_export", "enabled": True}, b"null")
+            for count, selected in [(2, b'"text":"Delta epsilon"'),
+                                    (3, b'"text":"Alpha beta gamma\\nDelta epsilon"')]:
+                for report in (b"\x1b[<0;3;2M", b"\x1b[<0;3;2m") * (1 if count == 3 else 2):
+                    send({"op": "poll_interaction", "timeout_ms": 1500})
+                    time.sleep(0.05)
+                    os.write(master, report)
+                    wait(b'"target":62')
+                    wait(b'}\n')
+                request({"op": "text_selection"}, selected)
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background":260')
+            request({"op": "inspect_cell", "column": 12, "row": 1}, b'"background":260')
+            request({"op": "inspect_cell", "column": 13, "row": 1}, b'"background":0')
+            send({"op": "poll_interaction", "timeout_ms": 1500})
+            time.sleep(0.05)
+            os.write(master, b"\x03")
+            wait(b'"outcome":{"kind":"updated"}')
+            wait(b'}\n')
+            copied = "Alpha beta gamma\nDelta epsilon"
+            assert b"\x1b]52;c;" + base64.b64encode(copied.encode()) + b"\x1b\\" in output, output
+            request({"op": "clipboard"}, json.dumps(copied).encode())
+            request({"op": "set_screen_selection", "enabled": False}, b'{"screen_selection":false}')
+            # A bordered chart presentation keeps its plot as the overlay legend hides.
+            request(reset, b'"lifecycle"')
+            request({"op": "stylesheet", "css": "#plot { border: solid; }"}, b"null")
+            presentation = {
+                "rows": 8,
+                "x": {"min": 0, "max": 1, "ticks": ["0", "1"], "style": {"foreground": 259}},
+                "y": {"min": 0, "max": 1, "alignment": "end",
+                      "ticks": ["lo", [{"text": "高", "style": {"foreground": 261}}]]},
+                "legend": {"position": "top", "width": "uncapped", "height": "uncapped"},
+                "datasets": [
+                    {"name": "cpu", "kind": "area", "marker": "braille", "style": {"foreground": 263},
+                     "points": [{"x": 0, "y": 0.25}, {"x": 1, "y": 0.75}]},
+                    {"kind": "line", "marker": {"custom": "*"}, "style": {"foreground": 262},
+                     "points": [{"x": -1, "y": 0.5}, {"x": 2, "y": 0.5}]},
+                ],
+            }
+            chart = {"op": "submit", "root": {"kind": "chart", "key": 70, "id": "plot",
+                                               "border_title": "Load", "presentation": presentation}}
+            request(chart, b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            assert b"cpu" in output and "高".encode() in output, output
+            request({"op": "inspect_cell", "column": 1, "row": 1},
+                    '"foreground":261,'.encode())
+            request({"op": "inspect_cell", "column": 1, "row": 1}, '"symbol":"高"'.encode())
+            request({"op": "inspect_cell", "column": 3, "row": 5}, '"symbol":"└"'.encode())
+            request({"op": "inspect_cell", "column": 12, "row": 2}, '"symbol":"⣿"'.encode())
+            request({"op": "inspect_cell", "column": 14, "row": 2}, b'"foreground":263,')
+            request({"op": "inspect_cell", "column": 14, "row": 2}, b'"symbol":"c"')
+            request({"op": "inspect_cell", "column": 4, "row": 3}, b'"foreground":262,')
+            presentation["legend"] = None
+            request(chart, b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 14, "row": 2}, '"symbol":"⢀"'.encode())
+            request({"op": "inspect_cell", "column": 11, "row": 3}, b'"symbol":"*"')
+            request({"op": "inspect_cell", "column": 5, "row": 4}, '"symbol":"⣿"'.encode())
+            request({"op": "stylesheet", "css": ""}, b"null")
+            # Explicit color policies restyle, hide and recolor the committed cells.
+            scene, stylesheet = color_policy_scene()
+            request(reset, b'"lifecycle"')
+            request(scene, b'"lifecycle"')
+            request(stylesheet, b"null")
+            request({"op": "draw"}, b'"focus":3')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"foreground":257,')
+            request({"op": "color_policy", "palette": "rgb", "no_color": True}, b'"nocolor":true')
+            request({"op": "draw"}, b'"focus":4')
+            wait(b'}\n')
+            assert b"\x1b[38;2;27;27;27m" in output and b"\x1b[48;2;182;182;182m" in output, output
+            request({"op": "inspect_cell", "column": 0, "row": 0, "attributes": True},
+                    f'"underline_color":{0x01363636}'.encode())
+            request({"op": "inspect_cell", "column": 0, "row": 1}, f'"foreground":{0x01929292},'.encode())
+            request({"op": "color_policy", "no_color": True}, b'"ansi":true')
+            request({"op": "draw"}, b'"focus":4')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background":0,')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"foreground":0,')
+            request({"op": "color_policy"}, b'"nocolor":false')
+            request({"op": "draw"}, b'"focus":4')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, f'"background":{0x0100ff00},'.encode())
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"H"')
+            verify_color_policy_environment(command, stage)
+            verify_style_transitions(request, wait, output)
+            # A live wheel report scrolls an overflowing binding table without moving focus.
+            request(reset, b'"lifecycle"')
+            request({"op": "submit", "root": {"kind": "column", "key": 60, "children": [
+                {"kind": "button", "key": 61, "text": "Go", "action": 2},
+                {"kind": "key_panel", "key": 62, "rows": 5, "table": True},
+            ]}}, b'"lifecycle"')
+            for action, character in enumerate("abcdefg", 71):
+                request({"op": "register_binding", "scope": "global", "binding": {
+                    "shortcut": {"key": {"character": character}},
+                    "label": f"Run {character}", "action": action}}, b"null")
+            request({"op": "draw"}, b'"focus":61')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"a"')
+            request({"op": "scroll_state", "key": 62}, b'"max_y":2')
+            assert b'"y":0' in output, output
+            for report in (b"\x1b[<65;5;3M", b"\x1b[<65;5;3M"):
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(b'"target":62')
+                wait(b'}\n')
+                assert b'"action"' not in output, output
+            request({"op": "scroll_state", "key": 62}, b'"y":2')
+            request({"op": "draw"}, b'"focus":61')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"c"')
+            request({"op": "inspect_cell", "column": 2, "row": 5}, b'"symbol":"R"')
+            # Hide the table's global bindings so later checks see only their own.
+            for character in "abcdefg":
+                request({"op": "set_binding_availability", "scope": "global",
+                         "shortcut": {"key": {"character": character}},
+                         "availability": "hidden"}, b"null")
         if kind == "fullscreen":
+            marker_fixture = Path(__file__).parent / "fixtures" / "subcell-markers.ndjson"
+            marker_cases = [step["request"] for step in map(json.loads, marker_fixture.read_text().splitlines())
+                            if step["request"]["op"] == "submit"]
+            request(marker_cases[0], b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            assert "▀".encode() in output and "⢁".encode() in output
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background":260')
+            request(marker_cases[1], b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            request({"op": "inspect_cell", "column": 1, "row": 0}, b'"background":261')
+            request(marker_cases[3], b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            request({"op": "inspect_cell", "column": 7, "row": 0}, '"symbol":"⢸"'.encode())
+            request({"op": "inspect_cell", "column": 8, "row": 0}, '"symbol":"•"'.encode())
             request({"op": "submit", "root": {"kind": "column", "key": 2, "children": [
                 {"kind": "header", "key": 1},
                 {"kind": "log", "key": 3, "rows": 2, "limit": 8, "follow_tail": True},
@@ -251,6 +1747,24 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             assert b"Worker" in output
             assert b"\x1b[7m" not in output
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"R"')
+        if kind == "fullscreen" and backend == "crossterm":
+            # Each chained check gets its own budget, so slower hosted
+            # runners do not exhaust the shared session deadline part way.
+            for check, arguments in (
+                (verify_live_tooltip, (master, send, request, wait, output)),
+                (verify_live_styled_labels, (master, send, request, wait, output)),
+                (verify_live_scroll_motion, (master, send, request, wait, output)),
+                (verify_live_loading, (master, send, request, wait, output)),
+                (verify_live_component_notifications,
+                 (master, slave, process, send, request, wait)),
+                (verify_live_command_fuzzy, (master, send, request, wait, output)),
+                (verify_live_system_commands, (master, send, request, wait, output)),
+                (verify_live_breakpoints, (slave, process, request, wait)),
+                (verify_live_structured_list, (master, send, request, wait, output)),
+                (verify_live_widget_parts, (master, send, request, wait, output)),
+            ):
+                with_own_deadline(10, check, *arguments)
+            deadline[0] = time.monotonic() + 5
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

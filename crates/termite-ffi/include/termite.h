@@ -185,6 +185,21 @@ TermiteStatus termite_snapshot(TermiteHandle handle, uint8_t *output,
 TermiteStatus termite_snapshot_attributed(TermiteHandle handle, uint8_t *output,
                                           size_t capacity, size_t *required);
 
+/* ABI 1.119. A trusted generated Tree-sitter parser entry point, such as
+ * tree_sitter_json, cast to this type. */
+typedef const void *(*TermiteSyntaxLanguage)(void);
+
+/* ABI 1.119. Register or replace a caller-provided grammar for editor syntax
+ * profiles. The name has 1 to 64 UTF-8 bytes. Termite calls language once and
+ * checks the parser ABI. The parser code and grammar storage, including any
+ * loaded module, must stay valid until the remove_syntax_grammar document
+ * operation succeeds or the session closes. Packaged names are rejected.
+ * Returns TERMITE_UNSUPPORTED when the library lacks the syntax feature; the
+ * syntax_catalog document operation reports that support.
+ * See docs/dashboard-protocol.md. */
+TermiteStatus termite_register_syntax_grammar(TermiteHandle handle, const uint8_t *name,
+                                              size_t length, TermiteSyntaxLanguage language);
+
 #ifdef __cplusplus
 }
 #endif

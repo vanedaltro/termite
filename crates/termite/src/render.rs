@@ -1,12 +1,10 @@
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, HashMap, HashSet},
     ops::Range,
     sync::Arc,
     time::Duration,
 };
-
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 
 use crate::{
     Cell, Color, Edge, Error, Geometry, Key, Node, Rect, Size, Style, TextAttributes, TextGlyph,
@@ -20,14 +18,20 @@ use crate::{
     },
     markdown::MarkdownViewport,
     motion::Timeline,
+    selection::SelectionGlyph,
     stylesheet::{
         AxisAlignment, BoxAxis, CaptionStyle, FlowEdge, GridStyle, GridTrack, Hatch, Keyline,
-        LayoutKind, LineEdge, PaintColor, PaintStyle, ScrollbarPaint, SelectorContext, Shadow,
-        Styles, SurfaceStyle,
+        LayoutKind, LineEdge, PaintColor, PaintStyle, PlacementConstraint, ResolvedTextFlow,
+        ScrollbarPaint, SelectorContext, Shadow, Styles, SurfaceStyle,
     },
     view::Kind,
     widget::WrappedEditor,
 };
+
+/// Background behind the focused cursor item of a structured list.
+const LIST_HIGHLIGHT: Color = Color::Indexed(4);
+/// Foreground applied over a disabled structured list item.
+const LIST_DISABLED: Color = Color::Indexed(8);
 
 type TextTargets = HashMap<usize, (Key, TextTarget)>;
 
@@ -40,6 +44,8 @@ pub struct Frame {
     bounds_by_key: Arc<HashMap<Key, Rect>>,
     content_bounds: Arc<HashMap<Key, Rect>>,
     scroll_regions: Arc<Vec<(Key, crate::scroll::ScrollLayout)>>,
+    stream_owners: Arc<HashSet<Key>>,
+    raised_viewports: Arc<HashMap<Key, Rect>>,
     fixed_flow_children: Arc<HashSet<Key>>,
     layer_viewports: Arc<HashMap<Key, Rect>>,
     text_targets: Arc<TextTargets>,
@@ -47,16 +53,72 @@ pub struct Frame {
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
     pub(crate) unwrapped_editor_scrolls: Arc<HashMap<Key, (u16, u16)>>,
+    selection_glyphs: Arc<HashMap<Key, Vec<SelectionGlyph>>>,
     widget_viewports: Arc<HashMap<Key, Rect>>,
+    list_layouts: Arc<HashMap<Key, crate::list::ListLayout>>,
     pub(crate) chrome_measurements: ChromeMeasurements,
     paint_backdrop: Option<PaintBackdrop>,
     paint_effects: PaintEffects,
+    select_menu: Option<SelectMenu>,
+    notifications: Arc<Vec<NotificationRegion>>,
+    covers: Arc<Vec<CoverRegion>>,
+}
+
+/// A painted loading cover. It consumes pointer input over the geometry
+/// recorded before it, which belongs to its owner and the owner's subtree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CoverRegion {
+    clip: Rect,
+    geometry_end: usize,
+}
+
+/// The painted, input-consuming region of a managed notification and the
+/// inline targets inside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct NotificationRegion {
+    id: u64,
+    clip: Rect,
+    targets: Vec<(usize, TextTarget)>,
+}
+
+/// One managed notification composed over a frame.
+pub(crate) struct NotificationPaint<'a> {
+    pub(crate) id: u64,
+    pub(crate) surface: Rect,
+    pub(crate) clip: Rect,
+    pub(crate) base: Style,
+    pub(crate) accent: Style,
+    pub(crate) title: Option<&'a str>,
+    pub(crate) body: Vec<(TextGlyph<'a>, crate::TextAttributeOverrides)>,
+    /// The body area inside the accent bar and padding.
+    pub(crate) content: Rect,
+}
+
+/// The composed surface of an open floating select. Painting, hit testing
+/// and menu input all use these rectangles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SelectMenu {
+    pub(crate) key: Key,
+    /// The whole surface after vertical clamping, before horizontal clipping.
+    pub(crate) surface: Rect,
+    /// The visible part of the surface.
+    pub(crate) clip: Rect,
+    /// Option rows inside the border.
+    pub(crate) items: Rect,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct ChromeMeasurements {
     pub(crate) header: bool,
     pub(crate) hints: bool,
+    /// A header painted a visible clock from the session's wall time.
+    pub(crate) clock: bool,
+    /// A progress bar painted an ETA that counts down as the session clock advances.
+    pub(crate) progress_eta: bool,
+    /// A loading indicator or default loading cover was painted.
+    pub(crate) loading: bool,
+    /// A painted loading indicator animates on the session clock.
+    pub(crate) loading_animated: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -331,12 +393,12 @@ impl Frame {
     }
 
     pub(crate) fn quantize(&mut self, styles: &Styles) {
-        if styles.depth != crate::ColorDepth::TrueColor {
+        if styles.projects_colors() {
             for cell in Arc::make_mut(&mut self.cells) {
                 cell.style = styles.quantize(cell.style);
             }
             Arc::make_mut(&mut self.attributes).retain(|_, attributes| {
-                attributes.underline_color = styles.depth.resolve(attributes.underline_color);
+                attributes.underline_color = styles.project(attributes.underline_color);
                 *attributes != TextAttributes::default()
             });
         }
@@ -356,6 +418,14 @@ impl Frame {
                 clip: bounds.intersection(outer.clip),
                 ..outer
             })
+    }
+
+    pub(crate) fn list_layout(&self, key: Key) -> Option<&crate::list::ListLayout> {
+        self.list_layouts.get(&key)
+    }
+
+    pub(crate) fn list_layouts(&self) -> &HashMap<Key, crate::list::ListLayout> {
+        &self.list_layouts
     }
 
     pub(crate) fn widget_geometry(&self, key: Key) -> Option<Geometry> {
@@ -382,6 +452,12 @@ impl Frame {
         self.bounds_by_key.get(&key).copied()
     }
 
+    /// Arranged bounds inside border and padding, including clipped components.
+    pub(crate) fn arranged_content_bounds(&self, key: Key) -> Option<Rect> {
+        let bounds = self.arranged_bounds(key)?;
+        Some(self.content_bounds.get(&key).copied().unwrap_or(bounds))
+    }
+
     pub(crate) fn scroll_regions(&self) -> &[(Key, crate::scroll::ScrollLayout)] {
         &self.scroll_regions
     }
@@ -404,13 +480,40 @@ impl Frame {
         self.layer_viewports.get(&key).copied()
     }
 
+    pub(crate) fn raised_viewport(&self, key: Key) -> Option<Rect> {
+        self.raised_viewports.get(&key).copied()
+    }
+
     /// Find the topmost component whose visible area contains the cell.
     pub fn hit_test(&self, column: u16, row: u16) -> Option<Key> {
-        self.geometry
+        if self.notification_at(column, row).is_some() {
+            return None;
+        }
+        if let Some(menu) = self.select_menu
+            && menu.clip.contains(i32::from(column), i32::from(row))
+        {
+            return Some(menu.key);
+        }
+        let (column, row) = (i32::from(column), i32::from(row));
+        let (index, entry) = self
+            .geometry
             .iter()
+            .enumerate()
             .rev()
-            .find(|entry| entry.clip.contains(i32::from(column), i32::from(row)))
-            .map(|entry| entry.key)
+            .find(|(_, entry)| entry.clip.contains(column, row))?;
+        if self
+            .covers
+            .iter()
+            .any(|cover| index < cover.geometry_end && cover.clip.contains(column, row))
+        {
+            return None;
+        }
+        Some(entry.key)
+    }
+
+    /// Painted graphemes of a selectable text node, in layout order.
+    pub(crate) fn selection_glyphs(&self, key: Key) -> &[SelectionGlyph] {
+        self.selection_glyphs.get(&key).map_or(&[], Vec::as_slice)
     }
 
     /// The semantic link or inline action hit by input at a terminal cell.
@@ -498,6 +601,38 @@ impl Frame {
         }
     }
 
+    /// Replace the cells in `clip` with a separately painted frame whose
+    /// origin is the clip's corner. Glyphs cut by the clip edges become blanks.
+    fn blit(&mut self, source: &Frame, clip: Rect) {
+        let clip = clip.intersection(Rect::new(0, 0, self.size.columns, self.size.rows));
+        for row in clip.y..clip.bottom() {
+            let left = self.index(clip.x as u16, row as u16);
+            let range = left..left + usize::from(clip.width);
+            let source_row = (row - clip.y) as u16;
+            let mut column = clip.x;
+            while column < clip.right() {
+                let source_index = source.index((column - clip.x) as u16, source_row);
+                let cell = &source.cells[source_index];
+                let width = cell.width;
+                let start = self.index(column as u16, row as u16);
+                let fits = width > 0 && column + i32::from(width) <= clip.right();
+                let mut style = PaintStyle::from(cell.style);
+                if fits {
+                    style.attributes = source
+                        .attributes
+                        .get(&source_index)
+                        .copied()
+                        .unwrap_or_default();
+                    self.replace_cells(start, &cell.symbol, width, style, range.clone());
+                    column += i32::from(width);
+                } else {
+                    self.replace_cells(start, " ", 1, style, range.clone());
+                    column += 1;
+                }
+            }
+        }
+    }
+
     /// Compose a modal's cells over a background while retaining only active hit regions.
     pub(crate) fn cover(&mut self, backdrop: Frame, bounds: Rect) {
         let clip = bounds.intersection(Rect::new(0, 0, self.size.columns, self.size.rows));
@@ -552,6 +687,172 @@ impl Frame {
         self.attributes = composed.attributes;
     }
 
+    pub(crate) fn select_menu(&self) -> Option<SelectMenu> {
+        self.select_menu
+    }
+
+    /// The managed notification painted at a cell. Its cells consume pointer
+    /// input, so no component is hit there.
+    pub fn notification_at(&self, column: u16, row: u16) -> Option<u64> {
+        self.notification_region(column, row)
+            .map(|region| region.id)
+    }
+
+    fn notification_region(&self, column: u16, row: u16) -> Option<&NotificationRegion> {
+        self.notifications
+            .iter()
+            .rev()
+            .find(|region| region.clip.contains(i32::from(column), i32::from(row)))
+    }
+
+    /// The notification and the inline target painted at a cell.
+    pub(crate) fn notification_hit(
+        &self,
+        column: u16,
+        row: u16,
+    ) -> Option<(u64, Option<TextTarget>)> {
+        let region = self.notification_region(column, row)?;
+        let index = self.index(column, row);
+        let target = region
+            .targets
+            .iter()
+            .find(|(cell, _)| *cell == index)
+            .map(|(_, target)| target.clone());
+        Some((region.id, target))
+    }
+
+    /// Paint a toast with its accent bar, title and wrapped body.
+    pub(crate) fn paint_notification(&mut self, toast: NotificationPaint<'_>) {
+        let NotificationPaint {
+            id,
+            surface,
+            clip,
+            base,
+            accent,
+            title,
+            body,
+            content,
+        } = toast;
+        if clip.empty() {
+            return;
+        }
+        let blank = " ".repeat(usize::from(surface.width));
+        for row in 0..surface.height {
+            let y = surface.y + i32::from(row);
+            self.write_text(surface.x, y, clip, &blank, base);
+            self.write_text(surface.x, y, clip, "▌", accent);
+        }
+        let inner = Rect::new(
+            surface.x + 2,
+            surface.y + 1,
+            surface.width.saturating_sub(3),
+            surface.height.saturating_sub(2),
+        )
+        .intersection(clip);
+        if let Some(title) = title {
+            self.write_text(
+                inner.x,
+                inner.y,
+                inner,
+                title,
+                Style {
+                    bold: true,
+                    ..accent
+                },
+            );
+        }
+        let body_clip = content.intersection(inner);
+        let mut targets = Vec::new();
+        for (glyph, attributes) in body {
+            let x = content.x + i32::from(glyph.column);
+            let y = content.y + i32::from(glyph.row);
+            if !body_clip.contains(x, y) || x + i32::from(glyph.width) > body_clip.right() {
+                continue;
+            }
+            let style = PaintStyle::from(glyph.style.apply(base)).apply_attributes(attributes);
+            let start = self.index(x as u16, y as u16);
+            let left = self.index(body_clip.x as u16, y as u16);
+            let right = left + usize::from(body_clip.width);
+            if self.replace_cells(start, &glyph.text, glyph.width, style, left..right)
+                && let Some(target) = glyph.target
+            {
+                targets.extend(
+                    (start..start + usize::from(glyph.width)).map(|cell| (cell, target.clone())),
+                );
+            }
+        }
+        Arc::make_mut(&mut self.notifications).push(NotificationRegion { id, clip, targets });
+    }
+
+    /// Paint an open floating select over the composed screen and record its input rectangle.
+    pub(crate) fn paint_select_menu(
+        &mut self,
+        menu: SelectMenu,
+        lines: Vec<Vec<crate::AttributedTextSpan>>,
+        base: Style,
+        bordered: bool,
+    ) {
+        let SelectMenu {
+            key,
+            surface,
+            clip,
+            items,
+        } = menu;
+        if self.text_targets.keys().any(|&index| {
+            let columns = usize::from(self.size.columns);
+            clip.contains((index % columns) as i32, (index / columns) as i32)
+        }) {
+            let columns = usize::from(self.size.columns);
+            Arc::make_mut(&mut self.text_targets).retain(|&index, _| {
+                !clip.contains((index % columns) as i32, (index / columns) as i32)
+            });
+        }
+        let blank = " ".repeat(usize::from(surface.width));
+        let rule = "─".repeat(usize::from(surface.width.saturating_sub(2)));
+        for row in 0..surface.height {
+            let y = surface.y + i32::from(row);
+            self.write_text(surface.x, y, clip, &blank, base);
+            if bordered {
+                let last = row + 1 == surface.height;
+                if row == 0 || last {
+                    let (left, right) = if row == 0 {
+                        ("┌", "┐")
+                    } else {
+                        ("└", "┘")
+                    };
+                    self.write_text(surface.x, y, clip, &format!("{left}{rule}{right}"), base);
+                    continue;
+                }
+                self.write_text(surface.x, y, clip, "│", base);
+                self.write_text(surface.right() - 1, y, clip, "│", base);
+            }
+        }
+        for (offset, line) in lines
+            .into_iter()
+            .enumerate()
+            .take(usize::from(items.height))
+        {
+            let text = crate::AttributedRichText::new(crate::choice::fit_spans(
+                line,
+                usize::from(items.width),
+            ))
+            .with_flow(crate::TextAlign::Start, crate::TextOverflow::Clip)
+            .with_viewport(0, 0, Some(1));
+            let row = Rect {
+                y: items.y + offset as i32,
+                height: 1,
+                ..items
+            };
+            for (glyph, attributes) in text.layout(items.width, 1, None) {
+                let style = PaintStyle::from(base)
+                    .apply(glyph.style)
+                    .apply_attributes(attributes);
+                self.write_styled_glyph(key, row, clip.intersection(items), glyph, style);
+            }
+        }
+        self.select_menu = Some(menu);
+    }
+
     pub(crate) fn paint_overlay(
         &mut self,
         bounds: Rect,
@@ -588,22 +889,54 @@ impl Frame {
         }
     }
 
+    /// Paint the automatic tooltip surface with one padding column on each side.
+    /// Like explicit tooltips, it keeps the input targets of the cells it covers.
+    pub(crate) fn paint_tooltip(
+        &mut self,
+        bounds: Rect,
+        clip: Rect,
+        glyphs: &[(TextGlyph<'_>, crate::TextAttributeOverrides)],
+        style: PaintStyle,
+    ) {
+        let viewport = Rect::new(0, 0, self.size.columns, self.size.rows);
+        let clip = bounds.intersection(clip).intersection(viewport);
+        if clip.empty() {
+            return;
+        }
+        let preserved_targets = (!self.input_text_targets().is_empty()).then(|| {
+            self.input_text_targets
+                .take()
+                .unwrap_or_else(|| Arc::clone(&self.text_targets))
+        });
+        let blank = " ".repeat(usize::from(bounds.width));
+        for row in 0..bounds.height {
+            self.write_text(bounds.x, bounds.y + i32::from(row), clip, &blank, style);
+        }
+        for (glyph, attributes) in glyphs {
+            self.write_text(
+                bounds.x + 1 + i32::from(glyph.column),
+                bounds.y + i32::from(glyph.row),
+                clip,
+                &glyph.text,
+                style.apply(glyph.style).apply_attributes(*attributes),
+            );
+        }
+        if let Some(targets) = preserved_targets {
+            self.input_text_targets = Some(targets);
+        }
+    }
+
     fn write_text(&mut self, x: i32, y: i32, clip: Rect, text: &str, style: impl Into<PaintStyle>) {
         let style = style.into();
         if self.paint_effects.hidden || y < clip.y || y >= clip.bottom() || clip.empty() {
             return;
         }
         let mut column = x;
-        for grapheme in text.graphemes(true) {
-            if grapheme.contains(['\r', '\n']) {
+        for (offset, symbol, width) in termite_render::rendered_graphemes(text) {
+            if text[offset..].starts_with(['\r', '\n']) {
                 break;
             }
-            let symbol = if grapheme.chars().any(char::is_control) {
-                "�"
-            } else {
-                grapheme
-            };
-            let Ok(width) = u16::try_from(symbol.width()) else {
+            let Ok(width) = u16::try_from(width) else {
                 break;
             };
             if width == 0 {
@@ -1072,6 +1405,7 @@ pub(crate) struct Details<'a> {
     pub title: &'a str,
     pub subtitle: &'a str,
     pub hints: &'a [crate::chrome::KeyHint],
+    pub binding_table: &'a [crate::BindingTableSection],
     pub contextual_help: Option<&'a str>,
     pub selectors: SelectorContext<'a>,
     pub hover_cell: Option<(u16, u16)>,
@@ -1079,6 +1413,15 @@ pub(crate) struct Details<'a> {
     pub scroll_pointer: crate::scroll::ScrollPointer,
     pub timeline: &'a Timeline,
     pub now: Duration,
+    pub stream_cache: Option<&'a RefCell<StreamCache>>,
+    /// Syntax profiles that editors may select.
+    pub syntax: Option<&'a crate::syntax_profile::SyntaxRegistry>,
+    /// A component that replaces the screen's normal arrangement.
+    pub maximized: Option<Key>,
+    /// The wall time that header clocks display.
+    pub wall_time: &'a crate::WallTime,
+    /// Loading covers of the screen being painted.
+    pub loading: Option<&'a crate::loading::LoadingCovers>,
 }
 
 fn background_cell(theme: Theme, styles: &Styles) -> Cell {
@@ -1126,11 +1469,49 @@ pub(crate) fn draw_at(
     if let Some(root) = root {
         let area = Rect::new(0, 0, size.columns, size.rows);
         with_painter(&mut frame, theme, styles, root, details, |painter, root| {
-            painter.paint(root, bounds, area);
+            painter.viewport = bounds.intersection(area);
+            if !painter.paint_maximized(root, bounds, area) {
+                painter.paint(root, bounds, area);
+            }
+            painter.paint_screen_overlays();
         });
     }
     frame.paint_effects = PaintEffects::default();
     Ok(frame)
+}
+
+/// The key that system help panel glyphs report. No mounted component uses it.
+const HELP_PANEL_KEY: Key = Key::MAX;
+
+/// Paint the system help panel docked to the right edge above the frame. It
+/// takes a third of the width between 30 and 60 columns and the full height.
+/// Like tooltips, it keeps the input targets of the cells it covers.
+pub(crate) fn paint_help_panel(
+    frame: &mut Frame,
+    theme: Theme,
+    styles: &Styles,
+    root: &Node,
+    details: Details<'_>,
+) {
+    let size = frame.size;
+    let third = u16::try_from(u32::from(size.columns) * 33 / 100).unwrap_or(u16::MAX);
+    let width = third.clamp(30, 60).min(size.columns);
+    if width == 0 || size.rows == 0 {
+        return;
+    }
+    let bounds = Rect::new(i32::from(size.columns - width), 0, width, size.rows);
+    let preserved_targets = (!frame.input_text_targets().is_empty()).then(|| {
+        frame
+            .input_text_targets
+            .take()
+            .unwrap_or_else(|| Arc::clone(&frame.text_targets))
+    });
+    with_painter(frame, theme, styles, root, details, |painter, _| {
+        painter.paint_system_help(bounds);
+    });
+    if let Some(targets) = preserved_targets {
+        frame.input_text_targets = Some(targets);
+    }
 }
 
 fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
@@ -1142,6 +1523,8 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         bounds_by_key: Arc::default(),
         content_bounds: Arc::default(),
         scroll_regions: Arc::default(),
+        stream_owners: Arc::default(),
+        raised_viewports: Arc::default(),
         fixed_flow_children: Arc::default(),
         layer_viewports: Arc::default(),
         text_targets: Arc::default(),
@@ -1149,10 +1532,15 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         unwrapped_editor_scrolls: Arc::default(),
+        selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
+        list_layouts: Arc::default(),
         chrome_measurements: ChromeMeasurements::default(),
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
+        select_menu: None,
+        notifications: Arc::default(),
+        covers: Arc::default(),
     }
 }
 
@@ -1174,6 +1562,7 @@ fn with_painter<T>(
     };
     run(
         &mut Painter {
+            viewport: Rect::new(0, 0, frame.size.columns, frame.size.rows),
             theme,
             styles,
             path: Vec::new(),
@@ -1183,6 +1572,9 @@ fn with_painter<T>(
             background: ContentPaint::default(),
             visible: true,
             layer_order: None,
+            screen_overlays: BTreeMap::new(),
+            selection_paint: None,
+            covered: 0,
         },
         root,
     )
@@ -1220,6 +1612,8 @@ pub(crate) fn repaint(
         bounds_by_key: Arc::clone(&previous.bounds_by_key),
         content_bounds: Arc::clone(&previous.content_bounds),
         scroll_regions: Arc::clone(&previous.scroll_regions),
+        stream_owners: Arc::clone(&previous.stream_owners),
+        raised_viewports: Arc::clone(&previous.raised_viewports),
         fixed_flow_children: Arc::clone(&previous.fixed_flow_children),
         layer_viewports: Arc::clone(&previous.layer_viewports),
         text_targets: Arc::default(),
@@ -1227,10 +1621,22 @@ pub(crate) fn repaint(
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         unwrapped_editor_scrolls: Arc::default(),
+        selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
-        chrome_measurements: previous.chrome_measurements,
+        list_layouts: Arc::default(),
+        chrome_measurements: ChromeMeasurements {
+            clock: false,
+            progress_eta: false,
+            loading: false,
+            loading_animated: false,
+            ..previous.chrome_measurements
+        },
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
+        select_menu: None,
+        notifications: Arc::default(),
+        // Incremental repaints run only without covers.
+        covers: Arc::default(),
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
@@ -1243,6 +1649,7 @@ pub(crate) fn repaint(
             ..details
         };
         Painter {
+            viewport: Rect::new(0, 0, previous.size.columns, previous.size.rows),
             theme,
             styles,
             path: Vec::new(),
@@ -1252,6 +1659,9 @@ pub(crate) fn repaint(
             background: ContentPaint::default(),
             visible: true,
             layer_order: None,
+            screen_overlays: BTreeMap::new(),
+            selection_paint: None,
+            covered: 0,
         }
         .repaint_node(root, &positions);
     }
@@ -1260,6 +1670,7 @@ pub(crate) fn repaint(
 }
 
 struct Painter<'frame, 'view> {
+    viewport: Rect,
     theme: Theme,
     frame: &'frame mut Frame,
     styles: &'view Styles,
@@ -1269,6 +1680,22 @@ struct Painter<'frame, 'view> {
     background: ContentPaint,
     visible: bool,
     layer_order: Option<&'view [String]>,
+    screen_overlays: BTreeMap<usize, ScreenOverlay<'view>>,
+    /// The selectable node being painted and its selected source bytes.
+    selection_paint: Option<(Key, Option<Range<usize>>)>,
+    /// How many loading covers enclose the node being painted.
+    covered: u32,
+}
+
+struct ScreenOverlay<'a> {
+    node: &'a Node,
+    ancestors: Vec<&'a Node>,
+    bounds: Rect,
+    stream_row: bool,
+    visible: bool,
+    background: ContentPaint,
+    animated_style: TextStyle,
+    layer_order: Option<&'a [String]>,
 }
 
 type LayeredChild<'a> = (usize, &'a Node, Rect);
@@ -1277,6 +1704,91 @@ struct SizedFlow<'a> {
     children: Vec<&'a Node>,
     slots: Vec<(&'a Node, Rect)>,
     extent: Size,
+}
+
+#[derive(Default)]
+pub(crate) struct StreamCache {
+    viewport: Option<Size>,
+    layers: HashMap<(crate::ComponentId, usize), Vec<StreamPlacements>>,
+    #[cfg(test)]
+    reused: usize,
+}
+
+impl StreamCache {
+    pub(crate) fn clear(&mut self) {
+        self.layers.clear();
+    }
+
+    pub(crate) fn unmount(&mut self, component: crate::ComponentId) {
+        self.layers.retain(|(owner, _), _| *owner != component);
+    }
+
+    fn take(
+        &mut self,
+        layer: (crate::ComponentId, usize),
+        viewport: Size,
+        width: u16,
+    ) -> Vec<StreamRow> {
+        if self.viewport != Some(viewport) {
+            self.clear();
+            self.viewport = Some(viewport);
+        }
+        let Some(placements) = self.layers.get_mut(&layer) else {
+            return Vec::new();
+        };
+        placements
+            .iter()
+            .position(|entry| entry.width == width)
+            .map_or_else(Vec::new, |index| placements.remove(index).rows)
+    }
+
+    fn save(&mut self, layer: (crate::ComponentId, usize), width: u16, rows: Vec<StreamRow>) {
+        let placements = self.layers.entry(layer).or_default();
+        // Keep the widths used by intrinsic measurement and scrollbar negotiation.
+        if placements.len() == 4 {
+            placements.remove(0);
+        }
+        placements.push(StreamPlacements { width, rows });
+    }
+}
+
+pub(crate) fn appended_stream_focus(
+    previous: &Node,
+    current: &Node,
+    focus: Key,
+    frame: &Frame,
+) -> bool {
+    if previous.find(focus).is_some() {
+        return false;
+    }
+    frame.stream_owners.iter().copied().any(|owner| {
+        frame.scroll_state(owner).is_some()
+            && current.find(owner).is_some_and(|stream| {
+                let Some((old, _)) = previous.find(owner).and_then(flow_children) else {
+                    return false;
+                };
+                let Some((new, _)) = flow_children(stream) else {
+                    return false;
+                };
+                let Some((prefix, suffix)) = new.split_at_checked(old.len()) else {
+                    return false;
+                };
+                old.iter().zip(prefix).all(|(old, new)| old.key == new.key)
+                    && suffix.iter().any(|node| node.find(focus).is_some())
+            })
+    })
+}
+
+struct StreamPlacements {
+    width: u16,
+    rows: Vec<StreamRow>,
+}
+
+struct StreamRow {
+    node: Node,
+    layout: Vec<(usize, usize)>,
+    slot: Rect,
+    margin_bottom: i32,
 }
 
 fn flow_children(node: &Node) -> Option<(&[Node], bool)> {
@@ -1303,6 +1815,7 @@ struct StylesheetGrid<'a> {
     style: GridStyle<'a>,
     children: Vec<&'a Node>,
     slots: Vec<(&'a Node, GridSlot)>,
+    overlay_slots: HashMap<Key, GridSlot>,
     rows: u16,
 }
 
@@ -1343,7 +1856,7 @@ impl StylesheetGrid<'_> {
     }
 
     fn row_track(&self, row: u16, auto_height: bool) -> GridTrack {
-        let default = if auto_height {
+        let default = if auto_height || self.style.item.is_some() {
             GridTrack::Auto
         } else {
             GridTrack::Fraction(1.0)
@@ -1454,8 +1967,29 @@ impl<'view> Painter<'_, 'view> {
         self.paint_box(node, bounds, parent_clip);
     }
 
-    fn paint_box(&mut self, node: &'view Node, mut bounds: Rect, parent_clip: Rect) {
-        if bounds.empty() {
+    fn paint_box(&mut self, node: &'view Node, bounds: Rect, parent_clip: Rect) {
+        self.paint_positioned_box(node, bounds, parent_clip, false);
+    }
+
+    fn paint_positioned_box(
+        &mut self,
+        node: &'view Node,
+        bounds: Rect,
+        parent_clip: Rect,
+        stream_row: bool,
+    ) {
+        self.paint_placed_box(node, bounds, parent_clip, stream_row, false);
+    }
+
+    fn paint_placed_box(
+        &mut self,
+        node: &'view Node,
+        mut bounds: Rect,
+        parent_clip: Rect,
+        stream_row: bool,
+        promoted: bool,
+    ) {
+        if bounds.empty() && !self.may_raise_descendants(node) {
             return;
         }
         self.path.push(node);
@@ -1463,17 +1997,55 @@ impl<'view> Painter<'_, 'view> {
             self.path.pop();
             return;
         }
+        if self.covered > 0
+            && !promoted
+            && self
+                .styles
+                .screen_overlay(&self.path, self.details.selectors)
+        {
+            // A covered descendant raised to the screen stays beneath its cover.
+            self.path.pop();
+            return;
+        }
+        if !promoted
+            && self
+                .styles
+                .screen_overlay(&self.path, self.details.selectors)
+            && let Some(order) = self.details.selectors.components.authored_index(node.key)
+        {
+            self.path.pop();
+            self.screen_overlays.insert(
+                order,
+                ScreenOverlay {
+                    node,
+                    ancestors: self.path.clone(),
+                    bounds,
+                    stream_row,
+                    visible: self.visible,
+                    background: self.background,
+                    animated_style: self.animated_style,
+                    layer_order: self.layer_order,
+                },
+            );
+            return;
+        }
         let previous_order = self.layer_order;
         self.set_child_layer_order();
         let placement =
             self.styles
                 .placement(&self.path, self.details.selectors, bounds, self.frame.size);
-        bounds.x = bounds.x.saturating_add(placement.offset.0);
-        bounds.y = bounds.y.saturating_add(placement.offset.1);
+        if !stream_row || !self.styles.absolute(&self.path, self.details.selectors) {
+            bounds.x = bounds.x.saturating_add(placement.offset.0);
+            bounds.y = bounds.y.saturating_add(placement.offset.1);
+        }
+        if placement.constraints != [PlacementConstraint::None; 2] {
+            let margin = self.styles.margin(&self.path, self.details.selectors);
+            bounds = constrain_placement(bounds, self.viewport, margin, placement.constraints);
+        }
         let clip = bounds.intersection(parent_clip);
         let parent_visible = self.visible;
         self.visible = placement.visible.unwrap_or(parent_visible);
-        let surface = if self.visible {
+        let surface = if self.visible && !bounds.empty() {
             Arc::make_mut(&mut self.frame.bounds_by_key).insert(node.key, bounds);
             if !clip.empty() {
                 Arc::make_mut(&mut self.frame.geometry).push(Geometry {
@@ -1482,7 +2054,7 @@ impl<'view> Painter<'_, 'view> {
                     clip,
                 });
             }
-            Some(self.begin_surface(node, bounds, clip, Some(parent_clip)))
+            Some(self.begin_surface(node, bounds, clip, Some(parent_clip), promoted))
         } else {
             None
         };
@@ -1501,6 +2073,13 @@ impl<'view> Painter<'_, 'view> {
             Arc::make_mut(&mut self.frame.content_bounds).insert(node.key, content);
         }
         let content_clip = content.intersection(clip);
+        let cover = self
+            .details
+            .loading
+            .and_then(|covers| covers.cover(node.key));
+        if cover.is_some() {
+            self.covered += 1;
+        }
         if let Some(groups) = self.flow_layers(node) {
             self.paint_flow_layers(node, &groups, content, content_clip);
         } else {
@@ -1509,9 +2088,73 @@ impl<'view> Painter<'_, 'view> {
         if let Some(surface) = surface {
             self.end_surface(node, surface, bounds, clip, content_clip);
         }
+        if let Some(cover) = cover {
+            self.covered -= 1;
+            // An enclosing cover suppresses this one until it is visible again.
+            if self.covered == 0 && self.visible {
+                self.paint_cover(cover, clip);
+            }
+        }
         self.visible = parent_visible;
         self.layer_order = previous_order;
         self.path.pop();
+    }
+
+    /// Arrange a maximized component in the presentation area, keeping the
+    /// footer chrome of its ancestors along the bottom edge.
+    fn paint_maximized(&mut self, root: &'view Node, bounds: Rect, parent_clip: Rect) -> bool {
+        let Some(view) = self
+            .details
+            .maximized
+            .and_then(|key| root.maximized_view(key))
+        else {
+            return false;
+        };
+        if !self.styles.path_visible(&view.path, self.details.selectors) {
+            return false;
+        }
+        let mut area = bounds;
+        for (ancestors, footer) in view.footers {
+            self.path = ancestors;
+            if !self.node_displayed(footer) {
+                continue;
+            }
+            let rows = self.desired_rows(footer, area.width).min(area.height);
+            area.height -= rows;
+            let slot = Rect {
+                y: area.bottom(),
+                height: rows,
+                ..area
+            };
+            self.paint(footer, slot, parent_clip);
+        }
+        let (target, ancestors) = view.path.split_last().expect("path ends at the target");
+        self.path = ancestors.to_vec();
+        self.paint(target, area, parent_clip);
+        self.path.clear();
+        true
+    }
+
+    fn may_raise_descendants(&self, node: &Node) -> bool {
+        self.styles.uses_screen_overlays && node.has_displayed_children()
+    }
+
+    fn paint_screen_overlays(&mut self) {
+        while let Some((_, overlay)) = self.screen_overlays.pop_first() {
+            Arc::make_mut(&mut self.frame.raised_viewports).insert(overlay.node.key, self.viewport);
+            self.path = overlay.ancestors;
+            self.visible = overlay.visible;
+            self.background = overlay.background;
+            self.animated_style = overlay.animated_style;
+            self.layer_order = overlay.layer_order;
+            self.paint_placed_box(
+                overlay.node,
+                overlay.bounds,
+                self.viewport,
+                overlay.stream_row,
+                true,
+            );
+        }
     }
 
     fn paint_content(&mut self, node: &'view Node, content: Rect, content_clip: Rect) {
@@ -1525,7 +2168,9 @@ impl<'view> Painter<'_, 'view> {
         let flow_clip = flow.intersection(content_clip);
         let fixed_origin = (!edges.is_empty()).then_some(content);
         if !self.paint_flow_scroller(node, flow, flow_clip, fixed_origin)
-            && (!flow.empty() || matches!(node.kind, Kind::Scroll { .. }))
+            && (!flow.empty()
+                || matches!(node.kind, Kind::Scroll { .. })
+                || self.may_raise_descendants(node))
         {
             self.paint_kind(node, flow, flow_clip, content);
         }
@@ -1545,7 +2190,7 @@ impl<'view> Painter<'_, 'view> {
         self.path.push(node);
         let previous_order = self.layer_order;
         self.set_child_layer_order();
-        let surface = self.begin_surface(node, position.bounds, position.clip, None);
+        let surface = self.begin_surface(node, position.bounds, position.clip, None, false);
         let content = self.frame.content_geometry_for(*position);
         self.paint_leaf(node, content.bounds, content.clip);
         let previous = self.animated_style;
@@ -1585,6 +2230,7 @@ impl<'view> Painter<'_, 'view> {
         bounds: Rect,
         clip: Rect,
         shadow_clip: Option<Rect>,
+        promoted: bool,
     ) -> SurfacePaint<'view> {
         let parent = self.background;
         let inherited = self.background.own || self.background.inherited;
@@ -1600,11 +2246,18 @@ impl<'view> Painter<'_, 'view> {
         let surface = self
             .styles
             .surface(&self.path, self.details.selectors, tint_base);
+        // Promotion paints after the ancestor opacity scopes finish.
+        let opacity = if promoted {
+            self.styles
+                .raised_opacity(&self.path, self.details.selectors, surface.opacity)
+        } else {
+            surface.opacity
+        };
         if let (Some(shadow), Some(parent_clip)) = (surface.shadow, shadow_clip) {
             self.frame
-                .paint_shadow(bounds, parent_clip, shadow, surface.opacity);
+                .paint_shadow(bounds, parent_clip, shadow, opacity);
         }
-        let opacity = self.frame.begin_opacity(clip, surface.opacity);
+        let opacity = self.frame.begin_opacity(clip, opacity);
         let edge_backdrop = (!clip.empty()
             && !self.frame.paint_effects.hidden
             && surface
@@ -1766,7 +2419,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn node_margin(&mut self, node: &'view Node) -> EdgeInsets {
-        if !self.styles.uses_margins {
+        if !self.styles.margins_enabled() {
             return EdgeInsets::default();
         }
         self.path.push(node);
@@ -1824,8 +2477,20 @@ impl<'view> Painter<'_, 'view> {
         absolute
     }
 
+    fn node_screen_overlay(&mut self, node: &'view Node) -> bool {
+        if !self.styles.uses_screen_overlays {
+            return false;
+        }
+        self.path.push(node);
+        let raised = self
+            .styles
+            .screen_overlay(&self.path, self.details.selectors);
+        self.path.pop();
+        raised
+    }
+
     fn node_flow_edge(&mut self, node: &'view Node) -> Option<FlowEdge> {
-        if !self.styles.uses_flow_edges {
+        if !self.styles.uses_flow_edges || self.node_screen_overlay(node) {
             return None;
         }
         self.path.push(node);
@@ -1886,10 +2551,11 @@ impl<'view> Painter<'_, 'view> {
             .layer_order
             .or_else(|| self.styles.layer_order(&self.path, self.details.selectors))
             .filter(|order| order.len() > 1)?;
-        let explicit = self
-            .styles
-            .layout(&self.path, self.details.selectors)
-            .is_some();
+        let explicit = node.item_grid.is_some()
+            || self
+                .styles
+                .layout(&self.path, self.details.selectors)
+                .is_some();
         let mut groups = BTreeMap::<_, Vec<_>>::new();
         let mut has_edges = false;
         for child in children {
@@ -1921,6 +2587,12 @@ impl<'view> Painter<'_, 'view> {
         let mut layers = Vec::new();
         for members in groups {
             let (viewport, edges) = self.flow_edges(members.iter().copied(), bounds);
+            let grid_style = match node.item_grid {
+                Some(item) => {
+                    Some(self.item_grid_style(item, members.iter().copied(), viewport.width))
+                }
+                None => grid_style,
+            };
             let flow = if let Some(style) = grid_style {
                 let grid = self.grid_members(style, members.iter().copied());
                 let columns = self.grid_columns(
@@ -1929,7 +2601,8 @@ impl<'view> Painter<'_, 'view> {
                     (fill || !natural[0]).then_some(viewport.width),
                 );
                 let intrinsic_rows = natural[1]
-                    || (grid.style.row_tracks.is_empty() && self.grid_has_intrinsic_height());
+                    || (grid.style.row_tracks.is_empty()
+                        && (grid.style.item.is_some() || self.grid_has_intrinsic_height()));
                 let rows = self.grid_rows(
                     &grid,
                     viewport,
@@ -2030,7 +2703,7 @@ impl<'view> Painter<'_, 'view> {
                 origin.y -= i32::from(layout.state.y);
             }
             let flow_clip = clip.intersection(layer.viewport);
-            if !flow_clip.empty() {
+            if !flow_clip.empty() || self.styles.uses_screen_overlays {
                 match layer.flow {
                     ArrangedFlow::Linear(flow) => {
                         self.paint_sized_flow(flow, origin, flow_clip, bounds)
@@ -2104,22 +2777,48 @@ impl<'view> Painter<'_, 'view> {
         content
     }
 
+    /// Fit an item grid child to its cell. A stretched child takes the cell's
+    /// height, and an unstretched child keeps its own height, cropped to the
+    /// cell, as Textual's grid layout does.
+    fn fit_item_grid_slot(&mut self, node: &'view Node, slot: Rect, stretch: bool) -> Rect {
+        let mut content = self.fit_grid_or_dock_slot(node, slot);
+        let cell = self.node_margin(node).content_bounds(slot);
+        content.height = if stretch {
+            cell.height
+        } else {
+            let [_, height] = self.box_axes(
+                node,
+                Rect {
+                    width: content.width,
+                    ..cell
+                },
+            );
+            height
+                .resolve(None, || self.desired_box_rows(node, content.width))
+                .min(cell.height)
+        };
+        content
+    }
+
     fn absolute_flow_box(&mut self, node: &'view Node, parent: Rect) -> Rect {
         let mut bounds = self.node_margin(node).content_bounds(parent);
-        if self.styles.uses_box_dimensions {
+        let height = if self.styles.uses_box_dimensions {
             let [width, height] = self.box_axes(node, bounds);
             bounds.width = self.flow_width(node, width, bounds.width, false);
-            bounds.height = height
-                .resolve(None, || self.desired_box_rows(node, bounds.width))
-                .min(bounds.height);
+            height.resolve(None, || self.desired_box_rows(node, bounds.width))
         } else {
-            bounds.height = self.desired_box_rows(node, bounds.width).min(bounds.height);
-        }
+            self.desired_box_rows(node, bounds.width)
+        };
+        bounds.height = if self.node_screen_overlay(node) {
+            height
+        } else {
+            height.min(bounds.height)
+        };
         bounds
     }
 
     fn flow_uses_styles(&self) -> bool {
-        self.styles.uses_margins
+        self.styles.margins_enabled()
             || self.styles.uses_display
             || self.styles.uses_position
             || self.styles.uses_flow_edges
@@ -2129,14 +2828,28 @@ impl<'view> Painter<'_, 'view> {
         let (children, authored_horizontal) = flow_children(node)?;
         match self.styles.layout(&self.path, self.details.selectors) {
             Some(LayoutKind::Horizontal) => Some((children, true)),
-            Some(LayoutKind::Vertical) => Some((children, false)),
+            Some(LayoutKind::Vertical | LayoutKind::Stream) => Some((children, false)),
             Some(LayoutKind::Grid) => None,
             None => (self.styles.uses_box_dimensions
+                || self.has_screen_overlay_child(children)
                 || self
                     .styles
                     .alignment(&self.path, self.details.selectors, false)
                     != [AxisAlignment::Start; 2])
                 .then_some((children, authored_horizontal)),
+        }
+    }
+
+    fn has_screen_overlay_child(&self, children: &'view [Node]) -> bool {
+        self.styles.uses_screen_overlays && {
+            let mut path = self.path.clone();
+            children.iter().any(|child| {
+                path.push(child);
+                let overlay = self.styles.displayed(&path, self.details.selectors)
+                    && self.styles.screen_overlay(&path, self.details.selectors);
+                path.pop();
+                overlay
+            })
         }
     }
 
@@ -2148,6 +2861,9 @@ impl<'view> Painter<'_, 'view> {
         natural: [bool; 2],
         fill_main: bool,
     ) -> SizedFlow<'view> {
+        if self.is_stream() {
+            return self.stream_flow(children, bounds.width);
+        }
         let mut items = Vec::new();
         let mut lengths = Vec::new();
         let mut margin_space = 0i32;
@@ -2158,6 +2874,7 @@ impl<'view> Painter<'_, 'view> {
         let children: Vec<_> = children.into_iter().collect();
         for &child in &children {
             if !self.node_displayed(child)
+                || self.node_screen_overlay(child)
                 || self.node_absolute(child)
                 || self.node_flow_edge(child).is_some()
             {
@@ -2264,6 +2981,141 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
+    fn is_stream(&self) -> bool {
+        self.styles.layout(&self.path, self.details.selectors) == Some(LayoutKind::Stream)
+    }
+
+    fn stream_flow(
+        &mut self,
+        children: impl IntoIterator<Item = &'view Node>,
+        width: u16,
+    ) -> SizedFlow<'view> {
+        let children: Vec<_> = children
+            .into_iter()
+            .filter(|child| self.node_displayed(child) && self.node_flow_edge(child).is_none())
+            .collect();
+        let cache = self.details.stream_cache;
+        let owner = self
+            .path
+            .last()
+            .and_then(|node| self.details.selectors.components.get(node.key));
+        if let Some(owner) = owner {
+            Arc::make_mut(&mut self.frame.stream_owners).insert(owner.id.key);
+        }
+        let layer = owner.map(|owner| {
+            let order = self
+                .layer_order
+                .or_else(|| self.styles.layer_order(&self.path, self.details.selectors));
+            let rank = match (order, children.first()) {
+                (Some(order), Some(child)) => self.child_layer(child, order),
+                _ => 0,
+            };
+            (owner.id, rank)
+        });
+        let cache = cache.zip(layer);
+        let previous = cache.map_or_else(Vec::new, |(cache, layer)| {
+            cache.borrow_mut().take(layer, self.frame.size, width)
+        });
+        let mut previous = previous.into_iter();
+        let mut prefix = Vec::new();
+        let mut reuse = cache.is_some();
+        let mut cache_suffix = reuse;
+        let mut slots = Vec::new();
+        let mut bottom = 0i32;
+        let mut trailing = None;
+        for &child in &children {
+            if self.node_screen_overlay(child) {
+                continue;
+            }
+            let signature = cache_suffix
+                .then(|| self.stream_row_signature(child))
+                .flatten();
+            cache_suffix = signature.is_some();
+            if reuse
+                && let Some(row) = previous.next()
+                && signature.as_ref() == Some(&row.layout)
+                && *child == row.node
+            {
+                bottom = row.slot.bottom();
+                trailing = Some(row.margin_bottom);
+                slots.push((child, row.slot));
+                prefix.push(row);
+                #[cfg(test)]
+                if let Some((cache, _)) = cache {
+                    cache.borrow_mut().reused += 1;
+                }
+                continue;
+            }
+            reuse = false;
+            let margin = self.node_margin(child);
+            let child_width = margin.content_width(width);
+            let gap = trailing.map_or(margin.top, |previous: i32| previous.max(margin.top));
+            let top = bottom.saturating_add(gap);
+            self.path.push(child);
+            let (min, max) = self
+                .styles
+                .stream_height_limits(&self.path, self.details.selectors);
+            self.path.pop();
+            let height = self.desired_box_rows(child, child_width).max(min).min(max);
+            let slot = Rect::new(margin.left, top, child_width, height);
+            slots.push((child, slot));
+            if let Some(layout) = signature {
+                prefix.push(StreamRow {
+                    node: child.clone(),
+                    layout,
+                    slot,
+                    margin_bottom: margin.bottom,
+                });
+            }
+            bottom = slot.bottom();
+            trailing = Some(margin.bottom);
+        }
+        if let Some((cache, layer)) = cache {
+            cache.borrow_mut().save(layer, width, prefix);
+        }
+        SizedFlow {
+            children,
+            slots,
+            extent: Size::new(width, extent(bottom.saturating_add(trailing.unwrap_or(0)))),
+        }
+    }
+
+    fn stream_row_signature(&mut self, child: &'view Node) -> Option<Vec<(usize, usize)>> {
+        let mut signature = Vec::new();
+        for end in 1..=self.path.len() {
+            self.styles.stream_layout_signature(
+                &self.path[..end],
+                self.details.selectors,
+                &mut signature,
+            );
+        }
+        self.record_stream_row_signature(child, &mut signature)
+            .then_some(signature)
+    }
+
+    fn record_stream_row_signature(
+        &mut self,
+        node: &'view Node,
+        signature: &mut Vec<(usize, usize)>,
+    ) -> bool {
+        // These nodes can measure external content or clock state outside the view.
+        if matches!(
+            node.kind,
+            Kind::Animated { .. } | Kind::Header(_) | Kind::Footer(_) | Kind::Chrome(_)
+        ) {
+            return false;
+        }
+        self.path.push(node);
+        self.styles
+            .stream_layout_signature(&self.path, self.details.selectors, signature);
+        let mut stable = true;
+        node.visit_children(|child| {
+            stable = stable && self.record_stream_row_signature(child, signature);
+        });
+        self.path.pop();
+        stable
+    }
+
     fn flow_width(
         &mut self,
         child: &'view Node,
@@ -2359,7 +3211,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn desired_flow_rows(&mut self, node: &'view Node, width: u16) -> u16 {
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(grid) = self.stylesheet_grid(node, width) {
             let bounds = Rect::new(0, 0, width, self.frame.size.rows);
             let columns = self.grid_columns(&grid, bounds, Some(width));
             return self.grid_rows(&grid, bounds, &columns, None).extent();
@@ -2408,10 +3260,25 @@ impl<'view> Painter<'_, 'view> {
                 }
                 Some(extent(height.saturating_add(previous.unwrap_or(0))))
             }
-            Kind::RichText(text) => {
-                let text = text.as_text();
-                self.text_flow(text.align, text.overflow)
-                    .map(|flow| text.desired_rows_with_flow(width, flow))
+            Kind::RichText(text) => self
+                .attributed_text_flow(text)
+                .map(|flow| text.desired_rows(flow.width(width), Some(flow.flow))),
+            Kind::Button {
+                styled: Some(label),
+                ..
+            } => {
+                let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
+                if flow.is_some() || self.content_alignment() != [AxisAlignment::Start; 2] {
+                    let text = (**label)
+                        .clone()
+                        .with_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
+                    Some(match flow {
+                        Some(flow) => text.total_rows(flow.width(width), Some(flow.flow)),
+                        None => text.total_rows(width, None),
+                    })
+                } else {
+                    None
+                }
             }
             Kind::Label(text) | Kind::Button { text, .. } => {
                 let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
@@ -2420,7 +3287,10 @@ impl<'view> Painter<'_, 'view> {
                         overflow: crate::TextOverflow::Clip,
                         ..crate::RichText::plain(text)
                     };
-                    Some(text.total_rows(width, flow))
+                    Some(match flow {
+                        Some(flow) => text.total_rows(flow.width(width), Some(flow.flow)),
+                        None => text.total_rows(width, None),
+                    })
                 } else {
                     None
                 }
@@ -2459,7 +3329,7 @@ impl<'view> Painter<'_, 'view> {
                 .1
                 .columns;
         }
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(grid) = self.stylesheet_grid(node, self.frame.size.columns) {
             let size = self.frame.size;
             let bounds = Rect::new(0, 0, size.columns, size.rows);
             let columns = self.grid_columns(&grid, bounds, None).extent();
@@ -2474,25 +3344,50 @@ impl<'view> Painter<'_, 'view> {
                 .columns;
         }
         match &node.kind {
-            Kind::Label(text) | Kind::Button { text, .. } => text_columns(text),
-            Kind::RichText(text) => span_columns(&text.as_text().spans),
-            Kind::LineGauge(_) => 0,
+            Kind::Button {
+                styled: Some(label),
+                ..
+            } => self.text_intrinsic_width(
+                span_columns(&label.as_text().spans),
+                crate::TextAlign::Start,
+                crate::TextOverflow::Clip,
+            ),
+            Kind::Label(text) | Kind::Button { text, .. } => self.text_intrinsic_width(
+                text_columns(text),
+                crate::TextAlign::Start,
+                crate::TextOverflow::Clip,
+            ),
+            Kind::RichText(text) => {
+                let text = text.as_text();
+                self.text_intrinsic_width(span_columns(&text.spans), text.align, text.overflow)
+            }
+            Kind::Widget(crate::Widget::Markdown(view)) => self.text_intrinsic_width(
+                view.intrinsic_columns(),
+                crate::TextAlign::Start,
+                crate::TextOverflow::Wrap,
+            ),
+            Kind::LineGauge(_) | Kind::ProgressBar(_) => 0,
             Kind::Sparkline(plot) => plot.columns,
-            Kind::Widget(widget) => widget.intrinsic_columns(),
+            Kind::ChartPresentation(_) => 0,
+            Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Header(header) => {
                 self.frame.chrome_measurements.header = true;
                 span_columns(
                     &header
-                        .display(self.details.title, self.details.subtitle)
+                        .display(self.details.title, self.details.subtitle, false)
+                        .as_text()
                         .spans,
                 )
+                .saturating_add(header.clock_columns())
             }
             Kind::Footer(footer) => {
                 self.frame.chrome_measurements.hints = true;
                 let (text, palette) = footer.display(self.details.hints);
-                let columns = span_columns(&text.spans);
-                let pinned = palette.as_ref().map_or(0, |text| span_columns(&text.spans));
+                let columns = span_columns(&text.as_text().spans);
+                let pinned = palette
+                    .as_ref()
+                    .map_or(0, |text| span_columns(&text.as_text().spans));
                 let separator = if columns > 0 && pinned > 0 { 2 } else { 0 };
                 columns.saturating_add(pinned).saturating_add(separator)
             }
@@ -2540,6 +3435,12 @@ impl<'view> Painter<'_, 'view> {
                 .max()
                 .unwrap_or(0),
             Kind::Animated { child, .. } => self.intrinsic_columns(child),
+            Kind::List(list) => list
+                .items
+                .iter()
+                .map(|item| self.intrinsic_columns(&item.node))
+                .max()
+                .unwrap_or(0),
             Kind::Panes(panes) => {
                 let header = span_columns(&panes.header(false).as_text().spans);
                 let child = panes
@@ -2558,10 +3459,22 @@ impl<'view> Painter<'_, 'view> {
             Chrome::Header => {
                 self.frame.chrome_measurements.header = true;
             }
-            Chrome::Footer | Chrome::KeyPanel { .. } | Chrome::HelpPanel { .. } => {
+            Chrome::Footer
+            | Chrome::KeyPanel { .. }
+            | Chrome::HelpPanel { .. }
+            | Chrome::BindingTable { .. } => {
                 self.frame.chrome_measurements.hints = true;
             }
             _ => {}
+        }
+        if let Chrome::BindingTable { help, .. } = chrome {
+            let width = crate::chrome::binding_table_columns(self.details.binding_table);
+            return match self.details.contextual_help.filter(|_| *help) {
+                Some(source) => width.max(span_columns(
+                    &crate::MarkdownDocument::parse(source).text().spans,
+                )),
+                None => width,
+            };
         }
         let width = span_columns(
             &chrome
@@ -2601,12 +3514,15 @@ impl<'view> Painter<'_, 'view> {
         if !horizontal && !vertical {
             return false;
         }
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(mut grid) = self.stylesheet_grid(node, bounds.width) {
             let (x, y) = node.flow_scroll;
             let mut size = Size::new(0, 0);
             let (layout, columns, rows) = loop {
                 let layout = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
                 let viewport = layout.viewport;
+                if node.item_grid.is_some() {
+                    grid = self.stylesheet_grid(node, viewport.width).unwrap_or(grid);
+                }
                 let columns = self.grid_columns(&grid, viewport, Some(viewport.width));
                 let rows = if vertical {
                     let natural = self.grid_rows(&grid, viewport, &columns, None);
@@ -2637,7 +3553,7 @@ impl<'view> Painter<'_, 'view> {
             };
             let viewport = layout.viewport;
             Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
-            if !viewport.empty() {
+            if !viewport.empty() || self.may_raise_descendants(node) {
                 let mut origin = viewport;
                 origin.x -= i32::from(layout.state.x);
                 origin.y -= i32::from(layout.state.y);
@@ -2678,7 +3594,7 @@ impl<'view> Painter<'_, 'view> {
             };
             let viewport = layout.viewport;
             Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
-            if !viewport.empty() {
+            if !viewport.empty() || self.may_raise_descendants(node) {
                 let mut origin = viewport;
                 origin.x -= i32::from(layout.state.x);
                 origin.y -= i32::from(layout.state.y);
@@ -2713,7 +3629,7 @@ impl<'view> Painter<'_, 'view> {
         };
         Arc::make_mut(&mut self.frame.scroll_regions).push((node.key, layout));
         let viewport = layout.viewport;
-        if !viewport.empty() {
+        if !viewport.empty() || self.may_raise_descendants(node) {
             let virtual_bounds = Rect::new(
                 viewport.x - i32::from(layout.state.x),
                 viewport.y - i32::from(layout.state.y),
@@ -2732,10 +3648,11 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect, absolute_bounds: Rect) {
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(grid) = self.stylesheet_grid(node, bounds.width) {
             let columns = self.grid_columns(&grid, bounds, Some(bounds.width));
-            let height = (!grid.style.row_tracks.is_empty() || !self.grid_has_intrinsic_height())
-                .then_some(bounds.height);
+            let intrinsic = grid.style.row_tracks.is_empty()
+                && (grid.style.item.is_some() || self.grid_has_intrinsic_height());
+            let height = (!intrinsic).then_some(bounds.height);
             let rows = self.grid_rows(&grid, bounds, &columns, height);
             self.paint_stylesheet_grid(grid, (&columns, &rows), bounds, clip, absolute_bounds);
             return;
@@ -2800,8 +3717,9 @@ impl<'view> Painter<'_, 'view> {
                         previous.map_or(margin.top, |bottom: i32| bottom.max(margin.top)),
                     );
                     if y >= bounds.bottom()
-                        && !self.styles.uses_margins
+                        && !self.styles.margins_enabled()
                         && !self.styles.uses_position
+                        && !self.styles.uses_screen_overlays
                     {
                         break;
                     }
@@ -2855,6 +3773,9 @@ impl<'view> Painter<'_, 'view> {
                             y: bounds.y,
                             ..slot
                         }
+                    } else if self.node_screen_overlay(&dock.node) {
+                        let mut available = remaining;
+                        take_dock(&mut available, dock.edge, dock.length)
                     } else {
                         take_dock(&mut remaining, dock.edge, dock.length)
                     };
@@ -2926,7 +3847,11 @@ impl<'view> Painter<'_, 'view> {
             Kind::Panes(panes) => {
                 self.paint_leaf(node, bounds, clip);
                 if let Some(child) = panes.child() {
-                    let header = u16::from(panes.has_header() && !self.node_absolute(child));
+                    let header = if self.node_absolute(child) {
+                        0
+                    } else {
+                        panes.header_rows(bounds.width)
+                    };
                     self.paint(
                         child,
                         Rect {
@@ -2938,12 +3863,73 @@ impl<'view> Painter<'_, 'view> {
                     );
                 }
             }
+            Kind::List(list) => self.paint_list(node.key, list, bounds, clip),
             _ => self.paint_leaf(node, bounds, clip),
         }
         ordered.sort_by_key(|&(rank, _, _)| rank);
         for (_, child, bounds) in ordered {
             self.paint_box(child, bounds, clip);
         }
+    }
+
+    /// Measure every item at the allocated width, then paint the visible
+    /// items at their measured offsets and record the rectangles for input.
+    fn paint_list(
+        &mut self,
+        key: Key,
+        list: &'view crate::StructuredList,
+        bounds: Rect,
+        clip: Rect,
+    ) {
+        let mut items = Vec::with_capacity(list.items.len());
+        let mut top = 0u16;
+        for item in &list.items {
+            let height = self.desired_rows(&item.node, bounds.width);
+            items.push(crate::list::ListExtent {
+                key: item.key(),
+                top,
+                height,
+                disabled: item.disabled,
+            });
+            top = top.saturating_add(height);
+        }
+        let offset = list.display_offset(&items, bounds.height);
+        let viewport_clip = clip.intersection(bounds);
+        let focused = self.details.selectors.focus == Some(key);
+        for (item, extent) in list.items.iter().zip(&items) {
+            let slot = Rect {
+                y: bounds.y + i32::from(extent.top) - i32::from(offset),
+                height: extent.height,
+                ..bounds
+            };
+            let visible = viewport_clip.intersection(slot);
+            let previous = self.background;
+            if focused && list.cursor() == Some(extent.key) && !extent.disabled {
+                // Children without their own background inherit the highlight.
+                self.frame.transform_surface(visible, false, |style| Style {
+                    background: LIST_HIGHLIGHT,
+                    ..style
+                });
+                self.background.own = true;
+            }
+            self.paint(&item.node, slot, viewport_clip);
+            self.background = previous;
+            if extent.disabled {
+                self.frame.transform_surface(visible, false, |style| Style {
+                    foreground: LIST_DISABLED,
+                    ..style
+                });
+            }
+        }
+        Arc::make_mut(&mut self.frame.list_layouts).insert(
+            key,
+            crate::list::ListLayout {
+                viewport: bounds,
+                clip,
+                offset,
+                items,
+            },
+        );
     }
 
     fn paint_sized_flow(
@@ -2958,25 +3944,88 @@ impl<'view> Painter<'_, 'view> {
                 .alignment(&self.path, self.details.selectors, false);
         let x = bounds.x + i32::from(horizontal.offset(bounds.width, flow.extent.columns));
         let y = bounds.y + i32::from(vertical.offset(bounds.height, flow.extent.rows));
+        let stream = self.is_stream();
+        let horizontal_flow = !stream
+            && self.path.last().is_some_and(|node| {
+                self.styled_flow(node)
+                    .map_or(matches!(node.kind, Kind::Row(_)), |(_, row)| row)
+            });
+        let origin = Rect { x, y, ..bounds };
         let mut slots = flow.slots.into_iter().peekable();
         let mut ordered = Vec::new();
+        let mut previous = None;
         for child in flow.children {
             let slot =
                 if let Some((_, mut slot)) = slots.next_if(|(placed, _)| placed.key == child.key) {
+                    previous = Some((child, slot));
                     slot.x = slot.x.saturating_add(x);
                     slot.y = slot.y.saturating_add(y);
                     slot
-                } else if self.node_displayed(child) && self.node_absolute(child) {
+                } else if self.node_displayed(child) && self.node_screen_overlay(child) {
+                    if !stream && self.node_absolute(child) {
+                        self.absolute_flow_box(child, bounds)
+                    } else {
+                        self.flow_overlay_box(child, origin, previous, horizontal_flow, stream)
+                    }
+                } else if !stream && self.node_displayed(child) && self.node_absolute(child) {
                     self.absolute_flow_box(child, absolute_bounds)
                 } else {
                     continue;
                 };
-            self.paint_child(child, slot, clip, &mut ordered);
+            if stream {
+                self.paint_positioned_box(child, slot, clip, true);
+            } else {
+                self.paint_child(child, slot, clip, &mut ordered);
+            }
         }
         ordered.sort_by_key(|&(rank, _, _)| rank);
         for (_, child, slot) in ordered {
             self.paint_box(child, slot, clip);
         }
+    }
+
+    fn flow_overlay_box(
+        &mut self,
+        child: &'view Node,
+        origin: Rect,
+        previous: Option<(&'view Node, Rect)>,
+        horizontal: bool,
+        stream: bool,
+    ) -> Rect {
+        let margin = self.node_margin(child);
+        let leading = leading_margin(margin, horizontal);
+        let start = previous.map_or(leading, |(node, bounds)| {
+            let end = if horizontal {
+                bounds.right()
+            } else {
+                bounds.bottom()
+            };
+            end.saturating_add(trailing_margin(self.node_margin(node), horizontal).max(leading))
+        });
+        let mut slot = margin.content_bounds(origin);
+        let [width, height] = self.box_axes(child, slot);
+        if !stream {
+            slot.width = width.resolve((!horizontal).then_some(slot.width), || {
+                self.intrinsic_box_columns(child)
+            });
+        }
+        let rows = self.desired_box_rows(child, slot.width);
+        slot.height = if stream {
+            self.path.push(child);
+            let (min, max) = self
+                .styles
+                .stream_height_limits(&self.path, self.details.selectors);
+            self.path.pop();
+            rows.max(min).min(max)
+        } else {
+            height.resolve(horizontal.then_some(slot.height), || rows)
+        };
+        if horizontal {
+            slot.x = origin.x.saturating_add(start);
+        } else {
+            slot.y = origin.y.saturating_add(start);
+        }
+        slot
     }
 
     fn grid_has_intrinsic_height(&self) -> bool {
@@ -2989,7 +4038,7 @@ impl<'view> Painter<'_, 'view> {
             return false;
         };
         let intrinsic = match self.styles.layout(ancestors, self.details.selectors) {
-            Some(LayoutKind::Vertical) => true,
+            Some(LayoutKind::Vertical | LayoutKind::Stream) => true,
             Some(LayoutKind::Horizontal | LayoutKind::Grid) => false,
             None => !authored_horizontal,
         };
@@ -3000,12 +4049,36 @@ impl<'view> Painter<'_, 'view> {
                 .is_none()
     }
 
-    fn stylesheet_grid(&mut self, node: &'view Node) -> Option<StylesheetGrid<'view>> {
+    /// The stylesheet grid of a row or column whose content is `width` cells
+    /// wide. Only an item grid depends on the width.
+    fn stylesheet_grid(&mut self, node: &'view Node, width: u16) -> Option<StylesheetGrid<'view>> {
         let (Kind::Row(children) | Kind::Column(children)) = &node.kind else {
             return None;
         };
-        let style = self.styles.grid(&self.path, self.details.selectors)?;
+        let style = match node.item_grid {
+            Some(item) => self.item_grid_style(item, children, width),
+            None => self.styles.grid(&self.path, self.details.selectors)?,
+        };
         Some(self.grid_members(style, children))
+    }
+
+    fn item_grid_style(
+        &mut self,
+        item: crate::ItemGrid,
+        children: impl IntoIterator<Item = &'view Node>,
+        width: u16,
+    ) -> GridStyle<'view> {
+        let placed = children
+            .into_iter()
+            .filter(|&child| {
+                self.node_displayed(child)
+                    && !self.node_absolute(child)
+                    && self.node_flow_edge(child).is_none()
+                    && !self.node_screen_overlay(child)
+            })
+            .count();
+        self.styles
+            .item_grid(&self.path, self.details.selectors, item, width, placed)
     }
 
     fn grid_members(
@@ -3016,6 +4089,7 @@ impl<'view> Painter<'_, 'view> {
         let children: Vec<_> = children.into_iter().collect();
         let mut cursor = GridCursor::new(style.columns, style.rows);
         let mut slots = Vec::new();
+        let mut overlay_slots = HashMap::new();
         for &child in &children {
             if !self.node_displayed(child)
                 || self.node_absolute(child)
@@ -3026,10 +4100,13 @@ impl<'view> Painter<'_, 'view> {
             self.path.push(child);
             let span = self.styles.grid_span(&self.path, self.details.selectors);
             self.path.pop();
-            let Some(slot) = cursor.place(span) else {
-                break;
-            };
-            slots.push((child, slot));
+            if self.node_screen_overlay(child) {
+                if let Some(slot) = cursor.clone().place(span) {
+                    overlay_slots.insert(child.key, slot);
+                }
+            } else if let Some(slot) = cursor.place(span) {
+                slots.push((child, slot));
+            }
         }
         let rows = if style.rows == 0 {
             slots.last().map_or(0, |(_, slot)| slot.row + 1)
@@ -3040,6 +4117,7 @@ impl<'view> Painter<'_, 'view> {
             style,
             children,
             slots,
+            overlay_slots,
             rows,
         }
     }
@@ -3154,9 +4232,31 @@ impl<'view> Painter<'_, 'view> {
                 let (x, width) = columns.span(slot.column, slot.columns);
                 let (y, height) = rows.span(slot.row, slot.rows.min(grid.rows - slot.row));
                 let cell = Rect::new(bounds.x + x, bounds.y + y, width, height);
-                self.fit_grid_or_dock_slot(child, cell)
+                match grid.style.item {
+                    Some(item) => self.fit_item_grid_slot(child, cell, item.stretch_height),
+                    None => self.fit_grid_or_dock_slot(child, cell),
+                }
+            } else if let Some(slot) = grid.overlay_slots.get(&child.key) {
+                let (x, width) = columns.span(slot.column, slot.columns);
+                let (y, height) = if slot.row < grid.rows {
+                    rows.span(slot.row, slot.rows.min(grid.rows - slot.row))
+                } else {
+                    let gap = if grid.rows == 0 {
+                        0
+                    } else {
+                        grid.style.row_gap
+                    };
+                    (i32::from(rows.extent()) + i32::from(gap), 0)
+                };
+                let anchor = Rect::new(bounds.x + x, bounds.y + y, width, height);
+                self.grid_overlay_box(child, anchor)
             } else if self.node_displayed(child) && self.node_absolute(child) {
-                self.absolute_flow_box(child, absolute_bounds)
+                let origin = if self.node_screen_overlay(child) {
+                    bounds
+                } else {
+                    absolute_bounds
+                };
+                self.absolute_flow_box(child, origin)
             } else {
                 continue;
             };
@@ -3166,6 +4266,18 @@ impl<'view> Painter<'_, 'view> {
         for (_, child, bounds) in ordered {
             self.paint_box(child, bounds, clip);
         }
+    }
+
+    fn grid_overlay_box(&mut self, child: &'view Node, anchor: Rect) -> Rect {
+        let mut bounds = self.node_margin(child).content_bounds(anchor);
+        let [width, height] = self.box_axes(child, bounds);
+        bounds.width = width.resolve((bounds.width > 0).then_some(bounds.width), || {
+            self.intrinsic_box_columns(child)
+        });
+        bounds.height = height.resolve((bounds.height > 0).then_some(bounds.height), || {
+            self.desired_box_rows(child, bounds.width)
+        });
+        bounds
     }
 
     fn color_for(&self, style: impl Into<PaintStyle>) -> PaintStyle {
@@ -3223,14 +4335,67 @@ impl<'view> Painter<'_, 'view> {
         &self,
         align: crate::TextAlign,
         overflow: crate::TextOverflow,
-    ) -> Option<crate::TextFlow> {
+    ) -> Option<ResolvedTextFlow> {
         self.styles
-            .text_flow(&self.path, self.details.selectors, align, overflow)
+            .text_flow(&self.path, self.details.selectors, align, overflow, false)
+    }
+
+    fn attributed_text_flow(&self, text: &crate::AttributedRichText) -> Option<ResolvedTextFlow> {
+        let plain = text.as_text();
+        self.styles.text_flow(
+            &self.path,
+            self.details.selectors,
+            plain.align,
+            plain.overflow,
+            text.wrap_trim(),
+        )
+    }
+
+    fn text_intrinsic_width(
+        &self,
+        columns: u16,
+        align: crate::TextAlign,
+        overflow: crate::TextOverflow,
+    ) -> u16 {
+        self.text_flow(align, overflow)
+            .map_or(columns, |flow| flow.intrinsic_width(columns))
     }
 
     fn content_alignment(&self) -> [AxisAlignment; 2] {
         self.styles
             .alignment(&self.path, self.details.selectors, true)
+    }
+
+    /// Center the clock in its slot on the row the title uses.
+    fn paint_header_clock(
+        &mut self,
+        key: Key,
+        slot: Rect,
+        clip: Rect,
+        clock: &crate::HeaderClock,
+        middle: bool,
+    ) {
+        let Some(value) = clock.text(self.details.wall_time) else {
+            return;
+        };
+        self.frame.chrome_measurements.clock = true;
+        let text = crate::RichText {
+            spans: vec![crate::TextSpan::plain(value)],
+            align: crate::TextAlign::Center,
+            overflow: crate::TextOverflow::Clip,
+            rows: Some(1),
+            ..crate::RichText::default()
+        };
+        let mut glyphs = text.layout(slot.width, 1);
+        let row = if middle {
+            1
+        } else {
+            self.content_alignment()[1].offset(slot.height, 1)
+        };
+        for glyph in &mut glyphs {
+            glyph.row += row;
+        }
+        self.paint_glyphs(key, slot, clip.intersection(slot), self.theme.text, glyphs);
     }
 
     fn paint_static_text(
@@ -3244,6 +4409,118 @@ impl<'view> Painter<'_, 'view> {
     ) {
         let (glyphs, _) = self.aligned_glyphs(text, bounds, flow, bounds.height, 0);
         self.paint_glyphs(key, bounds, clip, style, glyphs);
+    }
+
+    /// Center the loading dots, or the reduced-motion label, in the clipped box.
+    fn paint_loading(&mut self, key: Key, clip: Rect) {
+        let reduced = self.details.timeline.reduced_motion;
+        let text = crate::loading::indicator_text(self.details.now, reduced);
+        let columns = span_columns(&text.spans);
+        let x = clip.x + (i32::from(clip.width) - i32::from(columns)).div_euclid(2);
+        let y = clip.y + (i32::from(clip.height) - 1).div_euclid(2);
+        let line = Rect::new(x, y, columns, 1);
+        self.paint_static_text(
+            key,
+            line,
+            clip.intersection(line),
+            &text,
+            None,
+            self.theme.text,
+        );
+        self.frame.chrome_measurements.loading = true;
+        if !reduced && self.covered == 0 {
+            self.frame.chrome_measurements.loading_animated = true;
+        }
+    }
+
+    /// Paint a loading cover over an owner's clipped box. The cover content is
+    /// laid out separately in that box, so it never joins the hit geometry,
+    /// and then consumes pointer input over the owner and its subtree.
+    fn paint_cover(&mut self, cover: &crate::LoadingCover, clip: Rect) {
+        if clip.empty() || self.frame.paint_effects.hidden {
+            return;
+        }
+        let indicator;
+        let root = match cover {
+            crate::LoadingCover::Indicator => {
+                indicator = Node::loading_indicator(0);
+                &indicator
+            }
+            crate::LoadingCover::Custom(node) => node.as_ref(),
+        };
+        let details = Details {
+            selectors: SelectorContext {
+                focus: None,
+                hovered: None,
+                siblings: None,
+                ..self.details.selectors
+            },
+            hover_cell: None,
+            table_hover: false,
+            scroll_pointer: Default::default(),
+            stream_cache: None,
+            maximized: None,
+            loading: None,
+            ..self.details
+        };
+        let size = Size {
+            columns: clip.width,
+            rows: clip.height,
+        };
+        if let Ok(content) = draw(size, self.theme, self.styles, Some(root), details) {
+            self.frame.blit(&content, clip);
+            self.frame.chrome_measurements.loading |= content.chrome_measurements.loading;
+            self.frame.chrome_measurements.loading_animated |=
+                content.chrome_measurements.loading_animated;
+        }
+        let geometry_end = self.frame.geometry.len();
+        Arc::make_mut(&mut self.frame.covers).push(CoverRegion { clip, geometry_end });
+    }
+
+    /// Paint a rule's stroke along its orientation within the allocated box.
+    fn paint_rule(&mut self, key: Key, rule: crate::Rule, bounds: Rect, clip: Rect) {
+        let glyph = rule.glyph().to_string();
+        let (source, rows) = match rule.orientation {
+            crate::RuleOrientation::Horizontal => (glyph.repeat(usize::from(bounds.width)), 1),
+            crate::RuleOrientation::Vertical => (
+                vec![glyph; usize::from(bounds.height)].join("\n"),
+                bounds.height,
+            ),
+        };
+        let text = crate::RichText {
+            spans: vec![crate::TextSpan::plain(source)],
+            overflow: crate::TextOverflow::Clip,
+            rows: Some(rows),
+            ..crate::RichText::default()
+        };
+        self.paint_static_text(key, bounds, clip, &text, None, self.theme.text);
+    }
+
+    /// Paint large digits. The legacy integer form keeps its bold light
+    /// strokes; the formatted form uses heavy strokes when its resolved text
+    /// style is bold. Painted glyphs map back to source graphemes so text
+    /// selection covers the retained value.
+    fn paint_digits(&mut self, key: Key, source: &str, legacy: bool, bounds: Rect, clip: Rect) {
+        let heavy = !legacy && self.glyph_style(self.theme.text).bold();
+        let layout = crate::structural::digits_layout(source, heavy);
+        let mut span = crate::TextSpan::plain(layout.text.as_str());
+        if legacy {
+            span = span.styled(TextStyle {
+                bold: Some(true),
+                ..TextStyle::default()
+            });
+        }
+        let text = crate::RichText {
+            spans: vec![span],
+            overflow: crate::TextOverflow::Clip,
+            rows: Some(3),
+            ..crate::RichText::default()
+        };
+        let (mut glyphs, _) = self.aligned_glyphs(&text, bounds, None, bounds.height, 0);
+        for glyph in &mut glyphs {
+            glyph.source = glyph.source.and_then(|offset| layout.source(offset));
+        }
+        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
     }
 
     fn paint_attributed_text(
@@ -3274,19 +4551,16 @@ impl<'view> Painter<'_, 'view> {
         (u16, u16),
     ) {
         let plain = text.as_text();
-        if text.has_attributes() {
+        if text.has_attributes() || text.wrap_trim() {
             let (mut glyphs, attributes): (Vec<_>, Vec<_>) = text
                 .layout(bounds.width, viewport_rows, flow)
                 .into_iter()
                 .unzip();
-            let offset = self.align_text_glyphs(
-                plain,
-                bounds,
-                flow,
-                viewport_rows,
-                min_columns,
-                &mut glyphs,
-            );
+            let offset =
+                self.align_text_glyphs(bounds, viewport_rows, min_columns, &mut glyphs, || {
+                    text.total_rows(bounds.width, flow)
+                        .saturating_sub(plain.scroll_y)
+                });
             (glyphs, attributes, offset)
         } else {
             let (glyphs, offset) =
@@ -3308,26 +4582,26 @@ impl<'view> Painter<'_, 'view> {
             None => text.layout(bounds.width, viewport_rows),
         };
         let offset =
-            self.align_text_glyphs(text, bounds, flow, viewport_rows, min_columns, &mut glyphs);
+            self.align_text_glyphs(bounds, viewport_rows, min_columns, &mut glyphs, || {
+                text.total_rows(bounds.width, flow)
+                    .saturating_sub(text.scroll_y)
+            });
         (glyphs, offset)
     }
 
     fn align_text_glyphs(
         &self,
-        text: &crate::RichText,
         bounds: Rect,
-        flow: Option<crate::TextFlow>,
         viewport_rows: u16,
         min_columns: u16,
         glyphs: &mut [TextGlyph<'_>],
+        measure: impl FnOnce() -> u16,
     ) -> (u16, u16) {
         let alignment = self.content_alignment();
         let occupied_rows = if alignment[1] == AxisAlignment::Start {
             0
         } else {
-            text.total_rows(bounds.width, flow)
-                .saturating_sub(text.scroll_y)
-                .min(viewport_rows)
+            measure().min(viewport_rows)
         };
         Self::align_glyphs(bounds, alignment, occupied_rows, min_columns, glyphs)
     }
@@ -3373,6 +4647,97 @@ impl<'view> Painter<'_, 'view> {
         self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
     }
 
+    /// Composed paint for an editor that selects a session syntax profile.
+    fn editor_syntax(
+        &self,
+        key: Key,
+        editor: &crate::Editor,
+    ) -> Option<crate::syntax_profile::SyntaxPaint> {
+        let profile = editor.syntax_profile.as_deref()?;
+        self.details.syntax?.paint(key, profile, editor.value())
+    }
+
+    /// The cursor-line fill of an editor: the rows of the caret's source line
+    /// and the editor's own `cursor_line` style under any stylesheet part.
+    fn editor_line(
+        parts: Option<&crate::parts::WidgetParts>,
+        editor: &crate::Editor,
+        rows: impl FnOnce() -> std::ops::Range<u16>,
+    ) -> Option<(std::ops::Range<u16>, crate::parts::PartStyle)> {
+        let style = crate::editor::EditorPaint::resolve(editor, parts).cursor_line()?;
+        Some((rows(), style))
+    }
+
+    /// Paint widget text with part attributes and extend an editor's
+    /// cursor-line style from the end of each cursor-line row to the right
+    /// edge of the widget.
+    fn paint_part_text(
+        &mut self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        text: &crate::AttributedRichText,
+        (rows, min_columns): (u16, u16),
+        line: Option<(std::ops::Range<u16>, crate::parts::PartStyle)>,
+    ) {
+        let (glyphs, attributes, offset) =
+            self.aligned_attributed_glyphs(text, bounds, None, rows, min_columns);
+        self.record_widget_viewport(key, bounds, rows, offset);
+        let fills: Vec<_> = line
+            .iter()
+            .flat_map(|(lines, _)| lines.clone())
+            .filter(|&row| row < rows)
+            .map(|row| {
+                let row = row + offset.1;
+                let end = glyphs
+                    .iter()
+                    .filter(|glyph| glyph.row == row)
+                    .map(|glyph| glyph.column + glyph.width)
+                    .max()
+                    .unwrap_or(offset.0);
+                (row, end)
+            })
+            .collect();
+        self.paint_glyphs_with_attributes(key, bounds, clip, self.theme.text, glyphs, &attributes);
+        let Some((_, part)) = line else {
+            return;
+        };
+        let paint = self
+            .color_for(
+                self.glyph_style(self.theme.text)
+                    .apply(part.style)
+                    .apply_attributes(part.attributes),
+            )
+            .text_opacity(self.background.text_opacity);
+        let clip = clip.intersection(bounds);
+        for (row, end) in fills {
+            let width = bounds.width.saturating_sub(end);
+            if width > 0 && row < bounds.height {
+                self.frame.write_text(
+                    bounds.x + i32::from(end),
+                    bounds.y + i32::from(row),
+                    clip,
+                    &" ".repeat(usize::from(width)),
+                    paint,
+                );
+            }
+        }
+    }
+
+    /// The caret of a painted editor, hidden during the off phase of a blink.
+    fn editor_caret(&self, key: Key, editor: &crate::Editor) -> crate::editor::EditorCaret {
+        let focused = self.details.selectors.focus == Some(key);
+        crate::editor::EditorCaret {
+            focused,
+            blink_hidden: focused
+                && editor.caret_blinks(self.details.timeline.reduced_motion)
+                && !crate::editor::caret_blink_visible(
+                    self.details.timeline.caret_epoch,
+                    self.details.now,
+                ),
+        }
+    }
+
     fn record_widget_viewport(&mut self, key: Key, bounds: Rect, rows: u16, offset: (u16, u16)) {
         if offset != (0, 0) || rows != bounds.height {
             Arc::make_mut(&mut self.frame.widget_viewports).insert(
@@ -3411,11 +4776,13 @@ impl<'view> Painter<'_, 'view> {
                 .checked_sub(dy)?;
             Some((x, y))
         });
-        let text = table.display(
+        let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+        let text = table.display_parts(
             focused,
             bounds,
             local_pointer,
             self.details.selectors.appearance,
+            parts.as_ref(),
         );
         let offset = self.paint_attributed_text(key, bounds, clip, &text, None, bounds.height);
         self.record_widget_viewport(key, bounds, bounds.height, offset);
@@ -3456,11 +4823,107 @@ impl<'view> Painter<'_, 'view> {
             } else {
                 style
             };
+            let style = match self.select_glyph(key, bounds, clip, &glyph) {
+                true => style.apply(crate::selection::TEXT_SELECTION),
+                false => style,
+            };
             let style = self
                 .color_for(style)
                 .text_opacity(self.background.text_opacity);
             self.frame
                 .write_styled_glyph(key, bounds, clip, glyph, style);
+        }
+    }
+
+    /// Record a visible glyph of the selectable node being painted and report
+    /// whether its source grapheme is selected.
+    fn select_glyph(&mut self, key: Key, bounds: Rect, clip: Rect, glyph: &TextGlyph<'_>) -> bool {
+        let Some((owner, selected)) = &self.selection_paint else {
+            return false;
+        };
+        let Some(source) = glyph.source.filter(|_| *owner == key) else {
+            return false;
+        };
+        let selected = selected
+            .as_ref()
+            .is_some_and(|range| range.contains(&source));
+        let column = bounds.x + i32::from(glyph.column);
+        let row = bounds.y + i32::from(glyph.row);
+        self.record_selection_glyph(key, clip, column, row, glyph.width, source);
+        selected
+    }
+
+    fn record_selection_glyph(
+        &mut self,
+        key: Key,
+        clip: Rect,
+        column: i32,
+        row: i32,
+        width: u16,
+        source: usize,
+    ) {
+        if clip.contains(column, row) && column + i32::from(width) <= clip.right() {
+            Arc::make_mut(&mut self.frame.selection_glyphs)
+                .entry(key)
+                .or_default()
+                .push(SelectionGlyph {
+                    column,
+                    row,
+                    width,
+                    source,
+                });
+        }
+    }
+
+    /// Paint a single-row label like `write_text`, recording each grapheme's
+    /// source offset and highlighting the selected ones.
+    fn paint_selectable_label(
+        &mut self,
+        key: Key,
+        bounds: Rect,
+        clip: Rect,
+        text: &str,
+        style: PaintStyle,
+    ) {
+        let selected = self
+            .selection_paint
+            .as_ref()
+            .and_then(|(_, selected)| selected.clone());
+        let y = bounds.y;
+        if y < clip.y || y >= clip.bottom() || clip.empty() {
+            return;
+        }
+        let mut column = bounds.x;
+        for (offset, symbol, width) in termite_render::rendered_graphemes(text) {
+            if text[offset..].starts_with(['\r', '\n']) {
+                break;
+            }
+            let Ok(width) = u16::try_from(width) else {
+                break;
+            };
+            if width == 0 {
+                continue;
+            }
+            let end = column + i32::from(width);
+            if end > clip.right() {
+                break;
+            }
+            if column >= clip.x {
+                let style = if selected
+                    .as_ref()
+                    .is_some_and(|range| range.contains(&offset))
+                {
+                    style.apply(crate::selection::TEXT_SELECTION)
+                } else {
+                    style
+                };
+                let style = self
+                    .color_for(style)
+                    .text_opacity(self.background.text_opacity);
+                self.frame.write_text(column, y, clip, symbol, style);
+                self.record_selection_glyph(key, clip, column, y, width, offset);
+            }
+            column = end;
         }
     }
 
@@ -3505,19 +4968,65 @@ impl<'view> Painter<'_, 'view> {
         if !self.visible || clip.empty() || self.frame.paint_effects.hidden {
             return;
         }
+        if node.text_selection {
+            let selected = self
+                .details
+                .selectors
+                .routing
+                .text_selection
+                .selected_range(node.key);
+            self.selection_paint = Some((node.key, selected));
+            self.paint_leaf_content(node, bounds, clip);
+            self.selection_paint = None;
+        } else {
+            self.paint_leaf_content(node, bounds, clip);
+        }
+    }
+
+    fn paint_leaf_content(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         match &node.kind {
             Kind::Header(header) => {
-                let mut text = header.display(self.details.title, self.details.subtitle);
-                if header.tall
+                let middle = header.tall
                     && bounds.height > 1
-                    && self.content_alignment()[1] == AxisAlignment::Start
-                {
-                    text.spans.insert(0, crate::TextSpan::plain("\n"));
+                    && self.content_alignment()[1] == AxisAlignment::Start;
+                let text = header.display(self.details.title, self.details.subtitle, middle);
+                // Reserve the clock slot first; the title and action use what remains.
+                let slot = header.clock_columns().min(bounds.width);
+                let title = Rect::new(bounds.x, bounds.y, bounds.width - slot, bounds.height);
+                if slot == 0 {
+                    self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+                } else if title.width > 0 {
+                    self.paint_attributed_text(
+                        node.key,
+                        title,
+                        clip.intersection(title),
+                        &text,
+                        None,
+                        bounds.height,
+                    );
                 }
-                self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
+                if let Some(clock) = &header.clock
+                    && slot > 0
+                {
+                    let slot = Rect::new(title.right(), bounds.y, slot, bounds.height);
+                    self.paint_header_clock(node.key, slot, clip, clock, middle);
+                }
             }
             Kind::Chrome(crate::Chrome::HelpPanel { .. }) => {
                 self.paint_help(node.key, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::Rule(rule)) => {
+                self.paint_rule(node.key, *rule, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::LoadingIndicator) => self.paint_loading(node.key, clip),
+            Kind::Chrome(crate::Chrome::Digits(value)) => {
+                self.paint_digits(node.key, &value.to_string(), true, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::FormattedDigits(text)) => {
+                self.paint_digits(node.key, text, false, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::BindingTable { help, .. }) => {
+                self.paint_binding_table(node, bounds, clip, *help)
             }
             Kind::Chrome(chrome) => {
                 let text = chrome.display(
@@ -3529,12 +5038,15 @@ impl<'view> Painter<'_, 'view> {
                 self.paint_static_text(node.key, bounds, clip, &text, None, self.theme.text);
             }
             Kind::Footer(footer) => {
-                let (mut text, palette) = footer.display(self.details.hints);
+                let (text, palette) = footer.display(self.details.hints);
                 let pinned = palette
                     .as_ref()
-                    .map_or(0, |line| span_columns(&line.spans))
+                    .map_or(0, |line| span_columns(&line.as_text().spans))
                     .min(bounds.width);
-                let gap = if pinned > 0 && !text.spans.is_empty() && bounds.width - pinned > 2 {
+                let gap = if pinned > 0
+                    && !text.as_text().spans.is_empty()
+                    && bounds.width - pinned > 2
+                {
                     2
                 } else {
                     0
@@ -3543,12 +5055,18 @@ impl<'view> Painter<'_, 'view> {
                     width: bounds.width - pinned - gap,
                     ..bounds
                 };
+                let columns = span_columns(&text.as_text().spans);
                 let layout = crate::scroll::ScrollLayout::horizontal_only(
                     viewport,
-                    span_columns(&text.spans),
+                    columns,
                     node.flow_scroll.0,
                 );
-                text.scroll_x = layout.state.x;
+                // Styled hints keep the cells of a wide glyph cut by either edge
+                // in their run, so paint and hit testing match the measured extents.
+                let unscrolled = footer.hint_styles.is_some().then(|| text.as_text().clone());
+                let plain = text.as_text();
+                let (scroll_y, rows) = (plain.scroll_y, plain.rows);
+                let text = text.with_viewport(layout.state.x, scroll_y, rows);
                 if self.frame.scroll_layout(node.key) != Some(layout) {
                     let regions = Arc::make_mut(&mut self.frame.scroll_regions);
                     if let Some((_, previous)) =
@@ -3559,14 +5077,30 @@ impl<'view> Painter<'_, 'view> {
                         regions.push((node.key, layout));
                     }
                 }
-                self.paint_static_text(
+                self.paint_attributed_text(
                     node.key,
                     viewport,
                     clip.intersection(viewport),
                     &text,
                     None,
-                    self.theme.text,
+                    viewport.height,
                 );
+                if let Some(unscrolled) = &unscrolled {
+                    let blanks = clipped_wide_glyph_cells(
+                        unscrolled.layout(columns, viewport.height),
+                        layout.state.x,
+                        viewport.width,
+                    );
+                    if !blanks.is_empty() {
+                        self.paint_glyphs(
+                            node.key,
+                            viewport,
+                            clip.intersection(viewport),
+                            self.theme.text,
+                            blanks,
+                        );
+                    }
+                }
                 if let Some(palette) = palette {
                     if gap > 0 {
                         let separator = crate::RichText::plain("│ ");
@@ -3589,25 +5123,32 @@ impl<'view> Painter<'_, 'view> {
                         width: pinned,
                         ..bounds
                     };
-                    self.paint_static_text(
+                    self.paint_attributed_text(
                         node.key,
                         area,
                         clip.intersection(area),
                         &palette,
                         None,
-                        self.theme.text,
+                        area.height,
                     );
                 }
             }
             Kind::Panes(panes) if panes.has_header() => {
                 let text = panes.header(self.details.selectors.focus == Some(node.key));
                 let header = Rect {
-                    height: 1,
+                    height: panes.label_rows(bounds.width).min(bounds.height.max(1)),
                     ..bounds
                 };
-                let columns = span_columns(&text.as_text().spans);
+                let scroll = panes.track_scroll(bounds.width);
+                let columns = span_columns(&text.as_text().spans).saturating_sub(scroll);
+                // Only a tab strip under a track scrolls; a wrapped title keeps all its rows.
+                let text = if scroll > 0 {
+                    text.with_viewport(scroll, 0, Some(1))
+                } else {
+                    text
+                };
                 let (glyphs, attributes, (column, _)) =
-                    self.aligned_attributed_glyphs(&text, header, None, 1, columns);
+                    self.aligned_attributed_glyphs(&text, header, None, header.height, columns);
                 if self.content_alignment()[0] != AxisAlignment::Start {
                     Arc::make_mut(&mut self.frame.widget_viewports).insert(
                         node.key,
@@ -3615,7 +5156,7 @@ impl<'view> Painter<'_, 'view> {
                             bounds.x + i32::from(column),
                             bounds.y,
                             columns.min(bounds.width),
-                            1,
+                            panes.header_rows(bounds.width),
                         ),
                     );
                 }
@@ -3627,6 +5168,30 @@ impl<'view> Painter<'_, 'view> {
                     glyphs,
                     &attributes,
                 );
+                if panes.tab_track.is_some() && bounds.height > 1 {
+                    let indicator = panes
+                        .indicator(self.details.now, self.details.timeline.reduced_motion)
+                        .map(|(start, end)| {
+                            let shift = i64::from(column) - i64::from(scroll);
+                            (start as i64 + shift, end as i64 + shift)
+                        });
+                    let bar = crate::panes::track_bar(bounds.width, indicator);
+                    let track = Rect {
+                        y: bounds.y + 1,
+                        height: 1,
+                        ..bounds
+                    };
+                    let (glyphs, attributes, _) =
+                        self.aligned_attributed_glyphs(&bar, track, None, 1, bounds.width);
+                    self.paint_glyphs_with_attributes(
+                        node.key,
+                        track,
+                        clip.intersection(track),
+                        self.theme.text,
+                        glyphs,
+                        &attributes,
+                    );
+                }
             }
             Kind::Buffer(buffer) => {
                 let size = buffer.size();
@@ -3665,15 +5230,33 @@ impl<'view> Painter<'_, 'view> {
                 let base = self.glyph_style(self.theme.text);
                 let animated = self.animated_style;
                 let opacity = self.background.text_opacity;
-                drawing.render(area.width, area.height, |x, y, text, style| {
-                    self.frame.write_text(
-                        bounds.x.saturating_add(x),
-                        bounds.y.saturating_add(y),
-                        clip,
-                        text,
-                        base.apply(style).apply(animated).text_opacity(opacity),
-                    );
-                });
+                let foreground = base.composite(self.theme.text.background).foreground;
+                drawing.render(
+                    area.width,
+                    area.height,
+                    foreground,
+                    |x, y, text, mut style, preserve| {
+                        let x = bounds.x.saturating_add(x);
+                        let y = bounds.y.saturating_add(y);
+                        if preserve
+                            && style.background.is_none()
+                            && x >= clip.x
+                            && x < clip.right()
+                            && y >= clip.y
+                            && y < clip.bottom()
+                        {
+                            let index = self.frame.index(x as u16, y as u16);
+                            style.background = Some(self.frame.background_at(index));
+                        }
+                        self.frame.write_text(
+                            x,
+                            y,
+                            clip,
+                            text,
+                            base.apply(style).apply(animated).text_opacity(opacity),
+                        );
+                    },
+                );
             }
             Kind::Canvas(commands) => {
                 for command in commands {
@@ -3688,13 +5271,31 @@ impl<'view> Painter<'_, 'view> {
                 }
             }
             Kind::RichText(text) => {
-                let plain = text.as_text();
-                let flow = self.text_flow(plain.align, plain.overflow);
-                self.paint_attributed_text(node.key, bounds, clip, text, flow, bounds.height);
+                let flow = self.attributed_text_flow(text);
+                let bounds = flow.map_or(bounds, |flow| flow.inset(bounds));
+                self.paint_attributed_text(
+                    node.key,
+                    bounds,
+                    clip.intersection(bounds),
+                    text,
+                    flow.map(|flow| flow.flow),
+                    bounds.height,
+                );
             }
             Kind::LineGauge(gauge) => {
                 let text = gauge.display(bounds.width);
                 self.paint_attributed_text(node.key, bounds, clip, &text, None, 1);
+            }
+            Kind::ChartPresentation(chart) => {
+                let text = chart.display(bounds.width, bounds.height);
+                self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+            }
+            Kind::ProgressBar(bar) => {
+                let display = bar.display(bounds.width, self.details.now);
+                if display.live_eta {
+                    self.frame.chrome_measurements.progress_eta = true;
+                }
+                self.paint_attributed_text(node.key, bounds, clip, &display.text, None, 1);
             }
             Kind::Sparkline(plot) => {
                 let area = Rect::new(
@@ -3715,13 +5316,24 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Widget(crate::Widget::Markdown(view)) => {
                 let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Wrap);
+                let bounds = flow.map_or(bounds, |flow| flow.inset(bounds));
+                let flow = flow.map(|flow| flow.flow);
                 let viewport = view.viewport(bounds, flow);
                 Arc::make_mut(&mut self.frame.markdown_viewports).insert(node.key, viewport);
-                let text = view.display(
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let text = view.display_parts(
                     self.details.selectors.focus == Some(node.key),
                     viewport.scroll,
+                    parts.as_ref(),
                 );
-                self.paint_attributed_text(node.key, bounds, clip, &text, flow, viewport.height);
+                self.paint_attributed_text(
+                    node.key,
+                    bounds,
+                    clip.intersection(bounds),
+                    &text,
+                    flow,
+                    viewport.height,
+                );
             }
             Kind::Widget(crate::Widget::Editor(widget))
                 if widget.editor.mode() == crate::EditMode::Document
@@ -3736,19 +5348,78 @@ impl<'view> Painter<'_, 'view> {
                 let scroll = widget.wrapped_scroll(&layout, rows);
                 Arc::make_mut(&mut self.frame.wrapped_editors)
                     .insert(node.key, WrappedEditor { scroll, rows });
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
                 let text = widget.editor.display_wrapped(
                     crate::widget::EDITOR_SELECTION,
+                    parts.as_ref(),
                     scroll,
                     rows,
-                    self.details.selectors.focus == Some(node.key),
+                    self.editor_caret(node.key, &widget.editor),
                     &layout,
+                    self.editor_syntax(node.key, &widget.editor),
                 );
                 let columns = if self.content_alignment()[0] != AxisAlignment::Start {
                     layout.aligned_width(&widget.editor, scroll, rows)
                 } else {
                     0
                 };
-                self.paint_widget_text(node.key, bounds, clip, &text, (rows, columns));
+                let line = Self::editor_line(parts.as_ref(), &widget.editor, || {
+                    widget.editor.cursor_line_rows(Some(&layout), scroll, rows)
+                });
+                self.paint_part_text(node.key, bounds, clip, &text, (rows, columns), line);
+            }
+            Kind::Widget(crate::Widget::Editor(editor)) => {
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let caret = self.editor_caret(node.key, &editor.editor);
+                let syntax = self.editor_syntax(node.key, &editor.editor);
+                let (text, scroll) = editor.display(caret, bounds, parts.as_ref(), syntax);
+                if scroll != (editor.scroll_x, editor.scroll_y) {
+                    Arc::make_mut(&mut self.frame.unwrapped_editor_scrolls)
+                        .insert(node.key, scroll);
+                }
+                let alignment = self.content_alignment();
+                let rows = bounds.height.min(editor.rows);
+                let metrics = if alignment == [AxisAlignment::Start; 2] {
+                    (bounds.height, 0)
+                } else if alignment[0] == AxisAlignment::Start {
+                    (rows, 0)
+                } else if scroll.0 == 0 {
+                    (rows, editor.editor.aligned_width())
+                } else {
+                    (rows, bounds.width)
+                };
+                let line = Self::editor_line(parts.as_ref(), &editor.editor, || {
+                    editor.editor.cursor_line_rows(None, scroll.1, rows)
+                });
+                self.paint_part_text(node.key, bounds, clip, &text, metrics, line);
+            }
+            Kind::Widget(widget @ (crate::Widget::Choice(_) | crate::Widget::Tree(_))) => {
+                let focused = self.details.selectors.focus == Some(node.key);
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                match (widget, parts) {
+                    (crate::Widget::Choice(choice), Some(parts)) => {
+                        let text =
+                            choice.display_parts(focused, bounds.height, bounds.width, &parts);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    (crate::Widget::Tree(tree), Some(parts)) => {
+                        let text = tree.display_parts(focused, bounds.height, &parts);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    (crate::Widget::Choice(choice), None) => {
+                        let text = choice.display_attributed(focused, bounds.height, bounds.width);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    (crate::Widget::Tree(tree), None) => {
+                        let text = tree.display_attributed(focused, bounds.height);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    _ => unreachable!("matched choice or tree"),
+                }
             }
             Kind::Widget(crate::Widget::Table(table)) => {
                 self.paint_table(node.key, bounds, clip, table);
@@ -3772,29 +5443,62 @@ impl<'view> Painter<'_, 'view> {
                     self.paint_attributed_text(node.key, bounds, clip, &text, None, viewport_rows);
                 self.record_widget_viewport(node.key, bounds, viewport_rows, offset);
             }
-            Kind::Widget(widget) => {
-                let text = widget.display(self.details.selectors.focus == Some(node.key), bounds);
-                if let crate::Widget::Editor(editor) = widget
-                    && (text.scroll_x, text.scroll_y) != (editor.scroll_x, editor.scroll_y)
-                {
-                    Arc::make_mut(&mut self.frame.unwrapped_editor_scrolls)
-                        .insert(node.key, (text.scroll_x, text.scroll_y));
-                }
-                let alignment = self.content_alignment();
-                let metrics = match widget {
-                    crate::Widget::Editor(editor) if alignment != [AxisAlignment::Start; 2] => {
-                        let columns = if alignment[0] == AxisAlignment::Start {
-                            0
-                        } else if text.scroll_x == 0 {
-                            editor.editor.aligned_width()
-                        } else {
-                            bounds.width
-                        };
-                        (bounds.height.min(editor.rows), columns)
-                    }
-                    _ => (bounds.height, 0),
+            Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => {
+                let (text, scroll) = match (&node.kind, widget) {
+                    (Kind::MarkedChart { modes, .. }, crate::Widget::Chart(chart)) => (
+                        chart.display_with_markers(bounds.width, bounds.height, modes),
+                        None,
+                    ),
+                    _ => widget.display(
+                        crate::editor::EditorCaret {
+                            focused: self.details.selectors.focus == Some(node.key),
+                            blink_hidden: false,
+                        },
+                        bounds,
+                    ),
                 };
-                self.paint_widget_text(node.key, bounds, clip, &text, metrics);
+                debug_assert!(scroll.is_none(), "editors paint through their own arm");
+                self.paint_widget_text(node.key, bounds, clip, &text, (bounds.height, 0));
+            }
+            Kind::Button {
+                styled: Some(label),
+                ..
+            } => {
+                let base = self.widget_style(node);
+                let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
+                let text = (**label)
+                    .clone()
+                    .with_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
+                let (bounds, clip, rows) =
+                    if flow.is_some() || self.content_alignment() != [AxisAlignment::Start; 2] {
+                        let bounds = flow.map_or(bounds, |flow| flow.inset(bounds));
+                        (bounds, clip.intersection(bounds), bounds.height)
+                    } else {
+                        (bounds, clip, 1)
+                    };
+                let (mut glyphs, attributes, _) = self.aligned_attributed_glyphs(
+                    &text,
+                    bounds,
+                    flow.map(|flow| flow.flow),
+                    rows,
+                    0,
+                );
+                // Focus and disabled colors and weight replace the label's span colors.
+                if !matches!(node.kind, Kind::Button { enabled: true, .. })
+                    || Some(node.key) == self.details.selectors.focus
+                {
+                    for glyph in &mut glyphs {
+                        glyph.style = crate::TextStyle::default();
+                    }
+                }
+                self.paint_glyphs_with_attributes(
+                    node.key,
+                    bounds,
+                    clip,
+                    base,
+                    glyphs,
+                    &attributes,
+                );
             }
             Kind::Label(text) | Kind::Button { text, .. } => {
                 let base = self.widget_style(node);
@@ -3804,7 +5508,18 @@ impl<'view> Painter<'_, 'view> {
                         overflow: crate::TextOverflow::Clip,
                         ..crate::RichText::plain(text)
                     };
-                    self.paint_static_text(node.key, bounds, clip, &text, flow, base);
+                    let bounds = flow.map_or(bounds, |flow| flow.inset(bounds));
+                    self.paint_static_text(
+                        node.key,
+                        bounds,
+                        clip.intersection(bounds),
+                        &text,
+                        flow.map(|flow| flow.flow),
+                        base,
+                    );
+                } else if node.text_selection {
+                    let style = self.glyph_style(base);
+                    self.paint_selectable_label(node.key, bounds, clip, text, style);
                 } else {
                     self.frame.write_text(
                         bounds.x,
@@ -3818,6 +5533,107 @@ impl<'view> Painter<'_, 'view> {
             }
             _ => {}
         }
+    }
+
+    /// A left edge line and one column of padding on each side surround the
+    /// contextual help and key bindings.
+    fn paint_system_help(&mut self, bounds: Rect) {
+        let style = self.color_for(self.glyph_style(self.theme.text));
+        let blank = " ".repeat(usize::from(bounds.width));
+        for row in 0..bounds.height {
+            let y = bounds.y + i32::from(row);
+            self.frame.write_text(bounds.x, y, bounds, &blank, style);
+            self.frame
+                .write_text(bounds.x, y, bounds, "\u{258f}", style);
+        }
+        let inner = Rect::new(
+            bounds.x + 2,
+            bounds.y,
+            bounds.width.saturating_sub(3),
+            bounds.height,
+        );
+        if !inner.empty() {
+            self.paint_help(HELP_PANEL_KEY, inner, inner);
+        }
+    }
+
+    fn paint_binding_table(&mut self, node: &Node, bounds: Rect, clip: Rect, help: bool) {
+        let table = self.details.binding_table;
+        let help = help
+            .then_some(self.details.contextual_help)
+            .flatten()
+            .map(|source| crate::MarkdownDocument::parse(source).into_attributed_text());
+        let (mut glyphs, mut attributes): (Vec<_>, Vec<_>) = help
+            .as_ref()
+            .map_or_else(Vec::new, |help| {
+                let limit = if table.is_empty() {
+                    bounds.height
+                } else {
+                    bounds.height.saturating_sub(1).div_ceil(2)
+                };
+                help.layout(bounds.width, limit, None)
+            })
+            .into_iter()
+            .unzip();
+        let help_rows = glyphs.last().map_or(0, |glyph| glyph.row + 1);
+        let area = Rect {
+            y: bounds.y + i32::from(help_rows),
+            height: bounds.height - help_rows,
+            ..bounds
+        };
+        let (settings, colors) = self.styles.resolve_scrollbars(
+            &self.path,
+            self.details.selectors,
+            crate::Scrollbars {
+                vertical: crate::ScrollbarAxis {
+                    visibility: crate::ScrollbarVisibility::Auto,
+                    thickness: 1,
+                },
+                ..crate::Scrollbars::default()
+            },
+        );
+        let mut width = area.width;
+        let (layout, table_glyphs) = loop {
+            let (table_glyphs, rows) = crate::chrome::binding_table_layout(table, width);
+            let layout = crate::scroll::ScrollLayout::new(
+                area,
+                Size::new(width, rows),
+                0,
+                node.flow_scroll.1,
+                settings,
+            );
+            if layout.viewport.width >= width || area.empty() {
+                break (layout, table_glyphs);
+            }
+            width = layout.viewport.width;
+        };
+        if self.frame.scroll_layout(node.key) != Some(layout) {
+            let regions = Arc::make_mut(&mut self.frame.scroll_regions);
+            if let Some((_, previous)) = regions.iter_mut().find(|(owner, _)| *owner == node.key) {
+                *previous = layout;
+            } else {
+                regions.push((node.key, layout));
+            }
+        }
+        let offset = layout.state.y;
+        let visible = layout.viewport.height;
+        for (mut glyph, attribute) in table_glyphs {
+            if glyph.row < offset || glyph.row - offset >= visible {
+                continue;
+            }
+            glyph.row = glyph.row - offset + help_rows;
+            glyphs.push(glyph);
+            attributes.push(attribute);
+        }
+        self.paint_glyphs_with_attributes(
+            node.key,
+            bounds,
+            clip,
+            self.theme.text,
+            glyphs,
+            &attributes,
+        );
+        self.paint_scrollbars(node.key, layout, &colors, clip);
     }
 
     fn paint_help(&mut self, key: Key, bounds: Rect, clip: Rect) {
@@ -3871,16 +5687,93 @@ fn edge_length(edge: Edge, size: Size) -> u16 {
     }
 }
 
+fn constrain_placement(
+    bounds: Rect,
+    viewport: Rect,
+    margin: EdgeInsets,
+    [horizontal, vertical]: [PlacementConstraint; 2],
+) -> Rect {
+    fn project(
+        mode: PlacementConstraint,
+        mut start: i32,
+        length: u16,
+        (leading, trailing): (i32, i32),
+        (viewport_start, viewport_end): (i32, i32),
+    ) -> i32 {
+        if mode == PlacementConstraint::None {
+            return start;
+        }
+        let length = i32::from(length);
+        let first = viewport_start.saturating_add(leading);
+        let last = viewport_end.saturating_sub(trailing).saturating_sub(length);
+        if mode == PlacementConstraint::Inflect {
+            let shift = length.saturating_add(leading.max(trailing));
+            if start < first {
+                start = start.saturating_add(shift);
+            } else if start > last {
+                start = start.saturating_sub(shift);
+            }
+        }
+        start.clamp(first, last.max(first))
+    }
+
+    Rect {
+        x: project(
+            horizontal,
+            bounds.x,
+            bounds.width,
+            (margin.left, margin.right),
+            (viewport.x, viewport.right()),
+        ),
+        y: project(
+            vertical,
+            bounds.y,
+            bounds.height,
+            (margin.top, margin.bottom),
+            (viewport.y, viewport.bottom()),
+        ),
+        ..bounds
+    }
+}
+
 pub(crate) fn text_columns(text: &str) -> u16 {
     text.lines()
         .map(|line| {
-            line.graphemes(true)
-                .map(|glyph| termite_render::display_symbol(glyph).width())
+            termite_render::rendered_graphemes(line)
+                .map(|(_, _, width)| width)
                 .sum::<usize>()
         })
         .max()
         .unwrap_or(0)
         .min(usize::from(u16::MAX)) as u16
+}
+
+/// Blank cells, in viewport columns, for the visible part of each wide glyph that a
+/// horizontal viewport cuts. Each blank keeps the glyph's colors and pointer target.
+fn clipped_wide_glyph_cells(
+    glyphs: Vec<TextGlyph<'_>>,
+    scroll: u16,
+    width: u16,
+) -> Vec<TextGlyph<'_>> {
+    let end = scroll.saturating_add(width);
+    let mut blanks = Vec::new();
+    for glyph in glyphs {
+        let right = glyph.column.saturating_add(glyph.width);
+        let visible = glyph.column.max(scroll)..right.min(end);
+        if glyph.width < 2 || visible.is_empty() || (glyph.column >= scroll && right <= end) {
+            continue;
+        }
+        for column in visible {
+            blanks.push(TextGlyph {
+                column: column - scroll,
+                text: " ".to_owned(),
+                width: 1,
+                source: None,
+                ..glyph.clone()
+            });
+        }
+    }
+    blanks
 }
 
 pub(crate) fn span_columns(spans: &[crate::TextSpan]) -> u16 {
@@ -3896,5 +5789,51 @@ pub(crate) fn encode_color(color: Color) -> u32 {
         Color::Cyan => 2,
         Color::Indexed(index) => 0x100 | u32::from(index),
         Color::Rgb(red, green, blue) => u32::from_be_bytes([1, red, green, blue]),
+    }
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    use crate::Session;
+
+    #[test]
+    fn stream_append_reuses_prefix_and_remeasures_changed_rows() {
+        let mut session = Session::headless(Size::new(12, 8), Theme::default()).unwrap();
+        session
+            .set_stylesheet(
+                "#stream { layout: stream; } label { text-wrap: wrap; } \
+                 .entry:last-of-type { min-height: 2; }",
+            )
+            .unwrap();
+        let root = |text: &str, append| {
+            let mut children = vec![
+                Node::label(2, text),
+                Node::label(3, "second").class("entry"),
+            ];
+            if append {
+                children.push(Node::label(4, "third"));
+            }
+            Node::column(1, children).identified("stream")
+        };
+        session.submit(root("first", false)).unwrap();
+        let frame = session.draw().unwrap();
+        assert_eq!(frame.arranged_bounds(3), Some(Rect::new(0, 1, 12, 2)));
+        assert_eq!(session.stream_cache.borrow().reused, 0);
+
+        session.submit(root("first", true)).unwrap();
+        let appended = session.draw().unwrap();
+        // The first row survives the append. The second lost its last-of-type rule.
+        assert_eq!(session.stream_cache.borrow().reused, 1);
+        assert_eq!(appended.arranged_bounds(4), Some(Rect::new(0, 2, 12, 1)));
+
+        session.submit(root("one two three four", true)).unwrap();
+        let changed = session.draw().unwrap();
+        assert_eq!(session.stream_cache.borrow().reused, 1);
+        assert_eq!(changed.arranged_bounds(4), Some(Rect::new(0, 3, 12, 1)));
+
+        session.stream_cache.get_mut().clear();
+        session.invalidate(crate::Invalidation::Layout);
+        assert_eq!(session.draw().unwrap(), changed);
     }
 }

@@ -8,12 +8,12 @@ use std::ops::Range;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, Key, KeySymbol, Rect, RichText, TextAlign,
-    TextFlow, TextOverflow, TextSpan, TextStyle, ThemeAppearance, WidgetOutcome,
+    TextAttributeOverrides, TextFlow, TextOverflow, TextSpan, TextStyle, ThemeAppearance,
+    WidgetOutcome,
+    parts::{Part, PartStyle, WidgetParts},
     widget::ScrollMovement,
 };
 
@@ -169,9 +169,27 @@ struct CellStyle {
     cursor: Option<TableCursorStyle>,
     hover_background: Option<Color>,
     padding: [u16; 2],
+    /// A band intersection part layered over the cell's resolved paint.
+    part: Option<PartStyle>,
 }
 
 impl CellStyle {
+    fn span(
+        self,
+        text: impl Into<String>,
+        style: TextStyle,
+        attributes: TextAttributeOverrides,
+    ) -> AttributedTextSpan {
+        PartStyle::layer(
+            self.part,
+            PartStyle {
+                style: self.apply(style),
+                attributes,
+            },
+        )
+        .span(text)
+    }
+
     fn apply(self, span: TextStyle) -> TextStyle {
         let mut style = span;
         if let Some(cursor) = self.cursor {
@@ -437,10 +455,11 @@ impl Table {
                 row_labels
                     .labels
                     .values()
-                    .flat_map(|label| label.split(['\r', '\n']).map(UnicodeWidthStr::width))
+                    .flat_map(|label| label.split(['\r', '\n']))
+                    .map(crate::render::text_columns)
                     .max()
                     .unwrap_or_default()
-                    .clamp(1, usize::from(u16::MAX)) as u16
+                    .max(1)
             });
         } else {
             self.label_width = 0;
@@ -1136,6 +1155,33 @@ impl Table {
         pointer: Option<(u16, u16)>,
         appearance: Option<ThemeAppearance>,
     ) -> AttributedRichText {
+        self.display_parts(focused, bounds, pointer, appearance, None)
+    }
+
+    /// Display the table, layering configured parts where the header or
+    /// pinned bands meet the cursor or the hovered cells.
+    pub(crate) fn display_parts(
+        &self,
+        focused: bool,
+        bounds: Rect,
+        pointer: Option<(u16, u16)>,
+        appearance: Option<ThemeAppearance>,
+        parts: Option<&WidgetParts>,
+    ) -> AttributedRichText {
+        let part = |part| parts.and_then(|parts| parts.get(part));
+        let band = |hover: Option<Color>, cursor: bool, [hovered, current]: [Part; 2]| {
+            let hovered = part(hovered).filter(|_| hover.is_some());
+            let current = part(current).filter(|_| cursor);
+            match (hovered, current) {
+                (Some(hovered), Some(current)) => Some(current.over(hovered)),
+                (hovered, current) => current.or(hovered),
+            }
+        };
+        let cursor = focused
+            .then(|| self.selection())
+            .filter(|_| self.show_cursor);
+        let header = [Part::TableHeaderHover, Part::TableHeaderCursor];
+        let fixed = [Part::TableFixedHover, Part::TableFixedCursor];
         let (left, top) = self.offsets_in(bounds);
         let hover = pointer
             .filter(|_| self.show_cursor)
@@ -1147,6 +1193,7 @@ impl Table {
         };
         let mut spans = Vec::new();
         let mut paint = |index: Option<usize>, footer: bool, window: Range<usize>| {
+            let row_index = index;
             let row = index.map(|index| &self.rows[index]);
             let hover_background = |column| {
                 (!footer
@@ -1183,6 +1230,10 @@ impl Table {
                     && self.show_cursor
                     && self.options.selection == TableSelection::Row
                     && row.is_some_and(|row| Some(row.key) == self.cursor.row);
+                let label_cursor = self.options.selection != TableSelection::Column
+                    && cursor
+                        .is_some_and(|cursor| row.is_some_and(|row| Some(row.key) == cursor.row));
+                let hover = hover_background(None);
                 append_plain_cell(
                     &mut lines,
                     label,
@@ -1195,8 +1246,11 @@ impl Table {
                             ..row_style
                         },
                         cursor: selected.then_some(self.cursor_style),
-                        hover_background: hover_background(None),
+                        hover_background: hover,
                         padding: self.cell_padding,
+                        part: (!footer)
+                            .then(|| band(hover, label_cursor, header))
+                            .flatten(),
                     },
                 );
             }
@@ -1206,11 +1260,29 @@ impl Table {
                 }
                 let column = &self.columns[index];
                 let selected = focused && self.show_cursor && self.highlighted(row, column.key);
+                let hover = hover_background(Some(index));
+                let part = match row {
+                    None if footer => None,
+                    None => band(
+                        hover,
+                        self.options.selection != TableSelection::Row
+                            && cursor.is_some_and(|cursor| cursor.column == Some(column.key)),
+                        header,
+                    ),
+                    Some(_)
+                        if index < self.pinned_columns()
+                            || row_index.is_some_and(|row| row < self.pinned_rows()) =>
+                    {
+                        band(hover, selected, fixed)
+                    }
+                    Some(_) => None,
+                };
                 let style = CellStyle {
                     row: row_style,
                     cursor: selected.then_some(self.cursor_style),
-                    hover_background: hover_background(Some(index)),
+                    hover_background: hover,
                     padding: self.cell_padding,
+                    part,
                 };
                 if let Some(text) =
                     row.and_then(|row| self.styled_cells.get(&(row.key, column.key)))
@@ -1284,11 +1356,11 @@ fn append_plain_cell(
             style,
         );
     } else {
-        lines[0].push(
-            TextSpan::plain(pad(text, width, style.padding))
-                .styled(style.apply(TextStyle::default()))
-                .into(),
-        );
+        lines[0].push(style.span(
+            pad(text, width, style.padding),
+            TextStyle::default(),
+            TextAttributeOverrides::default(),
+        ));
     }
 }
 
@@ -1307,32 +1379,27 @@ fn append_styled_cell(
         .skip_while(|(glyph, _)| glyph.row < first)
         .peekable();
     let [left, right] = style.padding.map(usize::from);
-    let padding_style = style.apply(TextStyle::default());
+    let padding = |cells: usize| {
+        style.span(
+            " ".repeat(cells),
+            TextStyle::default(),
+            TextAttributeOverrides::default(),
+        )
+    };
     for (offset, line) in lines.iter_mut().enumerate() {
         if left > 0 {
-            line.push(
-                TextSpan::plain(" ".repeat(left))
-                    .styled(padding_style)
-                    .into(),
-            );
+            line.push(padding(left));
         }
         let mut used = 0;
         while let Some((glyph, attributes)) =
             glyphs.next_if(|(glyph, _)| glyph.row == first + offset as u16)
         {
-            line.push(AttributedTextSpan {
-                span: TextSpan::plain(glyph.text).styled(style.apply(glyph.style)),
-                attributes,
-            });
+            line.push(style.span(glyph.text, glyph.style, attributes));
             used = glyph.column + glyph.width;
         }
-        let padding = usize::from(width.saturating_sub(used)) + right;
-        if padding > 0 {
-            line.push(
-                TextSpan::plain(" ".repeat(padding))
-                    .styled(padding_style)
-                    .into(),
-            );
+        let trailing = usize::from(width.saturating_sub(used)) + right;
+        if trailing > 0 {
+            line.push(padding(trailing));
         }
     }
 }
@@ -1342,11 +1409,10 @@ fn pad(text: &str, width: u16, padding: [u16; 2]) -> String {
     let mut used = 0;
     let [left, right] = padding.map(usize::from);
     let mut value = " ".repeat(left);
-    for glyph in text
-        .graphemes(true)
-        .take_while(|glyph| !glyph.contains(['\r', '\n']))
-    {
-        let width = glyph.width();
+    for (offset, glyph, width) in termite_render::rendered_graphemes(text) {
+        if text[offset..].starts_with(['\r', '\n']) {
+            break;
+        }
         if used + width > available {
             break;
         }

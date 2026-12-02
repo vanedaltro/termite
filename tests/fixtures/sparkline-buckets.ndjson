@@ -1,0 +1,43 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":6,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":6,"rows":4}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"sparkline","key":2,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":3,"presentation":{"summary":"maximum"}},{"kind":"sparkline","key":3,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":3,"presentation":{"summary":"mean"}},{"kind":"sparkline","key":4,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":3,"presentation":{"summary":"minimum"}},{"kind":"sparkline","key":5,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":3}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"▂▄█   "],[0,1,"▁▂▅   "],[0,2,"  ▂   "],[0,3,"▁█▄   "]]}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"sparkline","key":2,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":4,"presentation":{"summary":"maximum"}},{"kind":"sparkline","key":3,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":4,"presentation":{"summary":"mean"}},{"kind":"sparkline","key":4,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":4,"presentation":{"summary":"minimum"}},{"kind":"sparkline","key":5,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":4,"presentation":{}}]}},"expect":{"lifecycle":[]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"▂▄██  "],[0,1,"▁▁▄▅  "],[0,2,"▁ ▁▂  "],[0,3,"▁▂▂   "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":6,"rows":3}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":6,"rows":3}}}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[1,2,2,0,4,0,4,1,8,2,8,5],"columns":6,"presentation":{"summary":"maximum","direction":"right_to_left","rows":2}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"██    "],[0,1,"████▄▄"],[0,2,"      "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":4,"rows":3}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":4,"rows":3}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"██  "],[0,1,"███▄"],[0,2,"    "]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":3,"rows":1}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":3,"rows":1}}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"█▄▂"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":2}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":8,"rows":2}}}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[1,2,0,2],"columns":2,"bounds":[0,2],"presentation":{"summary":"mean"}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"▆▄      "],[0,1,"        "]]}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[null,null,{"value":6,"style":{"foreground":264},"attributes":{"italic":true}},{"value":2,"style":{"foreground":261}},null,8,{"value":-5,"style":{"foreground":262}},20],"columns":4,"bounds":[0,8],"presentation":{"absent_symbol":"~","absent_style":{"foreground":259},"summary":"maximum"}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"~▆██    "],[0,1,"        "]]}
+{"request":{"op":"inspect_cell","column":0,"row":0,"attributes":true},"expect":{"symbol":"~","foreground":259,"attributes":{"italic":false}}}
+{"request":{"op":"inspect_cell","column":1,"row":0,"attributes":true},"expect":{"symbol":"▆","foreground":264,"attributes":{"italic":true}}}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"symbol":"█","foreground":1,"attributes":{"italic":false}}}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[null,null,{"value":6,"style":{"foreground":264},"attributes":{"italic":true}},{"value":2,"style":{"foreground":261}},null,8,{"value":-5,"style":{"foreground":262}},20],"columns":4,"bounds":[0,8],"presentation":{"absent_symbol":"~","absent_style":{"foreground":259},"summary":"minimum"}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"~▂█     "],[0,1,"        "]]}
+{"request":{"op":"inspect_cell","column":1,"row":0,"attributes":true},"expect":{"symbol":"▂","foreground":261,"attributes":{"italic":false}}}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"symbol":" ","foreground":262}}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[null,null,{"value":6,"style":{"foreground":264},"attributes":{"italic":true}},{"value":2,"style":{"foreground":261}},null,8,{"value":-5,"style":{"foreground":262}},20],"columns":4,"bounds":[0,8],"presentation":{"absent_symbol":"~","absent_style":{"foreground":259},"summary":"mean"}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"~▄█▇    "],[0,1,"        "]]}
+{"request":{"op":"inspect_cell","column":1,"row":0,"attributes":true},"expect":{"symbol":"▄","foreground":261,"attributes":{"italic":false}}}
+{"request":{"op":"inspect_cell","column":3,"row":0,"attributes":true},"expect":{"symbol":"▇","foreground":1}}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[null,null,{"value":6,"style":{"foreground":264},"attributes":{"italic":true}},{"value":2,"style":{"foreground":261}},null,8,{"value":-5,"style":{"foreground":262}},20],"columns":4,"bounds":[0,8],"presentation":{"absent_symbol":"~","absent_style":{"foreground":259}}}},"expect":{"lifecycle":[]}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"~~▆▂    "],[0,1,"        "]]}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[],"columns":4,"presentation":{"summary":"maximum"}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"        "],[0,1,"        "]]}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[5],"columns":4,"presentation":{"summary":"mean"}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"█       "],[0,1,"        "]]}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[2,8,4],"columns":6,"presentation":{"summary":"minimum","direction":"right_to_left"}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"   ▄█▂  "],[0,1,"        "]]}
+{"request":{"op":"submit","root":{"kind":"sparkline","key":2,"samples":[3,3,3,3],"columns":2,"presentation":{"summary":"mean"}}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"██      "],[0,1,"        "]]}
