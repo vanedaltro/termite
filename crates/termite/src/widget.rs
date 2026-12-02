@@ -1689,6 +1689,37 @@ impl Session {
         let ticket = self.next_directory_ticket;
         let now = self.scheduler.now();
         let widget = self.widget_mut(key).expect("widget was checked");
+        if let (
+            Widget::Tree(tree),
+            InteractionInput::Key {
+                key: KeySymbol::Character(' '),
+                modifiers,
+                ..
+            },
+        ) = (&mut *widget, input)
+            && *modifiers
+                == (crate::Modifiers {
+                    shift: true,
+                    ..crate::Modifiers::default()
+                })
+        {
+            let outcomes = tree.toggle_siblings(ticket, bounds.height);
+            if outcomes.is_empty() {
+                return Ok(false);
+            }
+            let requested = outcomes
+                .iter()
+                .filter(|outcome| matches!(outcome, WidgetOutcome::DirectoryRequested { .. }))
+                .count();
+            self.next_directory_ticket = ticket
+                .checked_add(requested as u64)
+                .expect("directory tickets exhausted");
+            for outcome in outcomes {
+                self.queue_widget(key, outcome);
+            }
+            self.invalidate_widget_width();
+            return Ok(true);
+        }
         let before = widget.rows();
         let outcome = match (&mut *widget, markdown, wrapped_editor) {
             (Widget::Markdown(view), Some((viewport, links)), _) => {

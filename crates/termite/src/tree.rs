@@ -294,6 +294,56 @@ impl Tree {
         }
     }
 
+    /// Shift+Space: expand every expandable sibling of the cursor when none
+    /// of them is expanded, otherwise collapse the expanded ones. Siblings
+    /// share the cursor's parent; top-level entries are siblings of each
+    /// other. Each unloaded directory takes its own ticket, counting up from
+    /// `first_ticket`. Outcomes follow sibling order and only report
+    /// branches whose state changed.
+    pub(crate) fn toggle_siblings(
+        &mut self,
+        first_ticket: u64,
+        allocated_rows: u16,
+    ) -> Vec<WidgetOutcome> {
+        let Some(cursor) = self.cursor else {
+            return Vec::new();
+        };
+        let visible = self.visible();
+        let Some(index) = visible.iter().position(|row| row.entry.key == cursor) else {
+            return Vec::new();
+        };
+        let rows = self.rows.min(allocated_rows);
+        let scroll = self.displayed_offset(&visible, rows);
+        let siblings: Vec<Key> = match visible[index].parent {
+            Some(parent) => find(&self.entries, parent)
+                .map(|node| node.children.entries())
+                .unwrap_or_default(),
+            None => self.entries.as_slice(),
+        }
+        .iter()
+        .filter(|node| !matches!(node.children, NodeChildren::Leaf))
+        .map(|node| node.key)
+        .collect();
+        let expand = siblings.iter().all(|key| !self.expanded.contains(key));
+        let mut ticket = first_ticket;
+        let mut outcomes = Vec::new();
+        for key in siblings {
+            if expand {
+                if let Some(outcome) = self.expand(key, ticket) {
+                    if matches!(outcome, WidgetOutcome::DirectoryRequested { .. }) {
+                        ticket = ticket.checked_add(1).expect("directory tickets exhausted");
+                    }
+                    outcomes.push(outcome);
+                }
+            } else if self.expanded.contains(&key) {
+                outcomes.extend(self.collapse(key, scroll));
+            }
+        }
+        self.scroll = scroll;
+        self.follow_cursor = true;
+        outcomes
+    }
+
     fn select(&mut self, key: Key, scroll: usize) -> Option<WidgetOutcome> {
         self.cursor = Some(key);
         self.scroll = scroll;

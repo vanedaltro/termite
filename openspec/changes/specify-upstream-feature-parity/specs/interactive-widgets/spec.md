@@ -365,6 +365,13 @@ plain label and any directory error summary for measurement and paint.
 - AND Space toggles a branch or requests directory children using the existing ticketed path
 - AND Enter still activates a leaf
 
+#### Scenario: Expand or collapse sibling branches together
+- GIVEN the tree cursor is on a node whose siblings include branches and unloaded directories
+- WHEN the user presses Shift+Space
+- THEN every expandable sibling SHALL expand if none was expanded, and otherwise the expanded siblings SHALL collapse
+- AND each unloaded directory SHALL request its children with its own ticket, accepting results in any order and rejecting stale tickets
+- AND the cursor SHALL stay on the current node and remain visible
+
 ### Requirement: Table row labels and cursor visibility
 Tables SHALL support a pinned label band keyed by data row and allow
 applications to hide the selection cursor without disabling scrolling.
