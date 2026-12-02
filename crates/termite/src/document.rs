@@ -482,6 +482,10 @@ enum Request {
     TextSelection,
     CopyTextSelection,
     ClearTextSelection,
+    SetScreenSelection {
+        enabled: bool,
+    },
+    ScreenSelection,
     ClipboardExport,
     SetClipboardExport {
         enabled: bool,
@@ -3606,6 +3610,11 @@ impl Request {
             Self::TextSelection => json!({ "selection": session.text_selection()? }),
             Self::CopyTextSelection => json!({ "text": session.copy_text_selection()? }),
             Self::ClearTextSelection => json!({ "cleared": session.clear_text_selection()? }),
+            Self::SetScreenSelection { enabled } => {
+                session.set_screen_selection(enabled)?;
+                json!({ "screen_selection": enabled })
+            }
+            Self::ScreenSelection => json!(session.screen_selection()?),
             Self::SuspendTerminal => json!({"changed": session.suspend_terminal()?}),
             Self::ResumeTerminal => json!({"changed": session.resume_terminal()?}),
             Self::TerminalSuspended => json!({"suspended": session.terminal_suspended()?}),

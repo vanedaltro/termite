@@ -508,6 +508,32 @@ fixture, named in its task, that runs through all six installed APIs.
 - Textual updates only the resized active screen, so a background screen
   keeps the classes of its last resize. Termite resolves a screen painted
   under a modal against the current size with its own declaration.
+- Screen text selection is the session option `set_screen_selection`
+  (`enabled`), read with `screen_selection`, and in Rust
+  `Session::set_screen_selection` and `Session::screen_selection`. It is
+  off by default and applies to every screen. It builds on the existing
+  per-node `selectable` opt-in, so nodes without it are skipped, and the
+  drag selection works with the option on or off.
+- The completed click from the click chain drives it. A second click
+  selects the clicked node's whole text, as Textual's `text_select_all`
+  does. A third click selects every selectable node inside the clicked
+  node's parent. Textual's `select_container` picks the nearest ancestor
+  that `is_scrollable`, which is any widget with a layout or children and
+  is therefore the parent. A root node selects only itself. Each press
+  still starts a new selection, so the fourth and later clicks of a chain
+  select nothing, as in Textual, where each MouseDown resets the selection.
+- Ctrl+C copies a nonempty selection with `copy_to_clipboard`, following
+  Textual's screen `copy_text` binding, which raises `SkipAction` without a
+  selection so the key falls through to the quit handling. The copy runs
+  after application bindings and widget routing and before the interrupt.
+  The routed outcome is `updated` and the selection stays. Textual's
+  `super+c` alternative and Escape clearing are not added.
+- The browser host now marks a key press or pointer button as a gesture
+  while it routes the input as well as during the application dispatch,
+  so the Ctrl+C copy reaches `navigator.clipboard`. Before this change no
+  routing step wrote a clipboard effect, so existing copies are unchanged.
+- [Replay](../../../tests/fixtures/screen-text-selection.ndjson) ·
+  [Rust tests](../../../crates/termite/tests/screen_selection.rs)
 
 ## Proposed named document features
 

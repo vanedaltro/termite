@@ -390,6 +390,7 @@ async function verify() {
         await verifyNotifications(page);
         await verifySystemCommands(page);
         await verifyClipboard(page);
+        await verifyScreenSelection(page);
         await verifyHeaderClock(page);
         await verifyComponentNotifications(page);
         await verifyCommandFuzzy(page);
@@ -1226,6 +1227,104 @@ async function verifyClipboard(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified gesture-gated clipboard export, Unicode payload, local fallback and unsupported bell");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyScreenSelection(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--screen-selection"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        const origin = new URL(url).origin;
+        await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {origin});
+        await page.setViewportSize({width: 128, height: 96});
+        await page.goto(url);
+        await page.evaluate(() => {
+            window.termiteClipboard = [];
+            document.addEventListener("termite:clipboard", (event) => {
+                window.termiteClipboard.push(event.detail);
+            }, true);
+        });
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 16
+            && window.lastTermiteFrame.cells[0].symbol === "h");
+        const at = (column, row) => [column * 8 + 4, row * 16 + 8];
+        const selections = () => [...trace.matchAll(/Selection\((None|Some\("((?:[^"\\]|\\.)*)"\)), outcome=/g)]
+            .map((match) => match[2] === undefined ? null : JSON.parse(`"${match[2]}"`));
+        const lastSelection = async (expected) => {
+            const deadline = Date.now() + 5000;
+            while (selections().at(-1) !== expected && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            assert.equal(selections().at(-1), expected, trace);
+        };
+        const selected = (column, row) => page.evaluate(([column, row]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[row * columns + column].background === "#000080";
+        }, [column, row]);
+        // A drag from column 6 of the first label to column 5 of the second skips "plain".
+        await page.mouse.move(...at(6, 0));
+        await page.mouse.down();
+        await page.mouse.move(...at(5, 2));
+        await page.mouse.up();
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[2 * columns + 4].background === "#000080";
+        });
+        await lastSelection("world\nsecon");
+        assert.deepEqual(await Promise.all([[5, 0], [6, 0], [0, 1], [4, 2], [5, 2]]
+            .map(([column, row]) => selected(column, row))), [false, true, false, true, false]);
+        // A real Ctrl+C copies through the browser clipboard during the key gesture.
+        await page.evaluate(() => navigator.clipboard.writeText("before"));
+        await page.keyboard.press("Control+c");
+        await page.waitForFunction(() => window.termiteClipboard.length === 1);
+        assert.deepEqual(await page.evaluate(() => window.termiteClipboard), [{text: "world\nsecon", written: true}]);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "world\nsecon");
+        // A double click selects the whole label and a triple click its container.
+        await page.mouse.move(...at(2, 0));
+        for (let index = 0; index < 2; index++) {
+            await page.mouse.down();
+            await page.mouse.up();
+        }
+        await lastSelection("hello world");
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[10].background === "#000080" && cells[2 * columns].background !== "#000080";
+        });
+        await page.mouse.down();
+        await page.mouse.up();
+        await lastSelection("hello world\nsecond line");
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[2 * columns + 10].background === "#000080";
+        });
+        assert.deepEqual(await Promise.all([[0, 1], [0, 3]].map(([column, row]) => selected(column, row))),
+            [false, false]);
+        await page.keyboard.press("Control+c");
+        await page.waitForFunction(() => window.termiteClipboard.length === 2);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "hello world\nsecond line");
+        // A later single click clears the selection, and Ctrl+C then interrupts without copying.
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        await page.mouse.click(...at(2, 0));
+        await lastSelection(null);
+        await page.waitForFunction(() => window.lastTermiteFrame.cells[0].background !== "#000080");
+        await page.keyboard.press("Control+c");
+        const deadline = Date.now() + 5000;
+        while (!/outcome=Quit/.test(trace) && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.match(trace, /Selection\(None, outcome=Quit, clipboard=Some\("hello world\\nsecond line"\)\)/);
+        assert.equal(await page.evaluate(() => window.termiteClipboard.length), 2);
+        await page.goto("about:blank");
+        await boundedExit(exited);
+        console.log("Chromium verified screen text selection by drag, double and triple click, and Ctrl+C clipboard copy");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

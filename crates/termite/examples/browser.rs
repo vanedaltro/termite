@@ -40,11 +40,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session;
     let clipboard = std::env::args().any(|argument| argument == "--clipboard");
     let fuzzy = std::env::args().any(|argument| argument == "--command-fuzzy");
+    let screen_selection = std::env::args().any(|argument| argument == "--screen-selection");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_clipboard(&mut session)?;
+    } else if screen_selection {
+        session = Session::headless(Size::new(16, 6), Theme::default())?;
+        configure_screen_selection(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--screen-overlays") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
@@ -101,6 +105,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let exit = host.serve(session, |session, routed| {
         if clipboard {
             return clipboard_effects(session, routed);
+        }
+        if screen_selection {
+            // Report the selection after each input; Ctrl+C copies it itself.
+            eprintln!(
+                "Selection({:?}, outcome={:?}, clipboard={:?})",
+                session.text_selection()?.map(|selection| selection.text),
+                routed.outcome,
+                session.clipboard()?
+            );
+            return Ok(());
         }
         if fuzzy {
             return command_fuzzy(session, routed);
@@ -344,6 +358,29 @@ fn command_fuzzy(
             .join(" ")
     );
     session.submit(command_fuzzy_rows(&matches))
+}
+
+/// Selectable labels in two containers with screen selection and clipboard export.
+fn configure_screen_selection(session: &mut Session) -> Result<(), termite::Error> {
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::column(
+                10,
+                vec![
+                    Node::label(2, "hello world").with_text_selection(true),
+                    Node::label(3, "plain"),
+                    Node::label(4, "second line").with_text_selection(true),
+                ],
+            ),
+            Node::column(
+                20,
+                vec![Node::label(5, "outside").with_text_selection(true)],
+            ),
+        ],
+    ))?;
+    session.set_screen_selection(true)?;
+    session.set_clipboard_export(true)
 }
 
 fn clipboard_effects(

@@ -2559,6 +2559,73 @@ return the root, so the root keeps its own class. The fixture also covers:
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Click chains and screen text selection and copy in ABI 1.110
+
+Local native evidence on macOS (branch m6/screen-text-selection at commit
+ec406db, merged onto verify/milestone-6-handoff). Installed-suite totals for
+the other APIs are recorded at release. The branch marked the protocol
+entries in `dashboard-protocol.md` and `transport-protocol.md` "ABI 1.NEXT".
+The merge assigned ABI 1.110. The branch added no capability flags.
+
+The session option `set_screen_selection` (read with `screen_selection`;
+in Rust `Session::set_screen_selection` and `Session::screen_selection`)
+turns on these gestures for nodes marked `selectable`:
+
+- a double click selects the clicked node's whole text;
+- a triple click selects every selectable node in the clicked node's
+  parent, skipping nodes that are not selectable;
+- Ctrl+C copies a nonempty selection through `copy_to_clipboard` (the
+  session clipboard, plus OSC 52 export when enabled), and otherwise keeps
+  interrupting.
+
+This matches the pinned Textual 8.2.8 probe:
+
+- a double click gave `hello world`;
+- a triple click gave `hello world\nsecond line`, which Ctrl+C copied;
+- a drag from column 6 to column 5 of the next row gave `world\nsecon`;
+- a single click cleared the selection.
+
+- **Shared replay:** [`screen-text-selection.ndjson`](../../../tests/fixtures/screen-text-selection.ndjson)
+  has 145 requests and 30 injected interactions, each followed by a poll.
+  It makes 14 `text_selection` checks, 13 `inspect_cell` checks and 4
+  `draw` grid checks, presses Ctrl+C 6 times (2 copies, 4 interrupts) and
+  checks the clipboard 5 times. It covers the option off by default;
+  double, triple and fourth clicks; the drag; a node without `selectable`;
+  a separate container; mismatched cells; right-button chains; and turning
+  the option off again.
+- **Native Rust tests:** six tests in
+  [`screen_selection.rs`](../../../crates/termite/tests/screen_selection.rs)
+  cover Rust API counts and copy, a triple click on the root node, an
+  application Ctrl+C binding taking precedence, chains broken by an expired
+  interval or a drag, modal isolation with the covered screen's selection
+  restored, and rejections on a closed session and for malformed requests.
+- **Live terminal:** the fullscreen Crossterm 26x8 `verify_suspension`
+  block in `tests/verify_transport.py` enables screen selection, sends live
+  SGR double and triple clicks, checks the selection background with
+  `inspect_cell`, sends a real Ctrl+C (`\x03`), and asserts the exact
+  OSC 52 Base64 payload and the session clipboard. It passed natively 3 of
+  3 runs on the branch. One earlier run failed at the existing scroll-motion
+  `"y":1` wait, which comes before the new block.
+- **Chromium:** the new `verifyScreenSelection` check (`--screen-selection`
+  scene) passed in the full `verify_browser.cjs` run, and every other
+  Chromium check still passed.
+- **Branch gates:** `cargo fmt --all --check` was clean. `cargo test
+  --workspace --all-targets --locked` passed with 56 result blocks, 271
+  passed and 0 failed. Native replay of all 174 registered fixtures passed.
+  `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed. `openspec validate --all --strict` passed
+  13 of 13. `verify_dependency_profiles.py` passed (alloc-only renderer: 11
+  packages; workspace with all features: 142 packages; Ratatui absent).
+- **Merge resolution:** only `design.md` conflicted, by position with the
+  item grid and breakpoint notes. Both sets of notes are kept.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 58 suites, 284 passed
+  and 0 failed. Native replay passes 176 of 176 registered fixtures. The
+  crossterm PTY suspension check (26x8) passes. `openspec validate --all
+  --strict` passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
