@@ -64,8 +64,8 @@ pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use choice::{
-    Choice, ChoiceItem, ChoiceKind, FLOATING_SELECT_ROWS, SELECT_SEARCH_TIMEOUT, SelectAppearance,
-    SelectPresentation, SelectValuePolicy,
+    Choice, ChoiceItem, ChoiceKind, FLOATING_SELECT_ROWS, RadioMode, SELECT_SEARCH_TIMEOUT,
+    SelectAppearance, SelectPresentation, SelectValuePolicy,
 };
 pub use chrome::{
     Chrome, ChromeTextStyle, FooterGroup, FooterHintStyles, FooterOptions, FooterPalette,

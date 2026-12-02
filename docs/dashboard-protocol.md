@@ -752,6 +752,39 @@ outcome includes the selected keys in view order.
   option and a clearable select clears its value. Rust exposes
   `Choice::with_presentation`, `with_appearance`, `with_search`,
   `with_prompt` and `with_value_policy`.
+- ABI 1.NEXT adds `radio_mode` to `radio` choices. Other controls
+  reject it. The default `legacy` keeps the existing contract: an
+  enabled item is always committed and arrow keys commit as they move.
+  Both opt-in modes start unchecked unless `selected` names keys, accept
+  an empty `selected`, and may commit a disabled item. `widget_state`
+  reports the `radio_mode` of an opt-in radio.
+  `standalone` requires exactly one item. Space, Enter and a click on
+  the enabled item toggle it and emit one `chosen` outcome with the item
+  key and the resulting `[]` or one-key selection. Arrow keys leave the
+  value unchanged.
+  `set` is one focus stop with an enabled cursor and an optional
+  committed key. Arrow keys move the cursor, wrap, skip disabled rows
+  and emit `cursor` outcomes without committing. Space or Enter commits
+  the cursor row. A click on an enabled row moves the cursor and commits
+  that row. Committing the committed row again emits nothing, so a click
+  on it only reports any cursor movement. When focused, the cursor row is
+  drawn in the cursor style, independent of the `(*)` marker. If
+  `selected` names several keys, the first in display order is
+  committed, even when disabled. The cursor starts on the committed row
+  when it is enabled and otherwise on the first enabled row. Replacing a
+  set under the same key keeps the committed key while that item still
+  exists and keeps the cursor while its row is enabled. Changing
+  `radio_mode` starts from the replacement's own state.
+
+  `set_radio_value` takes `key`, `item`, `value` and an optional
+  `generation` and returns `{"changed": bool}`. A standalone radio
+  takes the requested value. In a set, `true` commits the item and moves
+  the cursor to it when it is enabled, and `false` on the committed item
+  keeps it. A change queues one `chosen` widget event. A `generation`
+  that is not the current mount of `key` changes nothing. Unknown items,
+  legacy radios and other controls are rejected without changing state.
+  Rust exposes `RadioMode`, `Choice::with_radio_mode` and
+  `Session::set_radio_value`.
 
 | Motion operation | Request fields besides `op` | Reply |
 | --- | --- | --- |
