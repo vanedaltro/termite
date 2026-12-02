@@ -1137,6 +1137,28 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   and the extremes of the full sample list. The plot scales to its visible
   height. Rust exposes `Sparkline`, `SparklineSample`,
   `SparklineDirection`, and `Node::sparkline`.
+  ABI 1.98 adds an opt-in bucket summary. Set `presentation.summary` to
+  `maximum`, `minimum`, or `mean` to summarize the full sample list instead
+  of showing its first samples. The plot uses `min(width, samples)` buckets,
+  where `width` is the allocated width limited by `columns`. Bucket `i` of
+  `k` covers the samples from `floor(i * samples / k)` up to, but not
+  including, `floor((i + 1) * samples / k)`. Buckets are recomputed when
+  the allocated width changes. Applications with custom reducers can use the
+  same ranges and submit one value per bucket. Every bucket contains at
+  least one sample. When the plot is wider than the series, each sample
+  takes one column and the remaining columns are blank. An empty series
+  paints nothing. The reducers ignore missing samples. A bucket with only
+  missing samples uses the absent symbol, style, and attributes. Maximum
+  and minimum use the style and attributes of the first sample with that
+  value. Mean uses the style and attributes of the last numeric sample in
+  the bucket. The arithmetic mean is exact, and only the scaled bar height
+  is rounded down. The range is computed from the full source as for the
+  enhanced plot. With explicit `bounds`, the reduced value (including a
+  mean of unclamped samples) is clamped to the bounds. `direction` places
+  the first bucket at the left or right edge, and `rows` and `symbols`
+  apply as usual. In Rust, set `Sparkline::summary` or call
+  `Sparkline::with_summary` with a `SparklineSummary`, and use
+  `sparkline_buckets` to obtain the bucket ranges.
 - `chart` takes a `chart` object with integer `x` and `y` ranges as objects
   with `min` and `max`, `rows`, optional `x_label`, `y_label`, and `legend`,
   and `series`. Each series contains `name`, `kind` (`bar`, `line`, or

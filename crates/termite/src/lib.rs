@@ -146,9 +146,10 @@ use terminal::LiveTerminal;
 pub use termite_render::{
     AttributedRichText, AttributedStyle, AttributedTextSpan, Blink, Cell, CellBuffer, ClockFormat,
     ClockFormatError, Color, LineGauge, LineGaugeSegment, MarkupError, Progress, ProgressKind,
-    Rect, RichText, Size, Sparkline, SparklineDirection, SparklineSample, Style, TextAlign,
-    TextAttributeOverrides, TextAttributes, TextFlow, TextGlyph, TextOverflow, TextSpan, TextStyle,
-    TextTarget, Underline, WallTime, WallTimeError, escape_markup, sparkline,
+    Rect, RichText, Size, Sparkline, SparklineDirection, SparklineSample, SparklineSummary, Style,
+    TextAlign, TextAttributeOverrides, TextAttributes, TextFlow, TextGlyph, TextOverflow, TextSpan,
+    TextStyle, TextTarget, Underline, WallTime, WallTimeError, escape_markup, sparkline,
+    sparkline_buckets,
 };
 pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
 pub use tooltip::{TooltipOptions, TooltipState};

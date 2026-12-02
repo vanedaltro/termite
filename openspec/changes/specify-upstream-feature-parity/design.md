@@ -1112,6 +1112,39 @@ numeric extent, subject to explicit bounds.
   missing samples, right-to-left paint, configured bounds, and keyed
   changes through all six installed APIs.
 
+Implementation notes:
+
+- The opt-in is `presentation.summary` (`maximum`, `minimum` or `mean`).
+  Rust adds `Sparkline::summary`, `Sparkline::with_summary`,
+  `SparklineSummary` and `sparkline_buckets`. Without `summary`, both
+  the legacy one-row path and the enhanced sample window are unchanged.
+- The bucket count is `min(width, samples)`, where `width` is the
+  allocated width limited by `columns`. Bucket `i` of `k` covers
+  `floor(i * n / k)..floor((i + 1) * n / k)`, so every bucket is
+  non-empty. The pinned bucket edges are the same when the series is
+  at least as long as the width. A wider viewport shows one sample per
+  column and leaves the remaining columns blank. Upstream repeats the
+  samples across the width. An empty series paints nothing (upstream
+  paints the lowest bar), and a singleton fills one column at the
+  height of that value on the shared scale. Upstream fills every
+  column.
+- Bars use the existing nine-level Termite scale with multiple rows
+  and a range that includes zero. Termite does not use the pinned
+  eight-glyph scale, where the lowest bar is always painted. On the
+  pinned data the bucket values match upstream. The maximum rows also
+  match (`▂▄█`, `▂▄██`). The mean rows are `▁▂▅` and `▁▁▄▅`, and the
+  minimum rows are `  ▂` and `▁ ▁▂`, because a zero minimum uses the
+  empty symbol.
+- Missing samples are ignored by the reducers. A bucket with only
+  missing samples uses the absent symbol and style. Maximum and minimum
+  use the style of the first sample with the chosen value, and mean uses
+  the style of the last numeric sample in the bucket. The mean is
+  computed exactly over the unclamped values in 128-bit integers. Only
+  the final value is clamped to explicit bounds, and the bar height is
+  rounded down.
+- Live profiles were not required. The plot already paints through the
+  shared rich-text path that the terminal and browser checks cover.
+
 ## Proposed progress bar gradient and status
 
 Add an opt-in progress presentation with independent track, percentage

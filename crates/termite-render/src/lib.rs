@@ -20,7 +20,9 @@ pub use rich_text::{
     AttributedRichText, AttributedTextSpan, RichText, TextAlign, TextFlow, TextGlyph, TextOverflow,
     TextSpan, TextStyle, TextTarget, display_symbol, rendered_graphemes,
 };
-pub use sparkline::{Sparkline, SparklineDirection, SparklineSample};
+pub use sparkline::{
+    Sparkline, SparklineDirection, SparklineSample, SparklineSummary, sparkline_buckets,
+};
 pub use style::{
     AttributedStyle, Blink, Cell, Color, Style, TextAttributeOverrides, TextAttributes, Underline,
 };
