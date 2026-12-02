@@ -303,6 +303,13 @@ enum Request {
         binding: KeyBinding,
     },
     KeyHints,
+    SetKeymap {
+        keymap: crate::Keymap,
+    },
+    UpdateKeymap {
+        keymap: crate::Keymap,
+    },
+    Keymap,
     HeaderTall {
         key: Key,
     },
@@ -3316,6 +3323,9 @@ impl Request {
                 json!(null)
             }
             Self::KeyHints => json!(session.key_hints()?),
+            Self::SetKeymap { keymap } => json!({ "shadowed": session.set_keymap(keymap)? }),
+            Self::UpdateKeymap { keymap } => json!({ "shadowed": session.update_keymap(keymap)? }),
+            Self::Keymap => json!(session.keymap()?),
             Self::HeaderTall { key } => json!(session.header_tall(key)?),
             Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
             Self::SetDigits { key, text } => json!({"changed": session.set_digits(key, text)?}),

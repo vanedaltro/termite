@@ -313,6 +313,7 @@ fn bind(session: &mut Session) -> Result<(), Error> {
                 label: label.into(),
                 priority: 0,
                 repeat: false,
+                id: None,
             },
         )?;
     }
