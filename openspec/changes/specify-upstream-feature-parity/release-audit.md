@@ -3407,6 +3407,33 @@ passed natively on the branch.
   361 passed and 0 failed. Native replay passes 189 of 189 registered
   fixtures.
 
+### Milestone 6 release candidate
+
+Local release evidence for `76a8be2` ("Merge Field input restrictions")
+on macOS with Rust 1.88.0. Hosted Ubuntu and macOS results are recorded
+by the pull request checks.
+
+- `tests/verify-consumers.sh --installed 76a8be2` passes. Rust, C, C++,
+  Python, Go and Lua each pass 193 replays with 10,935 replies. Every
+  consumer passes the fullscreen text effect, suspension and terminal
+  restoration checks and restores live terminal modes after Escape and
+  Ctrl+C. ABI 1.0 C, C++, Python, Go and Lua clients built from
+  `8a1fe877` match events and styled frames, and the C ABI check passes.
+- `tests/verify_browser.cjs --chromium-single-process` passes, including
+  the field input restriction check in the overlay scene.
+- `cargo test --workspace --all-targets --locked`: 69 suites, 361
+  passed, 0 failed. Native replay passes 189 of 189 registered fixtures.
+- `openspec validate --all --strict` passes 13 of 13.
+- The previous candidate `eb60664` also passed the optional termina,
+  termion and termwiz PTY checks, the all-feature workspace check, the
+  dependency profile check with no Ratatui package in any profile, and
+  the `thumbv7em-none-eabihf` embedded build.
+
+This run closes the installed-API verification for the units merged
+since `d2cc4d3`: key and help binding tables, item grid columns,
+end-anchored scroll regions, styled widget labels, widget part styles,
+structured list items, loading covers and field input restrictions.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
