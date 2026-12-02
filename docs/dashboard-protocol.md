@@ -260,6 +260,36 @@ The policy affects width measurement and also applies to stylesheet grids.
 The units `w` and `h` reference the available parent dimensions. The units
 `vw` and `vh` reference the viewport dimensions.
 
+### Item grids
+
+In ABI 1.108, a `row` or `column` can set
+`item_grid: {"min_column_width": n, "stretch_height": true}` to arrange
+its children as a stylesheet grid whose column count follows its width.
+Nodes that omit it lay out as before.
+
+- The column count is the largest count whose columns are at least
+  `min_column_width` cells wide, counting the stylesheet column gutter
+  between them. It is at least one and at most the number of placed
+  children. A resize or a scrollbar recomputes it from the content width.
+- Children fill rows in authored order. Columns use the stylesheet
+  `grid-columns` tracks, one `1fr` each by default, so leftover cells are
+  spread across the columns. With a minimum of 10, five children form two
+  columns of 12 and 13 cells at 25 cells and five columns of 10, 10, 11, 10
+  and 11 cells at 52 cells.
+- Rows take the height of their tallest child unless `grid-rows` is set,
+  and the grid's own height is the sum of its rows and row gutters.
+  `stretch_height` defaults to `true` and gives every child the full row
+  height, even when the child declares a smaller height. With `false`, a
+  child keeps its declared or measured height inside the cell, and the
+  rest of the cell belongs to the grid.
+- `grid-gutter`, `grid-columns`, `grid-rows`, spans, margins and layers
+  apply as in a stylesheet grid. The `layout` and `grid-size` declarations
+  do not apply to an item grid. Each layer counts its own children.
+
+`min_column_width` must be at least 1. An item grid on another node kind
+is rejected. In Rust, use `Node::item_grid(min_column_width)` or
+`Node::with_item_grid(ItemGrid::new(min).stretch_height(false))`.
+
 `content-align` also positions the rendered content of editors, choice controls, trees, tables, calendars, Markdown viewers, and logs. Pointer selection follows the aligned rows and columns. Editors keep a cell for the caret so moving focus leaves the text in place. Aligned editors, Markdown viewers, and logs keep their configured visible row limits.
 
 Headers, footers, key panels, help panels, welcome text, digits, placeholders, separators, and rules also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.

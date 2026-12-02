@@ -569,6 +569,47 @@ def verify_live_deferred_mount(request, wait, output):
     wait(b'}\n')
 
 
+def verify_live_item_grid(request, wait, output, slave, process):
+    """A live item grid derives its columns from the terminal width and follows a resize."""
+    request({"op": "submit", "root": {"kind": "column", "key": 80, "children": [
+        {"kind": "column", "key": 81, "item_grid": {"min_column_width": 10}, "children": [
+            {"kind": "label", "key": 82, "text": "I0"},
+            {"kind": "rich_text", "key": 83, "spans": [{"text": "Two\nlines"}]},
+            {"kind": "label", "key": 84, "text": "I2"},
+            {"kind": "label", "key": 85, "text": "I3"},
+            {"kind": "label", "key": 86, "text": "I4"}]},
+        {"kind": "label", "key": 87, "text": "After"}]}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # 26 columns hold two columns of 13; the two-line item stretches its row.
+    request({"op": "inspect_cell", "column": 13, "row": 0}, b'"owner":83')
+    request({"op": "inspect_cell", "column": 13, "row": 1}, b'"symbol":"l"')
+    request({"op": "inspect_cell", "column": 0, "row": 1}, b'"owner":82')
+    request({"op": "inspect_cell", "column": 13, "row": 2}, b'"owner":85')
+    request({"op": "inspect_cell", "column": 0, "row": 4}, b'"symbol":"A"')
+    wait(b'}\n')
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 31, 0, 0))
+    os.kill(process.pid, signal.SIGWINCH)
+    request({"op": "poll_interaction", "timeout_ms": 1500}, b'"resized"')
+    wait(b'}\n')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # 31 columns hold three columns of at least 10, so two rows remain.
+    request({"op": "inspect_cell", "column": 10, "row": 0}, b'"owner":83')
+    request({"op": "inspect_cell", "column": 30, "row": 1}, b'"owner":84')
+    request({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"I"')
+    request({"op": "inspect_cell", "column": 0, "row": 3}, b'"symbol":"A"')
+    wait(b'}\n')
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 26, 0, 0))
+    os.kill(process.pid, signal.SIGWINCH)
+    request({"op": "poll_interaction", "timeout_ms": 1500}, b'"resized"')
+    wait(b'}\n')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 4}, b'"symbol":"A"')
+    wait(b'}\n')
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -709,6 +750,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_progress_bar(request, send, wait, output)
             verify_live_keymaps(request, send, wait, output, master)
             verify_live_deferred_mount(request, wait, output)
+            verify_live_item_grid(request, wait, output, slave, process)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")

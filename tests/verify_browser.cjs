@@ -385,6 +385,7 @@ async function verify() {
         await verifyMaximize(page);
         await verifyKeymaps(page);
         await verifyDeferredMount(page);
+        await verifyItemGrid(page);
         await verifyNotifications(page);
         await verifySystemCommands(page);
         await verifyClipboard(page);
@@ -961,6 +962,53 @@ async function verifySystemCommands(page) {
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /SystemCommand\(Some\(HelpPanel\(true\)\)\)/);
         console.log("Chromium verified the interrupt quit hint, the Keys help panel and its input transparency");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyItemGrid(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--item-grid"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        const textAt = (columns, column, row, text) => page.waitForFunction(([columns, column, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            const start = row * columns + column;
+            return frame?.columns === columns && frame.cells.slice(start, start + text.length)
+                .map((cell) => cell.symbol).join("") === text;
+        }, [columns, column, row, text]);
+        await page.setViewportSize({width: 208, height: 128});
+        await page.goto(url);
+        // 26 columns hold two columns of 13, and the two-line item sets the first row.
+        await textAt(26, 13, 0, "Two");
+        await textAt(26, 13, 1, "lines");
+        await textAt(26, 13, 2, "I3");
+        await textAt(26, 0, 4, "After");
+        // The button stretches to the row, so its second row takes the click.
+        let start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(12, 24);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 11), start);
+        // A wider viewport fits three columns of at least 10.
+        await page.setViewportSize({width: 248, height: 128});
+        await textAt(31, 10, 0, "Two");
+        await textAt(31, 0, 2, "I3");
+        await textAt(31, 0, 3, "After");
+        start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(172, 8);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 13), start);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /Action\(71\)/);
+        console.log("Chromium verified item grid columns following the viewport width, stretched rows and pointer targets");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

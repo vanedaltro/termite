@@ -76,6 +76,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--system-commands") {
         session = Session::headless(Size::new(40, 8), Theme::default())?;
         configure_system_commands(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--item-grid") {
+        session = Session::headless(Size::new(26, 8), Theme::default())?;
+        configure_item_grid(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
@@ -558,6 +561,28 @@ fn configure_deferred_mount(session: &mut Session) -> Result<(), termite::Error>
                     .collect(),
             )
             .staged(Duration::from_millis(300)),
+        ],
+    ))
+}
+
+/// An item grid whose columns follow the browser viewport width. The button
+/// shares a row with a two-line item, so it stretches to two rows.
+fn configure_item_grid(session: &mut Session) -> Result<(), termite::Error> {
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::column(
+                10,
+                vec![
+                    Node::button(11, "Go", 71),
+                    Node::rich_text(12, RichText::plain("Two\nlines")),
+                    Node::label(13, "I2"),
+                    Node::label(14, "I3"),
+                    Node::label(15, "I4"),
+                ],
+            )
+            .item_grid(10),
+            Node::label(2, "After"),
         ],
     ))
 }
