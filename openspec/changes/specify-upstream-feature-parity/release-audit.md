@@ -1423,6 +1423,64 @@ locally:
 The PTY and Chromium runs and replay through the six installed APIs
 were not run here. They are left to the release suite.
 
+### Terminal color policies in ABI 1.91
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Terminal color policies were rechecked on commit `87cbd1b`
+(`m6/color-policy`, based on `e994862`, which contains `f741f1d`). All
+of the following passed:
+
+- `cargo fmt --all --check` is clean.
+- `cargo test --workspace --all-targets --locked`: 36 test binaries,
+  114 passed, 0 failed. This includes
+  [`color_policy.rs`](../../../crates/termite/tests/color_policy.rs)
+  (3 tests covering rejected configurations and environment sampling).
+- Native replay of every registered fixture through `dashboard_replay`:
+  139 of 139 pass.
+  [`color-policy.ndjson`](../../../tests/fixtures/color-policy.ndjson)
+  matches all 59 replies. It covers policy changes,
+  `color_policy_state`, depth fallbacks, the `:ansi` and `:nocolor`
+  selectors, both snapshot formats (`snapshot_attributed` bytes, plus
+  `snapshot_svg` span and fill checks in grayscale and in RGB with the
+  palette override), and malformed requests.
+- Live PTY check ([`verify_transport.py`](../../../tests/verify_transport.py),
+  `verify_suspension`, fullscreen Crossterm block, 26x8,
+  `TERM=xterm-256color`) passes natively. It includes
+  `verify_color_policy_environment` with explicit and sampled
+  `NO_COLOR`.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` succeeds.
+- `verify_dependency_profiles.py` passes: alloc-only renderer 11
+  packages, all-features workspace 142 packages, no ratatui.
+- `openspec validate --all --strict`: 13 of 13 pass.
+
+The SVG profile is checked through the replay's `svg_fills` assertions.
+It runs through all six installed APIs in the release suite.
+
+The branch marked the protocol entry "ABI 1.NEXT". The merge assigned
+ABI 1.91. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 171 tests in
+  42 suites with 0 failures.
+- Native replay of all 152 registered fixtures passed, including all
+  59 color policy replies.
+- The live PTY check (`verify_suspension`, fullscreen Crossterm, 26x8)
+  passed natively, including the color policy block.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passed.
+- `verify_dependency_profiles.py` passed: alloc-only renderer 11
+  packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The Chromium run and replay through the six installed APIs were not run
+here. They are left to the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

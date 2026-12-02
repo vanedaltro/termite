@@ -31,8 +31,8 @@
   - [x] Verify `:empty` against displayed child counts, including hidden visibility, excluded children and inactive panes. [Display replay](../../../tests/fixtures/stylesheet-display.ndjson#L39)
   - [x] Compare pinned `:ansi` and `:nocolor` query states and filter output for all four combinations, including empty and nonempty `NO_COLOR`. [Selector reconciliation](catalog-evidence.md#pseudo-class-reconciliation)
   - [x] Reconcile the pinned guides, event and API pages, containers, built-in actions, default bindings and system commands with the inventory. Classify each behavior as mapped, host-owned or omitted. [Documentation reconciliation](catalog-evidence.md#documentation-and-export-reconciliation)
-  - [ ] Review the [terminal color policy design](design.md#proposed-terminal-color-policies) before implementing the session policy, shared operation, selectors, and final frame conversion.
-  - [ ] Verify policy changes, malformed requests, display depth fallbacks, both snapshot formats, and the terminal and export profiles through the installed APIs.
+  - [x] Review the [terminal color policy design](design.md#proposed-terminal-color-policies) before implementing the session policy, shared operation, selectors, and final frame conversion. [Color policy replay](../../../tests/fixtures/color-policy.ndjson) · [Native color policy tests](../../../crates/termite/tests/color_policy.rs) · [Verification](release-audit.md#terminal-color-policies-in-abi-191)
+  - [x] Verify policy changes, malformed requests, display depth fallbacks, both snapshot formats, and the terminal and export profiles through the installed APIs. [Color policy replay](../../../tests/fixtures/color-policy.ndjson) · [Live PTY check](../../../tests/verify_transport.py) · [Verification](release-audit.md#terminal-color-policies-in-abi-191)
 
 ## 2. Extend the runtime and compositor
 
