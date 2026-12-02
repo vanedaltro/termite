@@ -1061,6 +1061,8 @@ pub(crate) struct GridStyle<'a> {
     pub(crate) row_gap: u16,
     pub(crate) column_tracks: &'a [GridTrack],
     pub(crate) row_tracks: &'a [GridTrack],
+    /// Set for an item grid, whose column count follows its width.
+    pub(crate) item: Option<crate::ItemGrid>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1823,7 +1825,36 @@ impl Styles {
             row_gap: rule_cells(&values, Property::GridRowGap),
             column_tracks: tracks(Property::GridColumns),
             row_tracks: tracks(Property::GridRows),
+            item: None,
         })
+    }
+
+    /// The grid of an item grid `width` cells wide with `children` placed
+    /// children. The stylesheet supplies gutters and tracks, and the layout
+    /// property is ignored.
+    pub(crate) fn item_grid(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+        item: crate::ItemGrid,
+        width: u16,
+        children: usize,
+    ) -> GridStyle<'_> {
+        let values = self.winners(path, context);
+        let tracks = |property: Property| match values[property as usize] {
+            Some((_, Value::GridTracks(tracks))) => tracks.as_slice(),
+            _ => &[],
+        };
+        let column_gap = rule_cells(&values, Property::GridColumnGap);
+        GridStyle {
+            columns: item.columns(width, column_gap, children),
+            rows: 0,
+            column_gap,
+            row_gap: rule_cells(&values, Property::GridRowGap),
+            column_tracks: tracks(Property::GridColumns),
+            row_tracks: tracks(Property::GridRows),
+            item: Some(item),
+        }
     }
 
     pub(crate) fn layout(

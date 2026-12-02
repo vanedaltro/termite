@@ -380,6 +380,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "grid-and-docking")
     verify_replay(stage, sys.argv[2], "grid-slot-sizing")
     verify_replay(stage, sys.argv[2], "grid-span-sizing")
+    verify_replay(stage, sys.argv[2], "item-grid")
     verify_replay(stage, sys.argv[2], "stylesheet-flow-edges")
     verify_replay(stage, sys.argv[2], "stylesheet-grid")
     verify_replay(stage, sys.argv[2], "stylesheet-box-sizing")

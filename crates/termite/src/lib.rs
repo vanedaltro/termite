@@ -22,6 +22,7 @@ mod field_completion;
 mod field_validation;
 mod input;
 mod input_template;
+mod item_grid;
 mod layout;
 mod log_view;
 mod markdown;
@@ -105,6 +106,7 @@ pub use input::{
     PointerClick, PointerKind, RoutedInput,
 };
 pub use input_template::InputTemplate;
+pub use item_grid::ItemGrid;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
 pub use log_view::{LogScroll, LogView, LogWidth, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};

@@ -1625,8 +1625,23 @@ struct SceneNode {
     #[serde(default)]
     mount: SceneMount,
     stage_interval_ms: Option<u64>,
+    item_grid: Option<SceneItemGrid>,
     #[serde(flatten)]
     layout: SceneLayout,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneItemGrid {
+    min_column_width: u16,
+    #[serde(default = "default_true")]
+    stretch_height: bool,
+}
+
+impl SceneItemGrid {
+    fn build(self) -> crate::ItemGrid {
+        crate::ItemGrid::new(self.min_column_width).stretch_height(self.stretch_height)
+    }
 }
 
 #[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq)]
@@ -2189,6 +2204,7 @@ impl SceneNode {
             tooltip,
             mount,
             stage_interval_ms,
+            item_grid,
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -2202,6 +2218,9 @@ impl SceneNode {
                 return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)).into());
             }
         });
+        if let Some(grid) = item_grid {
+            node = node.with_item_grid(grid.build());
+        }
         if let Some(id) = id {
             node = node.identified(id);
         }

@@ -1716,7 +1716,7 @@ impl StylesheetGrid<'_> {
     }
 
     fn row_track(&self, row: u16, auto_height: bool) -> GridTrack {
-        let default = if auto_height {
+        let default = if auto_height || self.style.item.is_some() {
             GridTrack::Auto
         } else {
             GridTrack::Fraction(1.0)
@@ -2387,10 +2387,11 @@ impl<'view> Painter<'_, 'view> {
             .layer_order
             .or_else(|| self.styles.layer_order(&self.path, self.details.selectors))
             .filter(|order| order.len() > 1)?;
-        let explicit = self
-            .styles
-            .layout(&self.path, self.details.selectors)
-            .is_some();
+        let explicit = node.item_grid.is_some()
+            || self
+                .styles
+                .layout(&self.path, self.details.selectors)
+                .is_some();
         let mut groups = BTreeMap::<_, Vec<_>>::new();
         let mut has_edges = false;
         for child in children {
@@ -2422,6 +2423,12 @@ impl<'view> Painter<'_, 'view> {
         let mut layers = Vec::new();
         for members in groups {
             let (viewport, edges) = self.flow_edges(members.iter().copied(), bounds);
+            let grid_style = match node.item_grid {
+                Some(item) => {
+                    Some(self.item_grid_style(item, members.iter().copied(), viewport.width))
+                }
+                None => grid_style,
+            };
             let flow = if let Some(style) = grid_style {
                 let grid = self.grid_members(style, members.iter().copied());
                 let columns = self.grid_columns(
@@ -2430,7 +2437,8 @@ impl<'view> Painter<'_, 'view> {
                     (fill || !natural[0]).then_some(viewport.width),
                 );
                 let intrinsic_rows = natural[1]
-                    || (grid.style.row_tracks.is_empty() && self.grid_has_intrinsic_height());
+                    || (grid.style.row_tracks.is_empty()
+                        && (grid.style.item.is_some() || self.grid_has_intrinsic_height()));
                 let rows = self.grid_rows(
                     &grid,
                     viewport,
@@ -2602,6 +2610,29 @@ impl<'view> Painter<'_, 'view> {
                 })
                 .min(content.height);
         }
+        content
+    }
+
+    /// Fit an item grid child to its cell. A stretched child takes the cell's
+    /// height, and an unstretched child keeps its own height, cropped to the
+    /// cell, as Textual's grid layout does.
+    fn fit_item_grid_slot(&mut self, node: &'view Node, slot: Rect, stretch: bool) -> Rect {
+        let mut content = self.fit_grid_or_dock_slot(node, slot);
+        let cell = self.node_margin(node).content_bounds(slot);
+        content.height = if stretch {
+            cell.height
+        } else {
+            let [_, height] = self.box_axes(
+                node,
+                Rect {
+                    width: content.width,
+                    ..cell
+                },
+            );
+            height
+                .resolve(None, || self.desired_box_rows(node, content.width))
+                .min(cell.height)
+        };
         content
     }
 
@@ -3016,7 +3047,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn desired_flow_rows(&mut self, node: &'view Node, width: u16) -> u16 {
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(grid) = self.stylesheet_grid(node, width) {
             let bounds = Rect::new(0, 0, width, self.frame.size.rows);
             let columns = self.grid_columns(&grid, bounds, Some(width));
             return self.grid_rows(&grid, bounds, &columns, None).extent();
@@ -3117,7 +3148,7 @@ impl<'view> Painter<'_, 'view> {
                 .1
                 .columns;
         }
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(grid) = self.stylesheet_grid(node, self.frame.size.columns) {
             let size = self.frame.size;
             let bounds = Rect::new(0, 0, size.columns, size.rows);
             let columns = self.grid_columns(&grid, bounds, None).extent();
@@ -3276,12 +3307,15 @@ impl<'view> Painter<'_, 'view> {
         if !horizontal && !vertical {
             return false;
         }
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(mut grid) = self.stylesheet_grid(node, bounds.width) {
             let (x, y) = node.flow_scroll;
             let mut size = Size::new(0, 0);
             let (layout, columns, rows) = loop {
                 let layout = crate::scroll::ScrollLayout::new(bounds, size, x, y, settings);
                 let viewport = layout.viewport;
+                if node.item_grid.is_some() {
+                    grid = self.stylesheet_grid(node, viewport.width).unwrap_or(grid);
+                }
                 let columns = self.grid_columns(&grid, viewport, Some(viewport.width));
                 let rows = if vertical {
                     let natural = self.grid_rows(&grid, viewport, &columns, None);
@@ -3407,10 +3441,11 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn paint_kind(&mut self, node: &'view Node, bounds: Rect, clip: Rect, absolute_bounds: Rect) {
-        if let Some(grid) = self.stylesheet_grid(node) {
+        if let Some(grid) = self.stylesheet_grid(node, bounds.width) {
             let columns = self.grid_columns(&grid, bounds, Some(bounds.width));
-            let height = (!grid.style.row_tracks.is_empty() || !self.grid_has_intrinsic_height())
-                .then_some(bounds.height);
+            let intrinsic = grid.style.row_tracks.is_empty()
+                && (grid.style.item.is_some() || self.grid_has_intrinsic_height());
+            let height = (!intrinsic).then_some(bounds.height);
             let rows = self.grid_rows(&grid, bounds, &columns, height);
             self.paint_stylesheet_grid(grid, (&columns, &rows), bounds, clip, absolute_bounds);
             return;
@@ -3746,12 +3781,36 @@ impl<'view> Painter<'_, 'view> {
                 .is_none()
     }
 
-    fn stylesheet_grid(&mut self, node: &'view Node) -> Option<StylesheetGrid<'view>> {
+    /// The stylesheet grid of a row or column whose content is `width` cells
+    /// wide. Only an item grid depends on the width.
+    fn stylesheet_grid(&mut self, node: &'view Node, width: u16) -> Option<StylesheetGrid<'view>> {
         let (Kind::Row(children) | Kind::Column(children)) = &node.kind else {
             return None;
         };
-        let style = self.styles.grid(&self.path, self.details.selectors)?;
+        let style = match node.item_grid {
+            Some(item) => self.item_grid_style(item, children, width),
+            None => self.styles.grid(&self.path, self.details.selectors)?,
+        };
         Some(self.grid_members(style, children))
+    }
+
+    fn item_grid_style(
+        &mut self,
+        item: crate::ItemGrid,
+        children: impl IntoIterator<Item = &'view Node>,
+        width: u16,
+    ) -> GridStyle<'view> {
+        let placed = children
+            .into_iter()
+            .filter(|&child| {
+                self.node_displayed(child)
+                    && !self.node_absolute(child)
+                    && self.node_flow_edge(child).is_none()
+                    && !self.node_screen_overlay(child)
+            })
+            .count();
+        self.styles
+            .item_grid(&self.path, self.details.selectors, item, width, placed)
     }
 
     fn grid_members(
@@ -3905,7 +3964,10 @@ impl<'view> Painter<'_, 'view> {
                 let (x, width) = columns.span(slot.column, slot.columns);
                 let (y, height) = rows.span(slot.row, slot.rows.min(grid.rows - slot.row));
                 let cell = Rect::new(bounds.x + x, bounds.y + y, width, height);
-                self.fit_grid_or_dock_slot(child, cell)
+                match grid.style.item {
+                    Some(item) => self.fit_item_grid_slot(child, cell, item.stretch_height),
+                    None => self.fit_grid_or_dock_slot(child, cell),
+                }
             } else if let Some(slot) = grid.overlay_slots.get(&child.key) {
                 let (x, width) = columns.span(slot.column, slot.columns);
                 let (y, height) = if slot.row < grid.rows {

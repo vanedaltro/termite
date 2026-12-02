@@ -398,6 +398,24 @@ fixture, named in its task, that runs through all six installed APIs.
 - A node that mounts when nothing has focus can receive the default focus,
   as with any submitted focusable node. Each screen keeps its own pending
   nodes. A suspended screen keeps them until it is shown and painted again.
+- An item grid is the node field `item_grid` (`min_column_width`, optional
+  `stretch_height`, default `true`) on a row or column. Rust has
+  `Node::item_grid`, `Node::with_item_grid` and `ItemGrid`. It reuses the
+  stylesheet grid's placement, track sizing, gutters, spans and layers. Its
+  column count is computed from the content width wherever the grid is
+  measured, painted or scrolled, so a vertical scrollbar can drop a column.
+  The [item grid replay](../../../tests/fixtures/item-grid.ndjson) matches
+  the pinned Textual geometry at 25, 30, 52 and 9 cells, with and without
+  stretching, and with `grid-gutter: 1 2`.
+- Textual's formula adds `grid_gutter_horizontal`, which is the row gutter,
+  to the column minimum. Termite adds the column gutter, so columns always
+  meet the minimum. The two agree when the gutter has one value.
+- Rows are automatic unless `grid-rows` is set, as in Textual's
+  `height: auto` default. The stylesheet `layout` and `grid-size`
+  declarations do not apply. An item grid also counts as an explicit layout
+  for named layers, so each layer counts and places its own children.
+- `max_column_width` and `regular` are not part of this unit. They can be
+  added later as further optional fields.
 
 ## Proposed named document features
 
