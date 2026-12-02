@@ -11,6 +11,7 @@ mod choice;
 mod chrome;
 mod color_policy;
 mod component;
+mod component_notifications;
 mod decoration;
 pub mod document;
 mod drawing;
@@ -82,6 +83,7 @@ pub use chrome::{
 pub use color_policy::{ColorPolicy, ColorPolicyState, NoColorPreference, PaletteHandling};
 use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
+pub use component_notifications::{ComponentNotification, MAX_COMPONENT_NOTIFICATIONS};
 pub use drawing::{
     Drawing, DrawingCommand, DrawingShape, DrawingStep, MarkerBatch, MarkerShape, Point,
 };
@@ -312,6 +314,7 @@ pub struct Session {
     messages: message::Messages,
     reactive: reactive::ReactiveState,
     focus_notifications: routing::FocusNotifications,
+    component_notifications: component_notifications::ComponentNotifications,
     clicks: routing::Clicks,
     focus_reveal: bool,
     input: VecDeque<QueuedInput>,
@@ -411,6 +414,7 @@ impl Session {
             messages: message::Messages::default(),
             reactive: reactive::ReactiveState::default(),
             focus_notifications: routing::FocusNotifications::default(),
+            component_notifications: Default::default(),
             clicks: routing::Clicks::default(),
             focus_reveal: false,
             input: VecDeque::new(),
@@ -466,6 +470,7 @@ impl Session {
                 self.shortcuts.unmount(component.id);
                 self.overlays.unmount(component.id);
                 self.unmount_notifications(component.id);
+                self.component_notifications.unmount(component.id);
                 if self.focus == Some(component.id.key) {
                     self.focus = None;
                 }
@@ -1102,6 +1107,7 @@ impl Session {
         self.reconcile_maximized();
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
+        self.sync_capture_notifications();
         if self.motion_layout_changed(now) {
             self.invalidate(Invalidation::Layout);
         }
@@ -1181,6 +1187,7 @@ impl Session {
                     self.paint_frame_at(now)?;
                 }
             }
+            self.sync_geometry_notifications();
             return Ok(true);
         }
         Ok(false)
@@ -1309,6 +1316,7 @@ impl Session {
         self.messages = message::Messages::default();
         self.reactive = reactive::ReactiveState::default();
         self.focus_notifications = routing::FocusNotifications::default();
+        self.component_notifications = Default::default();
         self.focus_reveal = false;
         self.buttons.clear();
         if let Mode::Live(mut terminal) | Mode::Suspended(mut terminal) =

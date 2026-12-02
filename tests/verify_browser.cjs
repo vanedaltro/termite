@@ -382,6 +382,7 @@ async function verify() {
         await verifyNotifications(page);
         await verifyClipboard(page);
         await verifyHeaderClock(page);
+        await verifyComponentNotifications(page);
     } finally {
         if (browser) await browser.close();
         output.close();
@@ -1030,6 +1031,55 @@ async function verifyHeaderClock(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified the host-time header clock, heartbeat refresh without input, slot geometry and expansion");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyComponentNotifications(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--component-notifications"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    const notifications = () => [...trace.matchAll(/ComponentNotification\((.*)\)\n/g)]
+        .map(([, json]) => JSON.parse(json))
+        .map(({kind, component, size, virtual_size}) =>
+            [kind, component.key, size && `${size.columns}x${size.rows}`,
+                virtual_size && `${virtual_size.columns}x${virtual_size.rows}`].filter(Boolean).join(" "));
+    const reported = async (expected) => {
+        const deadline = Date.now() + 5000;
+        while (notifications().length < expected.length && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.deepEqual(notifications(), expected);
+    };
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 64});
+        await page.goto(url);
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 24);
+        // A routed input reports the initial frame, then a narrower viewport resizes both.
+        await page.mouse.move(150, 56);
+        const initial = ["show 2", "resize 2 12x1 12x1", "show 3", "resize 3 24x1 24x1"];
+        await reported(initial);
+        await page.setViewportSize({width: 160, height: 64});
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 20);
+        const narrowed = ["resize 2 10x1 10x1", "resize 3 20x1 20x1"];
+        await reported([...initial, ...narrowed]);
+        // A real drag on the field captures the pointer until the button is released.
+        await page.mouse.move(2 * 8 + 4, 24);
+        await page.mouse.down();
+        await page.mouse.move(6 * 8 + 4, 24);
+        await reported([...initial, ...narrowed, "capture 3"]);
+        await page.mouse.up();
+        await reported([...initial, ...narrowed, "capture 3", "release 3"]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified component show, resize, capture and release notifications from viewport resizes and a real drag");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

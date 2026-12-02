@@ -341,6 +341,26 @@ fixture, named in its task, that runs through all six installed APIs.
 - The fuzzy score is an ordering contract, not a numeric one. Release cases
   assert relative order and matched character offsets but not Textual's
   floating-point scores.
+- Component notifications use `component_notifications` with `key` and
+  `enabled` to subscribe one mount, and `poll_component_notification`
+  returns one notification at a time, like `poll_click`. Show, hide and
+  resize are diffs of painted frames against the last reported state, as
+  Textual derives Show and Hide from compositor reflows, so a hide and show
+  between two frames report nothing. Capture and release are recorded at
+  each capture change, and a moved capture reports `release` before
+  `capture`, as Textual posts MouseRelease before MouseCapture.
+- The first frame after subscribing reports `show` and `resize` for a
+  displayed mount, which stands in for Textual's Resize at mount. Hidden
+  mounts keep their last reported size, so showing one again reports
+  `resize` only when the allocation changed.
+- `size` is the allocation inside border and padding, and `virtual_size`
+  is the scrollable extent. Both equal the content size outside scroll
+  regions. Capture follows the application owner and the editor drag owner.
+  Scrollbar drags are excluded, because Termite scrollbars are not
+  components. Textual instead captures the separate ScrollBar widget.
+- Mounts on a suspended screen are skipped rather than hidden, and their
+  last reported state remains. Unsubscribing keeps notifications already
+  queued, and unmounting discards them. The queue keeps the latest 256.
 
 ## Proposed named document features
 

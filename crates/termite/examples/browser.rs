@@ -63,6 +63,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--header-clock") {
         session = Session::headless(Size::new(40, 4), Theme::default())?;
         configure_header_clock(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--component-notifications") {
+        session = Session::headless(Size::new(24, 4), Theme::default())?;
+        configure_component_notifications(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
@@ -119,6 +122,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             eprintln!(
                 "NotificationClick(id={}, target={:?})",
                 click.id, click.target
+            );
+        }
+        while let Some(notification) = session.poll_component_notification()? {
+            eprintln!(
+                "ComponentNotification({})",
+                serde_json::to_string(&notification).expect("notification JSON")
             );
         }
         while let Some(click) = session.poll_click()? {
@@ -337,6 +346,23 @@ fn configure_header_clock(session: &mut Session) -> Result<(), Box<dyn std::erro
         ],
     ))?;
     Ok(())
+}
+
+/// A half-width label and a field subscribed to component notifications.
+fn configure_component_notifications(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_stylesheet("#half { width: 50%; }")?;
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::label(2, "Half").identified("half"),
+            Node::widget(
+                3,
+                Widget::editor(Editor::new(EditMode::Field, "hello world"), 1),
+            ),
+        ],
+    ))?;
+    session.set_component_notifications(2, true)?;
+    session.set_component_notifications(3, true)
 }
 
 fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {

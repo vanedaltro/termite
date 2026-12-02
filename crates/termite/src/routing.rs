@@ -416,6 +416,7 @@ impl Session {
         self.clear_table_hover();
         self.routing.editor_capture = None;
         self.clear_scroll_pointer();
+        self.sync_capture_notifications();
         Ok(())
     }
 
@@ -503,6 +504,15 @@ impl Session {
     /// Poll normalized input and report any component boundary crossings in leave-then-enter order.
     /// Captured pointer moves use the capture owner and produce no boundary events.
     pub fn poll_interaction_with_pointer_boundaries(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {
+        let polled = self.route_next_interaction(timeout);
+        self.sync_capture_notifications();
+        polled
+    }
+
+    fn route_next_interaction(
         &mut self,
         timeout: Duration,
     ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {

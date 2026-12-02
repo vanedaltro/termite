@@ -333,6 +333,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "chart-presentation-ticks")
     verify_replay(stage, sys.argv[2], "chart-presentation-legend")
     verify_replay(stage, sys.argv[2], "chart-presentation-geometry")
+    verify_replay(stage, sys.argv[2], "component-notifications")
     verify_replay(stage, sys.argv[2], "sparkline-presentation")
     verify_replay(stage, sys.argv[2], "sparkline-buckets")
     verify_replay(stage, sys.argv[2], "footer-actions")
