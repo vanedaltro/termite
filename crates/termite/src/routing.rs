@@ -125,16 +125,16 @@ struct ClickChain {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct PointerPress {
-    owner: ComponentId,
+pub(crate) struct PointerPress {
+    pub(crate) owner: ComponentId,
     action: Option<crate::ActionId>,
 }
 
 #[derive(Default)]
 pub(crate) struct Routing {
-    capture: Option<ComponentId>,
+    pub(crate) capture: Option<ComponentId>,
     pub(crate) editor_capture: Option<ComponentId>,
-    pointer_press: Option<PointerPress>,
+    pub(crate) pointer_press: Option<PointerPress>,
     click_press: Option<ClickPress>,
     click_chain: Option<ClickChain>,
     hovered: Option<ComponentId>,
@@ -814,7 +814,7 @@ impl Session {
     }
 
     pub(crate) fn focusable(&self, key: Key) -> bool {
-        self.within_maximized(key) && self.focusable_in_layout(key)
+        self.within_maximized(key) && self.focusable_in_layout(key) && !self.covered(key)
     }
 
     /// Focus eligibility in the screen's normal arrangement.
@@ -885,9 +885,9 @@ impl Session {
     }
 
     pub(crate) fn reconcile_hidden_focus(&mut self) {
-        if self.styles.filters_presentation()
-            && self.focus.is_some_and(|key| !self.styled_visible(key))
-        {
+        if self.focus.is_some_and(|key| {
+            (self.styles.filters_presentation() && !self.styled_visible(key)) || self.covered(key)
+        }) {
             self.reconcile_focus();
         }
     }
@@ -904,6 +904,7 @@ impl Session {
             self.routing.editor_capture = None;
             self.clear_scroll_pointer();
         }
+        self.release_covered_capture();
     }
 
     pub(crate) fn reconcile_focus(&mut self) {

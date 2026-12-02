@@ -1165,6 +1165,7 @@ impl Session {
                     now: std::time::Duration::ZERO,
                     stream_cache: None,
                     maximized: None,
+                    loading: None,
                     wall_time: &wall_time,
                 },
             );

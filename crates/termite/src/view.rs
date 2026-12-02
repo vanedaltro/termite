@@ -30,6 +30,7 @@ pub struct Node {
     pub(crate) flow_scroll: (u16, u16),
     pub(crate) maximizable: Option<bool>,
     pub(crate) text_selection: bool,
+    pub(crate) loading: Option<crate::LoadingCover>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,6 +197,13 @@ impl Node {
     /// row. Strings with control characters are rejected when submitted.
     pub fn formatted_digits(key: Key, text: impl Into<String>) -> Self {
         Self::new(key, Kind::Chrome(Chrome::FormattedDigits(text.into())))
+    }
+
+    /// A standalone loading indicator. Five dots animate on the session clock
+    /// at the center of the clipped content box; reduced motion shows a static
+    /// `Loading...` label instead.
+    pub fn loading_indicator(key: Key) -> Self {
+        Self::new(key, Kind::Chrome(Chrome::LoadingIndicator))
     }
 
     pub fn chrome(key: Key, chrome: Chrome) -> Self {
@@ -482,6 +490,14 @@ impl Node {
         self
     }
 
+    /// Start each new mounted generation of this component behind a loading
+    /// cover. A retained generation keeps its current loading state; use
+    /// [`crate::Session::set_loading`] to change it.
+    pub fn with_loading(mut self, cover: crate::LoadingCover) -> Self {
+        self.loading = Some(cover);
+        self
+    }
+
     /// Allow pointer selection of a label's, rich text's or digits display's
     /// source text.
     /// A selection can span successive selectable nodes on the same screen.
@@ -555,6 +571,7 @@ impl Node {
             flow_scroll: (0, 0),
             maximizable: None,
             text_selection: false,
+            loading: None,
         }
     }
 
@@ -579,6 +596,9 @@ impl Node {
                 )
             {
                 return Err(ViewError::UnsupportedProperty(node.key));
+            }
+            if let Some(crate::LoadingCover::Custom(cover)) = &node.loading {
+                crate::loading::validate_cover(cover)?;
             }
             components.push(ComponentDescription {
                 key: node.key,
@@ -1005,6 +1025,7 @@ impl Node {
                 Chrome::Digits(_) | Chrome::FormattedDigits(_) => ComponentKind::Digits,
                 Chrome::Rule(_) => ComponentKind::Rule,
                 Chrome::Welcome { .. } => ComponentKind::Welcome,
+                Chrome::LoadingIndicator => ComponentKind::LoadingIndicator,
             },
             Kind::Button { .. } => ComponentKind::Button,
             Kind::Grid(_) => ComponentKind::Grid,

@@ -1113,6 +1113,37 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
 - `progress` takes `label`, optional `position`, `total`, `phase`, `columns`,
   and `indicator` (`bar`, `gauge`, `inline`, or `busy`). Omitted and zero totals
   use an indeterminate display driven by the integer phase.
+- ABI 1.NEXT adds `loading_indicator`, which takes no fields. It centers
+  five dots in its clipped content box and samples the session clock: the
+  leading dot advances every 250 ms and is bold cyan, the dot behind it is
+  cyan, and the rest use color 8. Under reduced motion it shows a static
+  `Loading...` label. A live terminal repaints a visible animated indicator
+  while it waits for input; hidden, covered and static indicators schedule
+  no repaints. Rust exposes `Node::loading_indicator`.
+- ABI 1.NEXT also accepts `loading` on any node: `true` for the default
+  indicator cover, `false` for none, or `{"cover": node}` for a custom
+  visual cover. The field is the initial state of each new mounted
+  generation. A retained generation keeps its current state, so use
+  `set_loading` with `key` and the same `loading` value to change it, which
+  returns `changed`. `loading` with `key` returns `{"loading": bool}`. Both
+  requests reject keys that are not mounted. A cover replaces the paint of
+  the owner's clipped rectangle, including borders and scrollbars, in the
+  owner's layer, while the owner and its siblings keep their layout. The
+  owner's subtree stays mounted and receives scene updates and resizes, and
+  it keeps its field values and scroll offsets, so clearing the cover
+  reveals the current content. Pointer input over the cover reaches no
+  component (`target` is `null`). Covered components leave the focus order.
+  Focus inside them moves on using the hidden-focus rules, and pointer
+  capture by them is released. Screen-level key bindings keep working. A
+  cover inside another cover is not painted and does not animate until the
+  outer cover clears. A custom cover is laid out in the covered rectangle as
+  its own scene. It is rejected, before any state changes, if it contains
+  editors, choices, trees, tables, calendars, Markdown viewers, logs,
+  buttons, panes, scroll regions, headers, footers, selectable text, nested
+  `loading`, or duplicate keys. Covers belong to the active screen and are
+  dropped when the owner unmounts or its key is remounted. Rust exposes
+  `LoadingCover`, `Node::with_loading`, `Session::set_loading`, and
+  `Session::loading`.
 - `line_gauge` displays a one-row track sized to the allocated width after
   a left-aligned label and a one-cell gap. It takes `position` (default 0)
   and `total` (default 100). The fill clamps at the total, and a zero total

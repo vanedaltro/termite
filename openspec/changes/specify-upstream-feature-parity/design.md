@@ -1171,6 +1171,39 @@ cover that follows the covered widget's allocated rectangle.
   screen changes, and keyed replacement across installed clients and the
   live terminal and browser profiles.
 
+Implementation notes:
+
+- Focused descendants. Covered components are not focusable. When a cover
+  appears over the focused component, focus moves to the first eligible
+  component outside, as it does for hidden focus. It does not return when
+  the cover clears. Pointer capture by a covered component is released.
+  An explicit focus request for a covered component is rejected. This
+  replaces the pinned behavior in which Enter still activated the focused
+  child.
+- Phases follow the absolute session clock rather than each indicator's
+  start time, so all visible indicators move together and replays stay
+  deterministic. The head dot advances every 250 ms, giving Textual's
+  1.25 second cycle. Themed means fixed terminal-safe colors: bold cyan for
+  the head, cyan behind it, and color 8 for the rest, as the tab track
+  uses. The phase is computed in the paint path. A frame records whether
+  it painted an animated indicator. Idle live polls then wait for the next
+  phase boundary, the same way the header clock waits for the next second.
+- The cover box is the owner's border box clipped by its ancestors. The
+  standalone indicator centers in its clipped content box. The owner's
+  subtree is still painted beneath the cover so that layout, scroll
+  regions and retained state stay current. The cover then repaints the
+  clipped box. Hit testing treats the cover as above every geometry entry
+  recorded before it, which is the owner and its subtree. Later siblings
+  and overlays remain reachable. Covered descendants promoted with
+  `overlay: screen` are not raised above their cover.
+- A custom cover is drawn as a separate scene sized to the clipped box and
+  copied into the frame. Its keys never enter the hit geometry or
+  component registry. Validation allows only visual nodes.
+- The `loading` node field sets the initial state of each new mounted
+  generation. A retained generation keeps its runtime state, as retained
+  editor values do. Covers are stored per screen and dropped when their
+  generation unmounts.
+
 ## Proposed stylesheet transitions
 
 Use the session motion clock for changes to winning stylesheet values.

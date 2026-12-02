@@ -382,6 +382,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-chrome-alignment")
     verify_replay(stage, sys.argv[2], "tab-strip")
     verify_replay(stage, sys.argv[2], "tab-track")
+    verify_replay(stage, sys.argv[2], "loading-covers")
     verify_replay(stage, sys.argv[2], "collapsible-symbols")
     verify_replay(stage, sys.argv[2], "switcher-empty")
     verify_replay(stage, sys.argv[2], "stylesheet-chrome-sizing")

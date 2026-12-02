@@ -557,6 +557,9 @@ pub enum Chrome {
     Rule(crate::Rule),
     /// Large digits showing a formatted string, which is retained exactly.
     FormattedDigits(String),
+    /// Dots animated on the session clock, or a static label under reduced
+    /// motion, centered in the clipped content box.
+    LoadingIndicator,
 }
 
 impl Chrome {
@@ -628,6 +631,8 @@ impl Chrome {
                 TextSpan::plain("\n"),
                 TextSpan::plain(subtitle),
             ],
+            // Measured by its widest presentation, the reduced-motion label.
+            Self::LoadingIndicator => vec![TextSpan::plain(crate::loading::STATIC_LABEL)],
         };
         RichText {
             spans,

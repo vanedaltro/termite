@@ -55,6 +55,15 @@ pub struct Frame {
     paint_effects: PaintEffects,
     select_menu: Option<SelectMenu>,
     notifications: Arc<Vec<NotificationRegion>>,
+    covers: Arc<Vec<CoverRegion>>,
+}
+
+/// A painted loading cover. It consumes pointer input over the geometry
+/// recorded before it, which belongs to its owner and the owner's subtree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CoverRegion {
+    clip: Rect,
+    geometry_end: usize,
 }
 
 /// The painted, input-consuming region of a managed notification and the
@@ -98,6 +107,10 @@ pub(crate) struct ChromeMeasurements {
     pub(crate) hints: bool,
     /// A header painted a visible clock from the session's wall time.
     pub(crate) clock: bool,
+    /// A loading indicator or default loading cover was painted.
+    pub(crate) loading: bool,
+    /// A painted loading indicator animates on the session clock.
+    pub(crate) loading_animated: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -459,11 +472,21 @@ impl Frame {
         {
             return Some(menu.key);
         }
-        self.geometry
+        let (column, row) = (i32::from(column), i32::from(row));
+        let (index, entry) = self
+            .geometry
             .iter()
+            .enumerate()
             .rev()
-            .find(|entry| entry.clip.contains(i32::from(column), i32::from(row)))
-            .map(|entry| entry.key)
+            .find(|(_, entry)| entry.clip.contains(column, row))?;
+        if self
+            .covers
+            .iter()
+            .any(|cover| index < cover.geometry_end && cover.clip.contains(column, row))
+        {
+            return None;
+        }
+        Some(entry.key)
     }
 
     /// Painted graphemes of a selectable text node, in layout order.
@@ -552,6 +575,38 @@ impl Frame {
         {
             for cell in start..start + usize::from(glyph.width) {
                 Arc::make_mut(&mut self.text_targets).insert(cell, (key, target.clone()));
+            }
+        }
+    }
+
+    /// Replace the cells in `clip` with a separately painted frame whose
+    /// origin is the clip's corner. Glyphs cut by the clip edges become blanks.
+    fn blit(&mut self, source: &Frame, clip: Rect) {
+        let clip = clip.intersection(Rect::new(0, 0, self.size.columns, self.size.rows));
+        for row in clip.y..clip.bottom() {
+            let left = self.index(clip.x as u16, row as u16);
+            let range = left..left + usize::from(clip.width);
+            let source_row = (row - clip.y) as u16;
+            let mut column = clip.x;
+            while column < clip.right() {
+                let source_index = source.index((column - clip.x) as u16, source_row);
+                let cell = &source.cells[source_index];
+                let width = cell.width;
+                let start = self.index(column as u16, row as u16);
+                let fits = width > 0 && column + i32::from(width) <= clip.right();
+                let mut style = PaintStyle::from(cell.style);
+                if fits {
+                    style.attributes = source
+                        .attributes
+                        .get(&source_index)
+                        .copied()
+                        .unwrap_or_default();
+                    self.replace_cells(start, &cell.symbol, width, style, range.clone());
+                    column += i32::from(width);
+                } else {
+                    self.replace_cells(start, " ", 1, style, range.clone());
+                    column += 1;
+                }
             }
         }
     }
@@ -1319,6 +1374,8 @@ pub(crate) struct Details<'a> {
     pub maximized: Option<Key>,
     /// The wall time that header clocks display.
     pub wall_time: &'a crate::WallTime,
+    /// Loading covers of the screen being painted.
+    pub loading: Option<&'a crate::loading::LoadingCovers>,
 }
 
 fn background_cell(theme: Theme, styles: &Styles) -> Cell {
@@ -1402,6 +1459,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         paint_effects: PaintEffects::default(),
         select_menu: None,
         notifications: Arc::default(),
+        covers: Arc::default(),
     }
 }
 
@@ -1435,6 +1493,7 @@ fn with_painter<T>(
             layer_order: None,
             screen_overlays: BTreeMap::new(),
             selection_paint: None,
+            covered: 0,
         },
         root,
     )
@@ -1485,12 +1544,15 @@ pub(crate) fn repaint(
         widget_viewports: Arc::default(),
         chrome_measurements: ChromeMeasurements {
             clock: false,
+            loading: false,
+            loading_animated: false,
             ..previous.chrome_measurements
         },
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
         select_menu: None,
         notifications: Arc::default(),
+        covers: Arc::clone(&previous.covers),
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
@@ -1515,6 +1577,7 @@ pub(crate) fn repaint(
             layer_order: None,
             screen_overlays: BTreeMap::new(),
             selection_paint: None,
+            covered: 0,
         }
         .repaint_node(root, &positions);
     }
@@ -1536,6 +1599,8 @@ struct Painter<'frame, 'view> {
     screen_overlays: BTreeMap<usize, ScreenOverlay<'view>>,
     /// The selectable node being painted and its selected source bytes.
     selection_paint: Option<(Key, Option<Range<usize>>)>,
+    /// How many loading covers enclose the node being painted.
+    covered: u32,
 }
 
 struct ScreenOverlay<'a> {
@@ -1848,6 +1913,16 @@ impl<'view> Painter<'_, 'view> {
             self.path.pop();
             return;
         }
+        if self.covered > 0
+            && !promoted
+            && self
+                .styles
+                .screen_overlay(&self.path, self.details.selectors)
+        {
+            // A covered descendant raised to the screen stays beneath its cover.
+            self.path.pop();
+            return;
+        }
         if !promoted
             && self
                 .styles
@@ -1914,6 +1989,13 @@ impl<'view> Painter<'_, 'view> {
             Arc::make_mut(&mut self.frame.content_bounds).insert(node.key, content);
         }
         let content_clip = content.intersection(clip);
+        let cover = self
+            .details
+            .loading
+            .and_then(|covers| covers.cover(node.key));
+        if cover.is_some() {
+            self.covered += 1;
+        }
         if let Some(groups) = self.flow_layers(node) {
             self.paint_flow_layers(node, &groups, content, content_clip);
         } else {
@@ -1921,6 +2003,13 @@ impl<'view> Painter<'_, 'view> {
         }
         if let Some(surface) = surface {
             self.end_surface(node, surface, bounds, clip, content_clip);
+        }
+        if let Some(cover) = cover {
+            self.covered -= 1;
+            // An enclosing cover suppresses this one until it is visible again.
+            if self.covered == 0 && self.visible {
+                self.paint_cover(cover, clip);
+            }
         }
         self.visible = parent_visible;
         self.layer_order = previous_order;
@@ -4072,6 +4161,72 @@ impl<'view> Painter<'_, 'view> {
     }
 
     /// Paint a rule's stroke along its orientation within the allocated box.
+    /// Center the loading dots, or the reduced-motion label, in the clipped box.
+    fn paint_loading(&mut self, key: Key, clip: Rect) {
+        let reduced = self.details.timeline.reduced_motion;
+        let text = crate::loading::indicator_text(self.details.now, reduced);
+        let columns = span_columns(&text.spans);
+        let x = clip.x + (i32::from(clip.width) - i32::from(columns)).div_euclid(2);
+        let y = clip.y + (i32::from(clip.height) - 1).div_euclid(2);
+        let line = Rect::new(x, y, columns, 1);
+        self.paint_static_text(
+            key,
+            line,
+            clip.intersection(line),
+            &text,
+            None,
+            self.theme.text,
+        );
+        self.frame.chrome_measurements.loading = true;
+        if !reduced && self.covered == 0 {
+            self.frame.chrome_measurements.loading_animated = true;
+        }
+    }
+
+    /// Paint a loading cover over an owner's clipped box. The cover content is
+    /// laid out separately in that box, so it never joins the hit geometry,
+    /// and then consumes pointer input over the owner and its subtree.
+    fn paint_cover(&mut self, cover: &crate::LoadingCover, clip: Rect) {
+        if clip.empty() || self.frame.paint_effects.hidden {
+            return;
+        }
+        let indicator;
+        let root = match cover {
+            crate::LoadingCover::Indicator => {
+                indicator = Node::loading_indicator(0);
+                &indicator
+            }
+            crate::LoadingCover::Custom(node) => node.as_ref(),
+        };
+        let details = Details {
+            selectors: SelectorContext {
+                focus: None,
+                hovered: None,
+                siblings: None,
+                ..self.details.selectors
+            },
+            hover_cell: None,
+            table_hover: false,
+            scroll_pointer: Default::default(),
+            stream_cache: None,
+            maximized: None,
+            loading: None,
+            ..self.details
+        };
+        let size = Size {
+            columns: clip.width,
+            rows: clip.height,
+        };
+        if let Ok(content) = draw(size, self.theme, self.styles, Some(root), details) {
+            self.frame.blit(&content, clip);
+            self.frame.chrome_measurements.loading |= content.chrome_measurements.loading;
+            self.frame.chrome_measurements.loading_animated |=
+                content.chrome_measurements.loading_animated;
+        }
+        let geometry_end = self.frame.geometry.len();
+        Arc::make_mut(&mut self.frame.covers).push(CoverRegion { clip, geometry_end });
+    }
+
     fn paint_rule(&mut self, key: Key, rule: crate::Rule, bounds: Rect, clip: Rect) {
         let glyph = rule.glyph().to_string();
         let (source, rows) = match rule.orientation {
@@ -4519,6 +4674,7 @@ impl<'view> Painter<'_, 'view> {
             Kind::Chrome(crate::Chrome::Rule(rule)) => {
                 self.paint_rule(node.key, *rule, bounds, clip)
             }
+            Kind::Chrome(crate::Chrome::LoadingIndicator) => self.paint_loading(node.key, clip),
             Kind::Chrome(crate::Chrome::Digits(value)) => {
                 self.paint_digits(node.key, &value.to_string(), true, bounds, clip)
             }
