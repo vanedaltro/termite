@@ -244,29 +244,17 @@ impl FooterPalette {
                 .filter(|label| !label.is_empty())
                 .unwrap_or("palette")
         });
-        let target = TextTarget::Action(hint.action);
         if let Some(styles) = styles {
             let mut spans = Vec::new();
-            styles
-                .key
-                .push(&mut spans, chord, BOLD, Some(target.clone()));
+            hint.push_styled(styles.key, &mut spans, chord, BOLD);
             if !label.is_empty() {
-                styles
-                    .description
-                    .push(&mut spans, label, TextStyle::default(), Some(target));
+                hint.push_styled(styles.description, &mut spans, label, TextStyle::default());
             }
             return attributed_line(spans);
         }
-        let mut spans = vec![
-            TextSpan::plain(chord)
-                .styled(TextStyle {
-                    bold: Some(true),
-                    ..TextStyle::default()
-                })
-                .targeted(target.clone()),
-        ];
+        let mut spans = vec![hint.mark(TextSpan::plain(chord).styled(BOLD))];
         if !label.is_empty() {
-            spans.push(TextSpan::plain(format!(" {label}")).targeted(target));
+            spans.push(hint.mark(TextSpan::plain(format!(" {label}"))));
         }
         one_line(spans).into()
     }
@@ -528,15 +516,71 @@ pub(crate) struct KeyHint {
     chord_len: usize,
     action: ActionId,
     shortcut: Shortcut,
+    /// False for a listed-unavailable winner: it is shown dimmed and never
+    /// carries a dispatch target.
+    available: bool,
 }
 
 impl KeyHint {
+    pub(crate) fn new(binding: &KeyBinding, available: bool) -> Self {
+        let chord = chord_label(&binding.shortcut);
+        Self {
+            text: format!("{chord} {}", binding.label),
+            chord_len: chord.len(),
+            action: binding.action,
+            shortcut: binding.shortcut.clone(),
+            available,
+        }
+    }
+
+    /// Applies the hint's dispatch target, or the unavailable styling.
+    fn mark(&self, span: TextSpan) -> TextSpan {
+        if self.available {
+            span.targeted(TextTarget::Action(self.action))
+        } else {
+            let style = TextStyle {
+                foreground: Some(UNAVAILABLE_HINT),
+                ..span.style
+            };
+            span.styled(style)
+        }
+    }
+
+    /// Pushes a styled footer part with the hint's dispatch target. An
+    /// unavailable hint keeps the dim foreground over any configured color.
+    fn push_styled(
+        &self,
+        part: FooterRunStyle,
+        spans: &mut Vec<AttributedTextSpan>,
+        text: &str,
+        base: TextStyle,
+    ) {
+        let start = spans.len();
+        part.push(
+            spans,
+            text,
+            base,
+            self.available.then_some(TextTarget::Action(self.action)),
+        );
+        if !self.available {
+            for span in &mut spans[start..] {
+                span.span.style.foreground = Some(UNAVAILABLE_HINT);
+            }
+        }
+    }
+
     pub(crate) fn visible(&self) -> bool {
         self.text.len() > self.chord_len + 1
     }
 }
 
+/// The foreground of footer hints whose binding is listed but unavailable.
+const UNAVAILABLE_HINT: crate::Color = crate::Color::Indexed(8);
+
+/// Built-in chrome components. New presentations may be added, so matches
+/// outside this crate need a wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Chrome {
     Header,
     Footer,
@@ -545,6 +589,12 @@ pub enum Chrome {
     },
     HelpPanel {
         rows: u16,
+    },
+    /// A key panel, or a help panel when `help` is set, that groups the active
+    /// bindings into a scrollable table with namespace headings.
+    BindingTable {
+        rows: u16,
+        help: bool,
     },
     Separator,
     Placeholder(String),
@@ -565,7 +615,9 @@ pub enum Chrome {
 impl Chrome {
     pub(crate) fn rows(&self) -> u16 {
         match self {
-            Self::KeyPanel { rows } | Self::HelpPanel { rows } => *rows,
+            Self::KeyPanel { rows }
+            | Self::HelpPanel { rows }
+            | Self::BindingTable { rows, .. } => *rows,
             Self::Digits(_) | Self::FormattedDigits(_) => 3,
             Self::Welcome { .. } => 2,
             _ => 1,
@@ -602,7 +654,7 @@ impl Chrome {
                 return footer_text(hints, FooterPresentation::default(), &[], None, None)
                     .into_text();
             }
-            Self::KeyPanel { .. } | Self::HelpPanel { .. } => {
+            Self::KeyPanel { .. } | Self::HelpPanel { .. } | Self::BindingTable { .. } => {
                 let lines: Vec<_> = hints
                     .iter()
                     .filter(|hint| hint.visible())
@@ -643,7 +695,8 @@ impl Chrome {
     }
 }
 
-/// The chord text that key hints display for a shortcut, such as `Ctrl+q`.
+/// The chord text that key hints and binding tables display for a shortcut,
+/// such as `Ctrl+q`.
 pub(crate) fn chord_label(shortcut: &Shortcut) -> String {
     let modifiers = shortcut.modifiers;
     let mut chord = String::new();
@@ -659,28 +712,13 @@ pub(crate) fn chord_label(shortcut: &Shortcut) -> String {
             chord.push_str(prefix);
         }
     }
-    let key = match &shortcut.key {
-        KeySymbol::Character(' ') => "Space".to_owned(),
-        KeySymbol::Character(ch) => ch.to_string(),
-        KeySymbol::Function(number) => format!("F{number}"),
-        other => format!("{other:?}"),
-    };
-    chord.push_str(&key);
-    chord
-}
-
-pub(crate) fn format_hints(bindings: &[KeyBinding]) -> Vec<KeyHint> {
-    let mut output = Vec::new();
-    for binding in bindings {
-        let chord = chord_label(&binding.shortcut);
-        output.push(KeyHint {
-            text: format!("{chord} {}", binding.label),
-            chord_len: chord.len(),
-            action: binding.action,
-            shortcut: binding.shortcut.clone(),
-        });
+    match &shortcut.key {
+        KeySymbol::Character(' ') => chord.push_str("Space"),
+        KeySymbol::Character(ch) => chord.push(*ch),
+        KeySymbol::Function(number) => chord.push_str(&format!("F{number}")),
+        other => chord.push_str(&format!("{other:?}")),
     }
-    output
+    chord
 }
 
 fn footer_text(
@@ -722,10 +760,9 @@ fn footer_text(
                     spans.push(TextSpan::plain(key_gap).into());
                 }
                 let chord = &hint.text[..hint.chord_len];
-                let target = TextTarget::Action(hint.action);
                 match styles {
-                    Some(styles) => styles.key.push(&mut spans, chord, BOLD, Some(target)),
-                    None => spans.push(TextSpan::plain(chord).styled(BOLD).targeted(target).into()),
+                    Some(styles) => hint.push_styled(styles.key, &mut spans, chord, BOLD),
+                    None => spans.push(hint.mark(TextSpan::plain(chord).styled(BOLD)).into()),
                 }
             }
             match styles {
@@ -738,7 +775,6 @@ fn footer_text(
             }
             continue;
         }
-        let target = TextTarget::Action(hint.action);
         let (chord, label) = hint.text.split_at(hint.chord_len);
         let label = label.lines().next().unwrap_or("");
         if let Some(styles) = styles {
@@ -747,32 +783,21 @@ fn footer_text(
             } else {
                 TextStyle::default()
             };
-            styles
-                .key
-                .push(&mut spans, chord, key_style, Some(target.clone()));
+            hint.push_styled(styles.key, &mut spans, chord, key_style);
             let description = label.strip_prefix(' ').unwrap_or(label);
             if !description.is_empty() {
-                styles.description.push(
+                hint.push_styled(
+                    styles.description,
                     &mut spans,
                     description,
                     TextStyle::default(),
-                    Some(target),
                 );
             }
         } else if presentation.compact {
-            spans.push(
-                TextSpan::plain(chord)
-                    .styled(BOLD)
-                    .targeted(target.clone())
-                    .into(),
-            );
-            spans.push(TextSpan::plain(label).targeted(target).into());
+            spans.push(hint.mark(TextSpan::plain(chord).styled(BOLD)).into());
+            spans.push(hint.mark(TextSpan::plain(label)).into());
         } else {
-            spans.push(
-                TextSpan::plain(format!("{chord}{label}"))
-                    .targeted(target)
-                    .into(),
-            );
+            spans.push(hint.mark(TextSpan::plain(format!("{chord}{label}"))).into());
         }
     }
     attributed_line(spans)
@@ -799,4 +824,148 @@ fn one_line(spans: Vec<TextSpan>) -> RichText {
         rows: Some(1),
         ..RichText::default()
     }
+}
+
+/// Laid-out binding-table glyphs with their inline attributes.
+pub(crate) type TableGlyphs = Vec<(crate::TextGlyph<'static>, crate::TextAttributeOverrides)>;
+
+fn table_keys(row: &crate::BindingTableRow) -> String {
+    row.keys.join(" ")
+}
+
+/// Unavailable rows are dimmed, as upstream draws disabled bindings.
+fn unavailable_dim(row: &crate::BindingTableRow) -> crate::TextAttributeOverrides {
+    crate::TextAttributeOverrides {
+        dim: (!row.available).then_some(true),
+        ..crate::TextAttributeOverrides::default()
+    }
+}
+
+fn table_description(row: &crate::BindingTableRow) -> crate::AttributedRichText {
+    let mut spans = row.description.clone().into_spans();
+    if !row.available {
+        for span in &mut spans {
+            span.attributes.dim = Some(true);
+        }
+    }
+    if let Some(tooltip) = &row.tooltip {
+        let described = spans.iter().any(|span| !span.span.text.is_empty());
+        spans.push(crate::AttributedTextSpan {
+            span: TextSpan::plain(if described {
+                format!(" {tooltip}")
+            } else {
+                tooltip.clone()
+            }),
+            attributes: crate::TextAttributeOverrides {
+                dim: Some(true),
+                ..crate::TextAttributeOverrides::default()
+            },
+        });
+    }
+    crate::AttributedRichText::new(spans).with_wrap_trim(true)
+}
+
+fn table_key_columns(sections: &[crate::BindingTableSection]) -> u16 {
+    sections
+        .iter()
+        .flat_map(|section| &section.rows)
+        .map(|row| crate::render::text_columns(&table_keys(row)))
+        .max()
+        .unwrap_or(0)
+}
+
+/// The single-line width of a binding table, used for intrinsic sizing.
+pub(crate) fn binding_table_columns(sections: &[crate::BindingTableSection]) -> u16 {
+    let keys = table_key_columns(sections);
+    sections
+        .iter()
+        .flat_map(|section| {
+            let heading = section
+                .heading
+                .as_deref()
+                .map_or(0, crate::render::text_columns);
+            section
+                .rows
+                .iter()
+                .map(move |row| {
+                    let description = table_description(row);
+                    keys.saturating_add(1)
+                        .saturating_add(crate::render::span_columns(&description.as_text().spans))
+                })
+                .chain(std::iter::once(heading))
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// Lay out namespace headings, a chord column and wrapped descriptions.
+///
+/// Rows are relative to the first table row and are not clipped vertically.
+pub(crate) fn binding_table_layout(
+    sections: &[crate::BindingTableSection],
+    width: u16,
+) -> (TableGlyphs, u16) {
+    let owned = |(glyph, attributes): (crate::TextGlyph<'_>, crate::TextAttributeOverrides),
+                 column: u16,
+                 row: u16| {
+        (
+            crate::TextGlyph {
+                column: glyph.column + column,
+                row: glyph.row + row,
+                text: glyph.text,
+                width: glyph.width,
+                style: glyph.style,
+                target: None,
+                // Offsets of the separate heading, chord and description
+                // texts do not address one source string.
+                source: None,
+            },
+            attributes,
+        )
+    };
+    let keys = table_key_columns(sections).min(width);
+    let description_width = width.saturating_sub(keys.saturating_add(1));
+    let mut glyphs = Vec::new();
+    let mut row = 0u16;
+    for section in sections {
+        if let Some(heading) = &section.heading {
+            let heading = crate::AttributedRichText::from(RichText::new(vec![
+                TextSpan::plain(heading.clone()).styled(TextStyle {
+                    bold: Some(true),
+                    ..TextStyle::default()
+                }),
+            ]))
+            .with_wrap_trim(true);
+            let laid_out = heading.layout(width, u16::MAX, None);
+            let rows = laid_out.last().map_or(1, |glyph| glyph.0.row + 1);
+            glyphs.extend(laid_out.into_iter().map(|glyph| owned(glyph, 0, row)));
+            row = row.saturating_add(rows);
+        }
+        for entry in &section.rows {
+            let chord = crate::AttributedRichText::new(vec![crate::AttributedTextSpan {
+                span: TextSpan::plain(table_keys(entry)),
+                attributes: unavailable_dim(entry),
+            }])
+            .with_flow(crate::TextAlign::Start, TextOverflow::Clip);
+            glyphs.extend(
+                chord
+                    .layout(keys, 1, None)
+                    .into_iter()
+                    .map(|glyph| owned(glyph, 0, row)),
+            );
+            let mut rows = 1;
+            if description_width > 0 {
+                let description = table_description(entry);
+                let laid_out = description.layout(description_width, u16::MAX, None);
+                rows = laid_out.last().map_or(1, |glyph| glyph.0.row + 1);
+                glyphs.extend(
+                    laid_out
+                        .into_iter()
+                        .map(|glyph| owned(glyph, keys + 1, row)),
+                );
+            }
+            row = row.saturating_add(rows);
+        }
+    }
+    (glyphs, row)
 }

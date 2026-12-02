@@ -983,10 +983,21 @@ impl Session {
             .skip(usize::from(!include_self))
             .filter(|node| {
                 self.styles.uses_overflow
-                    || matches!(
-                        node.kind,
-                        crate::ComponentKind::Scroll | crate::ComponentKind::Footer
-                    )
+                    || match node.kind {
+                        crate::ComponentKind::Scroll | crate::ComponentKind::Footer => true,
+                        // Only the table presentation scrolls; flat panels do not.
+                        crate::ComponentKind::KeyPanel | crate::ComponentKind::HelpPanel => self
+                            .root
+                            .as_ref()
+                            .and_then(|root| root.find(node.id.key))
+                            .is_some_and(|node| {
+                                matches!(
+                                    node.kind,
+                                    Kind::Chrome(crate::Chrome::BindingTable { .. })
+                                )
+                            }),
+                        _ => false,
+                    }
             })
             .map(|node| node.id.key)
             .collect()
@@ -1010,7 +1021,10 @@ impl Session {
 fn store_node_offset(node: &mut crate::Node, x: u16, y: u16) -> bool {
     let (old_x, old_y) = match &mut node.kind {
         Kind::Scroll { x, y, .. } => (x, y),
-        Kind::Row(_) | Kind::Column(_) | Kind::Footer(_) => {
+        Kind::Row(_)
+        | Kind::Column(_)
+        | Kind::Footer(_)
+        | Kind::Chrome(crate::Chrome::BindingTable { .. }) => {
             (&mut node.flow_scroll.0, &mut node.flow_scroll.1)
         }
         _ => return false,

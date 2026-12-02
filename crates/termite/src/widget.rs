@@ -1161,6 +1161,7 @@ impl Session {
                     title: "",
                     subtitle: "",
                     hints: &[],
+                    binding_table: &[],
                     contextual_help: None,
                     selectors: snapshot.selector_context(),
                     hover_cell: None,

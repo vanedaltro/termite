@@ -1,0 +1,31 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":16,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":16,"rows":6}}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"button","key":2,"text":"Go","action":2},{"kind":"key_panel","key":3,"rows":5,"table":true}]}},"expect":{}}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"a"}},"label":"Keep","action":11},"availability":"listed"},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"b"}},"label":"Keep","action":11}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"c"}},"label":"漢字 wide","action":12},"presentation":{"display":"保存"}},"expect":null}
+{"request":{"op":"register_binding","scope":"global","binding":{"shortcut":{"key":{"character":"e"}},"label":"Accent","action":13},"presentation":{"display":"e\u0301"}},"expect":null}
+{"request":{"op":"binding_table"},"expect":[{"heading":null,"rows":[{"action":11,"keys":["a","b"],"description":"Keep","tooltip":null,"available":true},{"action":12,"keys":["保存"],"description":"漢字 wide","tooltip":null,"available":true},{"action":13,"keys":["e\u0301"],"description":"Accent","tooltip":null,"available":true}]}]}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,0,"Go"],[0,1,"a b  Keep       "],[10,2,"wide  "],[1,3,"    Accent     "],[0,4,"                "]]}
+{"request":{"op":"inspect_cell","column":0,"row":1,"attributes":true},"expect":{"symbol":"a","attributes":{"dim":false}}}
+{"request":{"op":"inspect_cell","column":0,"row":2},"expect":{"symbol":"保","width":2}}
+{"request":{"op":"inspect_cell","column":2,"row":2},"expect":{"symbol":"存","width":2}}
+{"request":{"op":"inspect_cell","column":4,"row":2},"expect":{"symbol":" "}}
+{"request":{"op":"inspect_cell","column":5,"row":2},"expect":{"symbol":"漢","width":2}}
+{"request":{"op":"inspect_cell","column":7,"row":2},"expect":{"symbol":"字","width":2}}
+{"request":{"op":"inspect_cell","column":0,"row":3},"expect":{"symbol":"e\u0301","width":1}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"a"},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":2}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"b"},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"action","action":11},"target":2}}
+{"request":{"op":"set_binding_availability","scope":"global","shortcut":{"key":{"character":"b"}},"availability":"listed"},"expect":null}
+{"request":{"op":"binding_table"},"expect":[{"heading":null,"rows":[{"action":11,"keys":["a","b"],"description":"Keep","tooltip":null,"available":false},{"action":12,"keys":["保存"],"description":"漢字 wide","tooltip":null,"available":true},{"action":13,"keys":["e\u0301"],"description":"Accent","tooltip":null,"available":true}]}]}
+{"request":{"op":"draw"},"expect":{"focus":2}}
+{"request":{"op":"inspect_cell","column":0,"row":1,"attributes":true},"expect":{"symbol":"a","attributes":{"dim":true}}}
+{"request":{"op":"set_binding_availability","scope":"global","shortcut":{"key":{"character":"b"}},"availability":"enabled"},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":4,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"resized","columns":4,"rows":6}}}
+{"request":{"op":"draw"},"expect":{"focus":2},"cells":[[0,0,"Go  "],[0,1,"a b "],[1,3,"   "],[0,4,"    "]]}
+{"request":{"op":"inspect_cell","column":0,"row":2},"expect":{"symbol":"保","width":2}}
+{"request":{"op":"inspect_cell","column":2,"row":2},"expect":{"symbol":"存","width":2}}
+{"request":{"op":"scroll_state","key":3},"expect":{"x":0,"y":0,"max_y":0,"rows":5,"columns":4}}

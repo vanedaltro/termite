@@ -152,7 +152,10 @@ pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 pub use scroll_motion::{RevealAlignment, RevealPlacement, ScrollMotion, ScrollOptions};
 pub use selection::{TextSelection, TextSelectionPoint};
 use shortcuts::Shortcuts;
-pub use shortcuts::{BindingScope, KeyBinding, Keymap, Shortcut};
+pub use shortcuts::{
+    BindingAvailability, BindingRegistration, BindingScope, BindingTableRow, BindingTableSection,
+    KeyBinding, Keymap, Shortcut,
+};
 pub use structural::{Rule, RuleOrientation, RuleStroke};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
@@ -1241,12 +1244,17 @@ impl Session {
         }
         if self.dirty != Invalidation::None || self.frame.is_none() {
             self.routing.text_selection.refresh(self.root.as_ref());
-            let hints = chrome::format_hints(&self.key_hints()?);
+            self.ensure_open()?;
+            let hints = self
+                .shortcuts
+                .chrome_hints(&self.components, self.focused_key());
+            let binding_table = self.binding_table()?;
             let (title, subtitle) = self.navigation.titles.resolve(&self.title, &self.subtitle);
             let details = render::Details {
                 title,
                 subtitle,
                 hints: &hints,
+                binding_table: &binding_table,
                 contextual_help: contextual_help(self.root.as_ref(), &self.components, self.focus),
                 selectors: self.selector_context(),
                 hover_cell: self.routing.hover_cell,

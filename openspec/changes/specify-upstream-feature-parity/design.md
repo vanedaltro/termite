@@ -1367,6 +1367,51 @@ the automatic hover tooltip.
   modal restoration. Include narrow layout and wheel overflow in the
   shared replay across the six installed APIs, plus a live pointer check.
 
+### Implementation notes
+
+- The table is opt-in with `"table": true` on `key_panel` and
+  `help_panel`, which builds the new `Chrome::BindingTable { rows, help }`
+  variant. `Chrome::KeyPanel` and `Chrome::HelpPanel` keep their flat
+  rendering, and the component kinds stay `key_panel` and `help_panel`.
+- Registration uses `register_binding` with a nested `presentation`
+  object and a top-level `availability`; Rust uses `BindingRegistration`
+  builders. `bind_key` is the same registration with default metadata, so
+  re-binding an owner and shortcut replaces its metadata in place.
+  Headings are a separate `set_binding_heading` per owner rather than a
+  per-registration field. A `binding_table` query returns the computed
+  sections with plain descriptions for replay assertions.
+- Namespaces are registration owners. Rows with neither a description
+  nor a tooltip are omitted, so empty-label bindings stay out of the
+  table as they stay out of the flat panels. A hidden registration is
+  skipped by `key_hints` and footers as well, since they share the
+  display winner. A listed winner never dispatches from any surface:
+  footers draw it muted (indexed color 8) with no action target, so a
+  click on it emits nothing, and table rows with `available` false are
+  drawn dim. The `key_hints` reply and the flat panels carry no
+  availability signal; `binding_table` reports it per row.
+- Headings are bold. Inline action targets in attributed descriptions
+  are not routed inside the table.
+- The table scrolls as a vertical scroll region with an automatic
+  scrollbar that takes one column only when rows overflow. In a help
+  panel, contextual help keeps at most half the rows, as in the flat
+  panel, and the region covers only the table rows.
+- A merged row is available when any of its aliases is enabled, since
+  one of its chords dispatches; it is dim only when every alias is
+  listed unavailable.
+- Chord and description columns are measured in terminal cells, so wide
+  and combining display labels align. When the chord column fills the
+  panel, chords clip and descriptions are omitted rather than wrapped
+  into zero columns.
+- `Chrome` is now `#[non_exhaustive]`, so adding `BindingTable` is the
+  last variant addition that breaks exhaustive downstream matches.
+- Protocol gap: `key_hints` carries no availability, so a client that
+  builds its own footer from it cannot tell that a listed hint is inert.
+  Only `binding_table` and the built-in footer report availability.
+- Live check: the 26x8 fullscreen crossterm PTY case in
+  `tests/verify_transport.py` sends SGR wheel reports over an
+  overflowing table, then asserts the scroll offset, the revealed row
+  and unchanged focus for all six consumers.
+
 ## Proposed sparkline bucket summaries
 
 Add an opt-in summary presentation for a full time series. Partition
