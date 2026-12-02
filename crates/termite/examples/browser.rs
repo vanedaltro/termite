@@ -8,10 +8,10 @@ use termite::{
     ChoiceItem, ChoiceKind, ClockFormat, Color, DrawingShape, DrawingStep, EditMode, Editor, Event,
     FooterGroup, FooterOptions, FooterPresentation, HeaderAction, HeaderClock, HeaderOptions,
     InteractionInput, KeyBinding, KeySymbol, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node,
-    Notification, NotificationSeverity, Point, PointerButton, PointerKind, RichText, RuntimeEvent,
-    ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut, Size, TextSpan,
-    TextStyle, TextTarget, Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget,
-    browser::BrowserHost,
+    Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, RichText,
+    RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut,
+    Size, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions, Tree,
+    TreeChildren, TreeEntry, Widget, browser::BrowserHost,
 };
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
@@ -45,6 +45,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--screen-overlays") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--tab-track") {
+        session = Session::headless(Size::new(16, 4), Theme::default())?;
+        configure_tab_track(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--scroll-motion") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_scroll_motion(&mut session)?;
@@ -304,6 +307,36 @@ fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {
         )?;
     }
     Ok(())
+}
+
+/// Tabs wider than the viewport, with an animated track and a scrolling label row.
+fn configure_tab_track(session: &mut Session) -> Result<(), termite::Error> {
+    let panes = [
+        ("One", "First"),
+        ("表格", "Table"),
+        ("Three", "Third"),
+        ("Four", "Fourth"),
+    ]
+    .into_iter()
+    .zip(11..)
+    .map(|((label, body), key)| Pane {
+        label: label.into(),
+        node: Node::label(key, body),
+    })
+    .collect();
+    session.submit(
+        Node::tabs_with_strip(
+            10,
+            panes,
+            None,
+            TabStrip {
+                divider: Some("|".into()),
+                ..TabStrip::default()
+            },
+        )
+        .with_tab_track(TabTrack::default()),
+    )?;
+    session.focus(10)
 }
 
 fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error> {

@@ -322,6 +322,19 @@ Tabbed panes SHALL support an optional display-width divider and an active label
 - AND divider columns leave selection unchanged
 - AND alignment and clipping preserve the displayed positions of complete glyphs
 
+### Requirement: Animated tab track and active-tab reveal
+A tab strip SHALL support an opt-in indicator row that follows the active tab on the session clock and SHALL reveal an active tab beyond the horizontal viewport.
+
+#### Scenario: The track follows keyboard and pointer selection
+- GIVEN a tab strip with a track has labels wider than its viewport
+- WHEN a user selects tabs with arrows, Home, End, or clicks on a label or the track row
+- THEN the label row scrolls to center the active tab, clamped to the strip, and hides cut wide glyphs
+- AND the indicator moves from its displayed range to the active label on the session clock
+- AND a selection during a transition retargets from the displayed range
+- AND reduced motion and resize show the destination immediately
+- AND track clicks select the tab above, while divider columns leave the selection unchanged
+- AND a keyed replacement that reorders tabs keeps the active key and its indicator
+
 ### Requirement: List cursor visibility and keyed retention
 A list SHALL use its allocated viewport for scrolling and cursor reveal, retain enabled selected items by key, and clear selections whose keys are removed.
 

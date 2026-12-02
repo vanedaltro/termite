@@ -1491,7 +1491,7 @@ enum SceneLayout {
         mode: PaneMode,
         active: Option<Key>,
         items: Vec<ScenePane>,
-        tab_strip: Option<crate::TabStrip>,
+        tab_strip: Option<SceneTabStrip>,
         collapsible_symbols: Option<crate::CollapsibleSymbols>,
         #[serde(default)]
         allow_empty_selection: bool,
@@ -1773,6 +1773,14 @@ struct SceneGridItem {
     #[serde(default = "one")]
     row_span: u16,
     node: SceneNode,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneTabStrip {
+    divider: Option<String>,
+    active_underline: crate::Underline,
+    track: Option<crate::TabTrack>,
 }
 
 #[derive(Deserialize)]
@@ -2099,7 +2107,19 @@ impl SceneLayout {
                     if mode != PaneMode::Tabs {
                         return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into());
                     }
-                    Node::tabs_with_strip(key, items, active, strip)
+                    let node = Node::tabs_with_strip(
+                        key,
+                        items,
+                        active,
+                        crate::TabStrip {
+                            divider: strip.divider,
+                            active_underline: strip.active_underline,
+                        },
+                    );
+                    match strip.track {
+                        Some(track) => node.with_tab_track(track),
+                        None => node,
+                    }
                 } else {
                     Node::panes(key, mode, items, active)
                 };

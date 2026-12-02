@@ -585,6 +585,36 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "draw"}, b'"snapshot"')
             wait(b'}\n')
             request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":"P"')
+            # A live arrow key and a click on the tab track move the indicator on the
+            # realtime clock; the click also scrolls the strip to reveal the last tab.
+            track_fixture = Path(__file__).parent / "fixtures" / "tab-track.ndjson"
+            track_scene = next(step["request"] for step in map(json.loads, track_fixture.read_text().splitlines())
+                               if step["request"]["op"] == "submit")
+            request(reset, b'"lifecycle"')
+            request(track_scene, b'"lifecycle"')
+            for sequence, pane in [(b"\x1b[C", 12), (b"\x1b[<0;24;2M", 14)]:
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, sequence)
+                wait(b'"target":10')
+                wait(b'}\n')
+                request({"op": "poll_widget"}, f'"pane":{pane}'.encode())
+                time.sleep(0.45)
+                request({"op": "draw"}, b'"focus":10')
+                wait(b'}\n')
+                if pane == 12:
+                    request({"op": "inspect_cell", "column": 7, "row": 1}, '"foreground":2,'.encode())
+                    request({"op": "inspect_cell", "column": 6, "row": 1}, '"symbol":"╸"'.encode())
+            send({"op": "poll_interaction", "timeout_ms": 1500})
+            time.sleep(0.05)
+            os.write(master, b"\x1b[<0;24;2m")
+            wait(b'"target":')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"O"')
+            request({"op": "inspect_cell", "column": 20, "row": 1}, '"symbol":"╸"'.encode())
+            request({"op": "inspect_cell", "column": 21, "row": 1}, '"foreground":2,'.encode())
+            request({"op": "inspect_cell", "column": 25, "row": 1}, '"symbol":"╺"'.encode())
+            request({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"F"')
             # Maximize a row with real Tab and pointer input, then restore the layout.
             maximize = Path(__file__).parent / "fixtures" / "screen-maximize.ndjson"
             scene = next(step["request"] for step in map(json.loads, maximize.read_text().splitlines())

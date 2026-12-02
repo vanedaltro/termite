@@ -1965,6 +1965,28 @@ selection and resize, and maps clicks on the track to the tab above.
 Maintainer review is pending for the additional row, viewport scrolling,
 and animation contract.
 
+Implementation notes:
+
+- The opt-in is `tab_strip.track` with `duration_ms` (default 300, as
+  in Textual, capped at 60000) and `easing` (default `ease_in_out`).
+  Rust adds `TabTrack` and `Node::with_tab_track` so `TabStrip` struct
+  literals keep compiling. A track on a switcher or collapsible pane is
+  rejected. Horizontal reveal belongs to the same option: strips without
+  a track keep their single clipped row.
+- The indicator covers the label inside its one-column padding, like the
+  Textual highlight. Track cells use a dim bar and the indicator uses the
+  active label color. Cells next to the indicator use the Textual
+  half bars. Positions are whole cells.
+- Reveal centers the active tab's padded range and clamps the offset to
+  the strip, following Textual's `scroll_to_center`. The offset is
+  derived from the active key and width at paint and pointer time, so
+  the strip scrolls at once. It has no state of its own, so reordering
+  or relabeling cannot lose the selection. Only the indicator animates:
+  it starts from the displayed range in strip columns, which may be
+  off screen after the strip scrolls.
+- A resize shows the destination at once, like Textual's `_on_resize`.
+  The initial indicator is drawn in place.
+
 ## Proposed subcell raster for drawing and charts
 
 The pinned Ratatui Canvas and Chart use the same marker catalog. Dot,

@@ -317,6 +317,15 @@ impl Node {
         self
     }
 
+    /// Add an animated indicator row beneath a tab strip and center the active tab
+    /// when the labels are wider than the strip. Other pane modes reject a track.
+    pub fn with_tab_track(mut self, track: crate::TabTrack) -> Self {
+        if let Kind::Panes(panes) = &mut self.kind {
+            panes.tab_track = Some(track);
+        }
+        self
+    }
+
     pub fn tabs_with_strip(
         key: Key,
         items: Vec<Pane>,
@@ -774,7 +783,7 @@ impl Node {
             Kind::Widget(Widget::Editor(_)) => Some("text"),
             Kind::Panes(panes) => {
                 let (column, row) = cell?;
-                let x = pane_header_column(frame, self.key, column, row)?;
+                let x = pane_header_column(frame, self.key, panes, column, row)?;
                 panes.click(x).map(|_| "pointer")
             }
             Kind::Widget(Widget::Choice(choice)) => {
@@ -1039,7 +1048,7 @@ impl Node {
             Kind::Sparkline(plot) => plot.rows,
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {
-                let header = u16::from(panes.has_header());
+                let header = panes.header_rows();
                 header.saturating_add(panes.child().map_or(0, |child| measure(child, width)))
             }
 
