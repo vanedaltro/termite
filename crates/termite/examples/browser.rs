@@ -4,14 +4,16 @@ use std::{
 };
 
 use termite::{
-    AttributedRichText, BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Choice,
-    ChoiceItem, ChoiceKind, ClockFormat, Color, DrawingShape, DrawingStep, EditMode, Editor, Event,
-    FooterGroup, FooterOptions, FooterPresentation, HeaderAction, HeaderClock, HeaderOptions,
-    InteractionInput, KeyBinding, KeySymbol, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node,
-    Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, RichText,
-    RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut,
-    Size, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions, Tree,
-    TreeChildren, TreeEntry, Widget, browser::BrowserHost,
+    AttributedRichText, BindingScope, Chart, ChartAlignment, ChartAxis, ChartDataset,
+    ChartDatasetKind, ChartLegend, ChartLegendLimit, ChartLegendPosition, ChartPoint,
+    ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind, ClockFormat, Color,
+    DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup, FooterOptions,
+    FooterPresentation, HeaderAction, HeaderClock, HeaderOptions, InteractionInput, KeyBinding,
+    KeySymbol, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification,
+    NotificationSeverity, Pane, Point, PointerButton, PointerKind, RichText, RuntimeEvent,
+    ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut, Size, TabStrip,
+    TabTrack, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions, Tree, TreeChildren,
+    TreeEntry, Widget, browser::BrowserHost,
 };
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
@@ -48,6 +50,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--tab-track") {
         session = Session::headless(Size::new(16, 4), Theme::default())?;
         configure_tab_track(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--chart-presentation") {
+        session = Session::headless(Size::new(26, 8), Theme::default())?;
+        session.set_stylesheet("#plot { border: solid; }")?;
+        session.submit(chart_presentation(true))?;
     } else if std::env::args().any(|argument| argument == "--scroll-motion") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_scroll_motion(&mut session)?;
@@ -67,6 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let host = BrowserHost::bind()?;
     println!("{}", host.url());
     io::stdout().flush()?;
+    let mut legend = true;
     let exit = host.serve(session, |session, routed| {
         if clipboard {
             return clipboard_effects(session, routed);
@@ -79,6 +86,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 (RESTORE_ACTION, _) => {
                     session.restore_maximized()?;
+                }
+                (LEGEND_ACTION, _) => {
+                    legend = !legend;
+                    session.submit(chart_presentation(legend))?;
                 }
                 (NOTIFY_ACTION, _) => {
                     session.notify(
@@ -129,6 +140,55 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     eprintln!("{exit:?}");
     Ok(())
+}
+
+const LEGEND_ACTION: u64 = 81;
+
+/// A bordered chart presentation whose button toggles the overlay legend.
+fn chart_presentation(legend: bool) -> Node {
+    let style = |index| TextStyle {
+        foreground: Some(Color::Indexed(index)),
+        ..TextStyle::default()
+    };
+    let high = RichText::new(vec![TextSpan::plain("高").styled(style(5))]);
+    let chart = ChartPresentation::new(
+        7,
+        ChartAxis::new(0.0, 1.0)
+            .with_ticks([RichText::plain("0"), RichText::plain("1")])
+            .with_style(style(3)),
+        ChartAxis::new(0.0, 1.0)
+            .with_ticks([RichText::plain("lo"), high])
+            .with_alignment(ChartAlignment::End),
+    )
+    .with_dataset(
+        ChartDataset::new(ChartDatasetKind::Area, [(0.0, 0.25), (1.0, 0.75)])
+            .with_name(RichText::plain("cpu"))
+            .with_marker(MarkerMode::Braille)
+            .with_style(style(7)),
+    )
+    .with_dataset(
+        ChartDataset::new(ChartDatasetKind::Line, [(-1.0, 0.5), (2.0, 0.5)])
+            .with_marker(MarkerMode::Custom('*'))
+            .with_style(style(6)),
+    );
+    let chart = if legend {
+        chart.with_legend(
+            ChartLegend::new(ChartLegendPosition::Top)
+                .with_width(ChartLegendLimit::Uncapped)
+                .with_height(ChartLegendLimit::Uncapped),
+        )
+    } else {
+        chart.without_legend()
+    };
+    Node::column(
+        1,
+        vec![
+            Node::button(3, "Legend", LEGEND_ACTION),
+            Node::chart_presentation(2, chart)
+                .identified("plot")
+                .with_border_title(RichText::plain("Load")),
+        ],
+    )
 }
 
 const COPY_ACTION: u64 = 74;

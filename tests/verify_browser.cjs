@@ -375,6 +375,7 @@ async function verify() {
         assert.match(trace, /ClientDisconnected/);
         console.log("Chromium SVG glyph clipping and decoration colors, input, pointer exit and cancellation, button activation, header expansion, footer scrolling, attributed frames, conceal, blink across repaints, reduced motion, and disconnect verified");
         await verifyScreenOverlay(page);
+        await verifyChartPresentation(page);
         await verifyScrollMotion(page);
         await verifyTabTrack(page);
         await verifyMaximize(page);
@@ -620,6 +621,55 @@ async function verifyTabTrack(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified the animated tab track, active-tab reveal, track clicks and resize");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyChartPresentation(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--chart-presentation"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 208, height: 128});
+        await page.goto(url);
+        const rowIs = (columns, row, text) => page.waitForFunction(([columns, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && frame.cells.slice(row * columns, (row + 1) * columns)
+                .map((cell) => cell.symbol || "").join("") === text;
+        }, [columns, row, text]);
+        const cell = (column, row) => page.evaluate(([column, row]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            const {symbol, foreground, width} = cells[row * columns + column];
+            return {symbol, foreground, width};
+        }, [column, row]);
+        // The wide styled tick keeps two cells beside the overlay legend.
+        await rowIs(26, 3, "│  │*******│⣿ cpu│*******│");
+        await rowIs(26, 7, "└────────────────────────┘");
+        assert.deepEqual(await cell(1, 2), {symbol: "高", foreground: "#800080", width: 2});
+        assert.equal((await cell(14, 3)).foreground, "#c0c0c0");
+        assert.equal((await cell(4, 3)).foreground, "#008080");
+        assert.equal((await cell(3, 5)).foreground, "#808000");
+        await rowIs(26, 6, "│   0                   1│");
+        // Hiding the legend reveals the same plotted cells around it.
+        await page.mouse.click(2 * 8 + 4, 8);
+        await rowIs(26, 3, "│  │*********************│");
+        await rowIs(26, 4, "│lo│⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│");
+        await rowIs(26, 2, "│高│                  ⢀⣀⣀│");
+        // A narrower viewport reprojects the same data into the smaller plot.
+        await page.setViewportSize({width: 128, height: 128});
+        await rowIs(16, 3, "│  │***********│");
+        await rowIs(16, 2, "│高│         ⢀⣀│");
+        await rowIs(16, 6, "│   0         1│");
+        await page.mouse.click(2 * 8 + 4, 8);
+        await rowIs(16, 3, "│  │**│⣿ cpu│**│");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified chart presentation ticks, overlay legend toggling, dataset styles and resize");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

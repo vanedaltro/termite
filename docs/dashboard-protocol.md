@@ -1178,6 +1178,50 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   Compatible datasets combine occupied positions in the same cell.
   Later incompatible marks replace the cell's glyph and can leave an
   earlier filled background visible. In Rust, use `Node::chart_with_markers`.
+  ABI 1.99 accepts an opt-in `presentation` object in place of `chart`.
+  A node supplies exactly one of them, and `marker_modes` belongs to the
+  legacy `chart`. Existing `chart` requests render as before.
+  `presentation` takes `rows`, `x` and `y` axes, `datasets`, and `legend`.
+  Each axis has finite `min` and `max` numbers with `min` below `max`, an
+  optional `title`, a `ticks` list, an `alignment` (`start`, `center`, or
+  `end`), and a `style` for its rule. Titles and ticks accept a string or
+  styled spans with attributes and keep each grapheme's cell width. The
+  axis style is applied beneath their span styles. Ticks are placed in order
+  from the minimum to the maximum. X ticks start at, center on, or end at
+  their positions and are pulled inside the chart's edges. A tick that would
+  touch the previous label is omitted. Y ticks use the left gutter, aligned
+  to its start, center, or end next to the rule. An empty tick list omits
+  that axis's rule and gutter. The gutter covers the widest Y tick and any
+  part of the first X tick that falls left of the plot, up to a third of the
+  width. The chart reserves the X tick row before the rule and keeps a plot
+  of at least one cell. Ticks that do not fit, titles that do not fit the
+  plot, and titles in a plot shorter than two rows are omitted. The Y title
+  is drawn at the plot's top left and the X title at its bottom right.
+  Each dataset takes `kind` (`line`, `scatter`, `bar`, or `area`), `points`
+  as finite `x` and `y` numbers, optional `name`, `style`, `marker` (a
+  marker mode, with `{"custom": "x"}` for a single-cell glyph), and
+  `baseline` (default 0). Values are normalized against each range before
+  projection, and line segments are clipped in plot space before they are
+  rasterized. Scatter points outside either range and bars outside the X
+  range are omitted. A bar extends from the baseline, and an area fills
+  each visible column of its line toward the baseline. Both baselines are
+  clamped to the Y range. Without a style, datasets use the existing
+  palette. Without a marker, lines use `·`, scatter `●`, and bars and
+  areas `█`. Marker modes compose as described for `marker_modes`.
+  `legend` defaults to an overlay at `top_right` and `null` hides it.
+  An object accepts `position` (`top_left`, `top`, `top_right`, `left`,
+  `right`, `bottom_left`, `bottom`, or `bottom_right`) and `width` and
+  `height` limits as `{"cells": n}`, `{"fraction": f}` with `f` from 0 to 1
+  of the plot dimension, or `"uncapped"`. Each limit defaults to a quarter.
+  The legend boxes one row for each named dataset, showing its marker and
+  name with the dataset style over the name's spans. Datasets without a
+  `name` are omitted, while an empty name keeps a row with only the marker.
+  The legend is hidden when either limit or the plot is too small. A top or
+  bottom legend that covers a title moves one row inward, and a legend that
+  still covers a title is hidden. The legend never changes the plot area.
+  Invalid bounds, values, limits, markers, or text with control characters
+  reject the update. In Rust, use `ChartPresentation`, `ChartAxis`,
+  `ChartDataset`, `ChartLegend`, and `Node::chart_presentation`.
 - `calendar` takes `date` and optional `featured` dates as `year`, `month`,
   and `day`. Arrow keys move by day or week, Page Up and Page Down change
   month, and Enter activates the selected date. Date changes queue
