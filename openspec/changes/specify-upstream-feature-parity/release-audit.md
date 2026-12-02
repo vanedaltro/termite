@@ -2211,6 +2211,63 @@ locally:
 Replay through the six installed APIs was not run here. It is left to
 the release suite.
 
+### Deferred (Lazy) and staged (Reveal) subtree mounting in ABI 1.104
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Deferred and staged mounting was added in ABI 1.104. Every check below
+ran natively on the native Rust consumer only. The release suite has not
+yet been run on the other five installed APIs.
+
+- **Replay fixture:** [`deferred-mount.ndjson`](../../../tests/fixtures/deferred-mount.ndjson)
+  has 34 replies, each checked by hand, and is registered in
+  `tests/verify_workspace.py`. It shows:
+  - A submit that mounts only keys 1, 2, 4 and 5, with 3, 6, 7 and 8
+    pending.
+  - Empty `button` and `#lazy` queries before the mount.
+  - Tab finding no target, and a click on row 1 landing on the following
+    label (key 4) rather than the pending button.
+  - The deferred button and the first staged child mounting after that
+    first frame.
+  - Staged children 7 and 8 mounting at 20 ms and on the next step, never
+    before.
+  - A resubmit with an empty lifecycle.
+  - A second scene whose first frame shows only Head and Foot, then a
+    nested deferred label (key 24) that waits for its own frame, then a
+    50 ms stage boundary checked at 49 and 50 ms.
+- **All registered fixtures:** 168 of 168 passed on the native replay
+  binary on the branch. After the merge, 170 of 170 pass.
+- **Native Rust tests:** 5 new tests in
+  [`deferred_mount.rs`](../../../crates/termite/tests/deferred_mount.rs),
+  covering:
+  - Rejected placements: a deferred root, a deferred child outside a row
+    or column, a stage on a leaf, a zero interval, `stage_interval_ms`
+    without `staged`, and a duplicate key inside a pending subtree.
+  - Focus, update, timer and capture calls on a pending key are refused,
+    and a clock step alone mounts nothing.
+  - One child per step even after a 5 s jump, and stage timing kept across
+    a resubmit.
+  - Pending nodes are dropped when their parent is removed.
+  - A screen suspended before it painted keeps its pending node until it
+    is shown again.
+- **Workspace tests:** `cargo test --workspace --all-targets --locked`
+  passed on the branch (236 tests, 0 failed). After the merge it passes
+  with 248 tests and 0 failed.
+- **Other checks:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check` is clean.
+  `openspec validate --all --strict` passes 13 of 13.
+  `verify_dependency_profiles.py` passes. The embedded example builds for
+  `thumbv7em-none-eabihf`.
+- **PTY (crossterm fullscreen, 26x8):** passed 3 runs on the branch and
+  once after the merge. The first live frame leaves out "Later" and the
+  staged labels. The next frame writes "Later" and "s1". On the realtime
+  clock, s2 mounts on the next refresh after the 50 ms interval.
+- **Chromium:** the full `verify_browser.cjs` suite passed on the branch,
+  including the new check. The first frame shows only "Ready" and "Tail".
+  The deferred button and s1 appear in the same later frame. s2 and s3
+  each appear in later separate frames at a 300 ms interval. A click on
+  the mounted button dispatches Action(61).
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
