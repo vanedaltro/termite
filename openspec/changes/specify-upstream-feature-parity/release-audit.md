@@ -2384,6 +2384,70 @@ protocol entries "ABI 1.NEXT". The merge assigned ABI 1.106.
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Opt-in system command provider and interrupt quit hint in ABI 1.107
+
+Local native evidence on macOS at commit 6bd81c7 (branch
+m6/system-commands, based on verify/milestone-6-handoff). Installed-suite
+totals for the other APIs are recorded at release. The system commands
+unit (task 2.1 subtask) is checked natively; the six-API release run is
+still to do. The branch marked the protocol entry "ABI 1.NEXT". The merge
+assigned ABI 1.107.
+
+- **Replay fixture:** [`system-commands.ndjson`](../../../tests/fixtures/system-commands.ndjson)
+  has 80 steps and is registered in `tests/verify_workspace.py`. It checks:
+  - before opting in, queries and Ctrl+C behave as before;
+  - the full system entry list alongside an application provider;
+  - Keys shows the help panel (cells and bold help text), and the panel
+    belongs to its screen (push and pop);
+  - the Ctrl+C quit hint, both the toast cells and the bold chord;
+  - Maximize and Minimize, with geometry;
+  - Screenshot returns SVG spans, and the query is used up after one
+    invocation;
+  - Theme starts a theme query, the search filters themes, choosing one
+    switches the theme, and cancelling ends the theme query;
+  - Quit returns the quit outcome;
+  - an application Ctrl+C binding wins over the hint;
+  - opting out removes the entries.
+- **All registered fixtures:** 169 of 169 passed natively through
+  `dashboard_replay` on the branch. After the merge, 173 of 173 pass.
+- **Native Rust tests:** [`system_commands.rs`](../../../crates/termite/tests/system_commands.rs)
+  added 8 tests on the branch, all passing, for rejections and edge cases:
+  - the reserved provider name, in both directions;
+  - publishing to `system` is rejected;
+  - changing the configuration cancels the active query;
+  - each invocation returns the right result;
+  - a Maximize entry refuses to run if the focused component is gone by
+    the time it is invoked;
+  - the hint needs a winning quit binding, including through the legacy
+    poll path;
+  - the panel width clamp at 20, 60, 120 and 240 columns, and clicks
+    still reach what is under it;
+  - screen changes end theme choice;
+  - closed sessions reject every new call.
+- **Merge resolution:** the branch predates opt-in fuzzy ranking (ABI
+  1.105). After the merge, system entries follow the query's mode. A
+  fuzzy query ranks them together with application matches by score,
+  with application matches first on equal scores, and reports their
+  offsets. A ninth native test covers this. The binding literals in the
+  branch's test and browser example gained the keymap `id` field. The
+  live PTY check now clears the application providers first, because the
+  earlier fuzzy check registers one named `system`.
+- **Workspace tests:** `cargo test --workspace --all-targets --locked`
+  passed on the branch (exit 0, 246 tests in 52 suites). One earlier
+  attempt failed in log_view, probably from the shared target directory.
+  That suite passed three times on its own. After the merge it passes
+  with 55 suites, 268 passed and 0 failed.
+- **Other checks:** `cargo fmt --all` is clean. `RUSTUP_TOOLCHAIN=1.88.0
+  cargo check --workspace --all-features --all-targets --locked` is
+  clean. `openspec validate --all --strict` passes 13 of 13.
+  `verify_dependency_profiles.py` passes: the graph is Ratatui-free and
+  the alloc-only profile is intact.
+- **Live checks:** the 26x8 fullscreen Crossterm block of
+  `verify_suspension` and the full `verify_browser.cjs` Chromium run
+  (`verifySystemCommands`) both pass natively after the merge.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
