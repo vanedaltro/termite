@@ -370,12 +370,12 @@ impl Frame {
     }
 
     pub(crate) fn quantize(&mut self, styles: &Styles) {
-        if styles.depth != crate::ColorDepth::TrueColor {
+        if styles.projects_colors() {
             for cell in Arc::make_mut(&mut self.cells) {
                 cell.style = styles.quantize(cell.style);
             }
             Arc::make_mut(&mut self.attributes).retain(|_, attributes| {
-                attributes.underline_color = styles.depth.resolve(attributes.underline_color);
+                attributes.underline_color = styles.project(attributes.underline_color);
                 *attributes != TextAttributes::default()
             });
         }

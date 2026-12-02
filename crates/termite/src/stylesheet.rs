@@ -26,6 +26,22 @@ pub enum ColorDepth {
     Monochrome,
 }
 
+/// The closest neutral entry of the fixed xterm cube and gray ramp.
+fn nearest_neutral(level: u8) -> Color {
+    const CUBE: [(u8, u8); 6] = [
+        (16, 0),
+        (59, 95),
+        (102, 135),
+        (145, 175),
+        (188, 215),
+        (231, 255),
+    ];
+    CUBE.into_iter()
+        .chain((232..=255).map(|index| (index, 8 + (index - 232) * 10)))
+        .min_by_key(|&(index, value)| (value.abs_diff(level), index))
+        .map_or(Color::Default, |(index, _)| Color::Indexed(index))
+}
+
 impl ColorDepth {
     pub(crate) fn resolve(self, color: Color) -> Color {
         match (self, color) {
@@ -62,6 +78,8 @@ pub(crate) struct Styles {
     resolved_paint_tokens: BTreeMap<&'static str, PaintColor>,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) depth: ColorDepth,
+    pub(crate) color_policy: crate::ColorPolicy,
+    pub(crate) no_color_preference: bool,
     uses_layout_styles: bool,
     hover_invalidation: Option<Invalidation>,
     uses_sibling_positions: bool,
@@ -134,6 +152,8 @@ enum State {
     Enabled,
     Empty,
     Inline,
+    Ansi,
+    NoColor,
     Appearance(ThemeAppearance),
     Sibling(SiblingSelector),
 }
@@ -288,6 +308,8 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) visible_parity: bool,
     pub(crate) appearance: Option<ThemeAppearance>,
     pub(crate) inline: bool,
+    pub(crate) ansi: bool,
+    pub(crate) no_color: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -2522,8 +2544,8 @@ impl Styles {
 
     pub(crate) fn quantize(&self, style: Style) -> Style {
         Style {
-            foreground: self.depth.resolve(style.foreground),
-            background: self.depth.resolve(style.background),
+            foreground: self.project(style.foreground),
+            background: self.project(style.background),
             ..style
         }
     }
@@ -2531,6 +2553,52 @@ impl Styles {
     /// A resolved theme or stylesheet color token.
     pub(crate) fn token_color(&self, name: &str) -> Option<Color> {
         self.resolved_tokens.get(name).copied()
+    }
+
+    /// Whether the final frame needs a color conversion pass.
+    pub(crate) fn projects_colors(&self) -> bool {
+        self.depth != ColorDepth::TrueColor
+            || self.no_color_preference
+            || self.color_policy.palette == crate::PaletteHandling::Rgb
+    }
+
+    /// `:ansi` follows palette handling only.
+    pub(crate) fn ansi_state(&self) -> bool {
+        self.color_policy.palette == crate::PaletteHandling::Native
+    }
+
+    /// `:nocolor` follows the explicit or sampled preference and monochrome depth.
+    pub(crate) fn no_color_state(&self) -> bool {
+        self.no_color_preference || self.depth == ColorDepth::Monochrome
+    }
+
+    /// Convert one completed-frame color through the session policy and depth.
+    pub(crate) fn project(&self, color: Color) -> Color {
+        if self.depth == ColorDepth::Monochrome {
+            return Color::Default;
+        }
+        match self.color_policy.palette {
+            crate::PaletteHandling::Native if self.no_color_preference => Color::Default,
+            crate::PaletteHandling::Native => self.depth.resolve(color),
+            crate::PaletteHandling::Rgb => {
+                let Some([red, green, blue]) = self.color_policy.export_rgb(color) else {
+                    return Color::Default;
+                };
+                if !self.no_color_preference {
+                    return self.depth.resolve(Color::Rgb(red, green, blue));
+                }
+                let level = ((2126 * u32::from(red)
+                    + 7152 * u32::from(green)
+                    + 722 * u32::from(blue)
+                    + 5000)
+                    / 10000) as u8;
+                if self.depth == ColorDepth::Indexed {
+                    nearest_neutral(level)
+                } else {
+                    Color::Rgb(level, level, level)
+                }
+            }
+        }
     }
 
     fn token(&self, name: &str) -> Option<PaintColor> {
@@ -2862,6 +2930,8 @@ impl Compound {
                     |siblings| !siblings.parents_with_children.contains(&node.key),
                 ),
                 State::Inline => context.inline,
+                State::Ansi => context.ansi,
+                State::NoColor => context.no_color,
                 State::Appearance(appearance) => context.appearance == Some(*appearance),
                 State::Sibling(selector) => context.siblings.is_some_and(|siblings| {
                     siblings.matches(node.key, selector, context.visible_parity)
@@ -3043,6 +3113,8 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
                     "enabled" => State::Enabled,
                     "empty" => State::Empty,
                     "inline" => State::Inline,
+                    "ansi" => State::Ansi,
+                    "nocolor" => State::NoColor,
                     "light" => State::Appearance(ThemeAppearance::Light),
                     "dark" => State::Appearance(ThemeAppearance::Dark),
                     "first-child" => State::Sibling(SiblingSelector::First),

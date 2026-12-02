@@ -12,7 +12,7 @@ The parser reports a diagnostic if the combined selector expressions exceed 8 Mi
 
 Define stylesheet variables at the top level with `$name: value;`. A newline can end a definition. Use `$name` in declaration values, including aliases such as `$size: $horizontal $vertical;`. A reference uses the latest preceding definition, or a registered runtime color token if there is no local definition. Runtime color references remain live, so a later token update changes the frame. Use `var(--name)` to reference a runtime color directly, including tokens registered after the stylesheet loads. Unknown dollar references produce a diagnostic at the reference and retain the current stylesheet. Variable substitutions share a separate 8 MiB expansion limit.
 
-Stylesheets and component queries support `:focus`, `:blur`, `:focus-within`, `:hover`, `:disabled`, `:enabled`, `:empty`, and `:inline`. Focus-within matches the focused node and its ancestors. Empty matches nodes without displayed children, regardless of the node's text. A child with `visibility: hidden` still counts, while `display: none` and inactive panes exclude children. Hover follows the last uncaptured pointer move and clears when mouse reports are disabled, the terminal loses focus, or the target unmounts. Inline matches sessions configured with the inline terminal viewport, including while that terminal is suspended. A state change reruns layout when a matching stylesheet rule can change scrollbar geometry.
+Stylesheets and component queries support `:focus`, `:blur`, `:focus-within`, `:hover`, `:disabled`, `:enabled`, `:empty`, `:inline`, `:ansi`, and `:nocolor`. Focus-within matches the focused node and its ancestors. Empty matches nodes without displayed children, regardless of the node's text. A child with `visibility: hidden` still counts, while `display: none` and inactive panes exclude children. Hover follows the last uncaptured pointer move and clears when mouse reports are disabled, the terminal loses focus, or the target unmounts. Inline matches sessions configured with the inline terminal viewport, including while that terminal is suspended. `:ansi` and `:nocolor` follow the [color policy](#terminal-color-policies). A state change reruns layout when a matching stylesheet rule can change scrollbar geometry.
 
 `:can-focus` matches controls with built-in focus support, explicit scroll containers, and custom nodes registered as text recipients. A disabled button still matches `:can-focus:disabled`. Use `:focus` to query the current focus owner.
 
@@ -39,6 +39,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `theme_state` |  | Current `name`, `appearance`, `styles`, and effective `tokens` |
 | `token` | `name` without leading dashes, `color` | `null` |
 | `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
+| `color_policy` | Optional `palette` of `native` or `rgb`, `no_color` of `true`, `false`, or `"environment"`, and `ansi_palette` | Applied [color policy](#terminal-color-policies) state |
+| `color_policy_state` | None | Current color policy state |
 | `advance_clock` | `millis` | `null`. Headless sessions only |
 | `timer` | `owner` node key, `delay_ms`, `action`, optional `repeat_ms`, `ticks`, `paused`, `missed_ticks`, and `name` | `ticket` |
 | `timer_state` | `ticket` | Pending timer details or `null` |
@@ -231,6 +233,49 @@ The units `w` and `h` reference the available parent dimensions. The units
 Headers, footers, key panels, help panels, welcome text, digits, placeholders, and separators also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.
 
 Structural text widgets use the measured width of their displayed content for `width: auto` and horizontal overflow. Mounted headers remeasure when the title changes. Footers and key or help panels remeasure when their shortcut hints or contextual help change. A separator spans its allocated box.
+
+## Terminal color policies
+
+ABI 1.91 adds a session color policy. `color_policy` replaces the whole
+policy, and omitted fields use their defaults. Sessions that never set a
+policy keep native palette handling and no no-color preference, so their
+frames are unchanged.
+
+- `palette: "native"` keeps indexed and named colors for the terminal
+  palette and matches `:ansi`. `palette: "rgb"` resolves explicit indexed
+  colors, `1` (white) and `2` (cyan) through the fixed export palette.
+  `ansi_palette` can replace the first 16 slots with 16 RGB color codes.
+  White and cyan use slots 15 and 14. Terminal default colors stay implicit.
+- `no_color: true` or `false` sets the preference explicitly.
+  `"environment"` samples `NO_COLOR` from the host process once, when the
+  request is applied. A present variable counts even with an empty value.
+  The sample stays in effect until the next `color_policy` request, and the
+  environment is left untouched.
+- `:nocolor` matches while the preference is active or the depth is
+  `monochrome`. `:ansi` follows palette handling only. Queries, the
+  cascade, and screens suspended beneath a modal use both states. A change
+  reconciles visibility, focus, and layout before the next frame.
+- Conversion runs on the completed frame, after layout, blending, and
+  compositing, and applies to foreground, background, and underline color.
+  With the preference active, native handling uses terminal defaults and
+  RGB handling uses luminance grayscale (`0.2126` red, `0.7152` green,
+  `0.0722` blue, rounded). The configured depth then applies. At
+  `indexed` depth, grayscale maps to the closest neutral entry of the
+  6×6×6 cube or the gray ramp (indices 16 to 255). `monochrome` depth always
+  uses terminal defaults. Glyphs, text attributes, and hit regions are unchanged.
+
+The reply and `color_policy_state` report `palette`, `no_color`,
+`ansi_palette` (or `null`), the explicit or sampled `no_color_preference`,
+and the current `ansi` and `nocolor` selector matches. An unknown value,
+an unknown field, a palette without exactly 16 entries, or a palette entry
+that is not an RGB color code is rejected before the policy or frame
+changes. Both snapshot encodings, `inspect_cell`, SVG export, and terminal
+draws report the converted colors. Rust exposes `Session::set_color_policy`,
+`Session::color_policy`, `ColorPolicy`, `PaletteHandling`, and
+`NoColorPreference`. Crossterm also drops SGR colors on its own when the
+process has a nonempty `NO_COLOR`, and other backends can apply their own
+`NO_COLOR` handling. That backend behavior is separate from the logical
+frame, which always reflects the session policy.
 
 ## Theme palettes
 
