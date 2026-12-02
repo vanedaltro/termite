@@ -3258,6 +3258,84 @@ Integration into `verify/milestone-6-handoff`:
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### TextArea syntax profiles in ABI 1.119
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Local evidence on macOS arm64 with Lua 5.5.1 (`LUA=lua`,
+`LUA_PKG_CONFIG=lua`) and a scratchpad Go 1.24.4 toolchain:
+
+- **cargo fmt --check:** clean.
+- **cargo test --workspace --locked:** 221 passed, 0 failed. This includes
+  the feature-free `syntax_profiles` tests and the FFI UNSUPPORTED path.
+- **cargo test -p termite-tui --features syntax --test syntax_profiles:**
+  10 passed, 4 of them new.
+- **cargo test -p termite-tui-ffi --features syntax --lib:** 3 passed.
+- **Native replay with the syntax-enabled dashboard_replay:** all 165
+  registered fixtures passed, plus the 3 syntax fixtures
+  ([`editor-syntax-catalog`](../../../tests/fixtures/editor-syntax-catalog.ndjson)
+  23 steps,
+  [`editor-syntax-profiles`](../../../tests/fixtures/editor-syntax-profiles.ndjson)
+  97,
+  [`editor-syntax-switching`](../../../tests/fixtures/editor-syntax-switching.ndjson)
+  41).
+- **tests/verify-consumers.sh, plain:** exit 0. All consumers report syntax
+  unavailable, and C, C++, Python, Go and Lua report grammar registration
+  unsupported.
+- **TERMITE_FEATURES=syntax tests/verify-consumers.sh:** exit 0, 1032
+  "replies match" lines. All three syntax fixtures matched for Rust, C,
+  C++, Python, Go and Lua. All six registered, painted, replaced and
+  removed the separately built PowerShell grammar.
+- **TERMITE_FEATURES=syntax tests/verify-consumers.sh --installed
+  905105b:** exit 0, 1032 "replies match" lines, the same six-language
+  grammar pass, and "Testing ABI 1.0 clients from source archive 8a1fe87…"
+  passed against the syntax-enabled library.
+- **PTY:** `verify_suspension` fullscreen crossterm at 26x8 with the syntax
+  build passed, including `verify_live_syntax`.
+- **Chromium:** `verify_browser.cjs` with browser and syntax builds passed,
+  including "Chromium syntax profile paint, wide input, undo and resize
+  verified".
+- **Rust 1.88 check:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+  --all-features --all-targets --locked` finished with no warnings.
+- **Dependency profiles:** `verify_dependency_profiles.py` passed (ffi with
+  syntax 92 packages, browser 79, alloc-only 11, all features 165). No
+  Ratatui in any graph.
+- **Alloc-only:** the thumbv7em-none-eabihf embedded build succeeded under
+  1.88.
+- **OpenSpec:** `openspec validate specify-upstream-feature-parity
+  --strict` reports the change is valid.
+
+Integration into `verify/milestone-6-handoff`:
+
+- **Branch:** the merge took `m6/textarea-syntax` (905105b).
+- **ABI:** the branch marked the protocol and header entries "ABI 1.NEXT"
+  and did not touch `termite_abi_version`. The merge assigned ABI 1.119.
+  It adds `termite_register_syntax_grammar` and no capability bit.
+- **Conflicts resolved:** `editor.rs`, `render.rs`, `lib.rs` and
+  `verify_transport.py`. The handoff had moved editor paint to widget part
+  styles, with its own unwrapped editor arm in `render.rs`. The merge keeps
+  that structure and passes profile paint through it: the unwrapped arm,
+  the wrapped arm and tab-expanded rows all draw from the same profile
+  runs. Profile paint composes over the cursor line; the caret and
+  selection parts compose over the profile paint and drop its reverse
+  flag; the bracket-match part paints over it. The branch's own span
+  buffer and widget text painter were dropped in favor of the handoff's
+  attributed spans. `submit` checks syntax profile names on the whole root
+  before deferred nodes are held back, so a later deferred mount cannot
+  fail on a profile name. The PTY check runs `verify_live_syntax` after the
+  handoff's live checks.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passed 350 tests with 0 failures.
+  Native replay passes 188 of 188 registered fixtures with both the plain
+  and the syntax-enabled `dashboard_replay`, and the three syntax fixtures
+  pass with the syntax build. `syntax_profiles` with the `syntax` feature
+  passes 10 of 10, and the FFI library tests with the `syntax` feature pass
+  4 of 4. The crossterm PTY suspension check (26x8) passed with the syntax
+  build. `openspec validate --all --strict` passes.
+- **Not run after the merge:** the installed C, C++, Python, Go and Lua
+  replays and Chromium. They run in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

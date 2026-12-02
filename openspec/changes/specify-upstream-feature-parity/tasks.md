@@ -310,10 +310,10 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [ ] Review the [grammar, query, theme and ownership design](design.md#proposed-textarea-syntax-profiles).
 - [x] Verify the candidate runtime and 15 grammar packages in isolation with Rust 1.88. Record parser ABIs, candidate versions and sample captures. [Grammar feasibility](release-audit.md#textarea-grammar-feasibility)
 - [x] Compare pinned Textual's JSON and Python paint for nested captures, query metadata, Unicode ranges and selection. [Upstream paint evidence](release-audit.md#pinned-textarea-paint-behavior)
-- [ ] Resolve the optional runtime in the Termite workspace and confirm release query attribution, licenses and notices.
-- [ ] Implement the session syntax registry, named themes, query hot replacement, and shared paint behavior with editor state and geometry preserved.
-- [ ] Expose discovery, trusted host grammar registration and profile selection through Rust, C, C++, Python, Go and Lua. Verify grammar lifetime, failed updates, and clean feature discovery.
-- [ ] Replay packaged languages and a separately built caller-provided grammar. Verify syntax after Unicode edits and undo, during resize, and through browser and PTY frames.
+- [x] Resolve the optional runtime in the Termite workspace and confirm release query attribution, licenses and notices. [Query notices](../../../crates/termite/src/syntax_queries/NOTICE) · [Release audit](release-audit.md#textarea-syntax-profiles-in-abi-1119)
+- [x] Implement the session syntax registry, named themes, query hot replacement, and shared paint behavior with editor state and geometry preserved. [Native profile tests](../../../crates/termite/tests/syntax_profiles.rs) · [Release audit](release-audit.md#textarea-syntax-profiles-in-abi-1119)
+- [x] Expose discovery, trusted host grammar registration and profile selection through Rust, C, C++, Python, Go and Lua. Verify grammar lifetime, failed updates, and clean feature discovery. [ABI 1.119](../../../docs/dashboard-protocol.md#editor-syntax-profiles) · [Six-language grammar check](../../../tests/verify_syntax_grammar.py) · [Release audit](release-audit.md#textarea-syntax-profiles-in-abi-1119)
+- [x] Replay packaged languages and a separately built caller-provided grammar. Verify syntax after Unicode edits and undo, during resize, and through browser and PTY frames. [Catalog replay](../../../tests/fixtures/editor-syntax-catalog.ndjson) · [Profile replay](../../../tests/fixtures/editor-syntax-profiles.ndjson) · [Switching replay](../../../tests/fixtures/editor-syntax-switching.ndjson) · [Release audit](release-audit.md#textarea-syntax-profiles-in-abi-1119)
 - [ ] Verify feature-enabled and feature-free installs on the declared hosts, ABI 1.0 compatibility, and the alloc-only and Ratatui-free graphs. Record the evidence in the support matrix.
 
 ### Proposed tab stops in rendered text
