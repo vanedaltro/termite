@@ -357,6 +357,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-text-flow")
     verify_replay(stage, sys.argv[2], "paragraph-wrap-trim")
     verify_replay(stage, sys.argv[2], "stylesheet-line-padding")
+    verify_replay(stage, sys.argv[2], "stylesheet-transitions")
     verify_replay(stage, sys.argv[2], "rendered-tabs")
     verify_replay(stage, sys.argv[2], "markdown-text-flow")
     verify_replay(stage, sys.argv[2], "markdown-attributes")

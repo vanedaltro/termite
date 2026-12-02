@@ -968,16 +968,59 @@ impl Session {
             siblings: None,
             visible_parity: true,
             appearance: self.styles.appearance,
-            inline: match &self.mode {
-                Mode::Live(terminal) | Mode::Suspended(terminal) => {
-                    matches!(terminal.viewport(), Viewport::Inline { .. })
-                }
-                Mode::Headless | Mode::Closed => false,
-            },
+            inline: self.inline_viewport(),
             ansi: self.styles.ansi_state(),
             no_color: self.styles.no_color_state(),
             maximized_view: self.maximized.is_some(),
             screen: self.active_screen_classes(),
+            motion: true,
+        }
+    }
+
+    fn inline_viewport(&self) -> bool {
+        match &self.mode {
+            Mode::Live(terminal) | Mode::Suspended(terminal) => {
+                matches!(terminal.viewport(), Viewport::Inline { .. })
+            }
+            Mode::Headless | Mode::Closed => false,
+        }
+    }
+
+    /// Start, retarget and sample stylesheet transitions for the next frame.
+    fn sync_style_transitions(&mut self, now: Duration) {
+        if !self.styles.has_transition_state() {
+            return;
+        }
+        let inline = self.inline_viewport();
+        let ansi = self.styles.ansi_state();
+        let no_color = self.styles.no_color_state();
+        let context = stylesheet::SelectorContext {
+            focus: self.focus,
+            hovered: self.routing.hovered_key(),
+            components: &self.components,
+            routing: &self.routing,
+            siblings: None,
+            visible_parity: true,
+            appearance: self.styles.appearance,
+            inline,
+            ansi,
+            no_color,
+            maximized_view: self.maximized.is_some(),
+            screen: self.navigation.screen_classes(
+                &self.breakpoints,
+                self.root.as_ref().map(|root| root.key),
+                self.size,
+            ),
+            motion: true,
+        };
+        if self.styles.sync_transitions(
+            self.root.as_ref(),
+            context,
+            now,
+            self.timeline.reduced_motion,
+        ) {
+            self.stream_cache.get_mut().clear();
+            self.invalidate(Invalidation::Layout);
         }
     }
 
@@ -1170,7 +1213,8 @@ impl Session {
     }
 
     fn motion_layout_changed(&self, now: Duration) -> bool {
-        self.timeline.active() && self.motion_frame_time != Some(now)
+        (self.timeline.active() || self.styles.motion.active())
+            && self.motion_frame_time != Some(now)
     }
 
     fn paint_frame_at(&mut self, now: Duration) -> Result<bool, Error> {
@@ -1180,6 +1224,7 @@ impl Session {
         self.reconcile_hidden_focus();
         self.reconcile_hidden_capture();
         self.sync_capture_notifications();
+        self.sync_style_transitions(now);
         if self.motion_layout_changed(now) {
             self.invalidate(Invalidation::Layout);
         }

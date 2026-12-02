@@ -791,6 +791,48 @@ def verify_live_styled_labels(master, send, request, wait, output):
     request({"op": "inspect", "selector": "#none"}, b'"focus":8')
 
 
+def verify_style_transitions(request, wait, output):
+    """Class-triggered stylesheet motion on the realtime clock of a live terminal."""
+    navy, red = 16777216 + 0x000080, 16777216 + 0xFF0000
+
+    def background():
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        request({"op": "inspect_cell", "column": 0, "row": 0}, b'"background"')
+        wait(b'}\n')
+        return int(re.search(rb'"background":(\d+)', output).group(1))
+
+    def scene(classes):
+        return {"op": "submit", "root": {"kind": "column", "key": 60, "children": [
+            {"kind": "label", "key": 61, "id": "fade", "classes": classes, "text": "Fade"}]}}
+
+    request(scene([]), b'"lifecycle"')
+    request({"op": "stylesheet", "css": "#fade { background: #000080; "
+             "transition: background 30s linear 20s; }\n#fade.on { background: #ff0000; }"},
+            b"null")
+    assert background() == navy
+    request(scene(["on"]), b'"lifecycle"')
+    # The long delay holds the displayed value; reduced motion applies the target.
+    assert background() == navy
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    assert background() == red
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "stylesheet", "css": "#fade { background: #000080; "
+             "transition: background 800ms linear; }\n#fade.on { background: #ff0000; }"},
+            b"null")
+    assert background() == red
+    request(scene([]), b'"lifecycle"')
+    # The reverse starts from the displayed red on the realtime clock.
+    start = background()
+    assert (start >> 16) & 0xFF >= 0xC0, start
+    time.sleep(0.25)
+    sample = background()
+    assert 0 < (sample >> 16) & 0xFF < 0xFF, sample
+    time.sleep(0.8)
+    assert background() == navy
+    request({"op": "stylesheet", "css": ""}, b"null")
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -1300,6 +1342,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "inspect_cell", "column": 0, "row": 0}, f'"background":{0x0100ff00},'.encode())
             request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"H"')
             verify_color_policy_environment(command, stage)
+            verify_style_transitions(request, wait, output)
         if kind == "fullscreen":
             marker_fixture = Path(__file__).parent / "fixtures" / "subcell-markers.ndjson"
             marker_cases = [step["request"] for step in map(json.loads, marker_fixture.read_text().splitlines())

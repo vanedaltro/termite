@@ -1596,6 +1596,56 @@ hyphenated text-wrap case skipped animation, and animating a discrete
 position value raised an error. Termite's proposed property resolution
 and discrete behavior address those cases explicitly.
 
+Implementation notes:
+
+- The cascade stays stateless. Before each frame the session walks the
+  mounted tree, compares each node's winning values for every property
+  named by any transition declaration, and stores sampled values that
+  the cascade overlays while the frame is drawn. A change therefore
+  starts its interval on the first frame that observes it, the same way
+  a browser waits for its next style recalculation. Replays draw after
+  the change before advancing the clock.
+- Easing names accept the pinned underscore spellings and hyphenated
+  equivalents. Shorthand names such as `padding`, `margin`, `offset`
+  and `border` expand to their longhands. Naming `transition` itself,
+  an empty entry, a negative duration or unknown unit, or more than
+  four fields rejects the stylesheet.
+- Lengths interpolate when both endpoints share a unit, so a percentage
+  or viewport width still resolves in its real layout context. Mixed
+  units, `auto` and fractional dimensions are discrete. Interpolated
+  integer channels truncate as in the pinned color blend. Overshooting
+  easings stay inside each property's parsed range: dimensions and
+  extrema stop at zero, padding stops at zero unless an endpoint is
+  already negative (as the pinned spacing blend does), and line padding
+  stops at one. Margins and offsets may overshoot freely.
+- Inherited text flags and underline color read each ancestor's sampled
+  values, so a moving ancestor reaches its descendants during motion.
+- A missing background, background tint, tint or link background fades
+  from or to the transparent form of the other color. A missing
+  foreground or other color is discrete. Theme tokens resolve to their
+  current color for comparison and interpolation, and the symbolic rule
+  wins again after completion.
+- Only the active root is tracked, including an active modal. Suspended
+  screens drawn beneath a modal from the navigation stack are not
+  tracked and resolve their raw cascade without motion samples, even
+  when their node keys repeat keys on the active screen. Pushing,
+  popping or switching screens gives the restored or mounted tree a new
+  generation, so interrupted work is discarded and the resolved value
+  applies immediately.
+- Because changes are detected when a frame is prepared, a change made
+  between draws starts, and a retarget samples the previous interval,
+  at the first draw that observes it rather than at the moment of the
+  change. This deviates from sampling at the session time of the change
+  and is invisible to replays that draw before advancing the clock.
+- While any rule declares a transition, the pre-frame pass resolves the
+  cascade for every mounted node on every draw, even when no interval is
+  active. Large trees pay that cost per frame; a stylesheet without
+  transition declarations skips the pass.
+- Explicit transitions keep their handles, values and events, and
+  stylesheet intervals are keyed internally by component generation and
+  property, so they emit no motion events and consume no public
+  transition IDs.
+
 ## Proposed terminal color policies
 
 Termite already preserves indexed colors at truecolor and indexed depths.
