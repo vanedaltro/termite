@@ -935,7 +935,13 @@ Implementation notes:
 - Lengths interpolate when both endpoints share a unit, so a percentage
   or viewport width still resolves in its real layout context. Mixed
   units, `auto` and fractional dimensions are discrete. Interpolated
-  integer channels truncate as in the pinned color blend.
+  integer channels truncate as in the pinned color blend. Overshooting
+  easings stay inside each property's parsed range: dimensions and
+  extrema stop at zero, padding stops at zero unless an endpoint is
+  already negative (as the pinned spacing blend does), and line padding
+  stops at one. Margins and offsets may overshoot freely.
+- Inherited text flags and underline color read each ancestor's sampled
+  values, so a moving ancestor reaches its descendants during motion.
 - A missing background, background tint, tint or link background fades
   from or to the transparent form of the other color. A missing
   foreground or other color is discrete. Theme tokens resolve to their

@@ -12,8 +12,8 @@ fn width(session: &mut Session, key: u64) -> u16 {
         .geometry()
         .iter()
         .find(|geometry| geometry.key == key)
-        .map(|geometry| geometry.bounds.width)
-        .unwrap()
+        // A node with no area has no geometry entry.
+        .map_or(0, |geometry| geometry.bounds.width)
 }
 
 fn scene(class: Option<&str>) -> Node {
@@ -181,4 +181,270 @@ fn token_changes_retarget_colors_and_keep_the_symbolic_destination() {
         frame.cell(0, 0).unwrap().style.background,
         Color::Rgb(0, 50, 0)
     );
+}
+
+#[test]
+fn curved_easings_sample_exact_dimensions() {
+    let mut session = Session::headless(Size::new(16, 3), Theme::default()).unwrap();
+    session.submit(scene(None)).unwrap();
+    session
+        .set_stylesheet(
+            "#grow { width: 4; height: 1; transition: width 1s out_quad; }\n\
+             #grow.on { width: 8; }\n",
+        )
+        .unwrap();
+    assert_eq!(width(&mut session, 2), 4);
+    session.submit(scene(Some("on"))).unwrap();
+    assert_eq!(width(&mut session, 2), 4);
+    // out_quad(0.5) = 0.75, so 4 + 4 * 0.75 = 7.
+    session.advance_clock(ms(500)).unwrap();
+    assert_eq!(width(&mut session, 2), 7);
+    session.advance_clock(ms(500)).unwrap();
+    assert_eq!(width(&mut session, 2), 8);
+}
+
+#[test]
+fn overshooting_easings_keep_dimensions_and_padding_at_zero() {
+    let mut session = Session::headless(Size::new(16, 3), Theme::default()).unwrap();
+    session.submit(scene(None)).unwrap();
+    session
+        .set_stylesheet(
+            "#grow { width: 0; height: 1; transition: width 1s in_back; }\n\
+             #grow.on { width: 10; }\n",
+        )
+        .unwrap();
+    assert_eq!(width(&mut session, 2), 0);
+    session.submit(scene(Some("on"))).unwrap();
+    assert_eq!(width(&mut session, 2), 0);
+    // in_back(0.3) is about -0.08, which would be -0.8 cells.
+    session.advance_clock(ms(300)).unwrap();
+    assert_eq!(width(&mut session, 2), 0);
+    // in_back(0.9) is about 0.591.
+    session.advance_clock(ms(600)).unwrap();
+    assert_eq!(width(&mut session, 2), 6);
+
+    let mut session = Session::headless(Size::new(16, 3), Theme::default()).unwrap();
+    session
+        .set_stylesheet(
+            "#grow { width: 10; height: 1; transition: width 1s out_back; }\n\
+             #grow.on { width: 0; }\n",
+        )
+        .unwrap();
+    session.submit(scene(None)).unwrap();
+    assert_eq!(width(&mut session, 2), 10);
+    session.submit(scene(Some("on"))).unwrap();
+    assert_eq!(width(&mut session, 2), 10);
+    // out_back(0.6) is about 1.099, which would be -0.99 cells.
+    session.advance_clock(ms(600)).unwrap();
+    assert_eq!(width(&mut session, 2), 0);
+    session.advance_clock(ms(400)).unwrap();
+    assert_eq!(width(&mut session, 2), 0);
+
+    // The same overshoot on min-width stops at zero as well.
+    let mut session = Session::headless(Size::new(16, 3), Theme::default()).unwrap();
+    session
+        .set_stylesheet(
+            "#grow { width: auto; min-width: 10; height: 1; transition: min-width 1s out_back; }\n\
+             #grow.on { min-width: 0; }\n",
+        )
+        .unwrap();
+    session.submit(scene(None)).unwrap();
+    assert_eq!(width(&mut session, 2), 10);
+    session.submit(scene(Some("on"))).unwrap();
+    assert_eq!(width(&mut session, 2), 10);
+    session.advance_clock(ms(600)).unwrap();
+    assert_eq!(width(&mut session, 2), 2);
+
+    // Padding that overshoots past zero keeps content inside the box.
+    let mut session = Session::headless(Size::new(16, 3), Theme::default()).unwrap();
+    session
+        .set_stylesheet(
+            "#grow { width: 12; height: 1; padding-left: 30; \
+             transition: padding-left 1s out_back; }\n\
+             #grow.on { padding-left: 0; }\n",
+        )
+        .unwrap();
+    session.submit(scene(None)).unwrap();
+    session.draw().unwrap();
+    session.submit(scene(Some("on"))).unwrap();
+    session.draw().unwrap();
+    session.advance_clock(ms(600)).unwrap();
+    // Negative padding would have shifted "Gr" two cells left of the box.
+    let frame = session.draw().unwrap();
+    assert_eq!(frame.cell(0, 0).unwrap().symbol, "G");
+    assert_eq!(frame.cell(1, 0).unwrap().symbol, "r");
+}
+
+#[test]
+fn theme_switches_and_focus_start_color_transitions() {
+    let mut session = Session::headless(Size::new(8, 3), Theme::default()).unwrap();
+    session.switch_theme("dark").unwrap();
+    session
+        .submit(Node::column(
+            1,
+            vec![
+                Node::label(2, "Ti").identified("tint"),
+                Node::button(3, "Go", 1).identified("go"),
+                Node::button(4, "No", 2),
+            ],
+        ))
+        .unwrap();
+    session
+        .set_stylesheet(
+            "#tint { width: 4; height: 1; background: $primary; \
+             transition: background 1s linear; }\n\
+             #go { width: 4; height: 1; background: #000000; transition: background 1s linear; }\n\
+             #go:focus { background: #00ff00; }\n",
+        )
+        .unwrap();
+    session.focus(4).unwrap();
+    let frame = session.draw().unwrap();
+    // The dark primary is #81b6ff.
+    assert_eq!(
+        frame.cell(0, 0).unwrap().style.background,
+        Color::Rgb(0x81, 0xb6, 0xff)
+    );
+    session.switch_theme("light").unwrap();
+    session.focus(3).unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(
+        frame.cell(0, 0).unwrap().style.background,
+        Color::Rgb(0x81, 0xb6, 0xff)
+    );
+    assert_eq!(
+        frame.cell(0, 1).unwrap().style.background,
+        Color::Rgb(0, 0, 0)
+    );
+    session.advance_clock(ms(500)).unwrap();
+    let frame = session.draw().unwrap();
+    // Halfway to the light primary #174f9b, truncating each channel.
+    assert_eq!(
+        frame.cell(0, 0).unwrap().style.background,
+        Color::Rgb(76, 130, 205)
+    );
+    assert_eq!(
+        frame.cell(0, 1).unwrap().style.background,
+        Color::Rgb(0, 0x7f, 0)
+    );
+    session.advance_clock(ms(500)).unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(
+        frame.cell(0, 0).unwrap().style.background,
+        Color::Rgb(0x17, 0x4f, 0x9b)
+    );
+    assert_eq!(
+        frame.cell(0, 1).unwrap().style.background,
+        Color::Rgb(0, 0xff, 0)
+    );
+}
+
+#[test]
+fn inherited_underline_color_follows_the_moving_ancestor() {
+    let mut session = Session::headless(Size::new(8, 1), Theme::default()).unwrap();
+    let tree = |class: Option<&str>| {
+        let mut parent = Node::column(1, vec![Node::label(2, "Kid")]).identified("parent");
+        if let Some(class) = class {
+            parent = parent.class(class);
+        }
+        Node::column(9, vec![parent])
+    };
+    session.submit(tree(None)).unwrap();
+    session
+        .set_stylesheet(
+            "#parent { text-style: underline; underline-color: #000000; \
+             transition: underline-color 1s linear; }\n\
+             #parent.on { underline-color: #0000ff; }\n",
+        )
+        .unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(
+        frame.text_attributes(0, 0).unwrap().underline_color,
+        Color::Rgb(0, 0, 0)
+    );
+    session.submit(tree(Some("on"))).unwrap();
+    session.draw().unwrap();
+    session.advance_clock(ms(500)).unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(
+        frame.text_attributes(0, 0).unwrap().underline_color,
+        Color::Rgb(0, 0, 0x7f)
+    );
+    session.advance_clock(ms(500)).unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(
+        frame.text_attributes(0, 0).unwrap().underline_color,
+        Color::Rgb(0, 0, 0xff)
+    );
+}
+
+#[test]
+fn discrete_position_holds_until_the_interval_ends() {
+    let mut session = Session::headless(Size::new(8, 3), Theme::default()).unwrap();
+    let tree = |class: Option<&str>| {
+        let mut moved = Node::label(3, "B").identified("b");
+        if let Some(class) = class {
+            moved = moved.class(class);
+        }
+        Node::column(1, vec![Node::label(2, "A"), moved])
+    };
+    let row = |session: &mut Session| {
+        let frame = session.draw().unwrap();
+        frame
+            .geometry()
+            .iter()
+            .find(|geometry| geometry.key == 3)
+            .map(|geometry| geometry.bounds.y)
+            .unwrap()
+    };
+    session.submit(tree(None)).unwrap();
+    session
+        .set_stylesheet(
+            "#b { height: 1; position: relative; transition: position 1s linear; }\n\
+             #b.on { position: absolute; }\n",
+        )
+        .unwrap();
+    assert_eq!(row(&mut session), 1);
+    session.submit(tree(Some("on"))).unwrap();
+    assert_eq!(row(&mut session), 1);
+    session.advance_clock(ms(999)).unwrap();
+    assert_eq!(row(&mut session), 1);
+    session.advance_clock(ms(1)).unwrap();
+    // Absolute placement leaves the flow and starts at the parent origin.
+    assert_eq!(row(&mut session), 0);
+}
+
+#[test]
+fn hit_testing_follows_the_sampled_width_inside_a_clipped_parent() {
+    let mut session = Session::headless(Size::new(16, 2), Theme::default()).unwrap();
+    let tree = |class: Option<&str>| {
+        let mut grow = Node::label(3, "Gr").identified("grow");
+        if let Some(class) = class {
+            grow = grow.class(class);
+        }
+        Node::column(1, vec![Node::column(2, vec![grow]).identified("clip")])
+    };
+    session.submit(tree(None)).unwrap();
+    session
+        .set_stylesheet(
+            "#clip { width: 6; height: 1; }\n\
+             #grow { width: 2; height: 1; transition: width 1s linear; }\n\
+             #grow.on { width: 10; }\n",
+        )
+        .unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(frame.hit_test(1, 0), Some(3));
+    assert_ne!(frame.hit_test(3, 0), Some(3));
+    session.submit(tree(Some("on"))).unwrap();
+    session.draw().unwrap();
+    session.advance_clock(ms(250)).unwrap();
+    let frame = session.draw().unwrap();
+    // A width of 4 reaches column 3 but not column 4.
+    assert_eq!(frame.hit_test(3, 0), Some(3));
+    assert_ne!(frame.hit_test(4, 0), Some(3));
+    session.advance_clock(ms(500)).unwrap();
+    let frame = session.draw().unwrap();
+    // A width of 8 is clipped by the 6-cell parent.
+    assert_eq!(frame.hit_test(5, 0), Some(3));
+    assert_ne!(frame.hit_test(6, 0), Some(3));
+    assert_ne!(frame.hit_test(7, 0), Some(3));
 }

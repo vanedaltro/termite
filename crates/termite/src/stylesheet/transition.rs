@@ -507,6 +507,19 @@ fn transparent_when_unset(property: Property) -> bool {
     )
 }
 
+/// Properties whose lengths the parser keeps at or above zero.
+fn is_dimension(property: Property) -> bool {
+    matches!(
+        property,
+        Property::Width
+            | Property::Height
+            | Property::MinWidth
+            | Property::MinHeight
+            | Property::MaxWidth
+            | Property::MaxHeight
+    )
+}
+
 /// The continuous sample between two endpoints, or `None` for discrete values.
 fn interpolate(
     property: Property,
@@ -548,17 +561,42 @@ fn interpolate(
     let value = match (&from, &to) {
         (Value::Opacity(a), Value::Opacity(b)) => Value::Opacity(channel(*a, *b, fraction)),
         (Value::Spacing(a), Value::Spacing(b)) => {
-            Value::Spacing(blend(f64::from(*a), f64::from(*b), fraction).trunc() as i16)
+            let sample = blend(f64::from(*a), f64::from(*b), fraction).trunc();
+            // Overshooting easings keep padding from leaving the box: the
+            // sample never drops below zero unless an endpoint already does.
+            let floor = if Property::PADDING.contains(&property) {
+                f64::from((*a).min(*b).min(0))
+            } else {
+                f64::from(i16::MIN)
+            };
+            Value::Spacing(sample.clamp(floor, f64::from(i16::MAX)) as i16)
         }
-        (Value::Cells(a), Value::Cells(b)) => Value::Cells(
-            blend(f64::from(*a), f64::from(*b), fraction)
-                .trunc()
-                .clamp(0.0, f64::from(u16::MAX)) as u16,
-        ),
-        (Value::Offset(a), Value::Offset(b)) if a.unit == b.unit => Value::Offset(OffsetAmount {
-            value: blend(a.value, b.value, fraction),
-            unit: a.unit,
-        }),
+        (Value::Cells(a), Value::Cells(b)) => {
+            // Cell counts parsed as nonzero stay nonzero during motion.
+            let floor = if property == Property::LinePad {
+                1.0
+            } else {
+                0.0
+            };
+            Value::Cells(
+                blend(f64::from(*a), f64::from(*b), fraction)
+                    .trunc()
+                    .clamp(floor, f64::from(u16::MAX)) as u16,
+            )
+        }
+        (Value::Offset(a), Value::Offset(b)) if a.unit == b.unit => {
+            let value = blend(a.value, b.value, fraction);
+            Value::Offset(OffsetAmount {
+                // Dimensions and their limits reject negative lengths, so an
+                // overshooting easing stops at zero instead of wrapping.
+                value: if is_dimension(property) {
+                    value.max(0.0)
+                } else {
+                    value
+                },
+                unit: a.unit,
+            })
+        }
         (Value::Color(a), Value::Color(b)) if !a.automatic && !b.automatic => {
             let ([ar, ag, ab], [br, bg, bb]) = (a.color.rgb()?, b.color.rgb()?);
             Value::Color(PaintColor {

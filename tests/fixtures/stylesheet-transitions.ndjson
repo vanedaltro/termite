@@ -62,3 +62,19 @@
 {"request":{"op":"submit","root":{"kind":"column","key":20,"children":[{"kind":"label","key":21,"id":"hover","text":"Go"},{"kind":"label","key":22,"id":"wrap","classes":["flat"],"text":"aa bb cc"},{"kind":"label","key":23,"id":"pad","text":"P"}]}},"expect":{"lifecycle":[{"event":"mounted","component":{"key":23}}]}}
 {"request":{"op":"draw"},"expect":{},"cells":[[0,3,"    P"]]}
 {"request":{"op":"inspect","selector":"#pad"},"expect":{"geometry":[{"key":23,"content_bounds":[4,3,14,1]}]}}
+{"request":{"op":"submit","root":{"kind":"column","key":30,"children":[{"kind":"label","key":31,"id":"ease","classes":[],"text":"Ea"},{"kind":"label","key":32,"id":"back","classes":[],"text":"Bk"}]}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#ease { width: 4; height: 1; transition: width 1s out_quad; }\n#ease.on { width: 8; }\n#back { width: 0; height: 1; transition: width 1s in_back; }\n#back.on { width: 10; }\n"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Ea"]]}
+{"request":{"op":"submit","root":{"kind":"column","key":30,"children":[{"kind":"label","key":31,"id":"ease","classes":["on"],"text":"Ea"},{"kind":"label","key":32,"id":"back","classes":["on"],"text":"Bk"}]}},"expect":{"lifecycle":[]}}
+{"request":{"op":"draw"},"expect":{}}
+{"request":{"op":"advance_clock","millis":300},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,1,"          "]]}
+{"request":{"op":"inspect","selector":"#ease"},"expect":{"geometry":[{"key":31,"bounds":[0,0,6,1]}]}}
+{"request":{"op":"inspect","selector":"#back"},"expect":{"geometry":[]}}
+{"request":{"op":"advance_clock","millis":200},"expect":null}
+{"request":{"op":"draw"},"expect":{}}
+{"request":{"op":"inspect","selector":"#ease"},"expect":{"geometry":[{"key":31,"bounds":[0,0,7,1]}]}}
+{"request":{"op":"inspect","selector":"#back"},"expect":{"geometry":[]}}
+{"request":{"op":"advance_clock","millis":400},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,1,"Bk"]]}
+{"request":{"op":"inspect","selector":"#back"},"expect":{"geometry":[{"key":32,"bounds":[0,1,6,1]}]}}

@@ -1975,17 +1975,22 @@ impl Styles {
 
     fn winners(&self, path: &[&Node], context: SelectorContext<'_>) -> Winners<'_> {
         let mut winners = self.winners_for(path, context, self.rules.iter().enumerate());
+        self.overlay_motion(path, &mut winners);
+        winners
+    }
+
+    /// Overlay the sampled stylesheet transitions of the last node in `path`
+    /// on its raw cascade.
+    fn overlay_motion<'a>(&'a self, path: &[&Node], winners: &mut Winners<'a>) {
         if self.motion.has_samples()
             && let Some(node) = path.last()
         {
-            // Overlay the sampled stylesheet transitions on the raw cascade.
             for &property in &self.transition_properties {
                 if let Some((priority, value)) = self.motion.sample(node.key, property) {
                     winners[property as usize] = value.as_ref().map(|value| (*priority, value));
                 }
             }
         }
-        winners
     }
 
     pub(crate) fn has_transition_state(&self) -> bool {
@@ -2131,7 +2136,9 @@ impl Styles {
                 .inherited_text_rules
                 .iter()
                 .map(|&index| (index, &self.rules[index]));
-            let winners = self.winners_for(&path[..depth], context, rules);
+            let mut winners = self.winners_for(&path[..depth], context, rules);
+            // Ancestors pass their moving text values down as well.
+            self.overlay_motion(&path[..depth], &mut winners);
             let flags = flags_from(winners[Property::TextFlags as usize].map(|(_, value)| value));
             flags.apply(style);
             self.apply_underline_color(style, &winners);

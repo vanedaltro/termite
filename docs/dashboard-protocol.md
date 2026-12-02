@@ -336,7 +336,9 @@ the next frame starts a transition on the session clock from the value
 it currently displays. Opacity, text opacity, padding, margins, line
 padding, scrollbar sizes, offsets and dimensions in the same unit, and
 explicit RGB colors with their alpha interpolate; an unset background or
-tint fades from transparent. Other values, including automatic colors,
+tint fades from transparent. Easings that overshoot, such as `back` and
+`elastic`, never sample a dimension, extremum or non-negative padding
+below zero, or line padding below one. Other values, including automatic colors,
 `auto` dimensions and mixed units, keep their current value until the
 interval ends. Paint and hit testing use the same sample. A new target
 restarts from the current sample, reduced motion applies every target
