@@ -46,6 +46,7 @@ mod shortcuts;
 mod structural;
 mod stylesheet;
 mod syntax;
+mod syntax_profile;
 mod table;
 mod terminal;
 mod theme;
@@ -143,6 +144,12 @@ pub use structural::{Rule, RuleOrientation, RuleStroke};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::{EditorSyntax, LogHighlight, LogHighlightRule};
+pub use syntax_profile::{
+    SyntaxCatalog, SyntaxGrammarInfo, SyntaxProfile, SyntaxStyle, SyntaxTheme,
+    syntax_highlighting_available,
+};
+#[cfg(feature = "syntax")]
+pub use syntax_profile::{SyntaxLanguage, SyntaxLanguageFn};
 pub use table::{
     Table, TableColumn, TableCursorPriority, TableCursorStyle, TableOptions, TablePosition,
     TableRow, TableRowHeight, TableRowLabels, TableRowStyles, TableSelection, TableSort,
@@ -177,6 +184,8 @@ pub enum Error {
     InvalidScreen,
     InvalidCommand,
     InvalidReactive(ReactiveError),
+    /// An invalid or rejected syntax grammar, theme, query or profile operation.
+    InvalidSyntax(String),
     WorkerLimit,
     Closed,
     NotHeadless,
@@ -204,6 +213,7 @@ impl fmt::Display for Error {
             Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),
             Self::InvalidMotion => f.write_str("invalid transition value or timing"),
             Self::InvalidTask => f.write_str("invalid timer, worker, or component owner"),
+            Self::InvalidSyntax(message) => write!(f, "invalid syntax profile: {message}"),
             Self::WorkerLimit => f.write_str("session has reached its worker limit"),
             Self::Closed => f.write_str("session is closed"),
             Self::NotHeadless => f.write_str("input injection requires a headless session"),
@@ -326,6 +336,7 @@ pub struct Session {
     requested_input: InputModes,
     cursor: Option<Cursor>,
     authoring: authoring::Authoring,
+    syntax: syntax_profile::SyntaxRegistry,
     wall_clock: wall_clock::WallClock,
     /// The wall time painted into the current frame's clocks, if any.
     clock_sample: Option<WallTime>,
@@ -425,6 +436,7 @@ impl Session {
             requested_input: InputModes::default(),
             cursor: None,
             authoring: authoring::Authoring::default(),
+            syntax: Default::default(),
             owner_thread: std::marker::PhantomData,
         }
     }
@@ -440,6 +452,7 @@ impl Session {
             buttons,
             components,
         } = root.validate().map_err(Error::InvalidView)?;
+        self.check_syntax_profiles(&root)?;
         if !self.styles.rule_margins
             && components
                 .iter()
@@ -457,6 +470,7 @@ impl Session {
         for change in &changes {
             if let Lifecycle::Unmounted(component) = change {
                 self.stream_cache.get_mut().unmount(component.id);
+                self.syntax.forget(component.id.key);
                 self.scheduler.unmount(component.id);
                 self.scroll_motion.unmount(component.id);
                 self.output.unmount(component.id);
@@ -1127,6 +1141,7 @@ impl Session {
                 timeline: &self.timeline,
                 now,
                 stream_cache: Some(&self.stream_cache),
+                syntax: Some(&self.syntax),
                 maximized: self.maximized.map(|id| id.key),
                 wall_time: &wall_time,
             };

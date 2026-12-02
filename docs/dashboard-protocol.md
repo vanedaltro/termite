@@ -37,6 +37,10 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `switch_theme` | `name` of a built-in or registered palette | `null` |
 | `theme_names` |  | `names` in sorted order |
 | `theme_state` |  | Current `name`, `appearance`, `styles`, and effective `tokens` |
+| `syntax_catalog` |  | ABI 1.NEXT. `available`, installed `grammars` with `name`, `abi`, `packaged` and `packaged_query`, and sorted `themes` and `profiles`. See [editor syntax profiles](#editor-syntax-profiles) |
+| `define_syntax_theme` | `name`, `styles` mapping capture names to style fields | `null` |
+| `define_syntax_profile` | `name`, `grammar`, `theme`, optional `query` source | `null` |
+| `remove_syntax_profile`, `remove_syntax_theme`, `remove_syntax_grammar` | `name` | `null` |
 | `token` | `name` without leading dashes, `color` | `null` |
 | `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
 | `color_policy` | Optional `palette` of `native` or `rgb`, `no_color` of `true`, `false`, or `"environment"`, and `ansi_palette` | Applied [color policy](#terminal-color-policies) state |
@@ -560,8 +564,9 @@ outcome includes the selected keys in view order.
 - An `editor` node takes `mode` (`field` or `document`), an optional
   `value` and `rows`, and an optional `options` object with `read_only`,
   `validation`, `placeholder`, `mask`, `line_numbers`, `indent`,
-  `suggestions`, and the built-in lexical `syntax` profiles `rust` and
-  `json`. Validation accepts `none`, `required`, `digits`, or
+  `suggestions`, the built-in lexical `syntax` profiles `rust` and
+  `json`, and a grammar-backed `syntax_profile` name (see
+  [editor syntax profiles](#editor-syntax-profiles)). Validation accepts `none`, `required`, `digits`, or
   `{"length":{"min":1,"max":5}}`. `widget_state` takes `key` and returns
   the editor value, cursor and selection as UTF-8 byte offsets, scroll offsets
   and matching suggestions. Masking applies to rendered cells.
@@ -1631,6 +1636,73 @@ resubmission with the same authored `source` keeps the streamed document,
 and a different `source` replaces it.
 
 Editors optionally highlight Rust or JSON tokens with the `syntax` option.
+
+### Editor syntax profiles
+
+ABI 1.NEXT adds grammar-backed highlighting as an optional library feature.
+Build `termite-tui` or `termite-tui-ffi` with the Cargo feature `syntax` to
+include the Tree-sitter 0.25.10 runtime and the packaged grammars `bash`,
+`css`, `go`, `html`, `java`, `javascript`, `json`, `markdown`, `python`,
+`regex`, `rust`, `sql`, `toml`, `xml` and `yaml`. Each packaged grammar
+carries the matching highlight query from Textual 8.2.8. `syntax_catalog`
+reports `"available": true` with the installed grammars, their parser ABI,
+and the theme and profile names. A library built without the feature replies
+`{"available": false, "grammars": [], "themes": [], "profiles": []}`, rejects
+every syntax mutation as unsupported, and rejects a scene that selects a
+profile. The legacy `syntax` option keeps its lexical highlighter in both
+builds.
+
+A theme maps exact capture names to style fields: `foreground` and
+`background` color codes, and `bold`, `dim`, `italic`, `strike` and `reverse`
+booleans, and `underline` (`none`, `single` or `double`). The packaged theme
+is `termite`. A profile names an installed grammar, a theme, and an optional
+query. Without `query`, a packaged grammar uses its packaged query. Profile
+names, theme names and capture names use 1 to 64 ASCII letters, digits, `-`,
+`_` or `.`.
+
+```json
+{"op":"define_syntax_theme","name":"warm","styles":{"string":{"foreground":258,"italic":true}}}
+{"op":"define_syntax_profile","name":"strings","grammar":"json","theme":"warm","query":"(string) @string"}
+{"op":"submit","root":{"kind":"editor","mode":"document","key":1,"value":"[\"a\"]","options":{"syntax_profile":"strings"}}}
+```
+
+An editor selects a profile with `options.syntax_profile`. It cannot be
+combined with `syntax`. A submit that names an unknown profile is rejected
+and the previous view stays mounted. Defining a profile compiles its query
+before publishing it. An invalid query, unknown grammar or unknown theme is
+rejected and leaves the previous profile in use. Redefining a theme or a
+profile repaints its mounted editors on the next draw. Switching an editor's
+profile by resubmitting the keyed scene keeps its text, focus, selection,
+scroll and edit history. Removing a profile that any screen's editor selects,
+a theme that a profile uses, or a grammar that a profile uses is rejected.
+Packaged grammars cannot be removed or replaced.
+
+Paint is cached by editor, text, profile query and theme. Captures become
+UTF-8 byte ranges. Each grapheme takes the composed style at its first byte.
+Broader captures apply first. For equal ranges, later query patterns apply
+last, so a later capture wins conflicting fields while compatible fields
+from other captures remain. Text predicates such as `#eq?`, `#match?` and
+`#any-of?` filter captures. Other directives, such as `#set!`, do not change
+paint. Selection and caret cells keep the editor selection background and
+bold over syntax paint, including syntax backgrounds, while the syntax
+foreground and attributes remain. Wrapping, scrolling and pointer positions
+use the editor's normal geometry.
+
+Native grammars are registered outside the scene protocol through
+`termite_register_syntax_grammar`, Rust's
+`Session::register_syntax_grammar` with a `SyntaxLanguage`, C++
+`Session::register_syntax_grammar`, Python
+`Session.register_syntax_grammar(name, entry)`, Go
+`Session.RegisterSyntaxGrammar` and Lua
+`session:register_syntax_grammar(name, lightuserdata)`. The entry is the
+generated parser function, such as `tree_sitter_json`. Only register trusted
+parser code. The host keeps the parser module loaded until
+`remove_syntax_grammar` succeeds or the session closes. Registering a caller
+grammar under an existing caller name replaces it after every dependent
+profile query compiles against the new grammar. Rust exposes the same
+operations as `Session::syntax_catalog`, `define_syntax_theme`,
+`define_syntax_profile` and the removal methods, with `SyntaxTheme`,
+`SyntaxStyle` and `SyntaxProfile` builders.
 
 ### Session clipboard
 

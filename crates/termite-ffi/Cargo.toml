@@ -13,6 +13,11 @@ crate-type = ["cdylib", "rlib"]
 backend-termina = ["termite-tui/backend-termina"]
 backend-termion = ["termite-tui/backend-termion"]
 backend-termwiz = ["termite-tui/backend-termwiz"]
+syntax = ["termite-tui/syntax"]
 
 [dependencies]
 termite-tui = { path = "../termite" }
+
+[dev-dependencies]
+# A caller-provided grammar outside the packaged catalog.
+tree-sitter-powershell = "=0.26.4"

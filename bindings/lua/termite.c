@@ -2,6 +2,7 @@
 
 #include <lauxlib.h>
 #include <lua.h>
+#include <string.h>
 
 #define SESSION "termite.session"
 
@@ -153,6 +154,21 @@ static int runtime_document(lua_State *lua) {
     return 1;
 }
 
+/* session:register_syntax_grammar(name, entry) takes a light userdata holding a
+ * trusted generated parser entry point from a host native module. Keep that
+ * module loaded until the grammar is removed or the session closes. */
+static int register_syntax_grammar(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
+    size_t length;
+    const char *name = luaL_checklstring(lua, 2, &length);
+    luaL_checktype(lua, 3, LUA_TLIGHTUSERDATA);
+    void *entry = lua_touserdata(lua, 3);
+    TermiteSyntaxLanguage language;
+    memcpy(&language, &entry, sizeof language);
+    check(lua, termite_register_syntax_grammar(handle, (const uint8_t *)name, length, language));
+    return 0;
+}
+
 static int capabilities(lua_State *lua) {
     lua_pushinteger(lua, (lua_Integer)termite_capabilities());
     return 1;
@@ -168,7 +184,8 @@ int luaopen_termite(lua_State *lua) {
     const luaL_Reg methods[] = {
         {"close", close_session}, {"submit", submit}, {"inject", inject},
         {"poll", poll}, {"draw", draw}, {"snapshot", snapshot},
-        {"runtime", runtime_document}, {NULL, NULL},
+        {"runtime", runtime_document}, {"register_syntax_grammar", register_syntax_grammar},
+        {NULL, NULL},
     };
     luaL_newmetatable(lua, SESSION);
     lua_pushcfunction(lua, collect_session);

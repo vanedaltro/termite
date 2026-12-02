@@ -89,6 +89,13 @@ public:
         return result;
     }
 
+    // Register a trusted generated grammar. Keep its module loaded until the
+    // grammar is removed or the session closes.
+    void register_syntax_grammar(std::string_view name, TermiteSyntaxLanguage language) {
+        check(termite_register_syntax_grammar(
+            handle_, reinterpret_cast<const uint8_t *>(name.data()), name.size(), language));
+    }
+
 private:
     struct OptionsTag {};
     Session(OptionsTag, std::string_view document) {

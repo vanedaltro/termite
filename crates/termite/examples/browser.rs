@@ -47,6 +47,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--screen-overlays") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--syntax") {
+        session = Session::headless(Size::new(24, 4), Theme::default())?;
+        configure_syntax(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--tab-track") {
         session = Session::headless(Size::new(16, 4), Theme::default())?;
         configure_tab_track(&mut session)?;
@@ -397,6 +400,34 @@ fn configure_tab_track(session: &mut Session) -> Result<(), termite::Error> {
         .with_tab_track(TabTrack::default()),
     )?;
     session.focus(10)
+}
+
+/// A grammar-backed editor when the library has the optional syntax feature.
+fn configure_syntax(session: &mut Session) -> Result<(), termite::Error> {
+    if !termite::syntax_highlighting_available() {
+        eprintln!("SyntaxUnavailable");
+        return session.submit(Node::label(1, "unavailable"));
+    }
+    session.define_syntax_theme(
+        "browser",
+        termite::SyntaxTheme::new().style(
+            "string",
+            termite::SyntaxStyle::new()
+                .foreground(Color::Indexed(2))
+                .italic(true),
+        ),
+    )?;
+    session.define_syntax_profile(
+        "browser",
+        termite::SyntaxProfile::new("json", "browser").query("(string) @string"),
+    )?;
+    let mut editor = Editor::new(EditMode::Document, r#"["ab"]"#);
+    editor.syntax_profile = Some("browser".into());
+    session.submit(Node::widget(
+        1,
+        termite::Widget::Editor(Box::new(termite::EditorWidget::new(editor, 2))),
+    ))?;
+    session.focus(1)
 }
 
 fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error> {

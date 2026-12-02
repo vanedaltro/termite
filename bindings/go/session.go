@@ -297,6 +297,20 @@ func (session *Session) Snapshot() ([]byte, error) {
 	return bytes, err
 }
 
+// RegisterSyntaxGrammar registers a trusted generated Tree-sitter entry point,
+// such as C.tree_sitter_json, by name. Keep the grammar's code loaded until it
+// is removed or the session closes.
+func (session *Session) RegisterSyntaxGrammar(name string, language unsafe.Pointer) error {
+	if name == "" || language == nil {
+		return Error(C.TERMITE_INVALID_ARGUMENT)
+	}
+	bytes := []byte(name)
+	return session.call(func(handle C.TermiteHandle) error {
+		return check(C.termite_register_syntax_grammar(handle, (*C.uint8_t)(&bytes[0]),
+			C.size_t(len(bytes)), C.TermiteSyntaxLanguage(language)))
+	})
+}
+
 // Runtime executes a dashboard document and returns its JSON reply.
 func (session *Session) Runtime(request []byte) ([]byte, error) {
 	if len(request) == 0 {

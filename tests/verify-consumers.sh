@@ -33,6 +33,15 @@ lua_pkg="${LUA_PKG_CONFIG:-lua5.4}"
 cc_cmd="${CC:-cc}"
 cxx_cmd="${CXX:-c++}"
 python_cmd="${PYTHON:-python3}"
+# Optional Cargo features for a feature-enabled install, such as "syntax".
+features="${TERMITE_FEATURES:-}"
+feature_args=()
+toml_features=""
+if [[ -n "$features" ]]; then
+    feature_args=(--features "$features")
+    toml_features=", features = [\"${features//,/\", \"}\"]"
+    printf 'Building consumers with Cargo features: %s\n' "$features"
+fi
 
 for tool in cargo "$go_cmd" "$lua_cmd" "$cc_cmd" "$cxx_cmd" "$python_cmd" pkg-config; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
@@ -48,14 +57,14 @@ esac
 mkdir -p "$stage" "$prefix/lib" "$prefix/share/lua/5.4"
 cd "$source"
 export CARGO_TARGET_DIR="$build"
-cargo build --locked -p termite-tui-ffi
+cargo build --locked -p termite-tui-ffi ${feature_args[@]+"${feature_args[@]}"}
 rust_examples=(counter dashboard dashboard_replay workspace gallery transport)
 if [[ "$source" == "$root" ]]; then
     example_args=()
     for example in "${rust_examples[@]}"; do
         example_args+=(--example "$example")
     done
-    cargo build --locked -p termite-tui "${example_args[@]}"
+    cargo build --locked -p termite-tui "${example_args[@]}" ${feature_args[@]+"${feature_args[@]}"}
     rust_bins="$build/debug/examples"
 else
     rust_project="$work/rust-consumer"
@@ -63,14 +72,14 @@ else
     for example in "${rust_examples[@]}"; do
         cp "$source/crates/termite/examples/$example.rs" "$rust_project/src/bin/"
     done
-    cat > "$rust_project/Cargo.toml" <<'TOML'
+    cat > "$rust_project/Cargo.toml" <<TOML
 [package]
 name = "termite-release-consumer"
 version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-termite-tui = { path = "../source/crates/termite" }
+termite-tui = { path = "../source/crates/termite"$toml_features }
 serde_json = "1"
 TOML
     cp "$source/Cargo.lock" "$rust_project/"

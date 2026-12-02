@@ -101,6 +101,35 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         print(f"{name}: all {len(steps)} {fixture} replies match")
 
 
+SYNTAX_FIXTURES = ("editor-syntax-catalog", "editor-syntax-profiles")
+
+
+def syntax_available(stage, lua):
+    """Every consumer reports the same optional syntax support."""
+    request = json.dumps({"op": "syntax_catalog"}) + "\n"
+    answers = {}
+    for name, command in dashboard_consumers(stage, lua).items():
+        result = subprocess.run(command, input=request, cwd=stage, timeout=15,
+                                capture_output=True, text=True)
+        assert result.returncode == 0, (name, result.stderr)
+        reply = json.loads(result.stdout)
+        if not reply["available"]:
+            assert reply == {"available": False, "grammars": [], "themes": [], "profiles": []}, (
+                name, reply)
+        answers[name] = reply["available"]
+    assert len(set(answers.values())) == 1, answers
+    return next(iter(answers.values()))
+
+
+def verify_syntax_replays(stage, lua):
+    """Replay grammar-backed editors when the installed library has the syntax feature."""
+    if not syntax_available(stage, lua):
+        print("All consumers report syntax profiles unavailable in this installation")
+        return
+    for fixture in SYNTAX_FIXTURES:
+        verify_replay(stage, lua, fixture)
+
+
 def verify_python_capture():
     """Scoped Python print capture reaches stream subscribers in order."""
     import io
@@ -357,6 +386,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "markdown-stream")
     verify_replay(stage, sys.argv[2], "editor-soft-wrap")
     verify_replay(stage, sys.argv[2], "editor-tabs")
+    verify_syntax_replays(stage, sys.argv[2])
     verify_replay(stage, sys.argv[2], "editor-pointer-selection")
     verify_replay(stage, sys.argv[2], "cross-widget-selection")
     verify_replay(stage, sys.argv[2], "rule-orientation")

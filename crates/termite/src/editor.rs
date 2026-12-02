@@ -6,8 +6,9 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    EditorSyntax, InteractionInput, KeyPhase, KeySymbol, Modifiers, RichText, TextOverflow,
-    TextSpan, TextStyle,
+    AttributedRichText, AttributedTextSpan, EditorSyntax, InteractionInput, KeyPhase, KeySymbol,
+    Modifiers, RichText, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle,
+    syntax_profile::SyntaxPaint,
 };
 
 const HISTORY_LIMIT: usize = 64;
@@ -124,6 +125,8 @@ pub struct Editor {
     tab_width: NonZeroU16,
     tab_mode: DocumentTabMode,
     pub syntax: Option<EditorSyntax>,
+    /// A session syntax profile name. When set it replaces `syntax` paint.
+    pub syntax_profile: Option<String>,
     pub(crate) scroll_anchor: ScrollAnchor,
     preferred_column: Option<usize>,
 }
@@ -165,6 +168,7 @@ impl Editor {
             tab_width: DEFAULT_DOCUMENT_TAB_WIDTH,
             tab_mode: DocumentTabMode::Indent,
             syntax: None,
+            syntax_profile: None,
             scroll_anchor: ScrollAnchor::Initial,
             preferred_column: None,
         }
@@ -967,11 +971,25 @@ impl Editor {
     pub(crate) fn display_for_widget(
         &self,
         selection_style: TextStyle,
-        (scroll_x, scroll_y): (u16, u16),
+        scroll: (u16, u16),
         columns: u16,
         rows: u16,
         focused: bool,
     ) -> RichText {
+        self.display_attributed(selection_style, scroll, columns, rows, focused, None)
+            .into_text()
+    }
+
+    /// Display an unwrapped editor with optional composed syntax paint.
+    pub(crate) fn display_attributed(
+        &self,
+        selection_style: TextStyle,
+        (scroll_x, scroll_y): (u16, u16),
+        columns: u16,
+        rows: u16,
+        focused: bool,
+        syntax: Option<SyntaxPaint>,
+    ) -> AttributedRichText {
         self.display_view(
             selection_style,
             EditorViewport {
@@ -982,6 +1000,7 @@ impl Editor {
             },
             focused,
             None,
+            syntax,
         )
     }
 
@@ -992,7 +1011,8 @@ impl Editor {
         rows: u16,
         focused: bool,
         layout: &EditorLayout,
-    ) -> RichText {
+        syntax: Option<SyntaxPaint>,
+    ) -> AttributedRichText {
         self.display_view(
             selection_style,
             EditorViewport {
@@ -1003,6 +1023,7 @@ impl Editor {
             },
             focused,
             Some(layout),
+            syntax,
         )
     }
 
@@ -1012,9 +1033,10 @@ impl Editor {
         viewport: EditorViewport,
         focused: bool,
         layout: Option<&EditorLayout>,
-    ) -> RichText {
+        syntax: Option<SyntaxPaint>,
+    ) -> AttributedRichText {
         if self.mode == EditMode::Document && self.mask.is_none() && self.value().contains('\t') {
-            return self.display_tabbed(viewport, selection_style, focused, layout);
+            return self.display_tabbed(viewport, selection_style, focused, layout, syntax);
         }
         let EditorViewport {
             rows,
@@ -1051,10 +1073,11 @@ impl Editor {
                 scroll_y,
                 rows: Some(rows),
                 ..RichText::default()
-            };
+            }
+            .into();
         }
-        let mut styles = EditorStyles::new(self, selection_style, focused);
-        let mut spans = Vec::new();
+        let mut styles = EditorStyles::new(self, selection_style, focused, syntax);
+        let mut spans = EditorSpans::default();
         if self.state.text.is_empty() {
             spans.push(TextSpan::plain(editor_surface_text(&self.placeholder)));
         } else {
@@ -1087,7 +1110,8 @@ impl Editor {
                 {
                     value = "�".into();
                 }
-                spans.push(TextSpan::plain(value).styled(styles.at(offset)));
+                let (style, attributes) = styles.paint(offset);
+                spans.push_attributed(TextSpan::plain(value).styled(style), attributes);
             }
             if let Some(layout) = layout {
                 if let Some(row) = visual_rows.next() {
@@ -1120,14 +1144,13 @@ impl Editor {
         } else if caret {
             spans.push(TextSpan::plain(" ").styled(selection_style));
         }
-        RichText {
-            spans,
+        spans.finish(RichText {
             overflow: TextOverflow::Clip,
             scroll_x,
             scroll_y,
             rows: Some(rows),
             ..RichText::default()
-        }
+        })
     }
 
     fn display_tabbed(
@@ -1136,9 +1159,10 @@ impl Editor {
         selection_style: TextStyle,
         focused: bool,
         layout: Option<&EditorLayout>,
-    ) -> RichText {
-        let mut styles = EditorStyles::new(self, selection_style, focused);
-        let mut spans = Vec::new();
+        syntax: Option<SyntaxPaint>,
+    ) -> AttributedRichText {
+        let mut styles = EditorStyles::new(self, selection_style, focused, syntax);
+        let mut spans = EditorSpans::default();
         let first = usize::from(viewport.scroll_y);
         let left = usize::from(viewport.scroll_x);
         let window = left..left + usize::from(viewport.columns);
@@ -1194,17 +1218,16 @@ impl Editor {
                 paint(index, row, gutter, usize::MAX);
             }
         }
-        RichText {
-            spans,
+        spans.finish(RichText {
             overflow: TextOverflow::Clip,
             rows: Some(viewport.rows),
             ..RichText::default()
-        }
+        })
     }
 
     fn paint_tabbed_row(
         &self,
-        spans: &mut Vec<TextSpan>,
+        spans: &mut EditorSpans,
         styles: &mut EditorStyles,
         row: EditorRow,
         gutter: usize,
@@ -1233,45 +1256,125 @@ impl Editor {
             if visible > 0 {
                 let tab = self.expands_tab(glyph);
                 let whole = column >= window.start && end <= window.end;
-                let (text, style) = if tab {
-                    (" ".repeat(visible), styles.at(row.start + offset))
+                let (text, (style, attributes)) = if tab {
+                    (" ".repeat(visible), styles.paint(row.start + offset))
                 } else if whole {
                     let symbol = if source_width > row_width {
                         "�"
                     } else {
                         glyph
                     };
-                    (symbol.into(), styles.at(row.start + offset))
+                    (symbol.into(), styles.paint(row.start + offset))
                 } else {
-                    (" ".repeat(visible), TextStyle::default())
+                    (" ".repeat(visible), Default::default())
                 };
-                spans.push(TextSpan::plain(text).styled(style));
+                spans.push_attributed(TextSpan::plain(text).styled(style), attributes);
             }
             column = end;
         }
     }
 }
 
+/// Editor spans with inline attributes aligned to them.
+#[derive(Default)]
+struct EditorSpans {
+    spans: Vec<TextSpan>,
+    attributes: Vec<TextAttributeOverrides>,
+}
+
+impl EditorSpans {
+    fn push(&mut self, span: TextSpan) {
+        self.push_attributed(span, TextAttributeOverrides::default());
+    }
+
+    fn push_attributed(&mut self, span: TextSpan, attributes: TextAttributeOverrides) {
+        self.spans.push(span);
+        self.attributes.push(attributes);
+    }
+
+    /// Attach the spans to `text`'s flow and viewport.
+    fn finish(self, text: RichText) -> AttributedRichText {
+        let RichText {
+            spans: _,
+            align,
+            overflow,
+            scroll_x,
+            scroll_y,
+            rows,
+        } = text;
+        AttributedRichText::new(
+            self.spans
+                .into_iter()
+                .zip(self.attributes)
+                .map(|(span, attributes)| AttributedTextSpan { span, attributes })
+                .collect(),
+        )
+        .with_flow(align, overflow)
+        .with_viewport(scroll_x, scroll_y, rows)
+    }
+}
+
 struct EditorStyles {
     highlights: Vec<(Range<usize>, TextStyle)>,
     index: usize,
+    syntax: Option<SyntaxPaint>,
     selection: Range<usize>,
     selection_style: TextStyle,
     caret: Option<usize>,
 }
 
 impl EditorStyles {
-    fn new(editor: &Editor, selection_style: TextStyle, focused: bool) -> Self {
+    fn new(
+        editor: &Editor,
+        selection_style: TextStyle,
+        focused: bool,
+        syntax: Option<SyntaxPaint>,
+    ) -> Self {
+        let syntax = syntax.filter(|_| editor.mask.is_none());
         Self {
             highlights: editor
                 .syntax
-                .filter(|_| editor.mask.is_none())
+                .filter(|_| editor.mask.is_none() && syntax.is_none())
                 .map_or_else(Vec::new, |syntax| syntax.highlights(editor.value())),
             index: 0,
+            syntax,
             selection: editor.selection(),
             selection_style,
             caret: focused.then(|| editor.cursor()),
         }
+    }
+
+    /// Style a grapheme from its first byte. Profile paint composes with the
+    /// selection and caret, whose set fields win.
+    fn paint(&mut self, offset: usize) -> (TextStyle, TextAttributeOverrides) {
+        let Some(runs) = &self.syntax else {
+            return (self.at(offset), TextAttributeOverrides::default());
+        };
+        while runs
+            .get(self.index)
+            .is_some_and(|(range, ..)| range.end <= offset)
+        {
+            self.index += 1;
+        }
+        let (style, mut attributes) = runs
+            .get(self.index)
+            .filter(|(range, ..)| range.contains(&offset))
+            .map_or_else(Default::default, |(_, style, attributes)| {
+                (*style, *attributes)
+            });
+        if self.selection.contains(&offset) || self.caret == Some(offset) {
+            let selection = self.selection_style;
+            attributes.reverse = None;
+            return (
+                TextStyle {
+                    foreground: selection.foreground.or(style.foreground),
+                    background: selection.background.or(style.background),
+                    bold: selection.bold.or(style.bold),
+                },
+                attributes,
+            );
+        }
+        (style, attributes)
     }
 
     fn at(&mut self, offset: usize) -> TextStyle {
@@ -1611,7 +1714,7 @@ impl Editor {
     }
 }
 
-fn push_editor_row(spans: &mut Vec<TextSpan>, gutter: usize, row: &EditorRow) {
+fn push_editor_row(spans: &mut EditorSpans, gutter: usize, row: &EditorRow) {
     if row.continuation {
         spans.push(TextSpan::plain("\n"));
     }

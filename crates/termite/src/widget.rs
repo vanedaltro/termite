@@ -72,7 +72,7 @@ impl EditorWidget {
         }
     }
 
-    fn unwrapped_scroll(&self, columns: u16, rows: u16) -> (u16, u16) {
+    pub(crate) fn unwrapped_scroll(&self, columns: u16, rows: u16) -> (u16, u16) {
         let (mut x, mut y) = (self.scroll_x, self.scroll_y);
         if self.editor.scroll_anchor == ScrollAnchor::Caret {
             let (column, row, width) = self.editor.caret_cells();
@@ -1164,6 +1164,7 @@ impl Session {
                     timeline: &snapshot.timeline,
                     now: std::time::Duration::ZERO,
                     stream_cache: None,
+                    syntax: None,
                     maximized: None,
                     wall_time: &wall_time,
                 },

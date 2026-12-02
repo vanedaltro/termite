@@ -1315,6 +1315,8 @@ pub(crate) struct Details<'a> {
     pub timeline: &'a Timeline,
     pub now: Duration,
     pub stream_cache: Option<&'a RefCell<StreamCache>>,
+    /// Syntax profiles that editors may select.
+    pub syntax: Option<&'a crate::syntax_profile::SyntaxRegistry>,
     /// A component that replaces the screen's normal arrangement.
     pub maximized: Option<Key>,
     /// The wall time that header clocks display.
@@ -4229,17 +4231,28 @@ impl<'view> Painter<'_, 'view> {
         (column, row)
     }
 
-    fn paint_widget_text(
+    fn paint_widget_attributed_text(
         &mut self,
         key: Key,
         bounds: Rect,
         clip: Rect,
-        text: &crate::RichText,
+        text: &crate::AttributedRichText,
         (rows, min_columns): (u16, u16),
     ) {
-        let (glyphs, offset) = self.aligned_glyphs(text, bounds, None, rows, min_columns);
+        let (glyphs, attributes, offset) =
+            self.aligned_attributed_glyphs(text, bounds, None, rows, min_columns);
         self.record_widget_viewport(key, bounds, rows, offset);
-        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
+        self.paint_glyphs_with_attributes(key, bounds, clip, self.theme.text, glyphs, &attributes);
+    }
+
+    /// Composed paint for an editor that selects a session syntax profile.
+    fn editor_syntax(
+        &self,
+        key: Key,
+        editor: &crate::Editor,
+    ) -> Option<crate::syntax_profile::SyntaxPaint> {
+        let profile = editor.syntax_profile.as_deref()?;
+        self.details.syntax?.paint(key, profile, editor.value())
     }
 
     fn record_widget_viewport(&mut self, key: Key, bounds: Rect, rows: u16, offset: (u16, u16)) {
@@ -4838,13 +4851,14 @@ impl<'view> Painter<'_, 'view> {
                     rows,
                     self.details.selectors.focus == Some(node.key),
                     &layout,
+                    self.editor_syntax(node.key, &widget.editor),
                 );
                 let columns = if self.content_alignment()[0] != AxisAlignment::Start {
                     layout.aligned_width(&widget.editor, scroll, rows)
                 } else {
                     0
                 };
-                self.paint_widget_text(node.key, bounds, clip, &text, (rows, columns));
+                self.paint_widget_attributed_text(node.key, bounds, clip, &text, (rows, columns));
             }
             Kind::Widget(crate::Widget::Table(table)) => {
                 self.paint_table(node.key, bounds, clip, table);
@@ -4869,12 +4883,33 @@ impl<'view> Painter<'_, 'view> {
                 self.record_widget_viewport(node.key, bounds, viewport_rows, offset);
             }
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => {
+                let focused = self.details.selectors.focus == Some(node.key);
                 let (text, scroll) = match (&node.kind, widget) {
                     (Kind::MarkedChart { modes, .. }, crate::Widget::Chart(chart)) => (
-                        chart.display_with_markers(bounds.width, bounds.height, modes),
+                        chart
+                            .display_with_markers(bounds.width, bounds.height, modes)
+                            .into(),
                         None,
                     ),
-                    _ => widget.display(self.details.selectors.focus == Some(node.key), bounds),
+                    (_, crate::Widget::Editor(editor))
+                        if editor.editor.syntax_profile.is_some() =>
+                    {
+                        let rows = bounds.height.min(editor.rows);
+                        let scroll = editor.unwrapped_scroll(bounds.width, rows);
+                        let text = editor.editor.display_attributed(
+                            crate::widget::EDITOR_SELECTION,
+                            scroll,
+                            bounds.width,
+                            rows,
+                            focused,
+                            self.editor_syntax(node.key, &editor.editor),
+                        );
+                        (text, Some(scroll))
+                    }
+                    _ => {
+                        let (text, scroll) = widget.display(focused, bounds);
+                        (text.into(), scroll)
+                    }
                 };
                 if let crate::Widget::Editor(editor) = widget
                     && let Some(scroll) = scroll
@@ -4897,7 +4932,7 @@ impl<'view> Painter<'_, 'view> {
                     }
                     _ => (bounds.height, 0),
                 };
-                self.paint_widget_text(node.key, bounds, clip, &text, metrics);
+                self.paint_widget_attributed_text(node.key, bounds, clip, &text, metrics);
             }
             Kind::Label(text) | Kind::Button { text, .. } => {
                 let base = self.widget_style(node);
