@@ -3434,6 +3434,27 @@ since `d2cc4d3`: key and help binding tables, item grid columns,
 end-anchored scroll regions, styled widget labels, widget part styles,
 structured list items, loading covers and field input restrictions.
 
+### Hosted release candidate on Ubuntu and macOS
+
+The `Consumer conformance` workflow passed on `9776860` on the hosted
+`ubuntu-24.04` and `macos-15` runners, in push run
+[46879486747](https://github.com/vanedaltro/termite/actions/runs/46879486747)
+and pull request run
+[46879496985](https://github.com/vanedaltro/termite/actions/runs/46879496985).
+On each host it passes strict OpenSpec validation, the Ratatui-free
+dependency profiles, the Rust and FFI tests on Rust 1.88, the all-feature
+workspace check, the optional syntax profile tests, the optional
+fullscreen backends, the embedded rendering build, the Chromium browser
+transport check, and the installed six-API consumer replays with and
+without syntax profiles, including the ABI 1.0 clients and the live
+terminal lifecycle.
+
+`9776860` differs from the local candidate `76a8be2` only in
+`tests/verify_transport.py`. The live PTY check had shared one 20 second
+budget across the whole session, which the slower hosted macOS runner
+exhausted part way through. Each chained crossterm check now has its own
+bound, and every request has at least five seconds to answer.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

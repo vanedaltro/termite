@@ -120,7 +120,7 @@
   - [x] Verify both browser blink rates reach their visible and invisible phases during consecutive editor repaints. [Chromium harness](../../../tests/verify_browser.cjs)
   - [x] Rasterize an SVG snapshot and verify italic and wide glyph ink stays within its allocated cells. [Chromium harness](../../../tests/verify_browser.cjs)
   - [x] Verify exact SVG decoration colors at native resolution across blank and wide cells, and retain concealed backgrounds. [Attributed SVG replay](../../../tests/fixtures/transport.ndjson#L23) · [Chromium raster harness](../../../tests/verify_browser.cjs)
-  - [ ] Verify attributed Chromium rendering on the hosted profile.
+  - [x] Verify attributed Chromium rendering on the hosted profile. [Hosted release candidate](release-audit.md#hosted-release-candidate-on-ubuntu-and-macos)
   - [x] Compare mounted inline label markup in Textual Button, Label, Static, OptionList, Tree and Tab against the corresponding Termite scene fields. [Widget label probe](catalog-evidence.md#widget-label-markup)
   - [x] Compare mounted Select preview, option, and empty prompt attributes and SelectionList first-line attributes across selection changes. [Choice label probe](catalog-evidence.md#widget-label-markup)
   - [x] Review the [styled widget label design](design.md#proposed-styled-widget-labels), then implement and verify measurement, state, and inline and enclosing actions across all six installed APIs. [Styled widget labels evidence](release-audit.md#styled-widget-labels-in-abi-1112) and [release candidate](release-audit.md#milestone-6-release-candidate)
@@ -265,9 +265,9 @@ records staged gallery and terminal results for the widget families.
   - [x] Route browser pointer exits, capture loss and outside releases without stale hover or false clicks. [Chromium verifier](../../../tests/verify_browser.cjs)
 - [x] 4.3 Implement deterministic replay, snapshot export, inspection, live stylesheet reload and language-specific authoring helpers.
 - [x] 4.4 Replace Ratatui cell conversion, diffs and backend adapters with Termite-owned terminal output. Preserve fullscreen, fixed and inline modes and the supported Crossterm, Termina, Termion and Termwiz profiles.
-- [ ] 4.5 Run comparable output and lifecycle checks for the replacement adapters. Remove Ratatui dependencies and enforce zero Ratatui packages in manifests, the lockfile and the resolved graphs for all declared release profiles.
+- [x] 4.5 Run comparable output and lifecycle checks for the replacement adapters. Remove Ratatui dependencies and enforce zero Ratatui packages in manifests, the lockfile and the resolved graphs for all declared release profiles. [Hosted release candidate](release-audit.md#hosted-release-candidate-on-ubuntu-and-macos)
   - [x] Verify workspace declarations, lockfile, and 11 resolved dependency profiles. Run the replacement adapter PTYs and bare-metal build on the local candidate. [Rendering profile evidence](release-audit.md#termite-owned-terminal-output)
-  - [ ] Verify the final candidate on the hosted Ubuntu and macOS runners.
+  - [x] Verify the final candidate on the hosted Ubuntu and macOS runners. [Hosted release candidate](release-audit.md#hosted-release-candidate-on-ubuntu-and-macos)
 
 The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md) describe the tested and unsupported combinations.
 
@@ -314,7 +314,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 - [x] Implement the session syntax registry, named themes, query hot replacement, and shared paint behavior with editor state and geometry preserved. [Native profile tests](../../../crates/termite/tests/syntax_profiles.rs) · [Release audit](release-audit.md#textarea-syntax-profiles-in-abi-1119)
 - [x] Expose discovery, trusted host grammar registration and profile selection through Rust, C, C++, Python, Go and Lua. Verify grammar lifetime, failed updates, and clean feature discovery. [ABI 1.119](../../../docs/dashboard-protocol.md#editor-syntax-profiles) · [Six-language grammar check](../../../tests/verify_syntax_grammar.py) · [Release audit](release-audit.md#textarea-syntax-profiles-in-abi-1119)
 - [x] Replay packaged languages and a separately built caller-provided grammar. Verify syntax after Unicode edits and undo, during resize, and through browser and PTY frames. [Catalog replay](../../../tests/fixtures/editor-syntax-catalog.ndjson) · [Profile replay](../../../tests/fixtures/editor-syntax-profiles.ndjson) · [Switching replay](../../../tests/fixtures/editor-syntax-switching.ndjson) · [Release audit](release-audit.md#textarea-syntax-profiles-in-abi-1119)
-- [ ] Verify feature-enabled and feature-free installs on the declared hosts, ABI 1.0 compatibility, and the alloc-only and Ratatui-free graphs. Record the evidence in the support matrix.
+- [x] Verify feature-enabled and feature-free installs on the declared hosts, ABI 1.0 compatibility, and the alloc-only and Ratatui-free graphs. Record the evidence in the support matrix. [Hosted release candidate](release-audit.md#hosted-release-candidate-on-ubuntu-and-macos)
 
 ### Proposed tab stops in rendered text
 
