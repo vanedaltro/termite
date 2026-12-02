@@ -2147,6 +2147,7 @@ struct SceneEditorOptions {
     cursor_line: Option<SceneTextStyle>,
     matching_bracket: Option<SceneTextStyle>,
     caret_blink: bool,
+    restrict: Option<crate::FieldRestriction>,
 }
 
 impl SceneEditorOptions {
@@ -2188,6 +2189,7 @@ impl SceneEditorOptions {
         };
         editor.set_cursor_decorations(style(self.cursor_line)?, style(self.matching_bracket)?)?;
         editor.caret_blink = self.caret_blink;
+        editor.set_restriction(self.restrict)?;
         Ok(editor)
     }
 }

@@ -7,13 +7,14 @@ use termite::{
     AttributedRichText, BindingScope, Breakpoints, Chart, ChartAlignment, ChartAxis, ChartDataset,
     ChartDatasetKind, ChartLegend, ChartLegendLimit, ChartLegendPosition, ChartPoint,
     ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind, ClockFormat, Color,
-    DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup, FooterOptions,
-    FooterPresentation, GradientStop, HeaderAction, HeaderClock, HeaderOptions, InteractionInput,
-    KeyBinding, KeySymbol, Keymap, LoadingCover, MarkerBatch, MarkerMode, MarkerShape, Modifiers,
-    Node, Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar,
-    RichText, RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session,
-    Shortcut, Size, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme,
-    TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
+    DrawingShape, DrawingStep, EditEvent, EditMode, Editor, Event, FieldInputType,
+    FieldRestriction, FooterGroup, FooterOptions, FooterPresentation, GradientStop, HeaderAction,
+    HeaderClock, HeaderOptions, InteractionInput, KeyBinding, KeySymbol, Keymap, LoadingCover,
+    MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity,
+    Pane, Point, PointerButton, PointerKind, ProgressBar, RichText, RuntimeEvent, ScrollMotion,
+    ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut, Size, SystemCommands,
+    TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions, Tree, TreeChildren,
+    TreeEntry, Widget, WidgetOutcome, browser::BrowserHost,
 };
 use termite::{ListItem, StructuredList};
 
@@ -219,6 +220,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         while screen_overlays && let Some(event) = session.poll_widget()? {
+            if let WidgetOutcome::Edit {
+                event: EditEvent::Restricted,
+            } = event.outcome
+            {
+                eprintln!("Restricted(key={})", event.key);
+            }
             eprintln!("Widget(key={}, {:?})", event.key, event.outcome);
         }
         while let Some(click) = session.poll_click()? {
@@ -1089,10 +1096,26 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                         ),
                     ),
                 ),
+                // An integer field of at most four graphemes on the row below.
+                Node::widget(16, Widget::editor(restricted_field(), 1)),
             ],
         )
         .identified("stage"),
     )
+}
+
+/// An integer field of at most four graphemes that rejects other edits.
+fn restricted_field() -> Editor {
+    let mut editor = Editor::new(EditMode::Field, "");
+    editor
+        .set_restriction(Some(
+            FieldRestriction::new()
+                .input_type(FieldInputType::Integer)
+                .max_length(std::num::NonZeroUsize::new(4).expect("nonzero length"))
+                .bell(true),
+        ))
+        .expect("field restriction");
+    editor
 }
 
 fn configure_workspace(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {

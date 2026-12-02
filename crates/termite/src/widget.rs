@@ -1426,7 +1426,24 @@ impl Session {
             }
             self.invalidate(Invalidation::Paint);
         }
+        if event == EditEvent::Restricted {
+            self.restricted_bell(key)?;
+        }
         Ok(event)
+    }
+
+    /// Ring the bell for a rejected edit when the field's restriction asks for it.
+    /// An unavailable bell, such as on a headless session, is not an error.
+    fn restricted_bell(&mut self, key: Key) -> Result<(), Error> {
+        let bell = matches!(
+            self.widget(key),
+            Some(Widget::Editor(widget))
+                if widget.editor.restriction().is_some_and(|restriction| restriction.bell)
+        );
+        if bell {
+            self.bell()?;
+        }
+        Ok(())
     }
 
     /// Inspect the current value of a mounted field without submitting it.
@@ -1816,9 +1833,18 @@ impl Session {
             }
             _ => None,
         };
+        let restricted = matches!(
+            outcome,
+            WidgetOutcome::Edit {
+                event: EditEvent::Restricted
+            }
+        );
         self.queue_widget(key, outcome);
         if let Some(trigger) = validation {
             self.queue_field_validation(key, trigger);
+        }
+        if restricted {
+            self.restricted_bell(key)?;
         }
         if rows_changed {
             self.invalidate(Invalidation::Layout);

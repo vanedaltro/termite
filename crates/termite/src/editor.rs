@@ -63,6 +63,8 @@ pub enum EditEvent {
     Submitted(String),
     ReadOnly,
     LimitExceeded,
+    /// The field's input restriction rejected the edit and kept the previous state.
+    Restricted,
     ValidationError(&'static str),
 }
 
@@ -118,6 +120,7 @@ pub struct Editor {
     allow_empty: bool,
     validate_on: Vec<crate::ValidationTrigger>,
     template: Option<crate::InputTemplate>,
+    restriction: Option<crate::FieldRestriction>,
     pub placeholder: String,
     pub mask: Option<char>,
     pub indent: String,
@@ -170,6 +173,7 @@ impl Editor {
             allow_empty: false,
             validate_on: Vec::new(),
             template: None,
+            restriction: None,
             placeholder: String::new(),
             mask: None,
             indent: "    ".into(),
@@ -284,6 +288,9 @@ impl Editor {
         }
         if self.completion.is_some() {
             return Err("completion providers require a field without a template");
+        }
+        if self.restriction.is_some() {
+            return Err("input restrictions require a field without a template");
         }
         if self.template.as_ref() == Some(&template) {
             return Ok(());
@@ -437,6 +444,25 @@ impl Editor {
         template.into_iter().chain(legacy).chain(configured)
     }
 
+    /// Configure an opt-in restriction that rejects disallowed edits.
+    ///
+    /// The current value is kept even when the restriction would reject it.
+    pub fn set_restriction(
+        &mut self,
+        restriction: Option<crate::FieldRestriction>,
+    ) -> Result<(), &'static str> {
+        if restriction.is_some() && (self.mode != EditMode::Field || self.template.is_some()) {
+            return Err("input restrictions require a field without a template");
+        }
+        self.restriction = restriction;
+        Ok(())
+    }
+
+    /// The configured input restriction.
+    pub fn restriction(&self) -> Option<&crate::FieldRestriction> {
+        self.restriction.as_ref()
+    }
+
     /// Configure an opt-in host completion provider for a field.
     ///
     /// Reconfiguring an identical provider keeps its pending request and cache.
@@ -570,6 +596,13 @@ impl Editor {
         }
         if self.state.text[range.clone()] == pending {
             return EditEvent::Ignored;
+        }
+        if let Some(restriction) = &self.restriction {
+            let mut candidate = self.state.text.clone();
+            candidate.replace_range(range.clone(), &pending);
+            if !restriction.allows(&candidate) {
+                return EditEvent::Restricted;
+            }
         }
         self.push_undo(self.state.clone());
         self.redo.clear();

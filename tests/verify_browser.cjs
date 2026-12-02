@@ -684,9 +684,42 @@ async function verifyScreenOverlay(page) {
             const {cells, columns} = window.lastTermiteFrame;
             return cells[17 * columns + column].symbol === "界" && cells[17 * columns + column].bold;
         }, styledColumn);
+        // One more row reveals an integer field of at most four graphemes.
+        // Rejected keys and paste keep its value, and each reports one restriction.
+        await page.setViewportSize({width: 128, height: 320});
+        await page.waitForFunction(() => window.lastTermiteFrame.rows === 20);
+        const restrictions = () => [...trace.matchAll(/Restricted\(key=16\)/g)].length;
+        const restrictedTo = async (count) => {
+            for (let attempt = 0; attempt < 100 && restrictions() < count; attempt += 1) {
+                await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            assert.equal(restrictions(), count, trace);
+        };
+        const fieldValue = (text) => page.waitForFunction((text) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(18 * columns, 18 * columns + 6).map((cell) => cell.symbol).join("") === text;
+        }, text);
+        await page.mouse.click(4, 18 * 16 + 8);
+        await page.keyboard.type("-1a2.5");
+        await fieldValue("-125  ");
+        await restrictedTo(2);
+        const pasteText = (text) => page.locator("#screen").evaluate((screen, text) => {
+            const data = new DataTransfer();
+            data.setData("text/plain", text);
+            screen.dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, bubbles: true}));
+        }, text);
+        await pasteText("9");
+        await restrictedTo(3);
+        await page.keyboard.press("Backspace");
+        await fieldValue("-12   ");
+        await pasteText("7x");
+        await restrictedTo(4);
+        await pasteText("7");
+        await fieldValue("-127  ");
+        assert.equal(restrictions(), 4);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, the gradient progress bar, styled label targets and a hover stylesheet transition");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, the gradient progress bar, styled label targets, a hover stylesheet transition and field input restrictions");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

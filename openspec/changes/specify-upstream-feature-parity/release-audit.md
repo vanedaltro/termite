@@ -3336,6 +3336,77 @@ Integration into `verify/milestone-6-handoff`:
 - **Not run after the merge:** the installed C, C++, Python, Go and Lua
   replays and Chromium. They run in the release suite.
 
+### Field input restrictions by type, pattern and maximum length in ABI 1.120
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Field input restrictions add the opt-in field option `restrict` with
+`type` (`text`, `integer`, `number`), `pattern`, `max_length` (a positive
+number of graphemes) and `bell`. Rust exposes `FieldRestriction`,
+`FieldInputType`, `Editor::set_restriction` and `EditEvent::Restricted`.
+
+The shared replay
+[`field-restrictions.ndjson`](../../../tests/fixtures/field-restrictions.ndjson)
+has 171 requests over five fields and passes natively. It reproduces the
+pinned Textual probe:
+
+- `-1a2.5` typed into an integer field gives `-125` with 2 `restricted`
+  events. Accepted characters still produce `changed` and
+  `field_validation` events.
+- `abcdef` with `max_length: 3` gives `abc` with 3 `restricted` events.
+- The pattern `[a-c]*` rejects `x` and `d`, and the caret stays at its
+  mid-value offset.
+
+The replay also covers:
+
+- undo skips rejected edits
+- whole-paste rejection over a select-all selection, with the selection
+  kept
+- a Ctrl+V paste from the session clipboard
+- `apply_editor_suggestion` returning `restricted` and then `changed`
+- a masked number field combined with a pattern and a length limit
+- Backspace, Delete and Ctrl+X rejected when the value must stay nonempty
+- a headless `bell: true` field that reports the event without failing
+
+The 11 native tests in
+[`field_restrictions.rs`](../../../crates/termite/tests/field_restrictions.rs)
+pass. They cover the type expressions checked against Python `re` with the
+pinned patterns, grapheme-counted length, and rejected Rust configurations
+(document mode, template in either order). They also cover 8 rejected
+scene options: document mode, template, `max_length` 0 or -1, unknown
+type, invalid pattern, unknown field and a non-boolean bell. Each keeps
+the previous field. The rest cover kept redo history, read-only taking
+precedence, kept programmatic values, a restricted cut keeping the
+clipboard, completion acceptance, and suggestions.
+
+Branch gate results:
+
+- `cargo test --workspace --all-targets --locked`: 56 suites, 279 passed,
+  0 failed.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked`: clean.
+- clippy: no warnings in the touched files.
+- `tests/verify_dependency_profiles.py` passes.
+- `openspec validate --all --strict`: 13 of 13 passed.
+
+The live terminal (26x8 crossterm fullscreen) and Chromium checks both
+passed natively on the branch.
+
+- **ABI:** the branch marked the protocol entry "ABI 1.NEXT". The merge
+  assigned ABI 1.120.
+- **Merge resolution:** the unit merged after the TextArea syntax
+  profiles. The PTY check runs `verify_live_field_restrictions` after the
+  item grid, editor decoration, scroll anchor and syntax checks. Editor
+  scene options keep the cursor decorations, caret blink and `restrict`
+  together. In the Chromium overlay scene the styled tree label keeps key
+  15 on row 17, and the restricted field moves to key 16 on row 18, so the
+  check grows the viewport to 20 rows and counts `Restricted(key=16)`.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `RUSTUP_TOOLCHAIN=1.88.0
+  cargo test --workspace --all-targets --locked` passes with 69 suites,
+  361 passed and 0 failed. Native replay passes 189 of 189 registered
+  fixtures.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

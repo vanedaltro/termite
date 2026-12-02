@@ -771,6 +771,57 @@ def verify_live_keymaps(request, send, wait, output, master):
     press(b"\x1bOP", b'"action":74')
 
 
+def verify_live_field_restrictions(request, send, wait, output, master):
+    """Real keys and bracketed paste are rejected by field restrictions, with an opt-in bell."""
+    request({"op": "submit", "root": {"kind": "column", "key": 91, "children": [
+        {"kind": "editor", "key": 92, "mode": "field", "value": "", "rows": 1,
+         "options": {"restrict": {"type": "integer", "bell": True}}},
+        {"kind": "editor", "key": 93, "mode": "field", "value": "", "rows": 1,
+         "options": {"restrict": {"max_length": 2}}},
+    ]}}, b'"lifecycle"')
+    request({"op": "focus", "key": 92}, b"null")
+
+    def press(sequence, marker):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b'}\n')
+
+    press(b"1", b'"kind":"updated"')
+    assert b"\x07" not in output, output
+    request({"op": "poll_widget"}, b'"event":"changed"')
+    press(b"a", b'"kind":"updated"')
+    assert output.count(b"\x07") == 1, output
+    request({"op": "poll_widget"}, b'"event":"restricted"')
+    press(b"\x1b[200~2a\x1b[201~", b'"kind":"updated"')
+    assert output.count(b"\x07") == 1, output
+    request({"op": "poll_widget"}, b'"event":"restricted"')
+    press(b"\x1b[200~-0\x1b[201~", b'"kind":"updated"')
+    assert output.count(b"\x07") == 1, output
+    request({"op": "poll_widget"}, b'"event":"restricted"')
+    press(b"2", b'"kind":"updated"')
+    assert b"\x07" not in output, output
+    request({"op": "poll_widget"}, b'"event":"changed"')
+    request({"op": "widget_state", "key": 92}, b'"value":"12"')
+    assert b'"cursor":2' in output, output
+    request({"op": "focus", "key": 93}, b"null")
+    for character in b"abc":
+        press(bytes([character]), b'"kind":"updated"')
+    assert b"\x07" not in output, output
+    request({"op": "poll_widget"}, b'"event":"changed"')
+    request({"op": "poll_widget"}, b'"event":"changed"')
+    request({"op": "poll_widget"}, b'"event":"restricted"')
+    request({"op": "poll_widget"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The terminal writes only changed cells, so inspect the committed values.
+    request({"op": "inspect_cell", "column": 1, "row": 0}, b'"symbol":"2"')
+    request({"op": "inspect_cell", "column": 2, "row": 0}, b'"symbol":" "')
+    request({"op": "inspect_cell", "column": 1, "row": 1}, b'"symbol":"b"')
+    request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
+
+
 def verify_live_deferred_mount(request, wait, output):
     """A live frame leaves deferred and staged nodes out, then the next frames add them."""
     request({"op": "submit", "root": {"kind": "column", "key": 70, "children": [
@@ -1265,6 +1316,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_editor_decorations(master, send, request, wait, output)
             verify_live_scroll_anchor(request, send, wait, output, master)
             verify_live_syntax(request, send, wait, output, master)
+            verify_live_field_restrictions(request, send, wait, output, master)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")

@@ -336,6 +336,26 @@ fixture, named in its task, that runs through all six installed APIs.
   Termite reports a `restricted` widget event instead and emits the bell
   only when the field requests it. This keeps restriction independent of
   the [bell transport effect](#proposed-clipboard-export-and-terminal-bell).
+- Input restrictions are the field option `restrict` with `type`,
+  `pattern`, `max_length` and `bell`, and Rust's `FieldRestriction`. Like
+  Textual's `Input.replace`, each edit checks the value it would produce
+  against length, then pattern, then the pinned `integer` and `number`
+  expressions, so deletions, cuts, applied suggestions and accepted
+  completions are restricted too. A paste is checked as one edit after the
+  existing field normalization turns line breaks into spaces. Textual
+  instead keeps the first pasted line.
+- `max_length` counts graphemes, like the `length` validator and the
+  caret. Textual counts code points, so the two differ only for combining
+  sequences. Zero is rejected rather than meaning no limit.
+- Textual's `type` also adds an Integer or Number validator. Termite
+  keeps restrictions independent of validation, so applications pair
+  `type` with an `integer` or `number` validator when they need one.
+- Submitted values, undo and redo are not checked, as Textual does not
+  check assigned values. A restricted cut leaves the session clipboard
+  unchanged, while Textual copies before the rejected deletion. Templates
+  already filter their slots, so a templated field rejects `restrict`.
+  The replay case is `tests/fixtures/field-restrictions.ndjson`. The live
+  terminal check verifies the bell byte only for a field that opts in.
 - The event `Load`, `suspend_process`, process exit codes, URL opening,
   file delivery, signals and data binding belong to the host language.
   The [catalog evidence](catalog-evidence.md#mapped-documentation-families)
