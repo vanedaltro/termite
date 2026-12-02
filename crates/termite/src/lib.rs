@@ -123,7 +123,7 @@ pub use output::{OutputDelivery, OutputSender, OutputStream, OutputSubscription,
 use overlay::Overlays;
 pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
-pub use palette::{CommandEntry, CommandMatch, CommandQuery};
+pub use palette::{CommandEntry, CommandMatch, CommandMatchMode, CommandQuery, fuzzy_match};
 pub use panes::{CollapsibleSymbols, Pane, PaneMode, TabStrip, TabTrack};
 pub use progress_bar::{GradientStop, ProgressBar, ProgressBarSegment, eta_text};
 pub use raster::MarkerMode;

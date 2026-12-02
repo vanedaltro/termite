@@ -153,6 +153,62 @@ def verify_live_tooltip(master, send, request, wait, output):
     request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
 
 
+def verify_live_command_fuzzy(master, send, request, wait, output):
+    """Keys typed in a real terminal drive an opt-in fuzzy query whose offsets mark cells."""
+    def reply(payload, marker, end=b'}\n'):
+        request(payload, marker)
+        wait(end)
+        line = output.decode(errors="replace").strip().splitlines()[-1]
+        return json.loads(re.split(r"\x1b\[[0-9;?]*[A-Za-z]", line)[-1])
+
+    field = {"kind": "editor", "key": 81, "mode": "field"}
+    request({"op": "submit", "root": {"kind": "column", "key": 80, "children": [field]}},
+            b'"lifecycle"')
+    request({"op": "focus", "key": 81}, b"null")
+    for key in (b"q", b"t"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, key)
+        wait(b'"target":81')
+        wait(b'}\n')
+    text = reply({"op": "widget_state", "key": 81}, b'"value"')["value"]
+    assert text == "qt", text
+    request({"op": "set_command_providers", "providers": ["app", "system"]}, b"null")
+    query = reply({"op": "begin_command_query", "text": text, "mode": "fuzzy"}, b'"ticket"')
+    assert query["mode"] == "fuzzy", query
+
+    def entry(id, label, action):
+        return {"id": id, "label": label, "description": "", "available": True, "action": action}
+
+    for provider, entries in [
+        ("system", [entry("start", "Quick start", 3), entry("theme", "Theme", 4)]),
+        ("app", [entry("shot", "Screenshot", 5), entry("quit", "Quit", 1),
+                 entry("quiet", "Toggle quiet mode", 2)]),
+    ]:
+        request({"op": "publish_commands", "ticket": query["ticket"], "provider": provider,
+                 "entries": entries}, b'{"accepted":true}')
+    matches = reply({"op": "command_matches"}, b'"offsets"', end=b']\n')
+    assert [(row["entry"]["label"], row["offsets"]) for row in matches] == [
+        ("Quit", [0, 3]), ("Toggle quiet mode", [7, 11]), ("Quick start", [0, 7]),
+    ], matches
+    # Paint each ranked label with its matched characters in bold.
+    rows = [{"kind": "rich_text", "key": 90 + index, "spans": [
+        {"text": character, "style": {"bold": offset in row["offsets"]}}
+        for offset, character in enumerate(row["entry"]["label"])
+    ]} for index, row in enumerate(matches)]
+    request({"op": "submit", "root": {"kind": "column", "key": 80, "children": [field, *rows]}},
+            b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    for column, row, symbol, bold in [(0, 1, "Q", True), (1, 1, "u", False), (3, 1, "t", True),
+                                      (7, 2, "q", True), (11, 2, "t", True), (0, 2, "T", False),
+                                      (0, 3, "Q", True), (7, 3, "t", True)]:
+        cell = reply({"op": "inspect_cell", "column": column, "row": row}, b'"symbol"')
+        assert (cell["symbol"], cell["bold"]) == (symbol, bold), (column, row, cell)
+    request({"op": "invoke_command", "provider": "app", "id": "quit"}, b'{"action":1,"kind":"action"}')
+    request({"op": "command_matches"}, b"[]")
+
+
 def verify_live_component_notifications(master, slave, process, send, request, wait):
     """Real terminal resizes and pointer drags reach subscribed components as notifications."""
     request({"op": "stylesheet", "css": "#half { width: 50%; }"}, b"null")
@@ -968,6 +1024,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_tooltip(master, send, request, wait, output)
             verify_live_scroll_motion(master, send, request, wait, output)
             verify_live_component_notifications(master, slave, process, send, request, wait)
+            verify_live_command_fuzzy(master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

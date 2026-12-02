@@ -389,6 +389,7 @@ async function verify() {
         await verifyClipboard(page);
         await verifyHeaderClock(page);
         await verifyComponentNotifications(page);
+        await verifyCommandFuzzy(page);
     } finally {
         if (browser) await browser.close();
         output.close();
@@ -1178,6 +1179,51 @@ async function verifyComponentNotifications(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified component show, resize, capture and release notifications from viewport resizes and a real drag");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyCommandFuzzy(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--command-fuzzy"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 96});
+        await page.goto(url);
+        // Each expected row lists its label and the columns painted in bold.
+        const rows = (expected) => page.waitForFunction((expected) => {
+            const frame = window.lastTermiteFrame;
+            if (frame?.columns !== 24 || frame.rows !== 6) return false;
+            return expected.every(([label, bold], index) => {
+                const cells = frame.cells.slice((index + 1) * 24, (index + 2) * 24);
+                const text = cells.map((cell) => cell.symbol || " ").join("").trimEnd();
+                return text === label && cells.every((cell, column) =>
+                    column >= label.length || Boolean(cell.bold) === bold.includes(column));
+            });
+        }, expected);
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 24);
+        await page.keyboard.type("qt");
+        await rows([["Quit", [0, 3]], ["Toggle quiet mode", [7, 11]], ["Quick start", [0, 7]], ["", []]]);
+        await page.keyboard.press("Backspace");
+        await page.keyboard.press("Backspace");
+        await page.keyboard.type("sc");
+        await rows([["Screenshot", [0, 1]], ["", []]]);
+        await page.keyboard.press("Backspace");
+        await page.keyboard.press("Backspace");
+        await page.keyboard.type("tq");
+        await rows([["Toggle quiet mode", [0, 7]], ["", []]]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /Ranked\("qt", quit\[0, 3\] quiet\[7, 11\] start\[0, 7\]\)/);
+        assert.match(trace, /Ranked\("", shot\[\] quit\[\] quiet\[\] start\[\] theme\[\]\)/);
+        console.log("Chromium verified fuzzy command ranking, exclusion and matched offsets from typed queries");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();
