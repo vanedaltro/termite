@@ -246,7 +246,7 @@
   - [x] Verify cell markers and explicit Braille occupancy through all six installed consumers. [Drawing marker replay](../../../tests/fixtures/drawing-markers.ndjson)
   - [x] Verify multi-row sparkline scaling, direction, styled and absent samples, custom glyphs, and the legacy one-row path. [Sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson)
   - [x] Compare the pinned Sparkline's bucket reducers, sparse data and resize against the current Termite sample-window modes. [Mounted sparkline probe](catalog-evidence.md#sparkline-bucket-summaries)
-  - [ ] Review the [sparkline summary design](design.md#proposed-sparkline-bucket-summaries), then implement and verify bucket reducers, scaling and resize through all six installed APIs.
+  - [x] Review the [sparkline summary design](design.md#proposed-sparkline-bucket-summaries), then implement and verify bucket reducers, scaling and resize through all six installed APIs. [Sparkline buckets](../../../tests/fixtures/sparkline-buckets.ndjson), [visuals tests](../../../crates/termite/tests/visuals.rs), [audit](release-audit.md#sparkline-bucket-summaries-in-abi-198)
   - [x] Compare the pinned progress bar's gradient, fractional fill, independent status slots and missing or zero totals. [Mounted progress probe](catalog-evidence.md#progress-bar-gradient-and-status)
   - [ ] Review the [progress presentation design](design.md#proposed-progress-bar-gradient-and-status), then implement and verify configured gradients, status slots and determinate states through all six APIs and display profiles.
   - [x] Probe the pinned indicator's repaint, reduced-motion, custom cover, geometry and input behavior. [Loading indicator evidence](catalog-evidence.md#loading-indicator-and-component-cover)

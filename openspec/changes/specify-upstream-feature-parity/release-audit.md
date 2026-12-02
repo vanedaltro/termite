@@ -1829,6 +1829,66 @@ locally:
 The fixture has not yet been replayed through the five installed
 non-Rust APIs. That happens in the release suite.
 
+### Sparkline bucket summaries in ABI 1.98
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Termite adds an opt-in `presentation.summary` (`maximum`, `minimum`,
+`mean`) that splits the full series into `min(width, samples)` buckets.
+Bucket i of k covers floor(i*n/k)..floor((i+1)*n/k). The buckets are
+recomputed when the allocated width changes.
+
+The new replay fixture
+[`sparkline-buckets.ndjson`](../../../tests/fixtures/sparkline-buckets.ndjson)
+(43 replies) covers:
+
+- the pinned 12-sample series at three and four columns for all three
+  reducers, next to the unchanged legacy and enhanced sample-window rows
+  (`▁█▄` and `▁▂▂`);
+- rebucketing a two-row right-to-left plot across resizes from 6 to 4
+  to 3 columns;
+- an exact fractional mean with explicit bounds (`▆▄`; truncating the
+  mean would draw `▄`);
+- missing and styled samples under all three reducers, with
+  inspect_cell checks of bucket and absent styles, and clamping to the
+  bounds;
+- keyed switches between reducers and the individual-sample view, each
+  with an empty lifecycle;
+- an empty series, a singleton, a viewport wider than the data, and a
+  constant series.
+
+Branch gate results:
+
+- `cargo test --workspace --all-targets --locked`: 46 test binaries,
+  205 passed, 0 failed. This includes four new tests in
+  [`visuals.rs`](../../../crates/termite/tests/visuals.rs): bucket
+  ranges up to `usize::MAX`, rebucketing through the Rust API on resize,
+  fractional and extreme `i64` means, and rejected reducers or inverted
+  bounds leaving the mounted plot intact.
+- Native replay: all 160 registered fixtures pass.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` passes.
+- `openspec validate --all --strict`: 13 items passed.
+- `verify_dependency_profiles.py` passes (no Ratatui).
+- The `termite-render` build for `thumbv7em-none-eabihf` passes.
+- `cargo fmt --check` is clean.
+
+The branch marked the new `dashboard-protocol.md` entry "ABI 1.NEXT".
+The merge assigned ABI 1.98. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 209 tests in
+  47 suites with 0 failures.
+- Native replay of all 161 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The fixture replays through all six installed APIs in the release
+suite. That suite was not run in this step.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
