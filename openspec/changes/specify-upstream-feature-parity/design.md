@@ -95,6 +95,21 @@ replacement. Verify multiple pending requests, failure and retry,
 mixed expanded state, resize, and mounted keyboard input.
 [Mounted comparison](catalog-evidence.md#tree-branch-navigation-and-sibling-expansion)
 
+Implementation notes:
+
+- Shift+Space is always on, matching the pinned binding. Before this
+  change the tree left the key unhandled, so no existing input changes.
+- Termite trees have no single root node, so top-level entries are
+  siblings of each other. Upstream returns early only for its root.
+- The press emits the existing per-branch events, in sibling order,
+  and only for branches whose state changes. Each unloaded or failed
+  directory takes the next ticket. A collapsed pending directory
+  reuses its outstanding ticket. No new event kind is needed.
+- A sibling group with no branches leaves the key unhandled, as Space
+  does on a leaf.
+- [Replay](../../../tests/fixtures/tree-sibling-expansion.ndjson) ·
+  [Rust tests](../../../crates/termite/tests/tree.rs)
+
 ## Proposed click chains
 
 Track one in-progress press and the last completed chain in the

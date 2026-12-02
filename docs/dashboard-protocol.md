@@ -946,6 +946,19 @@ parent's next sibling. Shift+Right moves directly to the parent's
 next sibling. A missing branch destination returns the cursor to the
 first visible node when the navigation resolves through a parent.
 
+ABI 1.NEXT adds Shift+Space to expand or collapse the current node's
+siblings, including the node itself. Top-level entries are siblings
+of each other. When none of the expandable siblings is expanded, each
+one expands; otherwise every expanded sibling collapses. Each changed
+branch reports its own `tree_expanded` event in sibling order, and
+each unloaded or failed directory reports its own
+`directory_requested` with a distinct ticket. A collapsed directory
+whose request is still pending expands again without a new ticket.
+Results are accepted per ticket in any order, and tickets for a
+removed entry or a changed directory path are rejected. The cursor
+stays on the current node and is revealed after the layout changes.
+A sibling group without branches leaves the key unhandled.
+
 A `table` takes `columns` with `key`, `header`, `width`, and optional
 `footer`, plus `rows` with `key` and a `cells` object keyed by column ID.
 Table `options` include `height`, `pinned_rows`, `pinned_columns`, `header`,
