@@ -162,6 +162,7 @@ fn priority_hints_and_key_phases_match_dispatch() {
         priority,
         label: label.into(),
         repeat,
+        id: None,
     };
     session
         .bind_key(BindingScope::Component(2), binding(10, 1, "Editor", true))

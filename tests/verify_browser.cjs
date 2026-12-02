@@ -379,6 +379,7 @@ async function verify() {
         await verifyScrollMotion(page);
         await verifyTabTrack(page);
         await verifyMaximize(page);
+        await verifyKeymaps(page);
         await verifyNotifications(page);
         await verifyClipboard(page);
         await verifyHeaderClock(page);
@@ -804,6 +805,46 @@ async function verifyMaximize(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified maximize and restore with live Tab, pointer, resize and retained edits");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyKeymaps(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--keymaps"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 240, height: 64});
+        await page.goto(url);
+        const footer = (text) => page.waitForFunction((text) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 30 && frame.cells.slice(30, 30 + text.length)
+                .map((cell) => cell.symbol).join("") === text;
+        }, text);
+        const press = async (key) => {
+            const start = await page.evaluate(() => window.termiteFrames.length);
+            await page.keyboard.press(key);
+            await page.waitForFunction((start) => window.termiteFrames.slice(start)
+                .some((event) => event.input.kind === "key" && event.input.phase === "press"), start);
+            return page.evaluate((start) => window.termiteFrames.slice(start)
+                .filter((event) => event.input.kind === "key" && event.input.phase === "press")
+                .map((event) => event.outcome.action ?? null), start);
+        };
+        await footer("F1 Ring  F3 Remap");
+        assert.deepEqual(await press("F1"), [96]);
+        // F3 installs the keymap; only F2 reaches the identified binding afterwards.
+        assert.deepEqual(await press("F3"), [95]);
+        await footer("F2 Ring  F3 Remap");
+        assert.deepEqual(await press("F1"), [null]);
+        assert.deepEqual(await press("F2"), [96]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified keymap dispatch and footer hints for a remapped binding");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

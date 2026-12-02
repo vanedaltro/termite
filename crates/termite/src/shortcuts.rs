@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -60,6 +60,98 @@ pub struct KeyBinding {
     pub priority: i32,
     #[serde(default)]
     pub repeat: bool,
+    /// A stable identifier that a [`Keymap`] entry can remap to other chords.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+}
+
+impl KeyBinding {
+    pub fn new(shortcut: Shortcut, action: ActionId, label: impl Into<String>) -> Self {
+        Self {
+            shortcut,
+            action,
+            label: label.into(),
+            priority: 0,
+            repeat: false,
+            id: None,
+        }
+    }
+
+    pub fn with_priority(mut self, priority: i32) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    pub fn with_repeat(mut self, repeat: bool) -> Self {
+        self.repeat = repeat;
+        self
+    }
+
+    /// Identifies the binding so that a keymap can replace its chord.
+    pub fn with_id(mut self, id: impl Into<String>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+}
+
+/// Replacement chords for identified bindings. An entry replaces the declared
+/// chord of every registration that carries its identifier, in every scope.
+/// Entries may name identifiers that are not registered yet.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(transparent)]
+pub struct Keymap(BTreeMap<String, Vec<Shortcut>>);
+
+impl Keymap {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds or replaces the chords for one binding identifier.
+    pub fn with_entry(
+        mut self,
+        id: impl Into<String>,
+        chords: impl IntoIterator<Item = Shortcut>,
+    ) -> Self {
+        self.0.insert(id.into(), chords.into_iter().collect());
+        self
+    }
+
+    pub fn get(&self, id: &str) -> Option<&[Shortcut]> {
+        self.0.get(id).map(Vec::as_slice)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &[Shortcut])> {
+        self.0
+            .iter()
+            .map(|(id, chords)| (id.as_str(), chords.as_slice()))
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn validate(&self) -> Result<(), Error> {
+        for (id, chords) in &self.0 {
+            validate_id(id)?;
+            let mut seen = HashSet::new();
+            if chords.is_empty() || !chords.iter().all(|chord| seen.insert(chord)) {
+                return Err(Error::InvalidKeymap);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn validate_id(id: &str) -> Result<(), Error> {
+    if id.trim().is_empty() {
+        Err(Error::InvalidKeymap)
+    } else {
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,55 +167,111 @@ struct Registration {
 }
 
 #[derive(Default)]
-pub(crate) struct Shortcuts(Vec<Registration>);
+pub(crate) struct Shortcuts {
+    registrations: Vec<Registration>,
+    keymap: Keymap,
+}
 
 impl Shortcuts {
+    /// The chords that currently reach a registration: its keymap entry, or
+    /// the declared chord when the keymap does not name its identifier.
+    fn chords<'a>(&'a self, registration: &'a Registration) -> &'a [Shortcut] {
+        self.remapped(registration)
+            .unwrap_or(std::slice::from_ref(&registration.binding.shortcut))
+    }
+
+    fn remapped(&self, registration: &Registration) -> Option<&[Shortcut]> {
+        registration
+            .binding
+            .id
+            .as_deref()
+            .and_then(|id| self.keymap.get(id))
+    }
+
+    /// A registration that keeps its declared chord loses it to a remapped
+    /// registration of the same owner that takes that chord.
+    fn shadowed(&self, registration: &Registration) -> bool {
+        self.remapped(registration).is_none()
+            && self.registrations.iter().any(|other| {
+                other.owner == registration.owner
+                    && self
+                        .remapped(other)
+                        .is_some_and(|chords| chords.contains(&registration.binding.shortcut))
+            })
+    }
+
+    fn reaches(&self, registration: &Registration, shortcut: &Shortcut) -> bool {
+        self.chords(registration).contains(shortcut) && !self.shadowed(registration)
+    }
+
     pub(crate) fn hints_for(&self, components: &Components, focus: Option<Key>) -> Vec<KeyBinding> {
         let context = BindingContext::new(components, focus);
         let mut seen = HashSet::new();
-        self.0
-            .iter()
-            .filter_map(|registration| {
-                let shortcut = &registration.binding.shortcut;
-                seen.insert(shortcut)
-                    .then(|| self.winner(shortcut, &context))
-                    .flatten()
-                    .cloned()
-            })
-            .collect()
+        let mut hints = Vec::new();
+        for registration in &self.registrations {
+            for shortcut in self.chords(registration) {
+                if !seen.insert(shortcut) {
+                    continue;
+                }
+                if let Some(winner) = self.winner(shortcut, &context) {
+                    hints.push(KeyBinding {
+                        shortcut: shortcut.clone(),
+                        ..winner.clone()
+                    });
+                }
+            }
+        }
+        hints
     }
 
+    /// The highest priority, nearest registration for a chord. Ties keep the
+    /// earliest registration.
     fn winner(&self, shortcut: &Shortcut, context: &BindingContext) -> Option<&KeyBinding> {
-        self.0
-            .iter()
-            .filter(|item| item.binding.shortcut == *shortcut)
-            .filter_map(|item| {
-                let distance = match item.owner {
-                    Owner::Global => usize::MAX,
-                    Owner::Screen(id) if Some(id) == context.root => usize::MAX - 1,
-                    Owner::Screen(_) => return None,
-                    Owner::Component(id) => context.path.iter().position(|&owner| owner == id)?,
-                };
-                Some((distance, &item.binding))
-            })
-            .max_by_key(|&(distance, binding)| (binding.priority, std::cmp::Reverse(distance)))
-            .map(|(_, binding)| binding)
+        let mut best: Option<((i32, std::cmp::Reverse<usize>), &KeyBinding)> = None;
+        for item in &self.registrations {
+            if !self.reaches(item, shortcut) {
+                continue;
+            }
+            let distance = match item.owner {
+                Owner::Global => usize::MAX,
+                Owner::Screen(id) if Some(id) == context.root => usize::MAX - 1,
+                Owner::Screen(_) => continue,
+                Owner::Component(id) => match context.path.iter().position(|&owner| owner == id) {
+                    Some(distance) => distance,
+                    None => continue,
+                },
+            };
+            let rank = (item.binding.priority, std::cmp::Reverse(distance));
+            if best.as_ref().is_none_or(|(current, _)| rank > *current) {
+                best = Some((rank, &item.binding));
+            }
+        }
+        best.map(|(_, binding)| binding)
     }
 
     pub(crate) fn unmount(&mut self, id: ComponentId) {
-        self.0.retain(|item| !matches!(item.owner, Owner::Screen(owner) | Owner::Component(owner) if owner == id));
+        self.registrations.retain(|item| !matches!(item.owner, Owner::Screen(owner) | Owner::Component(owner) if owner == id));
     }
 
     fn set(&mut self, owner: Owner, binding: KeyBinding) {
         if let Some(existing) = self
-            .0
+            .registrations
             .iter_mut()
             .find(|item| item.owner == owner && item.binding.shortcut == binding.shortcut)
         {
             existing.binding = binding;
         } else {
-            self.0.push(Registration { owner, binding });
+            self.registrations.push(Registration { owner, binding });
         }
+    }
+
+    /// Declared bindings that the keymap currently shadows, in registration order.
+    fn shadowed_bindings(&self) -> Vec<KeyBinding> {
+        self.registrations
+            .iter()
+            .filter(|registration| self.shadowed(registration))
+            .map(|registration| registration.binding.clone())
+            .collect()
     }
 }
 
@@ -147,12 +295,48 @@ impl BindingContext {
 impl Session {
     pub fn bind_key(&mut self, scope: BindingScope, binding: KeyBinding) -> Result<(), Error> {
         self.ensure_open()?;
+        if let Some(id) = &binding.id {
+            validate_id(id)?;
+        }
         let owner = match scope {
             BindingScope::Global => Owner::Global,
             BindingScope::Screen => Owner::Screen(self.screen_root().ok_or(Error::InvalidTask)?),
             BindingScope::Component(key) => Owner::Component(self.task_owner(key)?),
         };
         self.shortcuts.set(owner, binding);
+        self.invalidate_bindings();
+        Ok(())
+    }
+
+    /// Replaces the whole keymap in one step. Each identified binding takes
+    /// its entry's chords and bindings without an entry keep their declared
+    /// chord. A rejected keymap leaves the previous one in place. Returns the
+    /// declared bindings that lose their chord to a remapped binding of the
+    /// same owner.
+    pub fn set_keymap(&mut self, keymap: Keymap) -> Result<Vec<KeyBinding>, Error> {
+        self.ensure_open()?;
+        keymap.validate()?;
+        self.shortcuts.keymap = keymap;
+        self.invalidate_bindings();
+        Ok(self.shortcuts.shadowed_bindings())
+    }
+
+    /// Merges entries into the keymap, replacing entries with the same
+    /// identifier, and applies the result as [`Session::set_keymap`] does.
+    pub fn update_keymap(&mut self, keymap: Keymap) -> Result<Vec<KeyBinding>, Error> {
+        self.ensure_open()?;
+        keymap.validate()?;
+        let mut merged = self.shortcuts.keymap.clone();
+        merged.0.extend(keymap.0);
+        self.set_keymap(merged)
+    }
+
+    pub fn keymap(&self) -> Result<Keymap, Error> {
+        self.ensure_open()?;
+        Ok(self.shortcuts.keymap.clone())
+    }
+
+    fn invalidate_bindings(&mut self) {
         self.invalidate(
             if self
                 .frame
@@ -164,10 +348,10 @@ impl Session {
                 crate::Invalidation::Paint
             },
         );
-        Ok(())
     }
 
-    /// The currently winning registrations in declaration order.
+    /// The currently winning registrations in declaration order. A remapped
+    /// binding is reported once for each effective chord, carrying that chord.
     pub fn key_hints(&self) -> Result<Vec<KeyBinding>, Error> {
         self.ensure_open()?;
         Ok(self

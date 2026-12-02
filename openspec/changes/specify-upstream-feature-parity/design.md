@@ -361,6 +361,23 @@ fixture, named in its task, that runs through all six installed APIs.
 - Mounts on a suspended screen are skipped rather than hidden, and their
   last reported state remains. Unsubscribing keeps notifications already
   queued, and unmounting discards them. The queue keeps the latest 256.
+- Keymaps are session state that `set_keymap` replaces and `update_keymap`
+  merges. Effective chords are resolved from the declared bindings on every
+  lookup, so a whole keymap, including a swap of two chords, takes effect
+  in one step and an empty keymap restores the declared chords. Entries
+  can name identifiers that are registered later, and they survive
+  unmounts. Textual takes keymap values as comma-separated key strings.
+  Termite takes an array of structured shortcuts and rejects blank
+  identifiers, empty entries and duplicate chords. A rejected keymap
+  leaves the previous one in place.
+- Textual drops a binding of the same node whose key a remapped binding
+  takes and passes it to `handle_bindings_clash`, which does nothing by
+  default. Termite shadows the declared chord of a same-owner binding in
+  the same way and returns the shadowed bindings from both keymap
+  operations. Across owners the usual priority and scope precedence
+  applies. When remapped bindings of one owner share a chord, the earlier
+  registration wins. Key hints list a remapped binding once per effective
+  chord.
 
 ## Proposed named document features
 

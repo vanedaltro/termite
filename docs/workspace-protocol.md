@@ -29,6 +29,9 @@ C ABI 1.2 adds `TERMITE_CAP_INTERACTION_DOCUMENT` to `termite_capabilities`. It 
 | `poll_component_notification` | None | The next `show`, `hide`, `resize`, `capture` or `release` notification, or `null` |
 | `bind_key` | `scope`, `binding` | `null` |
 | `key_hints` | None | Winning bindings in declaration order |
+| `set_keymap` | `keymap` object from binding `id` to an array of shortcuts | `shadowed` declared bindings, in registration order |
+| `update_keymap` | `keymap` entries to merge | `shadowed` declared bindings, in registration order |
+| `keymap` | None | The current keymap |
 
 For example, send a press with `{"kind":"key","key":{"character":"k"},"phase":"press","modifiers":{"control":true}}`. Named keys use strings such as `"tab"`, `"page_down"`, and `"escape"`. Function keys use `{"function":2}`. Modifiers include `shift`, `control`, `alt`, `super_key`, `hyper`, and `meta`. Key phases are `press`, `repeat`, and `release`. Terminal BackTab normalizes to Tab with Shift.
 
@@ -45,6 +48,8 @@ ABI 1.102 adds opt-in component notifications. Rust applications can use `Sessio
 Live sessions request mouse, bracketed paste, and focus reporting only when configured. The corresponding flags record which modes Termite enabled. Individual reports depend on the emulator. Key-phase support is probed, with ordinary press-only keyboard handling as the fallback. Termite restores acquired modes on exit. Headless sessions can simulate a limited transport by disabling flags. A captured pointer takes precedence over hit testing, and terminal focus loss, unmount, or a screen transition releases capture.
 
 A shortcut binding has `shortcut` containing `key` and optional `modifiers`, plus `action`, `label`, optional `priority`, and optional `repeat`. Scopes are `"global"`, `"screen"`, and `{"component":2}`. Higher priority wins, and nearest scope breaks a tie. Only the winning binding can emit an action. Releases do not emit actions. Paste goes to the focused registered text recipient as one payload. Applications can use the same recipient for text editing.
+
+ABI 1.103 adds keymaps. A binding can carry an optional `id`. `set_keymap` replaces the whole keymap in one step, for example `{"op":"set_keymap","keymap":{"ring":[{"key":{"function":2}}]}}`. Every registration whose `id` has an entry then responds only to the entry's chords, in any scope, and keeps its action, label, priority and repeat flag. Bindings without an entry keep their declared chord. `update_keymap` merges entries into the current keymap, and an empty `set_keymap` restores every declared chord. Entries may name identifiers that are registered later, and the keymap survives unmounts and screen changes. A remapped chord follows the usual priority and scope precedence across owners. Within one owner, a binding that keeps its declared chord loses that chord to a remapped binding that takes it. The reply lists those `shadowed` bindings. When two remapped bindings of one owner share a chord, the earlier registration wins. `key_hints`, footers and key panels report a remapped binding once per effective chord, carrying that chord. A rejected keymap leaves the previous one in place. Identifiers must not be blank, and each entry needs at least one chord without duplicates. Registering the same owner and declared chord again still replaces the earlier registration. Rust applications use `KeyBinding::with_id`, `Keymap::with_entry`, `Session::set_keymap`, `Session::update_keymap` and `Session::keymap`.
 
 Pressing the primary pointer button on an enabled button moves focus
 to it. Releasing over the same mounted button emits its action once.

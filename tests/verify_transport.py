@@ -408,6 +408,40 @@ def verify_live_progress_bar(request, send, wait, output):
     assert columns & set(range(19, 27)), bytes(output)
 
 
+def verify_live_keymaps(request, send, wait, output, master):
+    """A keymap moves an identified binding from F1 to F2 for terminal key reports and the footer."""
+    request({"op": "submit", "root": {"kind": "column", "key": 71, "children": [
+        {"kind": "button", "key": 72, "text": "Ring", "action": 72},
+        {"kind": "footer", "key": 73},
+    ]}}, b'"lifecycle"')
+    request({"op": "focus", "key": 72}, b"null")
+    request({"op": "bind_key", "scope": {"component": 72}, "binding": {
+        "shortcut": {"key": {"function": 1}}, "label": "Ring", "action": 74, "id": "ring"}}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 1, "row": 1}, b'"symbol":"1"')
+    wait(b'}\n')
+
+    def press(sequence, marker):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b'}\n')
+
+    press(b"\x1bOP", b'"action":74')
+    request({"op": "set_keymap", "keymap": {"ring": [{"key": {"function": 2}}]}}, b'"shadowed":[]')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The terminal writes only changed cells, so inspect the committed hint.
+    request({"op": "inspect_cell", "column": 1, "row": 1}, b'"symbol":"2"')
+    wait(b'}\n')
+    press(b"\x1bOP", b'"kind":"updated"')
+    press(b"\x1bOQ", b'"action":74')
+    request({"op": "set_keymap", "keymap": {}}, b'"shadowed":[]')
+    press(b"\x1bOP", b'"action":74')
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -546,6 +580,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             wait(b'}\n')
             verify_live_header_clock(request, send, wait, output)
             verify_live_progress_bar(request, send, wait, output)
+            verify_live_keymaps(request, send, wait, output, master)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")

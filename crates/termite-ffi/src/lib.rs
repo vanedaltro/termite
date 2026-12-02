@@ -111,6 +111,7 @@ fn map_error(error: Error) -> Status {
         | Error::InvalidFocus(_)
         | Error::InvalidScreen
         | Error::InvalidCommand
+        | Error::InvalidKeymap
         | Error::InvalidReactive(_)
         | Error::InvalidTheme
         | Error::WorkerLimit => INVALID_ARGUMENT,
@@ -123,7 +124,7 @@ fn map_error(error: Error) -> Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 102
+    (1 << 16) | 103
 }
 
 #[unsafe(no_mangle)]

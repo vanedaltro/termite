@@ -142,7 +142,7 @@ pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 pub use scroll_motion::{RevealAlignment, RevealPlacement, ScrollMotion, ScrollOptions};
 pub use selection::{TextSelection, TextSelectionPoint};
 use shortcuts::Shortcuts;
-pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
+pub use shortcuts::{BindingScope, KeyBinding, Keymap, Shortcut};
 pub use structural::{Rule, RuleOrientation, RuleStroke};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
@@ -180,6 +180,7 @@ pub enum Error {
     InvalidFocus(Key),
     InvalidScreen,
     InvalidCommand,
+    InvalidKeymap,
     InvalidReactive(ReactiveError),
     WorkerLimit,
     Closed,
@@ -203,6 +204,7 @@ impl fmt::Display for Error {
                 write!(f, "unsupported operation: {operation}")
             }
             Self::InvalidCommand => f.write_str("invalid command provider, match, or search"),
+            Self::InvalidKeymap => f.write_str("invalid binding identifier or keymap entry"),
             Self::InvalidReactive(error) => error.fmt(f),
             Self::InvalidScreen => f.write_str("invalid screen name, result, or stack operation"),
             Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),

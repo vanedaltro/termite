@@ -9,11 +9,11 @@ use termite::{
     ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind, ClockFormat, Color,
     DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup, FooterOptions,
     FooterPresentation, GradientStop, HeaderAction, HeaderClock, HeaderOptions, InteractionInput,
-    KeyBinding, KeySymbol, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification,
-    NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar, RichText,
-    RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut,
-    Size, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions, Tree,
-    TreeChildren, TreeEntry, Widget, browser::BrowserHost,
+    KeyBinding, KeySymbol, Keymap, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node,
+    Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar,
+    RichText, RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session,
+    Shortcut, Size, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions,
+    Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
 };
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
@@ -60,6 +60,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--maximize") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_maximize(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--keymaps") {
+        session = Session::headless(Size::new(30, 4), Theme::default())?;
+        configure_keymaps(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--header-clock") {
         session = Session::headless(Size::new(40, 4), Theme::default())?;
         configure_header_clock(&mut session)?;
@@ -86,6 +89,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match (action, session.focused_key()) {
                 (MAXIMIZE_ACTION, Some(key)) => {
                     session.maximize_container(key)?;
+                }
+                (REMAP_ACTION, _) => {
+                    session.set_keymap(Keymap::new().with_entry("ring", [function_key(2)]))?;
                 }
                 (RESTORE_ACTION, _) => {
                     session.restore_maximized()?;
@@ -230,6 +236,7 @@ fn configure_clipboard(session: &mut Session) -> Result<(), termite::Error> {
                 label: label.into(),
                 priority: 0,
                 repeat: false,
+                id: None,
             },
         )?;
     }
@@ -290,10 +297,40 @@ fn configure_notifications(session: &mut Session) -> Result<(), termite::Error> 
                 label: label.into(),
                 priority: 0,
                 repeat: false,
+                id: None,
             },
         )?;
     }
     Ok(())
+}
+
+const REMAP_ACTION: u64 = 95;
+const RING_ACTION: u64 = 96;
+
+fn function_key(number: u8) -> Shortcut {
+    Shortcut {
+        key: KeySymbol::Function(number),
+        modifiers: Modifiers::default(),
+    }
+}
+
+/// An identified F1 binding that the F3 binding moves to F2 through a keymap.
+fn configure_keymaps(session: &mut Session) -> Result<(), termite::Error> {
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::button(2, "Read", 2),
+            Node::footer(3, FooterOptions::default()),
+        ],
+    ))?;
+    session.bind_key(
+        BindingScope::Global,
+        KeyBinding::new(function_key(1), RING_ACTION, "Ring").with_id("ring"),
+    )?;
+    session.bind_key(
+        BindingScope::Global,
+        KeyBinding::new(function_key(3), REMAP_ACTION, "Remap"),
+    )
 }
 
 const MAXIMIZE_ACTION: u64 = 70;
@@ -389,6 +426,7 @@ fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {
                 label: label.into(),
                 priority: 0,
                 repeat: false,
+                id: None,
             },
         )?;
     }
@@ -634,6 +672,7 @@ fn configure_workspace(session: &mut Session) -> Result<(), Box<dyn std::error::
                 label: label.into(),
                 priority: 0,
                 repeat: false,
+                id: None,
             },
         )?;
     }

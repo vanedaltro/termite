@@ -212,6 +212,7 @@ fn bind(session: &mut Session, key: KeySymbol, action: u64, label: &str) -> Resu
             label: label.into(),
             priority: 0,
             repeat: false,
+            id: None,
         },
     )
 }

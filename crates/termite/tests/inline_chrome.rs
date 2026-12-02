@@ -18,6 +18,7 @@ fn bind(session: &mut Session, key: char, label: &str, action: u64) {
                 label: label.into(),
                 priority: 0,
                 repeat: false,
+                id: None,
             },
         )
         .unwrap();
