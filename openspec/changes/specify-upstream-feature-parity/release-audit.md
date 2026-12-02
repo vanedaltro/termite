@@ -2498,6 +2498,67 @@ The merge assigned ABI 1.108.
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Responsive horizontal and vertical breakpoint classes in ABI 1.109
+
+Local native evidence on macOS (branch m6/stylesheet-breakpoints, merged
+onto verify/milestone-6-handoff). Installed-suite totals for the other APIs
+are recorded at release. The branch marked the protocol entry "ABI 1.NEXT".
+The merge assigned ABI 1.109. The branch added no capability flags.
+
+Responsive breakpoint classes (section 2.3) are verified by the shared
+replay [`stylesheet-breakpoints.ndjson`](../../../tests/fixtures/stylesheet-breakpoints.ndjson):
+56 requests, of which 13 are frame draws with cell assertions. The fixture
+reproduces the pinned Textual 8.2.8 probe. With horizontal (0,-narrow),
+(40,-normal), (80,-wide) and vertical (0,-short), (20,-tall), the screen
+carries -narrow -short at 39x10, -normal -tall at 40x20 and -wide -short
+at 120x5. At each size, `.-narrow #side { display: none }`,
+`.-tall #main { padding-top: 1 }` and `.-short #foot { display: none }`
+restyle and relayout the next frame. Queries for `.-narrow.-short.app`
+return the root, so the root keeps its own class. The fixture also covers:
+
+- a session with no breakpoints, which keeps its classes and matches
+  nothing;
+- a screen override that replaces the horizontal axis and inherits the
+  vertical one;
+- an empty screen axis that removes the session axis;
+- restoring the session classes on pop;
+- a modal with its own declaration painted over a screen that resolves the
+  session classes;
+- replacing the session declaration, which drops the omitted axis;
+- a size below every threshold, which adds no class;
+- clearing all breakpoints.
+
+- **Native Rust tests:** four tests in
+  [`breakpoints.rs`](../../../crates/termite/tests/breakpoints.rs) cover
+  the pinned sizes, seven rejected declarations (session and screen alike,
+  previous declaration kept), five malformed JSON requests, per-screen
+  declarations across push, pop and screen-mode switches, and thresholds
+  above the current size.
+- **Live terminal:** the crossterm PTY check (26x8) in
+  `tests/verify_transport.py` resizes the real terminal to 20 and back to
+  26 columns, asserting classes and committed cells with `inspect_cell`.
+- **Chromium:** `tests/verify_browser.cjs` resizes the viewport across both
+  axes (30x4, 20x4, 20x8, 30x8) and asserts frame rows.
+- **Branch gates:** native replay of all 172 registered fixtures passed.
+  `cargo test --workspace --all-targets --locked`, the Rust 1.88 check
+  with all features, `openspec validate --all --strict` (13 passed) and
+  `verify_dependency_profiles.py`, which builds the alloc-only renderer
+  and the all-features workspace, passed.
+- **Merge resolution:** `lib.rs`, `navigation.rs`, `stylesheet.rs`,
+  `verify_transport.py` and `design.md` conflicted with the maximize and
+  system commands units only by position. The selector context keeps both
+  `maximized_view` and `screen`, each saved screen view keeps both
+  `escape_restore` and `breakpoints`, the PTY check runs both
+  `verify_live_system_commands` and `verify_live_breakpoints`, and the
+  design keeps both the item grid and breakpoint notes.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 57 suites, 278 passed
+  and 0 failed. Native replay passes 175 of 175 registered fixtures. The
+  crossterm PTY suspension check (26x8) passes. `openspec validate --all
+  --strict` passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
