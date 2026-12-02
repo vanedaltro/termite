@@ -267,10 +267,13 @@ impl Shortcuts {
                 ));
             }
             let rows = &mut sections.last_mut().expect("section pushed").1.rows;
+            let available = registration.availability == BindingAvailability::Enabled;
             if let Some(row) = rows.iter_mut().find(|row| row.action == binding.action) {
                 if !row.keys.contains(&key) {
                     row.keys.push(key);
                 }
+                // A merged row is available when any of its chords dispatches.
+                row.available |= available;
             } else {
                 rows.push(BindingTableRow {
                     action: binding.action,
@@ -280,7 +283,7 @@ impl Shortcuts {
                         .tooltip
                         .clone()
                         .filter(|tooltip| !tooltip.is_empty()),
-                    available: registration.availability == BindingAvailability::Enabled,
+                    available,
                 });
             }
         }

@@ -277,7 +277,10 @@ impl KeyHint {
     }
 }
 
+/// Built-in chrome components. New presentations may be added, so matches
+/// outside this crate need a wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Chrome {
     Header,
     Footer,

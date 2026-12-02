@@ -200,6 +200,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "help-panels")
     verify_replay(stage, sys.argv[2], "binding-tables")
     verify_replay(stage, sys.argv[2], "binding-table-scroll")
+    verify_replay(stage, sys.argv[2], "binding-table-measure")
     verify_replay(stage, sys.argv[2], "binding-footer-availability")
     verify_replay(stage, sys.argv[2], "messages")
     verify_replay(stage, sys.argv[2], "reactive-state")

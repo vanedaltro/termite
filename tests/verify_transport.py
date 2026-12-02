@@ -404,6 +404,33 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "draw"}, b'"focus":13')
             wait(b'}\n')
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"a"')
+            # A live wheel report scrolls an overflowing binding table without moving focus.
+            request(reset, b'"lifecycle"')
+            request({"op": "submit", "root": {"kind": "column", "key": 60, "children": [
+                {"kind": "button", "key": 61, "text": "Go", "action": 2},
+                {"kind": "key_panel", "key": 62, "rows": 5, "table": True},
+            ]}}, b'"lifecycle"')
+            for action, character in enumerate("abcdefg", 71):
+                request({"op": "register_binding", "scope": "global", "binding": {
+                    "shortcut": {"key": {"character": character}},
+                    "label": f"Run {character}", "action": action}}, b"null")
+            request({"op": "draw"}, b'"focus":61')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"a"')
+            request({"op": "scroll_state", "key": 62}, b'"max_y":2')
+            assert b'"y":0' in output, output
+            for report in (b"\x1b[<65;5;3M", b"\x1b[<65;5;3M"):
+                send({"op": "poll_interaction", "timeout_ms": 1500})
+                time.sleep(0.05)
+                os.write(master, report)
+                wait(b'"target":62')
+                wait(b'}\n')
+                assert b'"action"' not in output, output
+            request({"op": "scroll_state", "key": 62}, b'"y":2')
+            request({"op": "draw"}, b'"focus":61')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"c"')
+            request({"op": "inspect_cell", "column": 2, "row": 5}, b'"symbol":"R"')
         if kind == "fullscreen":
             marker_fixture = Path(__file__).parent / "fixtures" / "subcell-markers.ndjson"
             marker_cases = [step["request"] for step in map(json.loads, marker_fixture.read_text().splitlines())

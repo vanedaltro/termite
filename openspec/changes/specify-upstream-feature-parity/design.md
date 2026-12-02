@@ -814,11 +814,22 @@ the automatic hover tooltip.
   scrollbar that takes one column only when rows overflow. In a help
   panel, contextual help keeps at most half the rows, as in the flat
   panel, and the region covers only the table rows.
-- Open scope question for the integrator: the live pointer check (PTY
-  or Chromium wheel over a binding table) is not implemented in this
-  unit. The shared replay through the six APIs covers wheel, scrollbar
-  paging, and focus retention; accept this or track the live check as a
-  follow-up.
+- A merged row is available when any of its aliases is enabled, since
+  one of its chords dispatches; it is dim only when every alias is
+  listed unavailable.
+- Chord and description columns are measured in terminal cells, so wide
+  and combining display labels align. When the chord column fills the
+  panel, chords clip and descriptions are omitted rather than wrapped
+  into zero columns.
+- `Chrome` is now `#[non_exhaustive]`, so adding `BindingTable` is the
+  last variant addition that breaks exhaustive downstream matches.
+- Protocol gap: `key_hints` carries no availability, so a client that
+  builds its own footer from it cannot tell that a listed hint is inert.
+  Only `binding_table` and the built-in footer report availability.
+- Live check: the 26x8 fullscreen crossterm PTY case in
+  `tests/verify_transport.py` sends SGR wheel reports over an
+  overflowing table, then asserts the scroll offset, the revealed row
+  and unchanged focus for all six consumers.
 
 ## Proposed sparkline bucket summaries
 
