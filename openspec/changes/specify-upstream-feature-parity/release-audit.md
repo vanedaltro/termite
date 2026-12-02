@@ -1637,6 +1637,70 @@ locally:
 Replay through the six installed APIs was not run here. It is left to
 the release suite.
 
+### Header clock in ABI 1.95
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Header clock was verified on `m6/header-clock` at `dfe8daf` (base
+check: `f741f1d` is an ancestor).
+
+- **Replay:**
+  [`header-clock.ndjson`](../../../tests/fixtures/header-clock.ndjson)
+  has 80 requests and is registered in
+  [`verify_workspace.py`](../../../tests/verify_workspace.py). Natively
+  all 80 replies match. A native replay of every registered fixture
+  passed (150 of 150).
+- **Rust tests:**
+  [`header_clock.rs`](../../../crates/termite/tests/header_clock.rs)
+  has 7 tests, all passing. They cover:
+  - an absent clock keeps the old header snapshot
+  - blank and visible slots give the same title bounds
+  - runtime clock changes to the wrong target are rejected
+  - malformed updates keep the previous clock and wall time
+  - replacing the wall time keeps scheduler time
+  - format rejections are reported
+  - alloc-only callers can render a supplied time
+- **Full test suite:** `cargo test --workspace --all-targets --locked`
+  passed: 41 test binaries, 167 tests, 0 failures.
+- **Other checks:**
+  - `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+    --all-targets --locked` is clean.
+  - `openspec validate --all --strict` passed 13 of 13.
+  - `verify_dependency_profiles.py` passed (browser 73, alloc-only 11
+    and all-features 142 packages checked).
+  - The `thumbv7em-none-eabihf` alloc-only embedded build succeeds.
+- **Live PTY (26x8 crossterm fullscreen, `verify_live_header_clock`):**
+  this checks three things.
+  - The `wall_time` reply matches host local time, UTC offset and zone
+    name.
+  - `inspect_cell` shows `HH:MM:SS` centred in columns 17-24, and the
+    slot belongs to node 60.
+  - A 1500 ms idle poll rewrites clock cells with no input.
+- **Chromium:** passed. "Chromium verified the host-time header clock,
+  heartbeat refresh without input, slot geometry and expansion".
+
+The branch marked the protocol entry "ABI 1.NEXT". The merge assigned
+ABI 1.95. It adds no capability bit. The merge combined the clock slot
+with the header title and subtitle styles from ABI 1.92: a header can
+carry both, and the styled title is painted in the columns left of the
+clock slot.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 199 tests in
+  46 suites with 0 failures.
+- Native replay of all 158 registered fixtures passed, including all 80
+  header-clock replies.
+- `verify_dependency_profiles.py` passed: browser runtime 73 packages,
+  alloc-only renderer 11 packages, all-features workspace 142 packages.
+- `openspec validate --all --strict` passed 13 of 13.
+
+Replay through the six installed APIs was not run here. It is left to
+the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
