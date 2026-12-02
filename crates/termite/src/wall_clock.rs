@@ -1,0 +1,168 @@
+//! Wall time for header clocks, kept separate from the scheduler's monotonic clock.
+
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use crate::{Error, Invalidation, Mode, Session, WallTime};
+
+/// Where a session reads the wall time that clocks display.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum WallClock {
+    /// Sample the host's local date, time, offset and zone abbreviation.
+    Host,
+    /// Count from a fixed start, mapped to a scheduler instant.
+    Fixed { start: WallTime, at: Duration },
+}
+
+impl WallClock {
+    pub(crate) fn headless() -> Self {
+        Self::Fixed {
+            start: WallTime::EPOCH,
+            at: Duration::ZERO,
+        }
+    }
+
+    pub(crate) fn sample(&self, now: Duration) -> WallTime {
+        match self {
+            Self::Host => host_time().0,
+            Self::Fixed { start, at } => {
+                let elapsed = now.saturating_sub(*at).as_secs();
+                start.saturating_add_seconds(i64::try_from(elapsed).unwrap_or(i64::MAX))
+            }
+        }
+    }
+
+    /// The real time until the displayed second changes, for host clocks.
+    pub(crate) fn until_next_second(&self) -> Option<Duration> {
+        match self {
+            Self::Host => Some(host_time().1),
+            Self::Fixed { .. } => None,
+        }
+    }
+}
+
+/// Sample the host wall time and the real time left in its current second.
+fn host_time() -> (WallTime, Duration) {
+    let since = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    let seconds = i64::try_from(since.as_secs()).unwrap_or(i64::MAX);
+    let remaining = Duration::from_secs(1) - Duration::from_nanos(u64::from(since.subsec_nanos()));
+    let time = local_time(seconds)
+        .or_else(|| WallTime::new(seconds, 0).ok())
+        .unwrap_or(WallTime::EPOCH);
+    (time, remaining)
+}
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_vendor = "apple",
+    target_os = "freebsd"
+))]
+fn local_time(seconds: i64) -> Option<WallTime> {
+    let time = libc::time_t::try_from(seconds).ok()?;
+    // SAFETY: `tm` is plain data that `localtime_r` fully initializes on success,
+    // and both pointers are valid for the duration of the call.
+    let tm = unsafe {
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&time, &mut tm).is_null() {
+            return None;
+        }
+        tm
+    };
+    let local = WallTime::new(seconds, i32::try_from(tm.tm_gmtoff).ok()?).ok()?;
+    if tm.tm_zone.is_null() {
+        return Some(local);
+    }
+    // SAFETY: a non-null `tm_zone` points to a NUL-terminated abbreviation owned by libc.
+    let zone = unsafe { std::ffi::CStr::from_ptr(tm.tm_zone as *const libc::c_char) };
+    Some(match zone.to_str() {
+        Ok(zone) => local.clone().with_zone(zone).unwrap_or(local),
+        Err(_) => local,
+    })
+}
+
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_vendor = "apple",
+    target_os = "freebsd"
+)))]
+fn local_time(_seconds: i64) -> Option<WallTime> {
+    None
+}
+
+impl Session {
+    /// Read the wall time that header clocks display.
+    ///
+    /// Live terminals and the browser host sample the host's local time. A headless
+    /// session starts at the Unix epoch in UTC and follows [`Session::advance_clock`].
+    pub fn wall_time(&self) -> Result<WallTime, Error> {
+        self.ensure_open()?;
+        Ok(self.wall_clock.sample(self.scheduler.now()))
+    }
+
+    /// Start a headless session's wall time at `time` from the current scheduler instant.
+    ///
+    /// Elapsed timers, animations and earlier clock advances are unaffected.
+    pub fn set_wall_time(&mut self, time: WallTime) -> Result<(), Error> {
+        self.ensure_open()?;
+        if !matches!(&self.mode, Mode::Headless) {
+            return Err(Error::NotHeadless);
+        }
+        self.wall_clock = WallClock::Fixed {
+            start: time,
+            at: self.scheduler.now(),
+        };
+        Ok(())
+    }
+
+    /// Mark the painted clock stale when the sampled wall time moved since the last frame.
+    pub(crate) fn invalidate_stale_clock(&mut self, now: Duration) -> WallTime {
+        let painted = self
+            .frame
+            .as_ref()
+            .is_some_and(|frame| frame.chrome_measurements.clock);
+        let sample = self.wall_clock.sample(now);
+        if painted && self.clock_sample.as_ref() != Some(&sample) {
+            self.invalidate(Invalidation::Paint);
+        }
+        sample
+    }
+
+    /// The longest a live poll may wait before a displayed clock needs repainting.
+    pub(crate) fn clock_refresh_wait(&self) -> Option<Duration> {
+        if !self
+            .frame
+            .as_ref()
+            .is_some_and(|frame| frame.chrome_measurements.clock)
+        {
+            return None;
+        }
+        // Wake just after the boundary so the new second is already visible.
+        self.wall_clock
+            .until_next_second()
+            .map(|wait| wait + Duration::from_millis(1))
+    }
+
+    /// Repaint a live terminal whose displayed clock is due, without any input.
+    pub(crate) fn refresh_due_clock(&mut self) -> Result<(), Error> {
+        if !matches!(&self.mode, Mode::Live(_))
+            || !self
+                .frame
+                .as_ref()
+                .is_some_and(|frame| frame.chrome_measurements.clock)
+        {
+            return Ok(());
+        }
+        if self.clock_sample.as_ref() != Some(&self.wall_clock.sample(self.scheduler.now())) {
+            self.draw()?;
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "browser")]
+    pub(crate) fn use_host_wall_time(&mut self) {
+        self.wall_clock = WallClock::Host;
+    }
+}

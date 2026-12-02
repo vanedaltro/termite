@@ -314,6 +314,18 @@ enum Request {
         key: Key,
         text: String,
     },
+    HeaderClock {
+        key: Key,
+    },
+    SetHeaderClock {
+        key: Key,
+        clock: Option<SceneHeaderClock>,
+    },
+    WallTime,
+    SetWallTime {
+        #[serde(deserialize_with = "wall_time")]
+        time: crate::WallTime,
+    },
     NameScreen {
         name: String,
     },
@@ -1239,6 +1251,56 @@ impl SceneSparklinePresentation {
     }
 }
 
+/// A header clock slot; formats are validated while the request is parsed.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneHeaderClock {
+    #[serde(default, deserialize_with = "clock_format")]
+    format: crate::ClockFormat,
+    #[serde(default = "default_clock_width")]
+    width: NonZeroU16,
+    #[serde(default = "default_true")]
+    show: bool,
+}
+
+impl SceneHeaderClock {
+    fn build(self) -> crate::HeaderClock {
+        crate::HeaderClock {
+            format: self.format,
+            width: self.width,
+            show: self.show,
+        }
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_clock_width() -> NonZeroU16 {
+    crate::HeaderClock::DEFAULT_WIDTH
+}
+
+fn clock_format<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<crate::ClockFormat, D::Error> {
+    let source = String::deserialize(deserializer)?;
+    crate::ClockFormat::parse(&source).map_err(serde::de::Error::custom)
+}
+
+fn wall_time<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<crate::WallTime, D::Error> {
+    let source = String::deserialize(deserializer)?;
+    crate::WallTime::parse(&source).map_err(serde::de::Error::custom)
+}
+
+fn header_clock_json(clock: Option<crate::HeaderClock>) -> Value {
+    clock.map_or(Value::Null, |clock| {
+        json!({ "format": clock.format.source(), "width": clock.width, "show": clock.show })
+    })
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct SceneFooterOptions {
@@ -1395,6 +1457,7 @@ enum SceneLayout {
         action: Option<crate::HeaderAction>,
         title_style: Option<SceneChromeTextStyle>,
         subtitle_style: Option<SceneChromeTextStyle>,
+        clock: Option<SceneHeaderClock>,
     },
     Footer {
         #[serde(default)]
@@ -1958,6 +2021,7 @@ impl SceneLayout {
                 action,
                 title_style,
                 subtitle_style,
+                clock,
             } => {
                 let styles = if title_style.is_none() && subtitle_style.is_none() {
                     None
@@ -1967,7 +2031,9 @@ impl SceneLayout {
                         subtitle: subtitle_style.unwrap_or_default().build()?,
                     })
                 };
-                Node::header_with_action(key, options, action).with_header_title_styles(styles)
+                Node::header_with_action(key, options, action)
+                    .with_header_title_styles(styles)
+                    .with_header_clock(clock.map(SceneHeaderClock::build))
             }
             Self::Footer { options } => Node::footer_with_groups(
                 key,
@@ -2878,6 +2944,18 @@ impl Request {
             Self::HeaderTall { key } => json!(session.header_tall(key)?),
             Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
             Self::SetDigits { key, text } => json!({"changed": session.set_digits(key, text)?}),
+            Self::HeaderClock { key } => header_clock_json(session.header_clock(key)?),
+            Self::SetHeaderClock { key, clock } => json!({
+                "changed": session.set_header_clock(key, clock.map(SceneHeaderClock::build))?
+            }),
+            Self::WallTime => {
+                let time = session.wall_time()?;
+                json!({ "time": time.to_rfc3339(), "zone": time.zone() })
+            }
+            Self::SetWallTime { time } => {
+                session.set_wall_time(time)?;
+                Value::Null
+            }
             Self::NameScreen { name } => {
                 session.name_screen(name)?;
                 json!(null)

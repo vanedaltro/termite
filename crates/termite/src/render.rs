@@ -96,6 +96,8 @@ pub(crate) struct SelectMenu {
 pub(crate) struct ChromeMeasurements {
     pub(crate) header: bool,
     pub(crate) hints: bool,
+    /// A header painted a visible clock from the session's wall time.
+    pub(crate) clock: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -1315,6 +1317,8 @@ pub(crate) struct Details<'a> {
     pub stream_cache: Option<&'a RefCell<StreamCache>>,
     /// A component that replaces the screen's normal arrangement.
     pub maximized: Option<Key>,
+    /// The wall time that header clocks display.
+    pub wall_time: &'a crate::WallTime,
 }
 
 fn background_cell(theme: Theme, styles: &Styles) -> Cell {
@@ -1479,7 +1483,10 @@ pub(crate) fn repaint(
         unwrapped_editor_scrolls: Arc::default(),
         selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
-        chrome_measurements: previous.chrome_measurements,
+        chrome_measurements: ChromeMeasurements {
+            clock: false,
+            ..previous.chrome_measurements
+        },
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
         select_menu: None,
@@ -3142,6 +3149,7 @@ impl<'view> Painter<'_, 'view> {
                         .as_text()
                         .spans,
                 )
+                .saturating_add(header.clock_columns())
             }
             Kind::Footer(footer) => {
                 self.frame.chrome_measurements.hints = true;
@@ -4014,6 +4022,38 @@ impl<'view> Painter<'_, 'view> {
             .alignment(&self.path, self.details.selectors, true)
     }
 
+    /// Center the clock in its slot on the row the title uses.
+    fn paint_header_clock(
+        &mut self,
+        key: Key,
+        slot: Rect,
+        clip: Rect,
+        clock: &crate::HeaderClock,
+        middle: bool,
+    ) {
+        let Some(value) = clock.text(self.details.wall_time) else {
+            return;
+        };
+        self.frame.chrome_measurements.clock = true;
+        let text = crate::RichText {
+            spans: vec![crate::TextSpan::plain(value)],
+            align: crate::TextAlign::Center,
+            overflow: crate::TextOverflow::Clip,
+            rows: Some(1),
+            ..crate::RichText::default()
+        };
+        let mut glyphs = text.layout(slot.width, 1);
+        let row = if middle {
+            1
+        } else {
+            self.content_alignment()[1].offset(slot.height, 1)
+        };
+        for glyph in &mut glyphs {
+            glyph.row += row;
+        }
+        self.paint_glyphs(key, slot, clip.intersection(slot), self.theme.text, glyphs);
+    }
+
     fn paint_static_text(
         &mut self,
         key: Key,
@@ -4443,11 +4483,31 @@ impl<'view> Painter<'_, 'view> {
     fn paint_leaf_content(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         match &node.kind {
             Kind::Header(header) => {
-                let leading_break = header.tall
+                let middle = header.tall
                     && bounds.height > 1
                     && self.content_alignment()[1] == AxisAlignment::Start;
-                let text = header.display(self.details.title, self.details.subtitle, leading_break);
-                self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+                let text = header.display(self.details.title, self.details.subtitle, middle);
+                // Reserve the clock slot first; the title and action use what remains.
+                let slot = header.clock_columns().min(bounds.width);
+                let title = Rect::new(bounds.x, bounds.y, bounds.width - slot, bounds.height);
+                if slot == 0 {
+                    self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+                } else if title.width > 0 {
+                    self.paint_attributed_text(
+                        node.key,
+                        title,
+                        clip.intersection(title),
+                        &text,
+                        None,
+                        bounds.height,
+                    );
+                }
+                if let Some(clock) = &header.clock
+                    && slot > 0
+                {
+                    let slot = Rect::new(title.right(), bounds.y, slot, bounds.height);
+                    self.paint_header_clock(node.key, slot, clip, clock, middle);
+                }
             }
             Kind::Chrome(crate::Chrome::HelpPanel { .. }) => {
                 self.paint_help(node.key, bounds, clip)

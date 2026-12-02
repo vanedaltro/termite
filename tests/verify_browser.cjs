@@ -379,6 +379,7 @@ async function verify() {
         await verifyMaximize(page);
         await verifyNotifications(page);
         await verifyClipboard(page);
+        await verifyHeaderClock(page);
     } finally {
         if (browser) await browser.close();
         output.close();
@@ -866,6 +867,61 @@ async function verifyClipboard(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified gesture-gated clipboard export, Unicode payload, local fallback and unsupported bell");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyHeaderClock(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--header-clock"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 320, height: 64});
+        await page.goto(url);
+        // A 40-column header reserves columns 30-39 and centers the time in 31-38.
+        const clockAt = (row) => page.evaluate((row) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(row * columns + 30, row * columns + 40).map((cell) => cell.symbol).join("");
+        }, row);
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 40);
+        const first = await clockAt(0);
+        assert.match(first, /^ \d\d:\d\d:\d\d $/);
+        const local = (date) => [date.getHours(), date.getMinutes(), date.getSeconds()]
+            .map((part) => String(part).padStart(2, "0")).join(":");
+        const seconds = (text) => text.trim().split(":").reduce((total, part) => total * 60 + Number(part), 0);
+        const drift = Math.abs(seconds(first) - seconds(local(new Date())));
+        assert.ok(Math.min(drift, 86400 - drift) <= 2, `${first} versus host ${local(new Date())}`);
+        assert.equal(await page.evaluate(() =>
+            window.lastTermiteFrame.cells.slice(0, 11).map((cell) => cell.symbol).join("")), "Menu Clock ");
+        // Without input, the page heartbeat brings the next second into the slot.
+        const inputs = await page.evaluate(() => window.termiteFrames.length);
+        await page.waitForFunction((first) => {
+            const {cells} = window.lastTermiteFrame;
+            const text = cells.slice(30, 40).map((cell) => cell.symbol).join("");
+            return /^ \d\d:\d\d:\d\d $/.test(text) && text !== first;
+        }, first, {timeout: 3000});
+        assert.ok(await page.evaluate((inputs) => window.termiteFrames.slice(inputs)
+            .every((event) => event.input.kind === "pointer" && event.input.pointer === "move"), inputs));
+        // The clock cells expand the header like the rest of it and dispatch no action.
+        await page.mouse.click(35 * 8 + 4, 8);
+        await page.waitForFunction(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            const row = (index) => cells.slice(index * columns, (index + 1) * columns).map((cell) => cell.symbol).join("");
+            return row(0).trim() === "" && row(1).startsWith("Menu Clock") && /^ \d\d:\d\d:\d\d $/.test(row(1).slice(30));
+        });
+        assert.doesNotMatch(trace, /Action\(71\)/);
+        await page.mouse.click(1 * 8 + 4, 1 * 16 + 8);
+        await page.waitForFunction(() => window.termiteFrames.some((event) => event.outcome.action === 71));
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified the host-time header clock, heartbeat refresh without input, slot geometry and expansion");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

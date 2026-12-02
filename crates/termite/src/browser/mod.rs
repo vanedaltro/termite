@@ -171,6 +171,8 @@ impl BrowserHost {
         }
         // Clipboard exports reach the page only from a gesture-triggered dispatch.
         session.browser_effects = Some(Default::default());
+        // Clocks show the host's local time; the heartbeat repaints them.
+        session.use_host_wall_time();
         let mut client = ClientState::default();
         let mut last_activity = Instant::now();
         loop {

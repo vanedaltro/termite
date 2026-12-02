@@ -52,6 +52,7 @@ mod tooltip;
 mod tree;
 mod view;
 mod viewport;
+mod wall_clock;
 mod widget;
 
 use std::{
@@ -70,7 +71,8 @@ pub use choice::{
 };
 pub use chrome::{
     Chrome, ChromeTextStyle, FooterGroup, FooterHintStyles, FooterOptions, FooterPalette,
-    FooterPresentation, FooterRunStyle, HeaderAction, HeaderOptions, HeaderTitleStyles,
+    FooterPresentation, FooterRunStyle, HeaderAction, HeaderClock, HeaderOptions,
+    HeaderTitleStyles,
 };
 pub use color_policy::{ColorPolicy, ColorPolicyState, NoColorPreference, PaletteHandling};
 use component::Components;
@@ -142,11 +144,11 @@ pub use table::{
 };
 use terminal::LiveTerminal;
 pub use termite_render::{
-    AttributedRichText, AttributedStyle, AttributedTextSpan, Blink, Cell, CellBuffer, Color,
-    LineGauge, LineGaugeSegment, MarkupError, Progress, ProgressKind, Rect, RichText, Size,
-    Sparkline, SparklineDirection, SparklineSample, Style, TextAlign, TextAttributeOverrides,
-    TextAttributes, TextFlow, TextGlyph, TextOverflow, TextSpan, TextStyle, TextTarget, Underline,
-    escape_markup, sparkline,
+    AttributedRichText, AttributedStyle, AttributedTextSpan, Blink, Cell, CellBuffer, ClockFormat,
+    ClockFormatError, Color, LineGauge, LineGaugeSegment, MarkupError, Progress, ProgressKind,
+    Rect, RichText, Size, Sparkline, SparklineDirection, SparklineSample, Style, TextAlign,
+    TextAttributeOverrides, TextAttributes, TextFlow, TextGlyph, TextOverflow, TextSpan, TextStyle,
+    TextTarget, Underline, WallTime, WallTimeError, escape_markup, sparkline,
 };
 pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
 pub use tooltip::{TooltipOptions, TooltipState};
@@ -318,6 +320,9 @@ pub struct Session {
     requested_input: InputModes,
     cursor: Option<Cursor>,
     authoring: authoring::Authoring,
+    wall_clock: wall_clock::WallClock,
+    /// The wall time painted into the current frame's clocks, if any.
+    clock_sample: Option<WallTime>,
     mode: Mode,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
@@ -368,6 +373,12 @@ impl Session {
             themes: theme::built_in_themes(),
             styles: Styles::default(),
             scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
+            wall_clock: if matches!(&mode, Mode::Headless) {
+                wall_clock::WallClock::headless()
+            } else {
+                wall_clock::WallClock::Host
+            },
+            clock_sample: None,
             output: output::Output::default(),
             title: "Termite".into(),
             subtitle: String::new(),
@@ -927,19 +938,45 @@ impl Session {
         match &mut self.mode {
             Mode::Closed => Err(Error::Closed),
             Mode::Suspended(_) => Ok(None),
-            Mode::Live(terminal) => {
-                let result = terminal.poll(timeout);
-                if matches!(result, Err(Error::Io(_))) {
-                    let _ = self.close();
-                }
-                result
-            }
+            Mode::Live(_) => self.next_live_input(timeout),
             Mode::Headless => {
                 let input = self.input.pop_front();
                 if input.is_none() && !timeout.is_zero() {
                     std::thread::sleep(timeout);
                 }
                 Ok(input)
+            }
+        }
+    }
+
+    /// Wait for live input, repainting a displayed clock at each second boundary
+    /// that passes while the terminal is idle.
+    fn next_live_input(&mut self, timeout: Duration) -> Result<Option<QueuedInput>, Error> {
+        let deadline = std::time::Instant::now().checked_add(timeout);
+        loop {
+            let remaining = deadline.map_or(timeout, |deadline| {
+                deadline.saturating_duration_since(std::time::Instant::now())
+            });
+            let boundary = self.clock_refresh_wait().filter(|wait| *wait < remaining);
+            let Mode::Live(terminal) = &mut self.mode else {
+                return Ok(None);
+            };
+            let result = terminal.poll(boundary.unwrap_or(remaining));
+            if matches!(result, Err(Error::Io(_))) {
+                let _ = self.close();
+            }
+            let input = result?;
+            let refocused = matches!(
+                &input,
+                Some(QueuedInput::Interaction(InteractionInput::TerminalFocus {
+                    focused: true
+                }))
+            );
+            if input.is_none() || refocused {
+                self.refresh_due_clock()?;
+            }
+            if input.is_some() || boundary.is_none() {
+                return Ok(input);
             }
         }
     }
@@ -1062,6 +1099,7 @@ impl Session {
             self.invalidate(Invalidation::Layout);
         }
         self.reveal_due_tooltip(now);
+        let wall_time = self.invalidate_stale_clock(now);
         let layout_changed = self.dirty == Invalidation::Layout || self.frame.is_none();
         if self.has_widget_motion || layout_changed {
             self.advance_widget_motion(now, !layout_changed);
@@ -1083,6 +1121,7 @@ impl Session {
                 now,
                 stream_cache: Some(&self.stream_cache),
                 maximized: self.maximized.map(|id| id.key),
+                wall_time: &wall_time,
             };
             let mut frame = if self.navigation.is_modal() {
                 self.draw_modal_stack(details)?
@@ -1119,6 +1158,7 @@ impl Session {
             self.paint_tooltip(&mut frame);
             frame.quantize(&self.styles);
             self.routing.scroll_pointer.retain_visible_bars(&frame);
+            self.clock_sample = frame.chrome_measurements.clock.then_some(wall_time);
             self.frame = Some(frame);
             self.clamp_scroll_offsets();
             self.sync_markdown_viewports();

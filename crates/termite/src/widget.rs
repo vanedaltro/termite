@@ -1142,6 +1142,7 @@ impl Session {
         snapshot.styles = self.styles.clone();
         snapshot.submit(node)?;
         let width = if options.width.is_none() && options.negotiates(minimum) {
+            let wall_time = crate::WallTime::EPOCH;
             let preferred = crate::render::measure_node_columns(
                 Size::new(viewport.get(), rows.get()),
                 snapshot.theme,
@@ -1160,6 +1161,7 @@ impl Session {
                     now: std::time::Duration::ZERO,
                     stream_cache: None,
                     maximized: None,
+                    wall_time: &wall_time,
                 },
             );
             options.resolve(viewport, preferred, minimum)

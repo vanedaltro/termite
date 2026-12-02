@@ -1,5 +1,6 @@
 """Verify options through the staged bindings and exercise live viewports in a PTY."""
 
+import datetime
 import fcntl
 import json
 import os
@@ -289,6 +290,37 @@ def verify_color_policy_environment(command, stage):
             os.close(slave)
 
 
+def verify_live_header_clock(request, send, wait, output):
+    """A live header clock shows host local time and repaints while a poll waits idle."""
+    request({"op": "submit", "root": {"kind": "header", "key": 60, "clock": {"format": "%H:%M:%S"}}},
+            b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "wall_time"}, b'"zone"')
+    wait(b'}\n')
+    sampled = time.time()
+    reply = re.search(rb'\{"time":"([^"]+)","zone":"([^"]*)"\}', output)
+    assert reply, output
+    wall = datetime.datetime.fromisoformat(reply.group(1).decode())
+    local = time.localtime(sampled)
+    assert abs(wall.timestamp() - sampled) < 3, (wall, sampled)
+    assert wall.utcoffset().total_seconds() == local.tm_gmtoff, (wall, local)
+    assert reply.group(2).decode() == local.tm_zone, (reply.group(2), local.tm_zone)
+    # A 26-column header reserves columns 16-25 and centers the time in 17-24.
+    symbols = []
+    for column in range(17, 25):
+        request({"op": "inspect_cell", "column": column, "row": 0}, b'"symbol"')
+        wait(b'}\n')
+        symbols.append(re.search(rb'"symbol":"([^"]*)"', output).group(1).decode())
+    assert re.fullmatch(r"\d\d:\d\d:\d\d", "".join(symbols)), symbols
+    request({"op": "inspect_cell", "column": 20, "row": 0}, b'"owner":60')
+    # No input arrives, yet each passing second rewrites changed clock cells.
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    wait(b"null")
+    columns = {int(column) for column in re.findall(rb"\x1b\[1;(\d+)H", output)}
+    assert columns & set(range(18, 26)), bytes(output)
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -425,6 +457,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "draw"}, b'"snapshot"')
             assert b"Tab     Stop" in output
             wait(b'}\n')
+            verify_live_header_clock(request, send, wait, output)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")

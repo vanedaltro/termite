@@ -524,6 +524,8 @@ impl Session {
                         backdrop.as_ref(),
                     )?;
                     if let Some(previous) = backdrop.take() {
+                        // A clock beneath the modal stays visible and due for refresh.
+                        frame.chrome_measurements.clock |= previous.chrome_measurements.clock;
                         frame.cover(previous, bounds);
                     }
                     frame
