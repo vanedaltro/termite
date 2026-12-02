@@ -384,6 +384,7 @@ async function verify() {
         await verifyTabTrack(page);
         await verifyMaximize(page);
         await verifyKeymaps(page);
+        await verifyBreakpoints(page);
         await verifyDeferredMount(page);
         await verifyItemGrid(page);
         await verifyNotifications(page);
@@ -870,6 +871,39 @@ async function verifyKeymaps(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified keymap dispatch and footer hints for a remapped binding");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyBreakpoints(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--breakpoints"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 240, height: 64});
+        await page.goto(url);
+        // Each viewport size selects one class per axis before the frame is laid out.
+        const rows = (columns, expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every((text, row) =>
+                frame.cells.slice(row * columns, row * columns + text.length)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        await rows(30, ["Side    Main", "            "]);
+        await page.setViewportSize({width: 160, height: 64});
+        await rows(20, ["Main        ", "            "]);
+        await page.setViewportSize({width: 160, height: 128});
+        await rows(20, ["            ", "Main        "]);
+        await page.setViewportSize({width: 240, height: 128});
+        await rows(30, ["Side        ", "        Main"]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified breakpoint classes across viewport resizes");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

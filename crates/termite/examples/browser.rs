@@ -4,7 +4,7 @@ use std::{
 };
 
 use termite::{
-    AttributedRichText, BindingScope, Chart, ChartAlignment, ChartAxis, ChartDataset,
+    AttributedRichText, BindingScope, Breakpoints, Chart, ChartAlignment, ChartAxis, ChartDataset,
     ChartDatasetKind, ChartLegend, ChartLegendLimit, ChartLegendPosition, ChartPoint,
     ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind, ClockFormat, Color,
     DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup, FooterOptions,
@@ -64,6 +64,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--keymaps") {
         session = Session::headless(Size::new(30, 4), Theme::default())?;
         configure_keymaps(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--breakpoints") {
+        session = Session::headless(Size::new(30, 4), Theme::default())?;
+        configure_breakpoints(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--header-clock") {
         session = Session::headless(Size::new(40, 4), Theme::default())?;
         configure_header_clock(&mut session)?;
@@ -473,6 +476,25 @@ fn configure_keymaps(session: &mut Session) -> Result<(), termite::Error> {
         BindingScope::Global,
         KeyBinding::new(function_key(3), REMAP_ACTION, "Remap"),
     )
+}
+
+/// A row whose side label and main padding follow the screen's breakpoint classes.
+fn configure_breakpoints(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_stylesheet(
+        "#side { width: 8; } .-narrow #side { display: none; } .-tall #main { padding-top: 1; }",
+    )?;
+    session.set_breakpoints(
+        Breakpoints::default()
+            .with_horizontal([(0, "-narrow"), (24, "-wide")])
+            .with_vertical([(0, "-short"), (6, "-tall")]),
+    )?;
+    session.submit(Node::row(
+        1,
+        vec![
+            Node::label(2, "Side").identified("side"),
+            Node::label(3, "Main").identified("main"),
+        ],
+    ))
 }
 
 const MAXIMIZE_ACTION: u64 = 70;

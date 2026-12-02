@@ -209,6 +209,39 @@ def verify_live_command_fuzzy(master, send, request, wait, output):
     request({"op": "command_matches"}, b"[]")
 
 
+def verify_live_breakpoints(slave, process, request, wait):
+    """Real terminal resizes switch the screen's breakpoint classes and restyle the next frame."""
+    request({"op": "stylesheet", "css": "#side { width: 6; } .-narrow #side { display: none; }"},
+            b"null")
+    request({"op": "submit", "root": {"kind": "row", "key": 70, "children": [
+        {"kind": "label", "key": 71, "id": "side", "text": "Side"},
+        {"kind": "label", "key": 72, "text": "Main"},
+    ]}}, b'"lifecycle"')
+    request({"op": "set_breakpoints", "horizontal": [[0, "-narrow"], [24, "-wide"]],
+             "vertical": [[0, "-short"], [8, "-tall"]]}, b'{"classes":["-wide","-tall"]}')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The terminal writes only changed cells, so inspect the committed frame.
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"S"')
+    wait(b'}\n')
+
+    def resize(columns, classes, symbol):
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, columns, 0, 0))
+        os.kill(process.pid, signal.SIGWINCH)
+        request({"op": "poll_interaction", "timeout_ms": 1500}, b'"resized"')
+        wait(b'}\n')
+        request({"op": "breakpoint_classes"}, classes)
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        request({"op": "inspect_cell", "column": 0, "row": 0}, symbol)
+        wait(b'}\n')
+
+    resize(20, b'{"classes":["-narrow","-tall"]}', b'"symbol":"M"')
+    resize(26, b'{"classes":["-wide","-tall"]}', b'"symbol":"S"')
+    request({"op": "set_breakpoints"}, b'{"classes":[]}')
+    request({"op": "stylesheet", "css": ""}, b"null")
+
+
 def verify_live_component_notifications(master, slave, process, send, request, wait):
     """Real terminal resizes and pointer drags reach subscribed components as notifications."""
     request({"op": "stylesheet", "css": "#half { width: 50%; }"}, b"null")
@@ -1123,6 +1156,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_component_notifications(master, slave, process, send, request, wait)
             verify_live_command_fuzzy(master, send, request, wait, output)
             verify_live_system_commands(master, send, request, wait, output)
+            verify_live_breakpoints(slave, process, request, wait)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

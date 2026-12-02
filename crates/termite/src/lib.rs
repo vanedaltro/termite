@@ -2,6 +2,7 @@
 mod authoring;
 mod backend_output;
 mod border_merge;
+mod breakpoints;
 #[cfg(feature = "browser")]
 pub mod browser;
 mod calendar;
@@ -69,6 +70,7 @@ use std::{
 };
 
 pub use authoring::{Diagnostic, DiagnosticLevel};
+pub use breakpoints::{Breakpoint, Breakpoints};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use chart_presentation::{
@@ -187,6 +189,7 @@ pub enum Error {
     InvalidScreen,
     InvalidCommand,
     InvalidKeymap,
+    InvalidBreakpoints,
     InvalidReactive(ReactiveError),
     WorkerLimit,
     Closed,
@@ -211,6 +214,9 @@ impl fmt::Display for Error {
             }
             Self::InvalidCommand => f.write_str("invalid command provider, match, or search"),
             Self::InvalidKeymap => f.write_str("invalid binding identifier or keymap entry"),
+            Self::InvalidBreakpoints => f.write_str(
+                "breakpoint thresholds must ascend and classes must be unique identifiers",
+            ),
             Self::InvalidReactive(error) => error.fmt(f),
             Self::InvalidScreen => f.write_str("invalid screen name, result, or stack operation"),
             Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),
@@ -335,6 +341,7 @@ pub struct Session {
     routing: Routing,
     shortcuts: Shortcuts,
     navigation: Navigation,
+    breakpoints: Breakpoints,
     overlays: Overlays,
     notifications: notification::Notifications,
     tooltip: tooltip::AutomaticTooltip,
@@ -438,6 +445,7 @@ impl Session {
             routing: Routing::default(),
             shortcuts: Shortcuts::default(),
             navigation: Navigation::default(),
+            breakpoints: Breakpoints::default(),
             overlays: Overlays::default(),
             notifications: notification::Notifications::default(),
             tooltip: tooltip::AutomaticTooltip::default(),
@@ -955,6 +963,7 @@ impl Session {
             ansi: self.styles.ansi_state(),
             no_color: self.styles.no_color_state(),
             maximized_view: self.maximized.is_some(),
+            screen: self.active_screen_classes(),
         }
     }
 

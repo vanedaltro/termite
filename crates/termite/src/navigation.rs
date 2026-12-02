@@ -54,6 +54,7 @@ pub(crate) struct Navigation {
     pub(crate) titles: ScreenTitles,
     /// Whether Escape restores a maximized component on the active screen.
     pub(crate) escape_restore: bool,
+    pub(crate) breakpoints: crate::Breakpoints,
     stack: Vec<SuspendedScreen>,
     ready: VecDeque<NavigationEvent>,
 }
@@ -84,6 +85,7 @@ struct ScreenView {
     overlays: Overlays,
     titles: ScreenTitles,
     escape_restore: bool,
+    breakpoints: crate::Breakpoints,
 }
 
 impl Default for Navigation {
@@ -95,6 +97,7 @@ impl Default for Navigation {
             kind: ScreenKind::Screen,
             titles: ScreenTitles::default(),
             escape_restore: true,
+            breakpoints: crate::Breakpoints::default(),
             stack: Vec::new(),
             ready: VecDeque::new(),
         }
@@ -449,6 +452,7 @@ impl Session {
             overlays: std::mem::take(&mut self.overlays),
             titles: std::mem::take(&mut self.navigation.titles),
             escape_restore: std::mem::replace(&mut self.navigation.escape_restore, true),
+            breakpoints: std::mem::take(&mut self.navigation.breakpoints),
         }
     }
 
@@ -469,6 +473,7 @@ impl Session {
         self.overlays = view.overlays;
         self.navigation.titles = view.titles;
         self.navigation.escape_restore = view.escape_restore;
+        self.navigation.breakpoints = view.breakpoints;
         self.reconcile_focus();
         self.invalidate(Invalidation::Layout);
     }
@@ -513,6 +518,12 @@ impl Session {
                         routing: &view.routing,
                         siblings: None,
                         maximized_view: view.maximized.is_some(),
+                        screen: crate::breakpoints::resolve(
+                            &self.breakpoints,
+                            &view.breakpoints,
+                            root.map(|root| root.key),
+                            self.size,
+                        ),
                         ..details.selectors
                     },
                     scroll_pointer: Default::default(),
