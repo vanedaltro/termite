@@ -305,6 +305,8 @@ pub struct Session {
     subtitle: String,
     timeline: Timeline,
     motion_frame_time: Option<Duration>,
+    /// Set while a paint re-arranges after following scroll anchors, so it follows once.
+    following_anchors: bool,
     has_widget_motion: bool,
     scroll_motion: scroll_motion::ScrollMotions,
     buttons: HashMap<Key, ActionId>,
@@ -401,6 +403,7 @@ impl Session {
             subtitle: String::new(),
             timeline: Timeline::default(),
             motion_frame_time: None,
+            following_anchors: false,
             has_widget_motion: false,
             scroll_motion: Default::default(),
             mode,
@@ -1209,10 +1212,14 @@ impl Session {
             self.frame = Some(frame);
             self.deferred.painted = !self.deferred.is_empty();
             self.clamp_scroll_offsets();
-            if self.follow_scroll_anchors() {
+            if !self.following_anchors && self.follow_scroll_anchors() {
                 // A following region moved to its new end; arrange it at that offset.
+                // One pass is enough, and a layout that ignores the offset cannot loop.
                 self.invalidate(Invalidation::Layout);
-                return self.paint_frame_at(now);
+                self.following_anchors = true;
+                let painted = self.paint_frame_at(now);
+                self.following_anchors = false;
+                return painted;
             }
             self.sync_markdown_viewports();
             self.sync_editor_scrolls();

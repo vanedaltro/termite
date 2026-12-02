@@ -146,3 +146,94 @@ fn anchors_follow_locked_axes_and_belong_to_their_screen() {
     session.submit(column(9)).unwrap();
     assert_eq!(session.scroll_state(1).unwrap().y, 6);
 }
+
+#[test]
+fn anchors_on_screens_sharing_a_key_stay_separate() {
+    let mut session = Session::headless(Size::new(8, 3), Theme::default()).unwrap();
+    session
+        .set_stylesheet("#feed { overflow-y: auto; }")
+        .unwrap();
+    let column = |rows: u64| {
+        Node::column(
+            1,
+            (0..rows)
+                .map(|row| Node::label(10 + row, format!("L{row}")))
+                .collect(),
+        )
+        .identified("feed")
+    };
+    session.submit(column(5)).unwrap();
+    session.anchor_scroll(1, true).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 2);
+
+    // Anchoring the pushed screen's region leaves the base screen's anchor alone.
+    session
+        .push_screen("other", ScreenKind::Screen, column(6))
+        .unwrap();
+    session.anchor_scroll(1, true).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 3);
+    session.scroll_to(1, 0, 0).unwrap();
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Released)
+    );
+    session.pop_screen(None).unwrap();
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Following)
+    );
+    assert_eq!(session.scroll_state(1).unwrap().y, 2);
+
+    // Clearing one screen's anchor keeps the other's.
+    session
+        .push_screen("other", ScreenKind::Screen, column(6))
+        .unwrap();
+    session.anchor_scroll(1, true).unwrap();
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Following)
+    );
+    session.anchor_scroll(1, false).unwrap();
+    assert_eq!(session.scroll_anchor(1).unwrap(), None);
+    session.pop_screen(None).unwrap();
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Following)
+    );
+    session.submit(column(8)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 5);
+}
+
+/// A timed scroll judges the end against the extent arranged with each sample.
+#[test]
+fn timed_scrolls_release_and_resume_the_anchor() {
+    use std::time::Duration;
+    use termite::{ScrollMotion, ScrollOptions};
+    let mut session = Session::headless(Size::new(8, 4), Theme::default()).unwrap();
+    session.submit(feed(6)).unwrap();
+    session.anchor_scroll(1, true).unwrap();
+    let timed =
+        ScrollOptions::default().with_motion(ScrollMotion::duration(Duration::from_millis(100)));
+    session.scroll_to_with(1, None, Some(0), timed).unwrap();
+    session.advance_clock(Duration::from_millis(50)).unwrap();
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Released)
+    );
+    session.advance_clock(Duration::from_millis(100)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 0);
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Released)
+    );
+
+    session.scroll_to_with(1, None, Some(2), timed).unwrap();
+    session.advance_clock(Duration::from_millis(150)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 2);
+    assert_eq!(
+        session.scroll_anchor(1).unwrap(),
+        Some(ScrollAnchor::Following)
+    );
+    session.submit(feed(9)).unwrap();
+    assert_eq!(session.scroll_state(1).unwrap().y, 5);
+}

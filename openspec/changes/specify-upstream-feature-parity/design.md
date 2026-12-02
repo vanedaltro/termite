@@ -436,10 +436,14 @@ fixture, named in its task, that runs through all six installed APIs.
   resumes following, as Textual's `scroll_y` watcher does.
 - A following region is moved to the arranged end after layout, and the
   frame is arranged once more at that offset. Like Textual's compositor,
-  this ignores overflow locks. Anchors share their region's mount: unmounting
-  drops them, and a region with the same key on another screen is not
-  anchored. An explicit `scroll` node keeps taking its submitted `y` while
-  released, as before anchoring.
+  this ignores overflow locks. Only one follow pass runs per paint, so a
+  layout that does not honor the stored offset cannot repeat it. Anchors
+  share their region's mount: unmounting drops them, and a region with the
+  same key on another screen has its own anchor, so anchoring or clearing one
+  leaves the other unchanged. A timed scroll sample is judged against the
+  layout arranged at that sample, not the previous extent. An explicit
+  `scroll` node keeps taking its submitted `y` while released, as before
+  anchoring.
 
 ## Proposed named document features
 

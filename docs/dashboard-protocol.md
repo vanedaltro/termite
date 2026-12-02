@@ -616,8 +616,9 @@ following. A scroll that stays at the end keeps following. `scroll_state`
 reports `"anchor": "following"` or `"anchor": "released"` for an anchored
 region and omits the field otherwise, so other replies are unchanged.
 `{"anchor": false}` clears the anchor and keeps the offset. Unmounting the
-region drops its anchor, and a region with the same key on another screen is
-not anchored. The anchor follows the geometric end even when stylesheet
+region drops its anchor. A region with the same key on another screen has its
+own anchor, so anchoring or clearing one leaves the other unchanged. A timed
+scroll judges each sample against the extent arranged at that offset. The anchor follows the geometric end even when stylesheet
 overflow locks the vertical axis. An explicit `scroll` node still takes its
 submitted `y` on each submit while released. The horizontal offset is
 unchanged. `anchor_scroll` rejects unknown keys and components that are not

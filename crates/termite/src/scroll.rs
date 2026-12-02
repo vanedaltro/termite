@@ -531,7 +531,7 @@ impl Session {
             .scroll_layout(key)
             .ok_or(Error::InvalidView(ViewError::UnsupportedProperty(key)))?;
         if !anchor {
-            self.scroll_motion.release_anchor(key);
+            self.scroll_motion.release_anchor(owner);
             return Ok(());
         }
         self.scroll_motion.cancel_axes(key, [false, true]);
@@ -563,7 +563,7 @@ impl Session {
             return false;
         };
         let mut moves = Vec::new();
-        let mut resumed = Vec::new();
+        let mut observed = Vec::new();
         for (owner, following) in self.scroll_motion.anchored_owners() {
             if self.components.get(owner.key).map(|component| component.id) != Some(owner) {
                 continue;
@@ -571,14 +571,18 @@ impl Session {
             let Some(state) = frame.scroll_layout(owner.key).map(|layout| layout.state) else {
                 continue;
             };
-            if following && state.y < state.max_y {
-                moves.push((owner.key, state.x, state.max_y));
-            } else if !following && state.y >= state.max_y {
-                resumed.push(owner);
+            let at_end = state.y >= state.max_y;
+            match following {
+                Some(true) if !at_end => moves.push((owner.key, state.x, state.max_y)),
+                // Resume a released region at the end, and settle a timed sample
+                // against the extent it was arranged in.
+                Some(false) if at_end => observed.push((owner, true)),
+                None => observed.push((owner, at_end)),
+                _ => {}
             }
         }
-        for owner in resumed {
-            self.scroll_motion.observe_anchor(owner, true);
+        for (owner, at_end) in observed {
+            self.scroll_motion.observe_anchor(owner, at_end);
         }
         let mut changed = false;
         for (key, x, y) in moves {
@@ -733,8 +737,18 @@ impl Session {
             let Some(current) = self.scroll_offset(key) else {
                 continue;
             };
-            changed |=
-                self.store_scroll_offset(key, x.unwrap_or(current.0), y.unwrap_or(current.1));
+            // The arranged extent may predate this sample, so the end check waits
+            // for the next layout.
+            if let Some(owner) = self.component(key).map(|component| component.id) {
+                self.scroll_motion.defer_anchor(owner);
+            }
+            changed |= self
+                .root
+                .as_mut()
+                .and_then(|root| root.find_mut(key))
+                .is_some_and(|node| {
+                    store_node_offset(node, x.unwrap_or(current.0), y.unwrap_or(current.1))
+                });
         }
         for (owner, action) in sample.completed {
             self.scheduler
