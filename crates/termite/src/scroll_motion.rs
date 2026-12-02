@@ -185,6 +185,21 @@ pub(crate) struct ScrollMotions {
     requests: BTreeMap<u64, Request>,
     next_request: u64,
     pub(crate) sampled: Option<Duration>,
+    /// End anchors share the owners' lifetime, so unmounting drops them with motion.
+    /// They are keyed by the whole mount, so screens reusing a key keep separate anchors.
+    anchors: BTreeMap<(Key, u64), Anchor>,
+}
+
+fn mount(id: ComponentId) -> (Key, u64) {
+    (id.key, id.generation)
+}
+
+#[derive(Clone, Copy)]
+struct Anchor {
+    owner: ComponentId,
+    following: bool,
+    /// A timed sample moved the offset before re-layout; judge it against the next extent.
+    pending: bool,
 }
 
 pub(crate) struct ScrollSample {
@@ -195,6 +210,10 @@ pub(crate) struct ScrollSample {
 impl ScrollMotions {
     pub(crate) fn is_empty(&self) -> bool {
         self.owners.is_empty()
+    }
+
+    pub(crate) fn has_anchors(&self) -> bool {
+        !self.anchors.is_empty()
     }
 
     pub(crate) fn begin(&mut self, completion: Option<(ComponentId, ActionId)>) -> u64 {
@@ -288,11 +307,61 @@ impl ScrollMotions {
             self.cancel_axes(id.key, [true, true]);
         }
         self.requests.retain(|_, request| request.owner != id);
+        self.anchors.remove(&mount(id));
     }
 
     pub(crate) fn clear(&mut self) {
         self.owners.clear();
         self.requests.clear();
+        self.anchors.clear();
+    }
+
+    /// Anchor an owner to its vertical end, following it until the offset leaves the end.
+    pub(crate) fn anchor(&mut self, owner: ComponentId) {
+        self.anchors.insert(
+            mount(owner),
+            Anchor {
+                owner,
+                following: true,
+                pending: false,
+            },
+        );
+    }
+
+    pub(crate) fn release_anchor(&mut self, owner: ComponentId) {
+        self.anchors.remove(&mount(owner));
+    }
+
+    pub(crate) fn anchor_state(&self, owner: ComponentId) -> Option<crate::ScrollAnchor> {
+        self.anchors.get(&mount(owner)).map(|anchor| {
+            if anchor.following {
+                crate::ScrollAnchor::Following
+            } else {
+                crate::ScrollAnchor::Released
+            }
+        })
+    }
+
+    /// Anchored owners with whether they follow, or `None` while a sample awaits its end check.
+    pub(crate) fn anchored_owners(&self) -> impl Iterator<Item = (ComponentId, Option<bool>)> + '_ {
+        self.anchors
+            .values()
+            .map(|anchor| (anchor.owner, (!anchor.pending).then_some(anchor.following)))
+    }
+
+    /// Record whether an offset stored for an anchored owner rests at its vertical end.
+    pub(crate) fn observe_anchor(&mut self, owner: ComponentId, at_end: bool) {
+        if let Some(anchor) = self.anchors.get_mut(&mount(owner)) {
+            anchor.following = at_end;
+            anchor.pending = false;
+        }
+    }
+
+    /// Defer the end check for an offset sampled before its region was re-arranged.
+    pub(crate) fn defer_anchor(&mut self, owner: ComponentId) {
+        if let Some(anchor) = self.anchors.get_mut(&mount(owner)) {
+            anchor.pending = true;
+        }
     }
 
     /// Keep destinations within a new extent.

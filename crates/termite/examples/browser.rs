@@ -71,6 +71,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--scroll-motion") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_scroll_motion(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--scroll-anchor") {
+        session = Session::headless(Size::new(16, 6), Theme::default())?;
+        configure_scroll_anchor(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--maximize") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_maximize(&mut session)?;
@@ -114,6 +117,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", host.url());
     io::stdout().flush()?;
     let mut legend = true;
+    let mut anchored_rows = ANCHORED_ROWS;
     let exit = host.serve(session, |session, routed| {
         if clipboard {
             return clipboard_effects(session, routed);
@@ -142,6 +146,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 (RESTORE_ACTION, _) => {
                     session.restore_maximized()?;
+                }
+                (APPEND_ACTION, _) => {
+                    anchored_rows += 1;
+                    session.submit(anchored_feed(anchored_rows))?;
+                    let state = session.scroll_state(ANCHORED_FEED)?;
+                    eprintln!(
+                        "Anchor(rows={anchored_rows}, y={}, max_y={}, {:?})",
+                        state.y,
+                        state.max_y,
+                        session.scroll_anchor(ANCHORED_FEED)?
+                    );
                 }
                 (LEGEND_ACTION, _) => {
                     legend = !legend;
@@ -638,6 +653,35 @@ fn configure_scroll_motion(session: &mut Session) -> Result<(), termite::Error> 
         Some(2),
         ScrollOptions::default().with_motion(motion),
     )
+}
+
+const ANCHORED_FEED: u64 = 71;
+const ANCHORED_ROWS: u64 = 8;
+const APPEND_ACTION: u64 = 98;
+
+/// A five-row feed anchored to its end above a button that appends one row.
+fn anchored_feed(rows: u64) -> Node {
+    Node::column(
+        70,
+        vec![
+            Node::column(
+                ANCHORED_FEED,
+                (1..=rows)
+                    .map(|row| Node::label(100 + row, format!("A{row:02}")))
+                    .collect(),
+            )
+            .identified("anchored"),
+            Node::button(79, "Add", APPEND_ACTION),
+        ],
+    )
+}
+
+fn configure_scroll_anchor(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_stylesheet(
+        "#anchored { height: 5; layout: stream; overflow-y: auto; scrollbar-visibility: hidden; }",
+    )?;
+    session.submit(anchored_feed(ANCHORED_ROWS))?;
+    session.anchor_scroll(ANCHORED_FEED, true)
 }
 
 /// An expandable header whose clock shows the host's local time.

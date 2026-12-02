@@ -18,6 +18,16 @@ pub struct ScrollState {
     pub rows: u16,
 }
 
+/// Whether an anchored scroll region currently follows its vertical end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScrollAnchor {
+    /// The offset rests at the end and moves to the new end when content grows.
+    Following,
+    /// A scroll left the end. The offset stays put until it returns there.
+    Released,
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScrollbarVisibility {
@@ -504,6 +514,87 @@ impl Session {
         Ok(())
     }
 
+    /// Anchor a mounted scroll region to its vertical end, or clear its anchor.
+    ///
+    /// Anchoring moves the region to its end at once and keeps it there as content
+    /// is appended or grows. Any scroll that leaves the end releases the anchor and
+    /// keeps the position; returning to the end resumes following. Clearing the
+    /// anchor keeps the current offset.
+    pub fn anchor_scroll(&mut self, key: Key, anchor: bool) -> Result<(), Error> {
+        self.ensure_open()?;
+        let owner = self
+            .component(key)
+            .map(|component| component.id)
+            .ok_or(Error::InvalidView(ViewError::UnknownComponent(key)))?;
+        let layout = self
+            .refresh_frame()?
+            .scroll_layout(key)
+            .ok_or(Error::InvalidView(ViewError::UnsupportedProperty(key)))?;
+        if !anchor {
+            self.scroll_motion.release_anchor(owner);
+            return Ok(());
+        }
+        self.scroll_motion.cancel_axes(key, [false, true]);
+        self.scroll_motion.anchor(owner);
+        if self.store_scroll_offset(key, layout.state.x, layout.state.max_y) {
+            self.invalidate(Invalidation::Layout);
+        }
+        Ok(())
+    }
+
+    /// The anchor state of a mounted scroll region, or `None` when it is not anchored.
+    pub fn scroll_anchor(&mut self, key: Key) -> Result<Option<ScrollAnchor>, Error> {
+        self.ensure_open()?;
+        let owner = self
+            .component(key)
+            .map(|component| component.id)
+            .ok_or(Error::InvalidView(ViewError::UnknownComponent(key)))?;
+        self.refresh_frame()?;
+        Ok(self.scroll_motion.anchor_state(owner))
+    }
+
+    /// Move following regions to the end of the arranged extent and resume
+    /// released regions that rest there. Returns whether any offset moved.
+    pub(crate) fn follow_scroll_anchors(&mut self) -> bool {
+        if !self.scroll_motion.has_anchors() {
+            return false;
+        }
+        let Some(frame) = &self.frame else {
+            return false;
+        };
+        let mut moves = Vec::new();
+        let mut observed = Vec::new();
+        for (owner, following) in self.scroll_motion.anchored_owners() {
+            if self.components.get(owner.key).map(|component| component.id) != Some(owner) {
+                continue;
+            }
+            let Some(state) = frame.scroll_layout(owner.key).map(|layout| layout.state) else {
+                continue;
+            };
+            let at_end = state.y >= state.max_y;
+            match following {
+                Some(true) if !at_end => moves.push((owner.key, state.x, state.max_y)),
+                // Resume a released region at the end, and settle a timed sample
+                // against the extent it was arranged in.
+                Some(false) if at_end => observed.push((owner, true)),
+                None => observed.push((owner, at_end)),
+                _ => {}
+            }
+        }
+        for (owner, at_end) in observed {
+            self.scroll_motion.observe_anchor(owner, at_end);
+        }
+        let mut changed = false;
+        for (key, x, y) in moves {
+            if let Some(root) = self.root.as_mut()
+                && let Some(node) = root.find_mut(key)
+            {
+                changed |= store_node_offset(node, x, y);
+            }
+        }
+        changed
+    }
+
     /// Adjust enclosing scroll regions from inner to outer to reveal a mounted component.
     pub fn reveal_component(&mut self, key: Key) -> Result<bool, Error> {
         self.reveal_component_with(key, RevealAlignment::NEAREST, ScrollOptions::default())
@@ -646,8 +737,30 @@ impl Session {
             let Some(current) = self.scroll_offset(key) else {
                 continue;
             };
-            changed |=
-                self.store_scroll_offset(key, x.unwrap_or(current.0), y.unwrap_or(current.1));
+            // Judge a vertical sample against the extent it was computed in: the
+            // last arranged layout. Content appended since then is followed on the
+            // next layout when the sample rests at that end. A horizontal-only
+            // sample leaves the anchor alone.
+            if let Some(sampled_y) = y
+                && let Some(owner) = self.component(key).map(|component| component.id)
+            {
+                match self
+                    .frame
+                    .as_ref()
+                    .and_then(|frame| frame.scroll_layout(key))
+                    .map(|layout| layout.state.max_y)
+                {
+                    Some(max_y) => self.scroll_motion.observe_anchor(owner, sampled_y >= max_y),
+                    None => self.scroll_motion.defer_anchor(owner),
+                }
+            }
+            changed |= self
+                .root
+                .as_mut()
+                .and_then(|root| root.find_mut(key))
+                .is_some_and(|node| {
+                    store_node_offset(node, x.unwrap_or(current.0), y.unwrap_or(current.1))
+                });
         }
         for (owner, action) in sample.completed {
             self.scheduler
@@ -1004,6 +1117,16 @@ impl Session {
     }
 
     fn store_scroll_offset(&mut self, key: Key, x: u16, y: u16) -> bool {
+        if self.scroll_motion.has_anchors()
+            && let Some(owner) = self.component(key).map(|component| component.id)
+            && let Some(layout) = self
+                .frame
+                .as_ref()
+                .and_then(|frame| frame.scroll_layout(key))
+        {
+            self.scroll_motion
+                .observe_anchor(owner, y >= layout.state.max_y);
+        }
         self.root
             .as_mut()
             .and_then(|root| root.find_mut(key))

@@ -534,6 +534,34 @@ fixture, named in its task, that runs through all six installed APIs.
   routing step wrote a clipboard effect, so existing copies are unchanged.
 - [Replay](../../../tests/fixtures/screen-text-selection.ndjson) ·
   [Rust tests](../../../crates/termite/tests/screen_selection.rs)
+- Scroll anchoring is the session operation `anchor_scroll` with `key` and
+  an optional `anchor` that defaults to `true`, like Textual's
+  `anchor(anchor=True)`. It is not a scene field, so the same request covers
+  explicit `scroll` nodes and stylesheet-scrolled rows and columns. Rust has
+  `Session::anchor_scroll`, `Session::scroll_anchor` and `ScrollAnchor`.
+  `scroll_state` adds `anchor` (`following` or `released`) only for an
+  anchored region.
+- The anchor state follows the stored offset rather than Textual's separate
+  `release_anchor` call. Every explicit offset change records whether it
+  rests at the end, so a scroll that stays at the end keeps following.
+  Textual's `scroll_to` sets the release flag even when the offset does not
+  change, which leaves the anchor released at the end. Termite keeps it
+  following there. A layout that clamps a released offset to the end
+  resumes following, as Textual's `scroll_y` watcher does.
+- A following region is moved to the arranged end after layout, and the
+  frame is arranged once more at that offset. Like Textual's compositor,
+  this ignores overflow locks. Only one follow pass runs per paint, so a
+  layout that does not honor the stored offset cannot repeat it. Anchors
+  share their region's mount: unmounting drops them, and a region with the
+  same key on another screen has its own anchor, so anchoring or clearing one
+  leaves the other unchanged. A timed scroll sample is judged against the
+  extent its motion was computed in, the last arranged layout, when it is
+  taken. A sample that reaches that end keeps following, so content appended
+  before the next paint is followed whether or not a paint ran in between.
+  A sample that moves only the horizontal offset leaves the anchor as it
+  was. When no layout exists yet, the check waits for the next one. An explicit
+  `scroll` node keeps taking its submitted `y` while released, as before
+  anchoring.
 
 ## Proposed named document features
 

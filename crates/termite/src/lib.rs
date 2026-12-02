@@ -150,7 +150,7 @@ pub use scheduler::{
     TimerTick, WorkResult, WorkerContext, WorkerInfo, WorkerLaunch, WorkerOptions, WorkerProgress,
     WorkerStatus, WorkerStatusEvent, WorkerTotal,
 };
-pub use scroll::{ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
+pub use scroll::{ScrollAnchor, ScrollState, ScrollbarAxis, ScrollbarVisibility, Scrollbars};
 pub use scroll_motion::{RevealAlignment, RevealPlacement, ScrollMotion, ScrollOptions};
 pub use selection::{TextSelection, TextSelectionPoint};
 use shortcuts::Shortcuts;
@@ -323,6 +323,8 @@ pub struct Session {
     subtitle: String,
     timeline: Timeline,
     motion_frame_time: Option<Duration>,
+    /// Set while a paint re-arranges after following scroll anchors, so it follows once.
+    following_anchors: bool,
     has_widget_motion: bool,
     /// The blink phase of the focused editor's caret in the painted frame,
     /// or `None` when no caret blinks.
@@ -427,6 +429,7 @@ impl Session {
             subtitle: String::new(),
             timeline: Timeline::default(),
             motion_frame_time: None,
+            following_anchors: false,
             has_widget_motion: false,
             caret_blink_painted: None,
             scroll_motion: Default::default(),
@@ -1323,6 +1326,15 @@ impl Session {
             self.frame = Some(frame);
             self.deferred.painted = !self.deferred.is_empty();
             self.clamp_scroll_offsets();
+            if !self.following_anchors && self.follow_scroll_anchors() {
+                // A following region moved to its new end; arrange it at that offset.
+                // One pass is enough, and a layout that ignores the offset cannot loop.
+                self.invalidate(Invalidation::Layout);
+                self.following_anchors = true;
+                let painted = self.paint_frame_at(now);
+                self.following_anchors = false;
+                return painted;
+            }
             self.sync_list_offsets();
             self.sync_markdown_viewports();
             self.sync_editor_scrolls();
