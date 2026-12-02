@@ -2013,6 +2013,80 @@ locally:
 - Native replay of all 166 registered fixtures passed.
 - `openspec validate --all --strict` passed 13 of 13.
 
+### Progress bar gradient and status in ABI 1.101
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+At 002996a on `m6/progress-presentation`, the new
+[`progress-presentation`](../../../tests/fixtures/progress-presentation.ndjson)
+replay fixture (35 steps) is registered in `tests/verify_workspace.py`,
+so the release suite replays it through all six installed APIs. Locally
+I replayed it only through the native Rust binary. It covers:
+
+- the upstream probe case: 4.5 of 8 on a ten-cell track with a
+  red-to-blue gradient. It renders `━━━━━╸━━━━  56% --:--:--`, with six
+  distinct gradient colors that override a green bar style, and the
+  track color on unfilled cells.
+- a percentage-only bar (`  25%`), an ETA-only bar, a missing total
+  (indeterminate track at phase 5 and `--%`) and a zero total (`100%`).
+- three positioned gradient stops, and a resize from 24 to 20 columns
+  that recomputes the fill.
+- indexed color depth quantizing the gradient cells, and an SVG snapshot
+  with exact fill colors.
+- a controlled-clock ETA: 00:00:09, then 00:00:07 after 2.5 s of
+  extrapolation; reset on a total change and when the key is remounted;
+  00:01:03 capped at 00:00:33 after 30 s; 00:00:00 at completion; reset
+  when the total is removed or restored.
+
+All 160 registered fixtures passed the native replay on the branch. The
+8 new Rust tests in
+[`progress_bar.rs`](../../../crates/termite/tests/progress_bar.rs)
+assert:
+
+- the builders' output, including colors and the dim track attribute
+- that the legacy `progress` snapshot is unchanged
+- unknown, zero and clamped totals
+- every ETA format (`HH:MM:SS`, `100h`, `+999999h`)
+- the ETA reset rules
+- rejection of NaN, negative or infinite values and of bad gradients
+  (one stop, wrong endpoints, unordered, default color)
+- that 9 malformed documents leave the previous scene in place
+- that narrow widths reserve the status slots before the track
+
+Branch gate results:
+
+- `cargo fmt` is clean.
+- `cargo test --workspace --all-targets --locked`: 47 suites, 209
+  passed, 0 failed.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` is clean.
+- `openspec validate --all --strict`: 13 of 13 passed.
+- `verify_dependency_profiles.py` passes (alloc-only checked 11
+  packages, all features 142).
+- The live PTY check in `tests/verify_transport.py` and the Chromium
+  check in `tests/verify_browser.cjs` passed natively.
+
+The Textual 8.2.8 probe used for comparison is the existing one recorded
+in [catalog evidence](catalog-evidence.md). I also read the pinned
+`eta.py`, `_progress_bar.py` and `bar.py` from the existing scratchpad
+venv.
+
+The branch marked the `dashboard-protocol.md` entry "ABI 1.NEXT". The
+merge assigned ABI 1.101. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean after reformatting the merged
+  import list in `crates/termite/examples/browser.rs`.
+- `cargo test --workspace --all-targets --locked` passed 231 tests in
+  50 suites with 0 failures.
+- Native replay of all 167 registered fixtures passed.
+- `openspec validate --all --strict` passed 13 of 13.
+- The browser example checked with the `browser` feature. The Chromium
+  and PTY suites were not rerun in this step.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
