@@ -4811,13 +4811,21 @@ impl<'view> Painter<'_, 'view> {
                     } else {
                         (bounds, clip, 1)
                     };
-                let (glyphs, attributes, _) = self.aligned_attributed_glyphs(
+                let (mut glyphs, attributes, _) = self.aligned_attributed_glyphs(
                     &text,
                     bounds,
                     flow.map(|flow| flow.flow),
                     rows,
                     0,
                 );
+                // Focus and disabled colors and weight replace the label's span colors.
+                if !matches!(node.kind, Kind::Button { enabled: true, .. })
+                    || Some(node.key) == self.details.selectors.focus
+                {
+                    for glyph in &mut glyphs {
+                        glyph.style = crate::TextStyle::default();
+                    }
+                }
                 self.paint_glyphs_with_attributes(
                     node.key,
                     bounds,

@@ -556,9 +556,33 @@ async function verifyScreenOverlay(page) {
         assert.deepEqual(await Promise.all([[3, 3], [3, 4], [3, 8], [15, 0], [15, 2], [15, 3]]
             .map(([row, column]) => selected(row, column))), [false, true, true, true, true, false]);
         assert.equal(await rowText(15, 0, 5), "After");
+        // A click on the inline target of a styled tree label reports the text
+        // activation first, then focuses the tree and moves its cursor.
+        const styledColumn = await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(16 * columns, 17 * columns).findIndex((cell) => cell.symbol === "界");
+        });
+        assert.ok(styledColumn >= 0, await rowText(16, 0, 16));
+        assert.equal(await rowText(16, styledColumn + 2, 3), " go");
+        assert.equal(await page.evaluate((column) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[16 * columns + column].bold;
+        }, styledColumn), false);
+        await page.mouse.click(styledColumn * 8 + 8, 16 * 16 + 8);
+        const activated = "Widget(key=14, TextActivated { target: Action(81) })";
+        const moved = "Widget(key=14, Cursor { item: Some(201) })";
+        for (let attempt = 0; attempt < 50 && !trace.includes(moved); attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        assert.ok(trace.includes(activated) && trace.includes(moved), trace);
+        assert.ok(trace.indexOf(activated) < trace.indexOf(moved), trace);
+        await page.waitForFunction((column) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[16 * columns + column].symbol === "界" && cells[16 * columns + column].bold;
+        }, styledColumn);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, and cross-widget text selection and copy");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, and styled label targets");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

@@ -35,9 +35,10 @@ fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session;
+    let screen_overlays = std::env::args().any(|argument| argument == "--screen-overlays");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
-    } else if std::env::args().any(|argument| argument == "--screen-overlays") {
+    } else if screen_overlays {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--maximize") {
@@ -87,6 +88,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "NotificationClick(id={}, target={:?})",
                 click.id, click.target
             );
+        }
+        while screen_overlays && let Some(event) = session.poll_widget()? {
+            eprintln!("Widget(key={}, {:?})", event.key, event.outcome);
         }
         while let Some(click) = session.poll_click()? {
             eprintln!(
@@ -320,6 +324,25 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                     ),
                 ),
                 Node::label(13, "After").with_text_selection(true),
+                // A styled entry whose inline target reports before the tree's own outcome.
+                Node::widget(
+                    14,
+                    Widget::tree(
+                        Tree::new(
+                            vec![TreeEntry {
+                                key: 201,
+                                label: "Go".into(),
+                                children: TreeChildren::Leaf,
+                            }],
+                            1,
+                        )
+                        .with_styled_label(
+                            201,
+                            AttributedRichText::from_markup("[action=81]界[/] go")
+                                .expect("valid markup"),
+                        ),
+                    ),
+                ),
             ],
         )
         .identified("stage"),

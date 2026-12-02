@@ -110,7 +110,8 @@ impl Session {
     /// primary click whose press and release name the same mounted owner,
     /// item and visible target. A press over such a target in a choice, tree
     /// or pane caption defers the control's own press outcome to the matching
-    /// release, after the text activation; a button keeps its release action.
+    /// release, after the text activation, while focus still moves on press;
+    /// a button keeps its release action.
     /// Returns whether the input was consumed here.
     pub(crate) fn route_label_target(
         &mut self,
@@ -130,6 +131,12 @@ impl Session {
             PointerKind::Down(PointerButton::Left) => {
                 let press = self.label_press_at(hit, column, row)?;
                 let deferred = press.as_ref().is_some_and(|press| press.deferred);
+                if let Some(press) = press.as_ref().filter(|press| press.deferred)
+                    && self.focusable(press.owner.key)
+                {
+                    // A plain press focuses the control on press; keep that timing.
+                    self.set_focus(Some(press.owner.key));
+                }
                 self.routing.label_press = press;
                 Ok(deferred)
             }

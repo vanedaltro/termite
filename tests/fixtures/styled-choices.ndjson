@@ -36,6 +36,9 @@
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
 {"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "cursor", "item": 12}}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "    Pick"], [0, 2, "    u2"]]}
+{"request": {"op": "inspect_cell", "column": 4, "row": 0, "attributes": true}, "expect": {"symbol": "P", "foreground": 264, "bold": false, "attributes": {"underline": "single"}}}
+{"request": {"op": "inspect_cell", "column": 4, "row": 2, "attributes": true}, "expect": {"symbol": "u", "foreground": 2, "bold": true}}
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 0, "row": 0, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
 {"request": {"op": "poll_widget"}, "expect": {"key": 2, "outcome": {"kind": "select_cleared"}}}

@@ -553,18 +553,22 @@ Implementation notes:
   primary press. To keep the text activation first and still require a
   completed click, a press over an explicit inline target in one of
   these labels defers the control's press outcome to the matching
-  release, where the control handles it as before. Releasing over a
+  release, where the control handles it as before. Focus still moves
+  to the control on the press, as for a plain press. Releasing over a
   different owner, item or target cancels both, matching the pinned
   click semantics. Buttons already act on release and need no deferral.
 - The cursor, focus, active tab and disabled colors and weight replace
-  span colors; span attributes such as italic and underline remain. The
-  active tab underline is added to the styled caption's runs.
+  span colors, including on a focused or disabled styled button; span
+  attributes such as italic and underline remain. The active tab
+  underline is added to the styled caption's runs.
 - A styled collapsible title word-wraps. The floating Select menu now
   clears inherited inline targets under its surface before painting its
   own rows.
-- No live terminal or Chromium check was added for this unit because it
-  lists no required live profile; the shared replays cover the routed
-  pointer path through all six installed APIs.
+- Live checks: the crossterm fullscreen PTY profile clicks inline
+  targets in a styled button and an unfocused styled tree through real
+  SGR mouse reports, and the Chromium screen overlay scene clicks a
+  styled tree entry's target; both observe the text activation before
+  the control's own outcome.
 
 ## Proposed widget part styles
 

@@ -152,6 +152,53 @@ def verify_live_tooltip(master, send, request, wait, output):
     request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
 
 
+def verify_live_styled_labels(master, send, request, wait, output):
+    """Click inline targets in styled control labels through real terminal reports."""
+    request({"op": "submit", "root": {"kind": "column", "key": 2, "children": [
+        {"kind": "button", "key": 6, "text": "Go", "action": 7,
+         "styled_label": {"markup": "[action=71]界[/] go"}},
+        {"kind": "tree", "key": 8, "rows": 1, "entries": [
+            {"key": 21, "label": "root",
+             "styled_label": [{"text": "界", "target": {"action": 72}}, {"text": " r"}],
+             "children": {"branch": [{"key": 22, "label": "leaf"}]}},
+        ]},
+    ]}}, b'"lifecycle"')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 0, "row": 0}, b'"text_target":{"key":6')
+    wait(b'}\n')
+    assert '"symbol":"界"'.encode() in output, output
+
+    def click(report, down, up):
+        # Requests and terminal reports share the PTY, so report only while the poll waits.
+        send({"op": "poll_interaction", "timeout_ms": 3000})
+        time.sleep(0.2)
+        os.write(master, report + b"M" + report + b"m")
+        wait(b'"down":"left"')
+        wait(b'}\n')
+        assert down in output, output
+        request({"op": "poll_interaction", "timeout_ms": 3000}, b'"up":"left"')
+        wait(b'}\n')
+        assert up in output, output
+
+    # A button reports the text activation and keeps its release action.
+    click(b"\x1b[<0;2;1", b'"key":6,"kind":"targeted"', b'"action":7')
+    request({"op": "poll_widget"}, b'"text_activated"')
+    wait(b'}\n')
+    assert b'"target":{"action":71}' in output, output
+    # An unfocused tree takes focus on press and moves its cursor after the activation.
+    click(b"\x1b[<0;4;2", b'"key":8,"kind":"targeted"', b'"key":8,"kind":"targeted"')
+    request({"op": "poll_widget"}, b'"text_activated"')
+    wait(b'}\n')
+    assert b'"target":{"action":72}' in output, output
+    request({"op": "poll_widget"}, b'"kind":"cursor"')
+    wait(b'}\n')
+    assert b'"item":21' in output, output
+    request({"op": "poll_widget"}, b"null")
+    request({"op": "widget_state", "key": 8}, b'"cursor":21')
+    request({"op": "inspect", "selector": "#none"}, b'"focus":8')
+
+
 def verify_suspension(command, stage, viewport, dimensions, backend="crossterm"):
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -536,6 +583,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"R"')
         if kind == "fullscreen" and backend == "crossterm":
             verify_live_tooltip(master, send, request, wait, output)
+            verify_live_styled_labels(master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

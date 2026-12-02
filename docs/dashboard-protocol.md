@@ -635,7 +635,8 @@ styled label, under the same mounted owner and item, queue a
 `text_activated` widget outcome. A button still returns its action on
 that release. For choices, trees and pane captions, such a press
 defers the control's own press outcome to the matching release, after
-the `text_activated` outcome; releasing elsewhere cancels both.
+the `text_activated` outcome, while focus moves to the control on the
+press; releasing elsewhere cancels both.
 Disabled buttons report neither. An inline target on a disabled
 option of an enabled list still reports, while the row stays
 unselectable. Rust exposes `Node::with_styled_label` for buttons,

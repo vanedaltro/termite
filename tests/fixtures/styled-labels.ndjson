@@ -1,11 +1,14 @@
 {"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 16, "rows": 6}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 16, "rows": 6}}}
 {"request": {"op": "stylesheet", "css": "#b { width: auto; }"}, "expect": null}
-{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "button", "key": 2, "id": "b", "text": "[i]x[/i]", "action": 7, "styled_label": [{"text": "界", "target": {"action": 42}, "attributes": {"italic": true}}, {"text": " OK", "style": {"foreground": 257}}]}, {"kind": "button", "key": 3, "text": "off", "action": 8, "disabled": true, "styled_label": {"markup": "[action=43][italic]界[/][/] no"}}, {"kind": "button", "key": 4, "text": "[b]lit[/b]", "action": 9}]}}, "expect": {}}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "button", "key": 2, "id": "b", "text": "[i]x[/i]", "action": 7, "styled_label": [{"text": "界", "target": {"action": 42}, "attributes": {"italic": true}}, {"text": " OK", "style": {"foreground": 257, "background": 258}}]}, {"kind": "button", "key": 3, "text": "off", "action": 8, "disabled": true, "styled_label": [{"text": "界", "target": {"action": 43}, "attributes": {"italic": true}}, {"text": " no", "style": {"foreground": 257, "background": 258}}]}, {"kind": "button", "key": 4, "text": "[b]lit[/b]", "action": 9}, {"kind": "button", "key": 5, "text": "k", "action": 10, "styled_label": [{"text": "keep", "style": {"foreground": 257, "background": 258}}]}]}}, "expect": {}}
 {"request": {"op": "draw"}, "expect": {}, "cells": [[2, 0, " OK"], [2, 1, " no"], [0, 2, "[b]lit[/b]"]], "cell_styles": [[0, 0, {"symbol": "界", "width": 2}], [1, 0, {"symbol": ""}], [0, 1, {"symbol": "界", "width": 2}]]}
 {"request": {"op": "inspect", "selector": "#b"}, "expect": {"focus": 2, "geometry": [{"key": 2, "bounds": [0, 0, 5, 1]}]}}
 {"request": {"op": "inspect_cell", "column": 1, "row": 0, "attributes": true}, "expect": {"symbol": "", "owner": 2, "text_target": {"key": 2, "target": {"action": 42}}, "attributes": {"italic": true}}}
-{"request": {"op": "inspect_cell", "column": 3, "row": 0, "attributes": true}, "expect": {"symbol": "O", "foreground": 257, "text_target": null, "attributes": {"italic": false}}}
+{"request": {"op": "inspect_cell", "column": 3, "row": 0, "attributes": true}, "expect": {"symbol": "O", "foreground": 2, "background": 0, "bold": true, "text_target": null, "attributes": {"italic": false}}}
+{"request": {"op": "inspect_cell", "column": 3, "row": 1, "attributes": true}, "expect": {"symbol": "n", "owner": 3, "foreground": 0, "background": 0, "bold": false}}
+{"request": {"op": "inspect_cell", "column": 0, "row": 1, "attributes": true}, "expect": {"symbol": "界", "owner": 3, "foreground": 0, "background": 0, "attributes": {"italic": true}}}
+{"request": {"op": "inspect_cell", "column": 0, "row": 3, "attributes": true}, "expect": {"symbol": "k", "owner": 5, "foreground": 257, "background": 258, "bold": false}}
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 0, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 2, "outcome": {"kind": "targeted", "key": 2}}}
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 0, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
@@ -27,7 +30,7 @@
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 1, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 3, "outcome": {"kind": "targeted", "key": 3}}}
 {"request": {"op": "poll_widget"}, "expect": null}
-{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "button", "key": 2, "id": "b", "text": "[i]x[/i]", "action": 7, "styled_label": {"markup": "[underline]界[/][action=44]Go[/]"}}, {"kind": "button", "key": 3, "text": "off", "action": 8, "disabled": true, "styled_label": {"markup": "[action=43][italic]界[/][/] no"}}, {"kind": "button", "key": 4, "text": "[b]lit[/b]", "action": 9}]}}, "expect": {"lifecycle": []}}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "button", "key": 2, "id": "b", "text": "[i]x[/i]", "action": 7, "styled_label": {"markup": "[underline]界[/][action=44]Go[/]"}}, {"kind": "button", "key": 3, "text": "off", "action": 8, "disabled": true, "styled_label": [{"text": "界", "target": {"action": 43}, "attributes": {"italic": true}}, {"text": " no", "style": {"foreground": 257, "background": 258}}]}, {"kind": "button", "key": 4, "text": "[b]lit[/b]", "action": 9}, {"kind": "button", "key": 5, "text": "k", "action": 10, "styled_label": [{"text": "keep", "style": {"foreground": 257, "background": 258}}]}]}}, "expect": {"lifecycle": []}}
 {"request": {"op": "inspect", "selector": "#b"}, "expect": {"focus": 2, "geometry": [{"key": 2, "bounds": [0, 0, 4, 1]}]}}
 {"request": {"op": "inspect_cell", "column": 0, "row": 0, "attributes": true}, "expect": {"symbol": "界", "text_target": null, "attributes": {"italic": false, "underline": "single"}}}
 {"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 1, "rows": 6}}, "expect": {"accepted": true}}
@@ -74,6 +77,7 @@
 {"request": {"op": "poll_widget"}, "expect": null}
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 3, "row": 2, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 3, "outcome": {"kind": "targeted", "key": 3}}}
+{"request": {"op": "inspect", "selector": "#opts"}, "expect": {"focus": 3}}
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 3, "row": 2, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 3, "outcome": {"kind": "targeted", "key": 3}}}
 {"request": {"op": "poll_widget"}, "expect": {"key": 3, "outcome": {"kind": "text_activated", "target": {"action": 61}}}}
@@ -81,6 +85,7 @@
 {"request": {"op": "inspect_cell", "column": 4, "row": 2, "attributes": true}, "expect": {"symbol": "é", "width": 1, "foreground": 2, "bold": true, "text_target": null}}
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 14, "row": 4, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 4, "outcome": {"kind": "targeted", "key": 4}}}
+{"request": {"op": "inspect", "selector": "#opts"}, "expect": {"focus": 4}}
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 14, "row": 4, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 4, "outcome": {"kind": "targeted", "key": 4}}}
 {"request": {"op": "poll_widget"}, "expect": {"key": 4, "outcome": {"kind": "text_activated", "target": {"action": 62}}}}
@@ -112,10 +117,12 @@
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 5, "outcome": {"kind": "targeted", "key": 5}}}
 {"request": {"op": "poll_widget"}, "expect": {"key": 5, "outcome": {"kind": "pane_changed", "pane": 41}}}
 {"request": {"op": "submit", "root": {"kind": "column", "key": 1, "children": [{"kind": "choice", "key": 2, "id": "opts", "control": "options", "rows": 2, "items": [{"key": 11, "label": "plain", "styled_label": [{"text": "界", "target": {"action": 51}, "attributes": {"underline": "single"}}]}, {"key": 12, "label": "[i]lit[/i]", "disabled": true, "styled_label": {"markup": "[action=52]off[/] row"}}]}, {"kind": "tree", "key": 3, "rows": 2, "entries": [{"key": 21, "label": "root", "styled_label": [{"text": "界", "target": {"action": 61}, "attributes": {"italic": true}}, {"text": "é"}], "children": {"branch": [{"key": 22, "label": "[b]leaf[/b]"}]}}]}, {"kind": "panes", "key": 4, "mode": "tabs", "tab_strip": {"active_underline": "double"}, "items": [{"label": "A", "styled_label": {"markup": "[bold]A[/]"}, "node": {"kind": "label", "key": 31, "text": "pane a"}}, {"label": "B", "styled_label": [{"text": "界", "target": {"action": 62}}, {"text": "b", "attributes": {"underline": "single"}}], "node": {"kind": "label", "key": 32, "text": "pane b"}}, {"label": "C\nplain", "node": {"kind": "label", "key": 33, "text": "pane c"}}]}, {"kind": "panes", "key": 5, "mode": "collapsible", "items": [{"label": "T", "styled_label": {"markup": "[italic]First[/] title\n[action=63]Second[/]"}, "node": {"kind": "label", "key": 41, "text": "body"}}]}, {"kind": "panes", "key": 6, "mode": "collapsible", "items": [{"label": "Plain\nhidden", "node": {"kind": "label", "key": 51, "text": "plain body"}}]}, {"kind": "label", "key": 7, "text": "after"}]}}, "expect": {"lifecycle": []}}
+{"request": {"op": "widget_state", "key": 2}, "expect": {"cursor": 11, "selected": [11]}}
 {"request": {"op": "widget_state", "key": 3}, "expect": {"cursor": 21}}
 {"request": {"op": "inspect_cell", "column": 4, "row": 0, "attributes": true}, "expect": {"symbol": "界", "attributes": {"italic": false, "underline": "single"}}}
 {"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 10, "rows": 12}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 10, "rows": 12}}}
+{"request": {"op": "widget_state", "key": 2}, "expect": {"cursor": 11, "selected": [11]}}
 {"request": {"op": "draw"}, "expect": {}, "cells": [[0, 4, " A "], [6, 4, "b "], [0, 6, "▾ First"], [0, 7, "title"], [0, 8, "Second"], [0, 9, "body"], [0, 10, "▸ Plain"], [0, 11, "after"]]}
 {"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 7, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
 {"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 5, "outcome": {"kind": "targeted", "key": 5}}}
