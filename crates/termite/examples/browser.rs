@@ -39,6 +39,7 @@ fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session;
     let clipboard = std::env::args().any(|argument| argument == "--clipboard");
+    let fuzzy = std::env::args().any(|argument| argument == "--command-fuzzy");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
@@ -69,6 +70,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
+    } else if fuzzy {
+        session = Session::headless(Size::new(24, 6), Theme::default())?;
+        session.set_command_providers(vec!["app".into(), "system".into()])?;
+        session.submit(command_fuzzy_rows(&[]))?;
+        session.focus(FUZZY_FIELD)?;
     } else {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_workspace(&mut session)?;
@@ -80,6 +86,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let exit = host.serve(session, |session, routed| {
         if clipboard {
             return clipboard_effects(session, routed);
+        }
+        if fuzzy {
+            return command_fuzzy(session, routed);
         }
         if let Event::Action(action) = routed.outcome {
             eprintln!("Action({action})");
@@ -234,6 +243,81 @@ fn configure_clipboard(session: &mut Session) -> Result<(), termite::Error> {
         )?;
     }
     Ok(())
+}
+
+const FUZZY_FIELD: u64 = 2;
+
+/// The search field followed by one row per ranked match, with matched characters in bold.
+fn command_fuzzy_rows(matches: &[termite::CommandMatch]) -> Node {
+    let mut rows = vec![Node::widget(
+        FUZZY_FIELD,
+        Widget::editor(Editor::new(EditMode::Field, ""), 1),
+    )];
+    for (index, row) in matches.iter().enumerate() {
+        let offsets = row.offsets.as_deref().unwrap_or_default();
+        let spans = row
+            .entry
+            .label
+            .chars()
+            .enumerate()
+            .map(|(offset, character)| {
+                TextSpan::plain(character).styled(TextStyle {
+                    bold: Some(offsets.contains(&offset)),
+                    ..TextStyle::default()
+                })
+            })
+            .collect();
+        rows.push(Node::rich_text(10 + index as u64, RichText::new(spans)));
+    }
+    Node::column(1, rows)
+}
+
+/// Rank both providers' commands against the field text after each edit.
+fn command_fuzzy(
+    session: &mut Session,
+    routed: &termite::RoutedInput,
+) -> Result<(), termite::Error> {
+    if routed.target != Some(FUZZY_FIELD) || routed.outcome != Event::Updated {
+        return Ok(());
+    }
+    let text = session.widget_value(FUZZY_FIELD)?.value().to_owned();
+    let query = session.begin_command_query_with(text, termite::CommandMatchMode::Fuzzy)?;
+    let entry = |id: &str, label: &str, action| termite::CommandEntry {
+        id: id.into(),
+        label: label.into(),
+        description: String::new(),
+        available: true,
+        action,
+    };
+    session.publish_commands(
+        query.ticket,
+        "system",
+        vec![entry("start", "Quick start", 3), entry("theme", "Theme", 4)],
+    )?;
+    session.publish_commands(
+        query.ticket,
+        "app",
+        vec![
+            entry("shot", "Screenshot", 5),
+            entry("quit", "Quit", 1),
+            entry("quiet", "Toggle quiet mode", 2),
+        ],
+    )?;
+    let matches = session.command_matches()?;
+    eprintln!(
+        "Ranked({:?}, {})",
+        query.text,
+        matches
+            .iter()
+            .map(|row| format!(
+                "{}{:?}",
+                row.entry.id,
+                row.offsets.as_deref().unwrap_or_default()
+            ))
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    session.submit(command_fuzzy_rows(&matches))
 }
 
 fn clipboard_effects(

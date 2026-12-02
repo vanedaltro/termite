@@ -400,6 +400,8 @@ enum Request {
     },
     BeginCommandQuery {
         text: String,
+        #[serde(default)]
+        mode: crate::CommandMatchMode,
     },
     PublishCommands {
         ticket: u64,
@@ -3450,7 +3452,9 @@ impl Request {
                 session.set_command_providers(providers)?;
                 json!(null)
             }
-            Self::BeginCommandQuery { text } => json!(session.begin_command_query(text)?),
+            Self::BeginCommandQuery { text, mode } => {
+                json!(session.begin_command_query_with(text, mode)?)
+            }
             Self::PublishCommands {
                 ticket,
                 provider,

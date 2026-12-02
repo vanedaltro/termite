@@ -341,6 +341,28 @@ fixture, named in its task, that runs through all six installed APIs.
 - The fuzzy score is an ordering contract, not a numeric one. Release cases
   assert relative order and matched character offsets but not Textual's
   floating-point scores.
+- Fuzzy ranking is `mode: "fuzzy"` on `begin_command_query`, and the default
+  is `terms`. A terms query omits `mode` from its reply and `offsets` from
+  its matches, so existing replies are unchanged. Like Textual's command
+  palette, a fuzzy query trims the text and matches labels only, not
+  descriptions. Matches are ranked by descending score across providers, and
+  a stable sort keeps provider and entry order for equal scores, as
+  Textual's `sorted` does.
+- `fuzzy_match` reproduces `FuzzySearch.match`: the substring shortcut with
+  its 1.5 and 2.0 boosts, the bounded candidate positions, word-start and
+  group scoring, and the first offsets in enumeration order among equal
+  scores. Textual enumerates every offset combination. Termite searches by
+  query index, position and group count, which bounds repetitive labels to
+  polynomial time. A one-off comparison against the pinned matcher on 7,824
+  random query and label pairs (1,724 matches) with mixed case, spaces,
+  punctuation and `é` agreed on every score and offset. Native tests keep the pinned probe values.
+- Offsets are character positions in the lowercase label. They equal label
+  positions unless lowercasing expands a character, as with `İ`, and Textual
+  reports the same positions. Unlike Textual's highlight, the offsets keep a
+  matched space, and the host decides how to paint it.
+- An empty or blank fuzzy query returns every published entry with empty
+  `offsets` in provider order. Termite providers publish entries for every
+  query, so this is how they offer Textual's discovery hits.
 - Component notifications use `component_notifications` with `key` and
   `enabled` to subscribe one mount, and `poll_component_notification`
   returns one notification at a time, like `poll_click`. Show, hide and

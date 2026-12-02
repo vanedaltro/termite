@@ -82,9 +82,9 @@ owner-routed popovers do not activate the button beneath them.
 | `tooltip_options` | Optional `delay_ms` and `max_width` | Effective `delay_ms` and `max_width` |
 | `tooltip` | None | The automatic tooltip's `target`, `source`, `visible`, `bounds`, and `remaining` milliseconds, or `null` |
 | `set_command_providers` | Ordered `providers` | `null` |
-| `begin_command_query` | Search `text` | Query `ticket`, `text`, and requested `providers` |
+| `begin_command_query` | Search `text`, optional `mode` (ABI 1.NEXT) | Query `ticket`, `text`, and requested `providers`, plus `mode` for a fuzzy query |
 | `publish_commands` | `ticket`, `provider`, `entries` | `accepted`. False for a stale or cancelled ticket |
-| `command_matches` | None | Ordered matches with provider and entry |
+| `command_matches` | None | Ordered matches with provider and entry, plus `offsets` for a fuzzy query |
 | `invoke_command` | `provider`, command `id` | One action event for an available match, or `null` |
 | `cancel_command_query` | None | `cancelled` |
 
@@ -173,5 +173,7 @@ ABI 1.9 advertises `TERMITE_CAP_MESSAGE_ROUTING`. A message has a `name`, a stru
 Deliveries identify the target and recipient by mount generation and carry the original message and action ID. After running a handler, set `control.stop` to skip the remaining ancestors or `control.prevent_default` to suppress the default action. Either flag can be used independently. A named default resolves from the target through its ancestors, then the screen, then the global scope. Old acknowledgements cannot consume the next delivery. The session keeps up to 64 pending routes and releases a route when its target is unmounted.
 
 Each command entry has `id`, `label`, `description`, `available`, and `action`. Providers may finish asynchronously and publish results on the session owner. Search matches all the case-insensitive query terms across the label and description. Provider registration order and entry order determine display order. Successful invocation consumes the query. Screen transitions also clear the active query.
+
+ABI 1.NEXT adds an opt-in fuzzy matching mode. Set `mode` to `fuzzy` on `begin_command_query`. The default `terms` mode keeps the behavior above, and its replies are unchanged. A fuzzy query trims the text and matches it against labels only, ignoring case. An entry matches when every query character appears in its label in order, and other entries are excluded. Matches are ranked by descending score across all providers. Equal scores keep provider and entry order. The score follows the Textual 8.2.8 matcher, which favors contiguous runs, word starts and exact labels, but replies report the order rather than the number. Each fuzzy match has `offsets`, the character positions of the matched characters in the lowercase label, ready for highlighting. An empty or blank fuzzy query keeps every published entry in provider and entry order with empty `offsets`, so providers can publish their discovery entries. Rust exposes `CommandMatchMode`, `Session::begin_command_query_with` and `fuzzy_match`. `mode` accepts only `terms` and `fuzzy`.
 
 The [shared replay](../tests/fixtures/workspace.ndjson) checks expected replies, styled snapshots, and routing through all six language APIs. The [consumer harness](../tests/verify-consumers.sh) also drives the live workspace on a pseudoterminal.
