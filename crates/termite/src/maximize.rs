@@ -1,6 +1,9 @@
 //! Screen maximize and restore.
 
-use crate::{ComponentKind, Error, Invalidation, Key, Session, ViewError};
+use crate::{
+    ComponentKind, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers,
+    Session, ViewError,
+};
 
 impl Session {
     /// Present a mounted component in the active screen's whole presentation
@@ -33,6 +36,39 @@ impl Session {
     pub fn maximized(&self) -> Result<Option<Key>, Error> {
         self.ensure_open()?;
         Ok(self.maximized.map(|id| id.key))
+    }
+
+    /// Choose whether Escape restores a maximized component on the active
+    /// screen. Each screen starts with Escape restoring and remembers its
+    /// own choice while suspended.
+    pub fn set_escape_to_restore(&mut self, enabled: bool) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.navigation.escape_restore = enabled;
+        Ok(())
+    }
+
+    /// Whether Escape restores a maximized component on the active screen.
+    pub fn escape_to_restore(&self) -> Result<bool, Error> {
+        self.ensure_open()?;
+        Ok(self.navigation.escape_restore)
+    }
+
+    /// Restore the maximized component for an unmodified Escape press before
+    /// any binding, widget or screen handles the key.
+    pub(crate) fn escape_restores(&mut self, input: &InteractionInput) -> Result<bool, Error> {
+        let escape = matches!(
+            input,
+            InteractionInput::Key {
+                key: KeySymbol::Escape,
+                phase: KeyPhase::Press | KeyPhase::Repeat,
+                modifiers,
+            } if *modifiers == Modifiers::default()
+        );
+        if !escape || !self.navigation.escape_restore || self.maximized.is_none() {
+            return Ok(false);
+        }
+        self.restore_maximized()?;
+        Ok(true)
     }
 
     fn maximize_target(&mut self, key: Key, container: bool) -> Result<Key, Error> {

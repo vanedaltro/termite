@@ -860,6 +860,22 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "draw"}, b'"focus":13')
             wait(b'}\n')
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"a"')
+            # A real Escape key restores a maximized field before any binding.
+            request({"op": "maximize", "key": 13}, b'{"maximized":13}')
+            request({"op": "draw"}, b'"focus":13')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"o"')
+            send({"op": "poll_interaction", "timeout_ms": 1500})
+            time.sleep(0.05)
+            os.write(master, b"\x1b")
+            wait(b'"escape"')
+            wait(b'"updated"')
+            wait(b'}\n')
+            request({"op": "maximized"}, b"null")
+            request({"op": "draw"}, b'"focus":13')
+            wait(b'}\n')
+            request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"a"')
+            request({"op": "inspect_cell", "column": 0, "row": 1}, b'"owner":13')
             # A managed toast over buttons takes a real click on its inline action,
             # dismisses once, and expires on the realtime clock without input.
             toast_scene = {"op": "submit", "root": {"kind": "column", "key": 19, "children": [

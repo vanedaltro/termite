@@ -264,6 +264,10 @@ enum Request {
     RestoreMaximized,
     Maximized,
     PollDeferredMounts,
+    SetEscapeToRestore {
+        enabled: bool,
+    },
+    EscapeToRestore,
     PollFocusEvents,
     PollClick,
     SetClickInterval {
@@ -3320,6 +3324,11 @@ impl Request {
                 let changes = session.poll_deferred_mounts()?;
                 json!({ "lifecycle": lifecycle(changes), "pending": session.pending_mounts()? })
             }
+            Self::SetEscapeToRestore { enabled } => {
+                session.set_escape_to_restore(enabled)?;
+                json!({ "escape_to_restore": enabled })
+            }
+            Self::EscapeToRestore => json!(session.escape_to_restore()?),
             Self::PollFocusEvents => json!(session.poll_focus_events()?),
             Self::PollClick => json!(session.poll_click()?),
             Self::SetClickInterval { interval_ms } => {

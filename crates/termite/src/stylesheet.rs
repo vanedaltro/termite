@@ -157,6 +157,7 @@ enum State {
     Inline,
     Ansi,
     NoColor,
+    MaximizedView,
     Appearance(ThemeAppearance),
     Sibling(SiblingSelector),
 }
@@ -313,6 +314,8 @@ pub(crate) struct SelectorContext<'a> {
     pub(crate) inline: bool,
     pub(crate) ansi: bool,
     pub(crate) no_color: bool,
+    /// Whether the screen being styled presents a maximized component.
+    pub(crate) maximized_view: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -2957,6 +2960,7 @@ impl Compound {
                 State::Inline => context.inline,
                 State::Ansi => context.ansi,
                 State::NoColor => context.no_color,
+                State::MaximizedView => context.maximized_view,
                 State::Appearance(appearance) => context.appearance == Some(*appearance),
                 State::Sibling(selector) => context.siblings.is_some_and(|siblings| {
                     siblings.matches(node.key, selector, context.visible_parity)
@@ -3140,6 +3144,7 @@ fn parse_compound(cursor: &mut &str, specificity: &mut (usize, usize, usize)) ->
                     "inline" => State::Inline,
                     "ansi" => State::Ansi,
                     "nocolor" => State::NoColor,
+                    "maximized-view" => State::MaximizedView,
                     "light" => State::Appearance(ThemeAppearance::Light),
                     "dark" => State::Appearance(ThemeAppearance::Dark),
                     "first-child" => State::Sibling(SiblingSelector::First),

@@ -2324,6 +2324,66 @@ ABI 1.105.
   --all --strict` passes 13 of 13. `verify_dependency_profiles.py`
   passes. Clippy reports nothing for the changed files.
 
+### Maximize and restore a focused component in ABI 1.106
+
+Local native evidence on macOS at commit 1606f3a (branch
+m6/screen-maximize, based on verify/milestone-6-handoff). Installed-suite
+totals for the other APIs are recorded at release. The branch marked the
+protocol entries "ABI 1.NEXT". The merge assigned ABI 1.106.
+
+- **Replay fixture:** [`screen-maximize-escape.ndjson`](../../../tests/fixtures/screen-maximize-escape.ndjson)
+  has 52 steps and is registered in `tests/verify_workspace.py`. It covers:
+  - Escape firing a priority-1 global Escape binding (action 40) while
+    nothing is maximized.
+  - A direct maximize of an edited field, with
+    `#form:maximized-view Editor:focus` and `Footer:maximized-view`
+    backgrounds painted. Both backgrounds are asserted as reset after
+    restore.
+  - Shift+Escape not restoring.
+  - Plain Escape restoring before the priority binding, with outcome
+    `updated`. Focus, the edit and the full normal geometry come back.
+  - `set_escape_to_restore false` on a container-maximized row, after
+    which Escape goes back to the binding.
+  - A new modal that starts with Escape restoring, maximizes its own
+    button, and restores it with Escape while staying on the stack. The
+    base footer keeps its maximized-view style under the modal.
+  - After pop, the base screen remembers both its maximized row and its
+    opt-out.
+  - Turning the setting back on restores the base screen.
+- **Negative check:** a deliberately wrong expectation made the fixture
+  fail.
+- **All registered fixtures:** 170 of 170 passed on the native replay
+  binary on the branch. After the merge, 172 of 172 pass.
+- **Native Rust tests:** [`maximize.rs`](../../../crates/termite/tests/maximize.rs)
+  now has 9 tests (3 new, plus the closed-session test extended):
+  - Release does not restore. Repeat restores. Legacy `Input::Escape`
+    restores instead of quitting while maximized and quits afterwards.
+  - Each mode remembers its own Escape choice.
+  - `:maximized-view` queries follow the active screen and come back
+    empty on a modal and after restore.
+  - A closed session rejects `set_escape_to_restore` and
+    `escape_to_restore`.
+- **Workspace tests:** `cargo test --workspace --all-targets --locked`
+  passed on the branch (52 suites, 243 passed, 0 failed). After the merge
+  it passes with 54 suites, 259 passed and 0 failed.
+- **Other checks:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
+  --all-features --all-targets --locked` is clean. `openspec validate
+  --all --strict` passes 13 of 13. `verify_dependency_profiles.py`
+  passes (alloc-only renderer and all-features workspace). `cargo fmt
+  --all` was applied.
+- **Live Crossterm check:** the 26x8 fullscreen Crossterm block of
+  `verify_suspension` maximizes the outside field, sends a real lone ESC
+  byte, and asserts `maximized` null and the restored cells with
+  `inspect_cell`. It passed natively. Changing the expected reply to 13
+  made it fail.
+- **Live Chromium check:** `verifyMaximize` maximizes the field with F5,
+  checks the `Footer:maximized-view` background (#445566) on the kept
+  footer, presses a real Escape, and checks the restored rows, the reset
+  footer background and continued typing. It passed in the full
+  `verify_browser.cjs` run.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

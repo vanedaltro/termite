@@ -522,6 +522,7 @@ fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {
             Node::footer(15, FooterOptions::default()),
         ],
     ))?;
+    session.set_stylesheet("Footer:maximized-view { background: #445566; }")?;
     for (function, label, action) in [(5, "Max", MAXIMIZE_ACTION), (6, "Restore", RESTORE_ACTION)] {
         session.bind_key(
             BindingScope::Global,

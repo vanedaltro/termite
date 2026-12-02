@@ -278,6 +278,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "screen-modes")
     verify_replay(stage, sys.argv[2], "screen-maximize")
     verify_replay(stage, sys.argv[2], "deferred-mount")
+    verify_replay(stage, sys.argv[2], "screen-maximize-escape")
     verify_replay(stage, sys.argv[2], "notifications")
     verify_replay(stage, sys.argv[2], "color-policy")
     verify_replay(stage, sys.argv[2], "help-panels")

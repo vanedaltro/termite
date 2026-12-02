@@ -190,8 +190,10 @@ Implementation notes:
   as they do in the normal layout. Textual keeps a configured height such
   as an Input's three rows. Termite has no comparable intrinsic height
   for the maximized root.
-- Textual's `-maximized` classes and Escape-to-minimize binding are not
-  included. Applications can bind their own restore action.
+- Textual's `-maximized` classes and Escape-to-minimize binding were not
+  part of this first step. The
+  [reconciliation follow-up](#proposed-documentation-reconciliation-follow-ups)
+  adds Escape restoration and the screen's maximized-view state.
 - When the maximized mounting is unmounted, replaced or hidden, the
   normal layout returns. Restoring reveals the focused component, like
   Textual's `minimize`.
@@ -383,6 +385,27 @@ fixture, named in its task, that runs through all six installed APIs.
 - Mounts on a suspended screen are skipped rather than hidden, and their
   last reported state remains. Unsubscribing keeps notifications already
   queued, and unmounting discards them. The queue keeps the latest 256.
+- Escape restoration follows Textual's `App.on_event` check, which runs
+  before priority bindings. An unmodified Escape press or repeat restores
+  the maximized component before bindings, widgets, Select dismissal and
+  modal pop, and the routed outcome is `updated`. A modified Escape and a
+  release keep their existing routing. The legacy `Input::Escape` also
+  restores instead of reporting `quit` while something is maximized.
+- The opt-out is per screen. `set_escape_to_restore` and
+  `Session::set_escape_to_restore` change the active screen only, and
+  every pushed screen, modal and mode starts enabled. Textual's
+  application-wide `ESCAPE_TO_MINIMIZE` default has no separate session
+  setting, because each screen already starts enabled.
+- Termite has no screen node to carry Textual's `-maximized-view` class.
+  The `:maximized-view` selector state matches every node of a screen
+  while it presents a maximized component, so `#form:maximized-view`
+  and `Footer:maximized-view` act like Textual's `Screen.-maximized-view`
+  descendant rules. Textual's default maximized-view stylesheet (hatch,
+  centering) and the widget's `-maximized` class are not added. A suspended
+  screen under a modal resolves the state from its own maximized
+  component. The replay case is `tests/fixtures/screen-maximize-escape.ndjson`,
+  separate from the earlier `screen-maximize.ndjson`, which stays
+  unchanged.
 - Keymaps are session state that `set_keymap` replaces and `update_keymap`
   merges. Effective chords are resolved from the declared bindings on every
   lookup, so a whole keymap, including a swap of two chords, takes effect

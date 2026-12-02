@@ -947,6 +947,7 @@ impl Session {
             },
             ansi: self.styles.ansi_state(),
             no_color: self.styles.no_color_state(),
+            maximized_view: self.maximized.is_some(),
         }
     }
 

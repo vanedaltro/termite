@@ -601,7 +601,9 @@ impl Session {
         {
             self.clear_table_hover();
         }
-        let outcome = if let Some(action) = self.shortcut_action(&input) {
+        let outcome = if self.escape_restores(&input)? {
+            Event::Updated
+        } else if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
         } else {
             let hit = target.filter(|_| !outside_viewport);

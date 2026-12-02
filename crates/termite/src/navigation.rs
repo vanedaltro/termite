@@ -52,6 +52,8 @@ pub(crate) struct Navigation {
     active: String,
     pub(crate) kind: ScreenKind,
     pub(crate) titles: ScreenTitles,
+    /// Whether Escape restores a maximized component on the active screen.
+    pub(crate) escape_restore: bool,
     stack: Vec<SuspendedScreen>,
     ready: VecDeque<NavigationEvent>,
 }
@@ -80,6 +82,7 @@ struct ScreenView {
     routing: Routing,
     overlays: Overlays,
     titles: ScreenTitles,
+    escape_restore: bool,
 }
 
 impl Default for Navigation {
@@ -90,6 +93,7 @@ impl Default for Navigation {
             active: "root".into(),
             kind: ScreenKind::Screen,
             titles: ScreenTitles::default(),
+            escape_restore: true,
             stack: Vec::new(),
             ready: VecDeque::new(),
         }
@@ -442,6 +446,7 @@ impl Session {
             routing: std::mem::take(&mut self.routing),
             overlays: std::mem::take(&mut self.overlays),
             titles: std::mem::take(&mut self.navigation.titles),
+            escape_restore: std::mem::replace(&mut self.navigation.escape_restore, true),
         }
     }
 
@@ -460,6 +465,7 @@ impl Session {
         self.routing = view.routing;
         self.overlays = view.overlays;
         self.navigation.titles = view.titles;
+        self.navigation.escape_restore = view.escape_restore;
         self.reconcile_focus();
         self.invalidate(Invalidation::Layout);
     }
@@ -503,6 +509,7 @@ impl Session {
                         components,
                         routing: &view.routing,
                         siblings: None,
+                        maximized_view: view.maximized.is_some(),
                         ..details.selectors
                     },
                     scroll_pointer: Default::default(),
