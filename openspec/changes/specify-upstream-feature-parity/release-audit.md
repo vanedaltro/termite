@@ -1701,6 +1701,71 @@ locally:
 Replay through the six installed APIs was not run here. It is left to
 the release suite.
 
+### Bulk tree sibling expansion in ABI 1.96
+
+This is local native evidence. Installed-suite totals are recorded at
+release.
+
+Bulk tree sibling expansion was verified on `m6/bulk-tree-expansion`
+at `88e3ec5`.
+
+- **Replay:**
+  [`tree-sibling-expansion.ndjson`](../../../tests/fixtures/tree-sibling-expansion.ndjson)
+  has 100 requests and is registered in
+  [`verify_workspace.py`](../../../tests/verify_workspace.py). Natively
+  all 100 replies match. It covers:
+  - Shift+Space on three collapsed siblings gives directory tickets 1
+    and 2 plus a `tree_expanded` for a branch
+  - results arriving out of order (the error first, then entries),
+    with a duplicate finish rejected
+  - a leaf cursor collapses all three expanded siblings, keeps the
+    cursor and stays revealed
+  - after a resize to 3 rows, re-expansion reuses loaded children,
+    retries the failed directory with ticket 3 and reveals the cursor
+    at the bottom
+  - in a mixed expanded state only the expanded siblings collapse
+  - a sibling group with no branches leaves the key unhandled
+  - collapsed pending directories expand again without new tickets
+  - stale tickets are rejected after removal (ticket 6) and after a
+    path change (ticket 5), while the compatible ticket 4 is accepted
+  - the counter continues at ticket 7
+- **Rust tests:** [`tree.rs`](../../../crates/termite/tests/tree.rs)
+  gains 2 tests, both passing. They cover a duplicate-key directory
+  result being rejected with the request left pending, Ctrl+Shift+Space
+  left unhandled, collapse order, and an empty tree.
+- **Upstream:** the behavior was checked against the pinned Textual
+  8.2.8 source (`_tree.py` `action_toggle_expand_all`, where the
+  siblings include the node itself).
+- **Branch gate at `88e3ec5`:**
+  - `cargo fmt` was clean.
+  - `cargo test --workspace --all-targets --locked` passed 181 tests in
+    44 suites with 0 failures.
+  - Native replay of all 156 registered fixtures passed.
+  - `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+    --all-targets --locked` is clean.
+  - `verify_dependency_profiles.py` passed (alloc-only 11 and
+    all-features 142 packages checked).
+  - `openspec validate --all --strict` passed 13 of 13.
+
+This unit requires no live profiles.
+
+The branch reported no protocol change but marked the new
+`dashboard-protocol.md` entry "ABI 1.NEXT". The merge assigned ABI
+1.96. It adds no capability bit.
+
+After the merge into `verify/milestone-6-handoff`, these checks ran
+locally:
+
+- `cargo fmt --all -- --check` was clean.
+- `cargo test --workspace --all-targets --locked` passed 201 tests in
+  46 suites with 0 failures.
+- Native replay of all 159 registered fixtures passed, including all
+  100 tree-sibling-expansion replies.
+- `openspec validate --all --strict` passed 13 of 13.
+
+The fixture has not yet been replayed through the five installed
+non-Rust APIs. That happens in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

@@ -222,7 +222,7 @@
   - [x] Compare mounted ListItem children and multiline geometry against Termite. [Structured item probe](catalog-evidence.md#structured-list-item-content)
   - [ ] Review the [structured list item design](design.md#proposed-structured-list-items), then implement mounted children and verify measured heights, selection and live input across the release profiles.
   - [x] Verify tree paging, parent and sibling movement, branch toggling, and lazy directory tickets in all six APIs and live Chromium and terminal input. [Tree verification](release-audit.md#tree-navigation-in-abi-177)
-  - [ ] Review the [bulk tree expansion design](design.md#proposed-bulk-tree-sibling-expansion), then verify Shift+Space and multiple directory tickets across installed APIs.
+  - [x] Review the [bulk tree expansion design](design.md#proposed-bulk-tree-sibling-expansion), then verify Shift+Space and multiple directory tickets across installed APIs. Evidence: [tree sibling expansion replay](../../../tests/fixtures/tree-sibling-expansion.ndjson), [native tree tests](../../../crates/termite/tests/tree.rs) and the [release audit](release-audit.md#bulk-tree-sibling-expansion-in-abi-196).
   - [ ] Review the [animated tab track and active-tab reveal design](design.md#proposed-animated-tab-track-and-active-tab-reveal), then verify it across the release profiles.
   - [x] Verify data table paging, width-aware scroll limits, and pinned rows and columns after resize. [Shared table replay](../../../tests/fixtures/data-table.ndjson)
   - [x] Activate the current table cursor coordinate by pointer when enabled. [Shared click activation replay](../../../tests/fixtures/data-table-click-activation.ndjson)
