@@ -948,6 +948,52 @@ outcome includes the selected keys in view order.
   Rust exposes `RadioMode`, `Choice::with_radio_mode` and
   `Session::set_radio_value`.
 
+- ABI 1.116 adds opt-in structured items to `list` choices. An item
+  may carry `children`, an array of scene nodes, in place of `label`.
+  When any item has children, the list mounts each item as a keyed
+  owner whose children are laid out as a column, and plain items in the
+  same list become one-row owners that use the first line of their
+  label. Every item needs exactly one of `label` or non-empty
+  `children`. Item keys are node keys and share the view's uniqueness
+  rule. `button_first`, select options, an item `styled_label` and more
+  than one `selected` key are rejected as an invalid widget. `children` on any other
+  control, and a plain item without `label` in a list with no
+  structured items, stay syntax errors as before. `rows` is the viewport height and
+  defaults to 1. Each item is measured at the allocated width, so
+  wrapping children grow their item when the list narrows. The same
+  measured rectangles place items, clip them to the viewport, reveal
+  the cursor, address clicks and bound the wheel. Up and Down step
+  through enabled items and wrap, Home and End move to the first and
+  last enabled item, and Enter or Space activates the cursor item.
+  Each move emits `cursor` and activation emits `activated` with the
+  item key and selects it. A click on a non-interactive descendant of
+  an enabled item activates that item and focuses the list. A disabled
+  item disables everything inside it: its buttons and controls cannot
+  take focus, Tab skips them, and a click anywhere in the item does
+  nothing, while the wheel over it pans the list. Buttons, controls, links and scroll
+  containers inside an enabled item handle their own clicks without activating
+  the item. When focus moves to a descendant of an item, the list
+  scrolls by the fewest rows that show the descendant, and the cursor
+  stays where it was. Only a scroll container inside an item takes the wheel; over
+  a button or another control the wheel still pans the list. The wheel
+  pans by rows, emits `scrolled` with the row
+  offset, and leaves the cursor and selection in place until the next
+  key move reveals the cursor again. The focused cursor item paints a
+  blue background under children that have no background of their own,
+  and disabled items use a dim foreground. `widget_state` adds
+  `structured: true`, the retained `scroll` offset, and `items` as
+  `[key, top, height]` rows in content coordinates. Replacing the list
+  keeps the cursor and selected key while they still name enabled
+  items, and children keep their keyed state when items move. As with
+  other choices, the retained selection wins over a `selected` key in
+  the replacement: the replacement's `selected` applies only to the
+  first mount, and a replacement drops the selection when the retained
+  key is gone or disabled. A structured item may also give
+  `"label": null` to mean no label. Rust
+  exposes `StructuredList`, `ListItem::new`, `ListItem::label`,
+  `ListItem::disabled`, `Node::structured_list` and
+  `Session::structured_list`.
+
 ABI 1.112 adds opt-in styled labels. A `button`, each `choice` item,
 each `tree` entry and each `panes` item accept an optional
 `styled_label`; a `select` accepts an optional `styled_prompt`. Each

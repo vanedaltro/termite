@@ -446,6 +446,99 @@ def verify_live_loading(master, send, request, wait, output):
     request({"op": "inspect_cell", "column": 0, "row": 0}, b'"owner":4')
 
 
+def verify_live_structured_list(master, send, request, wait, output):
+    """Drive a list with multi-row items from real key, click and wheel reports."""
+    def call(payload, marker):
+        # Read the whole reply so its tail cannot satisfy a later wait.
+        request(payload, marker)
+        wait(b"\n")
+
+    call({"op": "submit", "root": {"kind": "column", "key": 70, "children": [
+        {"kind": "choice", "key": 71, "control": "list", "rows": 4, "items": [
+            {"key": 1, "children": [{"kind": "label", "key": 72, "text": "Alpha"},
+                                    {"kind": "label", "key": 73, "text": "Detail"}]},
+            {"key": 2, "disabled": True, "label": "Off"},
+            {"key": 3, "children": [{"kind": "label", "key": 74, "text": "Gamma"},
+                                    {"kind": "button", "key": 75, "text": "Go", "action": 76}]},
+            {"key": 4, "label": "Delta"},
+        ]},
+        {"kind": "label", "key": 77, "text": "Below"},
+    ]}}, b'"lifecycle"')
+    # Earlier live checks may leave widget outcomes queued; drain them first.
+    for _ in range(32):
+        call({"op": "poll_widget"}, b"\n")
+        if b"null" in output:
+            break
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":71' in output, output
+
+    def report(sequence, marker):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b"\n")
+
+    # Down skips the disabled item and reveals the two-row cursor item.
+    report(b"\x1b[B", b'"target":71')
+    call({"op": "poll_widget"}, b'"kind":"cursor"')
+    assert b'"item":3' in output, output
+    call({"op": "draw"}, b'"snapshot"')
+    call({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"G"')
+    assert b'"background":260' in output, output
+    report(b"\r", b'"target":71')
+    call({"op": "poll_widget"}, b'"kind":"activated"')
+    assert b'"item":3' in output, output
+    # The descendant button handles its own click without activating its item.
+    report(b"\x1b[<0;1;4M", b'"target":75')
+    report(b"\x1b[<0;1;4m", b'"action":76')
+    call({"op": "poll_widget"}, b"null")
+    # A click on the detail row of the first item activates that item.
+    report(b"\x1b[<0;2;1M", b'"target":73')
+    # Activation reveals the whole item, so the release lands on its first row.
+    report(b"\x1b[<0;2;1m", b'"target":72')
+    call({"op": "poll_widget"}, b'"kind":"activated"')
+    assert b'"item":1' in output, output
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":71' in output, output
+    # The wheel pans to the end of the measured extent; the second report
+    # lands on the descendant button, which leaves the wheel to the list.
+    for offset, sequence, target in ((1, b"\x1b[<65;2;2M", b'"target":73'),
+                                     (2, b"\x1b[<65;2;4M", b'"target":75')):
+        report(sequence, target)
+        call({"op": "poll_widget"}, b'"kind":"scrolled"')
+        assert f'"y":{offset}'.encode() in output, output
+    call({"op": "draw"}, b'"snapshot"')
+    call({"op": "inspect_cell", "column": 0, "row": 3}, b'"symbol":"D"')
+    call({"op": "inspect_cell", "column": 0, "row": 4}, b'"symbol":"B"')
+
+    # A disabled item disables its descendants, and focusing a descendant
+    # scrolls the list to show it.
+    call({"op": "submit", "root": {"kind": "column", "key": 80, "children": [
+        {"kind": "choice", "key": 81, "control": "list", "rows": 3, "items": [
+            {"key": 1, "label": "One"},
+            {"key": 2, "disabled": True, "children": [
+                {"kind": "label", "key": 82, "text": "Off"},
+                {"kind": "button", "key": 83, "text": "Dead", "action": 84}]},
+            {"key": 3, "children": [
+                {"kind": "label", "key": 85, "text": "Three"},
+                {"kind": "button", "key": 86, "text": "Go", "action": 87}]},
+        ]},
+        {"kind": "label", "key": 88, "text": "Below"},
+    ]}}, b'"lifecycle"')
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":81' in output, output
+    report(b"\x1b[<0;2;3M", b'"target":81')
+    report(b"\x1b[<0;2;3m", b'"target":81')
+    call({"op": "poll_widget"}, b"null")
+    report(b"\t", b'"target":81')
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":86' in output, output
+    call({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"D"')
+    call({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"G"')
+    report(b"\r", b'"action":87')
+
+
 def color_policy_scene():
     fixture = Path(__file__).parent / "fixtures" / "color-policy.ndjson"
     requests = [step["request"] for step in map(json.loads, fixture.read_text().splitlines())]
@@ -851,10 +944,10 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             stderr=subprocess.PIPE, start_new_session=True, env=environment,
         )
         output = bytearray()
-        deadline = time.monotonic() + 20
+        deadline = [time.monotonic() + 20]
 
         def wait(marker):
-            wait_for(master, output, marker, deadline)
+            wait_for(master, output, marker, deadline[0])
 
         def send(payload):
             output.clear()
@@ -1411,6 +1504,10 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_command_fuzzy(master, send, request, wait, output)
             verify_live_system_commands(master, send, request, wait, output)
             verify_live_breakpoints(slave, process, request, wait)
+            # The structured list check gets its own budget so slower
+            # consumers do not run it against the shared session deadline.
+            deadline[0] = time.monotonic() + 8
+            verify_live_structured_list(master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

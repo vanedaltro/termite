@@ -26,6 +26,7 @@ mod input_template;
 mod item_grid;
 mod label;
 mod layout;
+mod list;
 mod loading;
 mod log_view;
 mod markdown;
@@ -113,6 +114,7 @@ pub use input::{
 pub use input_template::InputTemplate;
 pub use item_grid::ItemGrid;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
+pub use list::{ListItem, StructuredList};
 pub use loading::LoadingCover;
 pub use log_view::{LogScroll, LogView, LogWidth, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
@@ -1197,6 +1199,7 @@ impl Session {
         if std::mem::take(&mut self.focus_reveal)
             && let Some(key) = self.focus
         {
+            painted |= self.reveal_list_descendant(key)?;
             let moves = self.reveal_arranged_component(key, RevealAlignment::NEAREST, false)?;
             self.supersede_reveal(&moves);
             painted |= !moves.is_empty();
@@ -1278,6 +1281,10 @@ impl Session {
                     && !self.styles.uses_screen_overlays
                     && self.maximized.is_none()
                     && self.loading.is_empty()
+                    // List paint measures items and places the cursor highlight.
+                    // A paint-only change keeps the tree, so the previous
+                    // frame records every mounted list.
+                    && previous.list_layouts().is_empty()
                 {
                     render::repaint(
                         previous,
@@ -1316,6 +1323,7 @@ impl Session {
             self.frame = Some(frame);
             self.deferred.painted = !self.deferred.is_empty();
             self.clamp_scroll_offsets();
+            self.sync_list_offsets();
             self.sync_markdown_viewports();
             self.sync_editor_scrolls();
             self.motion_frame_time = Some(now);

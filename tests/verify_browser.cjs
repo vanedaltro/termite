@@ -383,6 +383,7 @@ async function verify() {
         await verifyScrollMotion(page);
         await verifyTabTrack(page);
         await verifyLoadingCover(page);
+        await verifyStructuredList(page);
         await verifyMaximize(page);
         await verifyKeymaps(page);
         await verifyBreakpoints(page);
@@ -855,6 +856,123 @@ async function verifyScrollMotion(page) {
         assert.match(trace, /ScrollComplete\(owner=60, action=91\)/);
         assert.equal(trace.match(/ScrollComplete/g).length, 1);
         console.log("Chromium verified timed scroll paint, pointer targets during motion and completion");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyStructuredList(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--structured-list"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    const traced = async (pattern) => {
+        const deadline = Date.now() + 5000;
+        while (!pattern.test(trace)) {
+            assert.ok(Date.now() < deadline, `${pattern} missing from ${trace}`);
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+    };
+    const count = (pattern) => (trace.match(pattern) || []).length;
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 160, height: 112});
+        await page.goto(url);
+        const rows = (columns) => page.evaluate((columns) => {
+            const frame = window.lastTermiteFrame;
+            if (frame?.columns !== columns) return null;
+            return Array.from({length: frame.rows}, (_, row) => frame.cells
+                .slice(row * columns, (row + 1) * columns).map((cell) => cell.symbol).join("").trimEnd());
+        }, columns);
+        const waitForRows = async (columns, expected) => {
+            await page.waitForFunction(([columns, expected]) => {
+                const frame = window.lastTermiteFrame;
+                if (frame?.columns !== columns) return false;
+                return expected.every((text, row) => frame.cells
+                    .slice(row * columns, (row + 1) * columns).map((cell) => cell.symbol).join("")
+                    .trimEnd() === text);
+            }, [columns, expected], {timeout: 5000}).catch(async (error) => {
+                throw new Error(`${error.message}: ${JSON.stringify(await rows(columns))}`);
+            });
+        };
+        const cell = (column, row) => page.evaluate(([column, row]) => {
+            const frame = window.lastTermiteFrame;
+            const cell = frame.cells[row * frame.columns + column];
+            return [cell.symbol, cell.background, cell.foreground, cell.bold];
+        }, [column, row]);
+        // Measured items: a styled two-row item, a disabled row and an item with a button.
+        await waitForRows(20, ["Alpha", "first detail text", "Beta off", "Gamma", "Below"]);
+        const [heading, highlight] = await Promise.all([cell(0, 0), cell(0, 1)]);
+        assert.equal(heading[3], true);
+        assert.equal(heading[1], highlight[1]);
+        assert.notEqual(heading[2], highlight[2]);
+        const plain = (await cell(0, 3))[1];
+        assert.notEqual(highlight[1], plain);
+        // Down skips the disabled item and reveals the whole two-row cursor item.
+        await page.keyboard.press("ArrowDown");
+        await traced(/Cursor \{ item: Some\(3\) \}/);
+        await waitForRows(20, ["first detail text", "Beta off", "Gamma", "Go", "Below"]);
+        assert.equal((await cell(0, 2))[1], highlight[1]);
+        assert.equal((await cell(0, 0))[1], plain);
+        await page.keyboard.press("Enter");
+        await traced(/Activated \{ item: 3 \}/);
+        // The descendant button handles its click without activating its item.
+        await page.mouse.click(4, 3 * 16 + 8);
+        await traced(/Action\(77\)/);
+        assert.equal(count(/Activated/g), 1);
+        // The highlight is painted only while the list itself is focused.
+        await page.waitForFunction(([plain]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.cells[2 * frame.columns].background === plain;
+        }, [plain], {timeout: 5000});
+        // The wheel over the descendant button still pans the list.
+        await page.mouse.move(4, 3 * 16 + 8);
+        await page.mouse.wheel(0, 80);
+        await traced(/Scrolled \{ x: 0, y: 2 \}/);
+        await waitForRows(20, ["Beta off", "Gamma", "Go", "Delta", "Below"]);
+        await page.mouse.move(4, 2 * 16 + 8);
+        await page.mouse.wheel(0, -80);
+        await traced(/Scrolled \{ x: 0, y: 2 \}[\s\S]*Scrolled \{ x: 0, y: 1 \}/);
+        await waitForRows(20, ["first detail text", "Beta off", "Gamma", "Go", "Below"]);
+        // A click on the detail line activates the enclosing item and reveals it.
+        await page.mouse.click(12, 8);
+        await traced(/Activated \{ item: 1 \}/);
+        await waitForRows(20, ["Alpha", "first detail text", "Beta off", "Gamma", "Below"]);
+        // A click on the disabled item does nothing.
+        await page.mouse.click(12, 2 * 16 + 8);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        assert.equal(count(/Activated/g), 2);
+        // The wheel pans through measured rows and stops at the extent.
+        for (let step = 0; step < 4; step += 1) {
+            await page.mouse.move(12, 24);
+            await page.mouse.wheel(0, 80);
+        }
+        await traced(/Scrolled \{ x: 0, y: 3 \}/);
+        await waitForRows(20, ["Gamma", "Go", "Delta", "Epsilon", "Below"]);
+        assert.equal(count(/Scrolled/g), 5);
+        // Narrowing wraps the detail, so the first item grows and later items move down.
+        // Home keeps the cursor on the first item but resumes cursor reveal.
+        await page.keyboard.press("Home");
+        await waitForRows(20, ["Alpha", "first detail text", "Beta off", "Gamma", "Below"]);
+        await page.setViewportSize({width: 96, height: 112});
+        await waitForRows(12, ["Alpha", "first detail", " text", "Beta off", "Below"]);
+        await page.mouse.click(4, 2 * 16 + 8);
+        await traced(/Activated \{ item: 1 \}[\s\S]*Activated \{ item: 1 \}/);
+        await page.keyboard.press("ArrowDown");
+        await traced(/Cursor \{ item: Some\(3\) \}[\s\S]*Cursor \{ item: Some\(3\) \}/);
+        await waitForRows(12, [" text", "Beta off", "Gamma", "Go", "Below"]);
+        // After narrowing, the wheel over the button pans the reflowed extent.
+        await page.mouse.move(4, 3 * 16 + 8);
+        await page.mouse.wheel(0, 80);
+        await traced(/Scrolled \{ x: 0, y: 3 \}[\s\S]*Scrolled \{ x: 0, y: 3 \}/);
+        await waitForRows(12, ["Beta off", "Gamma", "Go", "Delta", "Below"]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified structured list measurement, reflow, keys, item and descendant clicks, disabled rows, focus-only highlight and wheel over descendants");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

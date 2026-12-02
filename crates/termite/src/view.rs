@@ -84,6 +84,7 @@ pub(crate) enum Kind {
         enabled: bool,
         styled: Option<Box<AttributedRichText>>,
     },
+    List(Box<crate::StructuredList>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -353,6 +354,11 @@ impl Node {
         let mut panes = Panes::new(PaneMode::Tabs, items, active);
         panes.tab_strip = strip;
         Self::new(key, Kind::Panes(panes))
+    }
+
+    /// Mount a list whose keyed items own measured content.
+    pub fn structured_list(key: Key, list: crate::StructuredList) -> Self {
+        Self::new(key, Kind::List(Box::new(list)))
     }
 
     pub fn widget(key: Key, widget: Widget) -> Self {
@@ -696,6 +702,17 @@ impl Node {
                     pending.push((base, Some(node.key), depth + 1));
                 }
                 Kind::Scroll { content, .. } => pending.push((content, Some(node.key), depth + 1)),
+                Kind::List(list) => {
+                    if !list.valid() {
+                        return Err(ViewError::InvalidWidget(node.key));
+                    }
+                    pending.extend(
+                        list.items
+                            .iter()
+                            .rev()
+                            .map(|item| (&item.node, Some(node.key), depth + 1)),
+                    );
+                }
                 Kind::Drawing(drawing) if !drawing.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
@@ -781,6 +798,7 @@ impl Node {
             Kind::Scroll { content, .. } => visit(content),
             Kind::Animated { child, .. } => visit(child),
             Kind::Panes(panes) => panes.items.iter().for_each(|pane| visit(&pane.node)),
+            Kind::List(list) => list.items.iter().for_each(|item| visit(&item.node)),
             _ => {}
         }
     }
@@ -815,7 +833,7 @@ impl Node {
 
     pub(crate) fn can_focus_for_style(&self, text_recipient: bool) -> bool {
         match &self.kind {
-            Kind::Button { .. } | Kind::Scroll { .. } => true,
+            Kind::Button { .. } | Kind::Scroll { .. } | Kind::List(_) => true,
             Kind::Widget(widget) => widget.supports_focus(),
             _ => text_recipient || self.has_text_targets() || self.has_pane_header(),
         }
@@ -955,6 +973,7 @@ impl Node {
                     | Kind::Header(_)
                     | Kind::Footer(_)
                     | Kind::ProgressBar(_)
+                    | Kind::List(_)
             ) || root.flow_scroll != (0, 0)
             {
                 nodes.insert(root.key, root);
@@ -966,6 +985,7 @@ impl Node {
             match (&mut root.kind, previous.map(|node| &node.kind)) {
                 (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
                 (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
+                (Kind::List(new), Some(Kind::List(old))) => new.retain(old),
                 (Kind::ProgressBar(new), Some(Kind::ProgressBar(old))) => new.retain(old),
                 (Kind::Header(new), Some(Kind::Header(old))) => {
                     if new.options == old.options {
@@ -1029,6 +1049,7 @@ impl Node {
                 .items
                 .iter_mut()
                 .for_each(|pane| visit(&mut pane.node)),
+            Kind::List(list) => list.items.iter_mut().for_each(|item| visit(&mut item.node)),
             _ => {}
         }
     }
@@ -1060,6 +1081,10 @@ impl Node {
                 .items
                 .iter_mut()
                 .find_map(|pane| pane.node.find_mut(key)),
+            Kind::List(list) => list
+                .items
+                .iter_mut()
+                .find_map(|item| item.node.find_mut(key)),
             _ => None,
         }
     }
@@ -1073,7 +1098,7 @@ impl Node {
                 ComponentKind::RichText
             }
             Kind::Widget(Widget::Editor(_)) => ComponentKind::Editor,
-            Kind::Widget(Widget::Choice(_)) => ComponentKind::Choice,
+            Kind::Widget(Widget::Choice(_)) | Kind::List(_) => ComponentKind::Choice,
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,
             Kind::Widget(Widget::Table(_)) => ComponentKind::Table,
             Kind::Widget(Widget::Calendar(_)) => ComponentKind::Calendar,
@@ -1142,6 +1167,7 @@ impl Node {
             Kind::RichText(text) => text.desired_rows(width, None),
             Kind::Sparkline(plot) => plot.rows,
             Kind::ChartPresentation(chart) => chart.rows,
+            Kind::List(list) => list.rows(),
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {
                 let header = panes.header_rows(width);

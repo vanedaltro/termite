@@ -13,11 +13,11 @@ use crate::{
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Blink, Choice, ChoiceItem, ChoiceKind, Easing,
-    EditMode, Editor, EditorSyntax, FLOATING_SELECT_ROWS, LogHighlight, LogHighlightRule,
+    EditMode, Editor, EditorSyntax, FLOATING_SELECT_ROWS, ListItem, LogHighlight, LogHighlightRule,
     LogScroll, LogView, LogWidth, MarkdownDocument, MarkdownView, Motion, MotionProperty,
     MotionTiming, MotionValue, RadioMode, RichText, SelectAppearance, SelectPresentation,
-    SelectValuePolicy, TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle,
-    TextTarget, Underline, Validation, ViewError, Widget,
+    SelectValuePolicy, StructuredList, TextAlign, TextAttributeOverrides, TextOverflow, TextSpan,
+    TextStyle, TextTarget, Underline, Validation, ViewError, Widget,
 };
 use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
@@ -1701,6 +1701,22 @@ impl SceneFooterRunStyle {
     }
 }
 
+/// A plain choice item with an optional attributed label, or a structured
+/// list item that owns mounted children.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChoiceItem {
+    key: Key,
+    /// Absent, explicit `null`, or a label. A plain item rejects `null` with
+    /// the type error it had before items could own children.
+    #[serde(default, deserialize_with = "explicit_option")]
+    label: Option<Option<String>>,
+    #[serde(default)]
+    disabled: bool,
+    styled_label: Option<SceneNotificationBody>,
+    children: Option<Vec<SceneNode>>,
+}
+
 #[derive(Deserialize)]
 struct SceneNode {
     key: Key,
@@ -2201,17 +2217,6 @@ struct SceneTabStrip {
 struct ScenePane {
     label: String,
     node: SceneNode,
-    styled_label: Option<SceneNotificationBody>,
-}
-
-/// A choice item with an optional attributed label.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SceneChoiceItem {
-    key: Key,
-    label: String,
-    #[serde(default)]
-    disabled: bool,
     styled_label: Option<SceneNotificationBody>,
 }
 
@@ -2932,11 +2937,81 @@ impl SceneLayout {
                     || prompt.is_some()
                     || styled_prompt.is_some();
                 let invalid = || Error::InvalidView(ViewError::InvalidWidget(key));
+                let structured = items.iter().any(|item| item.children.is_some());
+                // Other controls keep rejecting `children` as an unknown field,
+                // ahead of option checks, as when items could not own children.
+                if structured && control != ChoiceKind::List {
+                    return Err(DocumentError::Syntax(serde::de::Error::unknown_field(
+                        "children",
+                        &["key", "label", "disabled", "styled_label"],
+                    )));
+                }
                 if (select_options && control != ChoiceKind::Select)
                     || (radio_mode.is_some() && control != ChoiceKind::Radio)
                 {
                     return Err(invalid().into());
                 }
+                if structured {
+                    // Opt-in structured list: every item has a label or children, not both.
+                    // Structured items carry their styling in their children.
+                    if button_first.is_some()
+                        || selected.as_ref().is_some_and(|keys| keys.len() > 1)
+                        || items.iter().any(|item| item.styled_label.is_some())
+                    {
+                        return Err(invalid().into());
+                    }
+                    let items = items
+                        .into_iter()
+                        .map(|item| {
+                            let entry = match (item.label.flatten(), item.children) {
+                                (Some(label), None) => ListItem::label(item.key, label),
+                                (None, Some(children)) => {
+                                    ListItem::new(item.key, build_nodes(children)?)
+                                }
+                                _ => return Err(invalid().into()),
+                            };
+                            Ok(if item.disabled {
+                                entry.disabled()
+                            } else {
+                                entry
+                            })
+                        })
+                        .collect::<Result<Vec<_>, DocumentError>>()?;
+                    let mut list = StructuredList::new(items, rows.unwrap_or(1));
+                    if let Some(&key) = selected.as_ref().and_then(|keys| keys.first()) {
+                        list = list.initially_selected(key);
+                    }
+                    return Ok(Node::structured_list(key, list));
+                }
+                let mut labels = Vec::new();
+                let items = items
+                    .into_iter()
+                    .map(|item| {
+                        // A plain item keeps the syntax errors it had before items could own children.
+                        let label = match item.label {
+                            Some(Some(label)) => label,
+                            Some(None) => {
+                                return Err(DocumentError::Syntax(serde::de::Error::invalid_type(
+                                    serde::de::Unexpected::Unit,
+                                    &"a string",
+                                )));
+                            }
+                            None => {
+                                return Err(DocumentError::Syntax(
+                                    serde::de::Error::missing_field("label"),
+                                ));
+                            }
+                        };
+                        if let Some(label) = item.styled_label {
+                            labels.push((item.key, label.build()?));
+                        }
+                        Ok(ChoiceItem {
+                            key: item.key,
+                            label,
+                            disabled: item.disabled,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, DocumentError>>()?;
                 let presentation = presentation.unwrap_or_default();
                 // A required select cannot be submitted with an explicitly empty value.
                 if value_policy == Some(SelectValuePolicy::Required)
@@ -2948,20 +3023,6 @@ impl SceneLayout {
                     SelectPresentation::Floating => FLOATING_SELECT_ROWS,
                     SelectPresentation::Inline => 1,
                 });
-                let mut labels = Vec::new();
-                let items = items
-                    .into_iter()
-                    .map(|item| {
-                        if let Some(label) = item.styled_label {
-                            labels.push((item.key, label.build()?));
-                        }
-                        Ok(ChoiceItem {
-                            key: item.key,
-                            label: item.label,
-                            disabled: item.disabled,
-                        })
-                    })
-                    .collect::<Result<_, DocumentError>>()?;
                 let mut choice = Choice::new(control, items, rows)
                     .with_button_first(button_first.unwrap_or(true))
                     .with_presentation(presentation)
@@ -3083,6 +3144,15 @@ impl SceneLayout {
             }
         })
     }
+}
+
+/// Keep an explicit `null` apart from an absent field.
+fn explicit_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
 }
 
 fn build_nodes(nodes: Vec<SceneNode>) -> Result<Vec<Node>, DocumentError> {
@@ -3993,6 +4063,19 @@ impl Request {
                 Value::Null
             }
             Self::PollWidget => json!(session.poll_widget()?),
+            Self::WidgetState { key } if session.structured_list(key).is_some() => {
+                let frame = session.inspect_frame()?;
+                let layout = frame.list_layout(key).cloned();
+                let list = session.structured_list(key).expect("list was checked");
+                json!({
+                    "kind": "choice", "control": "list", "structured": true,
+                    "cursor": list.cursor(), "selected": list.selected().into_iter().collect::<Vec<_>>(),
+                    "expanded": false, "scroll": list.scroll(),
+                    "items": layout.map_or_else(Vec::new, |layout| layout.items.iter().map(|item| {
+                        json!([item.key, item.top, item.height])
+                    }).collect()),
+                })
+            }
             Self::WidgetState { key } => {
                 let widget_bounds = if matches!(session.widget(key), Some(Widget::Log { .. } | Widget::Table(_))) {
                     session.inspect_frame()?.widget_geometry(key).map(|geometry| geometry.bounds)

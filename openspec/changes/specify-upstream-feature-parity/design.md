@@ -938,6 +938,58 @@ covers styled descendants, variable height and item activation.
   Replay through all six installed APIs and exercise live pointer and
   key input in Chromium and PTYs.
 
+Implementation notes:
+
+- The opt-in is an item `children` array on a `list` choice. A list
+  with any such item becomes a structured list. Its plain items become
+  one-row label owners, so mixed lists keep one cursor model. Each
+  item's owner node takes the item key, so the view's key uniqueness,
+  lifecycle and stylesheet paths apply to items unchanged.
+- The list stays a `choice` component and reuses the `cursor`,
+  `activated` and `scrolled` outcomes. Up and Down wrap like the plain
+  list. Home and End were added because items can be tall. Left and
+  Right and paging are not bound, so they continue to bubble.
+- The cursor highlight (focused only) is a fixed background painted
+  before the item, so children inherit it unless they set their own
+  background. Disabled items take a dim foreground after painting.
+  A frame whose predecessor laid out any structured list takes the
+  full layout path instead of the paint-only repaint path. A paint-only
+  change keeps the tree, so the previous frame's list layouts are an
+  exact record without walking the tree every frame.
+- `widget_state` reports the measured `[key, top, height]` rows so
+  replays can check reflow directly.
+- Presses on a button, control or scroll container inside an item go to
+  that descendant. The wheel goes to the list unless a scroll container
+  sits between the target and the list, because buttons and controls
+  have no wheel route and widgets that do consume the wheel are routed
+  before the list. Textual likewise scrolls a `ListView` over its
+  items' buttons.
+- A disabled item disables its whole subtree, as a disabled Textual
+  `ListItem` disables its descendants. Nothing inside it is focusable,
+  so Tab skips its buttons and controls. Pointer hit tests inside it
+  retarget to the list: presses do nothing and the wheel still pans.
+- Focus that lands on an item descendant, by Tab or otherwise, scrolls
+  the list by the fewest rows that show the descendant's arranged
+  rectangle before any enclosing scroll container reveals it. The list
+  cursor does not move, and cursor reveal stays suspended until the
+  next key move, as after a wheel pan.
+- `children` on a non-list control and a plain item without `label`
+  keep the serde syntax error they produced before structured items, so
+  API consumers see the same error class. The `children` check runs
+  before select-only option checks, as the field error did. A plain item
+  with `"label": null` keeps serde's `invalid type: null` message,
+  while a structured item treats a null label as absent.
+- As for other choices, retained selection wins over a replacement's
+  `selected` key, which applies only when the list first mounts.
+- The wheel pans by rows and suspends cursor reveal until the next key
+  move or activation, which reveals the whole item again. A press that
+  activates a partly visible item therefore scrolls before the release
+  is routed, so the release can land on another row of the same item.
+- Replacement keeps the previous scroll offset, clamped to the new
+  extent. A followed cursor stays revealed after a reorder, and a
+  cursor that falls back to another item because its key was removed
+  or disabled is revealed. A wheel-panned list keeps its offset.
+
 ## Proposed inline header and footer styles
 
 The [mounted chrome probe](catalog-evidence.md#header-and-footer-inline-style)

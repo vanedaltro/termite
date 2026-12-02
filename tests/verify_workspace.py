@@ -320,6 +320,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "stylesheet-pointer")
     verify_replay(stage, sys.argv[2], "pointer-defaults")
     verify_replay(stage, sys.argv[2], "list-viewport")
+    verify_replay(stage, sys.argv[2], "structured-list-items")
     verify_replay(stage, sys.argv[2], "select-dismissal")
     verify_replay(stage, sys.argv[2], "choice-viewport")
     verify_replay(stage, sys.argv[2], "select-floating")

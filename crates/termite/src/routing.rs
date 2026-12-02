@@ -644,6 +644,7 @@ impl Session {
                         self.route_widget(key, &input)?
                             || self.route_pane(key, &input)?
                             || self.route_text_target(key, &input)?
+                            || self.route_list(key, &input)?
                             || self.route_scroll(key, &input)?
                     }
                     None => false,
@@ -831,7 +832,10 @@ impl Session {
                 {
                     match self.popover_hit(*column, *row) {
                         Some(hit) => hit,
-                        None => self.refresh_frame()?.hit_test(*column, *row),
+                        None => self
+                            .refresh_frame()?
+                            .hit_test(*column, *row)
+                            .map(|key| self.disabled_list_owner(key).unwrap_or(key)),
                     }
                 } else {
                     None
@@ -856,11 +860,14 @@ impl Session {
 
     /// Focus eligibility in the screen's normal arrangement.
     pub(crate) fn focusable_in_layout(&self, key: Key) -> bool {
-        if !self.layout_visible(key) {
+        if !self.layout_visible(key) || self.disabled_list_owner(key).is_some() {
             return false;
         }
         if let Some(widget) = self.widget(key) {
             return widget.focusable();
+        }
+        if let Some(list) = self.structured_list(key) {
+            return list.enabled();
         }
         if self.scroll_container(key) {
             return true;
