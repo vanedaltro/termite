@@ -7,13 +7,14 @@ use termite::{
     AttributedRichText, BindingScope, Chart, ChartAlignment, ChartAxis, ChartDataset,
     ChartDatasetKind, ChartLegend, ChartLegendLimit, ChartLegendPosition, ChartPoint,
     ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind, ClockFormat, Color,
-    DrawingShape, DrawingStep, EditMode, Editor, Event, FooterGroup, FooterOptions,
-    FooterPresentation, GradientStop, HeaderAction, HeaderClock, HeaderOptions, InteractionInput,
-    KeyBinding, KeySymbol, Keymap, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node,
-    Notification, NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar,
-    RichText, RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session,
-    Shortcut, Size, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme,
-    TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
+    DrawingShape, DrawingStep, EditEvent, EditMode, Editor, Event, FieldInputType,
+    FieldRestriction, FooterGroup, FooterOptions, FooterPresentation, GradientStop, HeaderAction,
+    HeaderClock, HeaderOptions, InteractionInput, KeyBinding, KeySymbol, Keymap, MarkerBatch,
+    MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity, Pane, Point,
+    PointerButton, PointerKind, ProgressBar, RichText, RuntimeEvent, ScrollMotion, ScrollOptions,
+    SelectPresentation, SeriesKind, Session, Shortcut, Size, SystemCommands, TabStrip, TabTrack,
+    TextSpan, TextStyle, TextTarget, Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget,
+    WidgetOutcome, browser::BrowserHost,
 };
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
@@ -40,12 +41,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session;
     let clipboard = std::env::args().any(|argument| argument == "--clipboard");
     let fuzzy = std::env::args().any(|argument| argument == "--command-fuzzy");
+    let overlays = std::env::args().any(|argument| argument == "--screen-overlays");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_clipboard(&mut session)?;
-    } else if std::env::args().any(|argument| argument == "--screen-overlays") {
+    } else if overlays {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--tab-track") {
@@ -157,6 +159,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "ComponentNotification({})",
                 serde_json::to_string(&notification).expect("notification JSON")
             );
+        }
+        while overlays && let Some(event) = session.poll_widget()? {
+            if let WidgetOutcome::Edit {
+                event: EditEvent::Restricted,
+            } = event.outcome
+            {
+                eprintln!("Restricted(key={})", event.key);
+            }
         }
         while let Some(click) = session.poll_click()? {
             eprintln!(
@@ -776,10 +786,25 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                         ]))
                         .with_slots(true, true, false),
                 ),
+                Node::widget(15, Widget::editor(restricted_field(), 1)),
             ],
         )
         .identified("stage"),
     )
+}
+
+/// An integer field of at most four graphemes that rejects other edits.
+fn restricted_field() -> Editor {
+    let mut editor = Editor::new(EditMode::Field, "");
+    editor
+        .set_restriction(Some(
+            FieldRestriction::new()
+                .input_type(FieldInputType::Integer)
+                .max_length(std::num::NonZeroUsize::new(4).expect("nonzero length"))
+                .bell(true),
+        ))
+        .expect("field restriction");
+    editor
 }
 
 fn configure_workspace(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {

@@ -755,6 +755,28 @@ outcome includes the selected keys in view order.
   mode rejects the option. Rust exposes `FieldCompletion`,
   `Editor::set_completion`, `Session::begin_field_completion`, and
   `Session::finish_field_completion`.
+- ABI 1.NEXT adds input restrictions. Set a field's `restrict` option to
+  an object with any of `type` (`text`, `integer` or `number`, default
+  `text`), `pattern`, `max_length` and `bell` (default `false`). The
+  `integer` type accepts an optional sign and digits with single
+  underscores between them, and `number` also accepts a fraction and an
+  exponent. Both accept partial values such as `-` or `1e`. `pattern` is
+  a Rust regex that must match the whole value, and `max_length` is a
+  positive number of graphemes. Each typed character, paste, deletion,
+  cut, applied suggestion and accepted completion is checked against the
+  value it would produce. A rejected edit keeps the value, cursor,
+  selection, undo and redo history, and validation state, and reports one
+  `restricted` edit event instead of `changed`. No `field_validation`
+  event follows it. A paste is accepted or rejected as a whole. With
+  `bell: true`, each rejection also rings the bell on a live terminal. A
+  headless or browser session reports the event without a bell.
+  Submitted values, undo and redo are not checked, so an existing value
+  is kept until an edit changes it. Restrictions are independent of
+  `validators`. Pair `type: "integer"` with an `integer` validator to
+  check the submitted value. A field with a `template` or in document
+  mode rejects the option, as do `max_length: 0`, an unknown `type` and
+  an invalid pattern. Rust exposes `FieldRestriction`, `FieldInputType`,
+  `Editor::set_restriction` and `EditEvent::Restricted`.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.

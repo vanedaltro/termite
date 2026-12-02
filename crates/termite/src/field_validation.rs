@@ -44,6 +44,10 @@ impl FieldPattern {
         regex::Regex::new(pattern)?;
         regex::Regex::new(&format!("\\A(?:{pattern})\\z")).map(Self)
     }
+
+    pub(crate) fn matches(&self, value: &str) -> bool {
+        self.0.is_match(value)
+    }
 }
 
 impl TryFrom<String> for FieldPattern {

@@ -1945,6 +1945,7 @@ struct SceneEditorOptions {
     indent: Option<String>,
     suggestions: Vec<String>,
     completion: Option<crate::FieldCompletion>,
+    restrict: Option<crate::FieldRestriction>,
 }
 
 impl SceneEditorOptions {
@@ -1974,6 +1975,7 @@ impl SceneEditorOptions {
         }
         editor.set_suggestions(self.suggestions);
         editor.set_completion(self.completion)?;
+        editor.set_restriction(self.restrict)?;
         Ok(editor)
     }
 }

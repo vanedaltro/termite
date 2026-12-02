@@ -19,6 +19,7 @@ mod drawing;
 mod editor;
 mod effects;
 mod field_completion;
+mod field_restriction;
 mod field_validation;
 mod input;
 mod input_template;
@@ -97,6 +98,7 @@ pub use field_completion::{
     FieldCompletion, FieldCompletionRequest, FieldCompletionState, FieldCompletionTicket,
     MAX_COMPLETION_CACHE,
 };
+pub use field_restriction::{FieldInputType, FieldRestriction};
 pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
