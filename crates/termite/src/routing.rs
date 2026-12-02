@@ -138,6 +138,7 @@ pub(crate) struct Routing {
     capture: Option<ComponentId>,
     pub(crate) editor_capture: Option<ComponentId>,
     pointer_press: Option<PointerPress>,
+    pub(crate) label_press: Option<crate::label::LabelPress>,
     click_press: Option<ClickPress>,
     click_chain: Option<ClickChain>,
     hovered: Option<ComponentId>,
@@ -162,6 +163,7 @@ impl Routing {
         self.capture = None;
         self.editor_capture = None;
         self.pointer_press = None;
+        self.label_press = None;
         self.clear_clicks();
         self.hovered = None;
         self.hover_cell = None;
@@ -619,6 +621,7 @@ impl Session {
             if let Some(click) = click.filter(|_| !scrollbar) {
                 self.select_clicked_text(&click)?;
             }
+            let label_handled = self.route_label_target(hit.filter(|_| !scrollbar), &input)?;
             let click_action = self.route_click(hit.filter(|_| !scrollbar), &input)?;
             let pointer_action = if scrollbar {
                 None
@@ -628,6 +631,7 @@ impl Session {
             .or(notification_action);
             let handled = scrollbar
                 || pointer_action.is_some()
+                || label_handled
                 || match target {
                     Some(key) => {
                         self.route_widget(key, &input)?

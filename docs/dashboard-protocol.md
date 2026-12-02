@@ -919,6 +919,42 @@ outcome includes the selected keys in view order.
   Rust exposes `RadioMode`, `Choice::with_radio_mode` and
   `Session::set_radio_value`.
 
+ABI 1.NEXT adds opt-in styled labels. A `button`, each `choice` item,
+each `tree` entry and each `panes` item accept an optional
+`styled_label`; a `select` accepts an optional `styled_prompt`. Each
+value is a plain string, a list of attributed spans as in `rich_text`,
+or `{"markup": "..."}`. Without it, the plain `text`, `label` or
+`prompt` field is shown literally, brackets included. Intrinsic width,
+row sizing, painting and hit cells use the same grapheme layout, and a
+clipped wide glyph is neither painted nor hit. Explicit span colors and
+attributes apply over the control's base style; the colors and weight a
+control reserves for its cursor, focus, active tab or disabled state
+replace span colors while keeping span attributes.
+Buttons paint their first line. Choice rows, the select preview, the
+clear row, the open menu row and tree entries use the first line;
+checkbox and radio labels with `button_first: false` drop trailing
+whitespace before the indicator. A styled tab paints its first line in
+a slot as wide as its widest line plus padding and keeps one row. A
+styled collapsible title word-wraps at the content width, reserves all
+its rows ahead of the body, and every title row toggles the pane; the
+configured symbol leads the first row. A styled prompt is one line.
+Labels with control characters other than tab and line breaks, an
+empty link target or invalid markup reject the submission and keep
+the retained state. A keyed replacement updates a label while focus,
+selection, cursor, open state and the active pane stay with the key.
+A primary press and release on the same explicit inline target in a
+styled label, under the same mounted owner and item, queue a
+`text_activated` widget outcome. A button still returns its action on
+that release. For choices, trees and pane captions, such a press
+defers the control's own press outcome to the matching release, after
+the `text_activated` outcome, while focus moves to the control on the
+press; releasing elsewhere cancels both.
+Disabled buttons report neither. An inline target on a disabled
+option of an enabled list still reports, while the row stays
+unselectable. Rust exposes `Node::with_styled_label` for buttons,
+`Node::with_pane_styled_label`, `Choice::with_styled_label`,
+`Choice::with_styled_prompt` and `Tree::with_styled_label`.
+
 | Motion operation | Request fields besides `op` | Reply |
 | --- | --- | --- |
 | `start_transition` | `id`, `from`, `to`, `timing`, optional `delay_ms` and `easing` | `null` |

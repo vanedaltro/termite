@@ -585,9 +585,36 @@ async function verifyScreenOverlay(page) {
             const {cells, columns} = window.lastTermiteFrame;
             return [0, 5, 6].map((column) => cells[16 * columns + column].foreground);
         }), ["#660099", "#e50019", "#585858"]);
+        // One more row reveals a styled tree label below the progress bar.
+        await page.setViewportSize({width: 128, height: 304});
+        await page.waitForFunction(() => window.lastTermiteFrame.rows === 19);
+        // A click on the inline target of a styled tree label reports the text
+        // activation first, then focuses the tree and moves its cursor.
+        const styledColumn = await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(17 * columns, 18 * columns).findIndex((cell) => cell.symbol === "界");
+        });
+        assert.ok(styledColumn >= 0, await rowText(17, 0, 16));
+        assert.equal(await rowText(17, styledColumn + 2, 3), " go");
+        assert.equal(await page.evaluate((column) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[17 * columns + column].bold;
+        }, styledColumn), false);
+        await page.mouse.click(styledColumn * 8 + 8, 17 * 16 + 8);
+        const activated = "Widget(key=15, TextActivated { target: Action(81) })";
+        const moved = "Widget(key=15, Cursor { item: Some(201) })";
+        for (let attempt = 0; attempt < 50 && !trace.includes(moved); attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        assert.ok(trace.includes(activated) && trace.includes(moved), trace);
+        assert.ok(trace.indexOf(activated) < trace.indexOf(moved), trace);
+        await page.waitForFunction((column) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[17 * columns + column].symbol === "界" && cells[17 * columns + column].bold;
+        }, styledColumn);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, and the gradient progress bar");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, the gradient progress bar and styled label targets");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

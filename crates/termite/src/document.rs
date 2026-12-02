@@ -1868,7 +1868,7 @@ enum SceneLayout {
         row_styles: SceneTableRowStyles,
     },
     Tree {
-        entries: Vec<TreeEntry>,
+        entries: Vec<SceneTreeEntry>,
         #[serde(default = "one")]
         rows: u16,
     },
@@ -1905,7 +1905,7 @@ enum SceneLayout {
     },
     Choice {
         control: ChoiceKind,
-        items: Vec<ChoiceItem>,
+        items: Vec<SceneChoiceItem>,
         rows: Option<u16>,
         selected: Option<Vec<Key>>,
         button_first: Option<bool>,
@@ -1916,12 +1916,14 @@ enum SceneLayout {
         search: bool,
         prompt: Option<String>,
         radio_mode: Option<RadioMode>,
+        styled_prompt: Option<SceneNotificationBody>,
     },
     Button {
         text: String,
         action: u64,
         #[serde(default)]
         disabled: bool,
+        styled_label: Option<SceneNotificationBody>,
     },
     Grid {
         columns: Vec<SceneTrack>,
@@ -2105,6 +2107,62 @@ struct SceneTabStrip {
 struct ScenePane {
     label: String,
     node: SceneNode,
+    styled_label: Option<SceneNotificationBody>,
+}
+
+/// A choice item with an optional attributed label.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChoiceItem {
+    key: Key,
+    label: String,
+    #[serde(default)]
+    disabled: bool,
+    styled_label: Option<SceneNotificationBody>,
+}
+
+/// A tree entry with an optional attributed label.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneTreeEntry {
+    key: Key,
+    label: String,
+    #[serde(default)]
+    children: SceneTreeChildren,
+    styled_label: Option<SceneNotificationBody>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneTreeChildren {
+    #[default]
+    Leaf,
+    Branch(Vec<SceneTreeEntry>),
+    Directory(String),
+}
+
+type StyledLabels = Vec<(Key, AttributedRichText)>;
+
+impl SceneTreeEntry {
+    fn build(self, labels: &mut StyledLabels) -> Result<TreeEntry, DocumentError> {
+        if let Some(label) = self.styled_label {
+            labels.push((self.key, label.build()?));
+        }
+        Ok(TreeEntry {
+            key: self.key,
+            label: self.label,
+            children: match self.children {
+                SceneTreeChildren::Leaf => crate::TreeChildren::Leaf,
+                SceneTreeChildren::Branch(entries) => crate::TreeChildren::Branch(
+                    entries
+                        .into_iter()
+                        .map(|entry| entry.build(labels))
+                        .collect::<Result<_, _>>()?,
+                ),
+                SceneTreeChildren::Directory(path) => crate::TreeChildren::Directory(path),
+            },
+        })
+    }
 }
 
 const fn default_progress_columns() -> u16 {
@@ -2422,12 +2480,17 @@ impl SceneLayout {
                 collapsible_symbols,
                 allow_empty_selection,
             } => {
+                let mut labels = Vec::new();
                 let items = items
                     .into_iter()
                     .map(|pane| {
+                        let node = pane.node.build()?;
+                        if let Some(label) = pane.styled_label {
+                            labels.push((node.key, label.build()?));
+                        }
                         Ok(Pane {
                             label: pane.label,
-                            node: pane.node.build()?,
+                            node,
                         })
                     })
                     .collect::<Result<_, DocumentError>>()?;
@@ -2456,6 +2519,9 @@ impl SceneLayout {
                 } else {
                     Node::panes(key, mode, items, active)
                 };
+                let node = labels.into_iter().fold(node, |node, (pane, label)| {
+                    node.with_pane_styled_label(pane, label)
+                });
                 if let Some(symbols) = collapsible_symbols {
                     node.with_collapsible_symbols(symbols)
                 } else {
@@ -2676,7 +2742,17 @@ impl SceneLayout {
                 Node::widget(key, Widget::table(table))
             }
             Self::Tree { entries, rows } => {
-                Node::widget(key, Widget::tree(Tree::new(entries, rows)))
+                let mut labels = Vec::new();
+                let entries = entries
+                    .into_iter()
+                    .map(|entry| entry.build(&mut labels))
+                    .collect::<Result<_, _>>()?;
+                let tree = labels
+                    .into_iter()
+                    .fold(Tree::new(entries, rows), |tree, (key, label)| {
+                        tree.with_styled_label(key, label)
+                    });
+                Node::widget(key, Widget::tree(tree))
             }
             Self::Log {
                 limit,
@@ -2734,12 +2810,14 @@ impl SceneLayout {
                 search,
                 prompt,
                 radio_mode,
+                styled_prompt,
             } => {
                 let select_options = presentation.is_some()
                     || appearance.is_some()
                     || value_policy.is_some()
                     || search
-                    || prompt.is_some();
+                    || prompt.is_some()
+                    || styled_prompt.is_some();
                 let invalid = || Error::InvalidView(ViewError::InvalidWidget(key));
                 if (select_options && control != ChoiceKind::Select)
                     || (radio_mode.is_some() && control != ChoiceKind::Radio)
@@ -2757,6 +2835,20 @@ impl SceneLayout {
                     SelectPresentation::Floating => FLOATING_SELECT_ROWS,
                     SelectPresentation::Inline => 1,
                 });
+                let mut labels = Vec::new();
+                let items = items
+                    .into_iter()
+                    .map(|item| {
+                        if let Some(label) = item.styled_label {
+                            labels.push((item.key, label.build()?));
+                        }
+                        Ok(ChoiceItem {
+                            key: item.key,
+                            label: item.label,
+                            disabled: item.disabled,
+                        })
+                    })
+                    .collect::<Result<_, DocumentError>>()?;
                 let mut choice = Choice::new(control, items, rows)
                     .with_button_first(button_first.unwrap_or(true))
                     .with_presentation(presentation)
@@ -2765,6 +2857,12 @@ impl SceneLayout {
                     .with_radio_mode(radio_mode.unwrap_or_default());
                 if let Some(prompt) = prompt {
                     choice = choice.with_prompt(prompt);
+                }
+                if let Some(prompt) = styled_prompt {
+                    choice = choice.with_styled_prompt(prompt.build()?);
+                }
+                for (item, label) in labels {
+                    choice = choice.with_styled_label(item, label);
                 }
                 if let Some(keys) = selected {
                     choice = choice.initially_selected(keys);
@@ -2776,8 +2874,12 @@ impl SceneLayout {
                 text,
                 action,
                 disabled,
+                styled_label,
             } => {
-                let button = Node::button(key, text, action);
+                let mut button = Node::button(key, text, action);
+                if let Some(label) = styled_label {
+                    button = button.with_styled_label(label.build()?);
+                }
                 if disabled { button.disabled() } else { button }
             }
             Self::Grid {

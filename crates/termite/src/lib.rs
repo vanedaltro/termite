@@ -24,6 +24,7 @@ mod field_validation;
 mod input;
 mod input_template;
 mod item_grid;
+mod label;
 mod layout;
 mod log_view;
 mod markdown;

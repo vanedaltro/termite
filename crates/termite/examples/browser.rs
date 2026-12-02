@@ -41,6 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let clipboard = std::env::args().any(|argument| argument == "--clipboard");
     let fuzzy = std::env::args().any(|argument| argument == "--command-fuzzy");
     let screen_selection = std::env::args().any(|argument| argument == "--screen-selection");
+    let screen_overlays = std::env::args().any(|argument| argument == "--screen-overlays");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
@@ -49,7 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if screen_selection {
         session = Session::headless(Size::new(16, 6), Theme::default())?;
         configure_screen_selection(&mut session)?;
-    } else if std::env::args().any(|argument| argument == "--screen-overlays") {
+    } else if screen_overlays {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_screen_overlay(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--tab-track") {
@@ -180,6 +181,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "ComponentNotification({})",
                 serde_json::to_string(&notification).expect("notification JSON")
             );
+        }
+        while screen_overlays && let Some(event) = session.poll_widget()? {
+            eprintln!("Widget(key={}, {:?})", event.key, event.outcome);
         }
         while let Some(click) = session.poll_click()? {
             eprintln!(
@@ -876,6 +880,25 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                             Color::Rgb(0, 0, 255),
                         ]))
                         .with_slots(true, true, false),
+                ),
+                // A styled entry whose inline target reports before the tree's own outcome.
+                Node::widget(
+                    15,
+                    Widget::tree(
+                        Tree::new(
+                            vec![TreeEntry {
+                                key: 201,
+                                label: "Go".into(),
+                                children: TreeChildren::Leaf,
+                            }],
+                            1,
+                        )
+                        .with_styled_label(
+                            201,
+                            AttributedRichText::from_markup("[action=81]界[/] go")
+                                .expect("valid markup"),
+                        ),
+                    ),
                 ),
             ],
         )

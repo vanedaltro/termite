@@ -851,6 +851,41 @@ style, wide glyph hits, runtime replacement and inline click behavior.
 - The styles are rejected on a masked field or a template field, where the
   cell positions would reveal the value's structure.
 
+Implementation notes:
+
+- The scene uses one optional `styled_label` field on buttons, choice
+  items, tree entries and pane items, and `styled_prompt` on a select.
+  Each accepts a plain string, attributed spans or `{"markup": ...}`.
+  Rust keeps the existing struct literals; the labels are attached with
+  `Node::with_styled_label`, `Node::with_pane_styled_label`,
+  `Choice::with_styled_label`, `Choice::with_styled_prompt` and
+  `Tree::with_styled_label`, keyed by item, entry or pane node key.
+  A key that names no item is rejected at submit.
+- A styled button paints its first line, like the plain button. A
+  styled select prompt keeps the plain prompt's one-line contract.
+  Styled labels on tree entries apply to configured entries, not to
+  application-loaded directory listings.
+- Choices, trees and pane captions emit their ordinary outcome on the
+  primary press. To keep the text activation first and still require a
+  completed click, a press over an explicit inline target in one of
+  these labels defers the control's press outcome to the matching
+  release, where the control handles it as before. Focus still moves
+  to the control on the press, as for a plain press. Releasing over a
+  different owner, item or target cancels both, matching the pinned
+  click semantics. Buttons already act on release and need no deferral.
+- The cursor, focus, active tab and disabled colors and weight replace
+  span colors, including on a focused or disabled styled button; span
+  attributes such as italic and underline remain. The active tab
+  underline is added to the styled caption's runs.
+- A styled collapsible title word-wraps. The floating Select menu now
+  clears inherited inline targets under its surface before painting its
+  own rows.
+- Live checks: the crossterm fullscreen PTY profile clicks inline
+  targets in a styled button and an unfocused styled tree through real
+  SGR mouse reports, and the Chromium screen overlay scene clicks a
+  styled tree entry's target; both observe the text activation before
+  the control's own outcome.
+
 ## Proposed widget part styles
 
 The [component class audit](catalog-evidence.md#widget-part-styling)
