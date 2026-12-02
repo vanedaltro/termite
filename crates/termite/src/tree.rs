@@ -5,7 +5,9 @@ use std::collections::{BTreeSet, HashSet};
 use serde::Deserialize;
 
 use crate::{
-    Color, Key, KeySymbol, RichText, TextOverflow, TextSpan, TextStyle, WidgetOutcome,
+    AttributedRichText, AttributedTextSpan, Color, Key, KeySymbol, RichText, TextOverflow,
+    TextSpan, TextStyle, WidgetOutcome,
+    parts::{Part, PartStyle, WidgetParts},
     widget::ScrollMovement,
 };
 
@@ -112,6 +114,10 @@ struct Visible<'a> {
     entry: &'a TreeNode,
     parent: Option<Key>,
     depth: usize,
+    /// Whether no later sibling follows this entry.
+    last: bool,
+    /// Whether this entry came from a directory listing.
+    listed: bool,
 }
 
 impl Tree {
@@ -144,21 +150,24 @@ impl Tree {
         fn visit<'a>(
             entries: &'a [TreeNode],
             expanded: &BTreeSet<Key>,
-            parent: Option<Key>,
+            (parent, listed): (Option<Key>, bool),
             depth: usize,
             out: &mut Vec<Visible<'a>>,
         ) {
-            for entry in entries {
+            for (index, entry) in entries.iter().enumerate() {
                 out.push(Visible {
                     entry,
                     parent,
                     depth,
+                    last: index + 1 == entries.len(),
+                    listed,
                 });
                 if expanded.contains(&entry.key) {
+                    let listed = matches!(entry.children, NodeChildren::Loaded { .. });
                     visit(
                         entry.children.entries(),
                         expanded,
-                        Some(entry.key),
+                        (Some(entry.key), listed),
                         depth + 1,
                         out,
                     );
@@ -166,7 +175,7 @@ impl Tree {
             }
         }
         let mut out = Vec::new();
-        visit(&self.entries, &self.expanded, None, 0, &mut out);
+        visit(&self.entries, &self.expanded, (None, false), 0, &mut out);
         out
     }
 
@@ -439,6 +448,12 @@ impl Tree {
     }
 
     fn entry_text(&self, visible: &Visible<'_>) -> String {
+        let [indent, marker, label, suffix] = self.entry_segments(visible);
+        format!("{indent}{marker} {label}{suffix}")
+    }
+
+    /// Indentation, marker, first label line and status suffix of one row.
+    fn entry_segments<'a>(&self, visible: &Visible<'a>) -> [std::borrow::Cow<'a, str>; 4] {
         let entry = visible.entry;
         let expanded = self.expanded.contains(&entry.key);
         let marker = match entry.children {
@@ -454,11 +469,113 @@ impl Tree {
             }
             _ => String::new(),
         };
-        format!(
-            "{}{marker} {}{suffix}",
-            "  ".repeat(visible.depth),
-            entry.label.lines().next().unwrap_or("")
-        )
+        [
+            "  ".repeat(visible.depth).into(),
+            marker.into(),
+            entry.label.lines().next().unwrap_or("").into(),
+            suffix.into(),
+        ]
+    }
+
+    /// Two-cell guide units for each indentation level of the visible row at `index`.
+    fn guides(visible: &[Visible<'_>], index: usize) -> String {
+        let row = &visible[index];
+        let mut units = Vec::with_capacity(row.depth);
+        if row.depth > 0 {
+            units.push(if row.last { "└─" } else { "├─" });
+        }
+        let mut parent = row.parent;
+        let mut position = index;
+        while let Some(key) = parent {
+            let Some(ancestor) = visible[..position]
+                .iter()
+                .rposition(|candidate| candidate.entry.key == key)
+            else {
+                break;
+            };
+            if visible[ancestor].depth == 0 {
+                break;
+            }
+            units.push(if visible[ancestor].last { "  " } else { "│ " });
+            parent = visible[ancestor].parent;
+            position = ancestor;
+        }
+        units.reverse();
+        units.concat()
+    }
+
+    /// Display the tree with stylesheet guide and directory label parts.
+    ///
+    /// Guides replace the two-cell indentation units only when the tree's
+    /// stylesheet declares a `tree-guide` part, so row widths and hits stay put.
+    pub(crate) fn display_parts(
+        &self,
+        focused: bool,
+        allocated_rows: u16,
+        parts: &WidgetParts,
+    ) -> AttributedRichText {
+        let rows = self.rows.min(allocated_rows);
+        let visible = self.visible();
+        let scroll = self.displayed_offset(&visible, rows);
+        let mut spans: Vec<AttributedTextSpan> = Vec::new();
+        for index in (scroll..visible.len()).take(usize::from(rows)) {
+            if index > scroll {
+                spans.push(TextSpan::plain("\n").into());
+            }
+            let row = &visible[index];
+            let current = focused && self.cursor == Some(row.entry.key);
+            let base = PartStyle::from(Self::row_style(current));
+            let [indent, marker, label, suffix] = self.entry_segments(row);
+            match parts.get(Part::TreeGuide) {
+                Some(guide) if row.depth > 0 => {
+                    spans.push(guide.over(base).span(Self::guides(&visible, index)));
+                }
+                _ if !indent.is_empty() => spans.push(base.span(indent)),
+                _ => {}
+            }
+            let branch = !matches!(row.entry.children, NodeChildren::Leaf);
+            let listed = row.listed || row.entry.children.directory_path().is_some();
+            let kind = listed.then(|| {
+                PartStyle::layer(
+                    parts.get(if branch {
+                        Part::TreeFolder
+                    } else {
+                        Part::TreeFile
+                    }),
+                    base,
+                )
+            });
+            let hidden = |style: PartStyle| match parts.get(Part::TreeHidden) {
+                Some(hidden) if listed && label.starts_with('.') => hidden.over(style),
+                _ => style,
+            };
+            let named = hidden(kind.unwrap_or(base));
+            spans.push(named.span(format!("{marker} ")));
+            let extension = (listed && !branch)
+                .then(|| label.rfind('.').filter(|&dot| dot > 0))
+                .flatten();
+            match (extension, parts.get(Part::TreeExtension)) {
+                (Some(dot), Some(part)) => {
+                    spans.push(named.span(&label[..dot]));
+                    spans.push(hidden(part.over(kind.unwrap_or(base))).span(&label[dot..]));
+                }
+                _ => spans.push(named.span(label)),
+            }
+            if !suffix.is_empty() {
+                spans.push(base.span(suffix));
+            }
+        }
+        AttributedRichText::new(spans)
+            .with_flow(crate::TextAlign::default(), TextOverflow::Clip)
+            .with_viewport(0, 0, Some(rows))
+    }
+
+    fn row_style(current: bool) -> TextStyle {
+        TextStyle {
+            foreground: current.then_some(Color::Cyan),
+            bold: current.then_some(true),
+            ..TextStyle::default()
+        }
     }
 
     pub(crate) fn intrinsic_columns(&self) -> u16 {
@@ -484,11 +601,7 @@ impl Tree {
                 spans.push(TextSpan::plain("\n"));
             }
             let current = focused && self.cursor == Some(visible.entry.key);
-            spans.push(TextSpan::plain(self.entry_text(visible)).styled(TextStyle {
-                foreground: current.then_some(Color::Cyan),
-                bold: current.then_some(true),
-                ..TextStyle::default()
-            }));
+            spans.push(TextSpan::plain(self.entry_text(visible)).styled(Self::row_style(current)));
         }
         RichText {
             spans,

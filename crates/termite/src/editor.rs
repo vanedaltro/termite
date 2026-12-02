@@ -1156,7 +1156,7 @@ impl Editor {
                 spans.push(if at_end && index == 0 {
                     caret.span(value)
                 } else {
-                    PartStyle::from(COMPLETION_PREVIEW).span(value)
+                    styles.paint.suggestion.span(value)
                 });
             }
         } else if at_end {
@@ -1301,6 +1301,7 @@ pub(crate) struct EditorPaint {
     caret: PartStyle,
     selection: PartStyle,
     placeholder: Option<PartStyle>,
+    suggestion: PartStyle,
     gutter: Option<PartStyle>,
     cursor_line: Option<PartStyle>,
     bracket_match: Option<PartStyle>,
@@ -1316,6 +1317,7 @@ impl EditorPaint {
             caret: PartStyle::layer(part(Part::Caret), selection),
             selection,
             placeholder: part(Part::Placeholder),
+            suggestion: PartStyle::layer(part(Part::Suggestion), COMPLETION_PREVIEW.into()),
             gutter: part(Part::Gutter),
             cursor_line: document(part(Part::CursorLine)),
             bracket_match: document(part(Part::BracketMatch)).filter(|_| editor.mask.is_none()),
@@ -1349,10 +1351,13 @@ impl EditorStyles {
                 let (start, end) = line_bounds(editor.value(), cursor);
                 start..=end
             }),
+            // Like the pinned TextArea, a selection suppresses bracket matching.
             brackets: match paint.bracket_match {
-                Some(_) => matching_bracket(editor.value(), cursor)
-                    .map_or([None; 2], |partner| [Some(cursor), Some(partner)]),
-                None => [None; 2],
+                Some(_) if editor.selection().is_empty() => {
+                    matching_bracket(editor.value(), cursor)
+                        .map_or([None; 2], |partner| [Some(cursor), Some(partner)])
+                }
+                _ => [None; 2],
             },
         }
     }

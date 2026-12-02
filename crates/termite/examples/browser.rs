@@ -68,6 +68,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--keymaps") {
         session = Session::headless(Size::new(30, 4), Theme::default())?;
         configure_keymaps(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--widget-parts") {
+        session = Session::headless(Size::new(24, 8), Theme::default())?;
+        configure_widget_parts(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--breakpoints") {
         session = Session::headless(Size::new(30, 4), Theme::default())?;
         configure_breakpoints(&mut session)?;
@@ -496,6 +499,40 @@ fn function_key(number: u8) -> Shortcut {
     }
 }
 
+/// A document editor with line, bracket and hover parts above a multi-select
+/// list with an explicit separator row.
+fn configure_widget_parts(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_stylesheet(
+        "#doc { cursor-line-background: #008000; bracket-match-color: #0000ff; } \
+         #doc:hover { cursor-line-background: #800000; } \
+         #opts { option-separator-color: #ff0000; indicator-selected-color: #00ff00; }",
+    )?;
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::widget(
+                2,
+                Widget::editor(Editor::new(EditMode::Document, "f(a)\nb"), 2),
+            )
+            .identified("doc"),
+            Node::widget(
+                3,
+                Widget::Choice(Choice::new(
+                    ChoiceKind::MultiSelect,
+                    vec![
+                        ChoiceItem::new(31, "A"),
+                        ChoiceItem::separator(32),
+                        ChoiceItem::new(33, "B"),
+                    ],
+                    3,
+                )),
+            )
+            .identified("opts"),
+        ],
+    ))?;
+    session.focus(2)
+}
+
 /// An identified F1 binding that the F3 binding moves to F2 through a keymap.
 fn configure_keymaps(session: &mut Session) -> Result<(), termite::Error> {
     session.submit(Node::column(
@@ -823,6 +860,7 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                                     label.to_string()
                                 },
                                 disabled: index == 3,
+                                separator: false,
                             })
                             .collect(),
                         3,
@@ -841,6 +879,7 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                                     key: index as u64 + 1,
                                     label: label.into(),
                                     disabled: index == 1,
+                                    separator: false,
                                 })
                                 .collect(),
                             termite::FLOATING_SELECT_ROWS,

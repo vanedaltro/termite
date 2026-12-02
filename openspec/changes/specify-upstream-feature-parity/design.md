@@ -867,33 +867,62 @@ Implementation notes:
   a percentage on a token reference, are rejected because the parts
   paint inside widget text spans. A token resolves to its color without
   alpha.
-- Editor parts are `caret`, `selection`, `placeholder`, `gutter`,
-  `cursor-line` and `bracket-match`. Caret and selection layer over the
-  existing selection paint, and the caret layers over the effective
-  selection. From bottom to top, a cell layers the cursor line, syntax,
-  the bracket match, the selection and the caret. The cursor line fills
-  each display row of the caret's line across the widget width before
-  the glyphs paint, so it does not change measured text width or hit
-  targets. Matching follows the pinned TextArea. It looks only at the
-  character after the caret, pairs `()`, `[]` and `{}` by nesting depth
-  in either direction, and styles both brackets. Field editors have no
-  cursor line or bracket match, and masked editors skip matching.
-  Termite does not paint completion suggestions inline, so there is no
-  suggestion part.
-- Toggle and expanded choice parts are `indicator`,
-  `indicator-selected`, `option-highlight` and `option-disabled`. A
-  marker layers the selected indicator, then the indicator, over its
-  row's state style. Choices have no pointer hover row, so hover
-  precedence comes from `:hover` on the owner.
-- This unit covers the editor and toggle/choice regions. Tree guides,
-  directory segment paint, table band intersections, Markdown inline and
-  table regions, and explicit option separators still use their current
-  scoped designs.
+- Editor parts are `caret`, `selection`, `placeholder`, `suggestion`,
+  `gutter`, `cursor-line` and `bracket-match`. Caret and selection layer
+  over the existing selection paint, and the caret layers over the
+  effective selection. From bottom to top, a cell layers the cursor
+  line, syntax, the bracket match, the selection and the caret. The
+  cursor line fills each display row of the caret's line across the
+  widget width before the glyphs paint, so it does not change measured
+  text width or hit targets. Matching follows the pinned TextArea. It
+  looks only at the character after the caret, pairs `()`, `[]` and
+  `{}` by nesting depth in either direction, and styles both brackets.
+  As in the pinned TextArea, a non-empty selection suppresses matching,
+  and both the cursor line and the match paint without focus. Field
+  editors have no cursor line or bracket match, and masked editors skip
+  matching. `suggestion` layers over the muted completion preview that
+  a focused field paints after its caret.
+- Toggle and expanded choice parts are `indicator`, `slider`,
+  `indicator-selected`, `option-highlight`, `option-disabled` and
+  `option-separator`. A marker layers the selected indicator, then the
+  slider on a switch, then the indicator, over its row's state style.
+  Choices have no pointer hover row, so hover precedence comes from
+  `:hover` on the owner. Termite switches paint an `on`/`off` marker
+  rather than a sliding track, so `slider` styles that marker.
+- Option and multi-select items accept `separator: true` without a
+  label. Separator rows reuse the disabled-row rules, so arrow keys,
+  paging, search and clicks skip them through the same row index the
+  paint uses. They measure zero columns and paint a muted rule across
+  the allocated width. Other controls, labels and selected separators
+  are rejected.
+- Tree parts are `tree-guide`, `tree-folder`, `tree-file`,
+  `tree-extension` and `tree-hidden`. A declared guide replaces each
+  two-cell indentation unit, so measurement and row hits do not move.
+  Directory parts apply to provider-listed entries and to entries whose
+  children come from a directory path. Plain branch trees keep their
+  labels unstyled by these parts.
+- Table parts are `table-header-cursor`, `table-header-hover`,
+  `table-fixed-cursor` and `table-fixed-hover`. They cover where the
+  header and row-label band, or the pinned rows and columns, meet the
+  cursor or the hovered cells. The existing stripe, pinned-row, cursor
+  and hover styles stay underneath, and cursor parts win over hover.
+- Markdown parts are `markdown-strong`, `markdown-emphasis`,
+  `markdown-strike`, `markdown-code`, `markdown-table-header` and
+  `markdown-table-line`, layered in that order. They apply to the
+  Markdown viewer, which keeps region flags beside its rendered spans
+  across streamed appends. Static `markdown` text nodes are attributed
+  text without a widget, so their styles stay as rendered.
 - `widget-part-styles` replays defaults, focus precedence, caret and
-  line movement, unmatched brackets, selection, reload, soft wrap with
-  resize, placeholders and choice state. The fullscreen PTY check moves
-  the caret with real key reports and inspects the committed bracket
-  and line cells.
+  line movement, unmatched brackets, selection with and without
+  matching, reload, soft wrap with resize, placeholders, completion
+  suffixes, choice state, `:hover` precedence on an editor and on
+  toggles, `!important` over `:hover`, separator navigation and clicks,
+  tree guides with a directory listing, table band intersections under
+  the cursor and pointer, and Markdown inline and table regions. The
+  fullscreen PTY check moves an editor caret, expands a tree and steps
+  over a separator with real key reports. The Chromium check follows
+  the editor line, bracket and hover parts with real keys and pointer
+  moves and clicks a separator row and an option.
 
 ## Proposed structured list items
 

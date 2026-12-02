@@ -41,6 +41,7 @@ fn item(key: u64, disabled: bool) -> ChoiceItem {
         key,
         label: format!("Option {key}"),
         disabled,
+        separator: false,
     }
 }
 

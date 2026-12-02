@@ -91,9 +91,37 @@ enum Slot {
 #[serde(deny_unknown_fields)]
 pub struct ChoiceItem {
     pub key: Key,
+    #[serde(default)]
     pub label: String,
     #[serde(default)]
     pub disabled: bool,
+    /// A keyed row that paints a horizontal rule. Option and multi-select
+    /// lists accept separators; the cursor, search, pointer and selection
+    /// skip them like disabled rows.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub separator: bool,
+}
+
+impl ChoiceItem {
+    /// An enabled row with a label.
+    pub fn new(key: Key, label: impl Into<String>) -> Self {
+        Self {
+            key,
+            label: label.into(),
+            disabled: false,
+            separator: false,
+        }
+    }
+
+    /// A separator row between option groups.
+    pub fn separator(key: Key) -> Self {
+        Self {
+            key,
+            label: String::new(),
+            disabled: true,
+            separator: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,7 +148,11 @@ pub struct Choice {
 }
 
 impl Choice {
-    pub fn new(kind: ChoiceKind, items: Vec<ChoiceItem>, rows: u16) -> Self {
+    pub fn new(kind: ChoiceKind, mut items: Vec<ChoiceItem>, rows: u16) -> Self {
+        // Separators share the disabled row's navigation, search and hit rules.
+        for item in items.iter_mut().filter(|item| item.separator) {
+            item.disabled = true;
+        }
         let cursor = items
             .iter()
             .find(|item| !item.disabled)
@@ -524,6 +556,11 @@ impl Choice {
             && (self.kind == ChoiceKind::Select || self.select_options_default())
             && (self.value_policy != SelectValuePolicy::Required || self.selected.len() == 1)
             && !self.prompt.contains(['\n', '\r'])
+            && self.items.iter().all(|item| {
+                !item.separator
+                    || (matches!(self.kind, ChoiceKind::Options | ChoiceKind::MultiSelect)
+                        && item.label.is_empty())
+            })
     }
 
     pub(crate) fn enabled(&self) -> bool {
@@ -970,6 +1007,7 @@ impl Choice {
         let widest = self
             .items
             .iter()
+            .filter(|item| !item.separator)
             .map(|item| crate::render::text_columns(&self.row_text(item, "   ")))
             .max()
             .unwrap_or(0);
@@ -995,7 +1033,10 @@ impl Choice {
         format!("▾ {current}")
     }
 
-    fn entry_line(&self, slot: Slot, focused: bool) -> TextSpan {
+    fn entry_line(&self, slot: Slot, focused: bool, columns: u16) -> TextSpan {
+        if self.separator_item(slot).is_some() {
+            return TextSpan::plain("─".repeat(usize::from(columns))).styled(SEPARATOR);
+        }
         let cursor = focused && self.cursor_slot() == Some(slot);
         let (text, disabled) = match slot {
             Slot::Blank => (format!("    {}", self.prompt), false),
@@ -1021,6 +1062,15 @@ impl Choice {
         TextSpan::plain(text).styled(style)
     }
 
+    fn separator_item(&self, slot: Slot) -> Option<&ChoiceItem> {
+        let Slot::Item(key) = slot else {
+            return None;
+        };
+        self.items
+            .iter()
+            .find(|item| item.key == key && item.separator)
+    }
+
     /// The indicator glyphs of a toggle row and whether its item is selected.
     fn indicator(&self, item: &ChoiceItem) -> Option<(&'static str, bool)> {
         let selected = self.selected.contains(&item.key);
@@ -1041,9 +1091,14 @@ impl Choice {
         &self,
         slot: Slot,
         focused: bool,
+        columns: u16,
         parts: &WidgetParts,
     ) -> Vec<AttributedTextSpan> {
-        let line = self.entry_line(slot, focused);
+        let line = self.entry_line(slot, focused, columns);
+        if self.separator_item(slot).is_some() {
+            let style = PartStyle::layer(parts.get(Part::OptionSeparator), line.style.into());
+            return vec![style.span(line.text)];
+        }
         let cursor = focused && self.cursor_slot() == Some(slot);
         let item = match slot {
             Slot::Item(key) => self.items.iter().find(|item| item.key == key),
@@ -1063,6 +1118,10 @@ impl Choice {
             return vec![row.span(line.text)];
         };
         let mark = PartStyle::layer(parts.get(Part::Indicator), row);
+        let mark = match self.kind {
+            ChoiceKind::Switch => PartStyle::layer(parts.get(Part::Slider), mark),
+            _ => mark,
+        };
         let mark = match selected {
             true => PartStyle::layer(parts.get(Part::IndicatorSelected), mark),
             false => mark,
@@ -1075,17 +1134,18 @@ impl Choice {
         }
     }
 
-    fn entry_lines(&self, focused: bool, rows: u16) -> Vec<TextSpan> {
+    fn entry_lines(&self, focused: bool, rows: u16, columns: u16) -> Vec<TextSpan> {
         (self.displayed_offset(rows)..self.entry_count())
             .take(usize::from(rows))
             .filter_map(|index| self.entry(index))
-            .map(|(slot, _)| self.entry_line(slot, focused))
+            .map(|(slot, _)| self.entry_line(slot, focused, columns))
             .collect()
     }
 
     /// Visible rows of an open floating menu, starting at its scroll offset.
     pub(crate) fn menu_lines(&self, focused: bool, rows: u16) -> Vec<TextSpan> {
-        self.entry_lines(focused, rows.max(1))
+        // Floating selects have no separators, so the rule width is unused.
+        self.entry_lines(focused, rows.max(1), 0)
     }
 
     /// Whether a visible floating menu row can be committed by pointer.
@@ -1117,7 +1177,7 @@ impl Choice {
             if index > 0 {
                 spans.push(TextSpan::plain("\n").into());
             }
-            spans.extend(self.entry_spans(slot, focused, parts));
+            spans.extend(self.entry_spans(slot, focused, columns, parts));
         }
         AttributedRichText::new(spans)
             .with_flow(crate::TextAlign::default(), TextOverflow::Clip)
@@ -1154,7 +1214,11 @@ impl Choice {
         if self.kind == ChoiceKind::Select && !self.expanded {
             spans.push(TextSpan::plain(self.preview()));
         } else {
-            for (index, line) in self.entry_lines(focused, rows).into_iter().enumerate() {
+            for (index, line) in self
+                .entry_lines(focused, rows, columns)
+                .into_iter()
+                .enumerate()
+            {
                 if index > 0 {
                     spans.push(TextSpan::plain("\n"));
                 }
@@ -1169,6 +1233,13 @@ impl Choice {
         }
     }
 }
+
+/// Muted rule painted across a separator row.
+const SEPARATOR: TextStyle = TextStyle {
+    foreground: Some(Color::Indexed(8)),
+    background: None,
+    bold: None,
+};
 
 /// Keep the leading graphemes of one line that fit within `columns` cells.
 pub(crate) fn fit_columns(text: &str, columns: usize) -> String {

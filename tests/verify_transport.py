@@ -680,6 +680,33 @@ def verify_live_widget_parts(master, send, request, wait, output):
     request({"op": "inspect_cell", "column": 20, "row": 1}, b'"symbol":" "')
     wait(b'}\n')
     assert b'"background":16809984' in output, output
+    # Tree guides and a separator row follow real key reports in the same frame.
+    request({"op": "stylesheet", "css":
+             "#files { tree-guide-color: #ff0000; } #opts { option-separator-color: #0000ff; }"},
+            b"null")
+    request({"op": "submit", "root": {"kind": "column", "key": 61, "children": [
+        {"kind": "tree", "id": "files", "key": 62, "rows": 3, "entries": [
+            {"key": 71, "label": "root", "children": {"branch": [
+                {"key": 72, "label": "a"}, {"key": 73, "label": "b"}]}}]},
+        {"kind": "choice", "id": "opts", "key": 63, "control": "multi_select", "rows": 3,
+         "items": [{"key": 81, "label": "A"}, {"key": 82, "separator": True},
+                   {"key": 83, "label": "B"}]}]}}, b'"lifecycle"')
+    for key, sequence in ((62, b"\x1b[C"), (63, b"\x1b[B")):
+        request({"op": "focus", "key": key}, b"null")
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(b'"target":%d' % key)
+        wait(b'}\n')
+    request({"op": "widget_state", "key": 63}, b'"cursor":83')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    for column, row, symbol, foreground in ((0, 1, "\u251c", 33488896), (0, 2, "\u2514", 33488896),
+                                            (0, 4, "\u2500", 16777471), (25, 4, "\u2500", 16777471)):
+        request({"op": "inspect_cell", "column": column, "row": row},
+                b'"symbol":"' + symbol.encode() + b'"')
+        wait(b'}\n')
+        assert b'"foreground":%d' % foreground in output, output
     request({"op": "stylesheet", "css": ""}, b"null")
 
 
@@ -701,7 +728,8 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             stderr=subprocess.PIPE, start_new_session=True, env=environment,
         )
         output = bytearray()
-        deadline = time.monotonic() + 12
+        # The fullscreen crossterm run chains every live check, so it shares a longer bound.
+        deadline = time.monotonic() + 24
 
         def wait(marker):
             wait_for(master, output, marker, deadline)

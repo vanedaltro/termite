@@ -385,6 +385,7 @@ async function verify() {
         await verifyMaximize(page);
         await verifyKeymaps(page);
         await verifyBreakpoints(page);
+        await verifyWidgetParts(page);
         await verifyDeferredMount(page);
         await verifyItemGrid(page);
         await verifyNotifications(page);
@@ -872,6 +873,65 @@ async function verifyKeymaps(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified keymap dispatch and footer hints for a remapped binding");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyWidgetParts(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--widget-parts"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 128});
+        await page.goto(url);
+        const columns = 24;
+        const frameMatches = (expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every(([column, row, key, value]) =>
+                frame.cells[row * columns + column][key] === value);
+        }, [columns, expected]);
+        const rows = (expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every(([row, text]) =>
+                frame.cells.slice(row * columns, row * columns + text.length)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        // The separator paints its own part across the row without changing the option rows.
+        await rows([[0, "f(a)"], [1, "b"], [2, "[ ] A"], [3, "─".repeat(columns)], [4, "[ ] B"]]);
+        await frameMatches([[0, 3, "foreground", "#ff0000"], [23, 1, "background", "#008000"]]);
+        // Real keys move the caret onto "(": the line part follows and both brackets match.
+        await page.keyboard.press("ArrowUp");
+        await page.keyboard.press("Home");
+        await page.keyboard.press("ArrowRight");
+        await frameMatches([[23, 0, "background", "#008000"],
+            [3, 0, "foreground", "#0000ff"]]);
+        assert.notEqual(await page.evaluate(() => window.lastTermiteFrame.cells[24 + 23].background),
+            "#008000");
+        // Hovering the editor applies its :hover line, and leaving restores it.
+        await page.mouse.move(100, 8);
+        await frameMatches([[23, 0, "background", "#800000"]]);
+        await page.mouse.move(100, 72);
+        await frameMatches([[23, 0, "background", "#008000"]]);
+        // A click on the separator row selects nothing; a click on B selects it.
+        let start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(12, 56);
+        await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
+            event.input.kind === "pointer" && event.target === 3), start);
+        assert.equal(await page.evaluate(() => window.lastTermiteFrame.cells.slice(48, 53)
+            .map((cell) => cell.symbol).join("") + window.lastTermiteFrame.cells.slice(96, 101)
+            .map((cell) => cell.symbol).join("")), "[ ] A[ ] B");
+        start = await page.evaluate(() => window.termiteFrames.length);
+        await page.mouse.click(12, 72);
+        await rows([[4, "[x] B"]]);
+        await frameMatches([[1, 4, "foreground", "#00ff00"], [0, 3, "symbol", "─"]]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified widget part paint for editor line, bracket and hover, separator rows and selected indicators");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

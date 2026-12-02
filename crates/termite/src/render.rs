@@ -4426,11 +4426,13 @@ impl<'view> Painter<'_, 'view> {
                 .checked_sub(dy)?;
             Some((x, y))
         });
-        let text = table.display(
+        let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+        let text = table.display_parts(
             focused,
             bounds,
             local_pointer,
             self.details.selectors.appearance,
+            parts.as_ref(),
         );
         let offset = self.paint_attributed_text(key, bounds, clip, &text, None, bounds.height);
         self.record_widget_viewport(key, bounds, bounds.height, offset);
@@ -4959,9 +4961,11 @@ impl<'view> Painter<'_, 'view> {
                 let flow = flow.map(|flow| flow.flow);
                 let viewport = view.viewport(bounds, flow);
                 Arc::make_mut(&mut self.frame.markdown_viewports).insert(node.key, viewport);
-                let text = view.display(
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let text = view.display_parts(
                     self.details.selectors.focus == Some(node.key),
                     viewport.scroll,
+                    parts.as_ref(),
                 );
                 self.paint_attributed_text(
                     node.key,
@@ -5028,19 +5032,26 @@ impl<'view> Painter<'_, 'view> {
                 });
                 self.paint_part_text(node.key, bounds, clip, &text, metrics, line);
             }
-            Kind::Widget(crate::Widget::Choice(choice))
-                if self
-                    .styles
-                    .widget_parts(&self.path, self.details.selectors)
-                    .is_some() =>
-            {
-                let parts = self
-                    .styles
-                    .widget_parts(&self.path, self.details.selectors)
-                    .unwrap_or_default();
+            Kind::Widget(widget @ (crate::Widget::Choice(_) | crate::Widget::Tree(_))) => {
                 let focused = self.details.selectors.focus == Some(node.key);
-                let text = choice.display_parts(focused, bounds.height, bounds.width, &parts);
-                self.paint_part_text(node.key, bounds, clip, &text, (bounds.height, 0), None);
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                match (widget, parts) {
+                    (crate::Widget::Choice(choice), Some(parts)) => {
+                        let text =
+                            choice.display_parts(focused, bounds.height, bounds.width, &parts);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    (crate::Widget::Tree(tree), Some(parts)) => {
+                        let text = tree.display_parts(focused, bounds.height, &parts);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    _ => {
+                        let (text, _) = widget.display(focused, bounds);
+                        self.paint_widget_text(node.key, bounds, clip, &text, (bounds.height, 0));
+                    }
+                }
             }
             Kind::Widget(crate::Widget::Table(table)) => {
                 self.paint_table(node.key, bounds, clip, table);
