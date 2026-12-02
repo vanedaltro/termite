@@ -2239,7 +2239,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn node_margin(&mut self, node: &'view Node) -> EdgeInsets {
-        if !self.styles.uses_margins {
+        if !self.styles.margins_enabled() {
             return EdgeInsets::default();
         }
         self.path.push(node);
@@ -2607,7 +2607,7 @@ impl<'view> Painter<'_, 'view> {
     }
 
     fn flow_uses_styles(&self) -> bool {
-        self.styles.uses_margins
+        self.styles.margins_enabled()
             || self.styles.uses_display
             || self.styles.uses_position
             || self.styles.uses_flow_edges
@@ -3457,7 +3457,7 @@ impl<'view> Painter<'_, 'view> {
                         previous.map_or(margin.top, |bottom: i32| bottom.max(margin.top)),
                     );
                     if y >= bounds.bottom()
-                        && !self.styles.uses_margins
+                        && !self.styles.margins_enabled()
                         && !self.styles.uses_position
                         && !self.styles.uses_screen_overlays
                     {
@@ -4027,6 +4027,52 @@ impl<'view> Painter<'_, 'view> {
         self.paint_glyphs(key, bounds, clip, style, glyphs);
     }
 
+    /// Paint a rule's stroke along its orientation within the allocated box.
+    fn paint_rule(&mut self, key: Key, rule: crate::Rule, bounds: Rect, clip: Rect) {
+        let glyph = rule.glyph().to_string();
+        let (source, rows) = match rule.orientation {
+            crate::RuleOrientation::Horizontal => (glyph.repeat(usize::from(bounds.width)), 1),
+            crate::RuleOrientation::Vertical => (
+                vec![glyph; usize::from(bounds.height)].join("\n"),
+                bounds.height,
+            ),
+        };
+        let text = crate::RichText {
+            spans: vec![crate::TextSpan::plain(source)],
+            overflow: crate::TextOverflow::Clip,
+            rows: Some(rows),
+            ..crate::RichText::default()
+        };
+        self.paint_static_text(key, bounds, clip, &text, None, self.theme.text);
+    }
+
+    /// Paint large digits. The legacy integer form keeps its bold light
+    /// strokes; the formatted form uses heavy strokes when its resolved text
+    /// style is bold. Painted glyphs map back to source graphemes so text
+    /// selection covers the retained value.
+    fn paint_digits(&mut self, key: Key, source: &str, legacy: bool, bounds: Rect, clip: Rect) {
+        let heavy = !legacy && self.glyph_style(self.theme.text).bold();
+        let layout = crate::structural::digits_layout(source, heavy);
+        let mut span = crate::TextSpan::plain(layout.text.as_str());
+        if legacy {
+            span = span.styled(TextStyle {
+                bold: Some(true),
+                ..TextStyle::default()
+            });
+        }
+        let text = crate::RichText {
+            spans: vec![span],
+            overflow: crate::TextOverflow::Clip,
+            rows: Some(3),
+            ..crate::RichText::default()
+        };
+        let (mut glyphs, _) = self.aligned_glyphs(&text, bounds, None, bounds.height, 0);
+        for glyph in &mut glyphs {
+            glyph.source = glyph.source.and_then(|offset| layout.source(offset));
+        }
+        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
+    }
+
     fn paint_attributed_text(
         &mut self,
         key: Key,
@@ -4405,6 +4451,15 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Chrome(crate::Chrome::HelpPanel { .. }) => {
                 self.paint_help(node.key, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::Rule(rule)) => {
+                self.paint_rule(node.key, *rule, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::Digits(value)) => {
+                self.paint_digits(node.key, &value.to_string(), true, bounds, clip)
+            }
+            Kind::Chrome(crate::Chrome::FormattedDigits(text)) => {
+                self.paint_digits(node.key, text, false, bounds, clip)
             }
             Kind::Chrome(chrome) => {
                 let text = chrome.display(

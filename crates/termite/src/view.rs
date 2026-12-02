@@ -185,6 +185,19 @@ impl Node {
         )
     }
 
+    /// An oriented rule. Horizontal rules use one row and the allocated
+    /// width; vertical rules use one column and the allocated height.
+    pub fn rule(key: Key, rule: crate::Rule) -> Self {
+        Self::new(key, Kind::Chrome(Chrome::Rule(rule)))
+    }
+
+    /// Large digits that display and retain a formatted string, such as
+    /// `0012.5%`. Unsupported graphemes are painted literally on the bottom
+    /// row. Strings with control characters are rejected when submitted.
+    pub fn formatted_digits(key: Key, text: impl Into<String>) -> Self {
+        Self::new(key, Kind::Chrome(Chrome::FormattedDigits(text.into())))
+    }
+
     pub fn chrome(key: Key, chrome: Chrome) -> Self {
         match chrome {
             Chrome::Header => Self::header(key, crate::HeaderOptions::default()),
@@ -449,7 +462,8 @@ impl Node {
         self
     }
 
-    /// Allow pointer selection of a label's or rich text's displayed text.
+    /// Allow pointer selection of a label's, rich text's or digits display's
+    /// source text.
     /// A selection can span successive selectable nodes on the same screen.
     /// Submitting this on any other kind of node is rejected.
     pub fn with_text_selection(mut self, enabled: bool) -> Self {
@@ -474,6 +488,8 @@ impl Node {
                         .into(),
                 ),
             },
+            Kind::Chrome(Chrome::Digits(value)) => Some(value.to_string().into()),
+            Kind::Chrome(Chrome::FormattedDigits(text)) => Some(text.as_str().into()),
             _ => None,
         }
     }
@@ -534,7 +550,14 @@ impl Node {
             if !keys.insert(node.key) {
                 return Err(ViewError::DuplicateKey(node.key));
             }
-            if node.text_selection && !matches!(node.kind, Kind::Label(_) | Kind::RichText(_)) {
+            if node.text_selection
+                && !matches!(
+                    node.kind,
+                    Kind::Label(_)
+                        | Kind::RichText(_)
+                        | Kind::Chrome(Chrome::Digits(_) | Chrome::FormattedDigits(_))
+                )
+            {
                 return Err(ViewError::UnsupportedProperty(node.key));
             }
             components.push(ComponentDescription {
@@ -627,6 +650,11 @@ impl Node {
                 }
                 Kind::Header(header)
                     if header.action.as_ref().is_some_and(|action| !action.valid()) =>
+                {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::Chrome(Chrome::FormattedDigits(text))
+                    if !crate::structural::valid_digits_text(text) =>
                 {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
@@ -949,7 +977,8 @@ impl Node {
                 Chrome::HelpPanel { .. } => ComponentKind::HelpPanel,
                 Chrome::Separator => ComponentKind::Separator,
                 Chrome::Placeholder(_) => ComponentKind::Placeholder,
-                Chrome::Digits(_) => ComponentKind::Digits,
+                Chrome::Digits(_) | Chrome::FormattedDigits(_) => ComponentKind::Digits,
+                Chrome::Rule(_) => ComponentKind::Rule,
                 Chrome::Welcome { .. } => ComponentKind::Welcome,
             },
             Kind::Button { .. } => ComponentKind::Button,

@@ -42,6 +42,7 @@ mod scroll_motion;
 mod select_menu;
 mod selection;
 mod shortcuts;
+mod structural;
 mod stylesheet;
 mod syntax;
 mod table;
@@ -131,6 +132,7 @@ pub use scroll_motion::{RevealAlignment, RevealPlacement, ScrollMotion, ScrollOp
 pub use selection::{TextSelection, TextSelectionPoint};
 use shortcuts::Shortcuts;
 pub use shortcuts::{BindingScope, KeyBinding, Shortcut};
+pub use structural::{Rule, RuleOrientation, RuleStroke};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::{EditorSyntax, LogHighlight, LogHighlightRule};
@@ -421,6 +423,13 @@ impl Session {
             buttons,
             components,
         } = root.validate().map_err(Error::InvalidView)?;
+        if !self.styles.rule_margins
+            && components
+                .iter()
+                .any(|component| component.kind == ComponentKind::Rule)
+        {
+            self.styles.rule_margins = true;
+        }
         if let Some(previous) = &self.root {
             root.retain_widgets(previous);
         }

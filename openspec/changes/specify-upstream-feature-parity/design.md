@@ -924,6 +924,36 @@ the legacy presentations.
   with signed decimals, leading zeros, literal wide graphemes,
   stroke weight, alignment, live reflow, and source-value selection.
 
+Implementation notes:
+
+- The scene uses a new `rule` node with `orientation` and `stroke`,
+  and a new `rule` component and stylesheet type. Rust adds
+  `Node::rule` with `Rule::horizontal` and `Rule::vertical`. The
+  orientation glyphs match the pinned upstream tables.
+- Margin defaults are one row above and below a horizontal rule and
+  two columns beside a vertical one. A default applies to each side
+  that no matching declaration sets. When a session first mounts a
+  rule, margins take part in layout even without an authored margin.
+  Without authored margins, the margin-aware layout gives the same
+  geometry, so all earlier fixtures are unchanged.
+- A vertical rule measures one row, so it does not grow its parent
+  row. It fills whatever height the container allocates. In a row of
+  equal slots, it paints the first column of its slot. `width: auto`
+  shrinks the box to one column. A horizontal rule stays in the first
+  row of a taller slot.
+- Formatted Digits uses `text` beside the legacy integer `value`.
+  Exactly one is required. Neighboring graphemes are separated by one
+  blank column, as in the legacy display, so an integer string paints
+  the same strokes as the integer value. The supported set covers
+  digits, `A`–`F` in either case, `+ - = × x * / %`, `$ € £ ¥`,
+  parentheses, `. , :` and space. Punctuation and space are one column
+  wide. Control characters and zero-width graphemes are rejected.
+- Heavy strokes follow the resolved bold text style, as with the
+  upstream bold stylesheet. The integer form keeps its bold light
+  strokes. Keyed updates use `set_digits`, which switches an integer
+  display to the formatted form. Selection maps every painted cell of a
+  form to its source grapheme.
+
 ## Proposed header clock
 
 Add an optional clock slot to the header in Rust and the shared scene.
