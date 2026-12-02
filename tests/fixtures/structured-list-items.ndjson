@@ -131,3 +131,31 @@
 {"request": {"op": "widget_state", "key": 10}, "expect": {"cursor": 5, "selected": [5], "items": [[4, 0, 1], [5, 1, 2], [3, 3, 2]]}}
 {"request": {"op": "widget_state", "key": 52}, "expect": {"selected": [1]}}
 {"request": {"op": "draw"}, "expect": {"focus": 10}, "cells": [[0, 0, "Delta"], [0, 1, "Five"], [0, 2, "[x] Flag"], [0, 3, "Gamma"], [0, 4, "Go"], [0, 5, "Below"]], "cell_styles": [[0, 1, {"background": 260}], [0, 2, {"background": 260}], [0, 0, {"background": 0}]]}
+{"request": {"op": "submit", "root": {"kind": "column", "key": 200, "children": [{"kind": "choice", "key": 60, "control": "list", "rows": 3, "items": [{"key": 61, "label": "One"}, {"key": 62, "disabled": true, "children": [{"kind": "label", "key": 621, "text": "Off"}, {"kind": "button", "key": 622, "text": "Dead", "action": 5}]}, {"key": 63, "label": null, "children": [{"kind": "label", "key": 631, "text": "Three"}, {"kind": "button", "key": 632, "text": "Go", "action": 6}]}]}, {"kind": "button", "key": 69, "text": "Below", "action": 9}]}}, "expect": {}}
+{"request": {"op": "draw"}, "expect": {"focus": 60}, "cells": [[0, 0, "One"], [0, 1, "Off"], [0, 2, "Dead"], [0, 3, "Below"]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 2, "pointer": {"down": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 60, "outcome": {"kind": "targeted", "key": 60}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 2, "pointer": {"up": "left"}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 60, "outcome": {"kind": "targeted", "key": 60}}}
+{"request": {"op": "poll_widget"}, "expect": null}
+{"request": {"op": "draw"}, "expect": {"focus": 60}}
+{"request": {"op": "inject_interaction", "input": {"kind": "key", "key": "tab", "phase": "press"}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "updated"}}}
+{"request": {"op": "draw"}, "expect": {"focus": 632}, "cells": [[0, 0, "Dead"], [0, 1, "Three"], [0, 2, "Go"], [0, 3, "Below"]]}
+{"request": {"op": "widget_state", "key": 60}, "expect": {"cursor": 61, "selected": [], "scroll": 2}}
+{"request": {"op": "inject_interaction", "input": {"kind": "key", "key": "enter", "phase": "press"}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 632, "outcome": {"kind": "action", "action": 6}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "key", "key": "tab", "phase": "press"}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 632, "outcome": {"kind": "updated"}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "key", "key": "tab", "phase": "press", "modifiers": {"shift": true}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 69, "outcome": {"kind": "updated"}}}
+{"request": {"op": "draw"}, "expect": {"focus": 632}}
+{"request": {"op": "inject_interaction", "input": {"kind": "key", "key": "tab", "phase": "press"}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 632, "outcome": {"kind": "updated"}}}
+{"request": {"op": "inject_interaction", "input": {"kind": "key", "key": "tab", "phase": "press"}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 69, "outcome": {"kind": "updated"}}}
+{"request": {"op": "draw"}, "expect": {"focus": 60}, "cells": [[0, 0, "Dead"], [0, 1, "Three"], [0, 2, "Go"]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "pointer", "column": 1, "row": 0, "pointer": {"wheel": {"x": 0, "y": -1}}}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"target": 60, "outcome": {"kind": "targeted", "key": 60}}}
+{"request": {"op": "poll_widget"}, "expect": {"key": 60, "outcome": {"kind": "scrolled", "x": 0, "y": 1}}}
+{"request": {"op": "draw"}, "expect": {"focus": 60}, "cells": [[0, 0, "Off"], [0, 1, "Dead"], [0, 2, "Three"]]}

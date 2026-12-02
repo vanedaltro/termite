@@ -795,7 +795,10 @@ impl Session {
                 {
                     match self.overlays.pointer_target(*column, *row) {
                         Some(key) => Some(key),
-                        None => self.refresh_frame()?.hit_test(*column, *row),
+                        None => self
+                            .refresh_frame()?
+                            .hit_test(*column, *row)
+                            .map(|key| self.disabled_list_owner(key).unwrap_or(key)),
                     }
                 } else {
                     None
@@ -820,7 +823,7 @@ impl Session {
 
     /// Focus eligibility in the screen's normal arrangement.
     pub(crate) fn focusable_in_layout(&self, key: Key) -> bool {
-        if !self.layout_visible(key) {
+        if !self.layout_visible(key) || self.disabled_list_owner(key).is_some() {
             return false;
         }
         if let Some(widget) = self.widget(key) {

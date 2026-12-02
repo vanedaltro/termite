@@ -771,10 +771,14 @@ outcome includes the selected keys in view order.
   last enabled item, and Enter or Space activates the cursor item.
   Each move emits `cursor` and activation emits `activated` with the
   item key and selects it. A click on a non-interactive descendant of
-  an enabled item activates that item and focuses the list. A click on
-  a disabled item does nothing. Buttons, controls, links and scroll
-  containers inside an item handle their own clicks without activating
-  the item. Only a scroll container inside an item takes the wheel; over
+  an enabled item activates that item and focuses the list. A disabled
+  item disables everything inside it: its buttons and controls cannot
+  take focus, Tab skips them, and a click anywhere in the item does
+  nothing, while the wheel over it pans the list. Buttons, controls, links and scroll
+  containers inside an enabled item handle their own clicks without activating
+  the item. When focus moves to a descendant of an item, the list
+  scrolls by the fewest rows that show the descendant, and the cursor
+  stays where it was. Only a scroll container inside an item takes the wheel; over
   a button or another control the wheel still pans the list. The wheel
   pans by rows, emits `scrolled` with the row
   offset, and leaves the cursor and selection in place until the next
@@ -784,7 +788,12 @@ outcome includes the selected keys in view order.
   `structured: true`, the retained `scroll` offset, and `items` as
   `[key, top, height]` rows in content coordinates. Replacing the list
   keeps the cursor and selected key while they still name enabled
-  items, and children keep their keyed state when items move. Rust
+  items, and children keep their keyed state when items move. As with
+  other choices, the retained selection wins over a `selected` key in
+  the replacement: the replacement's `selected` applies only to the
+  first mount, and a replacement drops the selection when the retained
+  key is gone or disabled. A structured item may also give
+  `"label": null` to mean no label. Rust
   exposes `StructuredList`, `ListItem::new`, `ListItem::label`,
   `ListItem::disabled`, `Node::structured_list` and
   `Session::structured_list`.

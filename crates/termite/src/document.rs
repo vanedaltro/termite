@@ -1318,7 +1318,10 @@ impl SceneFooterRunStyle {
 #[serde(deny_unknown_fields)]
 struct SceneChoiceItem {
     key: Key,
-    label: Option<String>,
+    /// Absent, explicit `null`, or a label. A plain item rejects `null` with
+    /// the type error it had before items could own children.
+    #[serde(default, deserialize_with = "explicit_option")]
+    label: Option<Option<String>>,
     #[serde(default)]
     disabled: bool,
     children: Option<Vec<SceneNode>>,
@@ -2269,17 +2272,19 @@ impl SceneLayout {
                     || search
                     || prompt.is_some();
                 let invalid = || Error::InvalidView(ViewError::InvalidWidget(key));
+                let structured = items.iter().any(|item| item.children.is_some());
+                // Other controls keep rejecting `children` as an unknown field,
+                // ahead of option checks, as when items could not own children.
+                if structured && control != ChoiceKind::List {
+                    return Err(DocumentError::Syntax(serde::de::Error::unknown_field(
+                        "children",
+                        &["key", "label", "disabled"],
+                    )));
+                }
                 if select_options && control != ChoiceKind::Select {
                     return Err(invalid().into());
                 }
-                if items.iter().any(|item| item.children.is_some()) {
-                    // Other controls keep rejecting `children` as an unknown field.
-                    if control != ChoiceKind::List {
-                        return Err(DocumentError::Syntax(serde::de::Error::unknown_field(
-                            "children",
-                            &["key", "label", "disabled"],
-                        )));
-                    }
+                if structured {
                     // Opt-in structured list: every item has a label or children, not both.
                     if button_first.is_some()
                         || selected.as_ref().is_some_and(|keys| keys.len() > 1)
@@ -2289,7 +2294,7 @@ impl SceneLayout {
                     let items = items
                         .into_iter()
                         .map(|item| {
-                            let entry = match (item.label, item.children) {
+                            let entry = match (item.label.flatten(), item.children) {
                                 (Some(label), None) => ListItem::label(item.key, label),
                                 (None, Some(children)) => {
                                     ListItem::new(item.key, build_nodes(children)?)
@@ -2312,12 +2317,24 @@ impl SceneLayout {
                 let items = items
                     .into_iter()
                     .map(|item| {
-                        // A plain item keeps the syntax error it had before items could own children.
+                        // A plain item keeps the syntax errors it had before items could own children.
+                        let label = match item.label {
+                            Some(Some(label)) => label,
+                            Some(None) => {
+                                return Err(DocumentError::Syntax(serde::de::Error::invalid_type(
+                                    serde::de::Unexpected::Unit,
+                                    &"a string",
+                                )));
+                            }
+                            None => {
+                                return Err(DocumentError::Syntax(
+                                    serde::de::Error::missing_field("label"),
+                                ));
+                            }
+                        };
                         Ok(ChoiceItem {
                             key: item.key,
-                            label: item.label.ok_or_else(|| {
-                                DocumentError::Syntax(serde::de::Error::missing_field("label"))
-                            })?,
+                            label,
                             disabled: item.disabled,
                         })
                     })
@@ -2443,6 +2460,15 @@ impl SceneLayout {
             }
         })
     }
+}
+
+/// Keep an explicit `null` apart from an absent field.
+fn explicit_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
 }
 
 fn build_nodes(nodes: Vec<SceneNode>) -> Result<Vec<Node>, DocumentError> {

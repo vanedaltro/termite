@@ -283,6 +283,32 @@ def verify_live_structured_list(master, send, request, wait, output):
     call({"op": "inspect_cell", "column": 0, "row": 3}, b'"symbol":"D"')
     call({"op": "inspect_cell", "column": 0, "row": 4}, b'"symbol":"B"')
 
+    # A disabled item disables its descendants, and focusing a descendant
+    # scrolls the list to show it.
+    call({"op": "submit", "root": {"kind": "column", "key": 80, "children": [
+        {"kind": "choice", "key": 81, "control": "list", "rows": 3, "items": [
+            {"key": 1, "label": "One"},
+            {"key": 2, "disabled": True, "children": [
+                {"kind": "label", "key": 82, "text": "Off"},
+                {"kind": "button", "key": 83, "text": "Dead", "action": 84}]},
+            {"key": 3, "children": [
+                {"kind": "label", "key": 85, "text": "Three"},
+                {"kind": "button", "key": 86, "text": "Go", "action": 87}]},
+        ]},
+        {"kind": "label", "key": 88, "text": "Below"},
+    ]}}, b'"lifecycle"')
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":81' in output, output
+    report(b"\x1b[<0;2;3M", b'"target":81')
+    report(b"\x1b[<0;2;3m", b'"target":81')
+    call({"op": "poll_widget"}, b"null")
+    report(b"\t", b'"target":81')
+    call({"op": "draw"}, b'"snapshot"')
+    assert b'"focus":86' in output, output
+    call({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"D"')
+    call({"op": "inspect_cell", "column": 0, "row": 2}, b'"symbol":"G"')
+    report(b"\r", b'"action":87')
+
 
 def color_policy_scene():
     fixture = Path(__file__).parent / "fixtures" / "color-policy.ndjson"

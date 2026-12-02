@@ -152,6 +152,11 @@ fn rejected_structured_list_configurations_keep_the_open_mount() {
         list_scene(structured_items(), json!({"control":"options"})),
         list_scene(structured_items(), json!({"control":"select"})),
         list_scene(json!([{"key":1}]), json!({})),
+        // Children on another control stay a syntax error ahead of option checks.
+        list_scene(
+            structured_items(),
+            json!({"control":"options","search":true}),
+        ),
     ];
     for request in syntax {
         assert!(
@@ -161,6 +166,19 @@ fn rejected_structured_list_configurations_keep_the_open_mount() {
             ),
             "{request}"
         );
+    }
+    // A plain item with a null label keeps serde's type error message.
+    match execute(
+        &mut session,
+        list_scene(json!([{"key":1,"label":null}]), json!({})),
+    ) {
+        Err(document::DocumentError::Syntax(error)) => assert!(
+            error
+                .to_string()
+                .starts_with("invalid type: null, expected a string"),
+            "{error}"
+        ),
+        other => panic!("{other:?}"),
     }
 
     assert_eq!(
@@ -342,4 +360,61 @@ fn narrowing_reflows_item_heights_and_replacement_retains_keyed_state() {
     let toggle = execute(&mut session, json!({"op":"widget_state","key":52})).unwrap();
     assert_eq!(toggle["selected"], json!([1]));
     assert_eq!(session.focused_key(), Some(10));
+}
+
+#[test]
+fn disabled_items_disable_descendants_and_focus_reveals_descendants() {
+    let mut session = Session::headless(Size::new(16, 6), Theme::default()).unwrap();
+    let items = json!([
+        {"key":1,"label":"One"},
+        {"key":2,"disabled":true,"children":[
+            {"kind":"label","key":21,"text":"Off"},
+            {"kind":"button","key":22,"text":"Dead","action":5},
+        ]},
+        {"key":3,"label":null,"children":[
+            {"kind":"label","key":31,"text":"Three"},
+            {"kind":"button","key":32,"text":"Go","action":6},
+        ]},
+    ]);
+    execute(&mut session, list_scene(items.clone(), json!({}))).unwrap();
+    assert_eq!(row(&mut session, 2), "Dead");
+    assert_eq!(session.focused_key(), Some(10));
+
+    // A button inside a disabled item ignores clicks and keeps focus away.
+    assert!(
+        session
+            .inject_interaction(InteractionInput::Pointer {
+                column: 1,
+                row: 2,
+                pointer: PointerKind::Down(PointerButton::Left),
+                modifiers: Modifiers::default(),
+            })
+            .unwrap()
+    );
+    let routed = session.poll_interaction(Duration::ZERO).unwrap().unwrap();
+    assert_eq!(routed.target, Some(10));
+    pointer(&mut session, 1, 2, PointerKind::Up(PointerButton::Left));
+    assert!(outcomes(&mut session).is_empty());
+    assert_eq!(session.focused_key(), Some(10));
+
+    // Tab skips the disabled button and reveals the focused descendant.
+    press(&mut session, KeySymbol::Tab);
+    assert_eq!(session.focused_key(), Some(32));
+    assert_eq!(row(&mut session, 0), "Dead");
+    assert_eq!(row(&mut session, 2), "Go");
+    assert_eq!(session.structured_list(10).unwrap().scroll(), 2);
+    assert_eq!(session.structured_list(10).unwrap().cursor(), Some(1));
+    press(&mut session, KeySymbol::Tab);
+    assert_eq!(session.focused_key(), Some(9));
+    press(&mut session, KeySymbol::Tab);
+    assert_eq!(session.focused_key(), Some(10));
+
+    // A replacement keeps the retained selection over the one it names.
+    press(&mut session, KeySymbol::Enter);
+    assert_eq!(
+        outcomes(&mut session),
+        [(10, WidgetOutcome::Activated { item: 1 })]
+    );
+    execute(&mut session, list_scene(items, json!({"selected":[3]}))).unwrap();
+    assert_eq!(session.structured_list(10).unwrap().selected(), Some(1));
 }

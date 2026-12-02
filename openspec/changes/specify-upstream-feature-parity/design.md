@@ -674,9 +674,23 @@ Implementation notes:
   have no wheel route and widgets that do consume the wheel are routed
   before the list. Textual likewise scrolls a `ListView` over its
   items' buttons.
+- A disabled item disables its whole subtree, as a disabled Textual
+  `ListItem` disables its descendants. Nothing inside it is focusable,
+  so Tab skips its buttons and controls. Pointer hit tests inside it
+  retarget to the list: presses do nothing and the wheel still pans.
+- Focus that lands on an item descendant, by Tab or otherwise, scrolls
+  the list by the fewest rows that show the descendant's arranged
+  rectangle before any enclosing scroll container reveals it. The list
+  cursor does not move, and cursor reveal stays suspended until the
+  next key move, as after a wheel pan.
 - `children` on a non-list control and a plain item without `label`
   keep the serde syntax error they produced before structured items, so
-  API consumers see the same error class.
+  API consumers see the same error class. The `children` check runs
+  before select-only option checks, as the field error did. A plain item
+  with `"label": null` keeps serde's `invalid type: null` message,
+  while a structured item treats a null label as absent.
+- As for other choices, retained selection wins over a replacement's
+  `selected` key, which applies only when the list first mounts.
 - The wheel pans by rows and suspends cursor reveal until the next key
   move or activation, which reveals the whole item again. A press that
   activates a partly visible item therefore scrolls before the release

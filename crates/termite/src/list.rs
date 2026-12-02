@@ -295,6 +295,73 @@ impl Session {
         }
     }
 
+    /// The list owning the outermost disabled item that holds `key`, if any.
+    /// Everything inside a disabled item is inert: it cannot take focus and
+    /// pointer input on it is routed to the owning list, which ignores it.
+    pub(crate) fn disabled_list_owner(&self, key: Key) -> Option<Key> {
+        let mut child = None;
+        let mut owner = None;
+        for component in self.components.ancestors_including(Some(key)) {
+            let list_key = component.id.key;
+            if let Some(item) = child
+                && component.kind == crate::ComponentKind::Choice
+                && self.structured_list(list_key).is_some_and(|list| {
+                    list.items
+                        .iter()
+                        .any(|candidate| candidate.key() == item && candidate.disabled)
+                })
+            {
+                owner = Some(list_key);
+            }
+            child = Some(list_key);
+        }
+        owner
+    }
+
+    /// Scroll every list that holds a focused descendant, innermost first, so
+    /// the descendant's arranged rectangle is visible in the list viewport.
+    pub(crate) fn reveal_list_descendant(&mut self, key: Key) -> Result<bool, Error> {
+        let lists: Vec<Key> = self
+            .components
+            .ancestors_including(Some(key))
+            .skip(1)
+            .filter(|component| component.kind == crate::ComponentKind::Choice)
+            .map(|component| component.id.key)
+            .filter(|&list| self.structured_list(list).is_some())
+            .collect();
+        let mut moved = false;
+        for list_key in lists {
+            let Some(frame) = &self.frame else { break };
+            let (Some(target), Some(layout)) =
+                (frame.arranged_bounds(key), frame.list_layout(list_key))
+            else {
+                continue;
+            };
+            let offset = i32::from(layout.offset);
+            let rows = i32::from(layout.viewport.height);
+            let top = offset + target.y - layout.viewport.y;
+            let height = i32::from(target.height);
+            let next = if top < offset || height >= rows {
+                top
+            } else if top + height > offset + rows {
+                top + height - rows
+            } else {
+                offset
+            };
+            let next = u16::try_from(next.clamp(0, i32::from(layout.max_offset()))).unwrap_or(0);
+            if next == layout.offset {
+                continue;
+            }
+            let list = self.structured_list_mut(list_key).expect("list was found");
+            list.scroll = next;
+            list.follow_cursor = false;
+            self.invalidate(Invalidation::Layout);
+            self.paint_frame_cache()?;
+            moved = true;
+        }
+        Ok(moved)
+    }
+
     /// Route input addressed to a list or to a non-interactive descendant of one.
     pub(crate) fn route_list(
         &mut self,

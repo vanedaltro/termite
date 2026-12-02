@@ -1027,6 +1027,7 @@ impl Session {
         if std::mem::take(&mut self.focus_reveal)
             && let Some(key) = self.focus
         {
+            painted |= self.reveal_list_descendant(key)?;
             let moves = self.reveal_arranged_component(key, RevealAlignment::NEAREST, false)?;
             self.supersede_reveal(&moves);
             painted |= !moves.is_empty();
