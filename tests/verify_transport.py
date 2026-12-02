@@ -1745,19 +1745,23 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             assert b"\x1b[7m" not in output
             request({"op": "inspect_cell", "column": 0, "row": 0}, b'"symbol":"R"')
         if kind == "fullscreen" and backend == "crossterm":
-            verify_live_tooltip(master, send, request, wait, output)
-            verify_live_styled_labels(master, send, request, wait, output)
-            verify_live_scroll_motion(master, send, request, wait, output)
-            verify_live_loading(master, send, request, wait, output)
-            verify_live_component_notifications(master, slave, process, send, request, wait)
-            verify_live_command_fuzzy(master, send, request, wait, output)
-            verify_live_system_commands(master, send, request, wait, output)
-            verify_live_breakpoints(slave, process, request, wait)
-            # The structured list check gets its own budget so slower
-            # consumers do not run it against the shared session deadline.
-            deadline[0] = time.monotonic() + 8
-            verify_live_structured_list(master, send, request, wait, output)
-            with_own_deadline(10, verify_live_widget_parts, master, send, request, wait, output)
+            # Each chained check gets its own budget, so slower hosted
+            # runners do not exhaust the shared session deadline part way.
+            for check, arguments in (
+                (verify_live_tooltip, (master, send, request, wait, output)),
+                (verify_live_styled_labels, (master, send, request, wait, output)),
+                (verify_live_scroll_motion, (master, send, request, wait, output)),
+                (verify_live_loading, (master, send, request, wait, output)),
+                (verify_live_component_notifications,
+                 (master, slave, process, send, request, wait)),
+                (verify_live_command_fuzzy, (master, send, request, wait, output)),
+                (verify_live_system_commands, (master, send, request, wait, output)),
+                (verify_live_breakpoints, (slave, process, request, wait)),
+                (verify_live_structured_list, (master, send, request, wait, output)),
+                (verify_live_widget_parts, (master, send, request, wait, output)),
+            ):
+                with_own_deadline(10, check, *arguments)
+            deadline[0] = time.monotonic() + 5
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()
