@@ -40,6 +40,7 @@ mod overlay;
 mod palette;
 mod panel;
 mod panes;
+mod parts;
 mod progress_bar;
 mod raster;
 mod reactive;

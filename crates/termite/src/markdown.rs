@@ -4,8 +4,28 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, RichText, TextAttributeOverrides, TextFlow,
-    TextSpan, TextStyle, TextTarget, widget::ScrollMovement,
+    TextSpan, TextStyle, TextTarget,
+    parts::{Part, PartStyle, WidgetParts},
+    widget::ScrollMovement,
 };
+
+/// Paint regions a rendered span belongs to, as bit flags.
+const STRONG: u8 = 1;
+const EMPHASIS: u8 = 1 << 1;
+const STRIKE: u8 = 1 << 2;
+const INLINE_CODE: u8 = 1 << 3;
+const TABLE_HEADER: u8 = 1 << 4;
+const TABLE_LINE: u8 = 1 << 5;
+
+/// Markdown parts from the bottom layer to the top, with the region each styles.
+const REGION_PARTS: [(u8, Part); 6] = [
+    (STRONG, Part::MarkdownStrong),
+    (EMPHASIS, Part::MarkdownEmphasis),
+    (STRIKE, Part::MarkdownStrike),
+    (INLINE_CODE, Part::MarkdownCode),
+    (TABLE_HEADER, Part::MarkdownTableHeader),
+    (TABLE_LINE, Part::MarkdownTableLine),
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
@@ -17,6 +37,8 @@ pub struct Heading {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkdownDocument {
     text: AttributedRichText,
+    /// The paint regions of each span in `text`.
+    regions: Vec<u8>,
     headings: Vec<Heading>,
     stream: MarkdownStream,
 }
@@ -40,6 +62,7 @@ struct Checkpoint {
 
 struct Rendered {
     spans: Vec<AttributedTextSpan>,
+    regions: Vec<u8>,
     headings: Vec<Heading>,
     checkpoint: Checkpoint,
     definitions: bool,
@@ -100,6 +123,7 @@ fn render(source: &str, after_text: bool) -> Rendered {
     }
     Rendered {
         spans: output.spans,
+        regions: output.regions,
         headings: output.headings,
         checkpoint,
         definitions,
@@ -112,6 +136,7 @@ impl MarkdownDocument {
         let rendered = render(source, false);
         Self {
             text: AttributedRichText::new(rendered.spans),
+            regions: rendered.regions,
             headings: rendered.headings,
             stream: MarkdownStream {
                 source: source.into(),
@@ -158,6 +183,8 @@ impl MarkdownDocument {
                 heading
             }));
         self.text.replace_spans_from(base.spans, rendered.spans);
+        self.regions.truncate(base.spans);
+        self.regions.extend(rendered.regions);
         self.stream.checkpoint = Checkpoint {
             source: base.source + rendered.checkpoint.source,
             spans: base.spans + rendered.checkpoint.spans,
@@ -238,6 +265,8 @@ impl MarkdownDocument {
 #[derive(Default)]
 struct MarkdownBuilder {
     spans: Vec<AttributedTextSpan>,
+    regions: Vec<u8>,
+    table_line: bool,
     headings: Vec<Heading>,
     heading: Option<Heading>,
     emphasis: usize,
@@ -283,7 +312,9 @@ impl MarkdownBuilder {
             Tag::TableRow => self.table_cell = 0,
             Tag::TableCell => {
                 if self.table_cell != 0 {
+                    self.table_line = true;
                     self.write(" │ ", false);
+                    self.table_line = false;
                 }
                 self.table_cell += 1;
             }
@@ -355,6 +386,21 @@ impl MarkdownBuilder {
             bold: (self.heading.is_some() || self.strong > 0 || self.table_head).then_some(true),
             ..TextStyle::default()
         };
+        let region = if self.table_line {
+            TABLE_LINE
+        } else {
+            [
+                (self.strong > 0, STRONG),
+                (self.emphasis > 0, EMPHASIS),
+                (self.strike > 0, STRIKE),
+                (inline_code, INLINE_CODE),
+                (self.table_head, TABLE_HEADER),
+            ]
+            .into_iter()
+            .filter(|(active, _)| *active)
+            .fold(0, |region, (_, flag)| region | flag)
+        };
+        self.regions.push(region);
         self.spans.push(AttributedTextSpan {
             span: TextSpan {
                 text: text.into(),
@@ -375,6 +421,7 @@ impl MarkdownBuilder {
             .last()
             .map_or(self.after_text, |span| !span.span.text.ends_with('\n'))
         {
+            self.regions.push(0);
             self.spans.push(AttributedTextSpan {
                 span: TextSpan::plain("\n"),
                 attributes: TextAttributeOverrides::default(),
@@ -541,11 +588,58 @@ impl MarkdownView {
     }
 
     pub(crate) fn display(&self, focused: bool, scroll: u16) -> AttributedRichText {
-        let mut text = self
-            .document
-            .text
-            .clone()
-            .with_viewport(0, scroll, Some(self.rows));
+        self.display_parts(focused, scroll, None)
+    }
+
+    /// Display the document, layering configured inline and table parts over
+    /// each span's default style. Parts change paint only, so wrapping,
+    /// heading rows and link targets use the same text.
+    pub(crate) fn display_parts(
+        &self,
+        focused: bool,
+        scroll: u16,
+        parts: Option<&WidgetParts>,
+    ) -> AttributedRichText {
+        let document = &self.document;
+        let mut text = match parts {
+            Some(parts)
+                if REGION_PARTS
+                    .iter()
+                    .any(|&(_, part)| parts.get(part).is_some()) =>
+            {
+                let flow = document.text.as_text();
+                let (align, overflow) = (flow.align, flow.overflow);
+                let spans = document
+                    .text
+                    .clone()
+                    .into_spans()
+                    .into_iter()
+                    .zip(document.regions.iter().copied())
+                    .map(|(span, region)| {
+                        let style = REGION_PARTS
+                            .iter()
+                            .filter(|&&(flag, _)| region & flag != 0)
+                            .fold(
+                                PartStyle {
+                                    style: span.span.style,
+                                    attributes: span.attributes,
+                                },
+                                |under, &(_, part)| PartStyle::layer(parts.get(part), under),
+                            );
+                        AttributedTextSpan {
+                            span: TextSpan {
+                                style: style.style,
+                                ..span.span
+                            },
+                            attributes: style.attributes,
+                        }
+                    })
+                    .collect();
+                AttributedRichText::new(spans).with_flow(align, overflow)
+            }
+            _ => document.text.clone(),
+        }
+        .with_viewport(0, scroll, Some(self.rows));
         if focused && let Some(selected) = &self.selected_link {
             text.map_span_styles(|span| {
                 if span.target.as_ref() == Some(selected) {

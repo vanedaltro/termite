@@ -4645,23 +4645,35 @@ impl<'view> Painter<'_, 'view> {
         self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
     }
 
-    /// Paint widget text and extend the editor's cursor-line style from the
-    /// end of each cursor-line row to the right edge of the widget.
-    fn paint_editor_text(
+    /// The cursor-line fill of an editor: the rows of the caret's source line
+    /// and the editor's own `cursor_line` style under any stylesheet part.
+    fn editor_line(
+        parts: Option<&crate::parts::WidgetParts>,
+        editor: &crate::Editor,
+        rows: impl FnOnce() -> std::ops::Range<u16>,
+    ) -> Option<(std::ops::Range<u16>, crate::parts::PartStyle)> {
+        let style = crate::editor::EditorPaint::resolve(editor, parts).cursor_line()?;
+        Some((rows(), style))
+    }
+
+    /// Paint widget text with part attributes and extend an editor's
+    /// cursor-line style from the end of each cursor-line row to the right
+    /// edge of the widget.
+    fn paint_part_text(
         &mut self,
         key: Key,
         bounds: Rect,
         clip: Rect,
-        text: &crate::RichText,
+        text: &crate::AttributedRichText,
         (rows, min_columns): (u16, u16),
-        cursor_line: Option<(std::ops::Range<u16>, crate::TextStyle)>,
+        line: Option<(std::ops::Range<u16>, crate::parts::PartStyle)>,
     ) {
-        let Some((lines, style)) = cursor_line.filter(|(lines, _)| !lines.is_empty()) else {
-            return self.paint_widget_text(key, bounds, clip, text, (rows, min_columns));
-        };
-        let (glyphs, offset) = self.aligned_glyphs(text, bounds, None, rows, min_columns);
+        let (glyphs, attributes, offset) =
+            self.aligned_attributed_glyphs(text, bounds, None, rows, min_columns);
         self.record_widget_viewport(key, bounds, rows, offset);
-        let fills: Vec<_> = lines
+        let fills: Vec<_> = line
+            .iter()
+            .flat_map(|(lines, _)| lines.clone())
             .filter(|&row| row < rows)
             .map(|row| {
                 let row = row + offset.1;
@@ -4674,9 +4686,16 @@ impl<'view> Painter<'_, 'view> {
                 (row, end)
             })
             .collect();
-        self.paint_glyphs(key, bounds, clip, self.theme.text, glyphs);
+        self.paint_glyphs_with_attributes(key, bounds, clip, self.theme.text, glyphs, &attributes);
+        let Some((_, part)) = line else {
+            return;
+        };
         let paint = self
-            .color_for(self.glyph_style(self.theme.text).apply(style))
+            .color_for(
+                self.glyph_style(self.theme.text)
+                    .apply(part.style)
+                    .apply_attributes(part.attributes),
+            )
             .text_opacity(self.background.text_opacity);
         let clip = clip.intersection(bounds);
         for (row, end) in fills {
@@ -4745,11 +4764,13 @@ impl<'view> Painter<'_, 'view> {
                 .checked_sub(dy)?;
             Some((x, y))
         });
-        let text = table.display(
+        let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+        let text = table.display_parts(
             focused,
             bounds,
             local_pointer,
             self.details.selectors.appearance,
+            parts.as_ref(),
         );
         let offset = self.paint_attributed_text(key, bounds, clip, &text, None, bounds.height);
         self.record_widget_viewport(key, bounds, bounds.height, offset);
@@ -5287,9 +5308,11 @@ impl<'view> Painter<'_, 'view> {
                 let flow = flow.map(|flow| flow.flow);
                 let viewport = view.viewport(bounds, flow);
                 Arc::make_mut(&mut self.frame.markdown_viewports).insert(node.key, viewport);
-                let text = view.display(
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let text = view.display_parts(
                     self.details.selectors.focus == Some(node.key),
                     viewport.scroll,
+                    parts.as_ref(),
                 );
                 self.paint_attributed_text(
                     node.key,
@@ -5313,8 +5336,10 @@ impl<'view> Painter<'_, 'view> {
                 let scroll = widget.wrapped_scroll(&layout, rows);
                 Arc::make_mut(&mut self.frame.wrapped_editors)
                     .insert(node.key, WrappedEditor { scroll, rows });
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
                 let text = widget.editor.display_wrapped(
                     crate::widget::EDITOR_SELECTION,
+                    parts.as_ref(),
                     scroll,
                     rows,
                     self.editor_caret(node.key, &widget.editor),
@@ -5325,11 +5350,62 @@ impl<'view> Painter<'_, 'view> {
                 } else {
                     0
                 };
-                let cursor_line = widget
-                    .editor
-                    .cursor_line_style()
-                    .map(|style| (layout.cursor_line_rows(&widget.editor, scroll, rows), style));
-                self.paint_editor_text(node.key, bounds, clip, &text, (rows, columns), cursor_line);
+                let line = Self::editor_line(parts.as_ref(), &widget.editor, || {
+                    widget.editor.cursor_line_rows(Some(&layout), scroll, rows)
+                });
+                self.paint_part_text(node.key, bounds, clip, &text, (rows, columns), line);
+            }
+            Kind::Widget(crate::Widget::Editor(editor)) => {
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let caret = self.editor_caret(node.key, &editor.editor);
+                let (text, scroll) = editor.display(caret, bounds, parts.as_ref());
+                if scroll != (editor.scroll_x, editor.scroll_y) {
+                    Arc::make_mut(&mut self.frame.unwrapped_editor_scrolls)
+                        .insert(node.key, scroll);
+                }
+                let alignment = self.content_alignment();
+                let rows = bounds.height.min(editor.rows);
+                let metrics = if alignment == [AxisAlignment::Start; 2] {
+                    (bounds.height, 0)
+                } else if alignment[0] == AxisAlignment::Start {
+                    (rows, 0)
+                } else if scroll.0 == 0 {
+                    (rows, editor.editor.aligned_width())
+                } else {
+                    (rows, bounds.width)
+                };
+                let line = Self::editor_line(parts.as_ref(), &editor.editor, || {
+                    editor.editor.cursor_line_rows(None, scroll.1, rows)
+                });
+                self.paint_part_text(node.key, bounds, clip, &text, metrics, line);
+            }
+            Kind::Widget(widget @ (crate::Widget::Choice(_) | crate::Widget::Tree(_))) => {
+                let focused = self.details.selectors.focus == Some(node.key);
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                match (widget, parts) {
+                    (crate::Widget::Choice(choice), Some(parts)) => {
+                        let text =
+                            choice.display_parts(focused, bounds.height, bounds.width, &parts);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    (crate::Widget::Tree(tree), Some(parts)) => {
+                        let text = tree.display_parts(focused, bounds.height, &parts);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    (crate::Widget::Choice(choice), None) => {
+                        let text = choice.display_attributed(focused, bounds.height, bounds.width);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    (crate::Widget::Tree(tree), None) => {
+                        let text = tree.display_attributed(focused, bounds.height);
+                        let rows = (bounds.height, 0);
+                        self.paint_part_text(node.key, bounds, clip, &text, rows, None);
+                    }
+                    _ => unreachable!("matched choice or tree"),
+                }
             }
             Kind::Widget(crate::Widget::Table(table)) => {
                 self.paint_table(node.key, bounds, clip, table);
@@ -5340,27 +5416,6 @@ impl<'view> Painter<'_, 'view> {
                 let offset =
                     self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
                 self.record_widget_viewport(node.key, bounds, bounds.height, offset);
-            }
-            Kind::Widget(widget @ (crate::Widget::Choice(_) | crate::Widget::Tree(_))) => {
-                let focused = self.details.selectors.focus == Some(node.key);
-                let text = match widget {
-                    crate::Widget::Choice(choice) => {
-                        choice.display_attributed(focused, bounds.height, bounds.width)
-                    }
-                    crate::Widget::Tree(tree) => tree.display_attributed(focused, bounds.height),
-                    _ => unreachable!("matched choice or tree"),
-                };
-                let (glyphs, attributes, offset) =
-                    self.aligned_attributed_glyphs(&text, bounds, None, bounds.height, 0);
-                self.record_widget_viewport(node.key, bounds, bounds.height, offset);
-                self.paint_glyphs_with_attributes(
-                    node.key,
-                    bounds,
-                    clip,
-                    self.theme.text,
-                    glyphs,
-                    &attributes,
-                );
             }
             Kind::Widget(crate::Widget::Log { view, rows }) => {
                 let rows = bounds.height.min(*rows);
@@ -5380,9 +5435,6 @@ impl<'view> Painter<'_, 'view> {
                         chart.display_with_markers(bounds.width, bounds.height, modes),
                         None,
                     ),
-                    (_, crate::Widget::Editor(editor)) => {
-                        widget.display(self.editor_caret(node.key, &editor.editor), bounds)
-                    }
                     _ => widget.display(
                         crate::editor::EditorCaret {
                             focused: self.details.selectors.focus == Some(node.key),
@@ -5391,37 +5443,8 @@ impl<'view> Painter<'_, 'view> {
                         bounds,
                     ),
                 };
-                if let crate::Widget::Editor(editor) = widget
-                    && let Some(scroll) = scroll
-                    && scroll != (editor.scroll_x, editor.scroll_y)
-                {
-                    Arc::make_mut(&mut self.frame.unwrapped_editor_scrolls)
-                        .insert(node.key, scroll);
-                }
-                let alignment = self.content_alignment();
-                let metrics = match widget {
-                    crate::Widget::Editor(editor) if alignment != [AxisAlignment::Start; 2] => {
-                        let columns = if alignment[0] == AxisAlignment::Start {
-                            0
-                        } else if scroll.is_none_or(|(x, _)| x == 0) {
-                            editor.editor.aligned_width()
-                        } else {
-                            bounds.width
-                        };
-                        (bounds.height.min(editor.rows), columns)
-                    }
-                    _ => (bounds.height, 0),
-                };
-                let cursor_line = match widget {
-                    crate::Widget::Editor(editor) => {
-                        editor.editor.cursor_line_style().and_then(|style| {
-                            let (_, scroll_y) = scroll.unwrap_or_default();
-                            Some((editor.editor.cursor_line_rows(scroll_y, metrics.0)?, style))
-                        })
-                    }
-                    _ => None,
-                };
-                self.paint_editor_text(node.key, bounds, clip, &text, metrics, cursor_line);
+                debug_assert!(scroll.is_none(), "editors paint through their own arm");
+                self.paint_widget_text(node.key, bounds, clip, &text, (bounds.height, 0));
             }
             Kind::Button {
                 styled: Some(label),

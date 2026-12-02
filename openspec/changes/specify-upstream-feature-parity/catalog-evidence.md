@@ -77,6 +77,13 @@ literal placeholder text, but the independently configurable regions
 and matching-bracket paint are open. The native Termite replay accepted
 the two nested part selector declarations and produced the identical
 frame before and after the stylesheet change.
+
+The pinned TextArea source decides both treatments without focus. It
+highlights the cursor line whenever the widget has a usable cursor, so
+an unfocused editable TextArea keeps it. It draws matched brackets only
+when the selection start equals its end, whether or not the widget has
+focus. Termite's `cursor-line` and `bracket-match` parts follow both
+rules. [Cursor line](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1454) · [Bracket match](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1510)
 [Pinned Input](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_input.py#L171) · [Pinned TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L197)
 
 ### Consecutive clicks and canceled gestures

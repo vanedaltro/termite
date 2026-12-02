@@ -1718,6 +1718,8 @@ struct SceneChoiceItem {
     label: Option<Option<String>>,
     #[serde(default)]
     disabled: bool,
+    #[serde(default)]
+    separator: bool,
     styled_label: Option<SceneNotificationBody>,
     children: Option<Vec<SceneNode>>,
 }
@@ -2948,7 +2950,7 @@ impl SceneLayout {
                 if structured && control != ChoiceKind::List {
                     return Err(DocumentError::Syntax(serde::de::Error::unknown_field(
                         "children",
-                        &["key", "label", "disabled", "styled_label"],
+                        &["key", "label", "disabled", "separator", "styled_label"],
                     )));
                 }
                 if (select_options && control != ChoiceKind::Select)
@@ -2961,7 +2963,9 @@ impl SceneLayout {
                     // Structured items carry their styling in their children.
                     if button_first.is_some()
                         || selected.as_ref().is_some_and(|keys| keys.len() > 1)
-                        || items.iter().any(|item| item.styled_label.is_some())
+                        || items
+                            .iter()
+                            .any(|item| item.styled_label.is_some() || item.separator)
                     {
                         return Err(invalid().into());
                     }
@@ -2995,6 +2999,8 @@ impl SceneLayout {
                         // A plain item keeps the syntax errors it had before items could own children.
                         let label = match item.label {
                             Some(Some(label)) => label,
+                            // A separator row draws a rule and needs no label.
+                            None if item.separator => String::new(),
                             Some(None) => {
                                 return Err(DocumentError::Syntax(serde::de::Error::invalid_type(
                                     serde::de::Unexpected::Unit,
@@ -3014,6 +3020,7 @@ impl SceneLayout {
                             key: item.key,
                             label,
                             disabled: item.disabled,
+                            separator: item.separator,
                         })
                     })
                     .collect::<Result<Vec<_>, DocumentError>>()?;

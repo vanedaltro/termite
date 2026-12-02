@@ -145,11 +145,7 @@ fn rejected_styled_labels_keep_retained_state() {
 #[test]
 fn rust_builders_reject_unknown_label_keys() {
     let mut session = Session::headless(Size::new(20, 6), Theme::default()).unwrap();
-    let item = ChoiceItem {
-        key: 1,
-        label: "One".into(),
-        disabled: false,
-    };
+    let item = ChoiceItem::new(1, "One");
     let choice = Choice::new(ChoiceKind::Options, vec![item], 2);
     let unknown = Node::widget(2, Widget::Choice(choice.with_styled_label(9, markup("x"))));
     assert!(matches!(

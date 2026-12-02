@@ -28,6 +28,7 @@ fn items(labels: &[&str]) -> Vec<ChoiceItem> {
             key: index as u64 + 1,
             label: (*label).into(),
             disabled: false,
+            separator: false,
         })
         .collect()
 }

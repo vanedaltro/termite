@@ -943,6 +943,91 @@ components for paint-only regions.
   APIs. Verify representative styled frames in Chromium and terminal
   transports.
 
+Implementation notes:
+
+- Parts are stylesheet properties named `<part>-color`,
+  `<part>-background` and `<part>-style`, not nested selectors. They
+  resolve through the owner's selector cascade, so `:focus`, `:hover`
+  and `!important` apply as they do for other properties, and a reload
+  repaints without remounting. Declaring any part property is the opt-in.
+  Without one, widgets paint through their existing paths unchanged.
+- Part colors must be opaque. `auto` and alpha percentages, including
+  a percentage on a token reference, are rejected because the parts
+  paint inside widget text spans. A token resolves to its color without
+  alpha.
+- Editor parts are `caret`, `selection`, `placeholder`, `suggestion`,
+  `gutter`, `cursor-line` and `bracket-match`. Caret and selection layer
+  over the existing selection paint, and the caret layers over the
+  effective selection. From bottom to top, a cell layers the cursor
+  line, syntax, the bracket match, the selection and the caret.
+- `cursor-line` and `bracket-match` do not add a second decoration
+  mechanism. They are the stylesheet layer of the editor options
+  `cursor_line` and `matching_bracket`: one resolved style per
+  decoration, built from the part over the option field by field, with
+  either one enabling it. The option is the widget's own default and the
+  part is the cascade on top, the same way `selection` layers over the
+  built-in selection paint. Both therefore share one cursor-line row
+  range, one right-edge fill painted after the glyphs without hit
+  targets, and one bracket search (Textual's `find_matching_bracket`,
+  which skips nested pairs of any kind). Field editors take both parts,
+  as they take the options. Masked and template fields never paint
+  either, because their cells must not reveal the value's structure.
+  The gutter keeps its own style on the cursor line, as with the option.
+  The placeholder of an empty editor sits on the cursor line.
+- `suggestion` layers over the muted completion preview that a focused
+  field paints after its caret.
+- Toggle and expanded choice parts are `indicator`, `slider`,
+  `indicator-selected`, `option-highlight`, `option-disabled` and
+  `option-separator`. A marker layers the selected indicator, then the
+  slider on a switch, then the indicator, over its row's state style.
+  Choices have no pointer hover row, so hover precedence comes from
+  `:hover` on the owner. Termite switches paint an `on`/`off` marker
+  rather than a sliding track, so `slider` styles that marker.
+- Option and multi-select items accept `separator: true` without a
+  label. Separator rows reuse the disabled-row rules, so arrow keys,
+  paging, search and clicks skip them through the same row index the
+  paint uses. They measure zero columns and paint a muted rule across
+  the allocated width. Other controls, labels and selected separators
+  are rejected. The scene field is backward compatible, but the
+  public Rust `ChoiceItem` struct gains a `separator` field, so Rust code
+  that builds it as a struct literal must add `separator: false`.
+  `ChoiceItem::new` and `ChoiceItem::separator` build items without
+  naming every field, and the release notes for this ABI bump must list
+  the source change.
+- Tree parts are `tree-guide`, `tree-folder`, `tree-file`,
+  `tree-extension` and `tree-hidden`. A declared guide replaces each
+  two-cell indentation unit, so measurement and row hits do not move.
+  Directory parts apply to provider-listed entries and to entries whose
+  children come from a directory path. Plain branch trees keep their
+  labels unstyled by these parts.
+- Table parts are `table-header-cursor`, `table-header-hover`,
+  `table-fixed-cursor` and `table-fixed-hover`. They cover where the
+  header and row-label band, or the pinned rows and columns, meet the
+  cursor or the hovered cells. The existing stripe, pinned-row, cursor
+  and hover styles stay underneath, and cursor parts win over hover.
+- Markdown parts are `markdown-strong`, `markdown-emphasis`,
+  `markdown-strike`, `markdown-code`, `markdown-table-header` and
+  `markdown-table-line`, layered in that order. They apply to the
+  Markdown viewer, which keeps region flags beside its rendered spans
+  across streamed appends. Static `markdown` text nodes are attributed
+  text without a widget, so their styles stay as rendered.
+- `widget-part-styles` replays defaults, focus precedence, caret and
+  line movement, unmatched brackets, selection with and without
+  matching, reload, soft wrap with resize, placeholders, completion
+  suffixes, choice state, `:hover` precedence on an editor and on
+  toggles, `!important` over `:hover`, separator navigation and clicks,
+  tree guides with a directory listing, table band intersections under
+  the cursor and pointer, and Markdown inline and table regions. It also
+  layers the parts over an editor's `cursor_line` and `matching_bracket`
+  options, checks the cross-kind bracket rule that leaves `(a[b)c]`
+  unmatched, and matches a field's brackets. A native test keeps styled
+  choice and tree labels' own attributes under the choice and tree
+  parts. The
+  fullscreen PTY check moves an editor caret, expands a tree and steps
+  over a separator with real key reports. The Chromium check follows
+  the editor line, bracket and hover parts with real keys and pointer
+  moves and clicks a separator row and an option.
+
 ## Proposed structured list items
 
 Add an opt-in list item with retained children. Keep the existing

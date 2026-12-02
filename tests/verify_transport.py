@@ -782,6 +782,73 @@ def verify_live_item_grid(request, wait, output, slave, process):
     wait(b'}\n')
 
 
+def verify_live_widget_parts(master, send, request, wait, output):
+    """Move a document caret with real key reports and follow the line and bracket parts."""
+    request({"op": "stylesheet", "css":
+             "#doc { cursor-line-background: #008000; bracket-match-color: #0000ff; }"}, b"null")
+    request({"op": "submit", "root": {"kind": "editor", "id": "doc", "key": 60,
+                                      "mode": "document", "rows": 3, "value": "f(a)\nb"}},
+            b'"lifecycle"')
+    request({"op": "focus", "key": 60}, b"null")
+    for sequence in (b"\x1b[A", b"\x1b[H", b"\x1b[C"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(b'"target":60')
+        wait(b'}\n')
+    request({"op": "widget_state", "key": 60}, b'"cursor":1')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # The matching bracket and the filled cursor line are committed cells.
+    request({"op": "inspect_cell", "column": 3, "row": 0}, b'"symbol":")"')
+    wait(b'}\n')
+    assert b'"foreground":16777471' in output and b'"background":16809984' in output, output
+    request({"op": "inspect_cell", "column": 20, "row": 0}, b'"symbol":" "')
+    wait(b'}\n')
+    assert b'"background":16809984' in output, output
+    send({"op": "poll_interaction", "timeout_ms": 1500})
+    time.sleep(0.05)
+    os.write(master, b"\x1b[B")
+    wait(b'"target":60')
+    wait(b'}\n')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 3, "row": 0}, b'"symbol":")"')
+    wait(b'}\n')
+    assert b'"foreground":1,' in output and b'"background":0,' in output, output
+    request({"op": "inspect_cell", "column": 20, "row": 1}, b'"symbol":" "')
+    wait(b'}\n')
+    assert b'"background":16809984' in output, output
+    # Tree guides and a separator row follow real key reports in the same frame.
+    request({"op": "stylesheet", "css":
+             "#files { tree-guide-color: #ff0000; } #opts { option-separator-color: #0000ff; }"},
+            b"null")
+    request({"op": "submit", "root": {"kind": "column", "key": 61, "children": [
+        {"kind": "tree", "id": "files", "key": 62, "rows": 3, "entries": [
+            {"key": 71, "label": "root", "children": {"branch": [
+                {"key": 72, "label": "a"}, {"key": 73, "label": "b"}]}}]},
+        {"kind": "choice", "id": "opts", "key": 63, "control": "multi_select", "rows": 3,
+         "items": [{"key": 81, "label": "A"}, {"key": 82, "separator": True},
+                   {"key": 83, "label": "B"}]}]}}, b'"lifecycle"')
+    for key, sequence in ((62, b"\x1b[C"), (63, b"\x1b[B")):
+        request({"op": "focus", "key": key}, b"null")
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(b'"target":%d' % key)
+        wait(b'}\n')
+    request({"op": "widget_state", "key": 63}, b'"cursor":83')
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    for column, row, symbol, foreground in ((0, 1, "\u251c", 33488896), (0, 2, "\u2514", 33488896),
+                                            (0, 4, "\u2500", 16777471), (25, 4, "\u2500", 16777471)):
+        request({"op": "inspect_cell", "column": column, "row": row},
+                b'"symbol":"' + symbol.encode() + b'"')
+        wait(b'}\n')
+        assert b'"foreground":%d' % foreground in output, output
+    request({"op": "stylesheet", "css": ""}, b"null")
+
+
 def verify_live_editor_decorations(master, send, request, wait, output):
     """A live editor paints its cursor line and brackets and blinks its caret while idle."""
     request({"op": "reduced_motion", "enabled": False}, b"null")
@@ -1006,6 +1073,14 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
 
         def wait(marker):
             wait_for(master, output, marker, deadline[0])
+
+        def with_own_deadline(seconds, check, *args):
+            # A chained live check gets its own bound, so a slow one neither
+            # eats into nor stretches the bound the other checks share.
+            remaining = deadline[0] - time.monotonic()
+            deadline[0] = time.monotonic() + seconds
+            check(*args)
+            deadline[0] = time.monotonic() + remaining
 
         def send(payload):
             output.clear()
@@ -1567,6 +1642,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             # consumers do not run it against the shared session deadline.
             deadline[0] = time.monotonic() + 8
             verify_live_structured_list(master, send, request, wait, output)
+            with_own_deadline(10, verify_live_widget_parts, master, send, request, wait, output)
         request({"op": "suspend_terminal"}, b'{"changed":true}')
         os.write(master, b"\x04")
         assert process.wait(timeout=4) == 0, process.stderr.read()

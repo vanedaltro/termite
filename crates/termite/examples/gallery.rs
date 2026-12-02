@@ -101,6 +101,7 @@ fn controls() -> Node {
                 key: index as u64 + 1,
                 label: (*label).into(),
                 disabled: *label == "Disabled",
+                separator: false,
             })
             .collect()
     };

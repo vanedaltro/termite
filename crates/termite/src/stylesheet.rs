@@ -108,6 +108,7 @@ pub(crate) struct Styles {
     pub(crate) uses_box_dimensions: bool,
     pub(crate) uses_width_expansion: bool,
     uses_action_links: bool,
+    uses_parts: bool,
     inherited_text_rules: Vec<usize>,
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
@@ -348,6 +349,90 @@ enum Property {
     LinkColorHover,
     LinkBackgroundHover,
     LinkStyleHover,
+    PartCaretColor,
+    PartCaretBackground,
+    PartCaretStyle,
+    PartSelectionColor,
+    PartSelectionBackground,
+    PartSelectionStyle,
+    PartPlaceholderColor,
+    PartPlaceholderBackground,
+    PartPlaceholderStyle,
+    PartSuggestionColor,
+    PartSuggestionBackground,
+    PartSuggestionStyle,
+    PartGutterColor,
+    PartGutterBackground,
+    PartGutterStyle,
+    PartCursorLineColor,
+    PartCursorLineBackground,
+    PartCursorLineStyle,
+    PartBracketMatchColor,
+    PartBracketMatchBackground,
+    PartBracketMatchStyle,
+    PartIndicatorColor,
+    PartIndicatorBackground,
+    PartIndicatorStyle,
+    PartIndicatorSelectedColor,
+    PartIndicatorSelectedBackground,
+    PartIndicatorSelectedStyle,
+    PartOptionHighlightColor,
+    PartOptionHighlightBackground,
+    PartOptionHighlightStyle,
+    PartOptionDisabledColor,
+    PartOptionDisabledBackground,
+    PartOptionDisabledStyle,
+    PartSliderColor,
+    PartSliderBackground,
+    PartSliderStyle,
+    PartOptionSeparatorColor,
+    PartOptionSeparatorBackground,
+    PartOptionSeparatorStyle,
+    PartTreeGuideColor,
+    PartTreeGuideBackground,
+    PartTreeGuideStyle,
+    PartTreeFolderColor,
+    PartTreeFolderBackground,
+    PartTreeFolderStyle,
+    PartTreeFileColor,
+    PartTreeFileBackground,
+    PartTreeFileStyle,
+    PartTreeExtensionColor,
+    PartTreeExtensionBackground,
+    PartTreeExtensionStyle,
+    PartTreeHiddenColor,
+    PartTreeHiddenBackground,
+    PartTreeHiddenStyle,
+    PartTableHeaderCursorColor,
+    PartTableHeaderCursorBackground,
+    PartTableHeaderCursorStyle,
+    PartTableHeaderHoverColor,
+    PartTableHeaderHoverBackground,
+    PartTableHeaderHoverStyle,
+    PartTableFixedCursorColor,
+    PartTableFixedCursorBackground,
+    PartTableFixedCursorStyle,
+    PartTableFixedHoverColor,
+    PartTableFixedHoverBackground,
+    PartTableFixedHoverStyle,
+    PartMarkdownEmphasisColor,
+    PartMarkdownEmphasisBackground,
+    PartMarkdownEmphasisStyle,
+    PartMarkdownStrongColor,
+    PartMarkdownStrongBackground,
+    PartMarkdownStrongStyle,
+    PartMarkdownStrikeColor,
+    PartMarkdownStrikeBackground,
+    PartMarkdownStrikeStyle,
+    PartMarkdownCodeColor,
+    PartMarkdownCodeBackground,
+    PartMarkdownCodeStyle,
+    PartMarkdownTableHeaderColor,
+    PartMarkdownTableHeaderBackground,
+    PartMarkdownTableHeaderStyle,
+    PartMarkdownTableLineColor,
+    PartMarkdownTableLineBackground,
+    PartMarkdownTableLineStyle,
     Pointer,
     OffsetX,
     OffsetY,
@@ -432,6 +517,148 @@ enum Property {
 
 impl Property {
     const COUNT: usize = Self::Transition as usize + 1;
+    const PARTS: [[Self; 3]; crate::parts::Part::COUNT] = [
+        [
+            Self::PartCaretColor,
+            Self::PartCaretBackground,
+            Self::PartCaretStyle,
+        ],
+        [
+            Self::PartSelectionColor,
+            Self::PartSelectionBackground,
+            Self::PartSelectionStyle,
+        ],
+        [
+            Self::PartPlaceholderColor,
+            Self::PartPlaceholderBackground,
+            Self::PartPlaceholderStyle,
+        ],
+        [
+            Self::PartSuggestionColor,
+            Self::PartSuggestionBackground,
+            Self::PartSuggestionStyle,
+        ],
+        [
+            Self::PartGutterColor,
+            Self::PartGutterBackground,
+            Self::PartGutterStyle,
+        ],
+        [
+            Self::PartCursorLineColor,
+            Self::PartCursorLineBackground,
+            Self::PartCursorLineStyle,
+        ],
+        [
+            Self::PartBracketMatchColor,
+            Self::PartBracketMatchBackground,
+            Self::PartBracketMatchStyle,
+        ],
+        [
+            Self::PartIndicatorColor,
+            Self::PartIndicatorBackground,
+            Self::PartIndicatorStyle,
+        ],
+        [
+            Self::PartIndicatorSelectedColor,
+            Self::PartIndicatorSelectedBackground,
+            Self::PartIndicatorSelectedStyle,
+        ],
+        [
+            Self::PartOptionHighlightColor,
+            Self::PartOptionHighlightBackground,
+            Self::PartOptionHighlightStyle,
+        ],
+        [
+            Self::PartOptionDisabledColor,
+            Self::PartOptionDisabledBackground,
+            Self::PartOptionDisabledStyle,
+        ],
+        [
+            Self::PartSliderColor,
+            Self::PartSliderBackground,
+            Self::PartSliderStyle,
+        ],
+        [
+            Self::PartOptionSeparatorColor,
+            Self::PartOptionSeparatorBackground,
+            Self::PartOptionSeparatorStyle,
+        ],
+        [
+            Self::PartTreeGuideColor,
+            Self::PartTreeGuideBackground,
+            Self::PartTreeGuideStyle,
+        ],
+        [
+            Self::PartTreeFolderColor,
+            Self::PartTreeFolderBackground,
+            Self::PartTreeFolderStyle,
+        ],
+        [
+            Self::PartTreeFileColor,
+            Self::PartTreeFileBackground,
+            Self::PartTreeFileStyle,
+        ],
+        [
+            Self::PartTreeExtensionColor,
+            Self::PartTreeExtensionBackground,
+            Self::PartTreeExtensionStyle,
+        ],
+        [
+            Self::PartTreeHiddenColor,
+            Self::PartTreeHiddenBackground,
+            Self::PartTreeHiddenStyle,
+        ],
+        [
+            Self::PartTableHeaderCursorColor,
+            Self::PartTableHeaderCursorBackground,
+            Self::PartTableHeaderCursorStyle,
+        ],
+        [
+            Self::PartTableHeaderHoverColor,
+            Self::PartTableHeaderHoverBackground,
+            Self::PartTableHeaderHoverStyle,
+        ],
+        [
+            Self::PartTableFixedCursorColor,
+            Self::PartTableFixedCursorBackground,
+            Self::PartTableFixedCursorStyle,
+        ],
+        [
+            Self::PartTableFixedHoverColor,
+            Self::PartTableFixedHoverBackground,
+            Self::PartTableFixedHoverStyle,
+        ],
+        [
+            Self::PartMarkdownEmphasisColor,
+            Self::PartMarkdownEmphasisBackground,
+            Self::PartMarkdownEmphasisStyle,
+        ],
+        [
+            Self::PartMarkdownStrongColor,
+            Self::PartMarkdownStrongBackground,
+            Self::PartMarkdownStrongStyle,
+        ],
+        [
+            Self::PartMarkdownStrikeColor,
+            Self::PartMarkdownStrikeBackground,
+            Self::PartMarkdownStrikeStyle,
+        ],
+        [
+            Self::PartMarkdownCodeColor,
+            Self::PartMarkdownCodeBackground,
+            Self::PartMarkdownCodeStyle,
+        ],
+        [
+            Self::PartMarkdownTableHeaderColor,
+            Self::PartMarkdownTableHeaderBackground,
+            Self::PartMarkdownTableHeaderStyle,
+        ],
+        [
+            Self::PartMarkdownTableLineColor,
+            Self::PartMarkdownTableLineBackground,
+            Self::PartMarkdownTableLineStyle,
+        ],
+    ];
     const OUTLINE: [Self; 4] = [
         Self::OutlineTop,
         Self::OutlineRight,
@@ -460,6 +687,22 @@ impl Property {
 
     fn is_border(self) -> bool {
         Self::BORDER.contains(&self)
+    }
+
+    fn is_part(self) -> bool {
+        Self::PARTS.iter().flatten().any(|&part| part == self)
+    }
+
+    fn part_property(name: &str) -> Option<Self> {
+        crate::parts::Part::ALL.iter().find_map(|&part| {
+            let [color, background, style] = Self::PARTS[part as usize];
+            match name.strip_prefix(part.name())? {
+                "-color" => Some(color),
+                "-background" => Some(background),
+                "-style" => Some(style),
+                _ => None,
+            }
+        })
     }
 
     fn is_link_hover(self) -> bool {
@@ -1485,6 +1728,10 @@ impl Styles {
                         Property::LinkColor | Property::LinkBackground | Property::LinkStyle
                     )
                 });
+        self.uses_parts = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property.is_part());
         self.inherited_text_rules = rules
             .iter()
             .enumerate()
@@ -1583,6 +1830,42 @@ impl Styles {
                 Property::LinkStyleHover,
             ),
         })
+    }
+
+    /// Resolve every declared widget part for a node in its current state.
+    pub(crate) fn widget_parts(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Option<crate::parts::WidgetParts> {
+        if !self.uses_parts {
+            return None;
+        }
+        let winners = self.winners(path, context);
+        let value = |property: Property| {
+            winners[property as usize]
+                .map(|(_, value)| value)
+                .filter(|value| !matches!(value, Value::Initial))
+        };
+        let color =
+            |property| value(property).map(|value| self.color(value, Color::Default.into()).color);
+        let parts = Property::PARTS.map(|[foreground, background, style]| {
+            let flags = value(style).map(|value| flags_from(Some(value)));
+            let (foreground, background) = (color(foreground), color(background));
+            (foreground.is_some() || background.is_some() || flags.is_some()).then(|| {
+                let flags = flags.unwrap_or_default();
+                crate::parts::PartStyle {
+                    style: crate::TextStyle {
+                        foreground,
+                        background,
+                        bold: flags.bold,
+                    },
+                    attributes: flags.attributes,
+                }
+            })
+        });
+        let parts = crate::parts::WidgetParts::new(parts);
+        (parts != crate::parts::WidgetParts::default()).then_some(parts)
     }
 
     pub(crate) fn sibling_positions(
@@ -3426,7 +3709,7 @@ fn longhand(name: &str) -> Option<Property> {
         "scrollbar-background-active" => Property::ScrollbarActiveTrack,
         "scrollbar-color-active" => Property::ScrollbarActiveThumb,
         "scrollbar-corner-color" => Property::ScrollbarCorner,
-        _ => return None,
+        name => Property::part_property(name)?,
     })
 }
 
@@ -3824,6 +4107,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 Value::ScrollOverflow(parse_scroll_overflow(value)?)
             }
             Property::ScrollbarGutter => Value::Stable(keyword(value, "stable", "auto")?),
+            part if part.is_part() => parse_part_value(part, value)?,
             _ => parse_color(value, property == Property::Foreground)?,
         }
     };
@@ -4038,6 +4322,21 @@ fn keyword(value: &str, yes: &str, no: &str) -> Option<bool> {
         Some(false)
     } else {
         None
+    }
+}
+
+fn parse_part_value(property: Property, value: &str) -> Option<Value> {
+    if Property::PARTS
+        .iter()
+        .any(|[_, _, style]| *style == property)
+    {
+        return Some(Value::TextFlags(parse_text_flags(value)?));
+    }
+    // Part colors paint inside widget text, so they must be opaque.
+    match parse_color(value, false)? {
+        Value::Color(color) if color.opacity == 255 => Some(Value::Color(color)),
+        Value::Token(token, 255) => Some(Value::Token(token, 255)),
+        _ => None,
     }
 }
 
