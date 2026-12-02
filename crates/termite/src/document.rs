@@ -1178,6 +1178,79 @@ impl SceneGaugeSegment {
     }
 }
 
+/// A gradient stop: a bare color code (evenly spaced) or a positioned stop.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneGradientStop {
+    Color(u32),
+    Positioned(ScenePositionedStop),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScenePositionedStop {
+    position: f64,
+    color: u32,
+}
+
+fn gradient_stops(
+    key: Key,
+    stops: Vec<SceneGradientStop>,
+) -> Result<Vec<crate::GradientStop>, DocumentError> {
+    if stops
+        .iter()
+        .all(|stop| matches!(stop, SceneGradientStop::Color(_)))
+    {
+        let colors = stops
+            .into_iter()
+            .map(|stop| match stop {
+                SceneGradientStop::Color(code) => color(code),
+                SceneGradientStop::Positioned(_) => unreachable!("bare colors"),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok(crate::GradientStop::even(&colors));
+    }
+    stops
+        .into_iter()
+        .map(|stop| match stop {
+            SceneGradientStop::Positioned(stop) => {
+                Ok(crate::GradientStop::new(stop.position, color(stop.color)?))
+            }
+            // Mixing bare and positioned stops is ambiguous.
+            SceneGradientStop::Color(_) => {
+                Err(Error::InvalidView(ViewError::InvalidWidget(key)).into())
+            }
+        })
+        .collect()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneProgressSegment {
+    style: Option<SceneTextStyle>,
+    attributes: Option<SceneTextAttributes>,
+}
+
+impl SceneProgressSegment {
+    fn build(
+        self,
+        default: crate::ProgressBarSegment,
+    ) -> Result<crate::ProgressBarSegment, DocumentError> {
+        Ok(crate::ProgressBarSegment {
+            style: self
+                .style
+                .map(SceneTextStyle::build)
+                .transpose()?
+                .unwrap_or(default.style),
+            attributes: self
+                .attributes
+                .map(SceneTextAttributes::build)
+                .transpose()?
+                .unwrap_or(default.attributes),
+        })
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum SceneSparklineSamples {
@@ -1507,6 +1580,24 @@ enum SceneLayout {
         columns: u16,
         #[serde(default)]
         indicator: ProgressKind,
+    },
+    ProgressBar {
+        #[serde(default)]
+        progress: f64,
+        #[serde(default)]
+        total: Option<f64>,
+        #[serde(default)]
+        phase: u64,
+        #[serde(default)]
+        gradient: Vec<SceneGradientStop>,
+        bar: Option<SceneProgressSegment>,
+        track: Option<SceneProgressSegment>,
+        #[serde(default = "default_true")]
+        show_bar: bool,
+        #[serde(default = "default_true")]
+        show_percentage: bool,
+        #[serde(default = "default_true")]
+        show_eta: bool,
     },
     LineGauge {
         #[serde(default)]
@@ -2128,6 +2219,33 @@ impl SceneLayout {
                 }
                 .display(),
             ),
+            Self::ProgressBar {
+                progress,
+                total,
+                phase,
+                gradient,
+                bar,
+                track,
+                show_bar,
+                show_percentage,
+                show_eta,
+            } => {
+                let default = crate::ProgressBar::default();
+                let mut widget = crate::ProgressBar::new(progress, total)
+                    .with_gradient(gradient_stops(key, gradient)?)
+                    .with_slots(show_bar, show_percentage, show_eta)
+                    .with_segments(
+                        bar.map(|segment| segment.build(default.bar))
+                            .transpose()?
+                            .unwrap_or(default.bar),
+                        track
+                            .map(|segment| segment.build(default.track))
+                            .transpose()?
+                            .unwrap_or(default.track),
+                    );
+                widget.phase = phase;
+                Node::progress_bar(key, widget)
+            }
             Self::LineGauge {
                 position,
                 total,

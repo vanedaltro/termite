@@ -1122,6 +1122,36 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   single-cell `symbol`, `style`, and text `attributes`. Invalid symbols
   reject the scene update. ABI 1.61 advertises `TERMITE_CAP_LINE_GAUGE`.
   Rust exposes `LineGauge`, `LineGaugeSegment`, and `Node::line_gauge`.
+- ABI 1.NEXT adds `progress_bar`, an opt-in one-row presentation beside the
+  integer `progress` scene. It takes finite, non-negative `progress`
+  (default 0) and `total`. An omitted or null `total` displays an
+  indeterminate track, `--%` and `--:--:--`; a zero total displays a
+  complete track and `100%`. The track fills the width left after the
+  status slots and rounds the fill to half cells: `━` for whole cells, `╸`
+  for a trailing half cell, and `╺` to start the unfilled part after a whole
+  cell. `show_bar`, `show_percentage` (five right-aligned cells) and
+  `show_eta` (nine right-aligned cells) default to `true` and are
+  independent. `bar` and `track` objects take `style` and `attributes` for
+  the filled and unfilled cells (defaults cyan and indexed 240). `gradient`
+  takes two or more color codes spaced evenly, or `{position, color}` stops
+  from 0 to 1 in non-decreasing order. Stops cannot mix the two forms or use
+  the terminal default color. The gradient replaces the filled cells'
+  foreground, including the half cell, while unfilled cells keep the track
+  style. As upstream, the leading filled cell takes the first stop and
+  earlier cells advance along the gradient by one step per track cell.
+  Colors pass through the session's color depth and policy. Without a total
+  the bar highlights a quarter of the track in the `bar` style, starting at
+  the caller-supplied integer `phase`. The percentage rounds half to even.
+  The ETA samples the session clock when a mounted bar's completed fraction
+  changes. It needs at least one second of samples within the last 60,
+  extrapolates for at most 30 seconds after the latest sample, shows at
+  least one second until complete, and shows `00:00:00` once complete. It
+  formats `HH:MM:SS`, whole hours past 99, and `+999999h` beyond that.
+  Mounting, a changed or missing total, and a decreasing fraction reset the
+  estimate. A displayed countdown repaints after `advance_clock` and, in a
+  live terminal, once per second while idle. Invalid values or stops reject
+  the scene update. Rust exposes `ProgressBar`, `ProgressBarSegment`,
+  `GradientStop`, `eta_text`, and `Node::progress_bar`.
 - `sparkline` takes integer `samples`, `columns`, and optional `bounds` as
   an inclusive minimum-maximum pair. Samples outside the bounds are clamped.
   Numeric samples without a `presentation` object keep the original one-row

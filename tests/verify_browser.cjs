@@ -559,9 +559,20 @@ async function verifyScreenOverlay(page) {
         assert.deepEqual(await Promise.all([[3, 3], [3, 4], [3, 8], [15, 0], [15, 2], [15, 3]]
             .map(([row, column]) => selected(row, column))), [false, true, true, true, true, false]);
         assert.equal(await rowText(15, 0, 5), "After");
+        // A taller viewport reveals the progress bar: an 11-cell gradient track and its percentage.
+        await page.setViewportSize({width: 128, height: 288});
+        await page.waitForFunction(() => {
+            const {cells, columns, rows} = window.lastTermiteFrame;
+            return rows === 18 && cells.slice(16 * columns, 17 * columns)
+                .map((cell) => cell.symbol).join("") === "━━━━━━╺━━━━  56%";
+        });
+        assert.deepEqual(await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return [0, 5, 6].map((column) => cells[16 * columns + column].foreground);
+        }), ["#660099", "#e50019", "#585858"]);
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
-        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, and cross-widget text selection and copy");
+        console.log("Chromium verified tab stops, mixed-color subcells, overlay routing, choice and tree navigation, the floating select, click chains, cross-widget text selection and copy, and the gradient progress bar");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

@@ -330,6 +330,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "drawing-markers")
     verify_replay(stage, sys.argv[2], "subcell-markers")
     verify_replay(stage, sys.argv[2], "sparkline-presentation")
+    verify_replay(stage, sys.argv[2], "progress-presentation")
     verify_replay(stage, sys.argv[2], "footer-actions")
     verify_replay(stage, sys.argv[2], "screen-titles")
     verify_replay(stage, sys.argv[2], "footer-scroll")

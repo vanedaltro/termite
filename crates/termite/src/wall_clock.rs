@@ -127,31 +127,55 @@ impl Session {
         if painted && self.clock_sample.as_ref() != Some(&sample) {
             self.invalidate(Invalidation::Paint);
         }
+        if self.progress_eta_painted() && self.motion_frame_time != Some(now) {
+            self.invalidate(Invalidation::Paint);
+        }
         sample
+    }
+
+    /// The current frame shows a progress ETA that counts down without new samples.
+    fn progress_eta_painted(&self) -> bool {
+        self.frame
+            .as_ref()
+            .is_some_and(|frame| frame.chrome_measurements.progress_eta)
     }
 
     /// The longest a live poll may wait before a displayed clock needs repainting.
     pub(crate) fn clock_refresh_wait(&self) -> Option<Duration> {
+        // A counting-down ETA refreshes once per second, like the upstream status.
+        let eta = self
+            .progress_eta_painted()
+            .then_some(Duration::from_secs(1));
         if !self
             .frame
             .as_ref()
             .is_some_and(|frame| frame.chrome_measurements.clock)
         {
-            return None;
+            return eta;
         }
         // Wake just after the boundary so the new second is already visible.
-        self.wall_clock
+        let clock = self
+            .wall_clock
             .until_next_second()
-            .map(|wait| wait + Duration::from_millis(1))
+            .map(|wait| wait + Duration::from_millis(1));
+        match (clock, eta) {
+            (Some(clock), Some(eta)) => Some(clock.min(eta)),
+            (clock, eta) => clock.or(eta),
+        }
     }
 
     /// Repaint a live terminal whose displayed clock is due, without any input.
     pub(crate) fn refresh_due_clock(&mut self) -> Result<(), Error> {
-        if !matches!(&self.mode, Mode::Live(_))
-            || !self
-                .frame
-                .as_ref()
-                .is_some_and(|frame| frame.chrome_measurements.clock)
+        if !matches!(&self.mode, Mode::Live(_)) {
+            return Ok(());
+        }
+        if self.progress_eta_painted() {
+            return self.draw().map(drop);
+        }
+        if !self
+            .frame
+            .as_ref()
+            .is_some_and(|frame| frame.chrome_measurements.clock)
         {
             return Ok(());
         }

@@ -6,12 +6,12 @@ use std::{
 use termite::{
     AttributedRichText, BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Choice,
     ChoiceItem, ChoiceKind, ClockFormat, Color, DrawingShape, DrawingStep, EditMode, Editor, Event,
-    FooterGroup, FooterOptions, FooterPresentation, HeaderAction, HeaderClock, HeaderOptions,
-    InteractionInput, KeyBinding, KeySymbol, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node,
-    Notification, NotificationSeverity, Point, PointerButton, PointerKind, RichText, RuntimeEvent,
-    ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut, Size, TextSpan,
-    TextStyle, TextTarget, Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget,
-    browser::BrowserHost,
+    FooterGroup, FooterOptions, FooterPresentation, GradientStop, HeaderAction, HeaderClock,
+    HeaderOptions, InteractionInput, KeyBinding, KeySymbol, MarkerBatch, MarkerMode, MarkerShape,
+    Modifiers, Node, Notification, NotificationSeverity, Point, PointerButton, PointerKind,
+    ProgressBar, RichText, RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation,
+    SeriesKind, Session, Shortcut, Size, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions,
+    Tree, TreeChildren, TreeEntry, Widget, browser::BrowserHost,
 };
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
@@ -449,6 +449,15 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                     ),
                 ),
                 Node::label(13, "After").with_text_selection(true),
+                Node::progress_bar(
+                    14,
+                    ProgressBar::new(4.5, Some(8.0))
+                        .with_gradient(GradientStop::even(&[
+                            Color::Rgb(255, 0, 0),
+                            Color::Rgb(0, 0, 255),
+                        ]))
+                        .with_slots(true, true, false),
+                ),
             ],
         )
         .identified("stage"),
