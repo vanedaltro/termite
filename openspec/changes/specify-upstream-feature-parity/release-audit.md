@@ -2448,6 +2448,56 @@ assigned ABI 1.107.
 - **Not run:** the installed C, C++, Python, Go and Lua replays. They run
   in the release suite.
 
+### Item grid columns from a minimum width in ABI 1.108
+
+Local native evidence on macOS (branch m6/item-grid, merged onto
+verify/milestone-6-handoff). Installed-suite totals for the other APIs are
+recorded at release. The branch marked the protocol entry "ABI 1.NEXT".
+The merge assigned ABI 1.108.
+
+- **Replay fixture:** [`item-grid.ndjson`](../../../tests/fixtures/item-grid.ndjson)
+  has 26 steps and is registered in `tests/verify_workspace.py`. The
+  expectations come from a fresh Textual 8.2.8 probe: `ItemGrid` with
+  `min_column_width=10`, five Statics, one of them two lines tall.
+  Termite matches every probed region:
+  - 25 cells: two columns of 12 and 13; the first row is 2 tall and the
+    grid is 4 rows.
+  - 30 cells: three columns of 10.
+  - 52 cells: five columns of 10, 10, 11, 10 and 11.
+  - 9 cells: one column.
+  - `stretch_height` false at 25 cells: the short item keeps 1 row inside
+    the 2-row cell.
+  - `grid-gutter: 1 2` at 30 cells: columns 14 and 14 at x=0 and x=16,
+    rows at y=0, 3 and 5.
+- **Pointer hits** follow the fitted boxes: the stretched item takes the
+  hit on its second row, and with stretching off that cell area falls to
+  the grid.
+- **Native Rust tests:** [`item_grid.rs`](../../../crates/termite/tests/item_grid.rs)
+  has 5 tests: rejections through the Rust API and the document API
+  (label, scroll, a minimum of 0, a missing or unknown field, a negative
+  value); an empty grid; rows and columns giving the same placement;
+  stretching overriding authored heights; a scrollbar dropping a column;
+  per-layer column counts. A unit test in `crates/termite/src/item_grid.rs`
+  covers the column formula.
+- **Branch gates:** `cargo fmt --all` ran clean. `cargo test --workspace
+  --all-targets --locked` passed with 54 suites, 254 passed and 0 failed.
+  All 171 registered fixtures passed natively. `RUSTUP_TOOLCHAIN=1.88.0
+  cargo check --workspace --all-features --all-targets --locked` passed.
+  `openspec validate --all --strict` passed 13 of 13.
+  `verify_dependency_profiles.py` passed. The PTY fullscreen/crossterm
+  suspension check and the full Chromium suite passed natively.
+- **Merge resolution:** the browser example, `verify_browser.cjs` and
+  `design.md` conflicted with the system commands unit only by position.
+  Both `--system-commands` and `--item-grid` scenes and both
+  `verifySystemCommands` and `verifyItemGrid` checks are kept.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passes with 56 suites, 274 passed
+  and 0 failed. Native replay passes 174 of 174 registered fixtures.
+  `openspec validate --all --strict` passes 13 of 13. The browser
+  examples build with `--features browser`.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
