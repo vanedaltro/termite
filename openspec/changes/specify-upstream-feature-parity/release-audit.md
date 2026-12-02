@@ -3005,6 +3005,89 @@ the binding-table wheel block in `verify_suspension` in
 - **Not run:** the installed C, C++, Python, Go and Lua replays and the
   Chromium check. They run in the release suite.
 
+### Structured list items in ABI 1.116
+
+Branch `m6/structured-list-items` lets `list` choices take items that
+own mounted children. Items are measured at the allocated width, the
+wheel pans the list over item buttons, a disabled item disables its
+subtree, and focusing a descendant scrolls the list to show it. The
+branch marked the protocol entry "ABI 1.NEXT". The merge assigned ABI
+1.116. This is local native evidence; installed-suite totals are
+recorded at release.
+
+Checked at 503043a in worktree
+`/Users/edvane/work/termite/.claude/worktrees/wf_4a4d05fa-ad6-141`:
+- `cargo fmt --all --check` is clean.
+- `cargo test --workspace --locked --no-fail-fast`: 179 tests passed, 0
+  failed across 41 test binaries. This includes the 4 tests in
+  `crates/termite/tests/structured_list.rs`, with the new
+  `disabled_items_disable_descendants_and_focus_reveals_descendants` and
+  the new syntax-class assertions.
+- Native replay: all 155 registered fixtures pass.
+  `structured-list-items` now has 161 replies; it was 133 lines before
+  and gained 28. The new section asserts:
+  - A click on button 622 inside disabled item 62 targets list 60. It
+    emits no widget event and no action.
+  - Tab skips 622 and focuses 632, and the viewport scrolls to
+    Dead/Three/Go with scroll 2 while the cursor stays on 61.
+  - Enter fires action 6.
+  - Shift+Tab and Tab cycle over 60, 632 and 69 only.
+  - The wheel over the disabled item pans the list.
+  - A structured item accepts `"label": null`.
+- PTY: `verify_suspension` at 26x8 (fullscreen, crossterm) passes
+  natively, including the new live block for the disabled descendant and
+  focus reveal.
+- Chromium: `verify_browser.cjs` passes with the browser example and
+  `--chromium-single-process`.
+- `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
+  --all-targets --locked` has no errors or warnings.
+- `verify_dependency_profiles.py` passes: Ratatui is absent, and the
+  alloc-only profile tree checks out.
+- `openspec validate --strict --all`: 13 passed, 0 failed.
+
+Expectations were derived from replies checked by hand with
+explore.py.
+
+Evidence files:
+[`structured-list-items.ndjson`](../../../tests/fixtures/structured-list-items.ndjson)
+(registered in `tests/verify_workspace.py`),
+[`structured_list.rs`](../../../crates/termite/tests/structured_list.rs),
+the structured list block in `verify_suspension` in
+`tests/verify_transport.py`, and `verifyStructuredList` in
+`tests/verify_browser.cjs`.
+
+- **Merge resolution:** conflicts in `examples/browser.rs`,
+  `document.rs`, `lib.rs`, `render.rs`, `routing.rs`, `view.rs`,
+  `docs/dashboard-protocol.md`, `tests/verify_browser.cjs` and
+  `tests/verify_transport.py`. The scene choice item keeps both the
+  styled label from the styled labels merge and the optional children
+  and nullable label from this branch. Plain choice items keep their
+  styled labels. A structured list rejects an item `styled_label` as an
+  invalid widget, because structured items take their styling from their
+  children; `children` on another control stays a syntax error that now
+  names `styled_label` among the expected fields. Pointer routing checks
+  popovers first and then maps a hit inside a disabled list item to its
+  list. Keyed retention keeps the progress bar, header clock and list
+  state together. The live structured list check now drains widget
+  outcomes left by earlier live checks before it starts, and runs last
+  with its own 8 second budget.
+- **Tests added in the merge:** `rejected_structured_list_configurations_keep_the_open_mount`
+  in `structured_list.rs` also rejects `radio_mode` and an item
+  `styled_label` on a structured list.
+- **After the merge:** `cargo fmt --all -- --check` is clean. `cargo test
+  --workspace --all-targets --locked` passed 330 tests in 64 result
+  groups with 0 failures, including 4 of 4 in `structured_list.rs`.
+  Native replay passes 186 of 186 registered fixtures, including
+  `structured-list-items` (161 replies). The crossterm PTY suspension
+  check (26x8) passed three times in a row. The Chromium check passed
+  with `--chromium-single-process`. `RUSTUP_TOOLCHAIN=1.88.0 cargo check
+  --workspace --all-features --all-targets --locked` passed with no
+  warnings. `verify_dependency_profiles.py` passed: alloc-only renderer
+  11 packages, all-features workspace 142 packages. `openspec validate
+  --all --strict` passes 13 of 13.
+- **Not run:** the installed C, C++, Python, Go and Lua replays. They run
+  in the release suite.
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of
