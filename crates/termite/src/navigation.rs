@@ -57,6 +57,9 @@ pub(crate) struct Navigation {
     pub(crate) breakpoints: crate::Breakpoints,
     stack: Vec<SuspendedScreen>,
     ready: VecDeque<NavigationEvent>,
+    /// Whether a suspended view temporarily holds the active machinery, so
+    /// declared tree expansions wait until that view is active.
+    pub(crate) editing_inactive: bool,
 }
 
 const DEFAULT_MODE: &str = "default";
@@ -101,6 +104,7 @@ impl Default for Navigation {
             breakpoints: crate::Breakpoints::default(),
             stack: Vec::new(),
             ready: VecDeque::new(),
+            editing_inactive: false,
         }
     }
 }
@@ -384,11 +388,13 @@ impl Session {
         let active_notifications = std::mem::take(&mut self.focus_notifications);
         let active_widget_events = std::mem::take(&mut self.widget_events);
         let active = self.take_screen_view();
+        self.navigation.editing_inactive = true;
         if let Some(view) = previous {
             self.restore_screen_view(view);
         }
         let result = self.submit(root);
         let updated = self.take_screen_view();
+        self.navigation.editing_inactive = false;
         self.restore_screen_view(active);
         self.focus_notifications = active_notifications;
         self.widget_events = active_widget_events;
@@ -490,6 +496,7 @@ impl Session {
         self.navigation.escape_restore = view.escape_restore;
         self.navigation.breakpoints = view.breakpoints;
         self.reconcile_focus();
+        self.open_initial_trees();
         self.invalidate(Invalidation::Layout);
     }
 

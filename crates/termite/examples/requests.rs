@@ -175,13 +175,13 @@ fn collection() -> Vec<Item> {
 const OPEN_REQUEST: &str = "update reading";
 
 /// Build tree entries with styled labels, numbering keys in display order.
-/// Returns the keys of folders in that order too, for the scripted expansion.
-fn tree() -> (Tree, Vec<usize>, usize) {
+/// Every folder starts expanded; also returns the open request's row.
+fn tree() -> (Tree, usize) {
     fn build(
         items: &[Item],
         next: &mut u64,
         labels: &mut Vec<(u64, AttributedRichText)>,
-        folders: &mut Vec<usize>,
+        folders: &mut Vec<u64>,
         open: &mut usize,
     ) -> Vec<TreeEntry> {
         items
@@ -209,7 +209,7 @@ fn tree() -> (Tree, Vec<usize>, usize) {
                         }
                     }
                     Item::Folder(name, children) => {
-                        folders.push(index);
+                        folders.push(key);
                         labels.push((key, styled(&format!("[fg=#adc4e5][bold]{name}[/][/]"))));
                         let children = build(children, next, labels, folders, open);
                         TreeEntry {
@@ -230,11 +230,11 @@ fn tree() -> (Tree, Vec<usize>, usize) {
         &mut folders,
         &mut open,
     );
-    let mut tree = Tree::new(entries, 24);
+    let mut tree = Tree::new(entries, 24).with_expanded(folders);
     for (key, label) in labels {
         tree = tree.with_styled_label(key, label);
     }
-    (tree, folders, open)
+    (tree, open)
 }
 
 fn request_bar() -> Node {
@@ -632,21 +632,13 @@ fn complete_key(session: &mut Session) -> Result<(), Error> {
     Ok(())
 }
 
-/// Expand every folder of the collection through injected key presses, then
-/// leave the tree cursor on the open request. Rows are counted in display
-/// order with all folders open.
-fn expand_collection(session: &mut Session) -> Result<(), Error> {
-    let (_, folders, open) = tree();
+/// Move the tree cursor from the first row to the open request. The folders
+/// start expanded, so rows are counted in display order with all of them open.
+fn select_open_request(session: &mut Session) -> Result<(), Error> {
+    let (_, open) = tree();
     session.focus(TREE)?;
-    let mut row = 0;
-    for target in folders.into_iter().chain([open]) {
-        for _ in row..target {
-            interact(session, key(KeySymbol::Down))?;
-        }
-        row = target;
-        if target != open {
-            interact(session, key(KeySymbol::Right))?;
-        }
+    for _ in 0..open {
+        interact(session, key(KeySymbol::Down))?;
     }
     Ok(())
 }
@@ -687,9 +679,9 @@ fn main() -> Result<(), Error> {
     bind(&mut session, KeySymbol::Character('o'), true, TREE, "Jump")?;
     bind(&mut session, KeySymbol::Escape, false, QUIT, "Quit")?;
     if svg {
-        // Injected input is only available to a headless session. A live
-        // session starts with the folders closed; Right or a click opens them.
-        expand_collection(&mut session)?;
+        // Injected input is only available to a headless session. Both
+        // sessions start with the folders open and the cursor on the first row.
+        select_open_request(&mut session)?;
         session.focus(KEY)?;
         for letter in "X-St".chars() {
             interact(&mut session, key(KeySymbol::Character(letter)))?;

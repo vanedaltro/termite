@@ -358,6 +358,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "choice-paging")
     verify_replay(stage, sys.argv[2], "tree-navigation")
     verify_replay(stage, sys.argv[2], "tree-sibling-expansion")
+    verify_replay(stage, sys.argv[2], "tree-initial-expansion")
     verify_replay(stage, sys.argv[2], "toggle-position")
     verify_replay(stage, sys.argv[2], "radio-modes")
     verify_replay(stage, sys.argv[2], "calendar-events")

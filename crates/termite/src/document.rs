@@ -2037,6 +2037,9 @@ enum SceneLayout {
         entries: Vec<SceneTreeEntry>,
         #[serde(default = "one")]
         rows: u16,
+        /// Configured branch keys that start expanded on first mount.
+        #[serde(default)]
+        expanded: Vec<Key>,
     },
     Log {
         limit: Option<usize>,
@@ -2919,17 +2922,20 @@ impl SceneLayout {
                 }
                 Node::widget(key, Widget::table(table))
             }
-            Self::Tree { entries, rows } => {
+            Self::Tree {
+                entries,
+                rows,
+                expanded,
+            } => {
                 let mut labels = Vec::new();
                 let entries = entries
                     .into_iter()
                     .map(|entry| entry.build(&mut labels))
                     .collect::<Result<_, _>>()?;
-                let tree = labels
-                    .into_iter()
-                    .fold(Tree::new(entries, rows), |tree, (key, label)| {
-                        tree.with_styled_label(key, label)
-                    });
+                let tree = labels.into_iter().fold(
+                    Tree::new(entries, rows).with_expanded(expanded),
+                    |tree, (key, label)| tree.with_styled_label(key, label),
+                );
                 Node::widget(key, Widget::tree(tree))
             }
             Self::Log {

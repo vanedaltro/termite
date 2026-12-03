@@ -1276,6 +1276,23 @@ removed entry or a changed directory path are rejected. The cursor
 stays on the current node and is revealed after the layout changes.
 A sibling group without branches leaves the key unhandled.
 
+ABI 1.NEXT adds an optional `expanded` array of entry keys to a `tree`,
+such as `"expanded":[10,30]`, to start those branches open. Each key must
+name a configured `branch` or `directory` entry; a missing key, a leaf, or
+an entry that only a directory result supplies rejects the submission as an
+invalid widget and keeps the previous mount. The declaration applies when
+the tree first mounts. A keyed resubmission keeps the user's current
+expansion, so a branch the user collapsed stays collapsed, and only opens
+declared entries that the previous tree did not have as branches. A
+declared static branch opens without reporting `tree_expanded`. A declared
+directory reports `directory_requested` as a user expansion would, one
+ticket per directory in tree order, queued when the submission mounts.
+Declared entries on a suspended screen open, and report their requests,
+when that screen becomes active. The cursor stays on the first row. A tree
+without `expanded` starts with every branch closed. Rust uses
+`Tree::with_expanded`. C, C++, Python, Go, and Lua reach trees only
+through the JSON `submit` document, so they need no new functions.
+
 A `table` takes `columns` with `key`, `header`, `width`, and optional
 `footer`, plus `rows` with `key` and a `cells` object keyed by column ID.
 Table `options` include `height`, `pinned_rows`, `pinned_columns`, `header`,
