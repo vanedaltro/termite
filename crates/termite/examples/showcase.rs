@@ -1,9 +1,12 @@
-use std::time::Duration;
+use std::{num::NonZeroU16, time::Duration};
 use termite::{
-    BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Color, DrawingCommand, DrawingShape,
-    DrawingStep, Error, Event, InputModes, KeyBinding, KeySymbol, MarkerBatch, MarkerMode,
-    MarkerShape, Modifiers, Node, Point, RichText, SeriesKind, Session, Shortcut, Size, TextStyle,
-    Theme,
+    BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind,
+    Color, DocumentTabMode, DrawingCommand, DrawingShape, DrawingStep, EditMode, Editor,
+    EditorSyntax, Error, Event, FieldCompletion, FieldInputType, FieldRestriction, GradientStop,
+    InputModes, InteractionInput, KeyBinding, KeyPhase, KeySymbol, LoadingCover, MarkerBatch,
+    MarkerMode, MarkerShape, Modifiers, Node, Notification, Point, PointerKind, ProgressBar,
+    RichText, Rule, RuleStroke, SelectAppearance, SelectPresentation, SeriesKind, Session,
+    Shortcut, Size, Style, TextStyle, Theme, Widget,
 };
 
 const APPEND: u64 = 1;
@@ -33,6 +36,25 @@ const CSS: &str = "
     #stream > rich_text { text-wrap: wrap; padding: 1 2 0 2; margin-bottom: 1; }
     .event { background: #14233d; }
     .event-alt { background: #1a2b48; }
+    #columns { layout: horizontal; height: 1fr; }
+    #receiver { width: 40; height: 1fr; margin-right: 1; }
+    #right { width: 1fr; }
+    #uplink { height: 9; }
+    #archive { height: 1fr; margin-top: 1; }
+    .caption { color: #8298b8; }
+    #spacer { height: 1fr; }
+    #clock { color: #67e8c0; }
+    #source { width: 1fr; margin-right: 1; padding: 0 1; }
+    #settings { width: 32; }
+    .field { background: #1a2b48; color: #e6eefb; margin-bottom: 1; }
+    #hint { text-wrap: wrap; }
+    #uplink > rule { margin: 0; color: #32476b; }
+    #settings > rule { color: #32476b; }
+    #files { height: 1fr; }
+    #cover { background: #101b30; padding-top: 1; }
+    #cover > * { width: 1fr; text-align: center; }
+    #cover > label { color: #8298b8; }
+    tooltip { background: #24406a; color: #e6eefb; }
 ";
 
 fn markup(key: u64, content: &str) -> Node {
@@ -200,6 +222,287 @@ fn signal_monitor() -> Node {
     )
 }
 
+const STATIONS: [&str; 6] = [
+    "North station",
+    "Polar relay",
+    "Western pair",
+    "Southern dish",
+    "Equatorial array",
+    "Orbital mirror",
+];
+const STATION: u64 = 33;
+const ARCHIVE: u64 = 40;
+/// The cell over the uplink status line that the SVG export hovers.
+const HOVER: (u16, u16) = (50, 12);
+
+fn controls() -> Node {
+    let items = STATIONS
+        .iter()
+        .enumerate()
+        .map(|(index, label)| ChoiceItem::new(index as u64 + 1, *label))
+        .collect();
+    let station = Choice::new(ChoiceKind::Select, items, 7)
+        .with_presentation(SelectPresentation::Floating)
+        .with_appearance(SelectAppearance::Bordered)
+        .with_search(true)
+        .initially_selected([1]);
+    let receiver = Node::column(
+        31,
+        vec![
+            Node::label(32, "Station  ·  type to search").class("caption"),
+            Node::widget(STATION, Widget::Choice(station)).identified("station"),
+            Node::label(35, "").identified("spacer"),
+            markup(
+                34,
+                "[fg=#8298b8]Gain[/]      [fg=#e6eefb]+12 dB[/]\n[fg=#8298b8]Band[/]      [fg=#e6eefb]1.42 GHz[/]\n[fg=#8298b8]Window[/]    [fg=#e6eefb]09:40 to 10:50[/]",
+            ),
+        ],
+    )
+    .identified("receiver")
+    .class("panel")
+    .with_border_title(RichText::plain(" Receiver "));
+    let bar = ProgressBar::new(68.0, Some(100.0))
+        .with_gradient(GradientStop::even(&[
+            Color::Rgb(103, 232, 192),
+            Color::Rgb(129, 184, 255),
+            Color::Rgb(183, 164, 255),
+        ]))
+        .with_slots(true, true, false);
+    let uplink = Node::column(
+        50,
+        vec![
+            Node::formatted_digits(52, "10:42:07").identified("clock"),
+            Node::rule(53, Rule::horizontal(RuleStroke::Dashed)),
+            Node::label(54, "Uplink to polar relay").class("caption"),
+            Node::progress_bar(55, bar),
+            markup(56, "[fg=#8298b8]68 of 100 frames  ·  1.8 MB/s[/]")
+                .with_tooltip(RichText::plain("Checksummed before each send")),
+        ],
+    )
+    .identified("uplink")
+    .class("panel")
+    .with_border_title(RichText::plain(" Station time (UTC) "));
+    let files = Node::column(
+        ARCHIVE,
+        vec![
+            markup(
+                41,
+                "[fg=#adc4e5]beacon-07-0941.spec[/]   [fg=#8298b8]2.4 MB[/]",
+            ),
+            markup(
+                42,
+                "[fg=#adc4e5]beacon-07-0943.spec[/]   [fg=#8298b8]2.1 MB[/]",
+            ),
+        ],
+    )
+    .identified("files");
+    let archive = Node::column(39, vec![files])
+        .identified("archive")
+        .class("panel")
+        .with_border_title(RichText::plain(" Spectra archive "));
+    let columns = Node::row(
+        30,
+        vec![
+            receiver,
+            Node::column(37, vec![uplink, archive]).identified("right"),
+        ],
+    )
+    .identified("columns");
+    shell(
+        "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]CONTROL DECK  /  UPLINK[/]",
+        Node::column(10, vec![columns]),
+        "Esc  Exit     Enter  Open station list",
+    )
+}
+
+/// Give menus, toasts and tooltips the Array 07 palette.
+fn deck_colors(session: &mut Session) -> Result<(), Error> {
+    let text = Style {
+        foreground: Color::Rgb(230, 238, 251),
+        background: Color::Rgb(26, 43, 72),
+        bold: false,
+    };
+    session.set_theme(Theme {
+        text,
+        button: text,
+        focused_button: Style {
+            foreground: Color::Rgb(103, 232, 192),
+            background: Color::Rgb(36, 64, 106),
+            bold: true,
+        },
+        disabled_button: Style {
+            foreground: Color::Rgb(130, 152, 184),
+            ..text
+        },
+    })?;
+    session.set_color_token("panel", Color::Rgb(26, 43, 72))?;
+    session.set_color_token("foreground", Color::Rgb(230, 238, 251))?;
+    session.set_color_token("success", Color::Rgb(103, 232, 192))
+}
+
+fn interact(session: &mut Session, input: InteractionInput) -> Result<(), Error> {
+    session.inject_interaction(input)?;
+    session.poll_interaction(Duration::ZERO)?;
+    Ok(())
+}
+
+fn key(key: KeySymbol) -> InteractionInput {
+    InteractionInput::Key {
+        key,
+        phase: KeyPhase::Press,
+        modifiers: Modifiers::default(),
+    }
+}
+
+fn start_controls(session: &mut Session, svg: bool) -> Result<(), Error> {
+    let cover = Node::column(
+        45,
+        vec![
+            Node::loading_indicator(46),
+            Node::label(47, "Fetching spectra"),
+        ],
+    )
+    .identified("cover");
+    session.set_loading(ARCHIVE, Some(LoadingCover::Custom(Box::new(cover))))?;
+    session.notify(
+        Notification::new(RichText::plain("Beacon 07 spectra queued"))
+            .with_title("Uplink started")
+            .with_timeout(Duration::from_secs(8)),
+    )?;
+    session.focus(STATION)?;
+    if svg {
+        // Replay a fixed hover and search on the session clock so the export
+        // is the same on every run.
+        session.draw()?;
+        interact(
+            session,
+            InteractionInput::Pointer {
+                column: HOVER.0,
+                row: HOVER.1,
+                pointer: PointerKind::Move,
+                modifiers: Modifiers::default(),
+            },
+        )?;
+        session.advance_clock(Duration::from_millis(500))?;
+        interact(session, key(KeySymbol::Enter))?;
+        interact(session, key(KeySymbol::Character('s')))?;
+    }
+    Ok(())
+}
+
+const SOURCE: &str = "type Sweep = Vec<f64>;
+
+fn level(runs: &[Sweep], gain: i32) -> Sweep {
+    runs.iter()
+        .map(|run| {
+            let sum: f64 = run.iter().sum();
+            let mean = sum / run.len() as f64;
+            10.0 * mean.log10() + gain as f64
+        })
+        .collect()
+}
+
+fn main() {
+    println!(\"{:?}\", level(&[vec![0.9]], 12));
+}";
+/// The caret sits on the opening bracket of the `.map(` call.
+const SOURCE_CARET: &str = ".map(";
+const SOURCE_EDITOR: u64 = 61;
+const COMMAND: u64 = 64;
+const GAIN: u64 = 66;
+const COMMANDS: [&str; 4] = [
+    "calibrate --polar",
+    "capture --window 60s",
+    "archive --compress",
+    "sweep --reference",
+];
+
+fn editor_scene() -> Node {
+    let mut source = Editor::new(EditMode::Document, SOURCE);
+    source.line_numbers = true;
+    source.syntax = Some(EditorSyntax::Rust);
+    // Wrapped layout keeps the line-number gutter a fixed width.
+    source.soft_wrap = true;
+    // Tab moves focus instead of indenting, so it can leave the document.
+    source
+        .set_document_tabs(NonZeroU16::new(4).expect("nonzero"), DocumentTabMode::Focus)
+        .expect("a document accepts tab options");
+    source
+        .set_cursor_decorations(
+            Some(TextStyle {
+                background: Some(Color::Rgb(26, 43, 72)),
+                ..TextStyle::default()
+            }),
+            Some(TextStyle {
+                foreground: Some(Color::Rgb(16, 27, 48)),
+                background: Some(Color::Rgb(255, 201, 120)),
+                bold: Some(true),
+            }),
+        )
+        .expect("a plain document accepts cursor decorations");
+    let caret = SOURCE.find(SOURCE_CARET).expect("caret anchor") + SOURCE_CARET.len() - 1;
+    for _ in SOURCE[caret..].chars() {
+        source.handle_input(&key(KeySymbol::Left));
+    }
+    let mut command = Editor::new(EditMode::Field, "cal");
+    command
+        .set_completion(Some(FieldCompletion::new(1)))
+        .expect("a plain field accepts completion");
+    let mut gain = Editor::new(EditMode::Field, "12");
+    gain.set_restriction(Some(
+        FieldRestriction::new().input_type(FieldInputType::Integer),
+    ))
+    .expect("a plain field accepts a restriction");
+    let code = Node::widget(SOURCE_EDITOR, Widget::editor(source, 14))
+        .identified("source")
+        .class("panel")
+        .with_border_title(RichText::plain(" calibrate.rs "));
+    let settings = Node::column(
+        62,
+        vec![
+            Node::label(63, "Command  ·  Right accepts").class("caption"),
+            Node::widget(COMMAND, Widget::editor(command, 1)).class("field"),
+            Node::label(65, "Gain dB  ·  integers only").class("caption"),
+            Node::widget(GAIN, Widget::editor(gain, 1)).class("field"),
+            markup(
+                67,
+                "[fg=#8298b8]Letters and decimal points are rejected as you type.[/]",
+            )
+            .identified("hint"),
+            Node::rule(68, Rule::horizontal(RuleStroke::Dashed)),
+            markup(
+                69,
+                "[fg=#8298b8]Syntax[/]    [fg=#e6eefb]Rust, built-in[/]\n[fg=#8298b8]Wrap[/]      [fg=#e6eefb]Soft[/]\n[fg=#8298b8]Marks[/]     [fg=#e6eefb]Line,[/] [fg=#ffc978]bracket[/]",
+            ),
+        ],
+    )
+    .identified("settings")
+    .class("panel")
+    .with_border_title(RichText::plain(" Run settings "));
+    shell(
+        "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]CALIBRATION  /  SOURCE[/]",
+        Node::row(60, vec![code, settings]).identified("columns"),
+        "Tab  Next field     Right  Accept completion     Ctrl+Z  Undo     Esc  Exit",
+    )
+}
+
+/// Answer the command field's completion requests from a fixed list.
+fn complete_command(session: &mut Session) -> Result<(), Error> {
+    if let Some(request) = session.begin_field_completion(COMMAND)? {
+        let suggestion = COMMANDS
+            .iter()
+            .find(|command| !request.value.is_empty() && command.starts_with(&request.value))
+            .map(|command| (*command).to_owned());
+        session.finish_field_completion(COMMAND, request.ticket, suggestion)?;
+    }
+    Ok(())
+}
+
+fn start_editor(session: &mut Session) -> Result<(), Error> {
+    session.focus(COMMAND)?;
+    complete_command(session)
+}
+
 fn bind(session: &mut Session, key: KeySymbol, action: u64, label: &str) -> Result<(), Error> {
     session.bind_key(
         BindingScope::Global,
@@ -217,9 +520,25 @@ fn bind(session: &mut Session, key: KeySymbol, action: u64, label: &str) -> Resu
     )
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scene {
+    Notes,
+    Signals,
+    Controls,
+    Editor,
+}
+
 fn main() -> Result<(), Error> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let plot = args.iter().any(|arg| arg == "signals");
+    let scene = if args.iter().any(|arg| arg == "signals") {
+        Scene::Signals
+    } else if args.iter().any(|arg| arg == "controls") {
+        Scene::Controls
+    } else if args.iter().any(|arg| arg == "editor") {
+        Scene::Editor
+    } else {
+        Scene::Notes
+    };
     let svg = args.iter().any(|arg| arg == "--svg");
     let mut session = if svg {
         Session::headless(Size::new(94, 24), Theme::default())?
@@ -227,26 +546,33 @@ fn main() -> Result<(), Error> {
         Session::live_with_input(
             Theme::default(),
             InputModes {
-                mouse: !plot,
+                mouse: scene != Scene::Signals,
                 ..InputModes::default()
             },
         )?
     };
+    if matches!(scene, Scene::Controls | Scene::Editor) {
+        deck_colors(&mut session)?;
+    }
     session.set_stylesheet(CSS)?;
     let mut notes = STARTING_NOTES;
-    session.submit(if plot {
-        signal_monitor()
-    } else {
-        field_notes(notes)
+    session.submit(match scene {
+        Scene::Notes => field_notes(notes),
+        Scene::Signals => signal_monitor(),
+        Scene::Controls => controls(),
+        Scene::Editor => editor_scene(),
     })?;
     bind(&mut session, KeySymbol::Escape, QUIT, "Exit")?;
-    if !plot {
-        bind(
+    match scene {
+        Scene::Notes => bind(
             &mut session,
             KeySymbol::Character('a'),
             APPEND,
             "Append sample",
-        )?;
+        )?,
+        Scene::Controls => start_controls(&mut session, svg)?,
+        Scene::Editor => start_editor(&mut session)?,
+        Scene::Signals => {}
     }
     loop {
         let frame = session.draw()?;
@@ -259,11 +585,14 @@ fn main() -> Result<(), Error> {
             .map(|event| event.outcome)
         {
             Some(Event::Quit | Event::Action(QUIT)) => break,
-            Some(Event::Action(APPEND)) if !plot && notes < NOTES.len() => {
+            Some(Event::Action(APPEND)) if scene == Scene::Notes && notes < NOTES.len() => {
                 notes += 1;
                 session.submit(field_notes(notes))?;
             }
             _ => {}
+        }
+        if scene == Scene::Editor {
+            complete_command(&mut session)?;
         }
     }
     session.close()

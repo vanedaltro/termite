@@ -2,6 +2,93 @@
 
 Termite is a Rust terminal UI runtime with C, C++, Python, Go, and Lua bindings. Build interactive dashboards, forms, editors, and data browsers from the same runtime. [Development roadmap](openspec/roadmap.md)
 
+## Quick start
+
+A view is a tree of keyed nodes. Submit it to a session, draw, and poll for
+events. This counter is [`crates/termite/examples/quickstart.rs`](crates/termite/examples/quickstart.rs):
+
+```rust
+use std::time::Duration;
+use termite::{Error, Event, Node, Session, Theme};
+
+fn view(count: i64) -> Node {
+    let buttons = vec![Node::button(4, "[-]", 1), Node::button(5, "[+]", 2)];
+    let label = Node::label(2, format!("Count: {count}"));
+    Node::column(1, vec![label, Node::row(3, buttons)])
+}
+
+fn main() -> Result<(), Error> {
+    let mut session = Session::live(Theme::default())?;
+    let mut count = 0;
+    session.submit(view(count))?;
+    loop {
+        session.draw()?;
+        match session.poll(Duration::from_millis(250))? {
+            Event::Action(1) => count -= 1,
+            Event::Action(2) => count += 1,
+            Event::Quit => break,
+            _ => continue,
+        }
+        session.submit(view(count))?;
+    }
+    session.close()
+}
+```
+
+```sh
+cargo run --locked -p termite-tui --example quickstart
+```
+
+Tab moves between the buttons, Enter presses one, and Escape exits. The
+same counter in Python, using the [`termite_tui`](bindings/python) package
+from the [source installation guide](docs/install.md#python):
+
+```python
+from termite_tui import EventKind, Kind, Node, Session
+
+
+def view(count):
+    return [
+        Node(1, Kind.COLUMN), Node(2, Kind.LABEL, 0, f"Count: {count}"),
+        Node(3, Kind.ROW, 0), Node(4, Kind.BUTTON, 2, "[-]", 1),
+        Node(5, Kind.BUTTON, 2, "[+]", 2),
+    ]
+
+
+with Session() as session:
+    count = 0
+    session.submit(view(count))
+    while True:
+        session.draw()
+        event = session.poll(250)
+        if event.kind == EventKind.QUIT:
+            break
+        if event.kind == EventKind.ACTION:
+            count += {1: -1, 2: 1}.get(event.action, 0)
+            session.submit(view(count))
+```
+
+The full counters, with a headless replay mode, are in
+[C](examples/c/counter.c), [C++](examples/cpp/counter.cpp),
+[Python](examples/python/counter.py), [Lua](examples/lua/counter.lua),
+and [Go](bindings/go/examples/counter/main.go). The
+[installation guide](docs/install.md) builds and runs each of them.
+
+## What's new in Milestone 6
+
+Milestone 6 covers the terminal UI feature catalog of Textual 8.2.8. The
+[support matrix](docs/support-matrix.md) links each feature to its checks.
+
+- Floating select menus with type-to-search, optional borders and a clearable value.
+- Tooltips, timed notification toasts, and loading covers over any component.
+- A progress bar with color gradients and separate percentage and ETA slots.
+- Large digits, horizontal and vertical rules, and a header clock.
+- Field completion from your own provider, accepted with the Right arrow.
+- Field restrictions for integers, numbers, patterns and maximum length.
+- Cursor-line and matching-bracket highlighting in the editor, plus grammar-based syntax profiles with the optional `syntax` feature.
+- Stylesheet transitions, breakpoints, keymaps, fuzzy command search and color policies such as `NO_COLOR`.
+- All six APIs pass the same shared replays, and the dependency graph contains no Ratatui.
+
 ## Screenshot gallery
 
 These captures show frames rendered by Termite's bundled examples.
@@ -17,6 +104,18 @@ A scrollable observation log with content-sized cards, wrapped text, and a retai
 A two-series chart and a custom trace share the dashboard's 2 × 4 Braille subcell renderer. The chart includes axes and a legend. The example runs in a live terminal and exports the same logical frame as SVG.
 
 ![Termite signal dashboard with three metrics, a two-series Braille chart, and a custom Braille trace](docs/screenshots/showcase-signals.png)
+
+### Array 07 control deck
+
+An open floating select with type-to-search, a tooltip on the uplink status line, a timed notification toast, and a loading cover over the archive panel. The uplink panel shows a Digits clock, a dashed rule, and a progress bar with a three-color gradient and a percentage slot. The export replays a fixed hover and keypress on the session clock, so it is the same on every run.
+
+![Termite control deck with an open station list, a large digital clock, a gradient progress bar with a tooltip, a loading indicator over the archive panel, and an "Uplink started" toast](docs/screenshots/showcase-controls.png)
+
+### Array 07 calibration editor
+
+A line-numbered Rust document with the built-in Rust lexical colors and highlighted cursor line and matching bracket. The command field shows a completion from the example's provider, and the gain field accepts only integers. The scene needs no optional features.
+
+![Termite editor with highlighted Rust source, a highlighted cursor line and bracket pair, a command field with a dimmed completion, and an integer gain field](docs/screenshots/showcase-editor.png)
 
 [Run the Array 07 showcase](#run-the-array-07-showcase)
 
@@ -61,12 +160,16 @@ Gallery **F4** shows a chart, calendar, progress bar, sparkline, and custom cell
 ```sh
 cargo run --locked -p termite-tui --example showcase -- notes
 cargo run --locked -p termite-tui --example showcase -- signals
+cargo run --locked -p termite-tui --example showcase -- controls
+cargo run --locked -p termite-tui --example showcase -- editor
 ```
 
 In the field notes scene, use the mouse wheel to scroll and press `a` to
-append a sample entry. Press Escape to exit either scene. Add `--svg`
-after either scene name to export a
-94 × 24 logical frame to standard output.
+append a sample entry. In the control deck, press Enter to open the station
+list, type to jump to a station, and hover the uplink status line for its
+tooltip. In the editor, Tab moves between the document and fields, and Right
+accepts a command completion. Press Escape to exit any scene. Add `--svg`
+after a scene name to export a 94 × 24 logical frame to standard output.
 
 ## Run the foundation counter
 
