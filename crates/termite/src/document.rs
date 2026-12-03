@@ -1792,8 +1792,41 @@ struct SceneNode {
     stage_interval_ms: Option<u64>,
     item_grid: Option<SceneItemGrid>,
     loading: Option<SceneLoading>,
+    focusable: Option<SceneFocusable>,
     #[serde(flatten)]
     layout: SceneLayout,
+}
+
+/// Container focus: `true` or `false`, or options that also make the
+/// container focusable.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneFocusable {
+    Flag(bool),
+    Options(SceneFocusOptions),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneFocusOptions {
+    action: Option<crate::ActionId>,
+    #[serde(default)]
+    disabled: bool,
+}
+
+impl SceneFocusable {
+    fn apply(self, node: Node) -> Node {
+        match self {
+            Self::Flag(enabled) => node.focusable(enabled),
+            Self::Options(SceneFocusOptions { action, disabled }) => {
+                let node = match action {
+                    Some(action) => node.with_activation(action),
+                    None => node.focusable(true),
+                };
+                if disabled { node.disabled() } else { node }
+            }
+        }
+    }
 }
 
 /// A loading state: `true` for the default indicator, `false` for none, or a
@@ -2469,6 +2502,7 @@ impl SceneNode {
             stage_interval_ms,
             item_grid,
             loading,
+            focusable,
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -2514,6 +2548,9 @@ impl SceneNode {
         }
         if let Some(cover) = loading.map(SceneLoading::build).transpose()?.flatten() {
             node = node.with_loading(cover);
+        }
+        if let Some(focusable) = focusable {
+            node = focusable.apply(node);
         }
         Ok(node)
     }

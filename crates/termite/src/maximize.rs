@@ -110,6 +110,7 @@ impl Session {
         explicit.unwrap_or_else(|| {
             self.focusable_in_layout(key)
                 && !self.scroll_container(key)
+                && self.container_focus(key).is_none()
                 && self
                     .component(key)
                     .is_some_and(|node| node.kind != ComponentKind::Scroll)

@@ -620,6 +620,8 @@ impl Session {
             Event::Updated
         } else if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
+        } else if let Some(activation) = self.container_activation(target, &input) {
+            activation
         } else {
             let hit = target.filter(|_| !outside_viewport);
             let scrollbar =
@@ -627,6 +629,9 @@ impl Session {
             self.route_text_selection(&input, outside_viewport, scrollbar)?;
             if let Some(click) = click.filter(|_| !scrollbar) {
                 self.select_clicked_text(&click)?;
+            }
+            if !scrollbar && !outside_viewport {
+                self.route_container_press(hit, &input);
             }
             let label_handled = self.route_label_target(hit.filter(|_| !scrollbar), &input)?;
             let click_action = self.route_click(hit.filter(|_| !scrollbar), &input)?;
@@ -877,7 +882,9 @@ impl Session {
                 .root
                 .as_ref()
                 .and_then(|root| root.find(key))
-                .is_some_and(|node| node.has_text_targets() || node.has_pane_header())
+                .is_some_and(|node| {
+                    node.has_text_targets() || node.has_pane_header() || node.focusable_container()
+                })
             || self.component(key).is_some_and(|node| {
                 node.kind != crate::ComponentKind::Button && self.routing.accepts_text(node.id)
             })
@@ -964,9 +971,8 @@ impl Session {
         let key = self.focus.filter(|&key| self.focusable(key)).or_else(|| {
             self.components()
                 .iter()
-                .filter(|node| !self.scroll_container(node.id.key))
                 .map(|node| node.id.key)
-                .find(|&key| self.focusable(key))
+                .find(|&key| self.in_focus_order(key))
         });
         self.set_focus(key);
     }
@@ -1001,9 +1007,8 @@ impl Session {
         let keys: Vec<_> = self
             .components()
             .iter()
-            .filter(|node| !self.scroll_container(node.id.key))
             .map(|node| node.id.key)
-            .filter(|&key| self.focusable(key))
+            .filter(|&key| self.in_focus_order(key))
             .collect();
         let current = keys.iter().position(|key| Some(*key) == self.focus);
         let index = match current {

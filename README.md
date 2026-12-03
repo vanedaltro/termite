@@ -363,7 +363,7 @@ Four standalone examples show complete application layouts built only from publi
 
 #### Tool launcher
 
-A Braille drawing beside styled header text with underlined links, a row of recently used tools with large Digits indices, two bordered recommendation cards with right-aligned tags and wrapped descriptions that mix bold and colored spans, and an item grid whose column count follows the terminal width. The body scrolls with its own scrollbar, and the footer lists the key bindings with grouped hints. Arrow keys, Tab or a click select a card.
+A Braille drawing beside styled header text with underlined links, a row of recently used tools with large Digits indices, two bordered recommendation cards with right-aligned tags and wrapped descriptions that mix bold and colored spans, and an item grid whose column count follows the terminal width. The body scrolls with its own scrollbar, and the footer lists the key bindings with grouped hints. Every card is a focusable container, so arrow keys, Tab or a click focus a card, the focused card scrolls into view, and Enter or Space launches it.
 
 ![Termite tool launcher with a ringed-planet Braille emblem, three recent tools with large indices, two recommended tools and a grid of instrument cards](docs/screenshots/app-launcher.png)
 

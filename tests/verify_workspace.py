@@ -304,6 +304,7 @@ if __name__ == "__main__":
                    cwd=stage, timeout=15, check=True)
     verify_replay(stage, sys.argv[2])
     verify_replay(stage, sys.argv[2], "focus")
+    verify_replay(stage, sys.argv[2], "focusable-containers")
     verify_replay(stage, sys.argv[2], "screen-modes")
     verify_replay(stage, sys.argv[2], "screen-maximize")
     verify_replay(stage, sys.argv[2], "deferred-mount")

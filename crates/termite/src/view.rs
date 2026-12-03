@@ -35,6 +35,8 @@ pub struct Node {
     pub(crate) loading: Option<crate::LoadingCover>,
     /// Markdown paint regions for each span of a static `markdown` text node.
     pub(crate) markdown_regions: Option<std::sync::Arc<[u8]>>,
+    /// Opt-in keyboard focus for a `row`, `column` or `grid` container.
+    pub(crate) container_focus: Option<crate::container_focus::ContainerFocus>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -498,9 +500,14 @@ impl Node {
         self
     }
 
+    /// Disable a button, or a focusable container (see [`Node::focusable`]),
+    /// which then leaves the focus order and matches `:disabled`.
     pub fn disabled(mut self) -> Self {
         if let Kind::Button { enabled, .. } = &mut self.kind {
             *enabled = false;
+        }
+        if let Some(focus) = &mut self.container_focus {
+            focus.enabled = false;
         }
         self
     }
@@ -527,7 +534,8 @@ impl Node {
     }
 
     /// Allow or forbid maximizing this component. By default, focusable
-    /// components other than scroll containers may be maximized.
+    /// components other than scroll containers and focusable layout
+    /// containers may be maximized.
     pub fn maximizable(mut self, allowed: bool) -> Self {
         self.maximizable = Some(allowed);
         self
@@ -618,6 +626,7 @@ impl Node {
             item_grid: None,
             loading: None,
             markdown_regions: None,
+            container_focus: None,
         }
     }
 
@@ -657,6 +666,7 @@ impl Node {
             }
             node.validate_mount()?;
             node.validate_item_grid()?;
+            node.validate_container_focus()?;
             if let Some(crate::LoadingCover::Custom(cover)) = &node.loading {
                 crate::loading::validate_cover(cover)?;
             }
@@ -832,6 +842,9 @@ impl Node {
     }
 
     pub(crate) fn disabled_for_style(&self) -> bool {
+        if self.container_focus.is_some_and(|focus| !focus.enabled) {
+            return true;
+        }
         match &self.kind {
             Kind::Button { enabled, .. } => !enabled,
             Kind::Widget(Widget::Choice(choice)) => {
@@ -844,6 +857,9 @@ impl Node {
     }
 
     pub(crate) fn can_focus_for_style(&self, text_recipient: bool) -> bool {
+        if self.focusable_container() {
+            return true;
+        }
         match &self.kind {
             Kind::Button { .. } | Kind::Scroll { .. } | Kind::List(_) => true,
             Kind::Widget(widget) => widget.supports_focus(),

@@ -13,6 +13,7 @@ mod chrome;
 mod color_policy;
 mod component;
 mod component_notifications;
+mod container_focus;
 mod decoration;
 mod deferred_mount;
 pub mod document;

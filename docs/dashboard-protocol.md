@@ -295,6 +295,49 @@ Nodes that omit it lay out as before.
 is rejected. In Rust, use `Node::item_grid(min_column_width)` or
 `Node::with_item_grid(ItemGrid::new(min).stretch_height(false))`.
 
+### Focusable containers
+
+In ABI 1.NEXT, a `row`, `column` or `grid` can set `focusable` to take
+keyboard focus itself, like a Textual container with `can_focus = True`.
+Use `"focusable": true`, or an object that also makes the container
+focusable: `{"action": n}` reports activation as an action, and
+`{"disabled": true}` keeps the option but takes the container out of the
+focus order. `"focusable": false` or an absent field leaves the node as
+before. Unknown option fields are rejected, and `focusable` on any other
+node kind is rejected as an unsupported property.
+
+- The container joins the Tab and Shift+Tab order in tree order, before
+  its descendants. Focusable descendants keep their own stops, so a card
+  holding a button takes two stops. The first focusable component in tree
+  order still takes focus when nothing has it, so a leading container gets
+  initial focus.
+- A left press inside the container focuses it when no focusable
+  component lies between the pressed node and the container. A press on a
+  focusable descendant, such as a button or field, focuses that
+  descendant as before. The pointer outcome is unchanged: `targeted` with
+  the hit key.
+- While it has focus, the container matches `:focus`, its ancestors match
+  `:focus-within`, it matches `:can-focus`, and `poll_focus_events`
+  reports `focus`, `blur` and the descendant notifications for it like any
+  other component. Focusing it scrolls it into view inside scroll regions.
+- Enter or Space without modifiers on the focused container reports
+  `{"kind":"action","action":n}` when it has an action, or
+  `{"kind":"targeted","key":k}` with its own key when it has none. Key
+  bindings run first, so a global Enter binding keeps Enter and leaves
+  Space to the container.
+- A disabled, hidden, covered or unmounted container is skipped by Tab,
+  pointer focus and `focus`, which fails because the component cannot
+  receive focus. A disabled container matches `:disabled`. Modal screens keep focus within their own
+  containers, and a maximized view keeps it within the maximized subtree.
+- A focusable container is not maximizable by default; set `maximizable`
+  to allow it.
+
+The flat node arrays of the C, Python, Go and Lua bindings describe only
+rows, columns, labels and buttons with the disabled and style flags; they
+reach focusable containers through this scene protocol. In Rust, use
+`Node::focusable(true)` and `Node::with_activation(action)`, and call
+`Node::disabled()` after them to disable the container.
+
 `content-align` also positions the rendered content of editors, choice controls, trees, tables, calendars, Markdown viewers, and logs. Pointer selection follows the aligned rows and columns. Editors keep a cell for the caret so moving focus leaves the text in place. Aligned editors, Markdown viewers, and logs keep their configured visible row limits.
 
 Headers, footers, key panels, help panels, welcome text, digits, placeholders, separators, and rules also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.
@@ -572,12 +615,12 @@ In ABI 1.80, any node can also set `maximizable` to allow or forbid [screen maxi
 
 | Node kind | Fields |
 | --- | --- |
-| `row`, `column` | `children` |
+| `row`, `column` | `children`, optional `item_grid` and `focusable` ([focusable containers](#focusable-containers), ABI 1.NEXT) |
 | `label` | `text` |
 | `rich_text` | `spans`, optional `align`, `overflow`, `scroll_x`, `scroll_y`, and `rows` |
 | `markup` | trusted `source` and optional `rows` |
 | `button` | `text`, `action`, optional `disabled` |
-| `grid` | `columns`, `rows`, optional `column_gap` and `row_gap`, and `children` containing `column`, `row`, `node`, optional `column_span` and `row_span` |
+| `grid` | `columns`, `rows`, optional `column_gap`, `row_gap` and `focusable`, and `children` containing `column`, `row`, `node`, optional `column_span` and `row_span` |
 | `dock` | `content` node and `docks` containing `edge`, `length`, and `node` |
 | `layers` | `base` node and `overlays` containing `x`, `y`, `columns`, `rows`, and `node` |
 | `scroll` | `columns` and `rows` of the content extent, optional `x` and `y` offsets, and `content` node |
