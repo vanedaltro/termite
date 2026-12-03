@@ -295,6 +295,49 @@ Nodes that omit it lay out as before.
 is rejected. In Rust, use `Node::item_grid(min_column_width)` or
 `Node::with_item_grid(ItemGrid::new(min).stretch_height(false))`.
 
+### Focusable containers
+
+In ABI 1.126, a `row`, `column` or `grid` can set `focusable` to take
+keyboard focus itself, like a Textual container with `can_focus = True`.
+Use `"focusable": true`, or an object that also makes the container
+focusable: `{"action": n}` reports activation as an action, and
+`{"disabled": true}` keeps the option but takes the container out of the
+focus order. `"focusable": false` or an absent field leaves the node as
+before. Unknown option fields are rejected, and `focusable` on any other
+node kind is rejected as an unsupported property.
+
+- The container joins the Tab and Shift+Tab order in tree order, before
+  its descendants. Focusable descendants keep their own stops, so a card
+  holding a button takes two stops. The first focusable component in tree
+  order still takes focus when nothing has it, so a leading container gets
+  initial focus.
+- A left press inside the container focuses it when no focusable
+  component lies between the pressed node and the container. A press on a
+  focusable descendant, such as a button or field, focuses that
+  descendant as before. The pointer outcome is unchanged: `targeted` with
+  the hit key.
+- While it has focus, the container matches `:focus`, its ancestors match
+  `:focus-within`, it matches `:can-focus`, and `poll_focus_events`
+  reports `focus`, `blur` and the descendant notifications for it like any
+  other component. Focusing it scrolls it into view inside scroll regions.
+- Enter or Space without modifiers on the focused container reports
+  `{"kind":"action","action":n}` when it has an action, or
+  `{"kind":"targeted","key":k}` with its own key when it has none. Key
+  bindings run first, so a global Enter binding keeps Enter and leaves
+  Space to the container.
+- A disabled, hidden, covered or unmounted container is skipped by Tab,
+  pointer focus and `focus`, which fails because the component cannot
+  receive focus. A disabled container matches `:disabled`. Modal screens keep focus within their own
+  containers, and a maximized view keeps it within the maximized subtree.
+- A focusable container is not maximizable by default; set `maximizable`
+  to allow it.
+
+The flat node arrays of the C, Python, Go and Lua bindings describe only
+rows, columns, labels and buttons with the disabled and style flags; they
+reach focusable containers through this scene protocol. In Rust, use
+`Node::focusable(true)` and `Node::with_activation(action)`, and call
+`Node::disabled()` after them to disable the container.
+
 `content-align` also positions the rendered content of editors, choice controls, trees, tables, calendars, Markdown viewers, and logs. Pointer selection follows the aligned rows and columns. Editors keep a cell for the caret so moving focus leaves the text in place. Aligned editors, Markdown viewers, and logs keep their configured visible row limits.
 
 Headers, footers, key panels, help panels, welcome text, digits, placeholders, separators, and rules also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.
@@ -451,10 +494,12 @@ Use `link-color`, `link-background`, and `link-style` to style inline action tar
 
 ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, and `-style` declarations, such as `cursor-line-background` or `bracket-match-style`. Part colors accept named colors, hex values, and tokens, but not `auto` or alpha percentages. The style properties accept the `text-style` flags, including `not` and `none`. Each part resolves in its owner's current state, so `#doc:focus { caret-background: red; }` styles the caret only while the editor has focus. A stylesheet reload repaints parts and keeps the mounted widget and its cursor, selection, and scroll position. A part without declarations keeps the widget's default paint, and an unset property leaves the corresponding value of the layer below unchanged.
 
-- Editors support `caret`, `selection`, `placeholder`, `suggestion`, `gutter`, `cursor-line`, and `bracket-match`. `suggestion` layers over the muted default of a provider completion suffix shown after the caret of a focused field. `selection` layers over the default selection paint, and `caret` layers over the effective selection paint. `gutter` styles the line-number column, which keeps its own style on the cursor line. `cursor-line` and `bracket-match` are the stylesheet layer of the editor's `options.cursor_line` and `options.matching_bracket` decorations described below: they cover the same cells, follow the same bracket rules, and declaring either part turns its decoration on even when the option is absent. Each part property layers over the matching field of the option's style, so `options.cursor_line: {"background": 492}` with `cursor-line-color: red` paints red text on color 492. `cursor-line` covers every display row of the caret's line, including soft-wrapped rows, and extends from the end of the text to the editor's right edge. `bracket-match` styles the bracket after the caret and its partner while the selection is empty. As in the pinned TextArea, both also paint while the editor is unfocused; use `:focus` rules to limit them to the focused editor. From bottom to top, text cells layer the cursor line, syntax colors, the bracket match, the selection, and the caret. Field editors take both parts like document editors. Masked fields and fields with a `template` never paint either part, as with the options. These parts change paint only, so line wrapping, tab expansion, pointer hits, and the caret position use the same geometry with or without them.
+- Editors support `caret`, `selection`, `placeholder`, `suggestion`, `gutter`, `cursor-line`, and `bracket-match`, and fields with a suggestion menu also take `suggestion-menu` and `suggestion-menu-highlight` (ABI 1.125) for its rows and its highlighted row. `suggestion` layers over the muted default of a provider completion suffix shown after the caret of a focused field. `selection` layers over the default selection paint, and `caret` layers over the effective selection paint. `gutter` styles the line-number column, which keeps its own style on the cursor line. `cursor-line` and `bracket-match` are the stylesheet layer of the editor's `options.cursor_line` and `options.matching_bracket` decorations described below: they cover the same cells, follow the same bracket rules, and declaring either part turns its decoration on even when the option is absent. Each part property layers over the matching field of the option's style, so `options.cursor_line: {"background": 492}` with `cursor-line-color: red` paints red text on color 492. `cursor-line` covers every display row of the caret's line, including soft-wrapped rows, and extends from the end of the text to the editor's right edge. `bracket-match` styles the bracket after the caret and its partner while the selection is empty. As in the pinned TextArea, both also paint while the editor is unfocused; use `:focus` rules to limit them to the focused editor. From bottom to top, text cells layer the cursor line, syntax colors, the bracket match, the selection, and the caret. Field editors take both parts like document editors. Masked fields and fields with a `template` never paint either part, as with the options. These parts change paint only, so line wrapping, tab expansion, pointer hits, and the caret position use the same geometry with or without them.
+- ABI 1.123 gives editors with the built-in lexical `syntax` option (`rust` or `json`) the token parts `syntax-keyword`, `syntax-string`, `syntax-key`, `syntax-number`, `syntax-comment`, and `syntax-punctuation`, so a stylesheet themes the lexical colors without the optional `syntax` library feature. Each part layers over its token's default paint: keywords use color 5 (Rust keywords, and `true`, `false` and `null` in JSON), strings color 2, numbers color 3, and Rust `//` and nested `/* */` comments color 8. `syntax-key` styles a JSON object key, a string whose next non-space character is `:`, and defaults to the string color, so `syntax-key-color: cyan` tells keys from string values while an editor without the part paints exactly as before. Rust strings are never keys. `syntax-punctuation` styles brackets and delimiters (`{ } [ ] , :` in JSON, plus `( ) ; .` in Rust) and has no default paint. The names follow the `keyword`, `string`, `number`, `comment`, and `punctuation` capture names of [syntax themes](#editor-syntax-profiles), and `syntax-key` corresponds to the `json.label` and `property` captures. The parts resolve in the editor's current state, so `#doc:focus { syntax-keyword-color: red; }` applies only while it has focus and `!important` wins over a state rule. They take the place of the syntax colors in the editor layer order above, under the bracket match, selection, and caret. A `syntax_profile` paints from its theme and ignores these parts, masked fields never paint syntax, and formatted log `highlight` keeps its default colors.
 - Toggles and expanded choice lists support `indicator`, `indicator-selected`, `option-highlight`, and `option-disabled`. `option-highlight` layers over the focused cursor row's default paint, and `option-disabled` layers over a disabled row. `indicator` styles the `[ ]`, `( )`, or `on`/`off` marker over its row. `slider` layers over `indicator` on a switch's `on`/`off` marker, and `indicator-selected` styles a selected marker on top. `option-separator` layers over the muted rule of a separator row. Row text and widths stay the same.
 - Trees support `tree-guide`, `tree-folder`, `tree-file`, `tree-extension`, and `tree-hidden`. Declaring a `tree-guide` property replaces each two-cell indentation unit with `├─`, `└─`, `│ `, or blank guide cells in that style; without one, trees keep their space indentation. Guides use the same cells as the indentation, so labels, markers, row hits, and measured widths stay the same. The directory parts style entries listed by a directory provider and entries whose children come from a directory path. `tree-folder` styles a branch's marker and label, and `tree-file` a leaf's. `tree-extension` styles a file label from its last `.` when that is not the first character, and `tree-hidden` styles a label starting with `.`. From bottom to top, a label layers the row's cursor paint, the folder or file part, the extension, and the hidden part. Status suffixes keep the row paint.
 - Tables support `table-header-cursor`, `table-header-hover`, `table-fixed-cursor`, and `table-fixed-hover`. Header parts apply to the column header of the cursor's column in cell or column selection, to the row label of the cursor's row in cell or row selection, and to hovered header and label cells. Fixed parts apply to body cells in pinned rows or pinned columns that are under the cursor or hovered. Cursor parts require a focused table with a visible cursor and layer over hover parts, which layer over each cell's resolved paint, including padding. Footer cells keep their paint.
+- ABI 1.124 adds cursor parts for tabs, trees and tables. `tab-active` layers over the active tab's caption, including its padding and any `active_underline`, in a `tabs` pane header. Its default paint is cyan and bold, with an indexed color 4 background while the panes have focus, so `#tabs:focus { tab-active-background: #000080; }` replaces only the focused background. `tab-track` layers over the dim bar of a tab track, and `tab-indicator` over the cyan run under the active tab. `tree-cursor` layers over the cyan, bold paint of the focused tree's cursor row, under the directory parts. `table-cursor` overrides the table's `cursor_style` field by field, so its colors still follow the cursor's `foreground_priority` and `background_priority` against cell colors, and its text flags layer over the cursor cells' spans, under the header and fixed band parts. These parts appear only where the default cursor paint appears: an unfocused tree or table shows no cursor and so paints neither part. Collapsible pane titles keep their paint.
 - Markdown viewers support `markdown-strong`, `markdown-emphasis`, `markdown-strike`, `markdown-code`, `markdown-table-header`, and `markdown-table-line`. They layer in that order over each span's rendered style, so `markdown-strike-style: not strike` removes the strike. `markdown-code` styles inline code, and `markdown-table-line` styles the ` │ ` cell separators. Wrapping, heading rows, link targets, and streamed appends use the same rendered text. ABI 1.121 gives static `markdown` text nodes the same six parts in the same order, resolved in the node's own state, so `#notes:hover { markdown-code-color: blue; }` applies while the pointer is over the node and `!important` wins over `:hover`. Wrapping, resize and stylesheet reloads repaint the parts, and a node without Markdown part declarations keeps its rendered styles.
 
 Labels, rich text, markup, and button captions support `text-align` with `start`, `left`, `center`, `end`, `right`, or `justify`. Use `text-wrap: wrap` to break between words and `nowrap` to skip word wrapping. Leading spaces remain part of the first line's text. `text-overflow` selects grapheme-aware `fold`, `clip`, or `ellipsis` for long lines or words. Ellipsis mode also marks overflow caused by spaces at the end of a paragraph. Soft-wrapped lines can justify, and the final line of a paragraph starts at the left. A matching alignment declaration overrides the text value's alignment, and `initial` restores it. An explicit rich-text row reservation still controls the widget height. Text targets follow their painted cells, and an ellipsis has no target.
@@ -572,12 +617,12 @@ In ABI 1.80, any node can also set `maximizable` to allow or forbid [screen maxi
 
 | Node kind | Fields |
 | --- | --- |
-| `row`, `column` | `children` |
+| `row`, `column` | `children`, optional `item_grid` and `focusable` ([focusable containers](#focusable-containers), ABI 1.126) |
 | `label` | `text` |
 | `rich_text` | `spans`, optional `align`, `overflow`, `scroll_x`, `scroll_y`, and `rows` |
 | `markup` | trusted `source` and optional `rows` |
 | `button` | `text`, `action`, optional `disabled` |
-| `grid` | `columns`, `rows`, optional `column_gap` and `row_gap`, and `children` containing `column`, `row`, `node`, optional `column_span` and `row_span` |
+| `grid` | `columns`, `rows`, optional `column_gap`, `row_gap` and `focusable`, and `children` containing `column`, `row`, `node`, optional `column_span` and `row_span` |
 | `dock` | `content` node and `docks` containing `edge`, `length`, and `node` |
 | `layers` | `base` node and `overlays` containing `x`, `y`, `columns`, `rows`, and `node` |
 | `scroll` | `columns` and `rows` of the content extent, optional `x` and `y` offsets, and `content` node |
@@ -916,6 +961,47 @@ outcome includes the selected keys in view order.
   mode rejects the option, as do `max_length: 0`, an unknown `type` and
   an invalid pattern. Rust exposes `FieldRestriction`, `FieldInputType`,
   `Editor::set_restriction` and `EditEvent::Restricted`.
+- ABI 1.125 adds field suggestion menus. Set a field's
+  `suggestion_menu` option to `true`, or to an object with `rows` (a
+  positive number of visible candidate rows, default 6), to list the
+  field's candidates in a floating menu while it has focus. The menu uses
+  the floating select's surface, so it paints over the screen below
+  popovers, tooltips and notifications, owns pointer input over its rows,
+  and has one cell of padding on each side. It is as wide as the field
+  and sits on the rows below it, or above it when the rows below would
+  leave the screen, then clamps to the screen. Candidates are the
+  provider's visible `completion` first, then the matching static
+  `suggestions` (case-sensitive prefix up to the caret) in their order,
+  without duplicates or the current value. An edit that changes the value
+  (typing, paste, deletion, cut, undo and redo) opens the menu with its
+  first candidate highlighted, and an edit that empties the field closes
+  it. The menu shows only while at least one candidate matches, so a
+  provider result that arrives later shows it. Down opens a closed menu
+  that has candidates, including on an empty field. While the menu is
+  open, Up and Down move the highlight without wrapping and scroll it into
+  view, Enter or Tab accepts it, and Escape closes the menu without
+  changing the value. These keys without modifiers win over application
+  shortcuts only while the menu is open (or, for Down, while it can
+  open); otherwise Enter submits, Tab moves focus and shortcuts apply as
+  usual. A primary press on a row accepts that row, the wheel scrolls the
+  rows without moving the highlight, a press on the field moves the caret
+  and keeps the menu, and a press anywhere else closes it. Losing focus
+  closes the menu. Accepting replaces the whole value as one undoable
+  edit, puts the caret at its end, closes the menu and reports the same
+  `changed` edit and `field_validation` events as typing. A candidate the
+  field's `restrict` option rejects reports `restricted` like
+  `apply_editor_suggestion`, keeps the value and keeps the menu open with
+  that candidate highlighted. Masked fields, fields with a `template` and
+  document editors reject the option; a field that is later masked or
+  read-only keeps its menu closed. `widget_state` adds `suggestion_menu`
+  with `open`, the `highlighted` candidate index (null while closed),
+  `scroll`, the current `candidates` and the painted `bounds` (`x`, `y`,
+  `width`, `height`, or null). Rows report the `pointer` shape and the
+  field keeps `text`. The `suggestion-menu` part styles every row and
+  `suggestion-menu-highlight` styles the highlighted row over a default
+  cyan bold highlight. Rust exposes `FieldSuggestionMenu`,
+  `Editor::set_suggestion_menu`, `Editor::suggestion_menu_candidates`,
+  `Session::field_suggestion_menu` and `FieldSuggestionMenuState`.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.
@@ -1275,6 +1361,23 @@ Results are accepted per ticket in any order, and tickets for a
 removed entry or a changed directory path are rejected. The cursor
 stays on the current node and is revealed after the layout changes.
 A sibling group without branches leaves the key unhandled.
+
+ABI 1.122 adds an optional `expanded` array of entry keys to a `tree`,
+such as `"expanded":[10,30]`, to start those branches open. Each key must
+name a configured `branch` or `directory` entry; a missing key, a leaf, or
+an entry that only a directory result supplies rejects the submission as an
+invalid widget and keeps the previous mount. The declaration applies when
+the tree first mounts. A keyed resubmission keeps the user's current
+expansion, so a branch the user collapsed stays collapsed, and only opens
+declared entries that the previous tree did not have as branches. A
+declared static branch opens without reporting `tree_expanded`. A declared
+directory reports `directory_requested` as a user expansion would, one
+ticket per directory in tree order, queued when the submission mounts.
+Declared entries on a suspended screen open, and report their requests,
+when that screen becomes active. The cursor stays on the first row. A tree
+without `expanded` starts with every branch closed. Rust uses
+`Tree::with_expanded`. C, C++, Python, Go, and Lua reach trees only
+through the JSON `submit` document, so they need no new functions.
 
 A `table` takes `columns` with `key`, `header`, `width`, and optional
 `footer`, plus `rows` with `key` and a `cells` object keyed by column ID.
@@ -2023,7 +2126,8 @@ reports `"available": true` with the installed grammars, their parser ABI,
 and the theme and profile names. A library built without the feature replies
 `{"available": false, "grammars": [], "themes": [], "profiles": []}`, rejects
 every syntax mutation as unsupported, and rejects a scene that selects a
-profile. The legacy `syntax` option keeps its lexical highlighter in both
+profile. The legacy `syntax` option keeps its lexical highlighter and its
+[token parts](#theme-palettes) in both
 builds.
 
 A theme maps exact capture names to style fields: `foreground` and

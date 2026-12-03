@@ -1,0 +1,34 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":30,"rows":6}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"columns":30,"kind":"resized","rows":6}}}
+{"request":{"op":"submit","root":{"kind":"tree","key":1,"rows":6,"entries":[{"key":10,"label":"lib","children":{"branch":[{"key":11,"label":"lib.rs"}]}},{"key":20,"label":"src","children":{"directory":"src"}},{"key":30,"label":"README"},{"key":40,"label":"docs","children":{"branch":[{"key":41,"label":"guides","children":{"directory":"guides"}}]}}],"expanded":[41,20,10]}},"expect":{}}
+{"request":{"op":"poll_widget"},"expect":{"generation":1,"key":1,"outcome":{"item":20,"kind":"directory_requested","path":"src","ticket":1}}}
+{"request":{"op":"poll_widget"},"expect":{"generation":1,"key":1,"outcome":{"item":41,"kind":"directory_requested","path":"guides","ticket":2}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":10,"expanded":[10,20,41],"kind":"tree"}}
+{"request":{"op":"draw"},"expect":{"focus":1},"cells":[[0,0,"▾ lib"],[2,1,"· lib.rs"],[0,2,"▾ src (loading)"],[0,3,"· README"],[0,4,"▸ docs"]]}
+{"request":{"op":"finish_directory","key":1,"ticket":1,"result":{"entries":[{"key":21,"label":"main.rs"}]}},"expect":{"accepted":true}}
+{"request":{"op":"finish_directory","key":1,"ticket":2,"result":{"error":"denied"}},"expect":{"accepted":true}}
+{"request":{"op":"draw"},"expect":{"focus":1},"cells":[[0,2,"▾ src"],[2,3,"· main.rs"],[0,4,"· README"],[0,5,"▸ docs"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"generation":1,"key":1,"outcome":{"expanded":false,"item":10,"kind":"tree_expanded"}}}
+{"request":{"op":"submit","root":{"kind":"tree","key":1,"rows":6,"entries":[{"key":10,"label":"lib","children":{"branch":[{"key":11,"label":"lib.rs"}]}},{"key":20,"label":"src","children":{"directory":"src"}},{"key":30,"label":"README"},{"key":40,"label":"docs","children":{"branch":[{"key":41,"label":"guides","children":{"directory":"guides"}}]}}],"expanded":[41,20,10]}},"expect":{}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":10,"expanded":[20,41],"kind":"tree"}}
+{"request":{"op":"submit","root":{"kind":"tree","key":1,"rows":6,"entries":[{"key":10,"label":"lib","children":{"branch":[{"key":11,"label":"lib.rs"}]}},{"key":20,"label":"src","children":{"directory":"src"}},{"key":30,"label":"README"},{"key":40,"label":"docs","children":{"branch":[{"key":41,"label":"guides","children":{"directory":"guides"}}]}}]}},"expect":{}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":10,"expanded":[20,41],"kind":"tree"}}
+{"request":{"op":"submit","root":{"kind":"tree","key":1,"rows":6,"entries":[{"key":10,"label":"lib","children":{"branch":[{"key":11,"label":"lib.rs"}]}},{"key":20,"label":"src","children":{"directory":"src"}},{"key":30,"label":"README"},{"key":40,"label":"docs","children":{"branch":[{"key":41,"label":"guides","children":{"directory":"guides"}}]}},{"key":50,"label":"fresh","children":{"directory":"fresh"}}],"expanded":[10,50]}},"expect":{}}
+{"request":{"op":"poll_widget"},"expect":{"generation":1,"key":1,"outcome":{"item":50,"kind":"directory_requested","path":"fresh","ticket":3}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":10,"expanded":[20,41,50],"kind":"tree"}}
+{"request":{"op":"draw"},"expect":{"focus":1},"cells":[[0,0,"▸ lib"],[0,1,"▾ src"],[2,2,"· main.rs"],[0,3,"· README"],[0,4,"▸ docs"],[0,5,"▾ fresh (loading)"]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"right","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"target":1}}
+{"request":{"op":"poll_widget"},"expect":{"generation":1,"key":1,"outcome":{"expanded":true,"item":10,"kind":"tree_expanded"}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"label","key":2,"text":"gone"}},"expect":{}}
+{"request":{"op":"submit","root":{"kind":"tree","key":1,"rows":6,"entries":[{"key":10,"label":"lib","children":{"branch":[{"key":11,"label":"lib.rs"}]}},{"key":20,"label":"src","children":{"directory":"src"}},{"key":30,"label":"README"},{"key":40,"label":"docs","children":{"branch":[{"key":41,"label":"guides","children":{"directory":"guides"}}]}}],"expanded":[20]}},"expect":{}}
+{"request":{"op":"poll_widget"},"expect":{"generation":3,"key":1,"outcome":{"item":20,"kind":"directory_requested","path":"src","ticket":4}}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"widget_state","key":1},"expect":{"cursor":10,"expanded":[20],"kind":"tree"}}

@@ -9,6 +9,7 @@ use crate::{
     AttributedRichText, AttributedTextSpan, EditorSyntax, InteractionInput, KeyPhase, KeySymbol,
     Modifiers, RichText, TextSpan, TextStyle,
     parts::{Part, PartStyle, WidgetParts},
+    syntax::SyntaxToken,
     syntax_profile::SyntaxPaint,
 };
 
@@ -113,6 +114,7 @@ pub struct Editor {
     /// Highest completion revision ever issued, kept across provider removal
     /// so a re-added provider never reuses a revision an old ticket carries.
     completion_revision: u64,
+    suggestion_menu: Option<crate::field_suggestion_menu::MenuState>,
     pub read_only: bool,
     pub validation: Validation,
     validators: Vec<crate::FieldValidator>,
@@ -166,6 +168,7 @@ impl Editor {
             suggestions: Vec::new(),
             completion: None,
             completion_revision: 0,
+            suggestion_menu: None,
             read_only: false,
             validation: Validation::None,
             validators: Vec::new(),
@@ -233,6 +236,11 @@ impl Editor {
             };
         }
         self.retain_completion(previous);
+        if let (Some(menu), Some(old)) = (&mut self.suggestion_menu, previous.suggestion_menu)
+            && menu.config == old.config
+        {
+            *menu = old;
+        }
     }
 
     /// Keep an unchanged provider's revision, pending request and cache. A
@@ -291,6 +299,9 @@ impl Editor {
         }
         if self.restriction.is_some() {
             return Err("input restrictions require a field without a template");
+        }
+        if self.suggestion_menu.is_some() {
+            return Err("suggestion menus require a field without a template");
         }
         if self.template.as_ref() == Some(&template) {
             return Ok(());
@@ -548,6 +559,94 @@ impl Editor {
             .iter()
             .map(String::as_str)
             .filter(move |candidate| self.mode == EditMode::Field && candidate.starts_with(prefix))
+    }
+
+    /// Configure an opt-in floating suggestion menu for a field.
+    ///
+    /// Masked fields, fields with a template and document editors are rejected.
+    /// Reconfiguring with the same options keeps the menu's open state.
+    pub fn set_suggestion_menu(
+        &mut self,
+        menu: Option<crate::FieldSuggestionMenu>,
+    ) -> Result<(), &'static str> {
+        let Some(config) = menu else {
+            self.suggestion_menu = None;
+            return Ok(());
+        };
+        if self.mode != EditMode::Field || self.template.is_some() || self.mask.is_some() {
+            return Err("suggestion menus require an unmasked field without a template");
+        }
+        if self
+            .suggestion_menu
+            .is_none_or(|state| state.config != config)
+        {
+            self.suggestion_menu = Some(crate::field_suggestion_menu::MenuState::new(config));
+        }
+        Ok(())
+    }
+
+    /// The configured suggestion menu.
+    pub fn suggestion_menu(&self) -> Option<crate::FieldSuggestionMenu> {
+        self.suggestion_menu.map(|state| state.config)
+    }
+
+    /// Candidates a suggestion menu offers for the current value: the
+    /// provider's visible completion first, then matching static suggestions
+    /// in their configured order. Duplicates and the current value are left out.
+    pub fn suggestion_menu_candidates(&self) -> Vec<String> {
+        let mut candidates: Vec<String> = Vec::new();
+        let provider = self.completion_preview().map(|(text, _)| text);
+        for candidate in provider.into_iter().chain(self.suggestions()) {
+            if candidate != self.value() && !candidates.iter().any(|seen| seen == candidate) {
+                candidates.push(candidate.to_owned());
+            }
+        }
+        candidates
+    }
+
+    /// The menu's runtime state when it can show on this field. A mask added
+    /// after configuration, or read-only mode, keeps the menu closed.
+    pub(crate) fn suggestion_menu_state(&self) -> Option<&crate::field_suggestion_menu::MenuState> {
+        self.suggestion_menu
+            .as_ref()
+            .filter(|_| self.mask.is_none() && self.template.is_none() && !self.read_only)
+    }
+
+    pub(crate) fn suggestion_menu_state_mut(
+        &mut self,
+    ) -> Option<&mut crate::field_suggestion_menu::MenuState> {
+        let usable = self.mask.is_none() && self.template.is_none() && !self.read_only;
+        self.suggestion_menu.as_mut().filter(|_| usable)
+    }
+
+    /// Open the menu after an edit with its first candidate highlighted. An
+    /// emptied field closes it.
+    pub(crate) fn reopen_suggestion_menu(&mut self) {
+        let open = !self.value().is_empty();
+        if let Some(state) = self.suggestion_menu_state_mut() {
+            state.reset(open);
+        }
+    }
+
+    /// Close the suggestion menu. Returns whether it was open.
+    pub(crate) fn close_suggestion_menu(&mut self) -> bool {
+        match &mut self.suggestion_menu {
+            Some(state) if state.open => {
+                state.reset(false);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Replace the value with a menu candidate and put the caret at its end.
+    pub(crate) fn accept_menu_candidate(&mut self, candidate: &str) -> EditEvent {
+        let event = self.replace(0..self.value().len(), candidate);
+        if event == EditEvent::Changed {
+            let end = self.value().len();
+            self.move_to(end, false);
+        }
+        event
     }
 
     pub fn apply_suggestion(&mut self, index: usize) -> EditEvent {
@@ -1427,9 +1526,16 @@ pub(crate) struct EditorPaint {
     gutter: Option<PartStyle>,
     cursor_line: Option<PartStyle>,
     bracket_match: Option<PartStyle>,
+    /// Lexical token parts, indexed by [`SyntaxToken`].
+    tokens: [Option<PartStyle>; SyntaxToken::ALL.len()],
 }
 
 impl EditorPaint {
+    /// A lexical token's paint: its part over its default style.
+    fn token(&self, token: SyntaxToken) -> PartStyle {
+        PartStyle::layer(self.tokens[token as usize], token.default_style().into())
+    }
+
     fn new(editor: &Editor, selection_style: TextStyle, parts: Option<&WidgetParts>) -> Self {
         let part = |part| parts.and_then(|parts| parts.get(part));
         let selection = PartStyle::layer(part(Part::Selection), selection_style.into());
@@ -1449,6 +1555,7 @@ impl EditorPaint {
             gutter: part(Part::Gutter),
             cursor_line: decoration(part(Part::CursorLine), editor.cursor_line),
             bracket_match: decoration(part(Part::BracketMatch), editor.matching_bracket),
+            tokens: SyntaxToken::ALL.map(|token| part(token.part())),
         }
     }
 
@@ -1487,7 +1594,7 @@ pub(crate) fn caret_blink_visible(epoch: std::time::Duration, now: std::time::Du
 }
 
 struct EditorStyles {
-    highlights: Vec<(Range<usize>, TextStyle)>,
+    highlights: Vec<(Range<usize>, PartStyle)>,
     index: usize,
     syntax: Option<SyntaxPaint>,
     selection: Range<usize>,
@@ -1512,7 +1619,14 @@ impl EditorStyles {
             highlights: editor
                 .syntax
                 .filter(|_| editor.mask.is_none() && syntax.is_none())
-                .map_or_else(Vec::new, |syntax| syntax.highlights(editor.value())),
+                .map_or_else(Vec::new, |syntax| {
+                    syntax
+                        .tokens(editor.value())
+                        .into_iter()
+                        .map(|(range, token)| (range, paint.token(token)))
+                        .filter(|(_, style)| *style != PartStyle::default())
+                        .collect()
+                }),
             index: 0,
             syntax,
             selection: editor.selection(),
@@ -1614,7 +1728,7 @@ impl EditorStyles {
             .highlights
             .get(self.index)
             .filter(|(range, _)| range.contains(&offset))
-            .map_or_else(PartStyle::default, |(_, style)| PartStyle::from(*style))
+            .map_or_else(PartStyle::default, |(_, style)| *style)
             .over(line);
         // Like Textual, syntax colors paint over the cursor line and the
         // bracket style paints over both.

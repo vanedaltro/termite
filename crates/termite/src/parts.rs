@@ -117,10 +117,23 @@ pub(crate) enum Part {
     MarkdownCode,
     MarkdownTableHeader,
     MarkdownTableLine,
+    SyntaxKeyword,
+    SyntaxString,
+    SyntaxKey,
+    SyntaxNumber,
+    SyntaxComment,
+    SyntaxPunctuation,
+    TabActive,
+    TabTrack,
+    TabIndicator,
+    TreeCursor,
+    TableCursor,
+    SuggestionMenu,
+    SuggestionMenuHighlight,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::MarkdownTableLine as usize + 1;
+    pub(crate) const COUNT: usize = Self::SuggestionMenuHighlight as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -150,6 +163,19 @@ impl Part {
         Self::MarkdownCode,
         Self::MarkdownTableHeader,
         Self::MarkdownTableLine,
+        Self::SyntaxKeyword,
+        Self::SyntaxString,
+        Self::SyntaxKey,
+        Self::SyntaxNumber,
+        Self::SyntaxComment,
+        Self::SyntaxPunctuation,
+        Self::TabActive,
+        Self::TabTrack,
+        Self::TabIndicator,
+        Self::TreeCursor,
+        Self::TableCursor,
+        Self::SuggestionMenu,
+        Self::SuggestionMenuHighlight,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -183,14 +209,35 @@ impl Part {
             Self::MarkdownCode => "markdown-code",
             Self::MarkdownTableHeader => "markdown-table-header",
             Self::MarkdownTableLine => "markdown-table-line",
+            Self::SyntaxKeyword => "syntax-keyword",
+            Self::SyntaxString => "syntax-string",
+            Self::SyntaxKey => "syntax-key",
+            Self::SyntaxNumber => "syntax-number",
+            Self::SyntaxComment => "syntax-comment",
+            Self::SyntaxPunctuation => "syntax-punctuation",
+            Self::TabActive => "tab-active",
+            Self::TabTrack => "tab-track",
+            Self::TabIndicator => "tab-indicator",
+            Self::TreeCursor => "tree-cursor",
+            Self::TableCursor => "table-cursor",
+            Self::SuggestionMenu => "suggestion-menu",
+            Self::SuggestionMenuHighlight => "suggestion-menu-highlight",
         }
     }
 }
 
 /// Resolved part styles for one widget in its current state.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct WidgetParts {
     parts: [Option<PartStyle>; Part::COUNT],
+}
+
+impl Default for WidgetParts {
+    fn default() -> Self {
+        Self {
+            parts: [None; Part::COUNT],
+        }
+    }
 }
 
 impl WidgetParts {

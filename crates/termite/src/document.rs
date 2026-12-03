@@ -1792,8 +1792,41 @@ struct SceneNode {
     stage_interval_ms: Option<u64>,
     item_grid: Option<SceneItemGrid>,
     loading: Option<SceneLoading>,
+    focusable: Option<SceneFocusable>,
     #[serde(flatten)]
     layout: SceneLayout,
+}
+
+/// Container focus: `true` or `false`, or options that also make the
+/// container focusable.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneFocusable {
+    Flag(bool),
+    Options(SceneFocusOptions),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneFocusOptions {
+    action: Option<crate::ActionId>,
+    #[serde(default)]
+    disabled: bool,
+}
+
+impl SceneFocusable {
+    fn apply(self, node: Node) -> Node {
+        match self {
+            Self::Flag(enabled) => node.focusable(enabled),
+            Self::Options(SceneFocusOptions { action, disabled }) => {
+                let node = match action {
+                    Some(action) => node.with_activation(action),
+                    None => node.focusable(true),
+                };
+                if disabled { node.disabled() } else { node }
+            }
+        }
+    }
 }
 
 /// A loading state: `true` for the default indicator, `false` for none, or a
@@ -2037,6 +2070,9 @@ enum SceneLayout {
         entries: Vec<SceneTreeEntry>,
         #[serde(default = "one")]
         rows: u16,
+        /// Configured branch keys that start expanded on first mount.
+        #[serde(default)]
+        expanded: Vec<Key>,
     },
     Log {
         limit: Option<usize>,
@@ -2148,6 +2184,16 @@ struct SceneEditorOptions {
     matching_bracket: Option<SceneTextStyle>,
     caret_blink: bool,
     restrict: Option<crate::FieldRestriction>,
+    suggestion_menu: Option<SceneSuggestionMenu>,
+}
+
+/// `true` enables a field's suggestion menu with default options; an object
+/// sets them.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneSuggestionMenu {
+    Enabled(bool),
+    Options(crate::FieldSuggestionMenu),
 }
 
 impl SceneEditorOptions {
@@ -2190,6 +2236,11 @@ impl SceneEditorOptions {
         editor.set_cursor_decorations(style(self.cursor_line)?, style(self.matching_bracket)?)?;
         editor.caret_blink = self.caret_blink;
         editor.set_restriction(self.restrict)?;
+        editor.set_suggestion_menu(match self.suggestion_menu {
+            None | Some(SceneSuggestionMenu::Enabled(false)) => None,
+            Some(SceneSuggestionMenu::Enabled(true)) => Some(crate::FieldSuggestionMenu::new()),
+            Some(SceneSuggestionMenu::Options(menu)) => Some(menu),
+        })?;
         Ok(editor)
     }
 }
@@ -2469,6 +2520,7 @@ impl SceneNode {
             stage_interval_ms,
             item_grid,
             loading,
+            focusable,
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -2514,6 +2566,9 @@ impl SceneNode {
         }
         if let Some(cover) = loading.map(SceneLoading::build).transpose()?.flatten() {
             node = node.with_loading(cover);
+        }
+        if let Some(focusable) = focusable {
+            node = focusable.apply(node);
         }
         Ok(node)
     }
@@ -2919,17 +2974,20 @@ impl SceneLayout {
                 }
                 Node::widget(key, Widget::table(table))
             }
-            Self::Tree { entries, rows } => {
+            Self::Tree {
+                entries,
+                rows,
+                expanded,
+            } => {
                 let mut labels = Vec::new();
                 let entries = entries
                     .into_iter()
                     .map(|entry| entry.build(&mut labels))
                     .collect::<Result<_, _>>()?;
-                let tree = labels
-                    .into_iter()
-                    .fold(Tree::new(entries, rows), |tree, (key, label)| {
-                        tree.with_styled_label(key, label)
-                    });
+                let tree = labels.into_iter().fold(
+                    Tree::new(entries, rows).with_expanded(expanded),
+                    |tree, (key, label)| tree.with_styled_label(key, label),
+                );
                 Node::widget(key, Widget::tree(tree))
             }
             Self::Log {
@@ -4210,6 +4268,13 @@ impl Request {
                 if matches!(session.widget(key), Some(Widget::Markdown(_) | Widget::Editor(_))) {
                     session.inspect_frame()?;
                 }
+                let suggestion_menu = match session.widget(key) {
+                    Some(Widget::Editor(_)) => session
+                        .field_suggestion_menu(key)?
+                        .map(|menu| Ok::<_, Error>((menu, session.select_menu_bounds(key)?)))
+                        .transpose()?,
+                    _ => None,
+                };
                 match session.widget(key) {
                 Some(Widget::Editor(widget)) => {
                     let editor = &widget.editor;
@@ -4221,6 +4286,15 @@ impl Request {
                     });
                     if let Some(completion) = editor.completion_state() {
                         state["completion"] = json!(completion);
+                    }
+                    if let Some((menu, bounds)) = suggestion_menu {
+                        state["suggestion_menu"] = json!({
+                            "open": menu.open, "highlighted": menu.highlighted,
+                            "scroll": menu.scroll, "candidates": menu.candidates,
+                            "bounds": bounds.map(|menu| {
+                                json!({"x": menu.x, "y": menu.y, "width": menu.width, "height": menu.height})
+                            }),
+                        });
                     }
                     state
                 }

@@ -13,6 +13,7 @@ mod chrome;
 mod color_policy;
 mod component;
 mod component_notifications;
+mod container_focus;
 mod decoration;
 mod deferred_mount;
 pub mod document;
@@ -21,6 +22,7 @@ mod editor;
 mod effects;
 mod field_completion;
 mod field_restriction;
+mod field_suggestion_menu;
 mod field_validation;
 mod input;
 mod input_template;
@@ -107,6 +109,9 @@ pub use field_completion::{
     MAX_COMPLETION_CACHE,
 };
 pub use field_restriction::{FieldInputType, FieldRestriction};
+pub use field_suggestion_menu::{
+    DEFAULT_SUGGESTION_MENU_ROWS, FieldSuggestionMenu, FieldSuggestionMenuState,
+};
 pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
@@ -559,6 +564,7 @@ impl Session {
         }
         self.buttons = buttons.into_iter().collect();
         let previous = self.root.replace(root);
+        self.open_initial_trees();
         self.reactive.acknowledge_composition(&self.components);
         self.mount_loading(&changes);
         self.reconcile_maximized();
@@ -578,6 +584,25 @@ impl Session {
         self.reconcile_tooltip();
         self.invalidate(Invalidation::Layout);
         Ok(changes)
+    }
+
+    /// Open declared tree branches on the active view and queue the
+    /// directory requests they issue. A suspended view waits until it is
+    /// active again, so its requests reach the host with live generations.
+    pub(crate) fn open_initial_trees(&mut self) {
+        if self.navigation.editing_inactive {
+            return;
+        }
+        let Some(root) = self.root.as_mut() else {
+            return;
+        };
+        let mut ticket = self.next_directory_ticket;
+        let mut requests = Vec::new();
+        root.open_initial_trees(&mut ticket, &mut requests);
+        self.next_directory_ticket = ticket;
+        for (key, outcome) in requests {
+            self.queue_widget(key, outcome);
+        }
     }
 
     /// Mounted components in view traversal order.

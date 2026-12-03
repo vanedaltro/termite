@@ -109,6 +109,10 @@ pub struct Tree {
     follow_cursor: bool,
     pub rows: u16,
     styled_labels: BTreeMap<Key, AttributedRichText>,
+    /// Configured branches declared open on first mount.
+    initial: BTreeSet<Key>,
+    /// Declared branches still waiting for the session to open them.
+    opening: BTreeSet<Key>,
 }
 
 struct Visible<'a> {
@@ -133,7 +137,22 @@ impl Tree {
             follow_cursor: true,
             rows: rows.max(1),
             styled_labels: BTreeMap::new(),
+            initial: BTreeSet::new(),
+            opening: BTreeSet::new(),
         }
+    }
+
+    /// Declare configured branches that start expanded when the tree first mounts.
+    ///
+    /// Each key must name a configured branch or directory entry. The
+    /// declaration applies once: a keyed resubmission keeps the user's
+    /// current expansion and only opens declared entries that are new.
+    /// Directory entries request their listing as a user expansion would,
+    /// and the cursor stays on the first row.
+    pub fn with_expanded(mut self, keys: impl IntoIterator<Item = Key>) -> Self {
+        self.initial.extend(keys);
+        self.opening = self.initial.clone();
+        self
     }
 
     /// Show an attributed label for the configured entry with `key` instead of its plain label.
@@ -157,6 +176,44 @@ impl Tree {
                 .styled_labels
                 .iter()
                 .all(|(key, text)| keys.contains(key) && label::valid(text))
+            && self
+                .initial
+                .iter()
+                .all(|&key| find(&self.entries, key).is_some_and(expandable))
+    }
+
+    /// Open declared branches that have not been opened yet, in tree order.
+    ///
+    /// Returns the directory requests the expansion issued; each takes its
+    /// own ticket, counting up from `ticket`.
+    pub(crate) fn open_initial(&mut self, ticket: &mut u64) -> Vec<WidgetOutcome> {
+        fn order(entries: &[TreeNode], wanted: &BTreeSet<Key>, out: &mut Vec<Key>) {
+            for entry in entries {
+                if wanted.contains(&entry.key) {
+                    out.push(entry.key);
+                }
+                order(entry.children.entries(), wanted, out);
+            }
+        }
+        if self.opening.is_empty() {
+            return Vec::new();
+        }
+        let opening = std::mem::take(&mut self.opening);
+        let mut keys = Vec::new();
+        order(&self.entries, &opening, &mut keys);
+        let mut requests = Vec::new();
+        for key in keys {
+            if self.expanded.contains(&key) {
+                continue;
+            }
+            if let Some(outcome @ WidgetOutcome::DirectoryRequested { .. }) =
+                self.expand(key, *ticket)
+            {
+                *ticket = ticket.checked_add(1).expect("directory tickets exhausted");
+                requests.push(outcome);
+            }
+        }
+        requests
     }
 
     fn visible(&self) -> Vec<Visible<'_>> {
@@ -231,6 +288,14 @@ impl Tree {
             .or(self.cursor);
         self.scroll = old.scroll;
         self.follow_cursor = old.follow_cursor || self.cursor != old.cursor;
+        // Declared branches open again only when the previous tree had no
+        // expandable entry with that key; otherwise the user's state wins.
+        self.opening = self
+            .initial
+            .iter()
+            .copied()
+            .filter(|&key| !find(&old.entries, key).is_some_and(expandable))
+            .collect();
     }
 
     pub(crate) fn key(
@@ -549,6 +614,10 @@ impl Tree {
             let row = &visible[index];
             let current = focused && self.cursor == Some(row.entry.key);
             let base = PartStyle::from(Self::row_style(current));
+            let base = match parts.get(Part::TreeCursor) {
+                Some(cursor) if current => cursor.over(base),
+                _ => base,
+            };
             let [indent, marker, name, suffix] = self.entry_segments(row);
             match parts.get(Part::TreeGuide) {
                 Some(guide) if row.depth > 0 => {
@@ -690,6 +759,10 @@ fn branch_target(visible: &[Visible<'_>], index: usize, key: &KeySymbol) -> Opti
         KeySymbol::Down => next_sibling(index).or_else(next_branch),
         _ => None,
     }
+}
+
+fn expandable(node: &TreeNode) -> bool {
+    !matches!(node.children, NodeChildren::Leaf)
 }
 
 fn collect_keys(entries: &[TreeNode], keys: &mut HashSet<Key>) -> bool {
