@@ -20,6 +20,19 @@ jobs:
           OPENSPEC_TELEMETRY: '0'
         run: npm exec --yes --package=@fission-ai/openspec@2.0.0 -- openspec validate --all --strict
 
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit advisories, licenses, bans and sources
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+      - name: Package the published crates
+        # Stable Cargo packages both crates together, resolving termite-tui's
+        # termite-render dependency against the freshly packaged copy.
+        run: cargo package --locked -p termite-render -p termite-tui
+
   consumers:
     strategy:
       fail-fast: false

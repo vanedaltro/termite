@@ -3,7 +3,13 @@ name = "termite-render"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-publish = false
+description = "Alloc-only cell renderer and frame format behind Termite's terminal UI runtime"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["tui", "terminal", "rendering", "no-std", "cells"]
+categories = ["command-line-interface", "rendering", "no-std"]
 
 [dependencies]
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }

@@ -447,6 +447,29 @@ Gallery **F4** shows a chart, calendar, progress bar, sparkline, and custom cell
 
 ![Termite widget gallery with a line and scatter chart next to a February calendar, above progress and custom drawing](docs/screenshots/gallery-visuals.png)
 
+## Development tasks
+
+The [`justfile`](justfile) collects the common commands. Install
+[just](https://github.com/casey/just) (`brew install just` or
+`cargo install just`), then run `just` to list every recipe:
+
+```sh
+just build            # build the workspace
+just test             # run every Rust test
+just replay           # replay all shared fixtures natively
+just verify           # format check, tests, replay, specs and README snippets
+just ci               # everything CI runs, including all six installed APIs
+just gallery          # run the widget gallery
+just app monitor      # run an example app: launcher, requests, monitor, calculator
+just showcase editor  # run a showcase scene: notes, signals, controls, editor
+just quickstart go    # run the quick start in rust, python, go, c, cpp or lua
+just debug gallery    # run an example with full backtraces
+just screenshots      # re-render the README screenshots
+```
+
+Set `GO`, `LUA`, `LUA_PKG_CONFIG` or `NODE_PATH` to point the recipes at
+other toolchains; `just consumers` finds Homebrew's `lua@5.4` by itself.
+
 ## Run the example apps
 
 ```sh
@@ -565,3 +588,16 @@ The native API is in `crates/termite`. The foreign ABI and snapshot format are d
 Termite owns its terminal cell diffs and output adapters. It uses Crossterm for terminal I/O and supports optional Termina, Termion, and Termwiz profiles. The rendering crates use unicode-segmentation and unicode-width to measure text. Cargo metadata records dependency licenses.
 
 Milestone 6 requires a Ratatui-free dependency graph and verification of the complete terminal UI feature catalog of Textual 8.2.8. The [support matrix](docs/support-matrix.md) links verified behavior to its checks and records platform coverage. The [OpenSpec release plan](openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) tracks acceptance.
+
+## License
+
+Termite is licensed under either of the [Apache License, Version
+2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option. The
+bundled syntax highlighting queries come from Textual and keep their MIT
+notice in
+[`crates/termite/src/syntax_queries/NOTICE`](crates/termite/src/syntax_queries/NOTICE).
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in Termite by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.

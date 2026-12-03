@@ -1,0 +1,121 @@
+name: Release
+
+# Push a tag such as `v0.1.0` to release. The tag must match the crate
+# versions, and CHANGELOG.md must have a `## [0.1.0]` section.
+#
+# Running the workflow by hand is a dry run: it builds the C library archives
+# and runs `cargo publish --dry-run`, but creates no release and publishes
+# nothing.
+#
+# crates.io publishing needs a `CARGO_REGISTRY_TOKEN` repository secret. Without
+# it, the GitHub release is still created and publishing is skipped.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        name: Check the tag, crate versions and changelog agree
+        run: |
+          version() { cargo metadata --no-deps --format-version 1 \
+              | python3 -c "import json,sys; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name']=='$1'))"; }
+          tui=$(version termite-tui); render=$(version termite-render); ffi=$(version termite-tui-ffi)
+          if [ "$tui" != "$render" ] || [ "$tui" != "$ffi" ]; then
+              echo "::error::crate versions differ: termite-tui $tui, termite-render $render, termite-tui-ffi $ffi"; exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+              if [ "$GITHUB_REF_NAME" != "v$tui" ]; then
+                  echo "::error::tag $GITHUB_REF_NAME does not match crate version $tui"; exit 1
+              fi
+              echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+          grep -q "^## \[$tui\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## [$tui]' section"; exit 1; }
+          echo "version=$tui" >> "$GITHUB_OUTPUT"
+
+  c-library:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            library: libtermite_ffi.so
+          - os: macos-15
+            target: aarch64-apple-darwin
+            library: libtermite_ffi.dylib
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the C ABI library
+        run: cargo build --locked --release -p termite-tui-ffi --target ${{ matrix.target }}
+      - name: Package the library, headers and licenses
+        run: |
+          name="termite-${{ needs.version.outputs.version }}-${{ matrix.target }}"
+          mkdir -p "$name/lib" "$name/include"
+          cp "target/${{ matrix.target }}/release/${{ matrix.library }}" "$name/lib/"
+          cp crates/termite-ffi/include/termite.h bindings/cpp/termite.hpp bindings/cpp/termite_authoring.hpp "$name/include/"
+          cp LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md "$name/"
+          tar -czf "$name.tar.gz" "$name"
+          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c-library-${{ matrix.target }}
+          path: termite-*.tar.gz*
+
+  github-release:
+    needs: [version, c-library]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: c-library-*
+          merge-multiple: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # The release notes are this version's CHANGELOG section.
+          awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" termite-*.tar.gz termite-*.tar.gz.sha256 \
+              --title "Termite $VERSION" --notes-file notes.md --verify-tag
+
+  crates-io:
+    needs: [version, c-library]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish termite-render, then termite-tui
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          RELEASE: ${{ needs.version.outputs.release }}
+        run: |
+          if [ "$RELEASE" != true ] || [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+              [ "$RELEASE" = true ] && echo "::warning::CARGO_REGISTRY_TOKEN is not set; skipping crates.io publishing"
+              cargo publish --locked --dry-run -p termite-render
+              cargo package --locked -p termite-render -p termite-tui
+              exit 0
+          fi
+          # `cargo publish` waits until crates.io serves termite-render, so the
+          # crate that depends on it resolves against the published copy.
+          cargo publish --locked -p termite-render
+          cargo publish --locked -p termite-tui
