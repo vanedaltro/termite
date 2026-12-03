@@ -151,4 +151,4 @@ counters could use the original counter API. Current Python also
 ran that counter and reported zero document capabilities. It
 rejected dashboard requests and transport options before calling
 the newer symbols. Current Go and Lua need those symbols when
-linking. [Compatibility evidence](../openspec/changes/specify-upstream-feature-parity/release-audit.md#loading-the-original-library)
+linking. [Compatibility evidence](../openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/release-audit.md#loading-the-original-library)

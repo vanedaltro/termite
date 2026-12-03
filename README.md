@@ -153,4 +153,4 @@ The native API is in `crates/termite`. The foreign ABI and snapshot format are d
 
 Termite owns its terminal cell diffs and output adapters. It uses Crossterm for terminal I/O and supports optional Termina, Termion, and Termwiz profiles. The rendering crates use unicode-segmentation and unicode-width to measure text. Cargo metadata records dependency licenses.
 
-Milestone 6 requires a Ratatui-free dependency graph and verification of the complete terminal UI feature catalog of Textual 8.2.8. The [support matrix](docs/support-matrix.md) links verified behavior to its checks and records platform coverage. The [OpenSpec release plan](openspec/changes/specify-upstream-feature-parity/proposal.md) tracks acceptance.
+Milestone 6 requires a Ratatui-free dependency graph and verification of the complete terminal UI feature catalog of Textual 8.2.8. The [support matrix](docs/support-matrix.md) links verified behavior to its checks and records platform coverage. The [OpenSpec release plan](openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) tracks acceptance.
