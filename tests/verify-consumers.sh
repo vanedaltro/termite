@@ -46,6 +46,8 @@ fi
 for tool in cargo "$go_cmd" "$lua_cmd" "$cc_cmd" "$cxx_cmd" "$python_cmd" pkg-config; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
+# The README quick start shows the quickstart examples built and run below.
+"$python_cmd" "$source/tests/verify_readme_snippets.py" "$source"
 
 host="$(uname -s)"
 case "$host" in
@@ -58,7 +60,7 @@ mkdir -p "$stage" "$prefix/lib" "$prefix/share/lua/5.4"
 cd "$source"
 export CARGO_TARGET_DIR="$build"
 cargo build --locked -p termite-tui-ffi ${feature_args[@]+"${feature_args[@]}"}
-rust_examples=(counter dashboard dashboard_replay workspace gallery transport)
+rust_examples=(counter quickstart dashboard dashboard_replay workspace gallery transport)
 syntax_enabled=false
 if [[ ",$features," == *",syntax,"* ]]; then
     syntax_enabled=true
@@ -94,6 +96,7 @@ TOML
     rust_bins="$build/debug"
 fi
 cp "$rust_bins/counter" "$stage/rust-counter"
+cp "$rust_bins/quickstart" "$stage/rust-quickstart"
 cp "$rust_bins/dashboard_replay" "$stage/rust-dashboard"
 cp "$rust_bins/dashboard" "$stage/rust-live-dashboard"
 cp "$rust_bins/workspace" "$stage/rust-workspace"
@@ -185,7 +188,7 @@ build_syntax_grammar_clients() {
 mkdir -p "$prefix/include"
 cp bindings/c/termite_authoring.h "$prefix/include"
 cp bindings/lua/termite_authoring.lua "$prefix/share/lua/5.4"
-build_foreign_clients "$source" "$prefix" "$stage" counter dashboard
+build_foreign_clients "$source" "$prefix" "$stage" counter dashboard quickstart
 build_syntax_grammar_clients
 
 if [[ "$source" != "$root" ]]; then
