@@ -3508,6 +3508,15 @@ Gate results:
 No PTY or Chromium check was added for this unit; the part paint has no
 transport-specific path.
 
+## Release archive
+
+The maintainer approved the release scope, the inventory review (1.1)
+and the TextArea syntax design on 2026-12-02. The final active change
+is recorded at @ACTIVE@ on `m6/archive-parity`, branched from `main` at
+`d80fb62`, after PR #1 and the static Markdown parts (PR #2) merged.
+
+@ARCHIVE@
+
 ## Archive rehearsal
 
 OpenSpec 2.0.0 merged the parity change in a detached checkout of

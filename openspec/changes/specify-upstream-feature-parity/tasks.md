@@ -101,7 +101,7 @@
   - [x] Review the [follow-up design](design.md#proposed-documentation-reconciliation-follow-ups), then maximize and restore a focused component and verify layout, paint, hit routing, Escape restoration and refusal across installed APIs and display profiles. Planned release case: `tests/fixtures/screen-maximize.ndjson`. [Pinned probe](catalog-evidence.md#omitted-observable-behaviors) · [Maximize replay](../../../tests/fixtures/screen-maximize.ndjson) · [Escape restoration replay](../../../tests/fixtures/screen-maximize-escape.ndjson) · [Native maximize tests](../../../crates/termite/tests/maximize.rs) · [Verification](release-audit.md#maximize-and-restore-a-focused-component-in-abi-1106)
   - [x] Review the [follow-up design](design.md#proposed-documentation-reconciliation-follow-ups), then derive item grid columns from a minimum width and verify distributed widths, row stretching and resize across installed APIs. [Pinned probe](catalog-evidence.md#omitted-observable-behaviors) [Item grid columns from a minimum width evidence](release-audit.md#item-grid-columns-from-a-minimum-width-in-abi-1108) and [release candidate](release-audit.md#milestone-6-release-candidate)
   - [x] Review the [follow-up design](design.md#proposed-documentation-reconciliation-follow-ups), then anchor scroll regions to their end and verify following, release and re-anchoring across installed APIs. [Pinned probe](catalog-evidence.md#omitted-observable-behaviors) [End-anchored scroll regions evidence](release-audit.md#end-anchored-scroll-regions-in-abi-1117) and [release candidate](release-audit.md#milestone-6-release-candidate)
-- [ ] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md).
+- [x] 2.3 Finish style resolution, themes, and decorations. Verify a responsive themed dashboard. [Milestone 4 delivered deterministic motion](../../specs/styling-and-motion/spec.md). [Release candidate](release-audit.md#milestone-6-release-candidate)
   - [x] Apply stylesheet visibility, gutter, thickness, and interaction colors to scrollbars. [Shared scrollbar stylesheet replay](../../../tests/fixtures/scrollbar-styles.ndjson)
   - [x] Expand nested selectors and selector lists with correct specificity, source order, and atomic reload diagnostics. [Shared stylesheet nesting replay](../../../tests/fixtures/stylesheet-nesting.ndjson)
   - [x] Resolve focus-within, blur, hover, enabled, and empty in styling and queries, including hover and focus changes that resize scrollbar gutters. [Shared selector state replay](../../../tests/fixtures/stylesheet-states.ndjson)
@@ -282,22 +282,22 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
   - [x] Verify the documented Python 3.9 series and measure current bindings against the original ABI 1.0 library. [Python installation evidence](release-audit.md#isolated-consumer-installation) · [Original-library probe](release-audit.md#loading-the-original-library)
   - [x] Review the [named document feature design](design.md#proposed-named-document-features) before assigning discovery identifiers to capabilities beyond the existing mask. Evidence: [feature-capabilities replay](../../../tests/fixtures/feature-capabilities.ndjson), [native catalog tests](../../../crates/termite/tests/feature_capabilities.rs), and [release audit](release-audit.md#named-document-features-in-abi-1100).
   - [x] Rebuild the pinned ABI 1.0 clients against the candidate in archive-mode CI and record local compatibility evidence. [Backward compatibility](release-audit.md#backward-compatibility)
-- [ ] 5.3 Validate the OpenSpec artifacts, publish the support matrix and archive the change only after the applicable acceptance checks pass.
+- [x] 5.3 Validate the OpenSpec artifacts, publish the support matrix and archive the change only after the applicable acceptance checks pass. [Archive](release-audit.md#release-archive)
   - [x] Configure strict OpenSpec validation and an all-feature workspace compilation check in the [consumer workflow](../../../.github/workflows/foundation.yml). Run the workflow linter and both commands locally.
   - [x] Rehearse the archive merge, strict validation and evidence-link relocation in a detached checkout. [Archive rehearsal](release-audit.md#archive-rehearsal)
-  - [ ] Confirm strict OpenSpec and all-feature checks on the hosted release revision and verify the archived change on remote main.
+  - [x] Confirm strict OpenSpec and all-feature checks on the hosted release revision and verify the archived change on remote main. [Hosted release candidate](release-audit.md#hosted-release-candidate-on-ubuntu-and-macos) · [Archive](release-audit.md#release-archive)
   - [x] Link each inventory requirement to available cases and record the candidate profile results. [Support matrix](../../../docs/support-matrix.md)
   - [x] Map upstream-specific interfaces and assets to documented Termite profiles and applicable acceptance cases. [Integration profiles](../../../docs/support-matrix.md#upstream-integration-profiles)
 
 ## Milestone 6 execution order
 
 - [x] Audit the inventory rows against the five delivered milestones. [First-pass audit](release-audit.md)
-- [ ] Review the [release scope, design and task order](design.md#maintainer-review) with the maintainer. Confirm the declared host profiles.
+- [x] Review the [release scope, design and task order](design.md#maintainer-review) with the maintainer. Confirm the declared host profiles. Approved by the maintainer on 2026-12-02.
 - [x] Replace Ratatui terminal output and verify dependency removal before the release conformance run. [Local rendering profiles](release-audit.md#termite-owned-terminal-output)
 - [x] Close application model and navigation gaps and verify routed events, owner teardown, mode restoration and help through staged consumers.
-- [ ] Close geometry, scrolling, cascade, theme and decoration gaps and verify constrained, overlapping and resized scenes on all six APIs.
-- [ ] Index named catalog cases and add missing assertions for widget behavior, visual properties, capability fallbacks and upstream equivalents.
-- [ ] Verify the isolated consumer installs, older compatible clients, and platform profiles. Publish the support matrix and validate the completed change on the release commit.
+- [x] Close geometry, scrolling, cascade, theme and decoration gaps and verify constrained, overlapping and resized scenes on all six APIs. [Release candidate](release-audit.md#milestone-6-release-candidate)
+- [x] Index named catalog cases and add missing assertions for widget behavior, visual properties, capability fallbacks and upstream equivalents. [Catalog evidence](catalog-evidence.md)
+- [x] Verify the isolated consumer installs, older compatible clients, and platform profiles. Publish the support matrix and validate the completed change on the release commit. [Hosted release candidate](release-audit.md#hosted-release-candidate-on-ubuntu-and-macos)
 
 ### Proposed canvas and chart marker work
 
@@ -308,7 +308,7 @@ The [Milestone 5 profile results](../archive/2026-11-27-build-transports-and-aut
 
 ### Proposed TextArea syntax work
 
-- [ ] Review the [grammar, query, theme and ownership design](design.md#proposed-textarea-syntax-profiles).
+- [x] Review the [grammar, query, theme and ownership design](design.md#proposed-textarea-syntax-profiles). Approved by the maintainer on 2026-12-02.
 - [x] Verify the candidate runtime and 15 grammar packages in isolation with Rust 1.88. Record parser ABIs, candidate versions and sample captures. [Grammar feasibility](release-audit.md#textarea-grammar-feasibility)
 - [x] Compare pinned Textual's JSON and Python paint for nested captures, query metadata, Unicode ranges and selection. [Upstream paint evidence](release-audit.md#pinned-textarea-paint-behavior)
 - [x] Resolve the optional runtime in the Termite workspace and confirm release query attribution, licenses and notices. [Query notices](../../../crates/termite/src/syntax_queries/NOTICE) · [Release audit](release-audit.md#textarea-syntax-profiles-in-abi-1119)

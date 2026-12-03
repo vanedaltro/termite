@@ -1,6 +1,6 @@
 # Termite development roadmap
 
-Milestones 1–5 are complete. **Milestone 6 is the feature-parity release**, with two release gates: remove Ratatui from every Termite dependency profile and verify the documented terminal UI capabilities of Textual 8.2.8. The [feature-parity change](changes/specify-upstream-feature-parity/proposal.md) defines the work, and its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) also tracks the existing Ratatui behavior reference.
+All six milestones are complete. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
 
 ## Delivered milestones
 
@@ -13,6 +13,8 @@ Milestones 1–5 are complete. **Milestone 6 is the feature-parity release**, wi
 
 - **Transports and authoring tools.** ABI 1.4 adds session options and terminal capabilities. The milestone includes fixed and inline terminal viewports, opt-in fullscreen backends, browser transport, alloc-only Rust, and shared replay, inspection, SVG export, stylesheet diagnostics, and composition. [Milestone tasks](changes/archive/2026-11-27-build-transports-and-authoring-tools/tasks.md) · [Verified profiles](changes/archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md)
 
+- **Feature-parity release.** Termite owns its terminal output, and no release profile resolves a Ratatui package. ABI 1.121 exposes the reconciled Textual 8.2.8 catalog to every binding. Rust, C, C++, Python, Go and Lua pass the same 194 replays with 11,014 replies on hosted Ubuntu and macOS, together with ABI 1.0 clients, live terminal, browser and alloc-only checks. [Support matrix](../docs/support-matrix.md) · [Release audit](changes/specify-upstream-feature-parity/release-audit.md#milestone-6-release-candidate) · [Release tasks](changes/specify-upstream-feature-parity/tasks.md)
+
 ## Development milestones
 
 | Milestone | Depends on | Deliverable and completion evidence | OpenSpec work |
@@ -23,13 +25,6 @@ Milestones 1–5 are complete. **Milestone 6 is the feature-parity release**, wi
 | Content, widgets, and motion | Layout, styles, and navigation | Gallery with rich text, Markdown, logs, forms, trees, tables, editors, charts, canvas, calendar, and animation. Catalog checks cover widget behavior and a controlled clock verifies motion | [Gallery requirements](specs/widget-gallery/spec.md) · [Motion requirements](specs/styling-and-motion/spec.md) · [Milestone tasks](changes/archive/2026-11-27-build-content-widgets-and-motion/tasks.md) |
 | Transports and authoring tools | Shared frame and input contracts | Inline and fixed viewports, supported terminal backends, browser transport, native Rust alloc-only rendering, inspection, and live stylesheet reload. Verify each with its documented platform or runtime profile | [Rendering and platforms](specs/rendering-and-platforms/spec.md) · [Developer tools](specs/developer-tools/spec.md) · [Verified profiles](changes/archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md) |
 | Feature-parity release | Applicable milestones above | Termite-owned terminal rendering with a Ratatui-free Cargo graph. The published support matrix links the complete pinned Textual TUI catalog to passing consumer tests and documents terminal fallbacks and host-specific profiles | [Release tasks](changes/specify-upstream-feature-parity/tasks.md#milestone-6-execution-order) |
-
-Milestone 6 starts with a [release scope](changes/specify-upstream-feature-parity/proposal.md) and [first-pass evidence audit](changes/specify-upstream-feature-parity/release-audit.md). The audit identifies runtime, layout, style and navigation work and shows where case-level or installed-consumer evidence is still required.
-
-- **Termite-owned terminal output.** Main at `48ca463` passed the dependency verifier and the hosted Ubuntu and macOS conformance workflow. Repeat those checks on the final parity candidate. [Hosted baseline](https://github.com/vanedaltro/termite/actions/runs/46327827883)
-- **Complete Textual TUI coverage.** Retained stream layout, width expansion, and screen overlays and constraints have passing local replays through all six staged APIs. The remaining stylesheet and widget cases are tracked in the active change. [Layout evidence](changes/specify-upstream-feature-parity/release-audit.md#screen-placement-constraints) · [Parity tasks](changes/specify-upstream-feature-parity/tasks.md)
-- **Shared content and visualization.** Configurable editor tabs, optional paragraph trimming, and shared subcell drawing and chart markers pass local replays in all six languages. The subcell cases also pass live Chromium and terminal checks. [Editor tabs](changes/specify-upstream-feature-parity/release-audit.md#document-tab-geometry-and-input) · [Paragraph trimming](changes/specify-upstream-feature-parity/release-audit.md#paragraph-wrap-trimming) · [Shared marker raster](changes/specify-upstream-feature-parity/release-audit.md#subcell-raster-and-chart-markers)
-- **Floating Select.** ABI 1.78 adds floating, bordered, searchable, clearable and required selects. They pass local replays in all six languages, PTY input and Chromium. [Select evidence](changes/specify-upstream-feature-parity/release-audit.md#floating-select-in-abi-178)
 
 ## Review and release checks
 
