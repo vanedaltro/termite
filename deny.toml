@@ -1,0 +1,42 @@
+# cargo-deny configuration: `cargo deny check` (or `just audit`).
+# Checks every feature, so the optional backends and syntax grammars count too.
+
+[graph]
+all-features = true
+
+[advisories]
+# Fail on security advisories and unmaintained crates in the RustSec database.
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+# Permissive licenses compatible with distributing Termite as MIT OR Apache-2.0.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "Zlib",
+    "Unlicense",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+]
+confidence-threshold = 0.9
+exceptions = [
+    # Optional `backend-termina` terminal backend. MPL-2.0 is file-level copyleft:
+    # it applies to termina's own files, not to Termite.
+    { allow = ["MPL-2.0"], crate = "termina" },
+    # Terminfo database parser behind the optional `backend-termwiz` backend.
+    { allow = ["WTFPL"], crate = "terminfo" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies inside the workspace are not wildcards.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

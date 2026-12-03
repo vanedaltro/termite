@@ -1,0 +1,298 @@
+# Termite development tasks. Run `just` to list them, `just <recipe>` to run one.
+#
+# Override tools through the environment, for example:
+#   GO=/usr/local/go/bin/go LUA=lua5.4 LUA_PKG_CONFIG=lua5.4 just consumers
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments := false
+
+# Rust version the workspace promises to build with (`rust-version` in Cargo.toml).
+msrv := "1.88.0"
+
+# Shared library suffix for the C ABI.
+dylib := if os() == "macos" { "dylib" } else { "so" }
+ffi_lib := justfile_directory() / "target/debug/libtermite_ffi." + dylib
+
+# Go: the repository-local toolchain when present, otherwise `go` on PATH.
+local_go := justfile_directory() / "target/toolchains/go/bin/go"
+go := env_var_or_default("GO", if path_exists(local_go) == "true" { local_go } else { "go" })
+
+# Lua 5.4: interpreter and pkg-config name (Homebrew `lua@5.4` uses `lua`).
+lua := env_var_or_default("LUA", "lua5.4")
+lua_pkg := env_var_or_default("LUA_PKG_CONFIG", "lua5.4")
+
+# Playwright for the Chromium checks and screenshots.
+node_path := env_var_or_default("NODE_PATH", "/private/tmp/termite-playwright/node_modules")
+
+# List every recipe.
+default:
+    @just --list --unsorted
+
+# ─── Build ──────────────────────────────────────────────────────────────────
+
+# Build the whole workspace (debug).
+[group('build')]
+build:
+    cargo build --locked --workspace
+
+# Build the whole workspace with optimizations.
+[group('build')]
+release:
+    cargo build --locked --workspace --release
+
+# Build the C ABI library the C, C++, Python, Go and Lua bindings load.
+[group('build')]
+ffi:
+    cargo build --locked -p termite-tui-ffi
+
+# Type-check every crate, target and optional feature.
+[group('build')]
+check:
+    cargo check --locked --workspace --all-features --all-targets
+
+# Type-check on the minimum supported Rust version.
+[group('build')]
+msrv:
+    RUSTUP_TOOLCHAIN={{ msrv }} cargo check --locked --workspace --all-features --all-targets
+
+# Build the alloc-only renderer for a bare-metal ARM target.
+[group('build')]
+embedded:
+    rustup target add thumbv7em-none-eabihf --toolchain {{ msrv }} >/dev/null
+    RUSTUP_TOOLCHAIN={{ msrv }} cargo build --locked -p termite-embedded-example --target thumbv7em-none-eabihf
+
+# Build and open the API documentation.
+[group('build')]
+doc:
+    cargo doc --locked -p termite-tui --no-deps --open
+
+# Remove build output.
+[group('build')]
+clean:
+    cargo clean
+
+# ─── Quality ────────────────────────────────────────────────────────────────
+
+# Format all Rust code.
+[group('quality')]
+fmt:
+    cargo fmt --all
+
+# Fail if any Rust code is unformatted.
+[group('quality')]
+fmt-check:
+    cargo fmt --all -- --check
+
+# Run clippy across the workspace.
+[group('quality')]
+lint:
+    cargo clippy --locked --workspace --all-targets
+
+# Validate the OpenSpec specifications strictly.
+[group('quality')]
+spec:
+    openspec validate --all --strict
+
+# Check that the README quick-start snippets match their source files.
+[group('quality')]
+snippets:
+    python3 tests/verify_readme_snippets.py
+
+# Check that no release profile pulls in a Ratatui package.
+[group('quality')]
+deps:
+    RUSTUP_TOOLCHAIN={{ msrv }} python3 tests/verify_dependency_profiles.py
+
+# Audit dependencies for advisories, license compatibility and sources (cargo-deny).
+[group('quality')]
+audit:
+    cargo deny check
+
+# Package the published crates as crates.io would, without uploading.
+[group('quality')]
+package:
+    cargo package --locked -p termite-render -p termite-tui
+
+# ─── Test ───────────────────────────────────────────────────────────────────
+
+# Run every Rust test (unit, integration, doc and example builds).
+[group('test')]
+test:
+    cargo test --locked --workspace --all-targets
+
+# Run the Rust tests on the minimum supported Rust version, as CI does.
+[group('test')]
+test-msrv:
+    RUSTUP_TOOLCHAIN={{ msrv }} cargo test --locked --workspace --all-targets
+
+# Run one integration test file, e.g. `just test-file select_menu`.
+[group('test')]
+test-file name *args:
+    cargo test --locked -p termite-tui --test {{ name }} {{ args }}
+
+# Run the tests whose names contain FILTER, showing their output.
+[group('test')]
+test-filter filter:
+    cargo test --locked --workspace --all-targets {{ filter }} -- --nocapture
+
+# Replay shared fixtures natively, e.g. `just replay` or `just replay select-search`.
+[group('test')]
+replay *fixtures:
+    cargo build --locked -p termite-tui --example dashboard_replay
+    python3 tests/replay_fixtures.py target/debug/examples/dashboard_replay {{ fixtures }}
+
+# Replay every fixture through all six installed language APIs (about 10 minutes).
+[group('test')]
+consumers revision="HEAD":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    lua="{{ lua }}"; lua_pkg="{{ lua_pkg }}"
+    # Prefer Homebrew's lua@5.4 when lua5.4 is not on PATH.
+    if ! command -v "$lua" >/dev/null && command -v brew >/dev/null && prefix=$(brew --prefix lua@5.4 2>/dev/null) && [ -x "$prefix/bin/lua" ]; then
+        export PATH="$prefix/bin:$PATH" PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+        lua="$prefix/bin/lua"; lua_pkg=lua
+    fi
+    LUA="$lua" LUA_PKG_CONFIG="$lua_pkg" GO="{{ go }}" RUSTUP_TOOLCHAIN={{ msrv }} \
+        tests/verify-consumers.sh --installed {{ revision }}
+
+# Run the browser transport checks in Chromium.
+[group('test')]
+browser:
+    cargo build --locked -p termite-tui --features browser --example browser --example dashboard_replay
+    NODE_PATH={{ node_path }} node tests/verify_browser.cjs \
+        target/debug/examples/browser target/debug/examples/dashboard_replay --chromium-single-process
+
+# Fast local gate: format, Rust tests, native replay, specs and README snippets.
+[group('test')]
+verify: fmt-check test replay spec snippets
+
+# Everything CI runs, plus the browser and all-feature checks.
+[group('test')]
+ci: fmt-check test-msrv check deps audit package replay spec snippets browser consumers
+
+# ─── Run ────────────────────────────────────────────────────────────────────
+
+# Run any Rust example with arguments, e.g. `just run counter --headless`.
+[group('run')]
+run example *args:
+    cargo run --locked -p termite-tui --example {{ example }} -- {{ args }}
+
+# The widget gallery (F1–F5 switch pages, Escape exits).
+[group('run')]
+gallery *args:
+    cargo run --locked -p termite-tui --example gallery -- {{ args }}
+
+# The interactive counter.
+[group('run')]
+counter *args:
+    cargo run --locked -p termite-tui --example counter -- {{ args }}
+
+# The native dashboard.
+[group('run')]
+dashboard *args:
+    cargo run --locked -p termite-tui --example dashboard -- {{ args }}
+
+# The workspace with command palette and help (Ctrl+K, Ctrl+H).
+[group('run')]
+workspace:
+    cargo run --locked -p termite-tui --example workspace
+
+# An Array 07 showcase scene: notes, signals, controls or editor.
+[group('run')]
+showcase scene="notes" *args:
+    cargo run --locked -p termite-tui --example showcase -- {{ scene }} {{ args }}
+
+# An example app: launcher, requests, monitor or calculator.
+[group('run')]
+app name="calculator" *args:
+    cargo run --locked -p termite-tui --example {{ name }} -- {{ args }}
+
+# The same session served to Chromium (prints the URL to open).
+[group('run')]
+web *args:
+    cargo run --locked -p termite-tui --features browser --example browser -- {{ args }}
+
+# The quick-start counter in one language: rust, python, go, c, cpp or lua.
+[group('run')]
+quickstart lang="rust": (_quickstart-build lang)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{ lang }}" in
+        rust)   cargo run --locked -p termite-tui --example quickstart ;;
+        python) TERMITE_LIBRARY="{{ ffi_lib }}" PYTHONPATH=bindings/python python3 examples/python/quickstart.py ;;
+        go)     cd bindings/go && CGO_CFLAGS="-I{{ justfile_directory() }}/crates/termite-ffi/include" \
+                    CGO_LDFLAGS="-L{{ justfile_directory() }}/target/debug -Wl,-rpath,{{ justfile_directory() }}/target/debug" \
+                    "{{ go }}" run ./examples/quickstart ;;
+        c)      target/debug/c-quickstart ;;
+        cpp)    target/debug/cpp-quickstart ;;
+        lua)    LUA_CPATH='target/debug/?.so' "{{ lua }}" examples/lua/quickstart.lua ;;
+        *)      echo "unknown language '{{ lang }}': use rust, python, go, c, cpp or lua" >&2; exit 2 ;;
+    esac
+
+[private]
+_quickstart-build lang:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ "{{ lang }}" = rust ] && exit 0
+    cargo build --locked -p termite-tui-ffi
+    rpath="-Wl,-rpath,{{ justfile_directory() }}/target/debug"
+    case "{{ lang }}" in
+        c)   cc -std=c11 -I crates/termite-ffi/include examples/c/quickstart.c \
+                 -L target/debug -ltermite_ffi "$rpath" -o target/debug/c-quickstart ;;
+        cpp) c++ -std=c++20 -I crates/termite-ffi/include -I bindings/cpp examples/cpp/quickstart.cpp \
+                 -L target/debug -ltermite_ffi "$rpath" -o target/debug/cpp-quickstart ;;
+        lua) cc -std=c11 -shared -fPIC -I crates/termite-ffi/include $(pkg-config --cflags "{{ lua_pkg }}") \
+                 bindings/lua/termite.c $(pkg-config --libs "{{ lua_pkg }}") -L target/debug -ltermite_ffi \
+                 "$rpath" -o target/debug/termite.so ;;
+    esac
+
+# ─── Debug ──────────────────────────────────────────────────────────────────
+
+# Run an example with full backtraces, e.g. `just debug gallery`.
+[group('debug')]
+debug example *args:
+    RUST_BACKTRACE=full cargo run --locked -p termite-tui --example {{ example }} -- {{ args }}
+
+# Start an example under lldb (or gdb on Linux).
+[group('debug')]
+lldb example *args:
+    cargo build --locked -p termite-tui --example {{ example }}
+    {{ if os() == "macos" { "lldb --" } else { "gdb --args" } }} target/debug/examples/{{ example }} {{ args }}
+
+# Run an example headless where it supports `--headless` and print events and frames.
+[group('debug')]
+headless example="counter":
+    cargo run --locked -p termite-tui --example {{ example }} -- --headless
+
+# Pipe a scene-protocol fixture through the native replay host and print the raw replies.
+[group('debug')]
+replies fixture:
+    cargo build --locked -p termite-tui --example dashboard_replay
+    python3 -c 'import json,sys; [print(json.dumps(json.loads(l)["request"])) for l in open(sys.argv[1])]' \
+        tests/fixtures/{{ fixture }}.ndjson | target/debug/examples/dashboard_replay
+
+# Export a showcase scene or app frame as SVG, e.g. `just svg showcase editor` or `just svg monitor`.
+[group('debug')]
+svg example scene="":
+    cargo run --quiet --locked -p termite-tui --example {{ example }} -- {{ scene }} --svg
+
+# ─── Docs ───────────────────────────────────────────────────────────────────
+
+# Re-render every README screenshot that comes from an SVG export.
+[group('docs')]
+screenshots:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build --quiet --locked -p termite-tui --example showcase --example launcher \
+        --example requests --example monitor --example calculator
+    out=$(mktemp -d)
+    render() { NODE_PATH="{{ node_path }}" node tests/render_screenshot.cjs "$1" "docs/screenshots/$2.png"; echo "docs/screenshots/$2.png"; }
+    for scene in notes signals controls editor; do
+        target/debug/examples/showcase "$scene" --svg > "$out/$scene.svg"
+        render "$out/$scene.svg" "showcase-$scene"
+    done
+    for app in launcher requests monitor calculator; do
+        target/debug/examples/$app --svg > "$out/$app.svg"
+        render "$out/$app.svg" "app-$app"
+    done
+    git status --short docs/screenshots

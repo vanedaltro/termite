@@ -1,0 +1,67 @@
+# Contributing to Termite
+
+Thanks for helping. This guide covers the checks a change needs and the
+conventions the code base follows.
+
+## Getting set up
+
+You need Rust 1.88 or newer. The language bindings also need a C and C++
+compiler, Python 3, Go 1.22 or newer and Lua 5.4 with pkg-config. The
+[installation guide](docs/install.md) lists the platform details.
+
+The [`justfile`](justfile) wraps the common commands. Install
+[just](https://github.com/casey/just) and run `just` to see every recipe.
+
+## Before you open a pull request
+
+Run the fast local gate:
+
+```sh
+just verify   # formatting, Rust tests, native fixture replay, specs, README snippets
+```
+
+If your change touches the scene protocol, the C ABI or a binding, also run
+the six-language suite (about ten minutes):
+
+```sh
+just consumers
+```
+
+CI runs the same checks on Ubuntu and macOS, plus Chromium, the optional
+terminal backends, the embedded build and a dependency and license audit
+(`cargo deny check`).
+
+## How changes are specified
+
+Behavior is specified with [OpenSpec](https://github.com/Fission-AI/OpenSpec)
+in [`openspec/`](openspec). Larger features start as a change proposal in
+`openspec/changes/` with a proposal, design, spec deltas and tasks, and are
+archived into `openspec/specs/` once delivered. Run `just spec` to validate.
+
+## Conventions
+
+- **Shared behavior goes through the scene protocol.** A feature reaches C,
+  C++, Python, Go and Lua through the JSON scene protocol in
+  `crates/termite/src/document.rs`. Add a replay fixture under
+  `tests/fixtures/` and register it in `tests/verify_workspace.py`, so every
+  binding is checked against the same replies.
+- **Existing output stays identical.** New options are opt-in. Every existing
+  fixture must replay with unchanged replies.
+- **The C ABI is additive.** A new protocol feature bumps the ABI minor
+  version (`termite_abi_version` in `crates/termite-ffi/src/lib.rs` and the
+  minimum in `tests/verify_capabilities.py`) and is documented in
+  `docs/dashboard-protocol.md` with that version. ABI 1.0 clients must keep
+  working.
+- **Docs track features.** Update `docs/support-matrix.md` and the relevant
+  protocol document with each feature.
+- **README snippets are real files.** Each quick-start snippet in the README
+  must match its source file byte for byte; `just snippets` checks this.
+
+## Licensing
+
+Termite is licensed under either of the [Apache License, Version
+2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in Termite by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.

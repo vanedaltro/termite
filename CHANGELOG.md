@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to Termite are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). The C ABI has its own version,
+reported by `termite_abi_version()`; a new ABI minor version only adds
+operations, so clients built against an older 1.x ABI keep working.
+
+## [Unreleased]
+
+## [0.1.0] - Unreleased
+
+The first release. It covers the terminal UI feature catalog of Textual 8.2.8
+through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
+1.126.
+
+### Added
+
+- **Runtime, layout and styles:** keyed and reactive updates, timers and
+  workers, grid, dock and stream layout, layers and overlays, scroll regions,
+  CSS-style stylesheets with transitions, breakpoints and widget parts, themes,
+  and custom cell and subcell drawing.
+- **Input and navigation:** normalized keyboard, mouse and paste input,
+  capture, scoped shortcuts and keymaps, screen stacks, modal focus,
+  focusable containers, maximize and restore, a fuzzy command palette and
+  help panels.
+- **Content and widgets:** styled text and Markdown (including streamed
+  Markdown), logs, fields with validation, restrictions, templates,
+  completion providers and a suggestion menu, a multiline editor with
+  built-in and grammar-based syntax highlighting, buttons, toggles, radio
+  sets, floating selects, lists, trees, tables, tabs, tooltips,
+  notifications and loading covers.
+- **Visualization and motion:** charts with axes and legends, sparklines,
+  progress bars with gradients, digits, rules, a calendar, a header clock,
+  and clock-driven animation with reduced-motion support.
+- **Transports and tools:** fullscreen, fixed and inline terminal viewports,
+  opt-in termina, termion and termwiz backends, a browser transport, an
+  alloc-only renderer for bare-metal targets, SVG export, inspection, and a
+  JSON scene protocol shared by every binding.
+- **Examples:** a quick-start counter in all six languages, the widget
+  gallery, a dashboard, a workspace, showcase scenes, and four example apps
+  (launcher, request console, database monitor and calculator).
+
+### Fixed
+
+- The Go binding no longer aborts with "non-Go code set up signal handler
+  without SA_ONSTACK flag" when the terminal is resized.
+
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/vanedaltro/termite/releases/tag/v0.1.0

@@ -3,6 +3,9 @@ name = "termite-embedded-example"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
+description = "Termite alloc-only rendering on a bare-metal ARM target"
+license.workspace = true
+repository.workspace = true
 publish = false
 
 [dependencies]
