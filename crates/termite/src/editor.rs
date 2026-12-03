@@ -954,9 +954,7 @@ impl Editor {
         let tail = prefix.rsplit('\n').next().unwrap_or_default();
         let text_column = self.display_columns(tail);
         let mut column = text_column;
-        if self.line_numbers {
-            column += (line + 1).to_string().len() + 3;
-        }
+        column += self.unwrapped_gutter();
         let width = self.value()[self.cursor()..]
             .graphemes(true)
             .next()
@@ -1013,12 +1011,7 @@ impl Editor {
         for line in self.value().split('\n') {
             lines += 1;
             let line_width = self.display_columns(line);
-            let gutter = if self.line_numbers {
-                lines.to_string().len() + 3
-            } else {
-                0
-            };
-            width = width.max(line_width + gutter + 1);
+            width = width.max(line_width + self.unwrapped_gutter() + 1);
         }
         (
             u16::try_from(width.saturating_sub(usize::from(columns))).unwrap_or(u16::MAX),
@@ -1239,7 +1232,7 @@ impl Editor {
                 } else if self.line_numbers
                     && (offset == 0 || self.state.text.as_bytes()[offset - 1] == b'\n')
                 {
-                    spans.push(styles.gutter().span(format!("{line} │ ")));
+                    spans.push(styles.gutter().span(self.line_number_label(line)));
                     line += 1;
                 }
                 if focused && offset == self.cursor() && grapheme == "\n" {
@@ -1263,7 +1256,7 @@ impl Editor {
                 }
             } else if self.line_numbers && self.state.text.ends_with('\n') {
                 let style = styles.gutter();
-                spans.push(style.span(format!("{line} │ ")));
+                spans.push(style.span(self.line_number_label(line)));
             }
         }
         let preview = self.completion_preview().filter(|_| focused);
@@ -1891,11 +1884,7 @@ impl Editor {
         let mut base = 0;
         for (index, line) in self.value().split('\n').enumerate() {
             if index == row {
-                let gutter = if self.line_numbers {
-                    (index + 1).to_string().len() + 3
-                } else {
-                    0
-                };
+                let gutter = self.unwrapped_gutter();
                 return base + self.offset_at_column(line, column.saturating_sub(gutter));
             }
             base += line.len() + 1;
@@ -1933,6 +1922,26 @@ impl Editor {
             column += width;
             (offset, grapheme, start, width)
         })
+    }
+
+    /// Columns of the line-number gutter without soft wrap. Every line shares
+    /// the width of the last line's number, as in the soft-wrapped layout.
+    fn unwrapped_gutter(&self) -> usize {
+        if self.line_numbers {
+            self.line_number_digits() + 3
+        } else {
+            0
+        }
+    }
+
+    fn line_number_digits(&self) -> usize {
+        let lines = self.value().bytes().filter(|&byte| byte == b'\n').count() + 1;
+        lines.to_string().len()
+    }
+
+    /// A right-aligned line number and separator for the unwrapped gutter.
+    fn line_number_label(&self, line: usize) -> String {
+        editor_gutter(self.unwrapped_gutter(), Some(line))
     }
 
     fn display_columns(&self, text: &str) -> usize {
