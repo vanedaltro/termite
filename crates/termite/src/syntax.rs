@@ -150,15 +150,80 @@ pub(crate) fn highlight_spans(
     output
 }
 
+/// A lexical token kind of the built-in Rust and JSON highlighters. Each kind
+/// has a default style and an editor widget part that layers over it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SyntaxToken {
+    Keyword,
+    String,
+    /// A JSON object key, the string before a `:`.
+    Key,
+    Number,
+    Comment,
+    /// Brackets and delimiters, unstyled by default.
+    Punctuation,
+}
+
+impl SyntaxToken {
+    pub(crate) const ALL: [Self; 6] = [
+        Self::Keyword,
+        Self::String,
+        Self::Key,
+        Self::Number,
+        Self::Comment,
+        Self::Punctuation,
+    ];
+
+    /// The style painted when no widget part names this token. Keys keep the
+    /// string color.
+    pub(crate) fn default_style(self) -> TextStyle {
+        let index = match self {
+            Self::Keyword => 5,
+            Self::String | Self::Key => 2,
+            Self::Number => 3,
+            Self::Comment => 8,
+            Self::Punctuation => return TextStyle::default(),
+        };
+        TextStyle {
+            foreground: Some(Color::Indexed(index)),
+            ..TextStyle::default()
+        }
+    }
+
+    /// The editor widget part that layers over this token's default style.
+    pub(crate) fn part(self) -> crate::parts::Part {
+        use crate::parts::Part;
+        match self {
+            Self::Keyword => Part::SyntaxKeyword,
+            Self::String => Part::SyntaxString,
+            Self::Key => Part::SyntaxKey,
+            Self::Number => Part::SyntaxNumber,
+            Self::Comment => Part::SyntaxComment,
+            Self::Punctuation => Part::SyntaxPunctuation,
+        }
+    }
+}
+
 impl EditorSyntax {
+    /// Token ranges in their default styles. Unstyled punctuation is left
+    /// out so plain text keeps its spans.
     pub(crate) fn highlights(self, text: &str) -> Vec<(Range<usize>, TextStyle)> {
+        self.tokens(text)
+            .into_iter()
+            .map(|(range, token)| (range, token.default_style()))
+            .filter(|(_, style)| *style != TextStyle::default())
+            .collect()
+    }
+
+    /// Every lexical token in `text`, in order and without overlaps.
+    pub(crate) fn tokens(self, text: &str) -> Vec<(Range<usize>, SyntaxToken)> {
         let mut spans = Vec::new();
         let mut chars = text.char_indices().peekable();
         while let Some((start, ch)) = chars.next() {
-            let color = match ch {
+            let token = match ch {
                 '/' if self == Self::Rust && chars.next_if(|&(_, ch)| ch == '/').is_some() => {
                     while chars.next_if(|&(_, ch)| ch != '\n').is_some() {}
-                    Some(Color::Indexed(8))
+                    Some(SyntaxToken::Comment)
                 }
                 '/' if self == Self::Rust && chars.next_if(|&(_, ch)| ch == '*').is_some() => {
                     let mut depth = 1usize;
@@ -172,7 +237,7 @@ impl EditorSyntax {
                             depth += 1;
                         }
                     }
-                    Some(Color::Indexed(8))
+                    Some(SyntaxToken::Comment)
                 }
                 '"' => {
                     while let Some((_, ch)) = chars.next() {
@@ -183,14 +248,21 @@ impl EditorSyntax {
                             chars.next();
                         }
                     }
-                    Some(Color::Indexed(2))
+                    let end = chars.peek().map_or(text.len(), |&(index, _)| index);
+                    // A JSON string followed by `:` is an object key.
+                    let key = self == Self::Json && text[end..].trim_start().starts_with(':');
+                    Some(if key {
+                        SyntaxToken::Key
+                    } else {
+                        SyntaxToken::String
+                    })
                 }
                 '0'..='9' => {
                     while chars
                         .next_if(|&(_, ch)| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_'))
                         .is_some()
                     {}
-                    Some(Color::Indexed(3))
+                    Some(SyntaxToken::Number)
                 }
                 ch if ch.is_alphabetic() || ch == '_' => {
                     while chars
@@ -198,22 +270,28 @@ impl EditorSyntax {
                         .is_some()
                     {}
                     let end = chars.peek().map_or(text.len(), |&(index, _)| index);
-                    self.keyword(&text[start..end]).then_some(Color::Indexed(5))
+                    self.keyword(&text[start..end])
+                        .then_some(SyntaxToken::Keyword)
                 }
+                ch if self.punctuation(ch) => Some(SyntaxToken::Punctuation),
                 _ => None,
             };
-            if let Some(color) = color {
+            if let Some(token) = token {
                 let end = chars.peek().map_or(text.len(), |&(index, _)| index);
-                spans.push((
-                    start..end,
-                    TextStyle {
-                        foreground: Some(color),
-                        ..TextStyle::default()
-                    },
-                ));
+                spans.push((start..end, token));
             }
         }
         spans
+    }
+
+    fn punctuation(self, ch: char) -> bool {
+        match self {
+            Self::Json => matches!(ch, '{' | '}' | '[' | ']' | ',' | ':'),
+            Self::Rust => matches!(
+                ch,
+                '{' | '}' | '[' | ']' | '(' | ')' | ',' | ';' | ':' | '.'
+            ),
+        }
     }
 
     fn keyword(self, word: &str) -> bool {

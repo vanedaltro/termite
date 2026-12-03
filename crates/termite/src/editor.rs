@@ -9,6 +9,7 @@ use crate::{
     AttributedRichText, AttributedTextSpan, EditorSyntax, InteractionInput, KeyPhase, KeySymbol,
     Modifiers, RichText, TextSpan, TextStyle,
     parts::{Part, PartStyle, WidgetParts},
+    syntax::SyntaxToken,
     syntax_profile::SyntaxPaint,
 };
 
@@ -1427,9 +1428,16 @@ pub(crate) struct EditorPaint {
     gutter: Option<PartStyle>,
     cursor_line: Option<PartStyle>,
     bracket_match: Option<PartStyle>,
+    /// Lexical token parts, indexed by [`SyntaxToken`].
+    tokens: [Option<PartStyle>; SyntaxToken::ALL.len()],
 }
 
 impl EditorPaint {
+    /// A lexical token's paint: its part over its default style.
+    fn token(&self, token: SyntaxToken) -> PartStyle {
+        PartStyle::layer(self.tokens[token as usize], token.default_style().into())
+    }
+
     fn new(editor: &Editor, selection_style: TextStyle, parts: Option<&WidgetParts>) -> Self {
         let part = |part| parts.and_then(|parts| parts.get(part));
         let selection = PartStyle::layer(part(Part::Selection), selection_style.into());
@@ -1449,6 +1457,7 @@ impl EditorPaint {
             gutter: part(Part::Gutter),
             cursor_line: decoration(part(Part::CursorLine), editor.cursor_line),
             bracket_match: decoration(part(Part::BracketMatch), editor.matching_bracket),
+            tokens: SyntaxToken::ALL.map(|token| part(token.part())),
         }
     }
 
@@ -1487,7 +1496,7 @@ pub(crate) fn caret_blink_visible(epoch: std::time::Duration, now: std::time::Du
 }
 
 struct EditorStyles {
-    highlights: Vec<(Range<usize>, TextStyle)>,
+    highlights: Vec<(Range<usize>, PartStyle)>,
     index: usize,
     syntax: Option<SyntaxPaint>,
     selection: Range<usize>,
@@ -1512,7 +1521,14 @@ impl EditorStyles {
             highlights: editor
                 .syntax
                 .filter(|_| editor.mask.is_none() && syntax.is_none())
-                .map_or_else(Vec::new, |syntax| syntax.highlights(editor.value())),
+                .map_or_else(Vec::new, |syntax| {
+                    syntax
+                        .tokens(editor.value())
+                        .into_iter()
+                        .map(|(range, token)| (range, paint.token(token)))
+                        .filter(|(_, style)| *style != PartStyle::default())
+                        .collect()
+                }),
             index: 0,
             syntax,
             selection: editor.selection(),
@@ -1614,7 +1630,7 @@ impl EditorStyles {
             .highlights
             .get(self.index)
             .filter(|(range, _)| range.contains(&offset))
-            .map_or_else(PartStyle::default, |(_, style)| PartStyle::from(*style))
+            .map_or_else(PartStyle::default, |(_, style)| *style)
             .over(line);
         // Like Textual, syntax colors paint over the cursor line and the
         // bracket style paints over both.
