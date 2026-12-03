@@ -1,6 +1,6 @@
 # Widget and style evidence for Milestone 6
 
-This index records concrete case evidence toward the [pinned inventory](feature-inventory.md). Gallery step numbers refer to the checked-in [NDJSON fixture](../../../tests/fixtures/gallery-content.ndjson). Its [verifier](../../../tests/verify_workspace.py) checks expected replies and selected styled cells for each of the six staged APIs and compares their complete replies against Rust. The remaining checks column identifies limits on those assertions.
+This index records concrete case evidence toward the [pinned inventory](feature-inventory.md). Gallery step numbers refer to the checked-in [NDJSON fixture](../../../../tests/fixtures/gallery-content.ndjson). Its [verifier](../../../../tests/verify_workspace.py) checks expected replies and selected styled cells for each of the six staged APIs and compares their complete replies against Rust. The remaining checks column identifies limits on those assertions.
 
 All six staged APIs passed the 204-step gallery locally on macOS 26.7 arm64, including the structural widget, Markdown, alignment, overflow, point drawing and tree assertions.
 
@@ -18,31 +18,31 @@ equivalent, a narrower existing behavior, or a proposed capability.
 
 | Pinned names or behavior | Shared fixture evidence | Remaining checks |
 | --- | --- | --- |
-| Input and MaskedInput | Gallery 7–14 checks suggestions and password masking. [Field validation](../../../tests/fixtures/field-validation.ndjson) checks range rules. [Input templates](../../../tests/fixtures/input-template.ndjson) check formatted edits and [separator clicks and wide caret placement](../../../tests/fixtures/input-template.ndjson#L71). [Validation events](../../../tests/fixtures/field-validation-events.ndjson) check change, blur and submission. [Pattern validators](../../../tests/fixtures/field-patterns.ndjson) check patterns and URLs. [Host validators](../../../tests/fixtures/host-field-validation.ndjson) check app-defined rejection and revision isolation | Audit remaining template interactions and verify hosted profiles |
-| TextArea | Gallery 121–144 checks Rust syntax colors, line numbers, edits, undo and redo, selection, copy and read-only behavior. The [editor syntax option](../../../docs/dashboard-protocol.md#content-choice-controls-and-motion) offers built-in Rust and JSON lexical profiles. The [soft-wrap replay](../../../tests/fixtures/editor-soft-wrap.ndjson) verifies that a narrow editor keeps its text, restores complete line numbers after resize, and maps pointer selections to the same document offsets. It also checks JSON string, literal and number colors before and after editing and verifies undo restores the source and selection. The [visual-column case](../../../tests/fixtures/editor-soft-wrap.ndjson#L82) checks that unwrapped navigation, selection and Home use display cells across wide graphemes and short rows | Audit caller-registered syntax and tab-stop geometry |
-| Markdown, MarkdownViewer and Markdown TOC | Gallery 102–112 checks heading data, heading navigation, link focus and activation. Gallery 194–195 checks static Markdown and strong emphasis. The [Markdown attribute replay](../../../tests/fixtures/markdown-attributes.ndjson) checks italic, bold, strike, nested inline styles, a wrapped wide link, keyboard focus and activation, and contextual help | Verify the release install fixtures on the declared hosts |
-| Log, RichLog and Pretty | [Log operations](../../../tests/fixtures/log-operations.ndjson) check styled spans, wide glyphs, structured keys, batched entries and clear. [Wrapping](../../../tests/fixtures/log-wrap.ndjson) verifies write-time widths, targets, tail following and resize. [Line limits](../../../tests/fixtures/log-line-limit.ndjson) verify partial eviction and anchoring. [Formatted writes](../../../tests/fixtures/log-text-format.ndjson) and [representation highlighting](../../../tests/fixtures/log-repr-highlight.ndjson) check markup, escapes, links and built-in profiles. [Custom highlighting](../../../tests/fixtures/log-highlight-rules.ndjson) verifies rule precedence and reconfiguration. [Renderable writes](../../../tests/fixtures/log-renderable.ndjson) verify isolated rendering, styled cells, links and line eviction. [Per-write scrolling](../../../tests/fixtures/log-write-scroll.ndjson) covers tail and preserve overrides. [Width controls](../../../tests/fixtures/log-width-options.ndjson) verify measurement, expansion, shrinking, minima and explicit precedence. [Deferred writes](../../../tests/fixtures/log-deferred-writes.ndjson) verify ordering, cancellation and isolated failure. [Animated scrolling](../../../tests/fixtures/log-animated-scroll.ndjson) verifies motion, cancellation and reduced motion. [Log attributes](../../../tests/fixtures/log-attributes.ndjson) checks formatting across span boundaries, deferred wrapping, eviction, wide glyph clipping, and resolved attributes on rendered entries. [Native log tests](../../../crates/termite/tests/log_view.rs) verify deep scrolling and atomic failure | Rich integration is tracked in [portability](specs/portability-contract/spec.md) |
-| Button | The installed [counter harness](../../../tests/verify_foundation.py) checks keyboard focus, activation and styled frames. A pinned Textual click emitted one `Button.Pressed` event. The [button pointer replay](../../../tests/fixtures/button-pointer.ndjson) checks focus, action delivery, disabled buttons and gesture cancellation, including modal transitions and overlays. | Verify hosted release installs. |
-| Checkbox and Switch | [Installed gallery steps 145–154](../../../tests/fixtures/gallery-content.ndjson#L145) check independent toggle actions and selected state | Verify hosted release installs |
+| Input and MaskedInput | Gallery 7–14 checks suggestions and password masking. [Field validation](../../../../tests/fixtures/field-validation.ndjson) checks range rules. [Input templates](../../../../tests/fixtures/input-template.ndjson) check formatted edits and [separator clicks and wide caret placement](../../../../tests/fixtures/input-template.ndjson#L71). [Validation events](../../../../tests/fixtures/field-validation-events.ndjson) check change, blur and submission. [Pattern validators](../../../../tests/fixtures/field-patterns.ndjson) check patterns and URLs. [Host validators](../../../../tests/fixtures/host-field-validation.ndjson) check app-defined rejection and revision isolation | Audit remaining template interactions and verify hosted profiles |
+| TextArea | Gallery 121–144 checks Rust syntax colors, line numbers, edits, undo and redo, selection, copy and read-only behavior. The [editor syntax option](../../../../docs/dashboard-protocol.md#content-choice-controls-and-motion) offers built-in Rust and JSON lexical profiles. The [soft-wrap replay](../../../../tests/fixtures/editor-soft-wrap.ndjson) verifies that a narrow editor keeps its text, restores complete line numbers after resize, and maps pointer selections to the same document offsets. It also checks JSON string, literal and number colors before and after editing and verifies undo restores the source and selection. The [visual-column case](../../../../tests/fixtures/editor-soft-wrap.ndjson#L82) checks that unwrapped navigation, selection and Home use display cells across wide graphemes and short rows | Audit caller-registered syntax and tab-stop geometry |
+| Markdown, MarkdownViewer and Markdown TOC | Gallery 102–112 checks heading data, heading navigation, link focus and activation. Gallery 194–195 checks static Markdown and strong emphasis. The [Markdown attribute replay](../../../../tests/fixtures/markdown-attributes.ndjson) checks italic, bold, strike, nested inline styles, a wrapped wide link, keyboard focus and activation, and contextual help | Verify the release install fixtures on the declared hosts |
+| Log, RichLog and Pretty | [Log operations](../../../../tests/fixtures/log-operations.ndjson) check styled spans, wide glyphs, structured keys, batched entries and clear. [Wrapping](../../../../tests/fixtures/log-wrap.ndjson) verifies write-time widths, targets, tail following and resize. [Line limits](../../../../tests/fixtures/log-line-limit.ndjson) verify partial eviction and anchoring. [Formatted writes](../../../../tests/fixtures/log-text-format.ndjson) and [representation highlighting](../../../../tests/fixtures/log-repr-highlight.ndjson) check markup, escapes, links and built-in profiles. [Custom highlighting](../../../../tests/fixtures/log-highlight-rules.ndjson) verifies rule precedence and reconfiguration. [Renderable writes](../../../../tests/fixtures/log-renderable.ndjson) verify isolated rendering, styled cells, links and line eviction. [Per-write scrolling](../../../../tests/fixtures/log-write-scroll.ndjson) covers tail and preserve overrides. [Width controls](../../../../tests/fixtures/log-width-options.ndjson) verify measurement, expansion, shrinking, minima and explicit precedence. [Deferred writes](../../../../tests/fixtures/log-deferred-writes.ndjson) verify ordering, cancellation and isolated failure. [Animated scrolling](../../../../tests/fixtures/log-animated-scroll.ndjson) verifies motion, cancellation and reduced motion. [Log attributes](../../../../tests/fixtures/log-attributes.ndjson) checks formatting across span boundaries, deferred wrapping, eviction, wide glyph clipping, and resolved attributes on rendered entries. [Native log tests](../../../../crates/termite/tests/log_view.rs) verify deep scrolling and atomic failure | Rich integration is tracked in [portability](specs/portability-contract/spec.md) |
+| Button | The installed [counter harness](../../../../tests/verify_foundation.py) checks keyboard focus, activation and styled frames. A pinned Textual click emitted one `Button.Pressed` event. The [button pointer replay](../../../../tests/fixtures/button-pointer.ndjson) checks focus, action delivery, disabled buttons and gesture cancellation, including modal transitions and overlays. | Verify hosted release installs. |
+| Checkbox and Switch | [Installed gallery steps 145–154](../../../../tests/fixtures/gallery-content.ndjson#L145) check independent toggle actions and selected state | Verify hosted release installs |
 | RadioButton and RadioSet | Gallery 155–159 checks exclusive selection of an enabled member | Review the [standalone and grouped interaction findings](#radio-buttons-and-radio-sets) and verify the proposed counterparts |
-| Select | [Installed gallery steps 160–171](../../../tests/fixtures/gallery-content.ndjson#L160) check open, disabled option traversal, selection and close. The [dismissal replay](../../../tests/fixtures/select-dismissal.ndjson) checks Escape, Tab, programmatic and pointer focus transfer, committed-value retention and reflow. The [choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson) covers constrained inline options and pointer selection | Review the [floating overlay design](design.md#proposed-floating-select-menu) and verify hosted release installs |
-| OptionList and SelectionList | The installed gallery checks [multi-selection](../../../tests/fixtures/gallery-content.ndjson#L15) and [option activation](../../../tests/fixtures/gallery-content.ndjson#L180). The [choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson) verifies keyboard reveal, two-row scrolling, click mapping, inert padding and first-line prompts | Implement attributed prompts and verify hosted release installs |
-| ListItem, ListView and Ratatui List | Gallery 185–191 checks a list pane and activation by item key. [List viewport replay](../../../tests/fixtures/list-viewport.ndjson) checks disabled items, keyboard reveal, resize, wheel panning, click mapping, reordered keys, and removal of a selected item | Verify the release install fixtures on the declared hosts |
-| Tree and DirectoryTree | The installed gallery checks [directory requests, child expansion and failed provider results](../../../tests/fixtures/gallery-content.ndjson#L38) and [plain-tree expansion, collapse and child visibility](../../../tests/fixtures/gallery-content.ndjson#L196) | Verify hosted release installs |
-| DataTable and Ratatui Table | Gallery 52–58 checks row selection and retained keys. [Data table replay](../../../tests/fixtures/data-table.ndjson) checks selection, activation, pinned bands and scrolling. [Table labels](../../../tests/fixtures/data-table-labels.ndjson) check labels and hidden cursor scrolling. [Styled cells](../../../tests/fixtures/data-table-styles.ndjson) check span colors, clipping and reordering. [Row heights](../../../tests/fixtures/data-table-heights.ndjson) check fixed and measured rows. [Header and stripes](../../../tests/fixtures/data-table-header-and-stripes.ndjson) check keyed header clicks and striped multiline rows. [Sort and widths](../../../tests/fixtures/data-table-sort.ndjson) checks stable numeric and text ordering, keyed selection, wide content, and shrinking columns. [Table text attributes](../../../tests/fixtures/data-table-text-attributes.ndjson) checks wide and combining glyphs, automatic measurement, wrapping, cursor precedence, key-preserving sort, and clipped columns. | [Cursor navigation](../../../tests/fixtures/data-table-cursor-navigation.ndjson) checks axis-specific movement, scrolling, and activation. [Cell geometry](../../../tests/fixtures/data-table-cell-geometry.ndjson) verifies multiline headers, symmetric padding, and matching pointer targets. [Table hover](../../../tests/fixtures/data-table-hover.ndjson) verifies cell, row and column highlights and keyboard suppression. [Cursor styling](../../../tests/fixtures/data-table-cursor-style.ndjson) verifies custom color priorities. [Programmatic movement](../../../tests/fixtures/data-table-cursor-movement.ndjson) verifies keyed cursor changes, immediate reveal, and event rules. [Click activation](../../../tests/fixtures/data-table-click-activation.ndjson) checks supported cursor modes, pinned bands, hidden cursors and default behavior. [Animated reveal](../../../tests/fixtures/data-table-animated-reveal.ndjson) verifies sampled scroll offsets, resize, replacement, interruption, and reduced motion. Audit remaining custom rendering equivalents |
-| Tab, Tabs, TabPane, TabbedContent and Ratatui Tabs | Gallery 73–84 exercises a nested tab pane. [Chrome alignment steps 13–24](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson#L13) check centered labels and pointer hit regions. [Tab strip replay](../../../tests/fixtures/tab-strip.ndjson) verifies a wide non-selecting divider, keyboard wrap and endpoints, active color, bold and underline, wide-label pointer hits, clipping, and body selection | Review the proposed separate animated track and active-tab reveal, and verify the release fixtures on the declared hosts |
-| Collapsible and ContentSwitcher | The installed gallery checks [collapse, reopening, focus recovery and editor retention](../../../tests/fixtures/gallery-content.ndjson#L73) and [pane switching](../../../tests/fixtures/gallery-content.ndjson#L180) | Verify hosted release installs |
-| Label, Static and Paragraph | Gallery 115–116 checks a static label following wrapped styled text. Gallery 194–195 checks end alignment and ellipsis. The [static content replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L47) checks keyed reflow after grow and shrink, automatic width and paint-only styles. The [paragraph replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L64) checks viewport cropping, wrapped-row offsets, alignment and visible span styles. [Document equivalent](../../../docs/dashboard-protocol.md#describe-the-view) | Review optimal width expansion and verify hosted installs |
-| Link | Gallery 2–6 checks styled text link activation. The [standalone-link replay](../../../tests/fixtures/standalone-link.ndjson) checks focus, hover, underline, wide-cell link hits, and the URL returned on keyboard and pointer activation. The [transport PTY verifier](../../../tests/verify_transport.py) checks styled OSC 8 runs and repainting after opt-out | Verify release fixtures on the declared hosts |
-| Header and Footer | Gallery 72–84 checks the title and active footer hint. [Screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), and [header actions](../../../tests/fixtures/header-action.ndjson) check modes, gestures, reflow and a command palette action. [Footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [animation](../../../tests/fixtures/footer-animation.ndjson), [presentation](../../../tests/fixtures/footer-presentation.ndjson), and [groups](../../../tests/fixtures/footer-groups.ndjson) cover wheel routing, resize, reduced motion, compact density, aliases, group labels and individual action targets. [Pinned palette](../../../tests/fixtures/footer-palette.ndjson) covers hidden bindings, scope changes, alias handling, narrow widths and stable click targets while ordinary hints scroll | The [mounted header clock probe](#header-clock) identified live time, formatting, and slot geometry to cover. The [inline chrome probe](#header-and-footer-inline-style) tracks attributed titles and shortcut and description styles. |
-| HelpPanel and KeyPanel | [Help panels](../../../tests/fixtures/help-panels.ndjson) verify active scoped bindings and ancestor Markdown as focus changes, including modal suspension. [Intrinsic chrome](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) verifies the width of the help content. | The [mounted KeyPanel probe](#key-panel-binding-tables) confirms namespace headings, grouped aliases, styled inline descriptions, and scrolling gaps. Review the [binding table design](design.md#proposed-key-and-help-binding-tables). |
-| Tooltip | [Workspace overlay cases](../../../tests/fixtures/workspace.ndjson#L38) verify explicit tooltip paint and screen-stack retention. The [tooltip hover probe](#tooltip-hover-behavior) covers the automatic lifecycle. | Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips). |
-| Toast and application notifications | The [workspace overlay replay](../../../tests/fixtures/workspace.ndjson#L40) verifies an explicit rectangular notification overlay. | The [mounted toast probe](#application-notification-lifecycle) confirms timed expiry, click dismissal, application-level retention and stacked severity styling. Review the [notification design](design.md#proposed-timed-notifications). |
-| Placeholder, Rule, Digits and Welcome | [Gallery steps 192–193](../../../tests/fixtures/gallery-content.ndjson#L192) check muted placeholder, separator width, large digits and a title/subtitle pair. | The [structural widget probe](#rules-and-formatted-digits) found gaps in rule orientation and strokes, and in formatted and selectable digits. Review the [structural widget design](design.md#proposed-oriented-rules-and-formatted-digits). |
-| ProgressBar, LoadingIndicator, Gauge and LineGauge | Gallery 66–69 and 174–175 checks determinate, phased, gauge and busy output. The [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) checks an adaptive track, formatted labels, segment symbols and styles, clamping and narrow widths | Review [automatic loading and cover behavior](#loading-indicator-and-component-cover) and verify hosted installs |
-| BarChart, Bar, BarGroup, Sparkline, Chart, Axis and Dataset | Gallery 66–71 and 176–177 checks samples, clipped line plotting, axes, grouped bars and series colors. The [chart replay](../../../tests/fixtures/chart-and-gauge.ndjson) checks named axes, colored dataset legend entries, clipped series and label suppression after resize. The [sparkline replay](../../../tests/fixtures/sparkline-presentation.ndjson) checks direction, absent samples, styles, custom symbols and two-dimensional resize | The [Ratatui chart probe](#chart-axes-legends-and-datasets) confirms gaps in tick labels, legends, fractional points and area series. Review the [chart presentation design](design.md#proposed-chart-axes-legends-and-datasets) and verify the release installs. |
-| Canvas, Shape, Points, Line, Rectangle, Circle, Map, Clear and Fill | Gallery 66–67 and 172–179 checks clipping and layering, clear and fill, rectangle, circle, mapped coordinates and Braille. Gallery 194–195 checks single and multiple points. The [marker replay](../../../tests/fixtures/drawing-markers.ndjson) checks default dot, literal block, bar and custom glyphs, all eight Braille positions, same-cell replacement, clipping after resize and projected marks | Review the proposed raster for shared marker layers, two-color half-blocks and quadrant, sextant and octant patterns |
-| Monthly and CalendarEventStore | Gallery 61–65 checks leap-day selection and featured-date styling. [Calendar events](../../../tests/fixtures/calendar-events.ndjson) checks per-date styles, replacement and removal, retained selection, and events on another month. [Calendar presentation](../../../tests/fixtures/calendar-presentation.ndjson) checks independently styled headers, adjacent-month dates, layered day and event styles, compact layout, pointer navigation, and supported date bounds. [Native calendar tests](../../../crates/termite/tests/visuals.rs) check invalid-date rollback | Verify the release installs on the declared hosts |
+| Select | [Installed gallery steps 160–171](../../../../tests/fixtures/gallery-content.ndjson#L160) check open, disabled option traversal, selection and close. The [dismissal replay](../../../../tests/fixtures/select-dismissal.ndjson) checks Escape, Tab, programmatic and pointer focus transfer, committed-value retention and reflow. The [choice viewport replay](../../../../tests/fixtures/choice-viewport.ndjson) covers constrained inline options and pointer selection | Review the [floating overlay design](design.md#proposed-floating-select-menu) and verify hosted release installs |
+| OptionList and SelectionList | The installed gallery checks [multi-selection](../../../../tests/fixtures/gallery-content.ndjson#L15) and [option activation](../../../../tests/fixtures/gallery-content.ndjson#L180). The [choice viewport replay](../../../../tests/fixtures/choice-viewport.ndjson) verifies keyboard reveal, two-row scrolling, click mapping, inert padding and first-line prompts | Implement attributed prompts and verify hosted release installs |
+| ListItem, ListView and Ratatui List | Gallery 185–191 checks a list pane and activation by item key. [List viewport replay](../../../../tests/fixtures/list-viewport.ndjson) checks disabled items, keyboard reveal, resize, wheel panning, click mapping, reordered keys, and removal of a selected item | Verify the release install fixtures on the declared hosts |
+| Tree and DirectoryTree | The installed gallery checks [directory requests, child expansion and failed provider results](../../../../tests/fixtures/gallery-content.ndjson#L38) and [plain-tree expansion, collapse and child visibility](../../../../tests/fixtures/gallery-content.ndjson#L196) | Verify hosted release installs |
+| DataTable and Ratatui Table | Gallery 52–58 checks row selection and retained keys. [Data table replay](../../../../tests/fixtures/data-table.ndjson) checks selection, activation, pinned bands and scrolling. [Table labels](../../../../tests/fixtures/data-table-labels.ndjson) check labels and hidden cursor scrolling. [Styled cells](../../../../tests/fixtures/data-table-styles.ndjson) check span colors, clipping and reordering. [Row heights](../../../../tests/fixtures/data-table-heights.ndjson) check fixed and measured rows. [Header and stripes](../../../../tests/fixtures/data-table-header-and-stripes.ndjson) check keyed header clicks and striped multiline rows. [Sort and widths](../../../../tests/fixtures/data-table-sort.ndjson) checks stable numeric and text ordering, keyed selection, wide content, and shrinking columns. [Table text attributes](../../../../tests/fixtures/data-table-text-attributes.ndjson) checks wide and combining glyphs, automatic measurement, wrapping, cursor precedence, key-preserving sort, and clipped columns. | [Cursor navigation](../../../../tests/fixtures/data-table-cursor-navigation.ndjson) checks axis-specific movement, scrolling, and activation. [Cell geometry](../../../../tests/fixtures/data-table-cell-geometry.ndjson) verifies multiline headers, symmetric padding, and matching pointer targets. [Table hover](../../../../tests/fixtures/data-table-hover.ndjson) verifies cell, row and column highlights and keyboard suppression. [Cursor styling](../../../../tests/fixtures/data-table-cursor-style.ndjson) verifies custom color priorities. [Programmatic movement](../../../../tests/fixtures/data-table-cursor-movement.ndjson) verifies keyed cursor changes, immediate reveal, and event rules. [Click activation](../../../../tests/fixtures/data-table-click-activation.ndjson) checks supported cursor modes, pinned bands, hidden cursors and default behavior. [Animated reveal](../../../../tests/fixtures/data-table-animated-reveal.ndjson) verifies sampled scroll offsets, resize, replacement, interruption, and reduced motion. Audit remaining custom rendering equivalents |
+| Tab, Tabs, TabPane, TabbedContent and Ratatui Tabs | Gallery 73–84 exercises a nested tab pane. [Chrome alignment steps 13–24](../../../../tests/fixtures/stylesheet-chrome-alignment.ndjson#L13) check centered labels and pointer hit regions. [Tab strip replay](../../../../tests/fixtures/tab-strip.ndjson) verifies a wide non-selecting divider, keyboard wrap and endpoints, active color, bold and underline, wide-label pointer hits, clipping, and body selection | Review the proposed separate animated track and active-tab reveal, and verify the release fixtures on the declared hosts |
+| Collapsible and ContentSwitcher | The installed gallery checks [collapse, reopening, focus recovery and editor retention](../../../../tests/fixtures/gallery-content.ndjson#L73) and [pane switching](../../../../tests/fixtures/gallery-content.ndjson#L180) | Verify hosted release installs |
+| Label, Static and Paragraph | Gallery 115–116 checks a static label following wrapped styled text. Gallery 194–195 checks end alignment and ellipsis. The [static content replay](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L47) checks keyed reflow after grow and shrink, automatic width and paint-only styles. The [paragraph replay](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L64) checks viewport cropping, wrapped-row offsets, alignment and visible span styles. [Document equivalent](../../../../docs/dashboard-protocol.md#describe-the-view) | Review optimal width expansion and verify hosted installs |
+| Link | Gallery 2–6 checks styled text link activation. The [standalone-link replay](../../../../tests/fixtures/standalone-link.ndjson) checks focus, hover, underline, wide-cell link hits, and the URL returned on keyboard and pointer activation. The [transport PTY verifier](../../../../tests/verify_transport.py) checks styled OSC 8 runs and repainting after opt-out | Verify release fixtures on the declared hosts |
+| Header and Footer | Gallery 72–84 checks the title and active footer hint. [Screen titles](../../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../../tests/fixtures/header-expansion.ndjson), and [header actions](../../../../tests/fixtures/header-action.ndjson) check modes, gestures, reflow and a command palette action. [Footer scrolling](../../../../tests/fixtures/footer-scroll.ndjson), [animation](../../../../tests/fixtures/footer-animation.ndjson), [presentation](../../../../tests/fixtures/footer-presentation.ndjson), and [groups](../../../../tests/fixtures/footer-groups.ndjson) cover wheel routing, resize, reduced motion, compact density, aliases, group labels and individual action targets. [Pinned palette](../../../../tests/fixtures/footer-palette.ndjson) covers hidden bindings, scope changes, alias handling, narrow widths and stable click targets while ordinary hints scroll | The [mounted header clock probe](#header-clock) identified live time, formatting, and slot geometry to cover. The [inline chrome probe](#header-and-footer-inline-style) tracks attributed titles and shortcut and description styles. |
+| HelpPanel and KeyPanel | [Help panels](../../../../tests/fixtures/help-panels.ndjson) verify active scoped bindings and ancestor Markdown as focus changes, including modal suspension. [Intrinsic chrome](../../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) verifies the width of the help content. | The [mounted KeyPanel probe](#key-panel-binding-tables) confirms namespace headings, grouped aliases, styled inline descriptions, and scrolling gaps. Review the [binding table design](design.md#proposed-key-and-help-binding-tables). |
+| Tooltip | [Workspace overlay cases](../../../../tests/fixtures/workspace.ndjson#L38) verify explicit tooltip paint and screen-stack retention. The [tooltip hover probe](#tooltip-hover-behavior) covers the automatic lifecycle. | Review the [automatic tooltip design](design.md#proposed-automatic-hover-tooltips). |
+| Toast and application notifications | The [workspace overlay replay](../../../../tests/fixtures/workspace.ndjson#L40) verifies an explicit rectangular notification overlay. | The [mounted toast probe](#application-notification-lifecycle) confirms timed expiry, click dismissal, application-level retention and stacked severity styling. Review the [notification design](design.md#proposed-timed-notifications). |
+| Placeholder, Rule, Digits and Welcome | [Gallery steps 192–193](../../../../tests/fixtures/gallery-content.ndjson#L192) check muted placeholder, separator width, large digits and a title/subtitle pair. | The [structural widget probe](#rules-and-formatted-digits) found gaps in rule orientation and strokes, and in formatted and selectable digits. Review the [structural widget design](design.md#proposed-oriented-rules-and-formatted-digits). |
+| ProgressBar, LoadingIndicator, Gauge and LineGauge | Gallery 66–69 and 174–175 checks determinate, phased, gauge and busy output. The [line gauge replay](../../../../tests/fixtures/chart-and-gauge.ndjson#L8) checks an adaptive track, formatted labels, segment symbols and styles, clamping and narrow widths | Review [automatic loading and cover behavior](#loading-indicator-and-component-cover) and verify hosted installs |
+| BarChart, Bar, BarGroup, Sparkline, Chart, Axis and Dataset | Gallery 66–71 and 176–177 checks samples, clipped line plotting, axes, grouped bars and series colors. The [chart replay](../../../../tests/fixtures/chart-and-gauge.ndjson) checks named axes, colored dataset legend entries, clipped series and label suppression after resize. The [sparkline replay](../../../../tests/fixtures/sparkline-presentation.ndjson) checks direction, absent samples, styles, custom symbols and two-dimensional resize | The [Ratatui chart probe](#chart-axes-legends-and-datasets) confirms gaps in tick labels, legends, fractional points and area series. Review the [chart presentation design](design.md#proposed-chart-axes-legends-and-datasets) and verify the release installs. |
+| Canvas, Shape, Points, Line, Rectangle, Circle, Map, Clear and Fill | Gallery 66–67 and 172–179 checks clipping and layering, clear and fill, rectangle, circle, mapped coordinates and Braille. Gallery 194–195 checks single and multiple points. The [marker replay](../../../../tests/fixtures/drawing-markers.ndjson) checks default dot, literal block, bar and custom glyphs, all eight Braille positions, same-cell replacement, clipping after resize and projected marks | Review the proposed raster for shared marker layers, two-color half-blocks and quadrant, sextant and octant patterns |
+| Monthly and CalendarEventStore | Gallery 61–65 checks leap-day selection and featured-date styling. [Calendar events](../../../../tests/fixtures/calendar-events.ndjson) checks per-date styles, replacement and removal, retained selection, and events on another month. [Calendar presentation](../../../../tests/fixtures/calendar-presentation.ndjson) checks independently styled headers, adjacent-month dates, layered day and event styles, compact layout, pointer navigation, and supported date bounds. [Native calendar tests](../../../../crates/termite/tests/visuals.rs) check invalid-date rollback | Verify the release installs on the declared hosts |
 | Logo, Mascot and Block | Custom drawing and cell-buffer paths provide building blocks for original artwork and framed content | Document the branded equivalents and verify the remaining titled border cases |
 
 ### Widget part styling
@@ -56,14 +56,14 @@ table records functional equivalents and the cases still to deliver.
 
 | Pinned component parts | Termite evidence and remaining scope |
 | --- | --- |
-| Input, MaskedInput and TextArea cursor, selection, placeholder, suggestion, gutter, cursor line and matching bracket | [Editor replays](../../../tests/fixtures/editor-soft-wrap.ndjson) cover focus and selection paint, line numbers, syntax colors and resize. The [editor label probe](#editor-part-styling) identifies the independently configurable parts and matching state to add. |
-| Checkbox, RadioButton and Switch button, label and slider | [Toggle replay](../../../tests/fixtures/toggle-position.ndjson) covers indicator order and existing label display. [Widget parts](design.md#proposed-widget-part-styles) tracks independent indicator and slider paint. |
-| OptionList and SelectionList options, separator, hover, disabled and selection indicators | [Choice viewport](../../../tests/fixtures/choice-viewport.ndjson) and [paging](../../../tests/fixtures/choice-paging.ndjson) cover state and routing. [Widget parts](design.md#proposed-widget-part-styles) tracks explicit separators and independently styled rows and indicators. |
-| Tree and DirectoryTree cursor, guides, labels, files, folders, extensions and hidden entries | [Tree navigation](../../../tests/fixtures/tree-navigation.ndjson) covers keyed navigation, branch state, and provider results. [Widget parts](design.md#proposed-widget-part-styles) tracks configurable guides and directory segment paint. |
-| DataTable header, pinned bands, cursor, hover and stripes | [Table cursor style](../../../tests/fixtures/data-table-cursor-style.ndjson), [hover](../../../tests/fixtures/data-table-hover.ndjson), and [headers and stripes](../../../tests/fixtures/data-table-header-and-stripes.ndjson) cover the corresponding paint bands. [Widget parts](design.md#proposed-widget-part-styles) tracks independent styles at band intersections. |
-| Sparkline minimum and maximum colors, ProgressBar track and state, and loading cover | [Sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson) verifies per-sample paint. [Sparkline summaries](design.md#proposed-sparkline-bucket-summaries), [progress presentation](design.md#proposed-progress-bar-gradient-and-status), and [loading cover](design.md#proposed-loading-indicators-and-component-covers) track configurable bounds, gradients and status treatments. |
+| Input, MaskedInput and TextArea cursor, selection, placeholder, suggestion, gutter, cursor line and matching bracket | [Editor replays](../../../../tests/fixtures/editor-soft-wrap.ndjson) cover focus and selection paint, line numbers, syntax colors and resize. The [editor label probe](#editor-part-styling) identifies the independently configurable parts and matching state to add. |
+| Checkbox, RadioButton and Switch button, label and slider | [Toggle replay](../../../../tests/fixtures/toggle-position.ndjson) covers indicator order and existing label display. [Widget parts](design.md#proposed-widget-part-styles) tracks independent indicator and slider paint. |
+| OptionList and SelectionList options, separator, hover, disabled and selection indicators | [Choice viewport](../../../../tests/fixtures/choice-viewport.ndjson) and [paging](../../../../tests/fixtures/choice-paging.ndjson) cover state and routing. [Widget parts](design.md#proposed-widget-part-styles) tracks explicit separators and independently styled rows and indicators. |
+| Tree and DirectoryTree cursor, guides, labels, files, folders, extensions and hidden entries | [Tree navigation](../../../../tests/fixtures/tree-navigation.ndjson) covers keyed navigation, branch state, and provider results. [Widget parts](design.md#proposed-widget-part-styles) tracks configurable guides and directory segment paint. |
+| DataTable header, pinned bands, cursor, hover and stripes | [Table cursor style](../../../../tests/fixtures/data-table-cursor-style.ndjson), [hover](../../../../tests/fixtures/data-table-hover.ndjson), and [headers and stripes](../../../../tests/fixtures/data-table-header-and-stripes.ndjson) cover the corresponding paint bands. [Widget parts](design.md#proposed-widget-part-styles) tracks independent styles at band intersections. |
+| Sparkline minimum and maximum colors, ProgressBar track and state, and loading cover | [Sparkline presentation](../../../../tests/fixtures/sparkline-presentation.ndjson) verifies per-sample paint. [Sparkline summaries](design.md#proposed-sparkline-bucket-summaries), [progress presentation](design.md#proposed-progress-bar-gradient-and-status), and [loading cover](design.md#proposed-loading-indicators-and-component-covers) track configurable bounds, gradients and status treatments. |
 | Footer shortcut and description, KeyPanel subsections, tab track, and toast title | The [inline chrome](design.md#proposed-inline-header-and-footer-styles), [binding tables](design.md#proposed-key-and-help-binding-tables), [tab track](design.md#proposed-animated-tab-track-and-active-tab-reveal), and [notification](design.md#proposed-timed-notifications) designs cover these parts. |
-| Markdown emphasis, inline code, and table header and lines | [Markdown attributes](../../../tests/fixtures/markdown-attributes.ndjson) checks styled inline runs. [Widget parts](design.md#proposed-widget-part-styles) tracks configurable inline and table paint. |
+| Markdown emphasis, inline code, and table header and lines | [Markdown attributes](../../../../tests/fixtures/markdown-attributes.ndjson) checks styled inline runs. [Widget parts](design.md#proposed-widget-part-styles) tracks configurable inline and table paint. |
 
 ### Editor part styling
 
@@ -100,7 +100,7 @@ click, but the next valid click at the label continued the chain.
 The Termite scenario requires a chain reset on cancellation and
 binds the sequence to the same button and mounted target. Apply the
 same-cell rule as well, so adjacent spots on one widget have
-independent sequences. The existing Termite [button replay](../../../tests/fixtures/button-pointer.ndjson)
+independent sequences. The existing Termite [button replay](../../../../tests/fixtures/button-pointer.ndjson)
 verifies one action per completed left click and cancellation.
 [Pinned click dispatch](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L4083)
 
@@ -154,14 +154,14 @@ wide. Updating `Hi` to `abc def` moved the following widget from row
 text update now remeasures stylesheet-dependent geometry. Its
 replay also verifies horizontal sibling placement with automatic
 width and preserves paint invalidation for a color-only stylesheet.
-[Pinned Static update](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_static.py#L85) · [Static content replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L47)
+[Pinned Static update](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_static.py#L85) · [Static content replay](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L47)
 
 Reloading `content-align` for a mounted two-line label formerly
 painted into the original one-row allocation. The replay now verifies
 remeasurement on reload and on entering and leaving a hover rule.
 The second line and following sibling move together, and the pointer
 hits the sibling at its new row.
-[Content alignment replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L72)
+[Content alignment replay](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L72)
 
 A native probe of the pinned Paragraph and the shared Termite fixture
 matched the visible rows for horizontal clipping, vertical offsets
@@ -175,7 +175,7 @@ row. The Termite opt-in uses the same boundaries for those cases and
 for the wide-glyph and continuation-gap fixtures. Termite consumes
 leading breakable whitespace before fitting a row, so a long leading
 run does not create an extra empty visual row.
-[Pinned Paragraph](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/paragraph.rs) · [Paragraph viewport replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L64)
+[Pinned Paragraph](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/paragraph.rs) · [Paragraph viewport replay](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L64)
 
 ### Unwrapped editor resize
 
@@ -185,12 +185,12 @@ of an unwrapped document. Resizing the terminal from 16 × 7 to
 Termite's unwrapped replay verifies the same visible-caret and
 selection behavior, then pans the viewport, grows it to clamp the
 offsets, shrinks it again, and resumes caret following with Right.
-[Pinned TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py) · [Editor resize replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L120)
+[Pinned TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py) · [Editor resize replay](../../../../tests/fixtures/editor-soft-wrap.ndjson#L120)
 
 A Termite replay also shrinks the viewport with the caret on a
 two-cell glyph. Both cells remain visible with the caret background,
 and the document and byte cursor retain their original values.
-[Wide caret replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L144)
+[Wide caret replay](../../../../tests/fixtures/editor-soft-wrap.ndjson#L144)
 
 ### Radio buttons and radio sets
 
@@ -233,7 +233,7 @@ An explicit tooltip covering a header action preserves the action hit.
 A notification covering a wide link preserves the hit at both cells.
 A popover painted over the same link removes the covered targets until
 it is dismissed. The terminal check confines OSC 8 output to the
-uncovered link glyph. [Header action replay](../../../tests/fixtures/header-action.ndjson#L74) · [Wide link replay](../../../tests/fixtures/standalone-link.ndjson#L29) · [Terminal verifier](../../../tests/verify_transport.py)
+uncovered link glyph. [Header action replay](../../../../tests/fixtures/header-action.ndjson#L74) · [Wide link replay](../../../../tests/fixtures/standalone-link.ndjson#L29) · [Terminal verifier](../../../../tests/verify_transport.py)
 [Pinned tooltip handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L1564) · [Pinned tooltip widget](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tooltip.py)
 
 ### Rules and formatted digits
@@ -261,7 +261,7 @@ integer value. Placeholder and Welcome are documented equivalents
 for the muted panel and title/subtitle tile.
 [Pinned Rule](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_rule.py) ·
 [Pinned Digits](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_digits.py) ·
-[Termite structural widgets](../../../docs/dashboard-protocol.md#L839)
+[Termite structural widgets](../../../../docs/dashboard-protocol.md#L839)
 
 ### Widget label markup
 
@@ -292,8 +292,8 @@ the marked run. Attributed markup is available for standalone content.
 The [styled-label design](design.md#proposed-styled-widget-labels)
 adds attributed control labels with shared measurement and keeps
 inline and enclosing actions observable.
-[Termite scene structure](../../../crates/termite/src/document.rs) ·
-[Styled content replay](../../../tests/fixtures/inline-text-attributes.ndjson)
+[Termite scene structure](../../../../crates/termite/src/document.rs) ·
+[Styled content replay](../../../../tests/fixtures/inline-text-attributes.ndjson)
 
 The mounted Select kept the same italic wide glyph in its closed value
 and open option row. Moving to an underlined option and committing it
@@ -302,14 +302,14 @@ and replacing the prompt showed the new underlined prompt in the closed
 preview. The pinned popup displayed the blank option's prompt markup
 literally. Current Termite uses a fixed `Choose` prompt and displays
 bracketed option labels literally in both presentations.
-[Pinned Select value handling](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L600) · [Termite choice painter](../../../crates/termite/src/choice.rs)
+[Pinned Select value handling](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L600) · [Termite choice painter](../../../../crates/termite/src/choice.rs)
 
 The mounted SelectionList displayed the first line of a multiline
 prompt. Clicking the continuation of its italic wide glyph toggled that
 item and preserved the italic run. The Termite replay now verifies that
 first-line measurement, paint, and row targeting agree across two
 items, including a click on the wide glyph's continuation cell.
-[Pinned Selection prompt](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_selection_list.py#L57) · [Termite replay](../../../tests/fixtures/choice-viewport.ndjson#L80)
+[Pinned Selection prompt](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_selection_list.py#L57) · [Termite replay](../../../../tests/fixtures/choice-viewport.ndjson#L80)
 
 ### Toggle labels and indicator order
 
@@ -326,7 +326,7 @@ geometry and activation. Its replay verifies a tab in the label,
 intrinsic width, keyboard and pointer activation, disabled rows and
 a keyed update with a wide label. Attributed toggle and Collapsible
 labels remain part of the [styled widget label design](design.md#proposed-styled-widget-labels).
-[Pinned toggle renderer](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_toggle_button.py#L181) · [Shared replay](../../../tests/fixtures/toggle-position.ndjson)
+[Pinned toggle renderer](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_toggle_button.py#L181) · [Shared replay](../../../../tests/fixtures/toggle-position.ndjson)
 
 ### Collapsible title and symbols
 
@@ -336,7 +336,7 @@ rendered `− Updated` and preserved the open state. Enter closed it
 and restored the custom wide prefix. Termite's replay checks the
 same paint and state transitions, clicks on wide continuation cells,
 resize clipping, optional prefixes, and programmatic activation.
-[Pinned Collapsible guide](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/widgets/collapsible.md) · [Shared replay](../../../tests/fixtures/collapsible-symbols.ndjson)
+[Pinned Collapsible guide](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/docs/widgets/collapsible.md) · [Shared replay](../../../../tests/fixtures/collapsible-symbols.ndjson)
 
 ### Multiline tab and disclosure captions
 
@@ -355,7 +355,7 @@ CRLF caption and a keyed LF title replacement with the existing content
 origin and open state. All six staged APIs matched the 38 tab and
 24 disclosure checkpoints. The [styled label design](design.md#proposed-styled-widget-labels)
 tracks opt-in measurement and routing for the pinned behavior.
-[Tab replay](../../../tests/fixtures/tab-strip.ndjson) · [Disclosure replay](../../../tests/fixtures/collapsible-symbols.ndjson)
+[Tab replay](../../../../tests/fixtures/tab-strip.ndjson) · [Disclosure replay](../../../../tests/fixtures/collapsible-symbols.ndjson)
 
 ### Empty ContentSwitcher selection
 
@@ -365,7 +365,7 @@ back to `None` hid it. Adding an unselected child kept the switcher
 empty. Revealing the first input again restored its edited value.
 Termite's opt-in empty switcher uses the same visibility and
 retention outcomes. The existing default selects the first item.
-[Pinned ContentSwitcher implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_content_switcher.py) · [Shared replay](../../../tests/fixtures/switcher-empty.ndjson)
+[Pinned ContentSwitcher implementation](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_content_switcher.py) · [Shared replay](../../../../tests/fixtures/switcher-empty.ndjson)
 
 ### Aligned reveal and scroll motion
 
@@ -383,10 +383,10 @@ requires callers to calculate those offsets and moves immediately.
 All six staged APIs passed the 44 scroll-region checkpoints.
 The [aligned reveal and motion design](design.md#proposed-aligned-reveal-and-scroll-motion)
 tracks the missing calculation and timing. Existing widget-specific
-animations cover [table reveal](../../../tests/fixtures/data-table-animated-reveal.ndjson),
-[log tail following](../../../tests/fixtures/log-animated-scroll.ndjson),
-and [footer wheel movement](../../../tests/fixtures/footer-animation.ndjson).
-[Shared scroll replay](../../../tests/fixtures/scroll-regions.ndjson#L32)
+animations cover [table reveal](../../../../tests/fixtures/data-table-animated-reveal.ndjson),
+[log tail following](../../../../tests/fixtures/log-animated-scroll.ndjson),
+and [footer wheel movement](../../../../tests/fixtures/footer-animation.ndjson).
+[Shared scroll replay](../../../../tests/fixtures/scroll-regions.ndjson#L32)
 
 In a second Textual 8.2.8 probe, the target was below a three-row
 locked inner viewport. Ordinary reveal returned false and both owners
@@ -398,7 +398,7 @@ screen clip for raised descendants.
 All 58 scroll-region checkpoints passed across the six staged APIs.
 The overlay and named-layer replays and local Chromium suite passed
 on the same runtime.
-[Nested reveal regression](../../../tests/fixtures/scroll-regions.ndjson#L45)
+[Nested reveal regression](../../../../tests/fixtures/scroll-regions.ndjson#L45)
 
 ### Collection viewport height
 
@@ -408,7 +408,7 @@ selected the final leaf and kept painting the first two. The shared
 tree replay now checks keyboard reveal after shrinking, wheel offsets,
 keyed retention, clicks in the panned view and clamping when viewport
 height increases.
-[Pinned cursor movement](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L1471) · [Tree viewport replay](../../../tests/fixtures/scroll-policy.ndjson#L98)
+[Pinned cursor movement](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L1471) · [Tree viewport replay](../../../../tests/fixtures/scroll-policy.ndjson#L98)
 
 A separate two-row Textual Log showed its latest line after appending
 six lines with tail following enabled. Termite formerly painted lines 0
@@ -417,7 +417,7 @@ The replay now checks that it paints the final two lines. Additional
 steps exercise wheel movement, explicit offsets, a per-write hold,
 viewport changes during an explicit animated tail reveal, and queued
 wrapped and plain writes applied to a two-row viewport.
-[Log viewport replay](../../../tests/fixtures/log-animated-scroll.ndjson#L43)
+[Log viewport replay](../../../../tests/fixtures/log-animated-scroll.ndjson#L43)
 
 ### Structured list item content
 
@@ -438,12 +438,12 @@ disabled item and verifies that paint, highlight and activation agree.
 The Select replay covers the same first-line rule in the closed preview
 and open menu. The [structured list design](design.md#proposed-structured-list-items)
 tracks the separate retained-child and measured-height work.
-[List regression](../../../tests/fixtures/list-viewport.ndjson#L40) · [Select replay](../../../tests/fixtures/select-dismissal.ndjson#L3)
+[List regression](../../../../tests/fixtures/list-viewport.ndjson#L40) · [Select replay](../../../../tests/fixtures/select-dismissal.ndjson#L3)
 
 All six staged consumers passed the 46 list and 55 Select checkpoints.
 Chromium verified that an option's second label line leaves the next
 option at its expected cell and that paging still moves the highlight.
-[Chromium verifier](../../../tests/verify_browser.cjs)
+[Chromium verifier](../../../../tests/verify_browser.cjs)
 
 ### Tree branch navigation and sibling expansion
 
@@ -461,13 +461,13 @@ kept the following entry on the next row. Clicking that row selected
 the following entry. The Termite replay exercises a CRLF label and a
 multiline directory error, then checks paint and pointer selection on
 the next row.
-[Pinned label processing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L852) · [Tree row replay](../../../tests/fixtures/tree-navigation.ndjson#L89)
+[Pinned label processing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L852) · [Tree row replay](../../../../tests/fixtures/tree-navigation.ndjson#L89)
 
 The pinned Shift+Space action expanded two collapsed sibling
 branches together and collapsed both on the next press, keeping
 the cursor on A. That bulk operation remains tracked separately
 because a DirectoryTree may need multiple provider tickets.
-[Pinned tree actions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L1487) · [Shared tree replay](../../../tests/fixtures/tree-navigation.ndjson)
+[Pinned tree actions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_tree.py#L1487) · [Shared tree replay](../../../../tests/fixtures/tree-navigation.ndjson)
 
 ### OptionList and SelectionList paging
 
@@ -480,7 +480,7 @@ At the bottom boundary, Page Down cleared the highlight and Down
 restored the first enabled item. The SelectionList kept its selected
 value throughout. The Termite replay also checks a two-row viewport,
 keyed replacement and a repeated End key inside a scroll region.
-[Pinned OptionList bindings](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_option_list.py#L112) · [Shared paging replay](../../../tests/fixtures/choice-paging.ndjson)
+[Pinned OptionList bindings](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_option_list.py#L112) · [Shared paging replay](../../../../tests/fixtures/choice-paging.ndjson)
 
 ### Horizontal log wheel routing
 
@@ -494,7 +494,7 @@ horizontal wheel input, including one axis of a diagonal event. The
 replay verifies the wide-glyph extent, the rendered suffix, the parent
 offset, preservation of the log's tail hold, and explicit horizontal
 cropping.
-[Pinned handlers](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L4777) · [Log wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L128)
+[Pinned handlers](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L4777) · [Log wheel replay](../../../../tests/fixtures/scroll-policy.ndjson#L128)
 
 ### Field completion providers
 
@@ -512,7 +512,7 @@ suggestion by index. The shared replay now checks that applying a
 wide suggestion in a four-column field reveals the caret and that
 undo restores the original value. The asynchronous provider and
 inline preview remain in the proposed design.
-[Pinned suggester](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/suggester.py#L26) · [Suggestion replay](../../../tests/fixtures/editor-pointer-selection.ndjson#L46) · [Proposed provider design](design.md#proposed-field-completion-providers)
+[Pinned suggester](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/suggester.py#L26) · [Suggestion replay](../../../../tests/fixtures/editor-pointer-selection.ndjson#L46) · [Proposed provider design](design.md#proposed-field-completion-providers)
 
 ### Masked input placeholders
 
@@ -524,7 +524,7 @@ Changing the placeholder to the shorter `XY` repainted the field as
 `12-8_` while keeping the value and cursor.
 
 Termite displays its template blank marker at those empty positions.
-Its [shared replay](../../../tests/fixtures/input-template.ndjson#L88)
+Its [shared replay](../../../../tests/fixtures/input-template.ndjson#L88)
 checks the same trailing-slot edit behavior. It also checks that
 an enabled line-number setting does not offset clicks in a template
 field, whose painted bounds start at the first text cell.
@@ -542,7 +542,7 @@ the same two slots. In every deletion case the stored value was
 unchanged.
 
 Termite's native replay left the value and cursor unchanged for the
-group shortcuts. The [single-slot case](../../../tests/fixtures/input-template.ndjson#L105)
+group shortcuts. The [single-slot case](../../../../tests/fixtures/input-template.ndjson#L105)
 checks that deleting one editable value keeps its separators and later
 slots, triggers incomplete-template validation, and restores the value
 and caret together on undo.
@@ -580,7 +580,7 @@ single-row legend, and line, scatter and bar series. Direct requests for
 fractional points, area series, tick labels and legend placement were
 rejected by the current document shape. The [proposed presentation](design.md#proposed-chart-axes-legends-and-datasets)
 adds these behaviors while retaining existing chart requests.
-[Pinned chart source](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/chart.rs) · [Termite chart source](../../../crates/termite/src/chart.rs)
+[Pinned chart source](https://github.com/ratatui/ratatui/blob/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-widgets/src/chart.rs) · [Termite chart source](../../../../crates/termite/src/chart.rs)
 
 ### Header and footer inline style
 
@@ -595,8 +595,8 @@ remained visible in the next hint.
 [Pinned title formatter](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L1039) · [Pinned FooterKey](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_footer.py#L32)
 
 Termite's plain header and compact shortcut style are covered by
-the [title](../../../tests/fixtures/screen-titles.ndjson) and
-[footer presentation](../../../tests/fixtures/footer-presentation.ndjson)
+the [title](../../../../tests/fixtures/screen-titles.ndjson) and
+[footer presentation](../../../../tests/fixtures/footer-presentation.ndjson)
 replays. A description used to push later hints to another line and
 hide their action targets. The compact and regular footer replays
 now exercise CRLF and LF descriptions and verify subsequent hits,
@@ -604,7 +604,7 @@ width measurement and horizontal scroll limits. All six staged APIs
 matched the 48 presentation and 54 scroll checkpoints, along with the
 existing footer group, palette and help-panel replays. The [inline chrome design](design.md#proposed-inline-header-and-footer-styles)
 tracks configurable title spans and independent shortcut paint and padding.
-[Regular footer replay](../../../tests/fixtures/footer-scroll.ndjson)
+[Regular footer replay](../../../../tests/fixtures/footer-scroll.ndjson)
 
 ### Header clock
 
@@ -625,7 +625,7 @@ and compact and tall headers. The header configuration has no clock
 format or reserved right slot. The [proposed clock design](design.md#proposed-header-clock)
 defines the wall-time and replay contract.
 [Pinned Header source](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_header.py) ·
-[Termite Header options](../../../crates/termite/src/chrome.rs)
+[Termite Header options](../../../../crates/termite/src/chrome.rs)
 
 ### Key panel binding tables
 
@@ -649,8 +649,8 @@ modal. The current renderer takes flat hints without owner identity or
 binding tooltip metadata and clips at the allotted height.
 [Pinned table rendering](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_key_panel.py) ·
 [Active binding resolution](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/screen.py#L458) ·
-[Termite panel renderer](../../../crates/termite/src/chrome.rs) ·
-[Native replay](../../../tests/fixtures/help-panels.ndjson)
+[Termite panel renderer](../../../../crates/termite/src/chrome.rs) ·
+[Native replay](../../../../tests/fixtures/help-panels.ndjson)
 
 ### Application notification lifecycle
 
@@ -674,7 +674,7 @@ the underlying button. The [timed notification design](design.md#proposed-timed-
 adds a separate managed presentation for the pinned lifecycle.
 [Pinned app notification API](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/app.py#L4621) ·
 [Pinned toast behavior](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_toast.py) ·
-[Termite overlay contract](../../../crates/termite/src/overlay.rs)
+[Termite overlay contract](../../../../crates/termite/src/overlay.rs)
 
 ### Sparkline bucket summaries
 
@@ -748,12 +748,12 @@ Termite probe returned an invalid-declaration diagnostic for each.
 
 | Declaration or value | Observed upstream behavior | Termite evidence and remaining release work |
 | --- | --- | --- |
-| `constrain: inside inflect`, `constrain-x: inside`, `constrain-y: inflect` | The [constraint cases](#screen-overlays-and-placement-constraints) cover mixed axes, margins, negative offsets and oversized boxes. The shorthand resolved both axes. The pinned parser stored the longhands under literal keys while resolved axes stayed at `none`. | The [placement replay](../../../tests/fixtures/stylesheet-constraints.ndjson) verifies both axes, cascade, reset, ancestor clipping, and modal bounds through all six staged APIs. |
-| `expand: optimal` | [Mounted probes](#optimal-width-expansion) distinguish auto-width contribution from final allocation, including nested flow and grid tracks. | The [width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106) verifies both policies through all six staged APIs. |
-| `line-pad: 2` | The [mounted probe](#stylesheet-line-padding) verifies wrapping, intrinsic width, alignment and differences between measurement and paint. | The [line-padding replay](../../../tests/fixtures/stylesheet-line-padding.ndjson) verifies intrinsic sizing, wrap modes, alignment, focused captions, and link coordinates in all six staged APIs. |
-| `overlay: screen` | An [ordinary button](#screen-overlays-and-placement-constraints) escaped its scroll clip, tracked its parent while scrolling and received pointer hits outside the parent. [Select geometry](release-audit.md#pinned-select-overlay-geometry) covers a separate menu case. | The [screen overlay replay](../../../tests/fixtures/stylesheet-screen-overlays.ndjson) verifies those behaviors across staged APIs, including modal clip and capture cleanup. |
-| `transition: opacity 200ms linear 50ms` | [Mounted transitions](#stylesheet-triggered-transitions) verify class-triggered opacity, width, color, delay, reversal and reduced motion. | [Explicit transitions](../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../crates/termite/tests/motion.rs) verify the clock and targets. Review the [stylesheet transition design](design.md#proposed-stylesheet-transitions). |
-| `layout: stream` | [Mounted probes](#stylesheet-stream-layout) verify full-width content-sized rows, fixed height bounds, layers, resizing and append. | [Stream replay](../../../tests/fixtures/stylesheet-stream.ndjson) verifies the Termite placements, scrolling, focus and pointer routing through all six staged APIs. |
+| `constrain: inside inflect`, `constrain-x: inside`, `constrain-y: inflect` | The [constraint cases](#screen-overlays-and-placement-constraints) cover mixed axes, margins, negative offsets and oversized boxes. The shorthand resolved both axes. The pinned parser stored the longhands under literal keys while resolved axes stayed at `none`. | The [placement replay](../../../../tests/fixtures/stylesheet-constraints.ndjson) verifies both axes, cascade, reset, ancestor clipping, and modal bounds through all six staged APIs. |
+| `expand: optimal` | [Mounted probes](#optimal-width-expansion) distinguish auto-width contribution from final allocation, including nested flow and grid tracks. | The [width expansion replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106) verifies both policies through all six staged APIs. |
+| `line-pad: 2` | The [mounted probe](#stylesheet-line-padding) verifies wrapping, intrinsic width, alignment and differences between measurement and paint. | The [line-padding replay](../../../../tests/fixtures/stylesheet-line-padding.ndjson) verifies intrinsic sizing, wrap modes, alignment, focused captions, and link coordinates in all six staged APIs. |
+| `overlay: screen` | An [ordinary button](#screen-overlays-and-placement-constraints) escaped its scroll clip, tracked its parent while scrolling and received pointer hits outside the parent. [Select geometry](release-audit.md#pinned-select-overlay-geometry) covers a separate menu case. | The [screen overlay replay](../../../../tests/fixtures/stylesheet-screen-overlays.ndjson) verifies those behaviors across staged APIs, including modal clip and capture cleanup. |
+| `transition: opacity 200ms linear 50ms` | [Mounted transitions](#stylesheet-triggered-transitions) verify class-triggered opacity, width, color, delay, reversal and reduced motion. | [Explicit transitions](../../../../tests/fixtures/transport.ndjson) and [native motion tests](../../../../crates/termite/tests/motion.rs) verify the clock and targets. Review the [stylesheet transition design](design.md#proposed-stylesheet-transitions). |
+| `layout: stream` | [Mounted probes](#stylesheet-stream-layout) verify full-width content-sized rows, fixed height bounds, layers, resizing and append. | [Stream replay](../../../../tests/fixtures/stylesheet-stream.ndjson) verifies the Termite placements, scrolling, focus and pointer routing through all six staged APIs. |
 
 ### Stylesheet-triggered transitions
 
@@ -813,7 +813,7 @@ those defaults and defines an explicit policy for intrinsic measurement.
 
 The Rust replay checks nested optimal and greedy widths, resize, reset,
 mixed siblings, and the approved intrinsic widths for cell and
-fractional grid tracks. [Width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
+fractional grid tracks. [Width expansion replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
 
 ### Screen overlays and placement constraints
 
@@ -829,7 +829,7 @@ A mounted probe also placed a raised button inside an auto-height column
 containing only that button. The column's layout region started at
 `(1, 1)` and had zero height, while the raised button at `(3, 3)`
 painted and accepted a click. The next ordinary label still started at
-row 1. The [overlay replay](../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L58)
+row 1. The [overlay replay](../../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L58)
 verifies this behavior with two collapsed ancestors, absolute positioning,
 and automatic overflow. It also checks that excluding an ancestor from
 display removes the overlay's hit area.
@@ -846,9 +846,9 @@ shorthand `constrain: inside inflect` moved an ordinary 6 × 2 label from
 | `(-2, -1, 6, 2)` | `1, 2, 1, 3` | `inflect inside` | `(7, 1, 6, 2)` |
 | `(17, 14, 24, 18)` | `1, 2, 1, 3` | `inside inside` | `(3, 1, 24, 18)` |
 
-The [placement replay](../../../tests/fixtures/stylesheet-constraints.ndjson)
+The [placement replay](../../../../tests/fixtures/stylesheet-constraints.ndjson)
 covers the constraint cases and the
-[screen overlay replay](../../../tests/fixtures/stylesheet-screen-overlays.ndjson)
+[screen overlay replay](../../../../tests/fixtures/stylesheet-screen-overlays.ndjson)
 covers promotion, nested scrolling, stacking order and modal routing.
 [Pinned compositor](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_compositor.py#L620) · [Pinned region solver](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/geometry.py#L1043)
 
@@ -856,7 +856,7 @@ covers promotion, nested scrolling, stacking order and modal routing.
 
 Mounted pinned Textual children in a 14-cell stream had the following
 boxes. Coordinates are local to the stream and list `x, y, width, height`.
-Termite's [stream replay](../../../tests/fixtures/stylesheet-stream.ndjson)
+Termite's [stream replay](../../../../tests/fixtures/stylesheet-stream.ndjson)
 exercises the corresponding sizing, scroll retention and layer cases.
 
 | Child setup | Upstream box |
@@ -882,7 +882,7 @@ maximum rose to 4. [Pinned stream layout](https://github.com/Textualize/textual/
 ### Stylesheet line padding
 
 Mounted pinned Textual labels used `line-pad: 2`. Termite's
-[line-padding replay](../../../tests/fixtures/stylesheet-line-padding.ndjson)
+[line-padding replay](../../../../tests/fixtures/stylesheet-line-padding.ndjson)
 exercises the same feature, including the symmetric narrow-width rule
 and matching nowrap measurement and paint described in the design.
 
@@ -901,7 +901,7 @@ The pinned parser accepted `2` and `initial` and rejected `0`, `-1`,
 
 ### Relative sizing and cell rounding
 
-A headless Textual app and the [Termite flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L33)
+A headless Textual app and the [Termite flow sizing replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L33)
 used a 24 × 24 parent inside 60 × 32 and 40 × 24 viewports. Parent-relative
 percentages and the `w`, `h`, `vw`, and `vh` units produced the same
 bounds across both sizes. The case includes active minimum and maximum
@@ -948,8 +948,8 @@ The [fractional bounds design](design.md#proposed-fractional-size-bounds)
 uses one unit throughout a flexible flow. The Rust replay verifies the
 approved 12/12 allocation, bounds in fixed slots and independent axes,
 the maximum-wins rule, overflow, resize and hit routing.
-[Fractional bounds replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L75)
-[Pinned box resolution](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_resolve.py) · [Termite declaration parser](../../../crates/termite/src/stylesheet.rs)
+[Fractional bounds replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L75)
+[Pinned box resolution](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/_resolve.py) · [Termite declaration parser](../../../../crates/termite/src/stylesheet.rs)
 
 ### Stylesheet flow rounding cases
 
@@ -976,32 +976,32 @@ the regression cases for the [cumulative rounding design](design.md#proposed-cum
 The cumulative-edge implementation matches the table's pinned results in
 the linked Rust replay. It also checks the shared boundary's painted cell
 and pointer target, the 15-cell overflow extent, and keyed viewport resize.
-[Flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L47)
+[Flow sizing replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L47)
 
 ### Pseudo-class reconciliation
 
 Termite accepts 17 of the 19 names in the pinned Textual selector
-catalog. The [state replay](../../../tests/fixtures/stylesheet-states.ndjson)
-and [terminal verifier](../../../tests/verify_transport.py) exercise
+catalog. The [state replay](../../../../tests/fixtures/stylesheet-states.ndjson)
+and [terminal verifier](../../../../tests/verify_transport.py) exercise
 `:inline` through queries and styled cells. Inline mode matches while
 active or suspended. Fixed, fullscreen and memory headless modes use
 their ordinary styles. [Pinned pseudo-class catalog](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/css/constants.py#L65) · [Pinned widget state definitions](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L392)
 
 In the pinned app, `*:can-focus` matched both a normal button and a
 disabled button. `*:can-focus:disabled` matched only the disabled button.
-The Termite [focus capability replay](../../../tests/fixtures/stylesheet-states.ndjson#L49)
+The Termite [focus capability replay](../../../../tests/fixtures/stylesheet-states.ndjson#L49)
 checks the same distinction and adds registration, removal and keyed
 replacement of a text recipient without transferring focus.
 
 In a pinned Textual app, a disabled Checkbox and Switch each matched
 `:can-focus:disabled`. A RadioSet or OptionList with disabled items
-still matched `:enabled` at the group level. The [toggle selector replay](../../../tests/fixtures/stylesheet-states.ndjson#L65)
+still matched `:enabled` at the group level. The [toggle selector replay](../../../../tests/fixtures/stylesheet-states.ndjson#L65)
 checks query results, background and height rules, Tab traversal, and
 keyboard activation after a keyed enablement update. [Pinned selector predicates](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L392)
 
 In the pinned app, a hidden displayed first child still matched
 `:first-child` and `:first-of-type`; the next visible child was odd.
-The [sibling replay](../../../tests/fixtures/stylesheet-siblings.ndjson#L27)
+The [sibling replay](../../../../tests/fixtures/stylesheet-siblings.ndjson#L27)
 checks that distinction in Termite queries and painted cells, including
 a visibility declaration based on pre-visibility parity. Termite keeps
 its documented exclusion of `display: none` children from structural
@@ -1010,7 +1010,7 @@ the probe. [Pinned sibling predicates](https://github.com/Textualize/textual/blo
 
 The pinned `:empty` probe distinguished a hidden child from an excluded
 child and matched a leaf containing rendered text. A content switcher
-matched until one pane became active. The [display replay](../../../tests/fixtures/stylesheet-display.ndjson#L39)
+matched until one pane became active. The [display replay](../../../../tests/fixtures/stylesheet-display.ndjson#L39)
 verifies the display and visibility distinction, a painted empty-state
 surface, retained child identity and stable evaluation of a display rule
 using `:empty`. [Pinned empty predicate](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/dom.py#L433)
@@ -1038,9 +1038,9 @@ settings. [Pinned Textual app](https://github.com/Textualize/textual/blob/5e5b7e
 
 At four columns, pinned Textual measured one row for clipped and
 ellipsized `   abcde` and two rows for folded text. The
-[text flow replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L31)
+[text flow replay](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L31)
 asserts those heights and painted rows, and checks styled indentation,
-combined and wide glyphs, and their action targets. [Trailing-space cases](../../../tests/fixtures/stylesheet-text-flow.ndjson#L42)
+combined and wide glyphs, and their action targets. [Trailing-space cases](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L42)
 verify that an overflowing final run of spaces produces an ellipsis.
 They also check whitespace-only text, wide cells, an exactly full line,
 and a later word that wraps without an ellipsis. [Literal tabs](#literal-tabs-in-rendered-text)
@@ -1063,7 +1063,7 @@ Textual painted six bold spaces when only the ASCII tab was bold. An
 auto-width Textual label with `ab\tX`, nowrap and clip measured three
 cells and clipped the final `X`. In the Termite replays the tab appeared
 as one replacement glyph with or without a style. The
-[rendered-tab replay](../../../tests/fixtures/rendered-tabs.ndjson) now
+[rendered-tab replay](../../../../tests/fixtures/rendered-tabs.ndjson) now
 places `X` at column 8 in all three Termite cases. It checks automatic
 width, attributed cell styles and link targets, line resets, resize,
 clipping and folding, tables, Markdown and retained logs.
@@ -1079,31 +1079,31 @@ with three spaces before `X` on the second row.
 
 | Pinned style names or behavior | Evidence or implementation surface | Remaining checks |
 | --- | --- | --- |
-| `color`, `background`, `text_style` | The [stylesheet attribute replay](../../../tests/fixtures/stylesheet-text-attributes.ndjson) verifies exact legacy and extended snapshots. [Display profile evidence](../../../docs/transport-protocol.md#text-attributes-by-profile) records attribute fallbacks. | Verify the final hosted profiles and remaining widget-specific inline styles |
-| Selector combinators, nesting, specificity, source order, importance and initial reset | [Nesting steps 2–5](../../../tests/fixtures/stylesheet-nesting.ndjson#L2) check descendant and direct-child matching, grouped-rule specificity, same-node focus, a same-specificity source-order tie, an important declaration, bold reset, UTF-8 diagnostic offsets and retained styles after rejection | Verify the same rules from final release installs and index initial resets across the remaining declarations |
-| Stylesheet variables | [Variable steps 2–7](../../../tests/fixtures/stylesheet-variables.ndjson#L2) assert declaration value aliases, source-order definitions, scrollbar sizing and live updates to a runtime color. [Steps 8–19](../../../tests/fixtures/stylesheet-variables.ndjson#L8) assert diagnostic offsets, atomic reload, late runtime token registration and replacement of old definitions | Verify the same rules from final release installs |
-| Light and dark themes, custom palettes, and semantic colors | [Theme steps 2–19](../../../tests/fixtures/theme-palettes.ndjson#L2) assert built-in selection, appearance selectors, token colors, and indexed and monochrome fallback. [Steps 21–39](../../../tests/fixtures/theme-palettes.ndjson#L21) assert registration, state serialization, replacement and token override precedence | Verify the same rules from final release installs and index palette token derivatives |
-| Semantic theme derivatives | [Theme derivative replay](../../../tests/fixtures/theme-derivatives.ndjson) verifies lightness scales, dark background blends, muted colors, override precedence and indexed shades | [Theme paint tokens](../../../tests/fixtures/theme-paint-tokens.ndjson) verifies automatic contrast, role opacity, selection fills, target retention, overrides and widget aliases. Verify release installs |
-| Named, RGB, HSL, ANSI and indexed colors, and automatic foreground | [Color steps 2–10](../../../tests/fixtures/stylesheet-colors.ndjson#L2) assert opaque formats, automatic contrast against dark and light backgrounds, terminal defaults and color depth fallbacks. [Steps 11–16](../../../tests/fixtures/stylesheet-colors.ndjson#L11) assert diagnostics and retained styles | Verify the same rules from final release installs |
-| RGBA, HSLA, alpha hex, transparent and color percentages | [Alpha steps 3–13](../../../tests/fixtures/stylesheet-alpha.ndjson#L3) assert stacked backgrounds, rich-text override precedence, wide cells and output fallbacks. [Steps 16–26](../../../tests/fixtures/stylesheet-alpha.ndjson#L16) assert scrollbar states and modal backdrop composition | Verify final release installs |
-| Widget backgrounds, `background_tint` and `tint` | [Surface steps 2–10](../../../tests/fixtures/stylesheet-surfaces.ndjson#L2) assert full-area backgrounds, inherited color, tint order, wide-glyph clipping, link metadata, paint-only reload and monochrome fallback | Cover the remaining decoration properties and verify final release installs |
-| `:focus`, `:focus-within`, `:blur`, `:hover`, `:enabled`, `:disabled`, `:empty` | [State steps 3–22](../../../tests/fixtures/stylesheet-states.ndjson#L3) assert query results, styled cells and focus- and hover-driven scrollbar layout. [Steps 23–41](../../../tests/fixtures/stylesheet-states.ndjson#L23) assert pointer capture, terminal blur and mouse report disablement | Verify the same rules from final release installs |
-| `:first-child`, `:last-child`, `:first-of-type`, `:last-of-type`, `:odd`, `:even` | [Sibling steps 2–14](../../../tests/fixtures/stylesheet-siblings.ndjson#L2) assert query results and styled cells. [Steps 15–26](../../../tests/fixtures/stylesheet-siblings.ndjson#L15) assert recomputation after pane switches, keyed reordering and a paint-only stylesheet replacement | Verify the same rules from final release installs |
-| `text_align`, `text_overflow`, `text_wrap` | [Stylesheet text flow](../../../tests/fixtures/stylesheet-text-flow.ndjson) verifies wrapping, folding, clipping, ellipsis, alignment, reflow and link hit targets. [Markdown viewport replay](../../../tests/fixtures/markdown-text-flow.ndjson) checks heading anchoring, scroll limits and link navigation. [Editor soft-wrap replay](../../../tests/fixtures/editor-soft-wrap.ndjson) checks wrapping, caret and selection mapping, and scrolling | Verify release installs and audit alignment, overflow, and other text-bearing widgets |
-| `text_style`, text modifiers and underline color | [Stylesheet tests](../../../crates/termite/tests/stylesheet.rs) assert modifiers on wide action runs and captions, per-flag hover clears, legacy bold precedence and invalid reloads. [Inheritance replay](../../../tests/fixtures/stylesheet-text-inheritance.ndjson) checks nested flags, rule clears, inline precedence, underline color, and ancestor focus changes. [Attributed snapshot replay](../../../tests/fixtures/stylesheet-text-attributes.ndjson) checks legacy and extended bytes. [Inline attributes replay](../../../tests/fixtures/inline-text-attributes.ndjson) checks combining and wide glyphs, clipping, action targets, markup, caption updates and monochrome fallback. [SVG tests](../../../crates/termite/tests/authoring.rs), the [browser verifier](../../../tests/verify_browser.cjs) and the [PTY verifier](../../../tests/verify_transport.py) cover conceal, double underline, blink, reduced motion, removal, and the Termwiz fallbacks documented in the [display profile table](../../../docs/transport-protocol.md#text-attributes-by-profile) | Verify the final hosted Chromium and terminal profiles and audit widget-specific inline styles |
-| `align`, `box_sizing`, `content_align`, `height`, `layout`, `margin`, `max_height`, `max_width`, `min_height`, `min_width`, `padding`, `width` | [Spacing replay](../../../tests/fixtures/stylesheet-spacing.ndjson) checks margins and padding in rows, columns, and scroll viewports. [Box sizing replay](../../../tests/fixtures/stylesheet-box-sizing.ndjson) checks grid and edge sizing, border and content boxes, min/max dimensions, intrinsic dimensions, and inline hit targets after alignment changes. [Flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson) checks fixed, percentage, intrinsic, and bounded fractional dimensions in ordinary rows and columns. [Layout switching replay](../../../tests/fixtures/stylesheet-layout-switch.ndjson) checks horizontal, vertical, and grid overrides, cascade reset, nested measurement, and retained focus and scroll semantics. [Widget alignment replay](../../../tests/fixtures/stylesheet-widget-alignment.ndjson) checks editor caret and drag mapping, choice, tree, calendar and table selection, Markdown link positions, and editor and log scrolling. [Structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson) checks aligned headers, footers, help blocks, visual chrome, and pane caption hits. [Structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) checks dynamic title, key hints and help widths and updated scroll limits | Verify installed release artifacts |
-| `layout: grid`, `dock`, `split`, `column_span`, `grid_columns`, `grid_gutter`, `grid_rows`, `grid_size`, `row_span` | [Typed grid replay](../../../tests/fixtures/grid-and-docking.ndjson) checks explicit spans, tracks and edges. [Stylesheet grid replay](../../../tests/fixtures/stylesheet-grid.ndjson) checks automatic placement with spans, repeating track lists, implicit and capped row counts, nested intrinsic size, hit routing, and scrolling with fixed edges. [Edge placement replay](../../../tests/fixtures/stylesheet-flow-edges.ndjson) checks shared reservations, percentage widths, scrolling, and reset. [Named layer layout replay](../../../tests/fixtures/stylesheet-layer-layout.ndjson) checks independent occupancy, edge reservations, hit order, and target-layer reveal | [Grid slot sizing](../../../tests/fixtures/grid-slot-sizing.ndjson) verifies automatic tracks and typed slot bounds. [Grid span sizing](../../../tests/fixtures/grid-span-sizing.ndjson) checks multi-track measurement, bounded fractional clipping, and pointer targets. Verify final installed artifacts |
-| `display`, `layer`, `layers`, `offset`, `position`, `visibility` | [Placement replay](../../../tests/fixtures/stylesheet-placement.ndjson) checks offsets, clipping, inheritance, and focus. [Display replay](../../../tests/fixtures/stylesheet-display.ndjson) checks flow exclusion and retained widget state. [Layer replay](../../../tests/fixtures/stylesheet-layers.ndjson) checks stacking. [Position replay](../../../tests/fixtures/stylesheet-position.ndjson) checks absolute and relative origins in flow, docks, grids, and overlays | Verify release installs |
-| Ratatui Shadow recipes | [Shadow replay](../../../tests/fixtures/stylesheet-shadows.ndjson) checks offset tint and glyph fills, opacity, wide cells, clipping, preserved hit targets, and modal backdrops | Verify release installs and audit the custom paint equivalent |
-| `overflow`, `overflow_x`, `overflow_y`, `scrollbar_gutter`, `scrollbar_size`, `scrollbar_visibility` | [Scroll region replay](../../../tests/fixtures/scroll-regions.ndjson) checks clipping, nested reveal and clamping. [Scrollbar style replay](../../../tests/fixtures/scrollbar-styles.ndjson) checks presentation and gutters. [Overflow replay](../../../tests/fixtures/stylesheet-overflow.ndjson) checks per-axis cascade and locks. [Flow scroll replay](../../../tests/fixtures/stylesheet-flow-scroll.ndjson) checks stylesheet-created row and column viewports. [Scroll policy replay](../../../tests/fixtures/scroll-policy.ndjson) checks forced offsets, forced reveal, and independently routed wheel axes. [Widget overflow replay](../../../tests/fixtures/stylesheet-widget-overflow.ndjson) checks natural widget widths, styled cells, clipped tab hits, and offset clamping after content shrinks | Verify release installs and audit nested layout sizing |
-| `border` and per-edge overrides | [Border steps 5–28](../../../tests/fixtures/stylesheet-borders.ndjson#L5) assert the cascade, outline precedence, measured rows, contents, hits and late tokens. [Steps 29–56](../../../tests/fixtures/stylesheet-borders.ndjson#L29) assert small scroll viewports, pane clicks and focus-driven reflow | [Edge shorthands](../../../tests/fixtures/stylesheet-edge-shorthands.ndjson) checks field order, default color, alpha, live tokens and disabled geometry. [Edge colors](../../../tests/fixtures/stylesheet-edge-colors.ndjson) verifies specialized glyph roles, caption inversion, and alpha over a varying backdrop. [Collapsed borders](../../../tests/fixtures/stylesheet-collapsed-borders.ndjson) verifies overlapping panes, exact and fuzzy junctions, later-pane styles, clipping and resize. Verify final release installs |
-| `border_subtitle_align`, `border_subtitle_background`, `border_subtitle_color`, `border_subtitle_style`, `border_title_align`, `border_title_background`, `border_title_color`, `border_title_style` | [Caption steps 2–16](../../../tests/fixtures/border-captions.ndjson#L2) assert colors, bold and span overrides, default alignment, identity, updates and removal. [Steps 17–36](../../../tests/fixtures/border-captions.ndjson#L17) assert resized wide text, corner preservation, reset and explicit alignment, and automatic text color. [Steps 37–56](../../../tests/fixtures/border-captions.ndjson#L37) cover inline clears, double underline and its color on both wide-glyph cells, subtitle blink and overline overrides, styled ellipses and clipping. The [stylesheet tests](../../../crates/termite/tests/stylesheet.rs) assert caption dim and reverse | Verify final release installs |
-| `hatch` and `outline` | [Decoration steps 2–16](../../../tests/fixtures/stylesheet-decorations.ndjson#L2) assert edge precedence, color tokens, clipped corners, custom hatch parsing, links, wide glyphs and stable geometry. [Steps 17–30](../../../tests/fixtures/stylesheet-decorations.ndjson#L17) exercise all five hatch presets, blank outlines and monochrome fallback. [Border steps 6–11](../../../tests/fixtures/stylesheet-borders.ndjson#L6) assert outline suppression on a bordered edge | Verify final release installs |
-| `keyline` | [Keyline steps 3–14](../../../tests/fixtures/stylesheet-keylines.ndjson#L3) assert thin, heavy and double intersections, alpha and palette colors, stable child geometry and overlapping coverage. [Steps 15–33](../../../tests/fixtures/stylesheet-keylines.ndjson#L15) assert clipping on resize, clearing declarations, monochrome, and scrolling without changing scrollbar cells. [Spacing replay](../../../tests/fixtures/stylesheet-spacing.ndjson) checks keylines between padded and margined edges | Verify against final release artifacts |
-| `opacity` and `text_opacity` | [Opacity steps 2–15](../../../tests/fixtures/stylesheet-opacity.ndjson#L2) assert nested group blending, independent text fades, unchanged decoration, complete wide-cell hiding, retained geometry, link metadata and monochrome fallback. [Steps 16–24](../../../tests/fixtures/stylesheet-opacity.ndjson#L16) assert modal transparency and restoration. [Steps 25–46](../../../tests/fixtures/stylesheet-opacity.ndjson#L25) verify attributed glyphs crossing both transparent modal edges, opaque replacement, hit isolation and restoration | Verify against final release artifacts |
-| `pointer` | [Pointer shape replay](../../../tests/fixtures/stylesheet-pointer.ndjson) tests ancestor fallback, capture, focus, selector priority, validation and reset in all six APIs. [Default pointer replay](../../../tests/fixtures/pointer-defaults.ndjson) tests buttons, editors, radio items, inline targets, tabs, stylesheet overrides and scrollbar drag release. [Viewport and modal cases](../../../tests/fixtures/pointer-defaults.ndjson#L73) verify that hit targets and hints agree when popovers are clipped or resized. [PTY checks](../../../tests/verify_transport.py) assert OSC 22 output and cleanup. [Chromium checks](../../../tests/verify_browser.cjs) assert applied CSS cursor styles | Verify final release installs and revisit loading and selection hints with the associated widget capabilities |
-| `link_background`, `link_background_hover`, `link_color`, `link_color_hover`, `link_style`, `link_style_hover` | [Link steps 3–22](../../../tests/fixtures/stylesheet-links.ndjson#L3) assert action-only styling, independent hover runs, wide glyphs, keyboard and pointer activation, and unchanged external URLs. [Steps 23–53](../../../tests/fixtures/stylesheet-links.ndjson#L23) assert capture, live tokens, wrapping, focus loss, mouse disablement, initial reset and monochrome fallback. The [stylesheet tests](../../../crates/termite/tests/stylesheet.rs) assert link double underline, blink, hover changes and preservation of the action target | Verify final release installs |
-| `scrollbar_background`, `scrollbar_background_active`, `scrollbar_background_hover`, `scrollbar_color`, `scrollbar_color_active`, `scrollbar_color_hover`, `scrollbar_corner_color` | [Scrollbar style steps 4–16](../../../tests/fixtures/scrollbar-styles.ndjson#L4) assert base, active, hover and corner colors through pointer moves and a drag | Verify the same rules from final release installs |
+| `color`, `background`, `text_style` | The [stylesheet attribute replay](../../../../tests/fixtures/stylesheet-text-attributes.ndjson) verifies exact legacy and extended snapshots. [Display profile evidence](../../../../docs/transport-protocol.md#text-attributes-by-profile) records attribute fallbacks. | Verify the final hosted profiles and remaining widget-specific inline styles |
+| Selector combinators, nesting, specificity, source order, importance and initial reset | [Nesting steps 2–5](../../../../tests/fixtures/stylesheet-nesting.ndjson#L2) check descendant and direct-child matching, grouped-rule specificity, same-node focus, a same-specificity source-order tie, an important declaration, bold reset, UTF-8 diagnostic offsets and retained styles after rejection | Verify the same rules from final release installs and index initial resets across the remaining declarations |
+| Stylesheet variables | [Variable steps 2–7](../../../../tests/fixtures/stylesheet-variables.ndjson#L2) assert declaration value aliases, source-order definitions, scrollbar sizing and live updates to a runtime color. [Steps 8–19](../../../../tests/fixtures/stylesheet-variables.ndjson#L8) assert diagnostic offsets, atomic reload, late runtime token registration and replacement of old definitions | Verify the same rules from final release installs |
+| Light and dark themes, custom palettes, and semantic colors | [Theme steps 2–19](../../../../tests/fixtures/theme-palettes.ndjson#L2) assert built-in selection, appearance selectors, token colors, and indexed and monochrome fallback. [Steps 21–39](../../../../tests/fixtures/theme-palettes.ndjson#L21) assert registration, state serialization, replacement and token override precedence | Verify the same rules from final release installs and index palette token derivatives |
+| Semantic theme derivatives | [Theme derivative replay](../../../../tests/fixtures/theme-derivatives.ndjson) verifies lightness scales, dark background blends, muted colors, override precedence and indexed shades | [Theme paint tokens](../../../../tests/fixtures/theme-paint-tokens.ndjson) verifies automatic contrast, role opacity, selection fills, target retention, overrides and widget aliases. Verify release installs |
+| Named, RGB, HSL, ANSI and indexed colors, and automatic foreground | [Color steps 2–10](../../../../tests/fixtures/stylesheet-colors.ndjson#L2) assert opaque formats, automatic contrast against dark and light backgrounds, terminal defaults and color depth fallbacks. [Steps 11–16](../../../../tests/fixtures/stylesheet-colors.ndjson#L11) assert diagnostics and retained styles | Verify the same rules from final release installs |
+| RGBA, HSLA, alpha hex, transparent and color percentages | [Alpha steps 3–13](../../../../tests/fixtures/stylesheet-alpha.ndjson#L3) assert stacked backgrounds, rich-text override precedence, wide cells and output fallbacks. [Steps 16–26](../../../../tests/fixtures/stylesheet-alpha.ndjson#L16) assert scrollbar states and modal backdrop composition | Verify final release installs |
+| Widget backgrounds, `background_tint` and `tint` | [Surface steps 2–10](../../../../tests/fixtures/stylesheet-surfaces.ndjson#L2) assert full-area backgrounds, inherited color, tint order, wide-glyph clipping, link metadata, paint-only reload and monochrome fallback | Cover the remaining decoration properties and verify final release installs |
+| `:focus`, `:focus-within`, `:blur`, `:hover`, `:enabled`, `:disabled`, `:empty` | [State steps 3–22](../../../../tests/fixtures/stylesheet-states.ndjson#L3) assert query results, styled cells and focus- and hover-driven scrollbar layout. [Steps 23–41](../../../../tests/fixtures/stylesheet-states.ndjson#L23) assert pointer capture, terminal blur and mouse report disablement | Verify the same rules from final release installs |
+| `:first-child`, `:last-child`, `:first-of-type`, `:last-of-type`, `:odd`, `:even` | [Sibling steps 2–14](../../../../tests/fixtures/stylesheet-siblings.ndjson#L2) assert query results and styled cells. [Steps 15–26](../../../../tests/fixtures/stylesheet-siblings.ndjson#L15) assert recomputation after pane switches, keyed reordering and a paint-only stylesheet replacement | Verify the same rules from final release installs |
+| `text_align`, `text_overflow`, `text_wrap` | [Stylesheet text flow](../../../../tests/fixtures/stylesheet-text-flow.ndjson) verifies wrapping, folding, clipping, ellipsis, alignment, reflow and link hit targets. [Markdown viewport replay](../../../../tests/fixtures/markdown-text-flow.ndjson) checks heading anchoring, scroll limits and link navigation. [Editor soft-wrap replay](../../../../tests/fixtures/editor-soft-wrap.ndjson) checks wrapping, caret and selection mapping, and scrolling | Verify release installs and audit alignment, overflow, and other text-bearing widgets |
+| `text_style`, text modifiers and underline color | [Stylesheet tests](../../../../crates/termite/tests/stylesheet.rs) assert modifiers on wide action runs and captions, per-flag hover clears, legacy bold precedence and invalid reloads. [Inheritance replay](../../../../tests/fixtures/stylesheet-text-inheritance.ndjson) checks nested flags, rule clears, inline precedence, underline color, and ancestor focus changes. [Attributed snapshot replay](../../../../tests/fixtures/stylesheet-text-attributes.ndjson) checks legacy and extended bytes. [Inline attributes replay](../../../../tests/fixtures/inline-text-attributes.ndjson) checks combining and wide glyphs, clipping, action targets, markup, caption updates and monochrome fallback. [SVG tests](../../../../crates/termite/tests/authoring.rs), the [browser verifier](../../../../tests/verify_browser.cjs) and the [PTY verifier](../../../../tests/verify_transport.py) cover conceal, double underline, blink, reduced motion, removal, and the Termwiz fallbacks documented in the [display profile table](../../../../docs/transport-protocol.md#text-attributes-by-profile) | Verify the final hosted Chromium and terminal profiles and audit widget-specific inline styles |
+| `align`, `box_sizing`, `content_align`, `height`, `layout`, `margin`, `max_height`, `max_width`, `min_height`, `min_width`, `padding`, `width` | [Spacing replay](../../../../tests/fixtures/stylesheet-spacing.ndjson) checks margins and padding in rows, columns, and scroll viewports. [Box sizing replay](../../../../tests/fixtures/stylesheet-box-sizing.ndjson) checks grid and edge sizing, border and content boxes, min/max dimensions, intrinsic dimensions, and inline hit targets after alignment changes. [Flow sizing replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson) checks fixed, percentage, intrinsic, and bounded fractional dimensions in ordinary rows and columns. [Layout switching replay](../../../../tests/fixtures/stylesheet-layout-switch.ndjson) checks horizontal, vertical, and grid overrides, cascade reset, nested measurement, and retained focus and scroll semantics. [Widget alignment replay](../../../../tests/fixtures/stylesheet-widget-alignment.ndjson) checks editor caret and drag mapping, choice, tree, calendar and table selection, Markdown link positions, and editor and log scrolling. [Structural alignment replay](../../../../tests/fixtures/stylesheet-chrome-alignment.ndjson) checks aligned headers, footers, help blocks, visual chrome, and pane caption hits. [Structural sizing replay](../../../../tests/fixtures/stylesheet-chrome-sizing.ndjson) checks dynamic title, key hints and help widths and updated scroll limits | Verify installed release artifacts |
+| `layout: grid`, `dock`, `split`, `column_span`, `grid_columns`, `grid_gutter`, `grid_rows`, `grid_size`, `row_span` | [Typed grid replay](../../../../tests/fixtures/grid-and-docking.ndjson) checks explicit spans, tracks and edges. [Stylesheet grid replay](../../../../tests/fixtures/stylesheet-grid.ndjson) checks automatic placement with spans, repeating track lists, implicit and capped row counts, nested intrinsic size, hit routing, and scrolling with fixed edges. [Edge placement replay](../../../../tests/fixtures/stylesheet-flow-edges.ndjson) checks shared reservations, percentage widths, scrolling, and reset. [Named layer layout replay](../../../../tests/fixtures/stylesheet-layer-layout.ndjson) checks independent occupancy, edge reservations, hit order, and target-layer reveal | [Grid slot sizing](../../../../tests/fixtures/grid-slot-sizing.ndjson) verifies automatic tracks and typed slot bounds. [Grid span sizing](../../../../tests/fixtures/grid-span-sizing.ndjson) checks multi-track measurement, bounded fractional clipping, and pointer targets. Verify final installed artifacts |
+| `display`, `layer`, `layers`, `offset`, `position`, `visibility` | [Placement replay](../../../../tests/fixtures/stylesheet-placement.ndjson) checks offsets, clipping, inheritance, and focus. [Display replay](../../../../tests/fixtures/stylesheet-display.ndjson) checks flow exclusion and retained widget state. [Layer replay](../../../../tests/fixtures/stylesheet-layers.ndjson) checks stacking. [Position replay](../../../../tests/fixtures/stylesheet-position.ndjson) checks absolute and relative origins in flow, docks, grids, and overlays | Verify release installs |
+| Ratatui Shadow recipes | [Shadow replay](../../../../tests/fixtures/stylesheet-shadows.ndjson) checks offset tint and glyph fills, opacity, wide cells, clipping, preserved hit targets, and modal backdrops | Verify release installs and audit the custom paint equivalent |
+| `overflow`, `overflow_x`, `overflow_y`, `scrollbar_gutter`, `scrollbar_size`, `scrollbar_visibility` | [Scroll region replay](../../../../tests/fixtures/scroll-regions.ndjson) checks clipping, nested reveal and clamping. [Scrollbar style replay](../../../../tests/fixtures/scrollbar-styles.ndjson) checks presentation and gutters. [Overflow replay](../../../../tests/fixtures/stylesheet-overflow.ndjson) checks per-axis cascade and locks. [Flow scroll replay](../../../../tests/fixtures/stylesheet-flow-scroll.ndjson) checks stylesheet-created row and column viewports. [Scroll policy replay](../../../../tests/fixtures/scroll-policy.ndjson) checks forced offsets, forced reveal, and independently routed wheel axes. [Widget overflow replay](../../../../tests/fixtures/stylesheet-widget-overflow.ndjson) checks natural widget widths, styled cells, clipped tab hits, and offset clamping after content shrinks | Verify release installs and audit nested layout sizing |
+| `border` and per-edge overrides | [Border steps 5–28](../../../../tests/fixtures/stylesheet-borders.ndjson#L5) assert the cascade, outline precedence, measured rows, contents, hits and late tokens. [Steps 29–56](../../../../tests/fixtures/stylesheet-borders.ndjson#L29) assert small scroll viewports, pane clicks and focus-driven reflow | [Edge shorthands](../../../../tests/fixtures/stylesheet-edge-shorthands.ndjson) checks field order, default color, alpha, live tokens and disabled geometry. [Edge colors](../../../../tests/fixtures/stylesheet-edge-colors.ndjson) verifies specialized glyph roles, caption inversion, and alpha over a varying backdrop. [Collapsed borders](../../../../tests/fixtures/stylesheet-collapsed-borders.ndjson) verifies overlapping panes, exact and fuzzy junctions, later-pane styles, clipping and resize. Verify final release installs |
+| `border_subtitle_align`, `border_subtitle_background`, `border_subtitle_color`, `border_subtitle_style`, `border_title_align`, `border_title_background`, `border_title_color`, `border_title_style` | [Caption steps 2–16](../../../../tests/fixtures/border-captions.ndjson#L2) assert colors, bold and span overrides, default alignment, identity, updates and removal. [Steps 17–36](../../../../tests/fixtures/border-captions.ndjson#L17) assert resized wide text, corner preservation, reset and explicit alignment, and automatic text color. [Steps 37–56](../../../../tests/fixtures/border-captions.ndjson#L37) cover inline clears, double underline and its color on both wide-glyph cells, subtitle blink and overline overrides, styled ellipses and clipping. The [stylesheet tests](../../../../crates/termite/tests/stylesheet.rs) assert caption dim and reverse | Verify final release installs |
+| `hatch` and `outline` | [Decoration steps 2–16](../../../../tests/fixtures/stylesheet-decorations.ndjson#L2) assert edge precedence, color tokens, clipped corners, custom hatch parsing, links, wide glyphs and stable geometry. [Steps 17–30](../../../../tests/fixtures/stylesheet-decorations.ndjson#L17) exercise all five hatch presets, blank outlines and monochrome fallback. [Border steps 6–11](../../../../tests/fixtures/stylesheet-borders.ndjson#L6) assert outline suppression on a bordered edge | Verify final release installs |
+| `keyline` | [Keyline steps 3–14](../../../../tests/fixtures/stylesheet-keylines.ndjson#L3) assert thin, heavy and double intersections, alpha and palette colors, stable child geometry and overlapping coverage. [Steps 15–33](../../../../tests/fixtures/stylesheet-keylines.ndjson#L15) assert clipping on resize, clearing declarations, monochrome, and scrolling without changing scrollbar cells. [Spacing replay](../../../../tests/fixtures/stylesheet-spacing.ndjson) checks keylines between padded and margined edges | Verify against final release artifacts |
+| `opacity` and `text_opacity` | [Opacity steps 2–15](../../../../tests/fixtures/stylesheet-opacity.ndjson#L2) assert nested group blending, independent text fades, unchanged decoration, complete wide-cell hiding, retained geometry, link metadata and monochrome fallback. [Steps 16–24](../../../../tests/fixtures/stylesheet-opacity.ndjson#L16) assert modal transparency and restoration. [Steps 25–46](../../../../tests/fixtures/stylesheet-opacity.ndjson#L25) verify attributed glyphs crossing both transparent modal edges, opaque replacement, hit isolation and restoration | Verify against final release artifacts |
+| `pointer` | [Pointer shape replay](../../../../tests/fixtures/stylesheet-pointer.ndjson) tests ancestor fallback, capture, focus, selector priority, validation and reset in all six APIs. [Default pointer replay](../../../../tests/fixtures/pointer-defaults.ndjson) tests buttons, editors, radio items, inline targets, tabs, stylesheet overrides and scrollbar drag release. [Viewport and modal cases](../../../../tests/fixtures/pointer-defaults.ndjson#L73) verify that hit targets and hints agree when popovers are clipped or resized. [PTY checks](../../../../tests/verify_transport.py) assert OSC 22 output and cleanup. [Chromium checks](../../../../tests/verify_browser.cjs) assert applied CSS cursor styles | Verify final release installs and revisit loading and selection hints with the associated widget capabilities |
+| `link_background`, `link_background_hover`, `link_color`, `link_color_hover`, `link_style`, `link_style_hover` | [Link steps 3–22](../../../../tests/fixtures/stylesheet-links.ndjson#L3) assert action-only styling, independent hover runs, wide glyphs, keyboard and pointer activation, and unchanged external URLs. [Steps 23–53](../../../../tests/fixtures/stylesheet-links.ndjson#L23) assert capture, live tokens, wrapping, focus loss, mouse disablement, initial reset and monochrome fallback. The [stylesheet tests](../../../../crates/termite/tests/stylesheet.rs) assert link double underline, blink, hover changes and preservation of the action target | Verify final release installs |
+| `scrollbar_background`, `scrollbar_background_active`, `scrollbar_background_hover`, `scrollbar_color`, `scrollbar_color_active`, `scrollbar_color_hover`, `scrollbar_corner_color` | [Scrollbar style steps 4–16](../../../../tests/fixtures/scrollbar-styles.ndjson#L4) assert base, active, hover and corner colors through pointer moves and a drag | Verify the same rules from final release installs |
 
 ### SVG decoration rasterization
 
@@ -1116,7 +1116,7 @@ It also checks the full concealed background and the neighboring
 blank cell. The shared replay checks that continuation cells retain
 attributes and that neither concealed text nor spaces become SVG
 text elements.
-[Chromium raster harness](../../../tests/verify_browser.cjs) · [Attributed SVG replay](../../../tests/fixtures/transport.ndjson#L23)
+[Chromium raster harness](../../../../tests/verify_browser.cjs) · [Attributed SVG replay](../../../../tests/fixtures/transport.ndjson#L23)
 
 ## Documentation and export reconciliation
 
@@ -1129,7 +1129,7 @@ Screen, Widget and DOMNode, and the default bindings and system commands.
 Each documented behavior falls into one of three groups. Some
 already map to an inventory row with case evidence or a proposed design.
 Some are host-language or packaging concerns that belong to the
-[integration profiles](../../../docs/support-matrix.md#upstream-integration-profiles).
+[integration profiles](../../../../docs/support-matrix.md#upstream-integration-profiles).
 The remaining behaviors were missing from the inventory. They are listed
 under [omitted behaviors](#omitted-observable-behaviors), each with its
 new task and planned release case.
@@ -1139,7 +1139,7 @@ new task and planned release case.
 
 | Pinned family | Termite mapping |
 | --- | --- |
-| Events: Key, Paste, Click, MouseDown, MouseUp, MouseMove, the four MouseScroll events, Enter, Leave, Focus, Blur, DescendantFocus, DescendantBlur, AppFocus, AppBlur, Mount, Unmount, Print, ScreenSuspend, ScreenResume | [Input normalization](specs/input-and-navigation/spec.md#requirement-input-normalization-and-targeting), [focus](specs/input-and-navigation/spec.md#requirement-scoped-shortcuts-and-focus), [lifecycle](specs/application-model/spec.md#requirement-component-lifecycle-and-queries), [captured output](specs/application-model/spec.md#requirement-application-helpers) and [screen events](../../../docs/workspace-protocol.md#navigation-and-command-discovery) |
+| Events: Key, Paste, Click, MouseDown, MouseUp, MouseMove, the four MouseScroll events, Enter, Leave, Focus, Blur, DescendantFocus, DescendantBlur, AppFocus, AppBlur, Mount, Unmount, Print, ScreenSuspend, ScreenResume | [Input normalization](specs/input-and-navigation/spec.md#requirement-input-normalization-and-targeting), [focus](specs/input-and-navigation/spec.md#requirement-scoped-shortcuts-and-focus), [lifecycle](specs/application-model/spec.md#requirement-component-lifecycle-and-queries), [captured output](specs/application-model/spec.md#requirement-application-helpers) and [screen events](../../../../docs/workspace-protocol.md#navigation-and-command-discovery) |
 | Events: Show, Hide, Resize for each widget, MouseCapture, MouseRelease; `Click.chain` | Omitted. See [component notifications](#omitted-observable-behaviors) and [click chains](#omitted-observable-behaviors) |
 | Event: Load | Host-owned. A session accepts operations before its first frame |
 | Guides: app (run, inline, ANSI colors, exit, suspend, title), screens (stack, modes, modal results, screen opacity), input (keys, focus, bindings, mouse), actions, events, queries, reactivity, workers, animation, content markup and links, widgets (tooltips, loading, Line API, border titles), layout, CSS, styles, design, testing, devtools | Existing inventory rows and the designs for [tooltips](design.md#proposed-automatic-hover-tooltips), [loading covers](design.md#proposed-loading-indicators-and-component-covers), [terminal color policies](design.md#proposed-terminal-color-policies) and [output subscriptions](design.md#proposed-application-output-subscriptions). Process exit codes and typed return values belong to the host |

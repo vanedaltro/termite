@@ -21,4 +21,4 @@ Milestone 4 established shared input, widget, and frame behavior across the six 
 
 ## Impact
 
-The Rust runtime, terminal and browser adapters, and existing foreign bindings gain additive APIs. Browser transport and the alloc-only profile have separate installation and verification contracts. The feature-parity release retains the wider [Textual and Ratatui coverage inventory](../specify-upstream-feature-parity/feature-inventory.md).
+The Rust runtime, terminal and browser adapters, and existing foreign bindings gain additive APIs. Browser transport and the alloc-only profile have separate installation and verification contracts. The feature-parity release retains the wider [Textual and Ratatui coverage inventory](../2026-12-02-specify-upstream-feature-parity/feature-inventory.md).

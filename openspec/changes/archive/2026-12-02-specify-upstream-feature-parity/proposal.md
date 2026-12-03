@@ -31,19 +31,19 @@ Termite needs a reviewable contract for the graphical and application features p
 
 ### Delivered in Milestone 4
 
-The [content, widgets, and motion change](../archive/2026-11-27-build-content-widgets-and-motion/tasks.md)
+The [content, widgets, and motion change](../2026-11-27-build-content-widgets-and-motion/tasks.md)
 delivered styled content, editing, interactive and visual widgets, and clock-driven transitions.
 The inventory links those requirements to their living specs.
 
 ### Delivered in Milestone 5
 
-The [transports and authoring tools change](../archive/2026-11-27-build-transports-and-authoring-tools/tasks.md)
+The [transports and authoring tools change](../2026-11-27-build-transports-and-authoring-tools/tasks.md)
 delivered terminal viewport and backend profiles, browser transport,
 alloc-only Rust rendering, and shared replay and authoring tools.
 
 ## Impact
 
-Extends the Termite design across the shared runtime, rendering, public APIs, conformance fixtures, transport adapters and optional Rust profiles. The [foundation change](../archive/2026-11-27-establish-termite-foundation/proposal.md) supplies the base runtime and binding contracts.
+Extends the Termite design across the shared runtime, rendering, public APIs, conformance fixtures, transport adapters and optional Rust profiles. The [foundation change](../2026-11-27-establish-termite-foundation/proposal.md) supplies the base runtime and binding contracts.
 
 ## Milestone 6 review
 

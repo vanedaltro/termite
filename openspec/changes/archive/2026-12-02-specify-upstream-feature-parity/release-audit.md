@@ -1,59 +1,59 @@
 # Milestone 6 first-pass evidence audit
 
-Baseline: Termite `84e2653`, Textual 8.2.8 and Ratatui 0.30.2. The table follows the [pinned inventory](feature-inventory.md) in order and includes evidence from later candidates. The last column identifies the remaining implementation or verification for release. The [support matrix](../../../docs/support-matrix.md) records candidate profiles and links all inventory requirements to their cases.
+Baseline: Termite `84e2653`, Textual 8.2.8 and Ratatui 0.30.2. The table follows the [pinned inventory](feature-inventory.md) in order and includes evidence from later candidates. The last column identifies the remaining implementation or verification for release. The [support matrix](../../../../docs/support-matrix.md) records candidate profiles and links all inventory requirements to their cases.
 
 The [widget and style evidence index](catalog-evidence.md) links named cases to specific fixture steps and calls out the assertions still needed.
 
 | Inventory requirement | Baseline evidence | Release work |
 | --- | --- | --- |
-| Component lifecycle and queries | [Shared component query replay](../../../tests/fixtures/component-queries.ndjson), [native lifecycle and error tests](../../../crates/termite/tests/components.rs) | Covers type, ID, class, selector lists, scoped and immediate-child queries, breadth-first lookup, removal and remount generations. Verify final hosted artifacts |
+| Component lifecycle and queries | [Shared component query replay](../../../../tests/fixtures/component-queries.ndjson), [native lifecycle and error tests](../../../../crates/termite/tests/components.rs) | Covers type, ID, class, selector lists, scoped and immediate-child queries, breadth-first lookup, removal and remount generations. Verify final hosted artifacts |
 | Message routing and actions | Rust input-routing tests and staged workspace replay | The Milestone 6 branch adds structured application messages and scoped defaults. The shared replay checks bubbling, payloads, propagation stop and default suppression. Rust verifies stale acknowledgements and mount cleanup. Verify using final release artifacts |
-| Reactive updates | [Reactive values](../../../tests/fixtures/reactive-state.ndjson), [refresh and recomposition](../../../tests/fixtures/reactive-refresh.ndjson), and [native geometry tests](../../../crates/termite/tests/reactive.rs) | Atomic validation and derived values, watcher FIFO, paint and layout invalidation, and coalesced requests for caller-owned keyed composition. Verify final hosted artifacts |
-| Workers and timers | [Dashboard worker replay](../../../tests/verify_dashboard.py), [worker groups](../../../tests/fixtures/worker-groups.ndjson), [worker progress](../../../tests/fixtures/worker-progress.ndjson), [worker states](../../../tests/fixtures/worker-states.ndjson), [timer control](../../../tests/fixtures/timer-control.ndjson), [missed ticks](../../../tests/fixtures/timer-missed-ticks.ndjson), [timer diagnostics](../../../tests/fixtures/timer-diagnostics.ndjson), and [native scheduler tests](../../../crates/termite/src/scheduler.rs) | The staged APIs exercise worker group membership, replacement, scoped cancellation, outcomes, stale progress rejection, known and unknown totals, clamped percentages, deferred start and ordered state notifications. Timer cases cover pause, resume, reset, finite intervals, cancellation, owner cleanup, coalescing, phase-preserving skipping, catch-up, and named timer and event diagnostics. Verify final hosted artifacts |
-| Application helpers | Session title API, [subtitle replay](../../../tests/fixtures/session-subtitle.ndjson), [output replay](../../../tests/fixtures/application-output.ndjson), and [live PTY checks](../../../tests/verify_transport.py) | The six staged macOS consumers passed fullscreen suspend/resume and captured output routing. PTY checks verify that a worker record appears in the log while the header remains intact and a captured escape sequence stays out of terminal output. Native Rust also passed these fullscreen checks with Termina, Termion, and Termwiz under Rust 1.88. Fixed and inline suspension, resize, redraw, backend retention, close while suspended, and [native sender lifecycle and backpressure](../../../crates/termite/tests/application_output.rs) have local coverage. Verify hosted profiles and review [scoped print capture and subscriber fan-out](#captured-print-and-stream-routing) |
-| Cell geometry and nested layouts | [Stylesheet spacing replay](../../../tests/fixtures/stylesheet-spacing.ndjson), [flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson), and [layout switching replay](../../../tests/fixtures/stylesheet-layout-switch.ndjson) | Fixtures cover margins, padding, fractional sizing, alignment, viewport-relative dimensions, odd-size resize, mounted layout changes, and retained state. [Grid slot sizing](../../../tests/fixtures/grid-slot-sizing.ndjson) checks automatic track measurement, typed slot limits and pointer hits. [Grid span sizing](../../../tests/fixtures/grid-span-sizing.ndjson) covers spanning box measurement, fractional track sizing and resize clipping. Audit streaming and remaining sizing constraints |
-| Grid and docking | [Typed grid replay](../../../tests/fixtures/grid-and-docking.ndjson), [stylesheet edges](../../../tests/fixtures/stylesheet-flow-edges.ndjson), [stylesheet grids](../../../tests/fixtures/stylesheet-grid.ndjson), [box sizing](../../../tests/fixtures/stylesheet-box-sizing.ndjson), and [named layer layout](../../../tests/fixtures/stylesheet-layer-layout.ndjson) | The fixtures check spans, tracks, sizing, nested measurement, independent named-layer edge reservations, scroll clipping, alignment, hit targets, resize, and cascade reset. Verify final installed artifacts |
-| Positioning and layer composition | Staged [placement](../../../tests/fixtures/stylesheet-placement.ndjson), [layout exclusion](../../../tests/fixtures/stylesheet-display.ndjson), [named layers](../../../tests/fixtures/stylesheet-layers.ndjson), [position](../../../tests/fixtures/stylesheet-position.ndjson), and [shadows](../../../tests/fixtures/stylesheet-shadows.ndjson) replays | Verify offsets, visibility, display, layers, absolute positioning, and shadow composition from final release installs |
-| Scrollable regions | Dashboard scroll offsets and clipped cells, collection widgets, [per-axis overflow](../../../tests/fixtures/stylesheet-overflow.ndjson), [stylesheet flow scroll](../../../tests/fixtures/stylesheet-flow-scroll.ndjson), [scroll policy](../../../tests/fixtures/scroll-policy.ndjson), and [natural widget widths](../../../tests/fixtures/stylesheet-widget-overflow.ndjson) | Staged replays cover keyboard and wheel routing, forced scrolling and reveal, nested diagonal wheel routing, width changes after tree and log updates, resize clamping, proportional scrollbars, stable gutters, track paging and thumb dragging. Verify release artifacts and audit nested layout sizing |
+| Reactive updates | [Reactive values](../../../../tests/fixtures/reactive-state.ndjson), [refresh and recomposition](../../../../tests/fixtures/reactive-refresh.ndjson), and [native geometry tests](../../../../crates/termite/tests/reactive.rs) | Atomic validation and derived values, watcher FIFO, paint and layout invalidation, and coalesced requests for caller-owned keyed composition. Verify final hosted artifacts |
+| Workers and timers | [Dashboard worker replay](../../../../tests/verify_dashboard.py), [worker groups](../../../../tests/fixtures/worker-groups.ndjson), [worker progress](../../../../tests/fixtures/worker-progress.ndjson), [worker states](../../../../tests/fixtures/worker-states.ndjson), [timer control](../../../../tests/fixtures/timer-control.ndjson), [missed ticks](../../../../tests/fixtures/timer-missed-ticks.ndjson), [timer diagnostics](../../../../tests/fixtures/timer-diagnostics.ndjson), and [native scheduler tests](../../../../crates/termite/src/scheduler.rs) | The staged APIs exercise worker group membership, replacement, scoped cancellation, outcomes, stale progress rejection, known and unknown totals, clamped percentages, deferred start and ordered state notifications. Timer cases cover pause, resume, reset, finite intervals, cancellation, owner cleanup, coalescing, phase-preserving skipping, catch-up, and named timer and event diagnostics. Verify final hosted artifacts |
+| Application helpers | Session title API, [subtitle replay](../../../../tests/fixtures/session-subtitle.ndjson), [output replay](../../../../tests/fixtures/application-output.ndjson), and [live PTY checks](../../../../tests/verify_transport.py) | The six staged macOS consumers passed fullscreen suspend/resume and captured output routing. PTY checks verify that a worker record appears in the log while the header remains intact and a captured escape sequence stays out of terminal output. Native Rust also passed these fullscreen checks with Termina, Termion, and Termwiz under Rust 1.88. Fixed and inline suspension, resize, redraw, backend retention, close while suspended, and [native sender lifecycle and backpressure](../../../../crates/termite/tests/application_output.rs) have local coverage. Verify hosted profiles and review [scoped print capture and subscriber fan-out](#captured-print-and-stream-routing) |
+| Cell geometry and nested layouts | [Stylesheet spacing replay](../../../../tests/fixtures/stylesheet-spacing.ndjson), [flow sizing replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson), and [layout switching replay](../../../../tests/fixtures/stylesheet-layout-switch.ndjson) | Fixtures cover margins, padding, fractional sizing, alignment, viewport-relative dimensions, odd-size resize, mounted layout changes, and retained state. [Grid slot sizing](../../../../tests/fixtures/grid-slot-sizing.ndjson) checks automatic track measurement, typed slot limits and pointer hits. [Grid span sizing](../../../../tests/fixtures/grid-span-sizing.ndjson) covers spanning box measurement, fractional track sizing and resize clipping. Audit streaming and remaining sizing constraints |
+| Grid and docking | [Typed grid replay](../../../../tests/fixtures/grid-and-docking.ndjson), [stylesheet edges](../../../../tests/fixtures/stylesheet-flow-edges.ndjson), [stylesheet grids](../../../../tests/fixtures/stylesheet-grid.ndjson), [box sizing](../../../../tests/fixtures/stylesheet-box-sizing.ndjson), and [named layer layout](../../../../tests/fixtures/stylesheet-layer-layout.ndjson) | The fixtures check spans, tracks, sizing, nested measurement, independent named-layer edge reservations, scroll clipping, alignment, hit targets, resize, and cascade reset. Verify final installed artifacts |
+| Positioning and layer composition | Staged [placement](../../../../tests/fixtures/stylesheet-placement.ndjson), [layout exclusion](../../../../tests/fixtures/stylesheet-display.ndjson), [named layers](../../../../tests/fixtures/stylesheet-layers.ndjson), [position](../../../../tests/fixtures/stylesheet-position.ndjson), and [shadows](../../../../tests/fixtures/stylesheet-shadows.ndjson) replays | Verify offsets, visibility, display, layers, absolute positioning, and shadow composition from final release installs |
+| Scrollable regions | Dashboard scroll offsets and clipped cells, collection widgets, [per-axis overflow](../../../../tests/fixtures/stylesheet-overflow.ndjson), [stylesheet flow scroll](../../../../tests/fixtures/stylesheet-flow-scroll.ndjson), [scroll policy](../../../../tests/fixtures/scroll-policy.ndjson), and [natural widget widths](../../../../tests/fixtures/stylesheet-widget-overflow.ndjson) | Staged replays cover keyboard and wheel routing, forced scrolling and reveal, nested diagonal wheel routing, width changes after tree and log updates, resize clamping, proportional scrollbars, stable gutters, track paging and thumb dragging. Verify release artifacts and audit nested layout sizing |
 | Stylesheet cascade | Rust stylesheet precedence and combinator tests, staged invalid and valid reload | See the [case-level evidence](catalog-evidence.md#style-cases) for selector lists, nesting, interactive and structural states, stylesheet variables and live theme tokens. The [declaration audit](catalog-evidence.md#stylesheet-declaration-reconciliation) verified recognition for every documented property and found additional declaration and value gaps. Verify their behavior and the remaining [color selector states](catalog-evidence.md#pseudo-class-reconciliation) |
-| Theme tokens and switching | Dashboard palette and stylesheet tokens, staged themed frames | The Milestone 6 branch adds [named palettes, appearance selectors, live semantic tokens, serialization and color-depth fallback](../../../tests/fixtures/theme-palettes.ndjson), [opaque color formats and automatic foreground](../../../tests/fixtures/stylesheet-colors.ndjson), and [alpha colors for painted cells](../../../tests/fixtures/stylesheet-alpha.ndjson). [Theme derivatives](../../../tests/fixtures/theme-derivatives.ndjson) cover lightness scales, muted colors and live overrides. [Theme paint tokens](../../../tests/fixtures/theme-paint-tokens.ndjson) cover automatic and attenuated text, translucent roles, and opaque widget aliases. Verify additional text attributes |
-| Decorations and state styling | Cell styles, structural chrome and drawing fixtures | The Milestone 6 branch adds [full-area backgrounds and tints](../../../tests/fixtures/stylesheet-surfaces.ndjson), [outlines and hatches](../../../tests/fixtures/stylesheet-decorations.ndjson), [layout-aware per-edge borders](../../../tests/fixtures/stylesheet-borders.ndjson), [styled border captions](../../../tests/fixtures/border-captions.ndjson), [joined keylines](../../../tests/fixtures/stylesheet-keylines.ndjson), [group and text opacity](../../../tests/fixtures/stylesheet-opacity.ndjson), [action link styles](../../../tests/fixtures/stylesheet-links.ndjson), [scrollbar interaction styles](../../../tests/fixtures/scrollbar-styles.ndjson), and [stylesheet](../../../tests/fixtures/stylesheet-pointer.ndjson) and [widget pointer hints](../../../tests/fixtures/pointer-defaults.ndjson). [Edge shorthands](../../../tests/fixtures/stylesheet-edge-shorthands.ndjson) verify field order, default color, alpha and resets. [Edge colors](../../../tests/fixtures/stylesheet-edge-colors.ndjson) verify widget and backdrop roles, caption inversion, and alpha. [Collapsed borders](../../../tests/fixtures/stylesheet-collapsed-borders.ndjson) verifies junction glyphs, later-pane styles, clipping and resize. [Attributed snapshots and inline text](catalog-evidence.md#style-cases) verify inheritance, per-run clears, wide-cell continuations, and legacy snapshot compatibility. Revisit loading and selection hints with the associated widget capabilities |
-| Animation and transitions | [Timed easing and completion](../../../tests/fixtures/gallery-content.ndjson#L32), [delay, speed, interruption, explicit cancellation and reduced motion](../../../tests/fixtures/gallery-content.ndjson#L86), and [native motion tests](../../../crates/termite/tests/motion.rs) | Implement [stylesheet-triggered transitions](design.md#proposed-stylesheet-transitions) and verify the hosted release profiles |
+| Theme tokens and switching | Dashboard palette and stylesheet tokens, staged themed frames | The Milestone 6 branch adds [named palettes, appearance selectors, live semantic tokens, serialization and color-depth fallback](../../../../tests/fixtures/theme-palettes.ndjson), [opaque color formats and automatic foreground](../../../../tests/fixtures/stylesheet-colors.ndjson), and [alpha colors for painted cells](../../../../tests/fixtures/stylesheet-alpha.ndjson). [Theme derivatives](../../../../tests/fixtures/theme-derivatives.ndjson) cover lightness scales, muted colors and live overrides. [Theme paint tokens](../../../../tests/fixtures/theme-paint-tokens.ndjson) cover automatic and attenuated text, translucent roles, and opaque widget aliases. Verify additional text attributes |
+| Decorations and state styling | Cell styles, structural chrome and drawing fixtures | The Milestone 6 branch adds [full-area backgrounds and tints](../../../../tests/fixtures/stylesheet-surfaces.ndjson), [outlines and hatches](../../../../tests/fixtures/stylesheet-decorations.ndjson), [layout-aware per-edge borders](../../../../tests/fixtures/stylesheet-borders.ndjson), [styled border captions](../../../../tests/fixtures/border-captions.ndjson), [joined keylines](../../../../tests/fixtures/stylesheet-keylines.ndjson), [group and text opacity](../../../../tests/fixtures/stylesheet-opacity.ndjson), [action link styles](../../../../tests/fixtures/stylesheet-links.ndjson), [scrollbar interaction styles](../../../../tests/fixtures/scrollbar-styles.ndjson), and [stylesheet](../../../../tests/fixtures/stylesheet-pointer.ndjson) and [widget pointer hints](../../../../tests/fixtures/pointer-defaults.ndjson). [Edge shorthands](../../../../tests/fixtures/stylesheet-edge-shorthands.ndjson) verify field order, default color, alpha and resets. [Edge colors](../../../../tests/fixtures/stylesheet-edge-colors.ndjson) verify widget and backdrop roles, caption inversion, and alpha. [Collapsed borders](../../../../tests/fixtures/stylesheet-collapsed-borders.ndjson) verifies junction glyphs, later-pane styles, clipping and resize. [Attributed snapshots and inline text](catalog-evidence.md#style-cases) verify inheritance, per-run clears, wide-cell continuations, and legacy snapshot compatibility. Revisit loading and selection hints with the associated widget capabilities |
+| Animation and transitions | [Timed easing and completion](../../../../tests/fixtures/gallery-content.ndjson#L32), [delay, speed, interruption, explicit cancellation and reduced motion](../../../../tests/fixtures/gallery-content.ndjson#L86), and [native motion tests](../../../../crates/termite/tests/motion.rs) | Implement [stylesheet-triggered transitions](design.md#proposed-stylesheet-transitions) and verify the hosted release profiles |
 | Input normalization | Rust capture/paste tests and staged workspace replay | The Milestone 6 branch adds ordered pointer boundaries with mount generation and capture suppression. Implement [click counts](catalog-evidence.md#consecutive-clicks-and-canceled-gestures) and verify the extended polls against final release artifacts and declared profiles |
 | Key bindings and focus | Rust input priority test and staged workspace shortcuts | The Milestone 6 branch adds component and ancestor focus notifications. The shared replay verifies ordering and mount identities in all six staged APIs. Verify against final release artifacts |
 | Screens and overlays | Rust modal and focus-restoration tests, staged workspace navigation | The Milestone 6 branch adds independent modes. The shared replay verifies stack, focus, modal results and visible cells. Rust verifies cancellation of timers owned by a removed mode. Implement [maximize and restore](catalog-evidence.md#screen-maximize-and-restore) and [managed notifications](catalog-evidence.md#application-notification-lifecycle), then verify final release artifacts. |
-| Command discovery | Rust provider tests, [workspace palette replay](../../../tests/fixtures/workspace.ndjson), [header action replay](../../../tests/fixtures/header-action.ndjson), and [pinned footer palette](../../../tests/fixtures/footer-palette.ndjson) | The live workspace example opens its searchable palette from the header and the pinned footer entry, which share the shortcut action. Verify hosted installs and audit the reusable palette presentation contract |
-| Styled text and wrapping | [Rust rich-text tests](../../../crates/termite/tests/rich_text.rs), staged gallery, [stylesheet text flow replay](../../../tests/fixtures/stylesheet-text-flow.ndjson), and [paragraph wrap trimming](../../../tests/fixtures/paragraph-wrap-trim.ndjson) | Static text has stylesheet-driven alignment, word wrapping and overflow with cell and target assertions. Verify installed release artifacts and audit widget-specific flow and editing behavior |
-| Markup links and Markdown | Rust content tests, staged gallery, and [Markdown viewport replay](../../../tests/fixtures/markdown-text-flow.ndjson) | The viewer applies stylesheet text flow to rendering, heading jumps, scroll limits, and link navigation. Implement [streamed fragments](catalog-evidence.md#streamed-markdown-and-split-inline-markup) and [selection across read-only content](catalog-evidence.md#cross-widget-selection-and-copy), then verify final release installations |
-| Text fields and validation | [Editor tests](../../../crates/termite/tests/editor.rs), [catalog cases](catalog-evidence.md#widget-cases), and [host validators](../../../tests/fixtures/host-field-validation.ndjson) | Covers bounded rules, patterns, URLs, application-defined validation, diagnostics on edit, blur and submit, password display, and input templates. Audit remaining template interactions and verify hosted profiles |
-| Multiline editor | Rust editor tests, staged gallery, [soft-wrap replay](../../../tests/fixtures/editor-soft-wrap.ndjson), and [document tab replay](../../../tests/fixtures/editor-tabs.ndjson) cover visual navigation, selection, undo, narrow gutter resize and configurable tabs | Verify hosted installs. The [pinned Textual TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1082) supports per-widget Tree-sitter language registration and live highlight-query replacement. Termite currently exposes built-in Rust and JSON lexical profiles. Audit the remaining TextArea options |
-| Logs and structured values | [Log operations](../../../tests/fixtures/log-operations.ndjson), [wrapped entries](../../../tests/fixtures/log-wrap.ndjson), [line limits](../../../tests/fixtures/log-line-limit.ndjson), [formatted writes](../../../tests/fixtures/log-text-format.ndjson), [representation highlighting](../../../tests/fixtures/log-repr-highlight.ndjson), [custom highlighting](../../../tests/fixtures/log-highlight-rules.ndjson), [renderable writes](../../../tests/fixtures/log-renderable.ndjson), [per-write scrolling](../../../tests/fixtures/log-write-scroll.ndjson), [width controls](../../../tests/fixtures/log-width-options.ndjson), [deferred writes](../../../tests/fixtures/log-deferred-writes.ndjson), [animated scrolling](../../../tests/fixtures/log-animated-scroll.ndjson), and [native log tests](../../../crates/termite/tests/log_view.rs) | Covers styled entries, JSON formatting, batched appends, clear, rendered-line retention, large scroll offsets, word wrapping, trusted markup, built-in or application-defined highlighting, and styled snapshots of declared nodes. Rich integration is tracked in [portability](specs/portability-contract/spec.md) |
-| Toggle and choice controls | Rust mounted-widget tests, staged gallery, [select dismissal](../../../tests/fixtures/select-dismissal.ndjson), and [constrained choice replays](../../../tests/fixtures/choice-viewport.ndjson) | The [pinned Textual select](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L631) closes on Escape or blur and restores the committed highlight on reopen. Termite matches those semantics for its inline select. In the pinned headless app the menu overlaid the next control without moving it. Termite currently reflows siblings, so floating overlay geometry remains open |
-| Lists and trees | Rust tree tests, staged gallery, [list viewport](../../../tests/fixtures/list-viewport.ndjson) and [tree navigation](../../../tests/fixtures/tree-navigation.ndjson) | Implement [bulk sibling expansion](design.md#proposed-bulk-tree-sibling-expansion) and verify hosted release artifacts |
-| Data tables | [Data table case index](catalog-evidence.md#widget-cases), [sort and width replay](../../../tests/fixtures/data-table-sort.ndjson), and [Rust table tests](../../../crates/termite/tests/table.rs) | Covers navigation, pinned bands, resize, labels, hidden cursor scrolling, styled cells, multiline rows, keyed header clicks, alternating row styles, stable sorting and measured widths. [Cursor navigation replay](../../../tests/fixtures/data-table-cursor-navigation.ndjson) verifies axis-specific keyboard behavior. [Cell geometry replay](../../../tests/fixtures/data-table-cell-geometry.ndjson) verifies configurable header height and cell padding. [Table hover](../../../tests/fixtures/data-table-hover.ndjson) verifies cell, row and column highlights and keyboard suppression. [Cursor styling](../../../tests/fixtures/data-table-cursor-style.ndjson) verifies custom color priorities. [Programmatic movement](../../../tests/fixtures/data-table-cursor-movement.ndjson) verifies keyed cursor changes, immediate reveal, and event rules. [Click activation](../../../tests/fixtures/data-table-click-activation.ndjson) checks supported cursor modes, pinned bands, hidden cursors and default behavior. [Animated reveal](../../../tests/fixtures/data-table-animated-reveal.ndjson) verifies sampled scroll offsets, resize, replacement, interruption, and reduced motion. Audit remaining custom rendering equivalents |
-| Tabs and content containers | Rust pane tests, staged gallery replay, 24 [custom disclosure checkpoints](../../../tests/fixtures/collapsible-symbols.ndjson) and 37 [empty switcher checkpoints](../../../tests/fixtures/switcher-empty.ndjson) in each of the six staged APIs | Verify hosted release artifacts, and complete the animated tab indicator and horizontal reveal cases |
-| Labels and structural widgets | Rust chrome tests, staged gallery, [structural alignment replay](../../../tests/fixtures/stylesheet-chrome-alignment.ndjson), [structural sizing replay](../../../tests/fixtures/stylesheet-chrome-sizing.ndjson), [screen titles](../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../tests/fixtures/header-expansion.ndjson), [header actions](../../../tests/fixtures/header-action.ndjson), [footer actions](../../../tests/fixtures/footer-actions.ndjson), [footer scrolling](../../../tests/fixtures/footer-scroll.ndjson), [footer animation](../../../tests/fixtures/footer-animation.ndjson), [footer presentation](../../../tests/fixtures/footer-presentation.ndjson), [footer groups](../../../tests/fixtures/footer-groups.ndjson), and [pinned footer palette](../../../tests/fixtures/footer-palette.ndjson) | Verify hosted installs. Audit the pinned header clock |
-| Progress and indicators | Rust visual tests, staged gallery replay and the [line gauge replay](../../../tests/fixtures/chart-and-gauge.ndjson#L8) | The thin gauge reflows with viewport width and independently styles each segment. The [pinned loading probes](catalog-evidence.md#loading-indicator-and-component-cover) establish the remaining automatic motion and component cover cases. Implementation and release verification are open |
-| Charts and sparklines | Rust visual tests, staged gallery replay, [named axes and datasets](../../../tests/fixtures/chart-and-gauge.ndjson), and [sparkline presentation](../../../tests/fixtures/sparkline-presentation.ndjson) | Complete chart configuration and the [sparkline bucket cases](catalog-evidence.md#sparkline-bucket-summaries), then verify release installs on the declared hosts |
-| Canvas and drawing primitives | Rust drawing tests, staged gallery, [marker replay](../../../tests/fixtures/drawing-markers.ndjson), and [subcell marker replay](../../../tests/fixtures/subcell-markers.ndjson) | Verify hosted release installs. Local tests cover the full marker catalog, mixed-color half blocks, clipping, and clear |
+| Command discovery | Rust provider tests, [workspace palette replay](../../../../tests/fixtures/workspace.ndjson), [header action replay](../../../../tests/fixtures/header-action.ndjson), and [pinned footer palette](../../../../tests/fixtures/footer-palette.ndjson) | The live workspace example opens its searchable palette from the header and the pinned footer entry, which share the shortcut action. Verify hosted installs and audit the reusable palette presentation contract |
+| Styled text and wrapping | [Rust rich-text tests](../../../../crates/termite/tests/rich_text.rs), staged gallery, [stylesheet text flow replay](../../../../tests/fixtures/stylesheet-text-flow.ndjson), and [paragraph wrap trimming](../../../../tests/fixtures/paragraph-wrap-trim.ndjson) | Static text has stylesheet-driven alignment, word wrapping and overflow with cell and target assertions. Verify installed release artifacts and audit widget-specific flow and editing behavior |
+| Markup links and Markdown | Rust content tests, staged gallery, and [Markdown viewport replay](../../../../tests/fixtures/markdown-text-flow.ndjson) | The viewer applies stylesheet text flow to rendering, heading jumps, scroll limits, and link navigation. Implement [streamed fragments](catalog-evidence.md#streamed-markdown-and-split-inline-markup) and [selection across read-only content](catalog-evidence.md#cross-widget-selection-and-copy), then verify final release installations |
+| Text fields and validation | [Editor tests](../../../../crates/termite/tests/editor.rs), [catalog cases](catalog-evidence.md#widget-cases), and [host validators](../../../../tests/fixtures/host-field-validation.ndjson) | Covers bounded rules, patterns, URLs, application-defined validation, diagnostics on edit, blur and submit, password display, and input templates. Audit remaining template interactions and verify hosted profiles |
+| Multiline editor | Rust editor tests, staged gallery, [soft-wrap replay](../../../../tests/fixtures/editor-soft-wrap.ndjson), and [document tab replay](../../../../tests/fixtures/editor-tabs.ndjson) cover visual navigation, selection, undo, narrow gutter resize and configurable tabs | Verify hosted installs. The [pinned Textual TextArea](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_text_area.py#L1082) supports per-widget Tree-sitter language registration and live highlight-query replacement. Termite currently exposes built-in Rust and JSON lexical profiles. Audit the remaining TextArea options |
+| Logs and structured values | [Log operations](../../../../tests/fixtures/log-operations.ndjson), [wrapped entries](../../../../tests/fixtures/log-wrap.ndjson), [line limits](../../../../tests/fixtures/log-line-limit.ndjson), [formatted writes](../../../../tests/fixtures/log-text-format.ndjson), [representation highlighting](../../../../tests/fixtures/log-repr-highlight.ndjson), [custom highlighting](../../../../tests/fixtures/log-highlight-rules.ndjson), [renderable writes](../../../../tests/fixtures/log-renderable.ndjson), [per-write scrolling](../../../../tests/fixtures/log-write-scroll.ndjson), [width controls](../../../../tests/fixtures/log-width-options.ndjson), [deferred writes](../../../../tests/fixtures/log-deferred-writes.ndjson), [animated scrolling](../../../../tests/fixtures/log-animated-scroll.ndjson), and [native log tests](../../../../crates/termite/tests/log_view.rs) | Covers styled entries, JSON formatting, batched appends, clear, rendered-line retention, large scroll offsets, word wrapping, trusted markup, built-in or application-defined highlighting, and styled snapshots of declared nodes. Rich integration is tracked in [portability](specs/portability-contract/spec.md) |
+| Toggle and choice controls | Rust mounted-widget tests, staged gallery, [select dismissal](../../../../tests/fixtures/select-dismissal.ndjson), and [constrained choice replays](../../../../tests/fixtures/choice-viewport.ndjson) | The [pinned Textual select](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_select.py#L631) closes on Escape or blur and restores the committed highlight on reopen. Termite matches those semantics for its inline select. In the pinned headless app the menu overlaid the next control without moving it. Termite currently reflows siblings, so floating overlay geometry remains open |
+| Lists and trees | Rust tree tests, staged gallery, [list viewport](../../../../tests/fixtures/list-viewport.ndjson) and [tree navigation](../../../../tests/fixtures/tree-navigation.ndjson) | Implement [bulk sibling expansion](design.md#proposed-bulk-tree-sibling-expansion) and verify hosted release artifacts |
+| Data tables | [Data table case index](catalog-evidence.md#widget-cases), [sort and width replay](../../../../tests/fixtures/data-table-sort.ndjson), and [Rust table tests](../../../../crates/termite/tests/table.rs) | Covers navigation, pinned bands, resize, labels, hidden cursor scrolling, styled cells, multiline rows, keyed header clicks, alternating row styles, stable sorting and measured widths. [Cursor navigation replay](../../../../tests/fixtures/data-table-cursor-navigation.ndjson) verifies axis-specific keyboard behavior. [Cell geometry replay](../../../../tests/fixtures/data-table-cell-geometry.ndjson) verifies configurable header height and cell padding. [Table hover](../../../../tests/fixtures/data-table-hover.ndjson) verifies cell, row and column highlights and keyboard suppression. [Cursor styling](../../../../tests/fixtures/data-table-cursor-style.ndjson) verifies custom color priorities. [Programmatic movement](../../../../tests/fixtures/data-table-cursor-movement.ndjson) verifies keyed cursor changes, immediate reveal, and event rules. [Click activation](../../../../tests/fixtures/data-table-click-activation.ndjson) checks supported cursor modes, pinned bands, hidden cursors and default behavior. [Animated reveal](../../../../tests/fixtures/data-table-animated-reveal.ndjson) verifies sampled scroll offsets, resize, replacement, interruption, and reduced motion. Audit remaining custom rendering equivalents |
+| Tabs and content containers | Rust pane tests, staged gallery replay, 24 [custom disclosure checkpoints](../../../../tests/fixtures/collapsible-symbols.ndjson) and 37 [empty switcher checkpoints](../../../../tests/fixtures/switcher-empty.ndjson) in each of the six staged APIs | Verify hosted release artifacts, and complete the animated tab indicator and horizontal reveal cases |
+| Labels and structural widgets | Rust chrome tests, staged gallery, [structural alignment replay](../../../../tests/fixtures/stylesheet-chrome-alignment.ndjson), [structural sizing replay](../../../../tests/fixtures/stylesheet-chrome-sizing.ndjson), [screen titles](../../../../tests/fixtures/screen-titles.ndjson), [header expansion](../../../../tests/fixtures/header-expansion.ndjson), [header actions](../../../../tests/fixtures/header-action.ndjson), [footer actions](../../../../tests/fixtures/footer-actions.ndjson), [footer scrolling](../../../../tests/fixtures/footer-scroll.ndjson), [footer animation](../../../../tests/fixtures/footer-animation.ndjson), [footer presentation](../../../../tests/fixtures/footer-presentation.ndjson), [footer groups](../../../../tests/fixtures/footer-groups.ndjson), and [pinned footer palette](../../../../tests/fixtures/footer-palette.ndjson) | Verify hosted installs. Audit the pinned header clock |
+| Progress and indicators | Rust visual tests, staged gallery replay and the [line gauge replay](../../../../tests/fixtures/chart-and-gauge.ndjson#L8) | The thin gauge reflows with viewport width and independently styles each segment. The [pinned loading probes](catalog-evidence.md#loading-indicator-and-component-cover) establish the remaining automatic motion and component cover cases. Implementation and release verification are open |
+| Charts and sparklines | Rust visual tests, staged gallery replay, [named axes and datasets](../../../../tests/fixtures/chart-and-gauge.ndjson), and [sparkline presentation](../../../../tests/fixtures/sparkline-presentation.ndjson) | Complete chart configuration and the [sparkline bucket cases](catalog-evidence.md#sparkline-bucket-summaries), then verify release installs on the declared hosts |
+| Canvas and drawing primitives | Rust drawing tests, staged gallery, [marker replay](../../../../tests/fixtures/drawing-markers.ndjson), and [subcell marker replay](../../../../tests/fixtures/subcell-markers.ndjson) | Verify hosted release installs. Local tests cover the full marker catalog, mixed-color half blocks, clipping, and clear |
 | Calendar and decorative rendering | [Calendar catalog cases](catalog-evidence.md#widget-cases), Rust visual tests, and staged gallery replay | Verify calendar presentation and date styles on the declared hosts and document original decorative equivalents |
-| Frame buffers and custom widgets | [Native custom buffer and drawing tests](../../../crates/termite/tests/alloc_profile.rs) compare both snapshot formats and cursor while caller state changes under the same key. [Installed drawing replay](../../../tests/fixtures/drawing-markers.ndjson#L10) checks attributes, ordered wide-cell clearing, resize, cursor and preserved mount identity. | The [shared raster check](#subcell-raster-and-chart-markers) covers the opt-in drawing and chart APIs. Verify hosted release artifacts |
+| Frame buffers and custom widgets | [Native custom buffer and drawing tests](../../../../crates/termite/tests/alloc_profile.rs) compare both snapshot formats and cursor while caller state changes under the same key. [Installed drawing replay](../../../../tests/fixtures/drawing-markers.ndjson#L10) checks attributes, ordered wide-cell clearing, resize, cursor and preserved mount identity. | The [shared raster check](#subcell-raster-and-chart-markers) covers the opt-in drawing and chart APIs. Verify hosted release artifacts |
 | Terminal viewport modes | Staged transport replay and fixed/inline PTY suite | Rerun fullscreen, fixed and inline cases and record negotiated capabilities |
 | Backend selection | Milestone 5 optional backend PTY suite | Rerun the supported backends and index documented fallbacks and unsupported viewport requests |
 | Browser transport | [Chromium replay and server checks](#local-chromium-verification) | The candidate passed locally in single-process mode. Verify the default Ubuntu profile in hosted CI |
-| Alloc-only Rust profile | Local locked `thumbv7em-none-eabihf` consumer build and [native frame equivalence tests](../../../crates/termite/tests/alloc_profile.rs) | Verify the declared embedded build and dependency boundary on the hosted release candidate |
+| Alloc-only Rust profile | Local locked `thumbv7em-none-eabihf` consumer build and [native frame equivalence tests](../../../../crates/termite/tests/alloc_profile.rs) | Verify the declared embedded build and dependency boundary on the hosted release candidate |
 | Deterministic replay and snapshots | Staged authoring replay and SVG export checks | Index deterministic input, timing, resize and styled export assertions |
-| Live stylesheet and diagnostics | [Accepted and rejected nested stylesheets](../../../tests/fixtures/stylesheet-nesting.ndjson#L2) check diagnostic offsets and retained colors. [Native watcher tests](../../../crates/termite/tests/authoring.rs) check live file reload and recovery | Verify the isolated hosted artifacts and documented file watching profile |
-| Authoring and integration helpers | [Cross-language composition replay](../../../tests/fixtures/authoring.ndjson) checks geometry, cells and diagnostics. [Public construction and integration profiles](../../../docs/support-matrix.md#upstream-integration-profiles) map host-specific equivalents | Verify the final hosted consumer builds |
+| Live stylesheet and diagnostics | [Accepted and rejected nested stylesheets](../../../../tests/fixtures/stylesheet-nesting.ndjson#L2) check diagnostic offsets and retained colors. [Native watcher tests](../../../../crates/termite/tests/authoring.rs) check live file reload and recovery | Verify the isolated hosted artifacts and documented file watching profile |
+| Authoring and integration helpers | [Cross-language composition replay](../../../../tests/fixtures/authoring.ndjson) checks geometry, cells and diagnostics. [Public construction and integration profiles](../../../../docs/support-matrix.md#upstream-integration-profiles) map host-specific equivalents | Verify the final hosted consumer builds |
 | Feature and API coverage | Six-language staged counter, dashboard, workspace, gallery and authoring suites | Link every named widget and style property to applicable assertions and public APIs |
 | Compatibility and installed artifacts | [Source-archive conformance](#isolated-consumer-installation), [ABI 1.0 clients](#backward-compatibility), and the transport ABI probe | Verify the final candidate and the legacy client path on both hosted targets |
-| Upstream integrations and assets | [Public integration profiles](../../../docs/support-matrix.md#upstream-integration-profiles) link authoring, messages, styled log rendering, diagnostics, custom painting, cursor, terminal lifecycle, embedded rendering and original gallery cases | Verify the final release revision and carry the same profile mapping into the archived change |
+| Upstream integrations and assets | [Public integration profiles](../../../../docs/support-matrix.md#upstream-integration-profiles) link authoring, messages, styled log rendering, diagnostics, custom painting, cursor, terminal lifecycle, embedded rendering and original gallery cases | Verify the final release revision and carry the same profile mapping into the archived change |
 
 ## Inventory acceptance traceability
 
 Each of the 42 [inventory families](feature-inventory.md) now links to
 an acceptance case or runtime verifier, with a matching row in the
-[support matrix](../../../docs/support-matrix.md) and this audit. The
+[support matrix](../../../../docs/support-matrix.md) and this audit. The
 36 indexed shared replay references matched the recorded ABI 1.75
 source-archive results for Rust, C, C++, Python, Go and Lua. The
 other entries point to profile, source-archive or compatibility checks.
@@ -66,9 +66,9 @@ passed on the working candidate. The local dependency verifier checked
 all 11 profiles. The hosted embedded and dependency checks remain
 release gates.
 
-The [consumer runner](../../../tests/verify-consumers.sh) can test a working tree or extract a committed source archive and build independent consumers. CI runs the archive mode. Release evidence must come from the final candidate and declared host profiles.
+The [consumer runner](../../../../tests/verify-consumers.sh) can test a working tree or extract a committed source archive and build independent consumers. CI runs the archive mode. Release evidence must come from the final candidate and declared host profiles.
 
-Profile evidence starts from the [Milestone 5 checkpoints](../archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md). Ubuntu 24.04 and macOS 15 are the proposed hosted release profiles. Chromium on Ubuntu and the Rust `thumbv7em-none-eabihf` target have dedicated checks. Platforms and transports outside those profiles need their own passing evidence before inclusion in the support matrix.
+Profile evidence starts from the [Milestone 5 checkpoints](../2026-11-27-build-transports-and-authoring-tools/acceptance.md). Ubuntu 24.04 and macOS 15 are the proposed hosted release profiles. Chromium on Ubuntu and the Rust `thumbv7em-none-eabihf` target have dedicated checks. Platforms and transports outside those profiles need their own passing evidence before inclusion in the support matrix.
 
 Ratatui's collapsed border example overlaps adjacent pane edges by one
 cell, merges the line connections, and draws the active pane last to give
@@ -152,7 +152,7 @@ inside their allocated cells. Before the change, the same probe
 detected paint in the neighboring blank cells. The native SVG test
 also verified that a wide glyph keeps a single text element and one
 clip spanning both columns.
-[Chromium verifier](../../../tests/verify_browser.cjs) · [Native SVG tests](../../../crates/termite/tests/authoring.rs)
+[Chromium verifier](../../../../tests/verify_browser.cjs) · [Native SVG tests](../../../../crates/termite/tests/authoring.rs)
 
 At `c50c9a5`, Chromium observed both the visible and invisible
 phases of slow and rapid text blink during 18 consecutive editor
@@ -162,7 +162,7 @@ document's blink phase. The existing checks still pass for
 reduced-motion handling, concealed glyph geometry, and equality with
 the attributed Rust snapshot. Three consecutive local browser runs
 passed on macOS 26.7 arm64.
-[Chromium verifier](../../../tests/verify_browser.cjs)
+[Chromium verifier](../../../../tests/verify_browser.cjs)
 
 At `a880aaa`, the browser and native replay examples built with Rust 1.88
 and the `browser` feature. On macOS 26.7 arm64, Playwright 1.58.2 launched
@@ -200,7 +200,7 @@ workspace tests, all-feature and all-target compilation, the three
 optional fullscreen backends, the bare-metal build, and all 11
 Ratatui dependency profiles. Hosted candidate verification remains
 open because the GitHub push requires working write credentials.
-[Consumer runner](../../../tests/verify-consumers.sh) · [Hosted workflow](../../../.github/workflows/foundation.yml)
+[Consumer runner](../../../../tests/verify-consumers.sh) · [Hosted workflow](../../../../.github/workflows/foundation.yml)
 
 The [main-branch CI run for `84e2653`](https://github.com/vanedaltro/termite/actions/runs/46092292110) passed workspace tests, staged consumer checks and optional fullscreen backend PTYs on Ubuntu 24.04 and macOS 15. The Ubuntu job also passed its Chromium transport check and the bare-metal build. The workflow gates those last two checks to Linux.
 
@@ -224,8 +224,8 @@ paste input. The shared API does not currently export the clipboard
 to a terminal or request a bell. The [terminal effects design](design.md#proposed-clipboard-export-and-terminal-bell)
 keeps the session clipboard usable on every profile and adds explicit
 transport operations.
-[Session clipboard](../../../docs/dashboard-protocol.md#session-clipboard) ·
-[Transport verifier](../../../tests/verify_transport.py)
+[Session clipboard](../../../../docs/dashboard-protocol.md#session-clipboard) ·
+[Transport verifier](../../../../tests/verify_transport.py)
 
 ### Captured print and stream routing
 
@@ -247,12 +247,12 @@ retention, route replacement, and generation cleanup. Independent
 widget subscriptions and scoped host-level stream capture remain
 open. The [stream capture design](design.md#proposed-application-output-subscriptions)
 preserves the existing log route and adds widget subscriptions.
-[Output routing and limits](../../../docs/dashboard-protocol.md#L941) ·
-[Shared output replay](../../../tests/fixtures/application-output.ndjson)
+[Output routing and limits](../../../../docs/dashboard-protocol.md#L941) ·
+[Shared output replay](../../../../tests/fixtures/application-output.ndjson)
 
 ### Backward compatibility
 
-On macOS arm64, the C, C++, Python, Go and Lua counter sources, headers and wrappers from the [ABI 1.0 foundation commit](https://github.com/vanedaltro/termite/tree/8a1fe877226a322fd0f538199b5d2c310c087dcc) were staged in a temporary directory and built or loaded against the ABI 1.4 shared library. The [foundation verifier](../../../tests/verify_foundation.py) confirmed exact legacy events and styled frames. All five consumers also passed live PTY resize and terminal restoration after both Escape and Ctrl+C. This was a local source rebuild and load test. Platform and release-artifact coverage remain part of the release checks.
+On macOS arm64, the C, C++, Python, Go and Lua counter sources, headers and wrappers from the [ABI 1.0 foundation commit](https://github.com/vanedaltro/termite/tree/8a1fe877226a322fd0f538199b5d2c310c087dcc) were staged in a temporary directory and built or loaded against the ABI 1.4 shared library. The [foundation verifier](../../../../tests/verify_foundation.py) confirmed exact legacy events and styled frames. All five consumers also passed live PTY resize and terminal restoration after both Escape and Ctrl+C. This was a local source rebuild and load test. Platform and release-artifact coverage remain part of the release checks.
 
 The same five ABI 1.0 clients passed the headless replay and live PTY checks against the local ABI 1.16 border-caption build on macOS arm64.
 
@@ -264,7 +264,7 @@ passed live resize and restoration after both Escape and Ctrl+C. The
 probe also verified the ABI major, caller-owned buffers, ownership checks
 and UTF-8 handling through the original Python wrapper.
 
-The [transport ABI probe](../../../tests/verify_transport.py) covers capability discovery, the explicit unsupported status for an unavailable backend and viewport combination, a cleared output handle, and successful use of the original headless constructor after rejection.
+The [transport ABI probe](../../../../tests/verify_transport.py) covers capability discovery, the explicit unsupported status for an unavailable backend and viewport combination, a cleared output handle, and successful use of the original headless constructor after rejection.
 
 ### Local profile reruns
 
@@ -286,14 +286,14 @@ On the joined-keyline build, the Termina, Termion and Termwiz fullscreen PTY che
 
 The replacement uses Termite cell frames for fullscreen, fixed and inline drawing. Unit checks cover wide-glyph replacement and clipping at a fixed edge. The staged consumer suite checks exact actions and styled cells across the six APIs and verifies terminal restoration and viewport behavior. The fullscreen PTY checks exercise Crossterm, Termina, Termion and Termwiz, including repainting the cells released by a wide glyph.
 
-The [dependency profile verifier](../../../tests/verify_dependency_profiles.py)
+The [dependency profile verifier](../../../../tests/verify_dependency_profiles.py)
 checks Cargo's workspace declarations for direct and optional dependencies,
 including renamed declarations, and rejects Ratatui packages in the lockfile.
 It also checks 11 locked graphs covering default Rust and FFI, each optional
 backend through both interfaces, the browser, the embedded renderer, and the
 all-feature, all-target workspace. The Rust 1.88 local rerun at `5324f0b` passed all 11.
 The embedded graph includes Termite's portable renderer and Serde's alloc
-support. The [consumer CI workflow](../../../.github/workflows/foundation.yml)
+support. The [consumer CI workflow](../../../../.github/workflows/foundation.yml)
 runs the same gate on Ubuntu and macOS.
 
 The ABI 1.45 runtime at `ce147b0` passed the Rust 1.88 optional-backend
@@ -305,7 +305,7 @@ including the Ubuntu Chromium run.
 
 ### Local verification at `762db41`
 
-On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rust, C, C++, Python, Go and Lua, including all 32 [scrollbar stylesheet checkpoints](../../../tests/fixtures/scrollbar-styles.ndjson). The live checks covered Crossterm fullscreen, fixed and inline modes. Locked workspace tests passed for all targets, and the optional fullscreen PTY verifier passed frame output, wide-cell clearing, input and terminal restoration for Termina, Termion and Termwiz. The embedded consumer built for `thumbv7em-none-eabihf`.
+On macOS 26.7 arm64 with Rust 1.99.1, the staged consumer verifier passed in Rust, C, C++, Python, Go and Lua, including all 32 [scrollbar stylesheet checkpoints](../../../../tests/fixtures/scrollbar-styles.ndjson). The live checks covered Crossterm fullscreen, fixed and inline modes. Locked workspace tests passed for all targets, and the optional fullscreen PTY verifier passed frame output, wide-cell clearing, input and terminal restoration for Termina, Termion and Termwiz. The embedded consumer built for `thumbv7em-none-eabihf`.
 
 A scan of the Cargo manifests and lockfile and a successful `cargo tree --locked --workspace --all-features --target all --prefix none` found zero Ratatui packages. Strict OpenSpec validation passed all 13 items. Hosted Ubuntu and macOS runs, including the Chromium check on Ubuntu, remain outstanding for this implementation.
 
@@ -387,7 +387,7 @@ retaining the original tabs in editor state.
 
 ### Document tab geometry and input
 
-The 105 [editor tab checkpoints](../../../tests/fixtures/editor-tabs.ndjson)
+The 105 [editor tab checkpoints](../../../../tests/fixtures/editor-tabs.ndjson)
 passed through staged Rust, C, C++, Python, Go and Lua consumers. They
 exercise four- and eight-cell stops after wide glyphs, clipping a tab
 wider than a wrapped row, navigation, raw clipboard bytes, selection
@@ -399,7 +399,7 @@ width. Scene validation rejects invalid widths and modes and options
 on field editors.
 
 All six staged consumers passed 122 editor-tab replies after adding
-the [narrow horizontal crop case](../../../tests/fixtures/editor-tabs.ndjson#L106).
+the [narrow horizontal crop case](../../../../tests/fixtures/editor-tabs.ndjson#L106).
 It resizes an unwrapped editor and pans a tab followed by a wide glyph.
 The frame clears the clipped half of the wide glyph. Clicking the
 next visible character uses its UTF-8 byte offset and paints the caret
@@ -407,7 +407,7 @@ at the clicked column while retaining the original tab in the document.
 
 ### Paragraph wrap trimming
 
-The 28 [paragraph checkpoints](../../../tests/fixtures/paragraph-wrap-trim.ndjson)
+The 28 [paragraph checkpoints](../../../../tests/fixtures/paragraph-wrap-trim.ndjson)
 passed through staged Rust, C, C++, Python, Go and Lua consumers. They
 compare default indentation and opt-in trimming, blank hard lines,
 nonbreaking spaces, and aligned wide glyphs with attributes and
@@ -418,7 +418,7 @@ record the whitespace cases used for comparison.
 
 ### Subcell raster and chart markers
 
-The original 19 [subcell checkpoints](../../../tests/fixtures/subcell-markers.ndjson)
+The original 19 [subcell checkpoints](../../../../tests/fixtures/subcell-markers.ndjson)
 passed through staged Rust, C, C++, Python, Go and Lua consumers. The
 fixture checks every marker mode, color precedence, clips before and
 after resize, clear, mapped points, chart overlap, axis and legend
@@ -427,11 +427,11 @@ chart fixtures also passed. The occupancy tables use the Unicode
 16.0 block names and equivalent symbols. The [pinned Canvas probe](catalog-evidence.md#canvas-subcell-occupancy-and-color)
 confirms the mixed-color and overlapping cells.
 
-The local [Chromium run](../../../tests/verify_browser.cjs) checked
+The local [Chromium run](../../../../tests/verify_browser.cjs) checked
 mixed-color drawing and chart glyphs before and after resize.
-Fullscreen [PTY cases](../../../tests/verify_transport.py) verified
+Fullscreen [PTY cases](../../../../tests/verify_transport.py) verified
 colored subcells in all six staged consumers with Crossterm, plus
-native termina, termion and termwiz. The [signal monitor](../../../README.md#array-07-signal-monitor)
+native termina, termion and termwiz. The [signal monitor](../../../../README.md#array-07-signal-monitor)
 uses the new marker modes for a built-in chart and a custom trace.
 
 An isolated install from the local ABI 1.72 source snapshot passed
@@ -441,7 +441,7 @@ PTY checks. The all-features workspace suite passed 101 tests, Rust
 1.88 checked all targets, and the dependency verifier passed all 11
 profiles.
 
-The [grouped-bar regression](../../../tests/fixtures/subcell-markers.ndjson#L20)
+The [grouped-bar regression](../../../../tests/fixtures/subcell-markers.ndjson#L20)
 reproduced a collision between Braille and cell marker bars at the same
 data coordinate. The fix keeps the bars in separate cells across resize
 and retains each bar's glyph and color. All 26 subcell replay checkpoints
@@ -450,7 +450,7 @@ positions and both Braille columns across resize. Fullscreen Crossterm
 PTYs passed for all six consumers, along with native Termina, Termion,
 and Termwiz PTYs.
 
-The [extreme-coordinate regression](../../../tests/fixtures/subcell-markers.ndjson#L27)
+The [extreme-coordinate regression](../../../../tests/fixtures/subcell-markers.ndjson#L27)
 uses endpoints near both ends of the signed 64-bit coordinate range.
 Before clipping in data space, the visible Braille line changed slope
 and another segment appeared even though it passed above the plot.
@@ -458,7 +458,7 @@ The tested frames now match the equivalent in-range line and exclude
 the outside segment at both widths. The six staged APIs passed all
 33 subcell replies and the existing chart and drawing replays.
 
-The [reversed-segment replay](../../../tests/fixtures/subcell-markers.ndjson#L34)
+The [reversed-segment replay](../../../../tests/fixtures/subcell-markers.ndjson#L34)
 checks a descending segment that enters at the fractional data
 coordinate `x = 14 / 3` and a vertical segment wholly outside the
 horizontal range. Both sizes matched independent rational clipping.
@@ -476,7 +476,7 @@ regenerated the SVG frames used for the existing screenshots.
 
 The local ABI 1.74 snapshot `65d873b` passed the source-archive install
 suite with 5,883 matched replies across 134 replays in each of the six
-APIs. The [empty switcher fixture](../../../tests/fixtures/switcher-empty.ndjson)
+APIs. The [empty switcher fixture](../../../../tests/fixtures/switcher-empty.ndjson)
 checks initial absence, keyed additions, focus recovery, retained
 edits, and the ordinary first-item default. All five rebuilt ABI 1.0
 foreign clients passed against the isolated library and restored
@@ -486,13 +486,13 @@ passed. Hosted confirmation remains part of the final release.
 
 ### Choice paging and ABI 1.75 installation
 
-The 94 [choice paging checkpoints](../../../tests/fixtures/choice-paging.ndjson)
+The 94 [choice paging checkpoints](../../../../tests/fixtures/choice-paging.ndjson)
 passed through Rust, C, C++, Python, Go and Lua. They cover both choice
 lists, disabled page targets, selected-value retention, two viewport
 heights and repeated End inside a scroll region. The
-[Chromium verifier](../../../tests/verify_browser.cjs) sends Page Down
+[Chromium verifier](../../../../tests/verify_browser.cjs) sends Page Down
 and Home to the focused list and verifies the highlighted cells.
-The [fullscreen PTY verifier](../../../tests/verify_transport.py)
+The [fullscreen PTY verifier](../../../../tests/verify_transport.py)
 sends the physical key sequences through all six Crossterm consumers
 and checks the item keys in their outcomes.
 
@@ -503,7 +503,7 @@ with the local browser and staged consumers.
 
 ### Toggle indicator order in ABI 1.76
 
-All 29 [toggle checkpoints](../../../tests/fixtures/toggle-position.ndjson)
+All 29 [toggle checkpoints](../../../../tests/fixtures/toggle-position.ndjson)
 passed in each of the six staged APIs. The fixture verifies width
 measurement and paint for a first-line label with a tab, clicks on
 both the label and trailing indicator, disabled-row suppression, and
@@ -513,17 +513,17 @@ fixture. Rust 1.88 checked the workspace with all features and targets.
 
 ### Tree navigation in ABI 1.77
 
-The original 88 [tree checkpoints](../../../tests/fixtures/tree-navigation.ndjson)
+The original 88 [tree checkpoints](../../../../tests/fixtures/tree-navigation.ndjson)
 passed in each of the six staged APIs. The replay checks branch
 movement, overlap when paging, cursor reveal after resize, retained
 expansion on a keyed update, and ticketed directory loading.
-Local [Chromium](../../../tests/verify_browser.cjs) verified Space,
-Shift+Arrow and Page Down. The [fullscreen PTY verifier](../../../tests/verify_transport.py)
+Local [Chromium](../../../../tests/verify_browser.cjs) verified Space,
+Shift+Arrow and Page Down. The [fullscreen PTY verifier](../../../../tests/verify_transport.py)
 sent Space, Down and Shift+Down and checked item outcomes in all six
 Crossterm consumers. The Rust 1.88 all-features, all-targets check passed.
 
 All 99 tree checkpoints passed in the six staged APIs after adding the
-[single-row regression](../../../tests/fixtures/tree-navigation.ndjson#L89).
+[single-row regression](../../../../tests/fixtures/tree-navigation.ndjson#L89).
 The replay checks the next entry's cell and pointer selection after a
 multiline label and after a multiline directory error. Local Chromium
 also passed tree expansion and navigation with a multiline root label.
@@ -543,7 +543,7 @@ PTY cases, the Chromium single-process and server protocol cases,
 and the locked `thumbv7em-none-eabihf` embedded build. The dependency
 verifier passed all 11 profiles. These runs cover the local candidate.
 The declared hosted Ubuntu and macOS workflow remains a release gate.
-[Isolated consumer verifier](../../../tests/verify-consumers.sh) · [Transport verifier](../../../tests/verify_transport.py) · [Chromium verifier](../../../tests/verify_browser.cjs) · [Dependency verifier](../../../tests/verify_dependency_profiles.py)
+[Isolated consumer verifier](../../../../tests/verify-consumers.sh) · [Transport verifier](../../../../tests/verify_transport.py) · [Chromium verifier](../../../../tests/verify_browser.cjs) · [Dependency verifier](../../../../tests/verify_dependency_profiles.py)
 
 ### Pinned Select overlay geometry
 
@@ -567,7 +567,7 @@ In a separate run, Down skipped a disabled item and highlighted option
 10 × 9 kept the menu open and the highlighted and committed values
 intact. Clicking the visible first option committed value 1 and closed
 the menu. Termite's current Select uses inline reflow, as exercised by
-the [dismissal replay](../../../tests/fixtures/select-dismissal.ndjson).
+the [dismissal replay](../../../../tests/fixtures/select-dismissal.ndjson).
 The [floating design](design.md#proposed-floating-select-menu) adds a
 separate presentation using the measured clamp and clipping behavior.
 
@@ -623,7 +623,7 @@ macOS arm64 with Rust 1.88. Rust, C, C++, Python, Go and Lua each
 matched 6,590 replies across 140 replays, identical to native Rust. The
 original ABI 1.0 clients passed against the new library.
 
-- The [floating replay](../../../tests/fixtures/select-floating.ndjson)
+- The [floating replay](../../../../tests/fixtures/select-floating.ndjson)
   covers:
   - menu placement over a sibling whose arranged bounds stay fixed
   - disabled rows skipped and revealed, and wheel panning
@@ -632,16 +632,16 @@ original ABI 1.0 clients passed against the new library.
   - narrow screens and modal bounds
   - closing on Escape, a click on the control, Tab, a pushed screen,
     unmounting and scrolling the control out of view
-- The [search replay](../../../tests/fixtures/select-search.ndjson)
+- The [search replay](../../../../tests/fixtures/select-search.ndjson)
   repeats the pinned probe: `Alp` ranks `ALPine` first, `é` finds
   `Éclair`, and the query resets at exactly 700 ms. It also covers
   inline search and the disabled option.
-- The [value replay](../../../tests/fixtures/select-values.ndjson)
+- The [value replay](../../../../tests/fixtures/select-values.ndjson)
   covers:
   - the pinned three-row bordered control with a five-row menu
   - border clicks, and a single clear followed by a repeat clear
   - clear-only menus and keyed replacement in both policies
-- [Native tests](../../../crates/termite/tests/select_menu.rs) reject
+- [Native tests](../../../../crates/termite/tests/select_menu.rs) reject
   invalid required and non-select configurations without disturbing an
   open menu. They also check SVG export of the subdued clear row.
 
@@ -719,7 +719,7 @@ release.
 Click chains are implemented in Rust (`Session::poll_click`,
 `Session::set_click_interval`) and in the shared document (`poll_click`,
 `set_click_interval`). The
-[replay fixture](../../../tests/fixtures/click-chains.ndjson) has 184
+[replay fixture](../../../../tests/fixtures/click-chains.ndjson) has 184
 steps and 33 click polls. It covers:
 
 - counts 1, 2, 3 with release modifiers
@@ -740,9 +740,9 @@ steps and 33 click polls. It covers:
   `pop_screen`
 
 The fixture is registered in
-[the workspace verifier](../../../tests/verify_workspace.py). Native
+[the workspace verifier](../../../../tests/verify_workspace.py). Native
 replay of all 138 registered fixtures passed. A
-[native Rust test](../../../crates/termite/tests/input_routing.rs)
+[native Rust test](../../../../crates/termite/tests/input_routing.rs)
 covers:
 
 - the default interval
@@ -775,9 +775,9 @@ release.
 
 Verified locally with native builds on macOS at commit `a8a7266`.
 
-The new [replay fixture](../../../tests/fixtures/screen-maximize.ndjson)
+The new [replay fixture](../../../../tests/fixtures/screen-maximize.ndjson)
 has 66 steps and is registered in
-[the workspace verifier](../../../tests/verify_workspace.py). It covers:
+[the workspace verifier](../../../../tests/verify_workspace.py). It covers:
 
 - Direct maximize of an edited field, with the footer kept at the bottom
   edge (`text_at` returns the footer action) and the outside input's
@@ -801,7 +801,7 @@ A deliberately wrong expectation made the fixture fail, so the matcher is
 checking it. Native replay of all 138 registered fixtures passed (138
 passed, 0 failed).
 
-[`crates/termite/tests/maximize.rs`](../../../crates/termite/tests/maximize.rs)
+[`crates/termite/tests/maximize.rs`](../../../../crates/termite/tests/maximize.rs)
 adds 6 Rust tests:
 
 - Rejections, including the default for scroll containers and plain
@@ -845,8 +845,8 @@ release.
 Verified locally with native builds on macOS at commit `623c518`, whose
 base contains `f741f1d`. Local checks pass.
 
-The [markdown-stream replay fixture](../../../tests/fixtures/markdown-stream.ndjson)
-is registered in [the workspace verifier](../../../tests/verify_workspace.py).
+The [markdown-stream replay fixture](../../../../tests/fixtures/markdown-stream.ndjson)
+is registered in [the workspace verifier](../../../../tests/verify_workspace.py).
 It covers these scenarios in one viewer:
 
 - Bold and a link split across writes. `inspect_cell` checks bold and the
@@ -865,7 +865,7 @@ again, and the wheel releases and re-engages it.
 Native replay of all 138 registered fixtures on the branch passed (138
 passed, 0 failed).
 
-[`crates/termite/tests/markdown_stream.rs`](../../../crates/termite/tests/markdown_stream.rs)
+[`crates/termite/tests/markdown_stream.rs`](../../../../crates/termite/tests/markdown_stream.rs)
 has 8 passing tests. They compare every two-part split and every
 per-character stream of a corpus, and 600 generated streams, with a
 complete parse. They also check that kept blocks are dropped when a
@@ -899,7 +899,7 @@ release.
 
 Timed notifications were verified at commit `5b063bc` on top of
 `verify/milestone-6-handoff`. The shared replay
-[`tests/fixtures/notifications.ndjson`](../../../tests/fixtures/notifications.ndjson)
+[`tests/fixtures/notifications.ndjson`](../../../../tests/fixtures/notifications.ndjson)
 has 102 steps and is registered in `tests/verify_workspace.py`. It covers
 deadline boundaries and expiry while idle, the size limits of the toast
 stack, newest-lowest ordering, information, warning and error colors with
@@ -912,7 +912,7 @@ Gates:
 - Native replay: all 140 registered fixtures passed (0 failed).
 - `cargo test --workspace --all-targets --locked`: 36 suites, 117 tests,
   0 failures. This includes
-  [`crates/termite/tests/notifications.rs`](../../../crates/termite/tests/notifications.rs)
+  [`crates/termite/tests/notifications.rs`](../../../../crates/termite/tests/notifications.rs)
   (6 tests: rejected notifications leave the stack unchanged, closing a
   modal releases notifications owned by its components, and worker
   threads queue notifications for delivery on the owner thread) and a
@@ -958,13 +958,13 @@ Verification on commit `4fd50d8`:
 - `cargo fmt --all --check` is clean.
 - `cargo test --workspace --all-targets --locked`: 35 suites, 111 tests
   passed, 0 failed. This includes 5 tests in
-  [`crates/termite/tests/text_selection.rs`](../../../crates/termite/tests/text_selection.rs)
+  [`crates/termite/tests/text_selection.rs`](../../../../crates/termite/tests/text_selection.rs)
   (Rust builders, rejection on other node kinds, tab preservation and
   clamping after shorter text, focus loss and unmount clearing, wide
   graphemes and hard breaks) and the selection unit tests.
 - Native replay of all 138 registered fixtures passed with 0 failures.
   That includes
-  [`tests/fixtures/cross-widget-selection.ndjson`](../../../tests/fixtures/cross-widget-selection.ndjson):
+  [`tests/fixtures/cross-widget-selection.ndjson`](../../../../tests/fixtures/cross-widget-selection.ndjson):
   188 requests, 48 injected interactions each followed by a poll, 39
   `inspect_cell` checks, 26 `text_selection` checks, 3 copy and 2
   clipboard checks, plus resize (`draw`), `scroll_to` and push/pop screen.
@@ -1008,15 +1008,15 @@ Verification on commit `802b3ee` (`m6/tooltips`, based on
 - `cargo fmt --all --check` is clean.
 - `cargo test --workspace --all-targets --locked`: 119 tests passed, 0
   failed. This includes 8 new tests in
-  [`crates/termite/tests/tooltips.rs`](../../../crates/termite/tests/tooltips.rs):
+  [`crates/termite/tests/tooltips.rs`](../../../../crates/termite/tests/tooltips.rs):
   rejected width cap below three cells, hover without mouse reports,
   closed-session calls, remount cancellation, hidden-owner clearing,
   zero-delay reveal at the minimum width, Rust content replace and clear,
   and lone `Tooltip` selector styling.
 - Two new replay fixtures are registered in `tests/verify_workspace.py`:
-  [`tests/fixtures/tooltip-lifecycle.ndjson`](../../../tests/fixtures/tooltip-lifecycle.ndjson)
+  [`tests/fixtures/tooltip-lifecycle.ndjson`](../../../../tests/fixtures/tooltip-lifecycle.ndjson)
   (129 lines) and
-  [`tests/fixtures/tooltip-placement.ndjson`](../../../tests/fixtures/tooltip-placement.ndjson)
+  [`tests/fixtures/tooltip-placement.ndjson`](../../../../tests/fixtures/tooltip-placement.ndjson)
   (64 lines). They cover dwell, queued-owner replacement, ancestor
   fallback, live content change, narrow and edge placement, pointer
   transparency and teardown. Native replay of all 141 registered fixtures
@@ -1051,7 +1051,7 @@ This is local native evidence. Installed-suite totals are recorded at
 release.
 
 The new shared replay
-[`tests/fixtures/output-subscriptions.ndjson`](../../../tests/fixtures/output-subscriptions.ndjson)
+[`tests/fixtures/output-subscriptions.ndjson`](../../../../tests/fixtures/output-subscriptions.ndjson)
 has 39 steps. Its expectations were checked by hand against native
 replies. It covers:
 
@@ -1070,7 +1070,7 @@ replies. It covers:
 
 It is registered in `tests/verify_workspace.py` and passed natively.
 Native replay of all 142 registered fixtures passed.
-[`crates/termite/tests/application_output.rs`](../../../crates/termite/tests/application_output.rs)
+[`crates/termite/tests/application_output.rs`](../../../../crates/termite/tests/application_output.rs)
 adds 5 tests, and all 7 tests in that file pass. They cover:
 
 - `io::Write` fan-out from another thread;
@@ -1126,7 +1126,7 @@ This is local native evidence. Installed-suite totals are recorded at
 release.
 
 The new shared replay
-[`tests/fixtures/clipboard-bell.ndjson`](../../../tests/fixtures/clipboard-bell.ndjson)
+[`tests/fixtures/clipboard-bell.ndjson`](../../../../tests/fixtures/clipboard-bell.ndjson)
 has 28 steps and is registered in `tests/verify_workspace.py`. It checks
 the default disabled export, the opt-in, that capabilities report
 `clipboard_export` and `bell` as false on a headless session, and that a
@@ -1138,7 +1138,7 @@ copied text into a field. Native replay of all 142 registered fixtures
 passed, 0 failed.
 
 Native Rust tests in
-[`crates/termite/tests/clipboard_bell.rs`](../../../crates/termite/tests/clipboard_bell.rs)
+[`crates/termite/tests/clipboard_bell.rs`](../../../../crates/termite/tests/clipboard_bell.rs)
 (4 tests) cover headless reasons, empty copy, unchanged frame, focus and
 editor state, closed-session rejection, that headless sessions cannot
 suspend, document replies, and 5 rejected malformed requests. A unit test
@@ -1188,7 +1188,7 @@ release.
 
 Two new shared replays are registered in `tests/verify_workspace.py`.
 
-[`aligned-reveal`](../../../tests/fixtures/aligned-reveal.ndjson) (44
+[`aligned-reveal`](../../../../tests/fixtures/aligned-reveal.ndjson) (44
 checkpoints) reproduces the pinned Textual 8.2.8 probe geometry: a
 six-row viewport with a two-row target at content row 10. Nearest
 reveal stops at 6, center at 8 and start at 10, and centering from
@@ -1200,7 +1200,7 @@ offset 30 returns to 8. It also covers:
   0, forced reveal moves the inner owner to 4 (clamped) and the outer
   to 2
 
-[`scroll-motion`](../../../tests/fixtures/scroll-motion.ndjson) (109
+[`scroll-motion`](../../../../tests/fixtures/scroll-motion.ndjson) (109
 checkpoints) covers:
 
 - an ease-out 0→16 scroll: offset 7 at 100 ms, scrollbar thumb and
@@ -1225,7 +1225,7 @@ Gate results:
 - Native replay of all 146 registered fixtures passed.
 - `cargo test --workspace --all-targets --locked` passed, including
   four new native tests in
-  [`crates/termite/tests/scroll_regions.rs`](../../../crates/termite/tests/scroll_regions.rs)
+  [`crates/termite/tests/scroll_regions.rs`](../../../../crates/termite/tests/scroll_regions.rs)
   (rejections of unknown targets and invalid speeds with no movement,
   document field rejections, clock sampling and completion without
   drawing, pause and resume across a pushed screen).
@@ -1268,7 +1268,7 @@ undo/redo history. Ctrl+Z restores `12-`, and later edits complete the
 field as valid.
 
 The fixture
-[`tests/fixtures/template-placeholders.ndjson`](../../../tests/fixtures/template-placeholders.ndjson)
+[`tests/fixtures/template-placeholders.ndjson`](../../../../tests/fixtures/template-placeholders.ndjson)
 (91 steps) also covers these cases:
 
 - A field without a placeholder keeps the default-colored blank marker.
@@ -1285,7 +1285,7 @@ Branch evidence:
   failed).
 - `cargo test --workspace --all-targets --locked` ran 40 suites, 151
   passed, 0 failed. The new native test in
-  [`crates/termite/tests/editor.rs`](../../../crates/termite/tests/editor.rs)
+  [`crates/termite/tests/editor.rs`](../../../../crates/termite/tests/editor.rs)
   covers interior-slot styling, fallback for control and zero-width
   graphemes, and fallback when a placeholder would join a
   regional-indicator separator.
@@ -1315,7 +1315,7 @@ release.
 At 085cc99, template fields move and clear editable groups. Native
 replay passed 147 of 147 registered replays, about 7,361 checkpoints
 across 146 fixture files. The new
-[`input-template-groups`](../../../tests/fixtures/input-template-groups.ndjson)
+[`input-template-groups`](../../../../tests/fixtures/input-template-groups.ndjson)
 replay has 234 checkpoints, all expected values checked by hand. Its
 field `12-34-56` matches the pinned Textual probe
 ([masked input group commands](catalog-evidence.md#masked-input-group-commands)):
@@ -1338,7 +1338,7 @@ The replay also covers these cases:
 - A field without a template that leaves the keys unclaimed.
 
 Two native Rust tests in
-[`crates/termite/tests/editor.rs`](../../../crates/termite/tests/editor.rs)
+[`crates/termite/tests/editor.rs`](../../../../crates/termite/tests/editor.rs)
 cover the edge cases: a leading separator, clearing the only group to an
 empty value, unclaimed Ctrl+Alt, Ctrl+Shift+W and Ctrl+Delete
 combinations, and read-only handling.
@@ -1383,11 +1383,11 @@ and the pinned Textual behavior is in
 [field completion evidence](catalog-evidence.md#field-completion-providers).
 
 The shared replays are
-[`field-completion`](../../../tests/fixtures/field-completion.ndjson)
+[`field-completion`](../../../../tests/fixtures/field-completion.ndjson)
 (94 lines) and
-[`field-completion-lifecycle`](../../../tests/fixtures/field-completion-lifecycle.ndjson)
+[`field-completion-lifecycle`](../../../../tests/fixtures/field-completion-lifecycle.ndjson)
 (33 lines). Ten native Rust tests in
-[`crates/termite/tests/field_completion.rs`](../../../crates/termite/tests/field_completion.rs)
+[`crates/termite/tests/field_completion.rs`](../../../../crates/termite/tests/field_completion.rs)
 cover rejected configurations, stale tickets after provider removal or
 an editor mode change, oversized results, cache eviction, full Unicode
 case folding, read-only fields and selections, and single-undo
@@ -1435,17 +1435,17 @@ of the following passed:
 - `cargo fmt --all --check` is clean.
 - `cargo test --workspace --all-targets --locked`: 36 test binaries,
   114 passed, 0 failed. This includes
-  [`color_policy.rs`](../../../crates/termite/tests/color_policy.rs)
+  [`color_policy.rs`](../../../../crates/termite/tests/color_policy.rs)
   (3 tests covering rejected configurations and environment sampling).
 - Native replay of every registered fixture through `dashboard_replay`:
   139 of 139 pass.
-  [`color-policy.ndjson`](../../../tests/fixtures/color-policy.ndjson)
+  [`color-policy.ndjson`](../../../../tests/fixtures/color-policy.ndjson)
   matches all 59 replies. It covers policy changes,
   `color_policy_state`, depth fallbacks, the `:ansi` and `:nocolor`
   selectors, both snapshot formats (`snapshot_attributed` bytes, plus
   `snapshot_svg` span and fill checks in grayscale and in RGB with the
   palette override), and malformed requests.
-- Live PTY check ([`verify_transport.py`](../../../tests/verify_transport.py),
+- Live PTY check ([`verify_transport.py`](../../../../tests/verify_transport.py),
   `verify_suspension`, fullscreen Crossterm block, 26x8,
   `TERM=xterm-256color`) passes natively. It includes
   `verify_color_policy_environment` with explicit and sampled
@@ -1492,14 +1492,14 @@ Inline header and footer styles were checked again on commit `bfbadd6`
 - `cargo fmt --all --check`: clean.
 - `cargo test --workspace --all-targets --locked`: 154 tests passed and
   0 failed across 41 suites. This includes the 4 tests in
-  [`inline_chrome.rs`](../../../crates/termite/tests/inline_chrome.rs):
+  [`inline_chrome.rs`](../../../../crates/termite/tests/inline_chrome.rs):
   styled header with literal titles, padded footer runs matching targets
   and scrolling, scene footer styles matching the Rust builder, and
   malformed styles rejected.
 - Native replay of all 147 registered fixtures: 147 passed. The new
-  [`inline-header-styles.ndjson`](../../../tests/fixtures/inline-header-styles.ndjson)
+  [`inline-header-styles.ndjson`](../../../../tests/fixtures/inline-header-styles.ndjson)
   matched all 46 replies and
-  [`inline-footer-styles.ndjson`](../../../tests/fixtures/inline-footer-styles.ndjson)
+  [`inline-footer-styles.ndjson`](../../../../tests/fixtures/inline-footer-styles.ndjson)
   matched all 92.
 - `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
   --all-targets --locked`: clean.
@@ -1540,11 +1540,11 @@ Standalone radio buttons and radio sets were checked again on commit
 - `cargo fmt --all --check`: clean.
 - `cargo test --workspace --all-targets --locked`: 159 tests passed and
   0 failed across 41 suites. This includes the 4 tests in
-  [`radio_modes.rs`](../../../crates/termite/tests/radio_modes.rs). They
+  [`radio_modes.rs`](../../../../crates/termite/tests/radio_modes.rs). They
   cover rejections (unknown item, legacy radio, other control) and edge
   cases (stale generation, disabled member).
 - Native replay of all 149 registered fixtures: 149 passed, 0 failed.
-  The new [`radio-modes.ndjson`](../../../tests/fixtures/radio-modes.ndjson)
+  The new [`radio-modes.ndjson`](../../../../tests/fixtures/radio-modes.ndjson)
   matched all 175 of its replies. It covers standalone toggles, set
   cursor and commit, repeated commit, pointer, programmatic
   `set_radio_value`, keyed replacement and the legacy contract.
@@ -1595,19 +1595,19 @@ mode next to the integer value. `set_digits` updates it under the same
 key and keeps the component's identity. Rust adds `Node::rule`,
 `Rule::horizontal`, `Rule::vertical` and `Node::formatted_digits`. The
 fields are documented in
-[`dashboard-protocol.md`](../../../docs/dashboard-protocol.md).
+[`dashboard-protocol.md`](../../../../docs/dashboard-protocol.md).
 
 Results:
 
 - `cargo test --workspace --all-targets --locked --no-fail-fast` ran 185
   tests in 44 targets with 0 failures. This includes the 7 tests in
-  [`rules_digits.rs`](../../../crates/termite/tests/rules_digits.rs) for
+  [`rules_digits.rs`](../../../../crates/termite/tests/rules_digits.rs) for
   rejections, keyed updates, stroke weight and selection.
 - Native replay of all 156 registered fixtures passed with no failures,
   including the new
-  [`rule-orientation.ndjson`](../../../tests/fixtures/rule-orientation.ndjson)
+  [`rule-orientation.ndjson`](../../../../tests/fixtures/rule-orientation.ndjson)
   and
-  [`digits-formatted.ndjson`](../../../tests/fixtures/digits-formatted.ndjson).
+  [`digits-formatted.ndjson`](../../../../tests/fixtures/digits-formatted.ndjson).
 - `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-features
   --all-targets --locked` was clean. It was run again after the source
   was touched.
@@ -1646,13 +1646,13 @@ Header clock was verified on `m6/header-clock` at `dfe8daf` (base
 check: `f741f1d` is an ancestor).
 
 - **Replay:**
-  [`header-clock.ndjson`](../../../tests/fixtures/header-clock.ndjson)
+  [`header-clock.ndjson`](../../../../tests/fixtures/header-clock.ndjson)
   has 80 requests and is registered in
-  [`verify_workspace.py`](../../../tests/verify_workspace.py). Natively
+  [`verify_workspace.py`](../../../../tests/verify_workspace.py). Natively
   all 80 replies match. A native replay of every registered fixture
   passed (150 of 150).
 - **Rust tests:**
-  [`header_clock.rs`](../../../crates/termite/tests/header_clock.rs)
+  [`header_clock.rs`](../../../../crates/termite/tests/header_clock.rs)
   has 7 tests, all passing. They cover:
   - an absent clock keeps the old header snapshot
   - blank and visible slots give the same title bounds
@@ -1710,9 +1710,9 @@ Bulk tree sibling expansion was verified on `m6/bulk-tree-expansion`
 at `88e3ec5`.
 
 - **Replay:**
-  [`tree-sibling-expansion.ndjson`](../../../tests/fixtures/tree-sibling-expansion.ndjson)
+  [`tree-sibling-expansion.ndjson`](../../../../tests/fixtures/tree-sibling-expansion.ndjson)
   has 100 requests and is registered in
-  [`verify_workspace.py`](../../../tests/verify_workspace.py). Natively
+  [`verify_workspace.py`](../../../../tests/verify_workspace.py). Natively
   all 100 replies match. It covers:
   - Shift+Space on three collapsed siblings gives directory tickets 1
     and 2 plus a `tree_expanded` for a branch
@@ -1729,7 +1729,7 @@ at `88e3ec5`.
   - stale tickets are rejected after removal (ticket 6) and after a
     path change (ticket 5), while the compatible ticket 4 is accepted
   - the counter continues at ticket 7
-- **Rust tests:** [`tree.rs`](../../../crates/termite/tests/tree.rs)
+- **Rust tests:** [`tree.rs`](../../../../crates/termite/tests/tree.rs)
   gains 2 tests, both passing. They cover a duplicate-key directory
   result being rejected with the request left pending, Ctrl+Shift+Space
   left unhandled, collapse order, and an empty tree.
@@ -1775,7 +1775,7 @@ release.
   APIs were not run locally, so their pass in the release suite is
   still pending.
 - **Replay:** the new
-  [`tab-track.ndjson`](../../../tests/fixtures/tab-track.ndjson) has 93
+  [`tab-track.ndjson`](../../../../tests/fixtures/tab-track.ndjson) has 93
   steps and is registered in `tests/verify_workspace.py`, so it runs
   through all six installed APIs in the release suite. It covers:
   - default and custom track settings
@@ -1793,7 +1793,7 @@ release.
   - short viewports of 2 and 1 rows that clip the child content, then
     the track
 - **Rust tests:**
-  [`tab_track.rs`](../../../crates/termite/tests/tab_track.rs) adds 4
+  [`tab_track.rs`](../../../../crates/termite/tests/tab_track.rs) adds 4
   tests: Rust builder animation on the controlled clock, programmatic
   selection with zero duration, rejection of a track outside tabs or
   over the duration cap plus malformed track JSON, and unchanged
@@ -1840,7 +1840,7 @@ Bucket i of k covers floor(i*n/k)..floor((i+1)*n/k). The buckets are
 recomputed when the allocated width changes.
 
 The new replay fixture
-[`sparkline-buckets.ndjson`](../../../tests/fixtures/sparkline-buckets.ndjson)
+[`sparkline-buckets.ndjson`](../../../../tests/fixtures/sparkline-buckets.ndjson)
 (43 replies) covers:
 
 - the pinned 12-sample series at three and four columns for all three
@@ -1862,7 +1862,7 @@ Branch gate results:
 
 - `cargo test --workspace --all-targets --locked`: 46 test binaries,
   205 passed, 0 failed. This includes four new tests in
-  [`visuals.rs`](../../../crates/termite/tests/visuals.rs): bucket
+  [`visuals.rs`](../../../../crates/termite/tests/visuals.rs): bucket
   ranges up to `usize::MAX`, rebucketing through the Rust API on resize,
   fractional and extreme `i64` means, and rejected reducers or inverted
   bounds leaving the mounted plot intact.
@@ -1899,13 +1899,13 @@ b973401.
 
 - **Replays:** all 161 registered fixtures passed against the native
   dashboard_replay, including 4 new ones:
-  [`chart-presentation`](../../../tests/fixtures/chart-presentation.ndjson)
+  [`chart-presentation`](../../../../tests/fixtures/chart-presentation.ndjson)
   (28 replies),
-  [`chart-presentation-ticks`](../../../tests/fixtures/chart-presentation-ticks.ndjson)
+  [`chart-presentation-ticks`](../../../../tests/fixtures/chart-presentation-ticks.ndjson)
   (10),
-  [`chart-presentation-legend`](../../../tests/fixtures/chart-presentation-legend.ndjson)
+  [`chart-presentation-legend`](../../../../tests/fixtures/chart-presentation-legend.ndjson)
   (33) and
-  [`chart-presentation-geometry`](../../../tests/fixtures/chart-presentation-geometry.ndjson)
+  [`chart-presentation-geometry`](../../../../tests/fixtures/chart-presentation-geometry.ndjson)
   (13). The existing chart-and-gauge (33) and subcell-markers (40)
   replies are unchanged. The new fixtures cover:
   - wide, styled and italic Y ticks, plus all three alignments for X and
@@ -1922,7 +1922,7 @@ b973401.
   - a legacy chart to presentation to legacy round trip at one key,
     which kept the same mount and gave identical legacy cells.
 - **Native Rust tests:** 8 tests in
-  [`chart_presentation.rs`](../../../crates/termite/tests/chart_presentation.rs)
+  [`chart_presentation.rs`](../../../../crates/termite/tests/chart_presentation.rs)
   passed. They check:
   - 15 rejected document configurations, each leaving the previous
     scene;
@@ -1976,18 +1976,18 @@ operation returns the sorted catalog: the 63 legacy mask names plus
 `radio_modes`, the first feature with no mask bit (ABI 1.93).
 
 - **Replays:** the
-  [`feature-capabilities`](../../../tests/fixtures/feature-capabilities.ndjson)
+  [`feature-capabilities`](../../../../tests/fixtures/feature-capabilities.ndjson)
   replay (7 replies) asserts the exact list before and after mounting a
   `radio_mode` "set" choice, plus that choice's widget_state and drawn
   cells. Native replay of all 162 registered fixtures passed (162 of
   162).
 - **Native Rust tests:** `cargo test --workspace --all-targets --locked`
   passed: 48 suites, 215 tests, 0 failures. Five new tests in
-  [`feature_capabilities.rs`](../../../crates/termite/tests/feature_capabilities.rs)
+  [`feature_capabilities.rs`](../../../../crates/termite/tests/feature_capabilities.rs)
   cover:
   - sorting, uniqueness and lowercase names;
   - legacy names and bit values matching
-    [`termite.h`](../../../crates/termite-ffi/include/termite.h)
+    [`termite.h`](../../../../crates/termite-ffi/include/termite.h)
     one-for-one, with a mask of (1<<63)-1;
   - named features having no legacy bit;
   - the same catalog across separate, mounted and closed sessions;
@@ -2019,7 +2019,7 @@ This is local native evidence. Installed-suite totals are recorded at
 release.
 
 At 002996a on `m6/progress-presentation`, the new
-[`progress-presentation`](../../../tests/fixtures/progress-presentation.ndjson)
+[`progress-presentation`](../../../../tests/fixtures/progress-presentation.ndjson)
 replay fixture (35 steps) is registered in `tests/verify_workspace.py`,
 so the release suite replays it through all six installed APIs. Locally
 I replayed it only through the native Rust binary. It covers:
@@ -2041,7 +2041,7 @@ I replayed it only through the native Rust binary. It covers:
 
 All 160 registered fixtures passed the native replay on the branch. The
 8 new Rust tests in
-[`progress_bar.rs`](../../../crates/termite/tests/progress_bar.rs)
+[`progress_bar.rs`](../../../../crates/termite/tests/progress_bar.rs)
 assert:
 
 - the builders' output, including colors and the dim track attribute
@@ -2093,7 +2093,7 @@ This is local native evidence. Installed-suite totals are recorded at
 release.
 
 The shared replay
-[`component-notifications.ndjson`](../../../tests/fixtures/component-notifications.ndjson)
+[`component-notifications.ndjson`](../../../../tests/fixtures/component-notifications.ndjson)
 (84 steps, registered in `tests/verify_workspace.py`) reproduces the
 pinned Textual probe. A label with `width: 50%` reports show and a 20x3
 resize at 40 columns, then 15x3 after a resize to 30 columns.
@@ -2111,7 +2111,7 @@ Expectations come from replies checked by hand.
 
 On the branch, native replay passed for all 166 registered fixtures,
 including the new one.
-[`component_notifications.rs`](../../../crates/termite/tests/component_notifications.rs)
+[`component_notifications.rs`](../../../../crates/termite/tests/component_notifications.rs)
 adds 7 tests. They cover ordering through the Rust API, coalescing
 between frames versus capture reported at each change, release before
 hide when a captured component is hidden, rejected unknown keys and
@@ -2155,7 +2155,7 @@ Keymaps were added in ABI 1.103. The pinned probe for Textual 8.2.8
 pinned `BindingsMap.apply_keymap` and `App.set_keymap`/`update_keymap`
 source in the existing textual-venv.
 
-- Replay: [`keymaps.ndjson`](../../../tests/fixtures/keymaps.ndjson) has
+- Replay: [`keymaps.ndjson`](../../../../tests/fixtures/keymaps.ndjson) has
   72 requests and is registered in `tests/verify_workspace.py`. It covers:
   - F1 dispatching before the keymap and only F2 dispatching after
     `set_keymap` moves `ring` to F2.
@@ -2170,7 +2170,7 @@ source in the existing textual-venv.
 - Native replay on the branch: all 168 registered fixtures passed through
   the Rust consumer.
 - Native tests:
-  [`keymaps.rs`](../../../crates/termite/tests/keymaps.rs) has 5 tests.
+  [`keymaps.rs`](../../../../crates/termite/tests/keymaps.rs) has 5 tests.
   They cover the builders and the JSON shape; rejections (empty entry,
   duplicate chord, blank id in a keymap or `bind_key`, unknown field,
   closed session) with the previous keymap kept; precedence across owners
@@ -2220,7 +2220,7 @@ Deferred and staged mounting was added in ABI 1.104. Every check below
 ran natively on the native Rust consumer only. The release suite has not
 yet been run on the other five installed APIs.
 
-- **Replay fixture:** [`deferred-mount.ndjson`](../../../tests/fixtures/deferred-mount.ndjson)
+- **Replay fixture:** [`deferred-mount.ndjson`](../../../../tests/fixtures/deferred-mount.ndjson)
   has 34 replies, each checked by hand, and is registered in
   `tests/verify_workspace.py`. It shows:
   - A submit that mounts only keys 1, 2, 4 and 5, with 3, 6, 7 and 8
@@ -2239,7 +2239,7 @@ yet been run on the other five installed APIs.
 - **All registered fixtures:** 168 of 168 passed on the native replay
   binary on the branch. After the merge, 170 of 170 pass.
 - **Native Rust tests:** 5 new tests in
-  [`deferred_mount.rs`](../../../crates/termite/tests/deferred_mount.rs),
+  [`deferred_mount.rs`](../../../../crates/termite/tests/deferred_mount.rs),
   covering:
   - Rejected placements: a deferred root, a deferred child outside a row
     or column, a stage on a leaf, a zero interval, `stage_interval_ms`
@@ -2278,7 +2278,7 @@ on macOS. The release suite has not yet been run on the installed APIs.
 The branch marked the protocol entries "ABI 1.NEXT". The merge assigned
 ABI 1.105.
 
-- **Replay fixture:** [`command-fuzzy.ndjson`](../../../tests/fixtures/command-fuzzy.ndjson)
+- **Replay fixture:** [`command-fuzzy.ndjson`](../../../../tests/fixtures/command-fuzzy.ndjson)
   has 35 replies, each checked by hand, and is registered in
   `tests/verify_workspace.py`. It covers:
   - The probe case `qt`: Quit [0,3], then Toggle quiet mode [7,11], then
@@ -2302,7 +2302,7 @@ ABI 1.105.
 - **All registered fixtures:** 169 of 169 passed on the native replay
   binary on the branch. After the merge, 171 of 171 pass.
 - **Native Rust tests:** 8 tests in
-  [`command_fuzzy.rs`](../../../crates/termite/tests/command_fuzzy.rs),
+  [`command_fuzzy.rs`](../../../../crates/termite/tests/command_fuzzy.rs),
   covering:
   - Pinned scores and offsets (qt/Quit 3.75 [0,3]; exact match 12.0;
     substring 6.0).
@@ -2331,7 +2331,7 @@ m6/screen-maximize, based on verify/milestone-6-handoff). Installed-suite
 totals for the other APIs are recorded at release. The branch marked the
 protocol entries "ABI 1.NEXT". The merge assigned ABI 1.106.
 
-- **Replay fixture:** [`screen-maximize-escape.ndjson`](../../../tests/fixtures/screen-maximize-escape.ndjson)
+- **Replay fixture:** [`screen-maximize-escape.ndjson`](../../../../tests/fixtures/screen-maximize-escape.ndjson)
   has 52 steps and is registered in `tests/verify_workspace.py`. It covers:
   - Escape firing a priority-1 global Escape binding (action 40) while
     nothing is maximized.
@@ -2354,7 +2354,7 @@ protocol entries "ABI 1.NEXT". The merge assigned ABI 1.106.
   fail.
 - **All registered fixtures:** 170 of 170 passed on the native replay
   binary on the branch. After the merge, 172 of 172 pass.
-- **Native Rust tests:** [`maximize.rs`](../../../crates/termite/tests/maximize.rs)
+- **Native Rust tests:** [`maximize.rs`](../../../../crates/termite/tests/maximize.rs)
   now has 9 tests (3 new, plus the closed-session test extended):
   - Release does not restore. Repeat restores. Legacy `Input::Escape`
     restores instead of quitting while maximized and quits afterwards.
@@ -2393,7 +2393,7 @@ unit (task 2.1 subtask) is checked natively; the six-API release run is
 still to do. The branch marked the protocol entry "ABI 1.NEXT". The merge
 assigned ABI 1.107.
 
-- **Replay fixture:** [`system-commands.ndjson`](../../../tests/fixtures/system-commands.ndjson)
+- **Replay fixture:** [`system-commands.ndjson`](../../../../tests/fixtures/system-commands.ndjson)
   has 80 steps and is registered in `tests/verify_workspace.py`. It checks:
   - before opting in, queries and Ctrl+C behave as before;
   - the full system entry list alongside an application provider;
@@ -2410,7 +2410,7 @@ assigned ABI 1.107.
   - opting out removes the entries.
 - **All registered fixtures:** 169 of 169 passed natively through
   `dashboard_replay` on the branch. After the merge, 173 of 173 pass.
-- **Native Rust tests:** [`system_commands.rs`](../../../crates/termite/tests/system_commands.rs)
+- **Native Rust tests:** [`system_commands.rs`](../../../../crates/termite/tests/system_commands.rs)
   added 8 tests on the branch, all passing, for rejections and edge cases:
   - the reserved provider name, in both directions;
   - publishing to `system` is rejected;
@@ -2455,7 +2455,7 @@ verify/milestone-6-handoff). Installed-suite totals for the other APIs are
 recorded at release. The branch marked the protocol entry "ABI 1.NEXT".
 The merge assigned ABI 1.108.
 
-- **Replay fixture:** [`item-grid.ndjson`](../../../tests/fixtures/item-grid.ndjson)
+- **Replay fixture:** [`item-grid.ndjson`](../../../../tests/fixtures/item-grid.ndjson)
   has 26 steps and is registered in `tests/verify_workspace.py`. The
   expectations come from a fresh Textual 8.2.8 probe: `ItemGrid` with
   `min_column_width=10`, five Statics, one of them two lines tall.
@@ -2472,7 +2472,7 @@ The merge assigned ABI 1.108.
 - **Pointer hits** follow the fitted boxes: the stretched item takes the
   hit on its second row, and with stretching off that cell area falls to
   the grid.
-- **Native Rust tests:** [`item_grid.rs`](../../../crates/termite/tests/item_grid.rs)
+- **Native Rust tests:** [`item_grid.rs`](../../../../crates/termite/tests/item_grid.rs)
   has 5 tests: rejections through the Rust API and the document API
   (label, scroll, a minimum of 0, a missing or unknown field, a negative
   value); an empty grid; rows and columns giving the same placement;
@@ -2506,7 +2506,7 @@ are recorded at release. The branch marked the protocol entry "ABI 1.NEXT".
 The merge assigned ABI 1.109. The branch added no capability flags.
 
 Responsive breakpoint classes (section 2.3) are verified by the shared
-replay [`stylesheet-breakpoints.ndjson`](../../../tests/fixtures/stylesheet-breakpoints.ndjson):
+replay [`stylesheet-breakpoints.ndjson`](../../../../tests/fixtures/stylesheet-breakpoints.ndjson):
 56 requests, of which 13 are frame draws with cell assertions. The fixture
 reproduces the pinned Textual 8.2.8 probe. With horizontal (0,-narrow),
 (40,-normal), (80,-wide) and vertical (0,-short), (20,-tall), the screen
@@ -2529,7 +2529,7 @@ return the root, so the root keeps its own class. The fixture also covers:
 - clearing all breakpoints.
 
 - **Native Rust tests:** four tests in
-  [`breakpoints.rs`](../../../crates/termite/tests/breakpoints.rs) cover
+  [`breakpoints.rs`](../../../../crates/termite/tests/breakpoints.rs) cover
   the pinned sizes, seven rejected declarations (session and screen alike,
   previous declaration kept), five malformed JSON requests, per-screen
   declarations across push, pop and screen-mode switches, and thresholds
@@ -2585,7 +2585,7 @@ This matches the pinned Textual 8.2.8 probe:
 - a drag from column 6 to column 5 of the next row gave `world\nsecon`;
 - a single click cleared the selection.
 
-- **Shared replay:** [`screen-text-selection.ndjson`](../../../tests/fixtures/screen-text-selection.ndjson)
+- **Shared replay:** [`screen-text-selection.ndjson`](../../../../tests/fixtures/screen-text-selection.ndjson)
   has 145 requests and 30 injected interactions, each followed by a poll.
   It makes 14 `text_selection` checks, 13 `inspect_cell` checks and 4
   `draw` grid checks, presses Ctrl+C 6 times (2 copies, 4 interrupts) and
@@ -2594,7 +2594,7 @@ This matches the pinned Textual 8.2.8 probe:
   a separate container; mismatched cells; right-button chains; and turning
   the option off again.
 - **Native Rust tests:** six tests in
-  [`screen_selection.rs`](../../../crates/termite/tests/screen_selection.rs)
+  [`screen_selection.rs`](../../../../crates/termite/tests/screen_selection.rs)
   cover Rust API counts and copy, a triple click on the root node, an
   application Ctrl+C binding taking precedence, chains broken by an expired
   interval or a drag, modal isolation with the covered screen's selection
@@ -2638,7 +2638,7 @@ Editors accept `options.cursor_line` and `options.matching_bracket` text
 styles and `options.caret_blink` (in Rust `Editor::set_cursor_decorations`
 and `Editor::caret_blink`). Decorations change only cell styles.
 
-- **Shared replay:** [`editor-cursor-decorations.ndjson`](../../../tests/fixtures/editor-cursor-decorations.ndjson)
+- **Shared replay:** [`editor-cursor-decorations.ndjson`](../../../../tests/fixtures/editor-cursor-decorations.ndjson)
   has 90 steps and is registered in `tests/verify_workspace.py`. It covers:
   - An undecorated editor with the same text, showing only the caret as
     styled.
@@ -2660,7 +2660,7 @@ and `Editor::caret_blink`). Decorations change only cell styles.
 
   Every expectation was checked by hand against probe output.
 - **Native Rust tests:** five new tests in
-  [`editor_cursor_decorations.rs`](../../../crates/termite/tests/editor_cursor_decorations.rs)
+  [`editor_cursor_decorations.rs`](../../../../crates/termite/tests/editor_cursor_decorations.rs)
   cover scene rejections, Rust setter rejection that keeps the previous
   styles, Textual bracket nesting rules, blink with focus restart and
   reduced motion, and identical symbols and hit tests with and without
@@ -2733,10 +2733,10 @@ Chromium check against private copies of the binaries in the scratchpad
 - termite_abi_version and verify_capabilities.py are untouched, and the
   docs still say ABI 1.NEXT.
 
-Evidence files: [`styled-labels.ndjson`](../../../tests/fixtures/styled-labels.ndjson)
-and [`styled-choices.ndjson`](../../../tests/fixtures/styled-choices.ndjson)
+Evidence files: [`styled-labels.ndjson`](../../../../tests/fixtures/styled-labels.ndjson)
+and [`styled-choices.ndjson`](../../../../tests/fixtures/styled-choices.ndjson)
 (registered in `tests/verify_workspace.py`),
-[`styled_labels.rs`](../../../crates/termite/tests/styled_labels.rs),
+[`styled_labels.rs`](../../../../crates/termite/tests/styled_labels.rs),
 `verify_live_styled_labels` in `tests/verify_transport.py`, and the styled
 tree label in `verifyScreenOverlay` in `tests/verify_browser.cjs`.
 
@@ -2806,9 +2806,9 @@ Branch evidence, as reported for the branch:
   all-features workspace 142 packages.
 - Free disk stayed between 6.4 and 8.1 GB.
 
-Evidence files: [`loading-covers.ndjson`](../../../tests/fixtures/loading-covers.ndjson)
+Evidence files: [`loading-covers.ndjson`](../../../../tests/fixtures/loading-covers.ndjson)
 (registered in `tests/verify_workspace.py`),
-[`loading.rs`](../../../crates/termite/tests/loading.rs),
+[`loading.rs`](../../../../crates/termite/tests/loading.rs),
 `verify_live_loading` in `tests/verify_transport.py`, and
 `verifyLoadingCover` in `tests/verify_browser.cjs`.
 
@@ -2885,9 +2885,9 @@ Branch evidence, as reported for the branch:
 - Disk stayed at 5.5 GB free or more throughout.
 
 Evidence files:
-[`stylesheet-transitions.ndjson`](../../../tests/fixtures/stylesheet-transitions.ndjson)
+[`stylesheet-transitions.ndjson`](../../../../tests/fixtures/stylesheet-transitions.ndjson)
 (registered in `tests/verify_workspace.py`),
-[`style_transitions.rs`](../../../crates/termite/tests/style_transitions.rs),
+[`style_transitions.rs`](../../../../crates/termite/tests/style_transitions.rs),
 `verify_style_transitions` in `tests/verify_transport.py`, and the hover
 transition in `verifyScreenOverlay` in `tests/verify_browser.cjs`.
 
@@ -2958,14 +2958,14 @@ Not run here: the six-API installed release replay (verify_workspace.py
 with staged consumers) and the Chromium check.
 
 Evidence files:
-[`binding-tables.ndjson`](../../../tests/fixtures/binding-tables.ndjson),
-[`binding-table-scroll.ndjson`](../../../tests/fixtures/binding-table-scroll.ndjson),
-[`binding-table-measure.ndjson`](../../../tests/fixtures/binding-table-measure.ndjson)
+[`binding-tables.ndjson`](../../../../tests/fixtures/binding-tables.ndjson),
+[`binding-table-scroll.ndjson`](../../../../tests/fixtures/binding-table-scroll.ndjson),
+[`binding-table-measure.ndjson`](../../../../tests/fixtures/binding-table-measure.ndjson)
 and
-[`binding-footer-availability.ndjson`](../../../tests/fixtures/binding-footer-availability.ndjson)
+[`binding-footer-availability.ndjson`](../../../../tests/fixtures/binding-footer-availability.ndjson)
 (registered in `tests/verify_workspace.py`),
-[`binding_tables.rs`](../../../crates/termite/tests/binding_tables.rs),
-[`inline_chrome.rs`](../../../crates/termite/tests/inline_chrome.rs), and
+[`binding_tables.rs`](../../../../crates/termite/tests/binding_tables.rs),
+[`inline_chrome.rs`](../../../../crates/termite/tests/inline_chrome.rs), and
 the binding-table wheel block in `verify_suspension` in
 `tests/verify_transport.py`.
 
@@ -3049,9 +3049,9 @@ Expectations were derived from replies checked by hand with
 explore.py.
 
 Evidence files:
-[`structured-list-items.ndjson`](../../../tests/fixtures/structured-list-items.ndjson)
+[`structured-list-items.ndjson`](../../../../tests/fixtures/structured-list-items.ndjson)
 (registered in `tests/verify_workspace.py`),
-[`structured_list.rs`](../../../crates/termite/tests/structured_list.rs),
+[`structured_list.rs`](../../../../crates/termite/tests/structured_list.rs),
 the structured list block in `verify_suspension` in
 `tests/verify_transport.py`, and `verifyStructuredList` in
 `tests/verify_browser.cjs`.
@@ -3100,7 +3100,7 @@ end, and resumes following when an offset returns to the end.
 `scroll_state` reports `anchor` as `following` or `released` for an
 anchored region. Rust adds `Session::anchor_scroll`,
 `Session::scroll_anchor` and `ScrollAnchor`. The operation is documented
-in [`dashboard-protocol.md`](../../../docs/dashboard-protocol.md).
+in [`dashboard-protocol.md`](../../../../docs/dashboard-protocol.md).
 
 Branch evidence, from the branch author:
 
@@ -3109,13 +3109,13 @@ the scratchpad (`dr-anchor` and `anchor-browser/`), so builds from other
 worktrees in the shared target could not overwrite them. Results:
 
 - `cargo fmt --check`: clean.
-- [`scroll_anchor.rs`](../../../crates/termite/tests/scroll_anchor.rs)
+- [`scroll_anchor.rs`](../../../../crates/termite/tests/scroll_anchor.rs)
   native tests: 7 of 7 pass, including the 2 new ones. With the fix
   reverted, both new tests fail.
 - `cargo test --workspace --locked`: 52 test binaries, 263 passed, 0
   failed.
 - Native replay: all 172 registered fixtures pass, and
-  [`scroll-anchor.ndjson`](../../../tests/fixtures/scroll-anchor.ndjson)
+  [`scroll-anchor.ndjson`](../../../../tests/fixtures/scroll-anchor.ndjson)
   matches all 119 replies. I checked the new fixture expectations by
   hand:
   - 8 labels at 12x4 give max_y 4, and 9 labels give y=5, max_y=5,
@@ -3185,14 +3185,14 @@ dir, `wps143-188`.
   groups, 335 passed, 0 failed.
 - **Native fixtures:** all 186 registered fixtures pass, 10,140 replies
   in total.
-  [`widget-part-styles`](../../../tests/fixtures/widget-part-styles.ndjson)
+  [`widget-part-styles`](../../../../tests/fixtures/widget-part-styles.ndjson)
   now has 333 replies and all match.
 - **Handoff fixtures:** `editor-cursor-decorations` (90),
   `styled-choices` (108) and `styled-labels` (132) also match.
 - **Native part tests:**
-  [`widget_parts`](../../../crates/termite/tests/widget_parts.rs) passes
+  [`widget_parts`](../../../../crates/termite/tests/widget_parts.rs) passes
   4 of 4, and
-  [`widget_part_regions`](../../../crates/termite/tests/widget_part_regions.rs)
+  [`widget_part_regions`](../../../../crates/termite/tests/widget_part_regions.rs)
   passes 5 of 5.
 - **Rust 1.88:** `RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace
   --all-features --all-targets --locked` finishes with no warnings.
@@ -3274,11 +3274,11 @@ Local evidence on macOS arm64 with Lua 5.5.1 (`LUA=lua`,
 - **cargo test -p termite-tui-ffi --features syntax --lib:** 3 passed.
 - **Native replay with the syntax-enabled dashboard_replay:** all 165
   registered fixtures passed, plus the 3 syntax fixtures
-  ([`editor-syntax-catalog`](../../../tests/fixtures/editor-syntax-catalog.ndjson)
+  ([`editor-syntax-catalog`](../../../../tests/fixtures/editor-syntax-catalog.ndjson)
   23 steps,
-  [`editor-syntax-profiles`](../../../tests/fixtures/editor-syntax-profiles.ndjson)
+  [`editor-syntax-profiles`](../../../../tests/fixtures/editor-syntax-profiles.ndjson)
   97,
-  [`editor-syntax-switching`](../../../tests/fixtures/editor-syntax-switching.ndjson)
+  [`editor-syntax-switching`](../../../../tests/fixtures/editor-syntax-switching.ndjson)
   41).
 - **tests/verify-consumers.sh, plain:** exit 0. All consumers report syntax
   unavailable, and C, C++, Python, Go and Lua report grammar registration
@@ -3347,7 +3347,7 @@ number of graphemes) and `bell`. Rust exposes `FieldRestriction`,
 `FieldInputType`, `Editor::set_restriction` and `EditEvent::Restricted`.
 
 The shared replay
-[`field-restrictions.ndjson`](../../../tests/fixtures/field-restrictions.ndjson)
+[`field-restrictions.ndjson`](../../../../tests/fixtures/field-restrictions.ndjson)
 has 171 requests over five fields and passes natively. It reproduces the
 pinned Textual probe:
 
@@ -3370,7 +3370,7 @@ The replay also covers:
 - a headless `bell: true` field that reports the event without failing
 
 The 11 native tests in
-[`field_restrictions.rs`](../../../crates/termite/tests/field_restrictions.rs)
+[`field_restrictions.rs`](../../../../crates/termite/tests/field_restrictions.rs)
 pass. They cover the type expressions checked against Python `re` with the
 pinned patterns, grapheme-counted length, and rejected Rust configurations
 (document mode, template in either order). They also cover 8 rejected
@@ -3472,7 +3472,7 @@ text. A node without Markdown part declarations paints exactly as
 rendered, and every existing fixture replies unchanged.
 
 The shared replay
-[`static-markdown-parts.ndjson`](../../../tests/fixtures/static-markdown-parts.ndjson)
+[`static-markdown-parts.ndjson`](../../../../tests/fixtures/static-markdown-parts.ndjson)
 has 79 requests. It checks each region's painted cell before and after
 the stylesheet, the layer order (emphasis over strong, code over strike,
 the table header over code), an inline code span wrapped across rows at
@@ -3482,7 +3482,7 @@ the table header over code), an inline code span wrapped across rows at
 another node.
 
 The 6 native tests in
-[`static_markdown_parts.rs`](../../../crates/termite/tests/static_markdown_parts.rs)
+[`static_markdown_parts.rs`](../../../../crates/termite/tests/static_markdown_parts.rs)
 cover the same regions, layering, wrapping across resize, reload,
 `:hover` and `!important` precedence, and frame equality for nodes
 without part declarations. With the paint change reverted, 5 of the 6
@@ -3512,10 +3512,22 @@ transport-specific path.
 
 The maintainer approved the release scope, the inventory review (1.1)
 and the TextArea syntax design on 2026-12-02. The final active change
-is recorded at @ACTIVE@ on `m6/archive-parity`, branched from `main` at
+is recorded at `4751b7d` on `m6/archive-parity`, branched from `main` at
 `d80fb62`, after PR #1 and the static Markdown parts (PR #2) merged.
 
-@ARCHIVE@
+OpenSpec 2.0.0 archived the change as
+`openspec/changes/archive/2026-12-02-specify-upstream-feature-parity`.
+It added 38 requirements and modified 12, creating the
+`application-model`, `layout-and-scrolling` and `portability-contract`
+baseline specifications. `python3 tests/rebase_openspec_archive_links.py
+4751b7d` rebased links in 13 Markdown files and made zero changes on a
+second run. A link check resolved all 1,859 local Markdown links; the
+one failure was a link in the archived Milestone 5 proposal that had
+pointed at a nonexistent sibling path before the archive, now pointed at
+the archived inventory. `openspec validate --all --strict` passed all
+15 baseline specifications, and `git diff --check` was clean. The hosted
+`Consumer conformance` workflow gates the merge of this archive to
+`main`.
 
 ## Archive rehearsal
 
@@ -3530,7 +3542,7 @@ rehearsal rebased the affected links in 12 Markdown files, preserving
 their targets and fragments. Running the helper again made zero
 changes. The helper rejected a document edited after the source
 revision and preserved that edit.
-[Archive link helper](../../../tests/rebase_openspec_archive_links.py)
+[Archive link helper](../../../../tests/rebase_openspec_archive_links.py)
 
 The ABI 1.75 rehearsal at local snapshot `d83f718` merged 32 added
 and 12 modified requirements. The helper rebased links in 13 Markdown
@@ -3564,10 +3576,10 @@ tab and verified rich-text behavior. The embedded example built for
 PTYs emitted the expanded tab as spaces at the expected stop. Chromium
 on macOS arm64 in single-process mode matched both the logical tab
 position and the corresponding DOM cell.
-[Rendered-tab replay](../../../tests/fixtures/rendered-tabs.ndjson) ·
-[Alloc equivalence](../../../crates/termite/tests/alloc_profile.rs) ·
-[Terminal verifier](../../../tests/verify_transport.py) ·
-[Browser verifier](../../../tests/verify_browser.cjs)
+[Rendered-tab replay](../../../../tests/fixtures/rendered-tabs.ndjson) ·
+[Alloc equivalence](../../../../crates/termite/tests/alloc_profile.rs) ·
+[Terminal verifier](../../../../tests/verify_transport.py) ·
+[Browser verifier](../../../../tests/verify_browser.cjs)
 
 ### Stylesheet line padding
 
@@ -3577,7 +3589,7 @@ cascade and validation, intrinsic width with box padding, word wrapping,
 nowrap folding, alignment, symmetric pad reduction, wide and combining
 glyphs, retained row reservations, padded captions and link targets.
 Markdown heading jumps and painting use the same inner width.
-[Line-padding replay](../../../tests/fixtures/stylesheet-line-padding.ndjson)
+[Line-padding replay](../../../../tests/fixtures/stylesheet-line-padding.ndjson)
 
 ### Screen placement constraints
 
@@ -3586,7 +3598,7 @@ replies in Rust, C, C++, Python, Go and Lua. The cases verify independent
 axes, cascade priority, reset, margins, oversized clipping, modal bounds,
 ordinary sibling placement and pointer targeting. A native Crossterm PTY
 also painted a constrained button and routed a physical mouse click to it.
-[Constraint replay](../../../tests/fixtures/stylesheet-constraints.ndjson)
+[Constraint replay](../../../../tests/fixtures/stylesheet-constraints.ndjson)
 
 The same six staged APIs matched all 57 screen-overlay replies. The cases
 verify flow and grid footprints, nested scroll translation, focus,
@@ -3596,9 +3608,9 @@ through all six live consumers. Chromium checked scrolling, resize
 constraints, and an outside-parent click on macOS arm64 in single-process
 mode. A native replay verified application popover paint and input
 precedence over a raised scene node.
-[Overlay replay](../../../tests/fixtures/stylesheet-screen-overlays.ndjson) ·
-[Terminal verifier](../../../tests/verify_transport.py) ·
-[Browser verifier](../../../tests/verify_browser.cjs)
+[Overlay replay](../../../../tests/fixtures/stylesheet-screen-overlays.ndjson) ·
+[Terminal verifier](../../../../tests/verify_transport.py) ·
+[Browser verifier](../../../../tests/verify_browser.cjs)
 
 The current local candidate matched all 76 overlay replies across the
 six staged APIs. The added checks cover zero-height ancestors, normal
@@ -3610,10 +3622,10 @@ to the absolutely positioned variant in all six clients. The same run
 passed the stream, grid, dock, constraint and scroll fixtures. The
 Rust 1.88 all-feature workspace suite passed 101 tests, with two live
 terminal checks exercised separately by the consumer suite.
-[Collapsed overlay replay](../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L58)
+[Collapsed overlay replay](../../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L58)
 
 All six staged consumers matched 84 overlay replies after adding the
-[ancestor opacity cases](../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L77).
+[ancestor opacity cases](../../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L77).
 A mounted Textual 8.2.8 label outside its two ancestors' ordinary
 clips reported 25% effective opacity when both parents were at 50%.
 Setting the outer opacity to zero kept the label's arranged bounds.
@@ -3624,7 +3636,7 @@ Chromium checked the raised text color with a translucent parent.
 
 The local verification snapshot `3a600cf` passed all 94 overlay
 checkpoints from a clean source archive with Rust 1.88. The
-[focused editor case](../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L85)
+[focused editor case](../../../../tests/fixtures/stylesheet-screen-overlays.ndjson#L85)
 checks paint order over the caret, keyboard delivery to the focused
 editor, and the visible caret after removing the cover. Across the
 entire suite, each of the six installed APIs matched 6,205 replies
@@ -3642,13 +3654,13 @@ collapsed margins, cell height bounds, layer reservations, pointer
 targeting, append at the previous scroll end, focus reveal, and reset.
 The native cache test checks prefix reuse after a sibling selector
 changes and compares cached and uncached frames.
-[Stream replay](../../../tests/fixtures/stylesheet-stream.ndjson) ·
-[Width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106) ·
-[Consumer runner](../../../tests/verify-consumers.sh)
+[Stream replay](../../../../tests/fixtures/stylesheet-stream.ndjson) ·
+[Width expansion replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106) ·
+[Consumer runner](../../../../tests/verify-consumers.sh)
 
 The local source snapshot `b677c46` passed 6,149 replies across 137
 shared replays per installed API on macOS arm64. The 25 added
-[stream checkpoints](../../../tests/fixtures/stylesheet-stream.ndjson#L39)
+[stream checkpoints](../../../../tests/fixtures/stylesheet-stream.ndjson#L39)
 promote a focused item by stylesheet reload, clamp scroll after it
 leaves flow, reveal and click it as an overlay, and restore it to flow
 with the same mount generation and focus. All five rebuilt ABI 1.0
@@ -3661,12 +3673,12 @@ At `ed39bb7`, each installed API matched 5,377 replies across 124
 fixtures. The 59 added replies cover cumulative flow edges and fractional
 bounds, including resize, overflow and pointer hits. The terminal lifecycle
 suite and all five rebuilt ABI 1.0 clients passed.
-[Flow sizing replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L47)
+[Flow sizing replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L47)
 
 At `04716ec`, the Rust workspace replay passed all 120 fixtures,
 including the width expansion checks for nested auto widths, mixed
 fractions, definite and fractional tracks, resize and reset.
-[Width expansion replay](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
+[Width expansion replay](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L106)
 
 At `783d95a`, the locked Rust 1.88 workspace suite passed 98 tests
 across 32 compiled test targets on macOS 26.7 arm64. The two tests
@@ -3675,7 +3687,7 @@ marked for a live PTY passed through the installed consumer suite at
 alloc-only rendering tests passed and the embedded consumer built for
 `thumbv7em-none-eabihf`. The 1,048 local evidence links in the active
 OpenSpec change and support matrix resolved at the tested revision.
-[Native frame tests](../../../crates/termite/tests/alloc_profile.rs) · [Embedded consumer](../../../examples/embedded)
+[Native frame tests](../../../../crates/termite/tests/alloc_profile.rs) · [Embedded consumer](../../../../examples/embedded)
 
 At `3ce33ce`, the six installed APIs matched 5,318 replies across 124
 fixtures. The 13 added checkpoints verify that a viewport resize keeps
@@ -3683,7 +3695,7 @@ both cells of a wide caret glyph visible and styled, while preserving the
 document and byte cursor. Twelve focused Rust tests, the all-features
 workspace check, 11 locked dependency profiles, native terminal profiles,
 local Chromium, and five rebuilt ABI 1.0 clients passed.
-[Wide caret replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L144)
+[Wide caret replay](../../../../tests/fixtures/editor-soft-wrap.ndjson#L144)
 
 At `6c17a1c`, the six installed APIs matched 5,305 replies across 124
 fixtures. The 24 added checkpoints cover unwrapped caret reveal on
@@ -3691,7 +3703,7 @@ resize, real selection preservation, wheel offset clamping, and
 resumption of caret following after keyboard input. The focused
 Rust tests, all-feature check, dependency graphs, terminal profiles,
 local Chromium, and five rebuilt ABI 1.0 consumers passed.
-[Editor resize replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L120) · [Upstream comparison](catalog-evidence.md#unwrapped-editor-resize)
+[Editor resize replay](../../../../tests/fixtures/editor-soft-wrap.ndjson#L120) · [Upstream comparison](catalog-evidence.md#unwrapped-editor-resize)
 
 The local Chromium run at `dbf0d5a` checks four browser pointer
 cases. Leaving the screen clears the resolved cursor, cancellation
@@ -3701,7 +3713,7 @@ column. An ordinary click still dispatches the button action once.
 The installed suite matched 5,281 replies across 124 fixtures in
 all six APIs and passed the five rebuilt ABI 1.0 clients. The
 all-feature check and 11 Ratatui-free dependency checks passed.
-[Chromium verifier](../../../tests/verify_browser.cjs)
+[Chromium verifier](../../../../tests/verify_browser.cjs)
 
 At `04f5f0c`, the installed suite matched 5,281 replies across 124
 fixtures in all six APIs. Fixed and inline PTYs verified that real
@@ -3711,7 +3723,7 @@ test verified that a captured scrollbar follows the outside drag
 and releases capture on mouse-up. The all-feature check, local
 Chromium and optional terminal profiles, 11 Ratatui-free dependency
 graphs, and five rebuilt ABI 1.0 clients passed.
-[PTY verifier](../../../tests/verify_transport.py) · [Native routing test](../../../crates/termite/src/routing.rs)
+[PTY verifier](../../../../tests/verify_transport.py) · [Native routing test](../../../../crates/termite/src/routing.rs)
 
 At `7cc86a7`, the installed suite ran with Python 3.9.24 on
 macOS 26.7 arm64. All six APIs matched 5,281 replies across 124
@@ -3724,7 +3736,7 @@ all 63 names and bit values in the installed C header, including
 dashboard and interaction documents. Each loaded mask matched the
 same header. The archive-mode suite passed all 5,281 replies across
 124 replays in six APIs and rebuilt all five legacy clients.
-[Capability verifier](../../../tests/verify_capabilities.py)
+[Capability verifier](../../../../tests/verify_capabilities.py)
 
 At `5ec8515`, all six installed APIs matched 5,281 replies across
 124 replays. The attributed SVG case checks the wide continuation,
@@ -3742,7 +3754,7 @@ and grow and shrink again on hover transitions. They verify the
 following label's position and pointer hit after reflow. All-feature
 compilation, the 11 Ratatui-free dependency graphs, local terminal
 and Chromium profiles, and five rebuilt ABI 1.0 clients passed.
-[Content alignment replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L72)
+[Content alignment replay](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L72)
 
 At `cf76016`, all six installed APIs matched 5,264 replies across
 124 replays. The 25 added text cases cover keyed static reflow, auto
@@ -3750,7 +3762,7 @@ width, paint-only and unchanged edits, and paragraph clipping and
 wrapped offsets. Focused Rust tests, all-feature compilation, the
 11 Ratatui-free dependency graphs, local terminal and Chromium
 profiles, and the five rebuilt ABI 1.0 consumers passed.
-[Static content and paragraph replay](../../../tests/fixtures/stylesheet-text-flow.ndjson#L47)
+[Static content and paragraph replay](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L47)
 
 At `bebd0fe`, all six installed APIs matched 5,239 replies across
 124 replays. The 39 new checkpoints exercise a log with fitting text
@@ -3759,7 +3771,7 @@ vertical tail hold, and deliberate horizontal cropping. All 97
 workspace tests, the bare-metal build, local Chromium, terminal
 PTYs and the five rebuilt ABI 1.0 consumers passed. All 11 checked
 dependency graphs exclude Ratatui.
-[Log wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L128)
+[Log wheel replay](../../../../tests/fixtures/scroll-policy.ndjson#L128)
 
 At `b0ce2df`, all six installed APIs matched 5,200 replies across
 124 replays. The 42 new log checkpoints verify the newest entries
@@ -3767,7 +3779,7 @@ after shrinking, wheel and explicit scrolling, the per-write hold
 override, animation completion in a resized viewport, and deferred
 wrap and animation on reveal. The focused Rust tests, local terminal
 PTYs, Chromium and all five rebuilt ABI 1.0 consumers passed.
-[Log viewport replay](../../../tests/fixtures/log-animated-scroll.ndjson#L43)
+[Log viewport replay](../../../../tests/fixtures/log-animated-scroll.ndjson#L43)
 
 At `325f223`, all six installed APIs matched 5,158 replies across
 124 replays. The 30 added tree checkpoints shrink a six-row tree
@@ -3775,7 +3787,7 @@ to two rows, reveal the last item, compare wheel and pointer hits,
 retain a panned viewport under keyed replacement, and clamp the
 offset after a second resize. Focused Rust checks, all-feature
 compilation, Chromium, terminal PTYs, and five rebuilt ABI 1.0
-clients passed locally. [Tree viewport replay](../../../tests/fixtures/scroll-policy.ndjson#L98)
+clients passed locally. [Tree viewport replay](../../../../tests/fixtures/scroll-policy.ndjson#L98)
 
 At `592eb2b`, all six installed APIs matched 5,128 replies across
 124 replays. The 40 added wheel checkpoints cover list, tree,
@@ -3785,7 +3797,7 @@ only the horizontal part of a diagonal event when its vertical
 offset cannot move, and that a Markdown link selection survives
 a wheel event consumed by the parent. The workspace and all-feature
 Rust checks, Chromium, terminal PTYs and five rebuilt ABI 1.0
-clients passed locally. [Collection wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L58)
+clients passed locally. [Collection wheel replay](../../../../tests/fixtures/scroll-policy.ndjson#L58)
 
 At `dc3b542`, all six installed APIs matched 5,088 replies across
 124 replays. The 24 added scroll checkpoints verify that a field
@@ -3797,7 +3809,7 @@ probe also handed wheel input from a wrapped editor at its bottom
 edge to its enclosing scroll region. The focused Rust tests,
 all-feature compilation, terminal PTYs, Chromium, and compatible
 ABI 1.0 clients passed locally.
-[Editor wheel replay](../../../tests/fixtures/scroll-policy.ndjson#L34) · [Pinned wheel routing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L4777)
+[Editor wheel replay](../../../../tests/fixtures/scroll-policy.ndjson#L34) · [Pinned wheel routing](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widget.py#L4777)
 
 At `7a746c5`, all six installed APIs matched 5,064 replies across
 124 replays. The 11 added checkpoints apply an ordered static
@@ -3806,7 +3818,7 @@ field reveals its new caret, and undo restores the original visible
 value and scroll bounds. The focused Rust tests, all-feature check,
 Chromium, terminal PTYs and five rebuilt ABI 1.0 clients passed
 locally. The [asynchronous provider design](design.md#proposed-field-completion-providers)
-remains under review. [Field replay](../../../tests/fixtures/editor-pointer-selection.ndjson#L46)
+remains under review. [Field replay](../../../../tests/fixtures/editor-pointer-selection.ndjson#L46)
 
 At `391fd30`, all six installed APIs matched 5,053 replies across
 124 replays. The 18 new template checkpoints cover single-slot
@@ -3814,7 +3826,7 @@ deletion inside a required group, literal and later-slot retention,
 the incomplete validation result, and restoration of the content
 and caret on undo. The rebuilt ABI 1.0 clients and installed
 terminal checks also passed. The [group keyboard proposal](design.md#proposed-template-group-commands)
-remains open for review. [Template replay](../../../tests/fixtures/input-template.ndjson#L105)
+remains open for review. [Template replay](../../../../tests/fixtures/input-template.ndjson#L105)
 
 At `c3f6821`, all six installed APIs matched 5,035 replies across
 124 replays. The 17 added template checkpoints verify that a
@@ -3823,7 +3835,7 @@ with its paint, including after a wide glyph. Clicking beyond the
 stored value in an unfilled slot still addresses the insertion
 point at the end. Twelve focused Rust tests, all-feature
 compilation, Chromium, terminal PTYs and five rebuilt ABI 1.0
-clients passed locally. [Template replay](../../../tests/fixtures/input-template.ndjson#L88)
+clients passed locally. [Template replay](../../../../tests/fixtures/input-template.ndjson#L88)
 
 At `0aab1cb`, all six installed APIs matched 5,018 replies across
 124 replays. The 17 added template checkpoints verify that a click
@@ -3834,13 +3846,13 @@ cell addresses its leading byte. A mounted Textual 8.2.8 probe also
 advanced past the opening parenthesis and the closing punctuation.
 Twelve focused Rust tests, all-feature compilation, Chromium,
 terminal PTYs, and five rebuilt ABI 1.0 clients passed locally.
-[Template replay](../../../tests/fixtures/input-template.ndjson#L71) · [Pinned pointer handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_masked_input.py#L597)
+[Template replay](../../../../tests/fixtures/input-template.ndjson#L71) · [Pinned pointer handler](https://github.com/Textualize/textual/blob/5e5b7ef58b8c5572c13a3ff9027d756623661495/src/textual/widgets/_masked_input.py#L597)
 
 At `d308561`, all six installed APIs matched 5,001 replies across
 124 replays, including the deterministic SVG export. The rebuilt
 ABI 1.0 clients, all-feature compilation, default and optional
 terminal PTYs, and the 11 Ratatui-free dependency profiles passed.
-[Shared SVG checks](../../../tests/fixtures/transport.ndjson#L17)
+[Shared SVG checks](../../../../tests/fixtures/transport.ndjson#L17)
 
 At `c2b7380`, the live terminal verifier checked cyan on the same
 wide glyph before enabling OSC 8 and while linked. It also checked
@@ -3850,7 +3862,7 @@ in both paint paths. Bold stayed active and the unsupported dim in
 that combination and overline were omitted. The other terminal
 adapters retained the full ANSI attributes. All six installed APIs
 matched 5,001 replies across 124 replays, and the five rebuilt ABI
-1.0 clients passed. [Terminal PTY verifier](../../../tests/verify_transport.py)
+1.0 clients passed. [Terminal PTY verifier](../../../../tests/verify_transport.py)
 
 At `c50c9a5`, all six installed APIs matched 5,001 replies across 124
 replays. Five rebuilt ABI 1.0 clients, the default and optional terminal
@@ -3864,7 +3876,7 @@ skipped by Cargo's test runner and passed through the separate
 installed consumer verifier at `4cb5e00`. The commits have identical
 runtime and test sources. The embedded consumer built for
 `thumbv7em-none-eabihf`, and all three native alloc-only frame tests
-passed in the workspace run. [Native frame tests](../../../crates/termite/tests/alloc_profile.rs) · [Embedded example](../../../examples/embedded) · [PTY runner](../../../tests/verify-consumers.sh)
+passed in the workspace run. [Native frame tests](../../../../crates/termite/tests/alloc_profile.rs) · [Embedded example](../../../../examples/embedded) · [PTY runner](../../../../tests/verify-consumers.sh)
 
 At `4cb5e00`, all six installed APIs matched 5,001 replies across 124
 replays. The 12 added checkpoints verify that multi-select measures and
@@ -3873,7 +3885,7 @@ a wide first-row glyph toggles that item, and clicking the next visible
 row toggles the item painted there. Five rebuilt ABI 1.0 clients, the
 installed and optional terminal PTYs, all-feature compilation, Chromium
 and browser-host checks, and 11 Ratatui-free dependency profiles passed
-locally. [Choice viewport replay](../../../tests/fixtures/choice-viewport.ndjson#L80)
+locally. [Choice viewport replay](../../../../tests/fixtures/choice-viewport.ndjson#L80)
 
 At `58865f4`, all six installed APIs matched 4,989 replies across 124
 replays. The 24 added checkpoints cover actions beneath explicit tooltips,
@@ -3881,10 +3893,10 @@ wide links beneath notifications, and popover stacking over the same cells.
 The installed and optional fullscreen PTYs verified that OSC 8 output covers
 only visible link glyphs. All-feature compilation, 18 focused Rust tests,
 Chromium and browser-host checks, 11 Ratatui-free dependency graphs, and five
-rebuilt ABI 1.0 clients passed locally. [Header fixture](../../../tests/fixtures/header-action.ndjson#L74) · [Link fixture](../../../tests/fixtures/standalone-link.ndjson#L29) · [PTY verifier](../../../tests/verify_transport.py)
+rebuilt ABI 1.0 clients passed locally. [Header fixture](../../../../tests/fixtures/header-action.ndjson#L74) · [Link fixture](../../../../tests/fixtures/standalone-link.ndjson#L29) · [PTY verifier](../../../../tests/verify_transport.py)
 
 At `36aad7c`, all six installed APIs matched 4,965 replies across 124
-replays. The 23 new [header overlay checkpoints](../../../tests/fixtures/header-expansion.ndjson#L67)
+replays. The 23 new [header overlay checkpoints](../../../../tests/fixtures/header-expansion.ndjson#L67)
 verify that a popover can route a pointer event to its header owner
 without triggering expansion, that mixed gestures cancel, and that a
 transparent tooltip preserves ordinary title hits. Twelve focused Rust
@@ -3892,7 +3904,7 @@ tests, Chromium and browser-host checks, the installed PTYs, and five
 ABI 1.0 clients passed locally.
 
 At `689326c`, all six installed APIs matched 4,942 replies across 124
-replays. The 29 added [pointer checks](../../../tests/fixtures/pointer-defaults.ndjson#L73)
+replays. The 29 added [pointer checks](../../../../tests/fixtures/pointer-defaults.ndjson#L73)
 compare hit and cursor bounds after shrinking both viewport axes,
 restoring a visible region, and clipping a popover to an active modal.
 Twelve focused Rust tests, all-feature compilation, Chromium and
@@ -3900,7 +3912,7 @@ browser-host checks, the 11 Ratatui-free graphs, the installed PTY
 suite, and five ABI 1.0 clients passed locally.
 
 At `b3ea948`, Rust, C, C++, Python, Go and Lua matched 4,913 replies
-each in 124 source-archive replays. The 24 added [drawing checks](../../../tests/fixtures/drawing-markers.ndjson#L10)
+each in 124 source-archive replays. The 24 added [drawing checks](../../../../tests/fixtures/drawing-markers.ndjson#L10)
 cover wide attributed cells, ordered clearing, clipped resize, keyed
 replacement and cursor bounds. The native custom-buffer test compared
 both snapshot formats and cursor state with the shared drawing path.
@@ -3914,7 +3926,7 @@ client replays and all five ABI 1.0 clients using the verification
 script in the selected archive. The legacy build still used the
 historical client source, headers, and wrappers. The rerun used
 Go 1.24.13 on macOS arm64.
-[Installed runner](../../../tests/verify-consumers.sh)
+[Installed runner](../../../../tests/verify-consumers.sh)
 
 At `1a222cc`, the macOS arm64 source-archive suite passed with Go
 1.24.13, a patch release in the version series configured in hosted CI.
@@ -3924,11 +3936,11 @@ workspace rerun at the same revision used Go 1.22.12 with automatic
 toolchain upgrades disabled. It matched the same current-client replies
 and passed the Go PTY checks. The staged run uses the working tree and
 does not rebuild the legacy clients.
-[Go version declaration](../../../bindings/go/go.mod) ·
-[Hosted toolchain configuration](../../../.github/workflows/foundation.yml)
+[Go version declaration](../../../../bindings/go/go.mod) ·
+[Hosted toolchain configuration](../../../../.github/workflows/foundation.yml)
 
 At `03200ae`, each of the six installed consumers matched 4,889
-replies across 124 replays. The 22 added [modal boundary checks](../../../tests/fixtures/stylesheet-opacity.ndjson#L25)
+replies across 124 replays. The 22 added [modal boundary checks](../../../../tests/fixtures/stylesheet-opacity.ndjson#L25)
 cover wide glyphs on both sides of a transparent modal, attribute and
 target restoration, and normal erasure by an opaque modal. A separate
 native check compared legacy and attributed snapshot bytes with the
@@ -3938,7 +3950,7 @@ fullscreen adapters, the embedded build, the locked Rust workspace suite,
 all-feature compilation and the 11 Ratatui-free dependency graphs.
 
 At `2252a68`, Rust, C, C++, Python, Go and Lua each matched 4,867
-replies across 124 replays. The 20 added [caption checks](../../../tests/fixtures/border-captions.ndjson#L37)
+replies across 124 replays. The 20 added [caption checks](../../../../tests/fixtures/border-captions.ndjson#L37)
 verify CSS and span precedence, underline color on both cells of a wide
 glyph, subtitle blink and overline overrides, absent hit targets and
 attribute cleanup after clipping. Installed Crossterm PTY checks and
@@ -3946,7 +3958,7 @@ five rebuilt ABI 1.0 consumers also passed on macOS arm64.
 
 At `0cdd3d4`, all six source-archive installs again matched 4,847 replies
 across 124 replays, with five rebuilt ABI 1.0 clients passing against ABI
-1.71. The [PTY verifier](../../../tests/verify_transport.py) observed one
+1.71. The [PTY verifier](../../../../tests/verify_transport.py) observed one
 button action on left-button release in Crossterm, Termina, Termion, and
 Termwiz fullscreen and in Crossterm's fixed and inline viewports. The
 macOS arm64 run also passed the Chromium single-process and browser
@@ -3955,7 +3967,7 @@ the all-feature workspace check, and the 11 Ratatui-free graphs with
 Rust 1.88.
 
 At `d20604f`, Rust, C, C++, Python, Go, and Lua each matched 4,847
-replies across 124 replays. The 77 [button pointer checkpoints](../../../tests/fixtures/button-pointer.ndjson)
+replies across 124 replays. The 77 [button pointer checkpoints](../../../../tests/fixtures/button-pointer.ndjson)
 cover focus, matching release, cancelled gestures, generation changes and
 overlay routing. The Chromium client verified a single action on release,
 and browser protocol checks passed. The installed Crossterm PTYs, five ABI
@@ -3963,21 +3975,21 @@ and browser protocol checks passed. The installed Crossterm PTYs, five ABI
 Rust 1.88.
 
 At `62cbc59`, all six installed APIs matched 4,770 replies each across
-123 replays. The 27 new [toggle selector checkpoints](../../../tests/fixtures/stylesheet-states.ndjson#L65)
+123 replays. The 27 new [toggle selector checkpoints](../../../../tests/fixtures/stylesheet-states.ndjson#L65)
 verify the disabled and focus-capable queries, painted and measured
 state, suppressed activation, and keyed enablement. Installed terminal
 profiles, five ABI 1.0 clients, 16 targeted Rust tests and the all-feature
 workspace check passed on macOS arm64 with Rust 1.88.
 
 At `5f3a963`, the installed suite matched 4,743 replies across 123
-replays per API. Five new [trailing-space checks](../../../tests/fixtures/stylesheet-text-flow.ndjson#L42)
+replays per API. Five new [trailing-space checks](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L42)
 cover final-row overflow, whitespace-only and wide runs, normal word
 breaks, and the absence of an action target on the generated ellipsis.
 The installed terminal profiles, five ABI 1.0 clients, nine targeted
 Rust tests, all-features check, and embedded build passed locally.
 
 At `14ad227`, each installed API matched 4,738 replies across 123
-replays. The 11 new [indentation checks](../../../tests/fixtures/stylesheet-text-flow.ndjson#L31)
+replays. The 11 new [indentation checks](../../../../tests/fixtures/stylesheet-text-flow.ndjson#L31)
 cover clipped, ellipsized and folded text, measured row counts,
 combining and wide glyphs, and visible action targets. The installed
 terminal profiles, five ABI 1.0 clients, 15 targeted Rust tests,
@@ -3986,7 +3998,7 @@ passed on macOS arm64 with Rust 1.88.
 
 At `157ba7e`, all six installed APIs matched 4,727 replies each
 across 123 replays. The fullscreen, fixed, and inline PTYs and five
-ABI 1.0 clients passed. The [PTY verifier](../../../tests/verify_transport.py)
+ABI 1.0 clients passed. The [PTY verifier](../../../../tests/verify_transport.py)
 checks raw-mode local flags at startup and resume and logs the initial
 and observed settings if exact restoration fails. All 128 follow-up
 Python fullscreen cycles passed, and an injected flag mismatch confirmed
@@ -3996,7 +4008,7 @@ single-process run, and embedded build also passed on macOS arm64.
 
 At `1106b52`, each of the six installed APIs matched 4,727 replies
 across 123 replays on macOS 26.7 arm64 with Rust 1.88. The 19 new
-[display checkpoints](../../../tests/fixtures/stylesheet-display.ndjson#L39)
+[display checkpoints](../../../../tests/fixtures/stylesheet-display.ndjson#L39)
 cover `:empty` in queries and paint, child retention, conditional display,
 and inactive panes. The first run failed Python's fullscreen restoration
 assertion after all shared replays passed. A fresh run of the same archive
@@ -4007,7 +4019,7 @@ profiles.
 
 At `e9cb115`, each of the six installed APIs matched 4,708 replies
 across 123 replays on macOS 26.7 arm64 with Rust 1.88. The ten new
-[visible sibling checkpoints](../../../tests/fixtures/stylesheet-siblings.ndjson#L27)
+[visible sibling checkpoints](../../../../tests/fixtures/stylesheet-siblings.ndjson#L27)
 cover sibling order, paint and visibility declarations based on parity.
 The installed fullscreen, fixed and inline PTYs and five ABI 1.0
 clients passed. The locked workspace suite passed 97 tests, and its
@@ -4018,13 +4030,13 @@ At `7f9e0f9`, a fresh source archive passed the installed consumer suite
 on macOS 26.7 arm64 using Rust 1.88, Go 1.27.4 and Lua 5.4.9. Each API
 matched 4,698 expected replies across 123 shared replays. The installed
 fullscreen PTYs, native inline and fixed PTYs, and five ABI 1.0 client
-rebuilds also passed. The [consumer workflow](../../../.github/workflows/foundation.yml)
+rebuilds also passed. The [consumer workflow](../../../../.github/workflows/foundation.yml)
 includes strict OpenSpec and an all-feature workspace check. Actionlint
 and both commands passed locally, along with the 11 Ratatui-free
 dependency graphs. Hosted jobs remain pending for the parity candidate.
 
 At `4949415`, all six installed consumers matched 4,698 replies each
-across 123 replays. The 18 new [focus capability checkpoints](../../../tests/fixtures/stylesheet-states.ndjson#L47)
+across 123 replays. The 18 new [focus capability checkpoints](../../../../tests/fixtures/stylesheet-states.ndjson#L47)
 verify disabled controls, custom recipient membership, layout changes
 with focus unchanged and keyed replacement. The five ABI 1.0 clients,
 installed terminal profiles, Chromium, browser host, optional terminal
@@ -4032,22 +4044,22 @@ backends, all-features check, embedded build and 11 Ratatui-free
 dependency profiles passed.
 
 At `b5ae9a0`, each of the six installed consumers matched 4,680 replies
-across 123 shared replays. The [state replay](../../../tests/fixtures/stylesheet-states.ndjson)
-checks headless query and paint fallback. The [PTY verifier](../../../tests/verify_transport.py)
+across 123 shared replays. The [state replay](../../../../tests/fixtures/stylesheet-states.ndjson)
+checks headless query and paint fallback. The [PTY verifier](../../../../tests/verify_transport.py)
 checks inline matches and italic painting, inactive styles in fixed and
 fullscreen modes, and query behavior while suspended. The five ABI 1.0
 clients, Chromium, browser host, optional terminal backends, all
 features, embedded build and 11 Ratatui-free dependency profiles passed.
 
 At `5c72b11`, each of the six installed consumers matched 4,675
-replies across 123 shared replays. The 14 new [relative sizing checkpoints](../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L33)
+replies across 123 shared replays. The 14 new [relative sizing checkpoints](../../../../tests/fixtures/stylesheet-flow-sizing.ndjson#L33)
 match pinned Textual bounds for the tested parent-relative and viewport
 units, minimum and maximum dimensions, resize and hit mapping. The
 installed terminal and five ABI 1.0 clients passed. The fixture commit
 changed no runtime code. [Sizing audit](catalog-evidence.md#relative-sizing-and-cell-rounding)
 
 At `7e48dac`, all six installed consumers matched 4,661 replies each
-across 123 shared replays. The 79 [choice viewport checkpoints](../../../tests/fixtures/choice-viewport.ndjson)
+across 123 shared replays. The 79 [choice viewport checkpoints](../../../../tests/fixtures/choice-viewport.ndjson)
 verify enabled cursor reveal, resize, wheel panning, click mapping,
 disabled pointer hints and inert padding in constrained choice controls.
 The pinned Textual OptionList also scrolled from rows A/B to B/C when
@@ -4057,7 +4069,7 @@ terminal backends, all features, embedded build and 11 Ratatui-free
 dependency profiles passed locally.
 
 At `0ff37ec`, all six installed consumers matched 4,582 replies each
-across 122 shared replays. The 55 [select dismissal checkpoints](../../../tests/fixtures/select-dismissal.ndjson)
+across 122 shared replays. The 55 [select dismissal checkpoints](../../../../tests/fixtures/select-dismissal.ndjson)
 verify Escape, Tab, programmatic blur, pointer focus transfer, committed
 selection, cursor restoration, layout reflow and event routing. The
 installed terminals and five ABI 1.0 clients passed. The 97 workspace
@@ -4065,7 +4077,7 @@ tests, Chromium, browser host, three optional terminal backends,
 all-features check, embedded build and 11 Ratatui-free graphs passed.
 
 At `0fd68d0`, six installed consumers each matched 4,527 replies across
-121 shared replays and passed the live PTY suite. The [editor replay](../../../tests/fixtures/editor-soft-wrap.ndjson#L82)
+121 shared replays and passed the live PTY suite. The [editor replay](../../../../tests/fixtures/editor-soft-wrap.ndjson#L82)
 matched the pinned Textual caret sequence across a wide grapheme and a
 short row. It also checked selection extension and the reset after Home.
 Five ABI 1.0 clients passed against ABI 1.71. Chromium, the browser host,
@@ -4073,7 +4085,7 @@ optional terminal backends, the embedded build, all features, and the
 11 Ratatui-free dependency profiles passed.
 
 At `ba6fc02`, six installed consumers each matched 4,489 replies across
-121 shared replays. All 81 [soft-wrap and JSON editing checkpoints](../../../tests/fixtures/editor-soft-wrap.ndjson)
+121 shared replays. All 81 [soft-wrap and JSON editing checkpoints](../../../../tests/fixtures/editor-soft-wrap.ndjson)
 passed. They cover a gutter hidden at five columns, restoration of the
 complete number 10 on resize, selection at both widths, and JSON colors
 through editing and undo. Five ABI 1.0 clients passed against ABI 1.71.
@@ -4087,7 +4099,7 @@ passed against ABI 1.71. Local Chromium checked conceal without width
 loss, both blink periods, reduced-motion fallback, and attributed frame
 equality with headless Rust. The Termina, Termion, and Termwiz fullscreen PTY checks
 verified attribute transitions and restoration. The
-[display profile table](../../../docs/transport-protocol.md#text-attributes-by-profile)
+[display profile table](../../../../docs/transport-protocol.md#text-attributes-by-profile)
 records the Termwiz intensity, overline, and underline-color fallbacks.
 The locked workspace all-target suite passed 97 tests. The
 SVG and alloc-profile checks, embedded build, all-features check, and
@@ -4095,7 +4107,7 @@ SVG and alloc-profile checks, embedded build, all-features check, and
 
 At `8e36ee0`, six independently installed consumers each matched 4,451
 expected replies across 121 replays on macOS 26.7 arm64 with Rust 1.88.
-All 55 [footer palette checkpoints](../../../tests/fixtures/footer-palette.ndjson)
+All 55 [footer palette checkpoints](../../../../tests/fixtures/footer-palette.ndjson)
 passed. The native workspace opened the palette from the pinned entry
 under enhanced input reporting and restored terminal modes in both input
 modes. Local Chromium, the browser host, three optional terminal adapters,
@@ -4108,7 +4120,7 @@ installed-suite retry. Five ABI 1.0 clients passed against ABI 1.71.
 
 At `420543c`, six independently installed consumers each matched 4,396
 expected replies across 120 replays on macOS 26.7 arm64 with Rust 1.88.
-All 54 [footer group checkpoints](../../../tests/fixtures/footer-groups.ndjson)
+All 54 [footer group checkpoints](../../../../tests/fixtures/footer-groups.ndjson)
 passed. Chromium verified that a grouped shortcut dispatched its
 individual action after scrolling. Five ABI 1.0 clients passed against
 ABI 1.70. The browser host, optional terminal adapters, embedded build,
@@ -4118,7 +4130,7 @@ probes passed separately in the installed suite.
 
 At `c4687b5`, six independently installed consumers each matched 4,342
 expected replies across 119 replays on macOS 26.7 arm64 with Rust 1.88.
-All 73 [header action checkpoints](../../../tests/fixtures/header-action.ndjson)
+All 73 [header action checkpoints](../../../../tests/fixtures/header-action.ndjson)
 passed. The live workspace opened its command palette by clicking the
 header and selected a filtered result. Five ABI 1.0 clients passed
 against ABI 1.69. Local Chromium, the browser host, optional terminal
@@ -4129,7 +4141,7 @@ installed suite separately passed both PTY probes.
 
 At `c75f8e3`, six independently installed consumers each matched 4,269
 expected replies across 118 replays on macOS 26.7 arm64 with Rust 1.88.
-All 48 [footer presentation checkpoints](../../../tests/fixtures/footer-presentation.ndjson)
+All 48 [footer presentation checkpoints](../../../../tests/fixtures/footer-presentation.ndjson)
 passed. Chromium verified compact shortcut styling and deduplication.
 Five ABI 1.0 clients passed against ABI 1.68. The browser host, optional
 terminal adapters, embedded build, all-features check and all 11
@@ -4139,7 +4151,7 @@ suite separately passed both PTY probes.
 
 At `24a1eeb`, six independently installed consumers each matched 4,221
 expected replies across 117 replays on macOS 26.7 arm64 with Rust 1.88.
-All 73 [footer animation checkpoints](../../../tests/fixtures/footer-animation.ndjson)
+All 73 [footer animation checkpoints](../../../../tests/fixtures/footer-animation.ndjson)
 passed. Chromium verified wheel scrolling with animation enabled and
 activation of the revealed binding. Five ABI 1.0 clients passed against
 ABI 1.67. The browser host, optional terminal adapters, embedded build,
@@ -4149,7 +4161,7 @@ PTY probes passed in the installed suite.
 
 At `260755a`, six independently installed consumers each matched 4,148
 expected replies across 116 replays on macOS 26.7 arm64 with Rust 1.88.
-All 66 [header expansion checkpoints](../../../tests/fixtures/header-expansion.ndjson)
+All 66 [header expansion checkpoints](../../../../tests/fixtures/header-expansion.ndjson)
 passed. Chromium verified expansion and collapse through pointer input.
 Five ABI 1.0 clients passed against ABI 1.66. The locked workspace
 all-target suite passed 94 tests and both separate PTY probes passed.
@@ -4160,7 +4172,7 @@ A retry on the same commit and build settings passed the full suite.
 
 At `ac12f9d`, six independently installed consumers each matched 4,082
 expected replies across 115 replays on macOS 26.7 arm64 with Rust 1.88.
-All 54 [footer scroll checkpoints](../../../tests/fixtures/footer-scroll.ndjson)
+All 54 [footer scroll checkpoints](../../../../tests/fixtures/footer-scroll.ndjson)
 passed. Chromium also verified a wheel event and binding activation
 after the footer scrolled. Five ABI 1.0 clients passed against ABI 1.65.
 The locked workspace all-target suite passed 94 tests. Both PTY probes
@@ -4170,7 +4182,7 @@ Ratatui-free dependency profiles passed.
 
 At `e1d2c4b`, six independently installed consumers each matched 4,028
 expected replies across 114 replays on macOS 26.7 arm64 with Rust 1.88.
-All 53 [screen title checkpoints](../../../tests/fixtures/screen-titles.ndjson)
+All 53 [screen title checkpoints](../../../../tests/fixtures/screen-titles.ndjson)
 passed. The Python and Lua version accessors reported support for ABI
 1.64, and all five ABI 1.0 clients passed against the candidate.
 The locked workspace all-target suite passed 94 tests. Both PTY probes
@@ -4180,7 +4192,7 @@ embedded build and all 11 Ratatui-free dependency profiles passed.
 
 At `729509c`, six independently installed consumers each matched 3,975
 expected replies across 113 replays on macOS 26.7 arm64 with Rust 1.88.
-All 53 [header and footer checkpoints](../../../tests/fixtures/footer-actions.ndjson)
+All 53 [header and footer checkpoints](../../../../tests/fixtures/footer-actions.ndjson)
 passed. Five ABI 1.0 clients passed against ABI 1.63. The browser replay
 at `a04a038` additionally exercised footer pointer hints and activation.
 Chromium in single-process mode, the browser host, Crossterm and optional
@@ -4192,7 +4204,7 @@ suite separately passed both PTY probes.
 At `3226586`, six independently installed consumers each matched 3,922
 expected replies across 112 replays on macOS 26.7 arm64 with Rust 1.88.
 The archive build disabled debug information and incremental compilation.
-All 26 [sparkline checkpoints](../../../tests/fixtures/sparkline-presentation.ndjson)
+All 26 [sparkline checkpoints](../../../../tests/fixtures/sparkline-presentation.ndjson)
 passed. Five ABI 1.0 clients passed against ABI 1.62. The local Chromium
 single-process replay, browser host, Crossterm and optional-adapter PTYs,
 embedded build, all-features check, and all 11 Ratatui-free dependency
@@ -4202,14 +4214,14 @@ probes passed separately through the installed suite.
 
 At `e91476a`, six independently installed consumers each matched 3,896
 expected replies across 111 replays on macOS 26.7 arm64 with Rust 1.88.
-All nine [drawing marker checkpoints](../../../tests/fixtures/drawing-markers.ndjson)
+All nine [drawing marker checkpoints](../../../../tests/fixtures/drawing-markers.ndjson)
 passed, including the eight Braille positions, full occupancy, cell
 replacement, clipping and the effect of resize on map projection.
 The five ABI 1.0 clients and the installed terminal lifecycle checks passed.
 
 At `4183c55`, six independently installed consumers each matched 3,887
 expected replies across 110 replays on macOS 26.7 arm64 with Rust 1.88.
-All 33 [chart and gauge checkpoints](../../../tests/fixtures/chart-and-gauge.ndjson)
+All 33 [chart and gauge checkpoints](../../../../tests/fixtures/chart-and-gauge.ndjson)
 passed. Five ABI 1.0 clients passed against ABI 1.61. Local Crossterm and
 optional-adapter PTYs, the browser-host protocol, the embedded build, the
 all-features check, and all 11 Ratatui-free dependency profiles passed.
@@ -4218,7 +4230,7 @@ suite separately passed the startup-failure and scoped-suspension PTY probes.
 
 At `7ba6cff`, six independently installed consumers each matched 3,854
 expected replies across 109 replays on macOS 26.7 arm64 with Rust 1.88.
-All 35 [calendar presentation checkpoints](../../../tests/fixtures/calendar-presentation.ndjson)
+All 35 [calendar presentation checkpoints](../../../../tests/fixtures/calendar-presentation.ndjson)
 passed. They exercise both optional headers, date style precedence, compact
 four-, five-, and six-week grids, navigation by adjacent date, and supported
 date bounds. Five ABI 1.0 clients passed against ABI 1.60. Local Crossterm and
@@ -4229,7 +4241,7 @@ run PTY probes passed through the installed suite.
 
 At `c256e98`, six independently installed consumers each matched 3,819
 expected replies across 108 replays on macOS 26.7 arm64 with Rust 1.88.
-All 20 [calendar event checkpoints](../../../tests/fixtures/calendar-events.ndjson)
+All 20 [calendar event checkpoints](../../../../tests/fixtures/calendar-events.ndjson)
 passed. Five ABI 1.0 clients passed against ABI 1.59. The local Crossterm and
 optional-adapter PTYs, browser-host protocol, embedded build, all-features
 check, and all 11 Ratatui-free dependency profiles passed. The locked workspace
@@ -4238,7 +4250,7 @@ installed suite.
 
 At `1c9d6c2`, six independently installed consumers each matched 3,799
 expected replies across 107 replays on macOS 26.7 arm64 with Rust 1.88.
-All 28 [standalone link checkpoints](../../../tests/fixtures/standalone-link.ndjson)
+All 28 [standalone link checkpoints](../../../../tests/fixtures/standalone-link.ndjson)
 passed. The Crossterm and optional terminal PTYs verified OSC 8 opt-in,
 style transitions between adjacent linked glyphs, a wide glyph, and style
 retention after opt-out. Five ABI 1.0 clients passed against ABI 1.58. The
@@ -4248,7 +4260,7 @@ dependency profiles passed.
 
 At `e586031`, six independently installed consumers each matched 3,771
 expected replies across 106 replays on macOS 26.7 arm64 with Rust 1.88.
-All 42 [list viewport checkpoints](../../../tests/fixtures/list-viewport.ndjson)
+All 42 [list viewport checkpoints](../../../../tests/fixtures/list-viewport.ndjson)
 passed. Five ABI 1.0 clients passed against ABI 1.58. Crossterm and optional
 terminal PTYs, the browser-host protocol, the embedded build, and the
 all-features check passed. The locked workspace all-target suite passed 90
@@ -4257,21 +4269,21 @@ profiles remained free of Ratatui.
 
 At `974f98e`, six independently installed consumers each matched 3,729
 expected replies across 105 replays on macOS 26.7 arm64 with Rust 1.88.
-All 38 [tab strip checkpoints](../../../tests/fixtures/tab-strip.ndjson)
+All 38 [tab strip checkpoints](../../../../tests/fixtures/tab-strip.ndjson)
 passed. Five ABI 1.0 clients passed against ABI 1.58. The Crossterm and
 optional terminal PTYs, browser-host protocol, embedded build, focused Rust
 and FFI tests, and all-features check passed.
 
 At `4b8d2fa`, six independently installed consumers each matched 3,691
 expected replies across 104 replays on macOS 26.7 arm64 with Rust 1.88.
-All 21 [table attribute checkpoints](../../../tests/fixtures/data-table-text-attributes.ndjson)
+All 21 [table attribute checkpoints](../../../../tests/fixtures/data-table-text-attributes.ndjson)
 passed. Five ABI 1.0 clients passed against ABI 1.57. Crossterm and optional
 terminal PTYs, the browser-host protocol, the embedded build, focused native
 tests, and the all-features check passed.
 
 At `533a63b`, six independently installed consumers each matched 3,670
 expected replies across 103 replays on macOS 26.7 arm64 with Rust 1.88.
-All 26 [RichLog attribute checkpoints](../../../tests/fixtures/log-attributes.ndjson)
+All 26 [RichLog attribute checkpoints](../../../../tests/fixtures/log-attributes.ndjson)
 passed. Five ABI 1.0 clients passed against ABI 1.57. The local Crossterm
 and optional-adapter PTYs, browser-host protocol, embedded build, focused
 Rust tests and all-features check passed. All 11 dependency profiles
@@ -4279,15 +4291,15 @@ remained free of Ratatui packages.
 
 At `3da481e`, six independently installed consumers each matched 3,644
 expected replies across 102 replays on macOS 26.7 arm64 with Rust 1.88.
-All 21 [Markdown attribute checkpoints](../../../tests/fixtures/markdown-attributes.ndjson)
-and 13 [stylesheet inheritance checkpoints](../../../tests/fixtures/stylesheet-text-inheritance.ndjson)
+All 21 [Markdown attribute checkpoints](../../../../tests/fixtures/markdown-attributes.ndjson)
+and 13 [stylesheet inheritance checkpoints](../../../../tests/fixtures/stylesheet-text-inheritance.ndjson)
 passed. Five ABI 1.0 clients passed against ABI 1.57. Crossterm and the
 three optional fullscreen PTY suites, the browser host protocol, the
 embedded build, focused Rust tests, and the all-features check passed.
 
 At `e03de73`, six independently installed consumers each matched 3,610
 expected replies across 100 replays on macOS 26.7 arm64 with Rust 1.88.
-The [inline attribute replay](../../../tests/fixtures/inline-text-attributes.ndjson)
+The [inline attribute replay](../../../../tests/fixtures/inline-text-attributes.ndjson)
 passed all 20 checkpoints. Five ABI 1.0 clients passed against ABI 1.57.
 Crossterm fullscreen, fixed and inline PTYs and the three optional
 fullscreen adapters verified italic add and clear with unchanged legacy
@@ -4296,7 +4308,7 @@ and dependency verifier for all 11 profiles passed.
 
 At `cb5d265`, six independently installed consumers each matched 3,590
 expected replies across 99 replays on macOS 26.7 arm64 with Rust 1.88.
-The [attributed snapshot replay](../../../tests/fixtures/stylesheet-text-attributes.ndjson)
+The [attributed snapshot replay](../../../../tests/fixtures/stylesheet-text-attributes.ndjson)
 passed all 11 checkpoints, including exact legacy and attributed bytes.
 Five ABI 1.0 clients passed against ABI 1.56, as did the Crossterm and
 optional fullscreen PTY suites. Focused Rust tests passed for the
@@ -4397,7 +4409,7 @@ check also passed.
 At `918fe93`, all six independently installed consumers passed 2,389
 expected replies across 63 shared replays on macOS 26.7 arm64 with Rust
 1.88. The full suite also passed the counter, dashboard, live PTYs and
-all five legacy clients against ABI 1.29. See the [support matrix](../../../docs/support-matrix.md)
+all five legacy clients against ABI 1.29. See the [support matrix](../../../../docs/support-matrix.md)
 for the tested profiles and case links.
 
 The full consumer suite passed from the source archive of `25e013d` on
@@ -4424,7 +4436,7 @@ All six counter clients passed the exact action and styled-frame checks on macOS
 
 ### Documented source installation
 
-The [source installation guide](../../../docs/install.md) treats a
+The [source installation guide](../../../../docs/install.md) treats a
 selected Git archive as the common input for the runtime, library,
 headers, and bindings. All of its shell blocks ran against
 `bbdb382` on macOS 26.7 arm64, with Rust 1.88, Go 1.24.13 and

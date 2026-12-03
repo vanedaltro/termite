@@ -2,7 +2,7 @@
 
 Termite aims to offer the graphical breadth of Textual in a terminal, through native Rust, C, C++, Python, Go, and Lua APIs. Visual behavior should stay consistent across languages. The [confirmed upstream feature inventory](https://textual.textualize.io/widget_gallery/) and the [source review](research/termite-tui-architecture.md) guide the roadmap.
 
-The [pinned OpenSpec feature inventory](../openspec/changes/specify-upstream-feature-parity/feature-inventory.md) also covers Ratatui rendering primitives, terminal profiles and Textual application features.
+The [pinned OpenSpec feature inventory](../openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) also covers Ratatui rendering primitives, terminal profiles and Textual application features.
 
 ## Proposed OpenSpec sequence
 

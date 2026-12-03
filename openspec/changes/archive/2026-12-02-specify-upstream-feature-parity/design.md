@@ -2,7 +2,7 @@
 
 ## Context
 
-The [foundation](../archive/2026-11-27-establish-termite-foundation/design.md) defines a retained Rust runtime, private rendering adapter and versioned C ABI. This proposal specifies observable behavior at pinned upstream revisions. The [inventory](feature-inventory.md) links each feature family to a requirement.
+The [foundation](../2026-11-27-establish-termite-foundation/design.md) defines a retained Rust runtime, private rendering adapter and versioned C ABI. This proposal specifies observable behavior at pinned upstream revisions. The [inventory](feature-inventory.md) links each feature family to a requirement.
 
 ## Decisions
 
@@ -22,7 +22,7 @@ Resolve selectors against the active component tree and semantic theme tokens. P
 
 Resolve container layout and child placement through the stylesheet cascade before measuring tracks. For a stylesheet grid, assign displayed flow children to cells in authored order and skip slots occupied by earlier spans. Repeat the authored track sequence to the configured counts, derive the row count from placement when it is omitted, and clamp a span to the available tracks when computing its rectangle. Resolve cell, fractional, percentage and intrinsic tracks in the measurement pass. Reuse integer track placement where it gives the same observable geometry. Apply margins, child sizing and clipping within the resulting slots. [Textual 8.2.8 grid implementation](https://github.com/Textualize/textual/blob/v8.2.8/src/textual/layouts/grid.py)
 
-Textual measures automatic tracks using single-track children. Termite also measures spanning children so they can contribute to a grid's intrinsic dimensions. In bounded axes, positive fractional tracks divide the space left by fixed and automatic tracks. The [span-sizing replay](../../../tests/fixtures/grid-span-sizing.ndjson) records Termite's layout and clipping rules.
+Textual measures automatic tracks using single-track children. Termite also measures spanning children so they can contribute to a grid's intrinsic dimensions. In bounded axes, positive fractional tracks divide the space left by fixed and automatic tracks. The [span-sizing replay](../../../../tests/fixtures/grid-span-sizing.ndjson) records Termite's layout and clipping rules.
 
 Reserve stylesheet splits sequentially, then position stylesheet docks against the remaining rectangle. Docks on a common edge contribute their maximum extent to the reservation for ordinary flow. Check mixed edges, same-edge overlap, layer order, and resize in the acceptance fixtures. Preserve explicit positions and sequential reservations supplied by the existing typed grid and dock nodes. [Textual 8.2.8 layout arrangement](https://github.com/Textualize/textual/blob/v8.2.8/src/textual/_arrange.py)
 
@@ -78,7 +78,7 @@ already has local implementation and profile evidence in the
 
 Review also covers the declared release hosts of Ubuntu 24.04 and
 macOS 15, with Chromium on Ubuntu and a dedicated
-`thumbv7em-none-eabihf` build. The [support matrix](../../../docs/support-matrix.md)
+`thumbv7em-none-eabihf` build. The [support matrix](../../../../docs/support-matrix.md)
 records local checks separately from hosted results. Release and
 archive depend on implemented acceptance cases, hosted verification,
 and confirmation of the archived change on remote `main`.
@@ -107,8 +107,8 @@ Implementation notes:
   reuses its outstanding ticket. No new event kind is needed.
 - A sibling group with no branches leaves the key unhandled, as Space
   does on a leaf.
-- [Replay](../../../tests/fixtures/tree-sibling-expansion.ndjson) ·
-  [Rust tests](../../../crates/termite/tests/tree.rs)
+- [Replay](../../../../tests/fixtures/tree-sibling-expansion.ndjson) ·
+  [Rust tests](../../../../crates/termite/tests/tree.rs)
 
 ## Proposed click chains
 
@@ -498,7 +498,7 @@ fixture, named in its task, that runs through all six installed APIs.
   stylesheet grid's placement, track sizing, gutters, spans and layers. Its
   column count is computed from the content width wherever the grid is
   measured, painted or scrolled, so a vertical scrollbar can drop a column.
-  The [item grid replay](../../../tests/fixtures/item-grid.ndjson) matches
+  The [item grid replay](../../../../tests/fixtures/item-grid.ndjson) matches
   the pinned Textual geometry at 25, 30, 52 and 9 cells, with and without
   stretching, and with `grid-gutter: 1 2`.
 - Textual's formula adds `grid_gutter_horizontal`, which is the row gutter,
@@ -552,8 +552,8 @@ fixture, named in its task, that runs through all six installed APIs.
   while it routes the input as well as during the application dispatch,
   so the Ctrl+C copy reaches `navigator.clipboard`. Before this change no
   routing step wrote a clipboard effect, so existing copies are unchanged.
-- [Replay](../../../tests/fixtures/screen-text-selection.ndjson) ·
-  [Rust tests](../../../crates/termite/tests/screen_selection.rs)
+- [Replay](../../../../tests/fixtures/screen-text-selection.ndjson) ·
+  [Rust tests](../../../../crates/termite/tests/screen_selection.rs)
 - Scroll anchoring is the session operation `anchor_scroll` with `key` and
   an optional `anchor` that defaults to `true`, like Textual's
   `anchor(anchor=True)`. It is not a scene field, so the same request covers
@@ -2521,7 +2521,7 @@ Implementation notes:
 - Pointer hits on a template field now walk the shared display instead
   of the stored text, so clicks after a wide placeholder in an interior
   empty slot land on the painted position.
-- [Placeholder replay](../../../tests/fixtures/template-placeholders.ndjson)
+- [Placeholder replay](../../../../tests/fixtures/template-placeholders.ndjson)
   covers the pinned `12-` probe, interior empty slots, wide placeholders
   in a scrolled four-cell field, live replacement and undo. The protocol
   entry is documented as ABI 1.88.
@@ -2566,7 +2566,7 @@ Implementation notes:
   result and leave the value unchanged.
 - No scene field or capability is added. The shared document path
   reaches the behavior through the existing editor key routing.
-  [Group replay](../../../tests/fixtures/input-template-groups.ndjson)
+  [Group replay](../../../../tests/fixtures/input-template-groups.ndjson)
 
 ## Proposed floating Select menu
 

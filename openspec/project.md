@@ -21,7 +21,7 @@ The [development roadmap](roadmap.md) gives the build order, first implementatio
 4. Expand content and widgets. Deliver a gallery and workspace covering rich text, Markdown, logs, forms, trees, tables, and editing.
 5. Add motion and the authoring workflow. Prove animation with a controlled clock and demonstrate stylesheet reload and inspection. Timing, invalidation, and layering requirements can inform earlier changes.
 
-The [upstream parity change](changes/specify-upstream-feature-parity/proposal.md) requires observable parity for Textual's documented terminal UI capabilities through Termite's APIs. Its [pinned inventory](changes/specify-upstream-feature-parity/feature-inventory.md) also retains Ratatui's observable behavior as a reference for existing features. Use focused implementation changes to deliver the requirements in stages.
+The [upstream parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) requires observable parity for Textual's documented terminal UI capabilities through Termite's APIs. Its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) also retains Ratatui's observable behavior as a reference for existing features. Use focused implementation changes to deliver the requirements in stages.
 
 ## Acceptance across capabilities
 
