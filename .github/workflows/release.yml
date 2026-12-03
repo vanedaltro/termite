@@ -4,11 +4,23 @@ name: Release
 # versions, and CHANGELOG.md must have a `## [0.1.0]` section.
 #
 # Running the workflow by hand is a dry run: it builds the C library archives
-# and runs `cargo publish --dry-run`, but creates no release and publishes
-# nothing.
+# and the Python wheels, smoke-tests the wheels and runs
+# `cargo publish --dry-run`, but creates no release and publishes nothing.
 #
 # crates.io publishing needs a `CARGO_REGISTRY_TOKEN` repository secret. Without
 # it, the GitHub release is still created and publishing is skipped.
+#
+# PyPI publishing of the `termite-tui` wheels uses Trusted Publishing, so no
+# token is stored. To enable it:
+#   1. On pypi.org, add a trusted publisher for the `termite-tui` project (for
+#      the first release, a "pending publisher" under Account settings >
+#      Publishing): owner `vanedaltro`, repository `termite`, workflow
+#      `release.yml`, environment `pypi`.
+#   2. In the GitHub repository settings, create the `pypi` environment
+#      (optionally with required reviewers) and set the repository variable
+#      `PUBLISH_PYPI` to `true`.
+# Until `PUBLISH_PYPI` is `true` the `pypi` job is skipped; the wheels are still
+# attached to the GitHub release.
 
 on:
   push:
@@ -27,14 +39,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: version
-        name: Check the tag, crate versions and changelog agree
+        name: Check the tag, package versions and changelog agree
         run: |
-          version() { cargo metadata --no-deps --format-version 1 \
-              | python3 -c "import json,sys; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name']=='$1'))"; }
-          tui=$(version termite-tui); render=$(version termite-render); ffi=$(version termite-tui-ffi)
-          if [ "$tui" != "$render" ] || [ "$tui" != "$ffi" ]; then
-              echo "::error::crate versions differ: termite-tui $tui, termite-render $render, termite-tui-ffi $ffi"; exit 1
-          fi
+          # The crates and the Python package (bindings/python/pyproject.toml)
+          # must share one version.
+          tui=$(python3 tests/verify_versions.py) || { echo "::error::package versions differ"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ]; then
               if [ "$GITHUB_REF_NAME" != "v$tui" ]; then
                   echo "::error::tag $GITHUB_REF_NAME does not match crate version $tui"; exit 1
@@ -77,8 +86,72 @@ jobs:
           name: c-library-${{ matrix.target }}
           path: termite-*.tar.gz*
 
+  python-wheels:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux wheels are built inside the manylinux_2_28 image (AlmaLinux 8,
+          # glibc 2.28) so the library links only against old-enough glibc
+          # symbols; `auditwheel repair` then verifies that and retags the
+          # wheel. Building on the ubuntu-24.04 host would tie it to glibc 2.39.
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            container: quay.io/pypa/manylinux_2_28_x86_64
+          # The Rust default for aarch64-apple-darwin, and the oldest macOS
+          # that runs on Apple silicon.
+          - os: macos-15
+            target: aarch64-apple-darwin
+            container: ''
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust in the manylinux container
+        if: runner.os == 'Linux'
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@v5
+        if: runner.os == 'macOS'
+        with:
+          # The last entry is the default `python3`; 3.9 is the oldest supported.
+          python-version: |
+            3.9
+            3.13
+      - name: Build the wheel
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+              export PYTHON=/opt/python/cp312-cp312/bin/python
+              bindings/python/build-wheel.sh raw-wheels
+              auditwheel repair --plat manylinux_2_28_x86_64 --wheel-dir wheels raw-wheels/*.whl
+              auditwheel show wheels/*.whl
+          else
+              export PYTHON=python3
+              bindings/python/build-wheel.sh wheels
+          fi
+          "$PYTHON" -m zipfile -l wheels/*.whl
+      - name: Smoke-test the wheel in fresh virtual environments
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+              # Every CPython in the image, skipping free-threaded builds.
+              pythons=$(ls -d /opt/python/cp3*-cp3*[0-9]/bin/python)
+          else
+              pythons="python3.9 python3.13"
+          fi
+          for python in $pythons; do
+              tests/verify_python_wheel.sh wheels/*.whl "$python"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-wheel-${{ matrix.target }}
+          path: wheels/*.whl
+
   github-release:
-    needs: [version, c-library]
+    needs: [version, c-library, python-wheels]
     if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-24.04
     permissions:
@@ -89,6 +162,10 @@ jobs:
         with:
           pattern: c-library-*
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: python-wheel-*
+          merge-multiple: true
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,7 +173,7 @@ jobs:
         run: |
           # The release notes are this version's CHANGELOG section.
           awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
-          gh release create "v$VERSION" termite-*.tar.gz termite-*.tar.gz.sha256 \
+          gh release create "v$VERSION" termite-*.tar.gz termite-*.tar.gz.sha256 termite_tui-*.whl \
               --title "Termite $VERSION" --notes-file notes.md --verify-tag
 
   crates-io:
@@ -119,3 +196,25 @@ jobs:
           # crate that depends on it resolves against the published copy.
           cargo publish --locked -p termite-render
           cargo publish --locked -p termite-tui
+
+  pypi:
+    # Tag releases only, and only once Trusted Publishing is configured (see
+    # the header). Dry runs never reach this job.
+    needs: [version, python-wheels, github-release]
+    if: needs.version.outputs.release == 'true' && vars.PUBLISH_PYPI == 'true'
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/termite-tui/${{ needs.version.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: python-wheel-*
+          merge-multiple: true
+          path: dist
+      - name: Publish the wheels to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist

@@ -1,0 +1,44 @@
+[build-system]
+# setuptools 77 is the first release that accepts an SPDX `license`
+# expression with `license-files` (PEP 639).
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "termite-tui"
+# Keep in step with the crate versions: `just version-check` and the release
+# workflow fail when they differ.
+version = "0.1.0"
+description = "Python binding for Termite, a terminal UI runtime written in Rust"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
+requires-python = ">=3.9"
+keywords = ["terminal", "tui", "ui", "console", "widgets"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Software Development :: User Interfaces",
+    "Topic :: Terminals",
+]
+
+[project.urls]
+Homepage = "https://github.com/vanedaltro/termite"
+Documentation = "https://github.com/vanedaltro/termite/blob/main/docs/install.md#python"
+Source = "https://github.com/vanedaltro/termite"
+Changelog = "https://github.com/vanedaltro/termite/blob/main/CHANGELOG.md"
+Issues = "https://github.com/vanedaltro/termite/issues"
+
+[tool.setuptools]
+packages = ["termite_tui"]
+
+[tool.setuptools.package-data]
+# build-wheel.sh stages the native library here; it is never committed.
+termite_tui = ["libtermite_ffi.so", "libtermite_ffi.dylib"]

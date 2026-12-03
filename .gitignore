@@ -1,3 +1,7 @@
 /target/
 /stage/
 __pycache__/
+# Python wheel build output; build-wheel.sh stages the native library itself.
+/bindings/python/termite_tui/libtermite_ffi.*
+/bindings/python/build/
+/bindings/python/*.egg-info/

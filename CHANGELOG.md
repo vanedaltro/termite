@@ -37,6 +37,9 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
   opt-in termina, termion and termwiz backends, a browser transport, an
   alloc-only renderer for bare-metal targets, SVG export, inspection, and a
   JSON scene protocol shared by every binding.
+- **Python packaging:** the `termite-tui` package on PyPI, as wheels for
+  Linux x86_64 (manylinux_2_28) and macOS arm64 that bundle the native
+  library; `just wheel` builds one locally.
 - **Examples:** a quick-start counter in all six languages, the widget
   gallery, a dashboard, a workspace, showcase scenes, and four example apps
   (launcher, request console, database monitor and calculator).
