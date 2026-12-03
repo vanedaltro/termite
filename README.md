@@ -93,6 +93,34 @@ Milestone 6 covers the terminal UI feature catalog of Textual 8.2.8. The
 
 These captures show frames rendered by Termite's bundled examples.
 
+### Example apps
+
+Four standalone examples show complete application layouts built only from public APIs. Each one runs interactively in a terminal and exports a fixed frame with `--svg`, so the captures below are the same on every run. [Run the example apps](#run-the-example-apps)
+
+#### Tool launcher
+
+A Braille drawing beside styled header text with underlined links, a row of recently used tools with large Digits indices, two bordered recommendation cards with right-aligned tags and wrapped descriptions that mix bold and colored spans, and an item grid whose column count follows the terminal width. The body scrolls with its own scrollbar, and the footer lists the key bindings with grouped hints. Arrow keys, Tab or a click select a card.
+
+![Termite tool launcher with a ringed-planet Braille emblem, three recent tools with large indices, two recommended tools and a grid of instrument cards](docs/screenshots/app-launcher.png)
+
+#### Request console
+
+A floating method select, a URL field, a gradient progress bar and a Send button above a collection tree with colored method prefixes. The request panel holds tabs with an animated tab track, a header table with alternating row colors, and a key field whose completion provider fills both the dimmed inline completion and a suggestion list below it. The response panel shows a read-only, line-numbered JSON document with lexical colors and a highlighted cursor line, a status row with a checkbox and a second select, and a styled border title and subtitle. No request is sent; the response is fixed text.
+
+![Termite request console with a collection tree, a header table, a key field with suggestions, and a line-numbered JSON response](docs/screenshots/app-requests.png)
+
+#### Database monitor
+
+Five bordered stat panels with colored values, a one-row sparkline with per-sample colors, tabs with a tab track, four Braille line charts with tick-labelled time and value axes and overlay legends, and a job table with styled cells. The data comes from fixed formulas and a seeded generator.
+
+![Termite database monitor with five stat panels, a load strip, four Braille time-series charts and a job table](docs/screenshots/app-monitor.png)
+
+#### Calculator
+
+A working calculator: a right-aligned Digits display above a stylesheet-styled grid of buttons, with a double-width zero and colored function and operator keys. It accepts mouse clicks and the keyboard (digits, `.`, `+ - * /`, `=` or Enter, `c`, `n` for +/-, `%` and Backspace).
+
+![Termite calculator showing 355 ÷ 113 = 3.14159292035 above a grid of purple, dark and orange buttons](docs/screenshots/app-calculator.png)
+
 ### Array 07 field notes
 
 A scrollable observation log with content-sized cards, wrapped text, and a retained scroll position as entries are appended. The stream layout uses the shared runtime available to all six language APIs.
@@ -154,6 +182,21 @@ Gallery **F3** shows checkboxes, radio buttons, a select control, a directory tr
 Gallery **F4** shows a chart, calendar, progress bar, sparkline, and custom cell drawing.
 
 ![Termite widget gallery with a line and scatter chart next to a February calendar, above progress and custom drawing](docs/screenshots/gallery-visuals.png)
+
+## Run the example apps
+
+```sh
+cargo run --locked -p termite-tui --example launcher
+cargo run --locked -p termite-tui --example requests
+cargo run --locked -p termite-tui --example monitor
+cargo run --locked -p termite-tui --example calculator
+```
+
+Press Escape to exit any app; `q` also exits the launcher, monitor and
+calculator. In the request console, Right accepts the key field's completion
+and Right or a click opens a collection folder. Add `--svg` to export a fixed
+frame to standard output: 120 × 40 for the launcher and request console,
+150 × 52 for the monitor and 78 × 29 for the calculator.
 
 ## Run the Array 07 showcase
 
