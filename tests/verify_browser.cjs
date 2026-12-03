@@ -1862,8 +1862,11 @@ async function verifyHeaderClock(page) {
             const text = cells.slice(30, 40).map((cell) => cell.symbol).join("");
             return /^ \d\d:\d\d:\d\d $/.test(text) && text !== first;
         }, first, {timeout: 3000});
-        assert.ok(await page.evaluate((inputs) => window.termiteFrames.slice(inputs)
-            .every((event) => event.input.kind === "pointer" && event.input.pointer === "move"), inputs));
+        // Name any other input that reached the host, so a failure shows what arrived.
+        const unexpected = await page.evaluate((inputs) => window.termiteFrames.slice(inputs)
+            .filter((event) => !(event.input.kind === "pointer" && event.input.pointer === "move"))
+            .map((event) => JSON.stringify(event.input)), inputs);
+        assert.deepEqual(unexpected, [], `input other than the heartbeat reached the host: ${unexpected.join(", ")}`);
         // The clock cells expand the header like the rest of it and dispatch no action.
         await page.mouse.click(35 * 8 + 4, 8);
         await page.waitForFunction(() => {
