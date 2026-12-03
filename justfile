@@ -45,6 +45,19 @@ release:
 ffi:
     cargo build --locked -p termite-tui-ffi
 
+# Build the `termite-tui` Python wheel with the bundled library into target/wheels.
+[group('build')]
+wheel:
+    bindings/python/build-wheel.sh
+
+# Install the newest built wheel in a fresh virtual environment and run it headless.
+[group('test')]
+wheel-check: wheel
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')/wheels"
+    tests/verify_python_wheel.sh "$(ls -t "$dir"/termite_tui-*.whl | head -n 1)"
+
 # Type-check every crate, target and optional feature.
 [group('build')]
 check:
@@ -83,10 +96,10 @@ fmt:
 fmt-check:
     cargo fmt --all -- --check
 
-# Run clippy across the workspace.
+# Run clippy across every crate, target and feature, failing on warnings.
 [group('quality')]
 lint:
-    cargo clippy --locked --workspace --all-targets
+    cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
 # Validate the OpenSpec specifications strictly.
 [group('quality')]
@@ -97,6 +110,11 @@ spec:
 [group('quality')]
 snippets:
     python3 tests/verify_readme_snippets.py
+
+# Check that the crates and the Python package share one version.
+[group('quality')]
+version-check:
+    python3 tests/verify_versions.py
 
 # Check that no release profile pulls in a Ratatui package.
 [group('quality')]
@@ -135,6 +153,11 @@ test-file name *args:
 test-filter filter:
     cargo test --locked --workspace --all-targets {{ filter }} -- --nocapture
 
+# Measure Rust test coverage (needs cargo-llvm-cov); `just coverage --open` shows the HTML report.
+[group('test')]
+coverage *args:
+    cargo llvm-cov --locked --workspace {{ if args == "" { "--summary-only" } else { "--html " + args } }}
+
 # Replay shared fixtures natively, e.g. `just replay` or `just replay select-search`.
 [group('test')]
 replay *fixtures:
@@ -164,11 +187,11 @@ browser:
 
 # Fast local gate: format, Rust tests, native replay, specs and README snippets.
 [group('test')]
-verify: fmt-check test replay spec snippets
+verify: fmt-check test replay spec snippets version-check
 
 # Everything CI runs, plus the browser and all-feature checks.
 [group('test')]
-ci: fmt-check test-msrv check deps audit package replay spec snippets browser consumers
+ci: fmt-check lint test-msrv check deps audit package version-check replay spec snippets wheel-check browser consumers
 
 # ─── Run ────────────────────────────────────────────────────────────────────
 

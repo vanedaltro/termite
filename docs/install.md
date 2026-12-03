@@ -78,8 +78,38 @@ c++ -std=c++20 -I "$termite_prefix/include" "$termite_source/examples/cpp/counte
 
 ## Python
 
-Use Python 3.9 or later. Copy the package into a virtual environment
-and place the native library next to its `__init__.py`.
+Use Python 3.9 or later.
+
+### From PyPI
+
+Once a release is published, install the `termite-tui` wheel. It bundles
+the native library, so `TERMITE_LIBRARY` is not needed. Wheels are built
+for Linux x86_64 (manylinux, glibc 2.28 or later) and macOS 11 or later on
+Apple silicon.
+
+```sh
+python3 -m pip install termite-tui
+python3 -c 'import termite_tui as t; s = t.Session(headless=True); print(hex(s.abi_version)); s.close()'
+```
+
+### From a local wheel
+
+`just wheel` (or `bindings/python/build-wheel.sh`) builds the release
+library and a wheel for the current platform into `target/wheels`. It
+needs Rust and Python with pip. `just wheel-check` also installs that
+wheel in a fresh virtual environment and runs it headless.
+
+```sh
+just wheel
+python3 -m venv "$termite_prefix/venv"
+"$termite_prefix/venv/bin/python" -m pip install "$termite_source"/target/wheels/termite_tui-*.whl
+"$termite_prefix/venv/bin/python" "$termite_source/examples/python/counter.py" --headless
+```
+
+### From source
+
+Copy the package into a virtual environment and place the native library
+next to its `__init__.py`.
 
 ```sh
 python3 -m venv --without-pip "$termite_prefix/venv"

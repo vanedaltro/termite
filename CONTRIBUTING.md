@@ -31,6 +31,18 @@ CI runs the same checks on Ubuntu and macOS, plus Chromium, the optional
 terminal backends, the embedded build and a dependency and license audit
 (`cargo deny check`).
 
+## Releases
+
+Bump the version in every published crate and in
+`bindings/python/pyproject.toml` together (`just version-check` fails when
+they differ), add a `CHANGELOG.md` section, and push a `vX.Y.Z` tag. The
+[release workflow](.github/workflows/release.yml) builds the C library
+archives and the Python wheels, creates the GitHub release and publishes to
+crates.io and PyPI. Its header comment lists the one-time setup: the
+`CARGO_REGISTRY_TOKEN` secret, and for PyPI a Trusted Publisher on pypi.org
+plus the `pypi` environment and the `PUBLISH_PYPI=true` repository variable.
+Running the workflow by hand is a dry run that publishes nothing.
+
 ## How changes are specified
 
 Behavior is specified with [OpenSpec](https://github.com/Fission-AI/OpenSpec)

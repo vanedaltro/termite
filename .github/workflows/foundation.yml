@@ -33,6 +33,69 @@ jobs:
         # termite-render dependency against the freshly packaged copy.
         run: cargo package --locked -p termite-render -p termite-tui
 
+  clippy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install a pinned clippy
+        # Pinned so a new Rust release's lints cannot break CI unannounced.
+        # Bump deliberately and fix any new warnings in the same change.
+        run: rustup toolchain install 1.99.1 --profile minimal --component clippy
+      - name: Lint every crate, target and feature
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust with LLVM tools
+        run: rustup toolchain install 1.99.1 --profile minimal --component llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Measure Rust test coverage
+        # Reports only. Coverage counts the Rust tests; the six-language
+        # replays and live terminal checks run in other processes and are
+        # not included.
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+        run: |
+          cargo llvm-cov --locked --workspace --lcov --output-path lcov.info
+          {
+            echo '### Rust test coverage'
+            echo '```'
+            cargo llvm-cov report --summary-only | tail -1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: lcov.info
+
+  python-wheel:
+    # The release builds manylinux wheels in a container; this keeps the
+    # packaging itself from rotting between releases.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # The last entry is the default `python3`; 3.9 is the oldest supported.
+          python-version: |
+            3.9
+            3.13
+      - name: Check the crate and Python package versions agree
+        run: python3 tests/verify_versions.py
+      - name: Build the wheel
+        run: bindings/python/build-wheel.sh wheels
+      - name: Install the wheel in fresh virtual environments and run it headless
+        run: |
+          for python in python3.9 python3.13; do
+              tests/verify_python_wheel.sh wheels/*.whl "$python"
+          done
+
   consumers:
     strategy:
       fail-fast: false

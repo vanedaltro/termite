@@ -290,6 +290,8 @@ fn resize(session: &mut Session, columns: u16, rows: u16) {
 }
 
 #[test]
+// One bucket holding the single sample is a one-element array of ranges.
+#[allow(clippy::single_range_in_vec_init)]
 fn sparkline_buckets_cover_the_series_in_order() {
     use termite::sparkline_buckets;
 

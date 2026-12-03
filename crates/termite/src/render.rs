@@ -1282,11 +1282,11 @@ impl Frame {
                     let glyph = edge.kind.glyphs().left;
                     self.paint_edge((bounds.x, y), clip, edge, glyph, paint, merge);
                 }
-                if last_column != bounds.x || left.is_none() {
-                    if let Some(edge) = right {
-                        let glyph = edge.kind.glyphs().right;
-                        self.paint_edge((last_column, y), clip, edge, glyph, paint, merge);
-                    }
+                if (last_column != bounds.x || left.is_none())
+                    && let Some(edge) = right
+                {
+                    let glyph = edge.kind.glyphs().right;
+                    self.paint_edge((last_column, y), clip, edge, glyph, paint, merge);
                 }
             }
         }
@@ -1390,8 +1390,8 @@ impl Frame {
                 self.paint_effects.mark(index..end);
                 if let Some(targets) = targets.as_deref_mut() {
                     clear_attributes(&mut self.attributes, index..end);
-                    for offset in index..end {
-                        cells[offset] = Cell {
+                    for (offset, cell) in cells.iter_mut().enumerate().take(end).skip(index) {
+                        *cell = Cell {
                             style: Style {
                                 background: style.background,
                                 ..Style::default()
@@ -3432,9 +3432,11 @@ impl<'view> Painter<'_, 'view> {
             Kind::Column(children) => children
                 .iter()
                 .filter_map(|child| {
-                    self.node_flow_edge(child)
-                        .is_none()
-                        .then(|| self.intrinsic_columns(child))
+                    if self.node_flow_edge(child).is_none() {
+                        Some(self.intrinsic_columns(child))
+                    } else {
+                        None
+                    }
                 })
                 .max()
                 .unwrap_or(0),

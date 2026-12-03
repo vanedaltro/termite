@@ -214,6 +214,59 @@ impl CellBuffer {
     }
 }
 
+/// Write one complete glyph through a clip range within a single row. Returns
+/// the occupied range that was replaced, allowing callers to discard metadata.
+pub fn replace_cells(
+    cells: &mut [Cell],
+    start: usize,
+    symbol: &str,
+    width: u16,
+    style: Style,
+    clip: Range<usize>,
+) -> Option<Range<usize>> {
+    let end = start.checked_add(usize::from(width))?;
+    if width == 0 || start < clip.start || end > clip.end || clip.end > cells.len() {
+        return None;
+    }
+    if symbol.width() != usize::from(width)
+        || symbol.graphemes(true).count() != 1
+        || symbol.chars().any(char::is_control)
+    {
+        return None;
+    }
+    let occupied_start = |mut index: usize| -> Option<usize> {
+        while cells[index].width == 0 {
+            if index == clip.start {
+                return None;
+            }
+            index -= 1;
+        }
+        Some(index)
+    };
+    let old_start = occupied_start(start)?;
+    let old_last = occupied_start(end - 1)?;
+    let old_end = old_last.checked_add(usize::from(cells[old_last].width))?;
+    if old_end > clip.end || old_end < end {
+        return None;
+    }
+    for cell in &mut cells[old_start..old_end] {
+        *cell = Cell::default();
+    }
+    cells[start] = Cell {
+        symbol: symbol.into(),
+        style,
+        width,
+    };
+    for cell in &mut cells[start + 1..end] {
+        *cell = Cell {
+            symbol: String::new(),
+            style,
+            width: 0,
+        };
+    }
+    Some(old_start..old_end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -283,57 +336,4 @@ mod tests {
         composed.clear(area);
         assert_eq!(composed, CellBuffer::new(size).unwrap());
     }
-}
-
-/// Write one complete glyph through a clip range within a single row. Returns
-/// the occupied range that was replaced, allowing callers to discard metadata.
-pub fn replace_cells(
-    cells: &mut [Cell],
-    start: usize,
-    symbol: &str,
-    width: u16,
-    style: Style,
-    clip: Range<usize>,
-) -> Option<Range<usize>> {
-    let end = start.checked_add(usize::from(width))?;
-    if width == 0 || start < clip.start || end > clip.end || clip.end > cells.len() {
-        return None;
-    }
-    if symbol.width() != usize::from(width)
-        || symbol.graphemes(true).count() != 1
-        || symbol.chars().any(char::is_control)
-    {
-        return None;
-    }
-    let occupied_start = |mut index: usize| -> Option<usize> {
-        while cells[index].width == 0 {
-            if index == clip.start {
-                return None;
-            }
-            index -= 1;
-        }
-        Some(index)
-    };
-    let old_start = occupied_start(start)?;
-    let old_last = occupied_start(end - 1)?;
-    let old_end = old_last.checked_add(usize::from(cells[old_last].width))?;
-    if old_end > clip.end || old_end < end {
-        return None;
-    }
-    for cell in &mut cells[old_start..old_end] {
-        *cell = Cell::default();
-    }
-    cells[start] = Cell {
-        symbol: symbol.into(),
-        style,
-        width,
-    };
-    for cell in &mut cells[start + 1..end] {
-        *cell = Cell {
-            symbol: String::new(),
-            style,
-            width: 0,
-        };
-    }
-    Some(old_start..old_end)
 }

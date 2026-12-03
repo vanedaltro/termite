@@ -231,7 +231,7 @@ fn time_axis() -> ChartAxis {
         format!("10:{:02}:{:02}", 34 + seconds / 60, seconds % 60)
     });
     ChartAxis::new(0.0, (SAMPLES - 1) as f64)
-        .with_ticks(ticks.map(|tick| RichText::plain(tick)))
+        .with_ticks(ticks.map(RichText::plain))
         .with_alignment(ChartAlignment::Center)
         .with_style(colored(MUTED))
 }

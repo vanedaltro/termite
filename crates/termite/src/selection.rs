@@ -205,8 +205,7 @@ fn caret(glyphs: &[SelectionGlyph], text: &str, column: i32, row: i32) -> usize 
             return first.source;
         }
         let before = on_row
-            .filter(|glyph| glyph.column <= column)
-            .last()
+            .rfind(|glyph| glyph.column <= column)
             .unwrap_or(first);
         return grapheme_end(text, before.source);
     }
