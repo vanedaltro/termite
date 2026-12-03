@@ -5134,7 +5134,11 @@ impl<'view> Painter<'_, 'view> {
                 }
             }
             Kind::Panes(panes) if panes.has_header() => {
-                let text = panes.header(self.details.selectors.focus == Some(node.key));
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let text = panes.header_parts(
+                    self.details.selectors.focus == Some(node.key),
+                    parts.as_ref(),
+                );
                 let header = Rect {
                     height: panes.label_rows(bounds.width).min(bounds.height.max(1)),
                     ..bounds
@@ -5175,7 +5179,7 @@ impl<'view> Painter<'_, 'view> {
                             let shift = i64::from(column) - i64::from(scroll);
                             (start as i64 + shift, end as i64 + shift)
                         });
-                    let bar = crate::panes::track_bar(bounds.width, indicator);
+                    let bar = crate::panes::track_bar(bounds.width, indicator, parts.as_ref());
                     let track = Rect {
                         y: bounds.y + 1,
                         height: 1,

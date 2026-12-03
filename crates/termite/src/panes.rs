@@ -9,7 +9,9 @@ use crate::{
     AttributedRichText, AttributedTextSpan, Color, Error, Frame, InteractionInput, Invalidation,
     Key, KeyPhase, KeySymbol, Modifiers, Node, PointerButton, PointerKind, Session, TextAlign,
     TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, Underline, ViewError, WidgetOutcome,
-    label, view::Kind,
+    label,
+    parts::{Part, PartStyle, WidgetParts},
+    view::Kind,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -402,8 +404,18 @@ impl Panes {
     }
 
     pub fn header(&self, focused: bool) -> AttributedRichText {
+        self.header_parts(focused, None)
+    }
+
+    /// The header with stylesheet parts layered over the active tab.
+    pub(crate) fn header_parts(
+        &self,
+        focused: bool,
+        parts: Option<&WidgetParts>,
+    ) -> AttributedRichText {
+        let active = parts.and_then(|parts| parts.get(Part::TabActive));
         let spans = match self.mode {
-            PaneMode::Tabs => (self.tab_spans(focused), false),
+            PaneMode::Tabs => (self.tab_spans(focused, active), false),
             PaneMode::Collapsible => self
                 .items
                 .first()
@@ -450,7 +462,9 @@ impl Panes {
             .with_viewport(0, 0, Some(1))
     }
 
-    fn tab_spans(&self, focused: bool) -> Vec<AttributedTextSpan> {
+    /// Tab captions, with a `tab-active` part layered over the active tab's
+    /// default paint, including its padding and any underline.
+    fn tab_spans(&self, focused: bool, part: Option<PartStyle>) -> Vec<AttributedTextSpan> {
         let mut spans = Vec::new();
         for (index, pane) in self.items.iter().enumerate() {
             if index != 0
@@ -459,6 +473,7 @@ impl Panes {
                 spans.push(TextSpan::plain(divider).into());
             }
             let active = Some(pane.node.key) == self.active;
+            let start = spans.len();
             let style = TextStyle {
                 foreground: active.then_some(Color::Cyan),
                 background: (active && focused).then_some(Color::Indexed(4)),
@@ -494,6 +509,10 @@ impl Panes {
             } else {
                 spans.push(TextSpan::plain(title(pane)).styled(style).into());
             }
+            if active && part.is_some() {
+                let caption = spans.split_off(start);
+                spans.extend(PartStyle::paint_over(part, caption));
+            }
         }
         spans
     }
@@ -502,20 +521,32 @@ impl Panes {
 /// The tab track row: a dim bar with a highlighted run under the indicator columns.
 ///
 /// Cells beside the highlight use half bars, so the highlight reads as a separate segment.
-pub(crate) fn track_bar(width: u16, indicator: Option<(i64, i64)>) -> AttributedRichText {
+/// The `tab-track` part layers over the bar and the `tab-indicator` part over the highlight.
+pub(crate) fn track_bar(
+    width: u16,
+    indicator: Option<(i64, i64)>,
+    parts: Option<&WidgetParts>,
+) -> AttributedRichText {
     const BAR: &str = "━";
-    let track = TextStyle {
-        foreground: Some(Color::Indexed(8)),
-        ..TextStyle::default()
-    };
-    let highlight = TextStyle {
-        foreground: Some(Color::Cyan),
-        ..TextStyle::default()
-    };
+    let part = |part| parts.and_then(|parts| parts.get(part));
+    let track = PartStyle::layer(
+        part(Part::TabTrack),
+        PartStyle::from(TextStyle {
+            foreground: Some(Color::Indexed(8)),
+            ..TextStyle::default()
+        }),
+    );
+    let highlight = PartStyle::layer(
+        part(Part::TabIndicator),
+        PartStyle::from(TextStyle {
+            foreground: Some(Color::Cyan),
+            ..TextStyle::default()
+        }),
+    );
     let (start, end) = indicator
         .filter(|(start, end)| start < end)
         .unwrap_or((i64::MIN, i64::MIN));
-    let mut spans: Vec<(String, TextStyle)> = Vec::new();
+    let mut spans: Vec<(String, PartStyle)> = Vec::new();
     for x in 0..i64::from(width) {
         let (symbol, style) = if (start..end).contains(&x) {
             (BAR, highlight)
@@ -534,7 +565,7 @@ pub(crate) fn track_bar(width: u16, indicator: Option<(i64, i64)>) -> Attributed
     AttributedRichText::new(
         spans
             .into_iter()
-            .map(|(text, style)| TextSpan::plain(text).styled(style).into())
+            .map(|(text, style)| style.span(text))
             .collect(),
     )
     .with_flow(TextAlign::Start, TextOverflow::Clip)

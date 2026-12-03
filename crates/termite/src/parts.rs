@@ -117,10 +117,15 @@ pub(crate) enum Part {
     MarkdownCode,
     MarkdownTableHeader,
     MarkdownTableLine,
+    TabActive,
+    TabTrack,
+    TabIndicator,
+    TreeCursor,
+    TableCursor,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::MarkdownTableLine as usize + 1;
+    pub(crate) const COUNT: usize = Self::TableCursor as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -150,6 +155,11 @@ impl Part {
         Self::MarkdownCode,
         Self::MarkdownTableHeader,
         Self::MarkdownTableLine,
+        Self::TabActive,
+        Self::TabTrack,
+        Self::TabIndicator,
+        Self::TreeCursor,
+        Self::TableCursor,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -183,14 +193,27 @@ impl Part {
             Self::MarkdownCode => "markdown-code",
             Self::MarkdownTableHeader => "markdown-table-header",
             Self::MarkdownTableLine => "markdown-table-line",
+            Self::TabActive => "tab-active",
+            Self::TabTrack => "tab-track",
+            Self::TabIndicator => "tab-indicator",
+            Self::TreeCursor => "tree-cursor",
+            Self::TableCursor => "table-cursor",
         }
     }
 }
 
 /// Resolved part styles for one widget in its current state.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct WidgetParts {
     parts: [Option<PartStyle>; Part::COUNT],
+}
+
+impl Default for WidgetParts {
+    fn default() -> Self {
+        Self {
+            parts: [None; Part::COUNT],
+        }
+    }
 }
 
 impl WidgetParts {

@@ -549,6 +549,10 @@ impl Tree {
             let row = &visible[index];
             let current = focused && self.cursor == Some(row.entry.key);
             let base = PartStyle::from(Self::row_style(current));
+            let base = match parts.get(Part::TreeCursor) {
+                Some(cursor) if current => cursor.over(base),
+                _ => base,
+            };
             let [indent, marker, name, suffix] = self.entry_segments(row);
             match parts.get(Part::TreeGuide) {
                 Some(guide) if row.depth > 0 => {

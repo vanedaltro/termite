@@ -169,6 +169,8 @@ struct CellStyle {
     cursor: Option<TableCursorStyle>,
     hover_background: Option<Color>,
     padding: [u16; 2],
+    /// Text attributes of a `table-cursor` part, layered over a cursor cell's spans.
+    cursor_attributes: TextAttributeOverrides,
     /// A band intersection part layered over the cell's resolved paint.
     part: Option<PartStyle>,
 }
@@ -180,14 +182,20 @@ impl CellStyle {
         style: TextStyle,
         attributes: TextAttributeOverrides,
     ) -> AttributedTextSpan {
-        PartStyle::layer(
-            self.part,
+        let own = PartStyle {
+            style: self.apply(style),
+            attributes,
+        };
+        let own = if self.cursor.is_some() {
             PartStyle {
-                style: self.apply(style),
-                attributes,
-            },
-        )
-        .span(text)
+                style: TextStyle::default(),
+                attributes: self.cursor_attributes,
+            }
+            .over(own)
+        } else {
+            own
+        };
+        PartStyle::layer(self.part, own).span(text)
     }
 
     fn apply(self, span: TextStyle) -> TextStyle {
@@ -1180,6 +1188,20 @@ impl Table {
         let cursor = focused
             .then(|| self.selection())
             .filter(|_| self.show_cursor);
+        // A `table-cursor` part overrides the configured cursor style field
+        // by field, so the color priorities still decide against cell colors.
+        let (cursor_style, cursor_attributes) = match part(Part::TableCursor) {
+            Some(cursor) => (
+                TableCursorStyle {
+                    style: PartStyle::from(cursor.style)
+                        .over(PartStyle::from(self.cursor_style.style))
+                        .style,
+                    ..self.cursor_style
+                },
+                cursor.attributes,
+            ),
+            None => (self.cursor_style, TextAttributeOverrides::default()),
+        };
         let header = [Part::TableHeaderHover, Part::TableHeaderCursor];
         let fixed = [Part::TableFixedHover, Part::TableFixedCursor];
         let (left, top) = self.offsets_in(bounds);
@@ -1245,7 +1267,8 @@ impl Table {
                             bold: Some(true),
                             ..row_style
                         },
-                        cursor: selected.then_some(self.cursor_style),
+                        cursor: selected.then_some(cursor_style),
+                        cursor_attributes,
                         hover_background: hover,
                         padding: self.cell_padding,
                         part: (!footer)
@@ -1279,7 +1302,8 @@ impl Table {
                 };
                 let style = CellStyle {
                     row: row_style,
-                    cursor: selected.then_some(self.cursor_style),
+                    cursor: selected.then_some(cursor_style),
+                    cursor_attributes,
                     hover_background: hover,
                     padding: self.cell_padding,
                     part,
