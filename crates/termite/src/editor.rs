@@ -1214,6 +1214,8 @@ impl Editor {
         .into_text()
     }
 
+    // The paint inputs mirror the editor state they come from.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn display_for_widget(
         &self,
         selection_style: TextStyle,
@@ -1238,6 +1240,8 @@ impl Editor {
         )
     }
 
+    // The paint inputs mirror the editor state they come from.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn display_wrapped(
         &self,
         selection_style: TextStyle,

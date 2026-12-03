@@ -33,6 +33,47 @@ jobs:
         # termite-render dependency against the freshly packaged copy.
         run: cargo package --locked -p termite-render -p termite-tui
 
+  clippy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install a pinned clippy
+        # Pinned so a new Rust release's lints cannot break CI unannounced.
+        # Bump deliberately and fix any new warnings in the same change.
+        run: rustup toolchain install 1.99.1 --profile minimal --component clippy
+      - name: Lint every crate, target and feature
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust with LLVM tools
+        run: rustup toolchain install 1.99.1 --profile minimal --component llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Measure Rust test coverage
+        # Reports only. Coverage counts the Rust tests; the six-language
+        # replays and live terminal checks run in other processes and are
+        # not included.
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+        run: |
+          cargo llvm-cov --locked --workspace --lcov --output-path lcov.info
+          {
+            echo '### Rust test coverage'
+            echo '```'
+            cargo llvm-cov report --summary-only | tail -1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: lcov.info
+
   consumers:
     strategy:
       fail-fast: false

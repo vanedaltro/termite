@@ -83,10 +83,10 @@ fmt:
 fmt-check:
     cargo fmt --all -- --check
 
-# Run clippy across the workspace.
+# Run clippy across every crate, target and feature, failing on warnings.
 [group('quality')]
 lint:
-    cargo clippy --locked --workspace --all-targets
+    cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
 # Validate the OpenSpec specifications strictly.
 [group('quality')]
@@ -135,6 +135,11 @@ test-file name *args:
 test-filter filter:
     cargo test --locked --workspace --all-targets {{ filter }} -- --nocapture
 
+# Measure Rust test coverage (needs cargo-llvm-cov); `just coverage --open` shows the HTML report.
+[group('test')]
+coverage *args:
+    cargo llvm-cov --locked --workspace {{ if args == "" { "--summary-only" } else { "--html " + args } }}
+
 # Replay shared fixtures natively, e.g. `just replay` or `just replay select-search`.
 [group('test')]
 replay *fixtures:
@@ -168,7 +173,7 @@ verify: fmt-check test replay spec snippets
 
 # Everything CI runs, plus the browser and all-feature checks.
 [group('test')]
-ci: fmt-check test-msrv check deps audit package replay spec snippets browser consumers
+ci: fmt-check lint test-msrv check deps audit package replay spec snippets browser consumers
 
 # ─── Run ────────────────────────────────────────────────────────────────────
 

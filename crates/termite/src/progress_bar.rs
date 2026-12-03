@@ -336,9 +336,7 @@ impl ProgressBar {
 
     /// Whole seconds until completion, or `None` when no estimate is available.
     pub fn eta(&self, now: Duration) -> Option<u64> {
-        if self.total.is_none() {
-            return None;
-        }
+        self.total?;
         self.eta.estimate(now).0
     }
 

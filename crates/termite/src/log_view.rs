@@ -43,6 +43,8 @@ impl LogWidth {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+// Writes are short-lived values consumed as they are applied.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum LogWrite {
     Entries(Vec<Vec<AttributedTextSpan>>),
     Wrapped(Vec<AttributedTextSpan>, LogWidth, Option<NonZeroU16>),

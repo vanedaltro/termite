@@ -39,6 +39,8 @@ pub(crate) struct LiveTerminal {
     needs_clear: bool,
 }
 
+// One surface exists per live session, so boxing the panel saves nothing.
+#[allow(clippy::large_enum_variant)]
 enum Surface {
     Fullscreen(Box<Fullscreen>),
     Panel(Panel),
@@ -707,7 +709,7 @@ mod tests {
         // keeps its other flags.
         unsafe {
             let mut action: libc::sigaction = std::mem::zeroed();
-            action.sa_sigaction = ignore as usize;
+            action.sa_sigaction = ignore as *const () as usize;
             action.sa_flags = libc::SA_RESTART;
             assert_eq!(
                 libc::sigaction(libc::SIGUSR2, &action, std::ptr::null_mut()),

@@ -188,6 +188,8 @@ pub(crate) struct Fullscreen {
     previous: Option<Frame>,
 }
 
+// One device exists per live session; boxing it would only add indirection.
+#[allow(clippy::large_enum_variant)]
 enum Device {
     Crossterm(io::Stdout),
     #[cfg(all(unix, feature = "backend-termion"))]

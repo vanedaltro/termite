@@ -3980,10 +3980,10 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 .map(str::parse)
                 .collect::<Result<_, _>>()
                 .ok()?;
-            match values.as_slice() {
-                &[all] => [all; 4],
-                &[vertical, horizontal] => [vertical, horizontal, vertical, horizontal],
-                &[top, right, bottom, left] => [top, right, bottom, left],
+            match *values.as_slice() {
+                [all] => [all; 4],
+                [vertical, horizontal] => [vertical, horizontal, vertical, horizontal],
+                [top, right, bottom, left] => [top, right, bottom, left],
                 _ => return None,
             }
         };
