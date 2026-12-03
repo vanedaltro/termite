@@ -457,8 +457,9 @@ cargo run --locked -p termite-tui --example calculator
 ```
 
 Press Escape to exit any app; `q` also exits the launcher, monitor and
-calculator. In the request console, Right accepts the key field's completion
-and Right or a click opens a collection folder. Add `--svg` to export a fixed
+calculator. In the request console, Right accepts the key field's completion.
+The collection tree starts with its folders open; Left closes the folder under
+the cursor and Right opens it again. Add `--svg` to export a fixed
 frame to standard output: 120 × 40 for the launcher and request console,
 150 × 52 for the monitor and 78 × 29 for the calculator.
 

@@ -1040,6 +1040,24 @@ impl Node {
         self.visit_children_mut(|child| child.observe_progress(now));
     }
 
+    /// Open the declared branches of mounted trees and collect the directory
+    /// requests that expansion issued, in traversal order.
+    pub(crate) fn open_initial_trees(
+        &mut self,
+        ticket: &mut u64,
+        requests: &mut Vec<(Key, crate::WidgetOutcome)>,
+    ) {
+        if let Kind::Widget(crate::Widget::Tree(tree)) = &mut self.kind {
+            let key = self.key;
+            requests.extend(
+                tree.open_initial(ticket)
+                    .into_iter()
+                    .map(|outcome| (key, outcome)),
+            );
+        }
+        self.visit_children_mut(|child| child.open_initial_trees(ticket, requests));
+    }
+
     pub(crate) fn visit_children_mut(&mut self, mut visit: impl FnMut(&mut Node)) {
         match &mut self.kind {
             Kind::Row(children) | Kind::Column(children) => children.iter_mut().for_each(visit),
