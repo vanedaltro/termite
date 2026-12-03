@@ -451,7 +451,7 @@ Use `link-color`, `link-background`, and `link-style` to style inline action tar
 
 ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, and `-style` declarations, such as `cursor-line-background` or `bracket-match-style`. Part colors accept named colors, hex values, and tokens, but not `auto` or alpha percentages. The style properties accept the `text-style` flags, including `not` and `none`. Each part resolves in its owner's current state, so `#doc:focus { caret-background: red; }` styles the caret only while the editor has focus. A stylesheet reload repaints parts and keeps the mounted widget and its cursor, selection, and scroll position. A part without declarations keeps the widget's default paint, and an unset property leaves the corresponding value of the layer below unchanged.
 
-- Editors support `caret`, `selection`, `placeholder`, `suggestion`, `gutter`, `cursor-line`, and `bracket-match`. `suggestion` layers over the muted default of a provider completion suffix shown after the caret of a focused field. `selection` layers over the default selection paint, and `caret` layers over the effective selection paint. `gutter` styles the line-number column, which keeps its own style on the cursor line. `cursor-line` and `bracket-match` are the stylesheet layer of the editor's `options.cursor_line` and `options.matching_bracket` decorations described below: they cover the same cells, follow the same bracket rules, and declaring either part turns its decoration on even when the option is absent. Each part property layers over the matching field of the option's style, so `options.cursor_line: {"background": 492}` with `cursor-line-color: red` paints red text on color 492. `cursor-line` covers every display row of the caret's line, including soft-wrapped rows, and extends from the end of the text to the editor's right edge. `bracket-match` styles the bracket after the caret and its partner while the selection is empty. As in the pinned TextArea, both also paint while the editor is unfocused; use `:focus` rules to limit them to the focused editor. From bottom to top, text cells layer the cursor line, syntax colors, the bracket match, the selection, and the caret. Field editors take both parts like document editors. Masked fields and fields with a `template` never paint either part, as with the options. These parts change paint only, so line wrapping, tab expansion, pointer hits, and the caret position use the same geometry with or without them.
+- Editors support `caret`, `selection`, `placeholder`, `suggestion`, `gutter`, `cursor-line`, and `bracket-match`, and fields with a suggestion menu also take `suggestion-menu` and `suggestion-menu-highlight` (ABI 1.NEXT) for its rows and its highlighted row. `suggestion` layers over the muted default of a provider completion suffix shown after the caret of a focused field. `selection` layers over the default selection paint, and `caret` layers over the effective selection paint. `gutter` styles the line-number column, which keeps its own style on the cursor line. `cursor-line` and `bracket-match` are the stylesheet layer of the editor's `options.cursor_line` and `options.matching_bracket` decorations described below: they cover the same cells, follow the same bracket rules, and declaring either part turns its decoration on even when the option is absent. Each part property layers over the matching field of the option's style, so `options.cursor_line: {"background": 492}` with `cursor-line-color: red` paints red text on color 492. `cursor-line` covers every display row of the caret's line, including soft-wrapped rows, and extends from the end of the text to the editor's right edge. `bracket-match` styles the bracket after the caret and its partner while the selection is empty. As in the pinned TextArea, both also paint while the editor is unfocused; use `:focus` rules to limit them to the focused editor. From bottom to top, text cells layer the cursor line, syntax colors, the bracket match, the selection, and the caret. Field editors take both parts like document editors. Masked fields and fields with a `template` never paint either part, as with the options. These parts change paint only, so line wrapping, tab expansion, pointer hits, and the caret position use the same geometry with or without them.
 - ABI 1.NEXT gives editors with the built-in lexical `syntax` option (`rust` or `json`) the token parts `syntax-keyword`, `syntax-string`, `syntax-key`, `syntax-number`, `syntax-comment`, and `syntax-punctuation`, so a stylesheet themes the lexical colors without the optional `syntax` library feature. Each part layers over its token's default paint: keywords use color 5 (Rust keywords, and `true`, `false` and `null` in JSON), strings color 2, numbers color 3, and Rust `//` and nested `/* */` comments color 8. `syntax-key` styles a JSON object key, a string whose next non-space character is `:`, and defaults to the string color, so `syntax-key-color: cyan` tells keys from string values while an editor without the part paints exactly as before. Rust strings are never keys. `syntax-punctuation` styles brackets and delimiters (`{ } [ ] , :` in JSON, plus `( ) ; .` in Rust) and has no default paint. The names follow the `keyword`, `string`, `number`, `comment`, and `punctuation` capture names of [syntax themes](#editor-syntax-profiles), and `syntax-key` corresponds to the `json.label` and `property` captures. The parts resolve in the editor's current state, so `#doc:focus { syntax-keyword-color: red; }` applies only while it has focus and `!important` wins over a state rule. They take the place of the syntax colors in the editor layer order above, under the bracket match, selection, and caret. A `syntax_profile` paints from its theme and ignores these parts, masked fields never paint syntax, and formatted log `highlight` keeps its default colors.
 - Toggles and expanded choice lists support `indicator`, `indicator-selected`, `option-highlight`, and `option-disabled`. `option-highlight` layers over the focused cursor row's default paint, and `option-disabled` layers over a disabled row. `indicator` styles the `[ ]`, `( )`, or `on`/`off` marker over its row. `slider` layers over `indicator` on a switch's `on`/`off` marker, and `indicator-selected` styles a selected marker on top. `option-separator` layers over the muted rule of a separator row. Row text and widths stay the same.
 - Trees support `tree-guide`, `tree-folder`, `tree-file`, `tree-extension`, and `tree-hidden`. Declaring a `tree-guide` property replaces each two-cell indentation unit with `├─`, `└─`, `│ `, or blank guide cells in that style; without one, trees keep their space indentation. Guides use the same cells as the indentation, so labels, markers, row hits, and measured widths stay the same. The directory parts style entries listed by a directory provider and entries whose children come from a directory path. `tree-folder` styles a branch's marker and label, and `tree-file` a leaf's. `tree-extension` styles a file label from its last `.` when that is not the first character, and `tree-hidden` styles a label starting with `.`. From bottom to top, a label layers the row's cursor paint, the folder or file part, the extension, and the hidden part. Status suffixes keep the row paint.
@@ -918,6 +918,47 @@ outcome includes the selected keys in view order.
   mode rejects the option, as do `max_length: 0`, an unknown `type` and
   an invalid pattern. Rust exposes `FieldRestriction`, `FieldInputType`,
   `Editor::set_restriction` and `EditEvent::Restricted`.
+- ABI 1.NEXT adds field suggestion menus. Set a field's
+  `suggestion_menu` option to `true`, or to an object with `rows` (a
+  positive number of visible candidate rows, default 6), to list the
+  field's candidates in a floating menu while it has focus. The menu uses
+  the floating select's surface, so it paints over the screen below
+  popovers, tooltips and notifications, owns pointer input over its rows,
+  and has one cell of padding on each side. It is as wide as the field
+  and sits on the rows below it, or above it when the rows below would
+  leave the screen, then clamps to the screen. Candidates are the
+  provider's visible `completion` first, then the matching static
+  `suggestions` (case-sensitive prefix up to the caret) in their order,
+  without duplicates or the current value. An edit that changes the value
+  (typing, paste, deletion, cut, undo and redo) opens the menu with its
+  first candidate highlighted, and an edit that empties the field closes
+  it. The menu shows only while at least one candidate matches, so a
+  provider result that arrives later shows it. Down opens a closed menu
+  that has candidates, including on an empty field. While the menu is
+  open, Up and Down move the highlight without wrapping and scroll it into
+  view, Enter or Tab accepts it, and Escape closes the menu without
+  changing the value. These keys without modifiers win over application
+  shortcuts only while the menu is open (or, for Down, while it can
+  open); otherwise Enter submits, Tab moves focus and shortcuts apply as
+  usual. A primary press on a row accepts that row, the wheel scrolls the
+  rows without moving the highlight, a press on the field moves the caret
+  and keeps the menu, and a press anywhere else closes it. Losing focus
+  closes the menu. Accepting replaces the whole value as one undoable
+  edit, puts the caret at its end, closes the menu and reports the same
+  `changed` edit and `field_validation` events as typing. A candidate the
+  field's `restrict` option rejects reports `restricted` like
+  `apply_editor_suggestion`, keeps the value and keeps the menu open with
+  that candidate highlighted. Masked fields, fields with a `template` and
+  document editors reject the option; a field that is later masked or
+  read-only keeps its menu closed. `widget_state` adds `suggestion_menu`
+  with `open`, the `highlighted` candidate index (null while closed),
+  `scroll`, the current `candidates` and the painted `bounds` (`x`, `y`,
+  `width`, `height`, or null). Rows report the `pointer` shape and the
+  field keeps `text`. The `suggestion-menu` part styles every row and
+  `suggestion-menu-highlight` styles the highlighted row over a default
+  cyan bold highlight. Rust exposes `FieldSuggestionMenu`,
+  `Editor::set_suggestion_menu`, `Editor::suggestion_menu_candidates`,
+  `Session::field_suggestion_menu` and `FieldSuggestionMenuState`.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
   `options`, `multi_select`, or `list`), `items` with a unique numeric
   `key`, `label`, and optional `disabled`, and an optional `rows`.

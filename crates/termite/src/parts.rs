@@ -128,10 +128,12 @@ pub(crate) enum Part {
     TabIndicator,
     TreeCursor,
     TableCursor,
+    SuggestionMenu,
+    SuggestionMenuHighlight,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::TableCursor as usize + 1;
+    pub(crate) const COUNT: usize = Self::SuggestionMenuHighlight as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -172,6 +174,8 @@ impl Part {
         Self::TabIndicator,
         Self::TreeCursor,
         Self::TableCursor,
+        Self::SuggestionMenu,
+        Self::SuggestionMenuHighlight,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -216,6 +220,8 @@ impl Part {
             Self::TabIndicator => "tab-indicator",
             Self::TreeCursor => "tree-cursor",
             Self::TableCursor => "table-cursor",
+            Self::SuggestionMenu => "suggestion-menu",
+            Self::SuggestionMenuHighlight => "suggestion-menu-highlight",
         }
     }
 }

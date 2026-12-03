@@ -1409,8 +1409,38 @@ impl Session {
             return Err(Error::InvalidView(ViewError::UnsupportedProperty(key)));
         };
         let event = widget.editor.apply_suggestion(index);
+        self.report_suggestion_edit(key, event, geometry)
+    }
+
+    /// Accept a suggestion menu candidate as one edit. The menu closes unless
+    /// the field's restriction rejected the candidate.
+    pub(crate) fn accept_field_menu_candidate(
+        &mut self,
+        key: Key,
+        candidate: &str,
+    ) -> Result<EditEvent, Error> {
+        let geometry = self.refresh_frame()?.widget_geometry(key);
+        let Some(Widget::Editor(widget)) = self.widget_mut(key) else {
+            return Ok(EditEvent::Ignored);
+        };
+        let event = widget.editor.accept_menu_candidate(candidate);
+        if event != EditEvent::Restricted {
+            widget.editor.close_suggestion_menu();
+        }
+        self.invalidate(Invalidation::Paint);
+        self.report_suggestion_edit(key, event, geometry)
+    }
+
+    /// Reveal the caret and report an applied suggestion like a typed edit.
+    fn report_suggestion_edit(
+        &mut self,
+        key: Key,
+        event: EditEvent,
+        geometry: Option<crate::Geometry>,
+    ) -> Result<EditEvent, Error> {
         if event == EditEvent::Changed
             && let Some(geometry) = geometry
+            && let Some(Widget::Editor(widget)) = self.widget_mut(key)
         {
             widget.reveal_caret(geometry.bounds.width, geometry.bounds.height);
         }
@@ -1551,10 +1581,16 @@ impl Session {
     }
 
     pub(crate) fn dismiss_select(&mut self, key: Key) {
-        if let Some(Widget::Choice(choice)) = self.widget_mut(key)
-            && choice.dismiss()
-        {
-            self.invalidate(Invalidation::Layout);
+        let invalidation = match self.widget_mut(key) {
+            Some(Widget::Choice(choice)) => choice.dismiss().then_some(Invalidation::Layout),
+            Some(Widget::Editor(widget)) => widget
+                .editor
+                .close_suggestion_menu()
+                .then_some(Invalidation::Paint),
+            _ => None,
+        };
+        if let Some(invalidation) = invalidation {
+            self.invalidate(invalidation);
         }
     }
 
@@ -1797,6 +1833,15 @@ impl Session {
             return Ok(false);
         };
         let rows_changed = widget.rows() != before;
+        if let (
+            Widget::Editor(editor),
+            WidgetOutcome::Edit {
+                event: EditEvent::Changed | EditEvent::Cut(_),
+            },
+        ) = (&mut *widget, &outcome)
+        {
+            editor.editor.reopen_suggestion_menu();
+        }
         let tree_width_changed = matches!(
             outcome,
             WidgetOutcome::TreeExpanded { .. } | WidgetOutcome::DirectoryRequested { .. }

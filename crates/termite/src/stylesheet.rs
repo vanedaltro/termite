@@ -466,6 +466,12 @@ enum Property {
     PartTableCursorColor,
     PartTableCursorBackground,
     PartTableCursorStyle,
+    PartSuggestionMenuColor,
+    PartSuggestionMenuBackground,
+    PartSuggestionMenuStyle,
+    PartSuggestionMenuHighlightColor,
+    PartSuggestionMenuHighlightBackground,
+    PartSuggestionMenuHighlightStyle,
     Pointer,
     OffsetX,
     OffsetY,
@@ -745,6 +751,16 @@ impl Property {
             Self::PartTableCursorColor,
             Self::PartTableCursorBackground,
             Self::PartTableCursorStyle,
+        ],
+        [
+            Self::PartSuggestionMenuColor,
+            Self::PartSuggestionMenuBackground,
+            Self::PartSuggestionMenuStyle,
+        ],
+        [
+            Self::PartSuggestionMenuHighlightColor,
+            Self::PartSuggestionMenuHighlightBackground,
+            Self::PartSuggestionMenuHighlightStyle,
         ],
     ];
     const OUTLINE: [Self; 4] = [

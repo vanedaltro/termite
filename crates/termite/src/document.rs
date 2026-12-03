@@ -2151,6 +2151,16 @@ struct SceneEditorOptions {
     matching_bracket: Option<SceneTextStyle>,
     caret_blink: bool,
     restrict: Option<crate::FieldRestriction>,
+    suggestion_menu: Option<SceneSuggestionMenu>,
+}
+
+/// `true` enables a field's suggestion menu with default options; an object
+/// sets them.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneSuggestionMenu {
+    Enabled(bool),
+    Options(crate::FieldSuggestionMenu),
 }
 
 impl SceneEditorOptions {
@@ -2193,6 +2203,11 @@ impl SceneEditorOptions {
         editor.set_cursor_decorations(style(self.cursor_line)?, style(self.matching_bracket)?)?;
         editor.caret_blink = self.caret_blink;
         editor.set_restriction(self.restrict)?;
+        editor.set_suggestion_menu(match self.suggestion_menu {
+            None | Some(SceneSuggestionMenu::Enabled(false)) => None,
+            Some(SceneSuggestionMenu::Enabled(true)) => Some(crate::FieldSuggestionMenu::new()),
+            Some(SceneSuggestionMenu::Options(menu)) => Some(menu),
+        })?;
         Ok(editor)
     }
 }
@@ -4216,6 +4231,13 @@ impl Request {
                 if matches!(session.widget(key), Some(Widget::Markdown(_) | Widget::Editor(_))) {
                     session.inspect_frame()?;
                 }
+                let suggestion_menu = match session.widget(key) {
+                    Some(Widget::Editor(_)) => session
+                        .field_suggestion_menu(key)?
+                        .map(|menu| Ok::<_, Error>((menu, session.select_menu_bounds(key)?)))
+                        .transpose()?,
+                    _ => None,
+                };
                 match session.widget(key) {
                 Some(Widget::Editor(widget)) => {
                     let editor = &widget.editor;
@@ -4227,6 +4249,15 @@ impl Request {
                     });
                     if let Some(completion) = editor.completion_state() {
                         state["completion"] = json!(completion);
+                    }
+                    if let Some((menu, bounds)) = suggestion_menu {
+                        state["suggestion_menu"] = json!({
+                            "open": menu.open, "highlighted": menu.highlighted,
+                            "scroll": menu.scroll, "candidates": menu.candidates,
+                            "bounds": bounds.map(|menu| {
+                                json!({"x": menu.x, "y": menu.y, "width": menu.width, "height": menu.height})
+                            }),
+                        });
                     }
                     state
                 }

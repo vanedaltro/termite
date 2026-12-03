@@ -21,6 +21,7 @@ mod editor;
 mod effects;
 mod field_completion;
 mod field_restriction;
+mod field_suggestion_menu;
 mod field_validation;
 mod input;
 mod input_template;
@@ -107,6 +108,9 @@ pub use field_completion::{
     MAX_COMPLETION_CACHE,
 };
 pub use field_restriction::{FieldInputType, FieldRestriction};
+pub use field_suggestion_menu::{
+    DEFAULT_SUGGESTION_MENU_ROWS, FieldSuggestionMenu, FieldSuggestionMenuState,
+};
 pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,

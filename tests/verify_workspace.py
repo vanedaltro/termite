@@ -474,6 +474,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "field-completion")
     verify_replay(stage, sys.argv[2], "field-completion-lifecycle")
     verify_replay(stage, sys.argv[2], "field-restrictions")
+    verify_replay(stage, sys.argv[2], "field-suggestion-menu")
     verify_replay(stage, sys.argv[2], "log-operations")
     verify_replay(stage, sys.argv[2], "log-wrap")
     verify_replay(stage, sys.argv[2], "log-line-limit")
