@@ -192,6 +192,20 @@ def main():
         samples = [verify_live(command, stage, key) for key in (b"\x1b", b"\x03")]
         print(f"{name}: live terminal modes restored after Escape and Ctrl+C"
               f" (input-to-frame smoke samples {samples[0]:.2f} ms, {samples[1]:.2f} ms)")
+    if not legacy:
+        # The live-only README quick starts draw the same counter.
+        quickstarts = {
+            "Rust": [stage / "rust-quickstart"],
+            "C": [stage / "c-quickstart"],
+            "C++": [stage / "cpp-quickstart"],
+            "Python": [sys.executable, stage / "quickstart.py"],
+            "Go": [stage / "go-quickstart"],
+            "Lua": [lua, stage / "quickstart.lua"],
+        }
+        for name, command in quickstarts.items():
+            for key in (b"\x1b", b"\x03"):
+                verify_live(command, stage, key)
+            print(f"{name} quick start: counted, redrew on resize, and restored the terminal")
 
 
 if __name__ == "__main__":
