@@ -7,6 +7,7 @@ Termite is a Rust terminal UI runtime with C, C++, Python, Go, and Lua bindings.
 A view is a tree of keyed nodes. Submit it to a session, draw, and poll for
 events. This counter is [`crates/termite/examples/quickstart.rs`](crates/termite/examples/quickstart.rs):
 
+<!-- snippet: crates/termite/examples/quickstart.rs -->
 ```rust
 use std::time::Duration;
 use termite::{Error, Event, Node, Session, Theme};
@@ -40,9 +41,14 @@ cargo run --locked -p termite-tui --example quickstart
 ```
 
 Tab moves between the buttons, Enter presses one, and Escape exits. The
-same counter in Python, using the [`termite_tui`](bindings/python) package
-from the [source installation guide](docs/install.md#python):
+same counter runs in every binding. Build the shared library once with
+`cargo build --locked -p termite-tui-ffi`, then run a command below from
+the repository root.
 
+<details>
+<summary>Python</summary>
+
+<!-- snippet: examples/python/quickstart.py -->
 ```python
 from termite_tui import EventKind, Kind, Node, Session
 
@@ -68,7 +74,265 @@ with Session() as session:
             session.submit(view(count))
 ```
 
-The full counters, with a headless replay mode, are in
+```sh
+TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
+    python3 examples/python/quickstart.py
+```
+
+The [`termite_tui`](bindings/python) package loads the library named by
+`TERMITE_LIBRARY` (use `libtermite_ffi.so` on Linux).
+To install it from a source archive, see the
+[Python installation guide](docs/install.md#python).
+
+</details>
+
+<details>
+<summary>Go</summary>
+
+<!-- snippet: bindings/go/examples/quickstart/main.go -->
+```go
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/vanedaltro/termite/bindings/go"
+)
+
+func view(count int64) []termite.Node {
+	return []termite.Node{
+		{Key: 1, Kind: termite.Column, Parent: termite.Root},
+		{Key: 2, Kind: termite.Label, Parent: 0, Text: fmt.Sprintf("Count: %d", count)},
+		{Key: 3, Kind: termite.Row, Parent: 0},
+		{Key: 4, Kind: termite.Button, Parent: 2, Text: "[-]", Action: 1},
+		{Key: 5, Kind: termite.Button, Parent: 2, Text: "[+]", Action: 2},
+	}
+}
+
+func run(session *termite.Session) error {
+	var count int64
+	if err := session.Submit(view(count)); err != nil {
+		return err
+	}
+	for {
+		if err := session.Draw(); err != nil {
+			return err
+		}
+		event, err := session.Poll(250)
+		if err != nil || event.Kind == termite.Quit {
+			return err
+		}
+		if event.Kind == termite.Action {
+			count += map[uint64]int64{1: -1, 2: 1}[event.Action]
+			if err := session.Submit(view(count)); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func main() {
+	session, err := termite.Open(false, 0, 0)
+	if err == nil {
+		err = run(session)
+		if closeErr := session.Close(); err == nil {
+			err = closeErr
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+```
+
+```sh
+(cd bindings/go && CGO_CFLAGS="-I$PWD/../../crates/termite-ffi/include" \
+    CGO_LDFLAGS="-L$PWD/../../target/debug -Wl,-rpath,$PWD/../../target/debug" \
+    go run ./examples/quickstart)
+```
+
+The [Go module](bindings/go) uses cgo, so a C compiler is required.
+To install it from a source archive, see the
+[Go installation guide](docs/install.md#go).
+
+</details>
+
+<details>
+<summary>C++</summary>
+
+<!-- snippet: examples/cpp/quickstart.cpp -->
+```cpp
+#include "termite.hpp"
+
+#include <array>
+#include <iostream>
+#include <string>
+#include <string_view>
+
+using namespace std::chrono_literals;
+
+static TermiteNode node(uint32_t kind, uint64_t key, uint32_t parent,
+                        std::string_view text = {}, uint64_t action = 0) {
+    return {key, action, reinterpret_cast<const uint8_t *>(text.data()),
+            static_cast<uint32_t>(text.size()), parent, kind, 0, {}};
+}
+
+static void submit(termite::Session &session, int64_t count) {
+    auto label = "Count: " + std::to_string(count);
+    std::array nodes{
+        node(TERMITE_COLUMN, 1, UINT32_MAX), node(TERMITE_LABEL, 2, 0, label),
+        node(TERMITE_ROW, 3, 0), node(TERMITE_BUTTON, 4, 2, "[-]", 1),
+        node(TERMITE_BUTTON, 5, 2, "[+]", 2),
+    };
+    session.submit(nodes);
+}
+
+int main() try {
+    termite::Session session(false);
+    int64_t count = 0;
+    submit(session, count);
+    while (true) {
+        session.draw();
+        auto event = session.poll(250ms);
+        if (event.kind == TERMITE_QUIT) break;
+        if (event.kind == TERMITE_ACTION) {
+            count += event.action == 2 ? 1 : -1;
+            submit(session, count);
+        }
+    }
+    session.close();
+    return 0;
+} catch (const termite::Error &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+}
+```
+
+```sh
+c++ -std=c++20 -I crates/termite-ffi/include -I bindings/cpp examples/cpp/quickstart.cpp \
+    -L target/debug -ltermite_ffi "-Wl,-rpath,$PWD/target/debug" -o target/debug/cpp-quickstart \
+    && target/debug/cpp-quickstart
+```
+
+[`termite.hpp`](bindings/cpp/termite.hpp) wraps the C API in an RAII
+session that throws `termite::Error`.
+To install it from a source archive, see the
+[C++ installation guide](docs/install.md#c-and-c).
+
+</details>
+
+<details>
+<summary>Lua</summary>
+
+<!-- snippet: examples/lua/quickstart.lua -->
+```lua
+local termite = require("termite")
+local session <close> = termite.open(false, 0, 0)
+local count = 0
+
+local function submit()
+    session:submit({
+        {key = 1, kind = 2},
+        {key = 2, kind = 3, parent = 0, text = "Count: " .. count},
+        {key = 3, kind = 1, parent = 0},
+        {key = 4, kind = 4, parent = 2, text = "[-]", action = 1},
+        {key = 5, kind = 4, parent = 2, text = "[+]", action = 2},
+    })
+end
+
+submit()
+while true do
+    session:draw()
+    local event, action = session:poll(250)
+    if event == 4 then break end -- quit
+    if event == 3 then -- a button was pressed
+        if action == 1 then count = count - 1 end
+        if action == 2 then count = count + 1 end
+        submit()
+    end
+end
+```
+
+```sh
+cc -std=c11 -shared -fPIC -I crates/termite-ffi/include $(pkg-config --cflags "${LUA_PKG_CONFIG:-lua5.4}") \
+    bindings/lua/termite.c $(pkg-config --libs "${LUA_PKG_CONFIG:-lua5.4}") -L target/debug -ltermite_ffi \
+    "-Wl,-rpath,$PWD/target/debug" -o target/debug/termite.so \
+    && LUA_CPATH='target/debug/?.so' "${LUA:-lua5.4}" examples/lua/quickstart.lua
+```
+
+The `termite` module is [a C extension](bindings/lua/termite.c) for Lua 5.4.
+With Homebrew Lua, set `LUA` and `LUA_PKG_CONFIG` as the guide describes.
+To install it from a source archive, see the
+[Lua installation guide](docs/install.md#lua).
+
+</details>
+
+<details>
+<summary>C</summary>
+
+<!-- snippet: examples/c/quickstart.c -->
+```c
+#include "termite.h"
+
+#include <stdio.h>
+
+static TermiteStatus submit(TermiteHandle session, long long count) {
+    char label[32];
+    int length = snprintf(label, sizeof label, "Count: %lld", count);
+    TermiteNode nodes[] = {
+        {.key = 1, .parent = UINT32_MAX, .kind = TERMITE_COLUMN},
+        {.key = 2, .parent = 0, .kind = TERMITE_LABEL,
+         .text = (const uint8_t *)label, .text_length = (uint32_t)length},
+        {.key = 3, .parent = 0, .kind = TERMITE_ROW},
+        {.key = 4, .parent = 2, .kind = TERMITE_BUTTON, .action = 1,
+         .text = (const uint8_t *)"[-]", .text_length = 3},
+        {.key = 5, .parent = 2, .kind = TERMITE_BUTTON, .action = 2,
+         .text = (const uint8_t *)"[+]", .text_length = 3},
+    };
+    return termite_submit(session, nodes, 5);
+}
+
+int main(void) {
+    TermiteHandle session;
+    if (termite_abi_version() >> 16 != 1 || termite_open(0, 0, 0, &session) != TERMITE_OK)
+        return 1;
+    long long count = 0;
+    TermiteStatus status = submit(session, count);
+    while (status == TERMITE_OK) {
+        TermiteEvent event;
+        if ((status = termite_draw(session)) != TERMITE_OK) break;
+        if ((status = termite_poll(session, 250, &event)) != TERMITE_OK) break;
+        if (event.kind == TERMITE_QUIT) break;
+        if (event.kind == TERMITE_ACTION) {
+            count += event.action == 2 ? 1 : -1;
+            status = submit(session, count);
+        }
+    }
+    TermiteStatus closed = termite_close(session);
+    if (status == TERMITE_OK) status = closed;
+    if (status != TERMITE_OK) fprintf(stderr, "Termite error %d\n", (int)status);
+    return status == TERMITE_OK ? 0 : 1;
+}
+```
+
+```sh
+cc -std=c11 -I crates/termite-ffi/include examples/c/quickstart.c \
+    -L target/debug -ltermite_ffi "-Wl,-rpath,$PWD/target/debug" -o target/debug/c-quickstart \
+    && target/debug/c-quickstart
+```
+
+[`termite.h`](crates/termite-ffi/include/termite.h) is the stable C ABI
+that every binding builds on.
+To install it from a source archive, see the
+[C installation guide](docs/install.md#c-and-c).
+
+</details>
+
+Each snippet is the file it names, kept in sync by
+[`tests/verify_readme_snippets.py`](tests/verify_readme_snippets.py). The
+full counters add a headless replay mode:
 [C](examples/c/counter.c), [C++](examples/cpp/counter.cpp),
 [Python](examples/python/counter.py), [Lua](examples/lua/counter.lua),
 and [Go](bindings/go/examples/counter/main.go). The
@@ -92,6 +356,34 @@ Milestone 6 covers the terminal UI feature catalog of Textual 8.2.8. The
 ## Screenshot gallery
 
 These captures show frames rendered by Termite's bundled examples.
+
+### Example apps
+
+Four standalone examples show complete application layouts built only from public APIs. Each one runs interactively in a terminal and exports a fixed frame with `--svg`, so the captures below are the same on every run. [Run the example apps](#run-the-example-apps)
+
+#### Tool launcher
+
+A Braille drawing beside styled header text with underlined links, a row of recently used tools with large Digits indices, two bordered recommendation cards with right-aligned tags and wrapped descriptions that mix bold and colored spans, and an item grid whose column count follows the terminal width. The body scrolls with its own scrollbar, and the footer lists the key bindings with grouped hints. Arrow keys, Tab or a click select a card.
+
+![Termite tool launcher with a ringed-planet Braille emblem, three recent tools with large indices, two recommended tools and a grid of instrument cards](docs/screenshots/app-launcher.png)
+
+#### Request console
+
+A floating method select, a URL field, a gradient progress bar and a Send button above a collection tree with colored method prefixes. The request panel holds tabs with an animated tab track, a header table with alternating row colors, and a key field whose completion provider fills both the dimmed inline completion and a suggestion list below it. The response panel shows a read-only, line-numbered JSON document with lexical colors and a highlighted cursor line, a status row with a checkbox and a second select, and a styled border title and subtitle. No request is sent; the response is fixed text.
+
+![Termite request console with a collection tree, a header table, a key field with suggestions, and a line-numbered JSON response](docs/screenshots/app-requests.png)
+
+#### Database monitor
+
+Five bordered stat panels with colored values, a one-row sparkline with per-sample colors, tabs with a tab track, four Braille line charts with tick-labelled time and value axes and overlay legends, and a job table with styled cells. The data comes from fixed formulas and a seeded generator.
+
+![Termite database monitor with five stat panels, a load strip, four Braille time-series charts and a job table](docs/screenshots/app-monitor.png)
+
+#### Calculator
+
+A working calculator: a right-aligned Digits display above a stylesheet-styled grid of buttons, with a double-width zero and colored function and operator keys. It accepts mouse clicks and the keyboard (digits, `.`, `+ - * /`, `=` or Enter, `c`, `n` for +/-, `%` and Backspace).
+
+![Termite calculator showing 355 ÷ 113 = 3.14159292035 above a grid of purple, dark and orange buttons](docs/screenshots/app-calculator.png)
 
 ### Array 07 field notes
 
@@ -154,6 +446,21 @@ Gallery **F3** shows checkboxes, radio buttons, a select control, a directory tr
 Gallery **F4** shows a chart, calendar, progress bar, sparkline, and custom cell drawing.
 
 ![Termite widget gallery with a line and scatter chart next to a February calendar, above progress and custom drawing](docs/screenshots/gallery-visuals.png)
+
+## Run the example apps
+
+```sh
+cargo run --locked -p termite-tui --example launcher
+cargo run --locked -p termite-tui --example requests
+cargo run --locked -p termite-tui --example monitor
+cargo run --locked -p termite-tui --example calculator
+```
+
+Press Escape to exit any app; `q` also exits the launcher, monitor and
+calculator. In the request console, Right accepts the key field's completion
+and Right or a click opens a collection folder. Add `--svg` to export a fixed
+frame to standard output: 120 × 40 for the launcher and request console,
+150 × 52 for the monitor and 78 × 29 for the calculator.
 
 ## Run the Array 07 showcase
 
