@@ -255,6 +255,14 @@ impl LiveTerminal {
     ) -> Result<Option<crate::routing::QueuedInput>, Error> {
         use crate::routing::QueuedInput;
 
+        if !resize_handler_patched() {
+            // Crossterm installs its resize handler with its event source on
+            // the first poll. Create it without waiting, so the handler is
+            // fixed before this poll blocks. Input is only read while the
+            // application polls, so a host reading its own stdin is unaffected.
+            event::poll(Duration::ZERO)?;
+            resize_handler_on_alternate_stack();
+        }
         if !event::poll(timeout)? {
             return Ok(None);
         }
@@ -636,9 +644,88 @@ pub(crate) fn terminal_color(color: crate::Color) -> TerminalColor {
     }
 }
 
+/// Add `SA_ONSTACK` to the installed SIGWINCH handler, once per process.
+///
+/// Crossterm registers its resize handler through `signal-hook` with
+/// `SA_RESTART | SA_SIGINFO` only. A Go host requires every non-Go handler to
+/// use `SA_ONSTACK`: a signal delivered to a Go thread otherwise runs on the
+/// goroutine stack and the Go runtime aborts. The flag only selects an
+/// alternate stack where a thread has one, so other hosts are unaffected.
+static RESIZE_HANDLER_PATCHED: AtomicBool = AtomicBool::new(!cfg!(unix));
+
+fn resize_handler_patched() -> bool {
+    RESIZE_HANDLER_PATCHED.load(Ordering::Acquire)
+}
+
+#[cfg(unix)]
+fn resize_handler_on_alternate_stack() {
+    if add_alternate_stack_flag(libc::SIGWINCH) {
+        RESIZE_HANDLER_PATCHED.store(true, Ordering::Release);
+    }
+}
+
+#[cfg(not(unix))]
+fn resize_handler_on_alternate_stack() {}
+
+/// Set `SA_ONSTACK` on `signal`'s installed handler. Returns whether a
+/// handler is installed and now carries the flag.
+#[cfg(unix)]
+fn add_alternate_stack_flag(signal: libc::c_int) -> bool {
+    // SAFETY: `sigaction` reads and writes a zeroed, fully owned struct.
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        if libc::sigaction(signal, std::ptr::null(), &mut action) != 0 {
+            return false;
+        }
+        if action.sa_sigaction == libc::SIG_DFL || action.sa_sigaction == libc::SIG_IGN {
+            return false;
+        }
+        if action.sa_flags & libc::SA_ONSTACK != 0 {
+            return true;
+        }
+        action.sa_flags |= libc::SA_ONSTACK;
+        libc::sigaction(signal, &action, std::ptr::null_mut()) == 0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn installed_signal_handlers_gain_the_alternate_stack_flag() {
+        extern "C" fn ignore(_: libc::c_int) {}
+        let flags = |signal| unsafe {
+            let mut action: libc::sigaction = std::mem::zeroed();
+            assert_eq!(libc::sigaction(signal, std::ptr::null(), &mut action), 0);
+            action.sa_flags
+        };
+        // A default disposition has no handler to patch.
+        assert!(!add_alternate_stack_flag(libc::SIGUSR2));
+        // A handler installed the way signal-hook does gains SA_ONSTACK and
+        // keeps its other flags.
+        unsafe {
+            let mut action: libc::sigaction = std::mem::zeroed();
+            action.sa_sigaction = ignore as usize;
+            action.sa_flags = libc::SA_RESTART;
+            assert_eq!(
+                libc::sigaction(libc::SIGUSR2, &action, std::ptr::null_mut()),
+                0
+            );
+        }
+        assert_eq!(flags(libc::SIGUSR2) & libc::SA_ONSTACK, 0);
+        assert!(add_alternate_stack_flag(libc::SIGUSR2));
+        assert_ne!(flags(libc::SIGUSR2) & libc::SA_ONSTACK, 0);
+        assert_ne!(flags(libc::SIGUSR2) & libc::SA_RESTART, 0);
+        // Patching again is a no-op that still reports success.
+        assert!(add_alternate_stack_flag(libc::SIGUSR2));
+        unsafe {
+            let mut action: libc::sigaction = std::mem::zeroed();
+            action.sa_sigaction = libc::SIG_DFL;
+            libc::sigaction(libc::SIGUSR2, &action, std::ptr::null_mut());
+        }
+    }
 
     #[test]
     #[ignore = "run by verify-consumers.sh on a pseudoterminal"]
