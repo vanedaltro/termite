@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Install a `termite-tui` wheel into a fresh virtual environment and check it
+# works headless with only the library it bundles.
+#
+# Usage: tests/verify_python_wheel.sh WHEEL [PYTHON]
+set -euo pipefail
+
+wheel="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+python="${2:-${PYTHON:-python3}}"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+"$python" -m venv "$work/venv"
+"$work/venv/bin/python" -m pip install --quiet --disable-pip-version-check "$wheel"
+
+# Run outside the source tree, without TERMITE_LIBRARY, so only the installed
+# package and its bundled library can load.
+cd "$work"
+env -u TERMITE_LIBRARY -u PYTHONPATH "$work/venv/bin/python" -I - <<'EOF'
+from importlib.metadata import version
+from pathlib import Path
+import sys
+
+import termite_tui
+
+package = Path(termite_tui.__file__).parent
+library = "libtermite_ffi.dylib" if sys.platform == "darwin" else "libtermite_ffi.so"
+assert (package / library).is_file(), f"{library} is not bundled in {package}"
+with termite_tui.Session(headless=True, columns=16, rows=3) as session:
+    abi = session.abi_version
+    assert abi >> 16 == 1, f"unexpected ABI {abi:#x}"
+    session.submit([termite_tui.Node(1, termite_tui.Kind.COLUMN),
+                    termite_tui.Node(2, termite_tui.Kind.LABEL, 0, "ok")])
+    session.draw()
+    assert session.snapshot(), "empty snapshot"
+print(f"termite-tui {version('termite-tui')} on Python {sys.version.split()[0]}: "
+      f"ABI {abi >> 16}.{abi & 0xFFFF}, library {package / library}")
+EOF
+env -u TERMITE_LIBRARY -u PYTHONPATH "$work/venv/bin/python" -I \
+    "$root/examples/python/counter.py" --headless > "$work/counter.out"
+# The replay presses [+] then [-] and ends with Escape, which quits (kind 4).
+actions="$(grep '^event 3 ' "$work/counter.out" | tr '\n' ' ')"
+last="$(tail -n 1 "$work/counter.out")"
+if [ "$actions" != "event 3 2 event 3 1 " ] || [ "$last" != "event 4 0" ]; then
+    echo "unexpected counter.py --headless events: actions '$actions', last '$last'" >&2
+    exit 1
+fi
+echo "counter.py --headless: actions [+] [-], then quit"

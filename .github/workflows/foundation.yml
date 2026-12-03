@@ -33,6 +33,28 @@ jobs:
         # termite-render dependency against the freshly packaged copy.
         run: cargo package --locked -p termite-render -p termite-tui
 
+  python-wheel:
+    # The release builds manylinux wheels in a container; this keeps the
+    # packaging itself from rotting between releases.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # The last entry is the default `python3`; 3.9 is the oldest supported.
+          python-version: |
+            3.9
+            3.13
+      - name: Check the crate and Python package versions agree
+        run: python3 tests/verify_versions.py
+      - name: Build the wheel
+        run: bindings/python/build-wheel.sh wheels
+      - name: Install the wheel in fresh virtual environments and run it headless
+        run: |
+          for python in python3.9 python3.13; do
+              tests/verify_python_wheel.sh wheels/*.whl "$python"
+          done
+
   consumers:
     strategy:
       fail-fast: false

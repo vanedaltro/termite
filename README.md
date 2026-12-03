@@ -81,7 +81,9 @@ TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
 
 The [`termite_tui`](bindings/python) package loads the library named by
 `TERMITE_LIBRARY` (use `libtermite_ffi.so` on Linux).
-To install it from a source archive, see the
+Released versions install with `pip install termite-tui`, whose wheels
+bundle the library; `just wheel` builds such a wheel locally. To install it
+from a source archive, see the
 [Python installation guide](docs/install.md#python).
 
 </details>
