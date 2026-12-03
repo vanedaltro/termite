@@ -123,10 +123,15 @@ pub(crate) enum Part {
     SyntaxNumber,
     SyntaxComment,
     SyntaxPunctuation,
+    TabActive,
+    TabTrack,
+    TabIndicator,
+    TreeCursor,
+    TableCursor,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::SyntaxPunctuation as usize + 1;
+    pub(crate) const COUNT: usize = Self::TableCursor as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -162,6 +167,11 @@ impl Part {
         Self::SyntaxNumber,
         Self::SyntaxComment,
         Self::SyntaxPunctuation,
+        Self::TabActive,
+        Self::TabTrack,
+        Self::TabIndicator,
+        Self::TreeCursor,
+        Self::TableCursor,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -201,6 +211,11 @@ impl Part {
             Self::SyntaxNumber => "syntax-number",
             Self::SyntaxComment => "syntax-comment",
             Self::SyntaxPunctuation => "syntax-punctuation",
+            Self::TabActive => "tab-active",
+            Self::TabTrack => "tab-track",
+            Self::TabIndicator => "tab-indicator",
+            Self::TreeCursor => "tree-cursor",
+            Self::TableCursor => "table-cursor",
         }
     }
 }
