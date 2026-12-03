@@ -2,6 +2,11 @@
 //! used tools with large indices, recommended tools and an item grid of
 //! instruments in a scrolling body.
 //!
+//! Every card is a focusable container that reports its own key as its
+//! activation action, so the runtime owns the selection: Tab, Shift+Tab or
+//! the arrow keys move focus between cards, a click focuses one, the focused
+//! card scrolls into view, and Space (or the global Enter binding) launches it.
+//!
 //! Run with `cargo run -p termite-tui --example launcher`. The arrow keys or
 //! Tab select a card, a click selects one, Enter or 1 to 3 launches, the wheel
 //! scrolls, and Escape or `q` exits. `--svg` prints the first frame as SVG.
@@ -10,9 +15,8 @@ use std::time::Duration;
 use termite::{
     AttributedRichText, BindingScope, ChromeTextStyle, Color, DrawingShape, DrawingStep, Error,
     Event, FooterGroup, FooterHintStyles, FooterOptions, FooterPresentation, FooterRunStyle,
-    InputModes, InteractionInput, ItemGrid, KeyBinding, KeySymbol, MarkerBatch, MarkerMode,
-    MarkerShape, Modifiers, Node, Notification, Point, PointerKind, RichText, Session, Shortcut,
-    Size, TextStyle, Theme,
+    InputModes, ItemGrid, KeyBinding, KeySymbol, MarkerBatch, MarkerMode, MarkerShape, Modifiers,
+    Node, Notification, Point, RichText, Session, Shortcut, Size, TextStyle, Theme,
 };
 
 const CSS: &str = "
@@ -32,14 +36,14 @@ const CSS: &str = "
     }
     #recent { height: 5; margin-right: 1; }
     .recent { width: 36; height: 5; padding: 0 1; margin-right: 2; border: blank; }
-    .recent.selected { border: solid #b7a4ff; }
+    .recent:focus { border: solid #b7a4ff; }
     .index { width: 3; height: 3; margin-right: 2; color: #67e8c0; }
     .recent-text { width: 1fr; }
     .recent-text > * { height: 1; text-overflow: ellipsis; }
     .heading { height: 1; margin: 1 0 1 1; color: #ffc978; }
     #recommended { height: 8; margin-right: 1; }
     .wide { width: 1fr; height: 8; border: solid #32476b; padding: 0 2; }
-    .wide.selected { border: solid #b7a4ff; }
+    .wide:focus { border: solid #b7a4ff; }
     .card-title { height: 1; }
     .title { width: 1fr; color: #e6eefb; }
     .tag { width: auto; background: #24406a; color: #b7a4ff; padding: 0 1; }
@@ -47,7 +51,7 @@ const CSS: &str = "
     .text { color: #adc4e5; text-wrap: wrap; height: auto; }
     #instruments { grid-gutter: 1 3; margin-right: 1; padding: 0 1; }
     .tool { height: 7; border: blank; padding: 0 1; }
-    .tool.selected { border: solid #b7a4ff; }
+    .tool:focus { border: solid #b7a4ff; }
     #footer { height: 1; background: #0a1020; margin: 0 1; }
 ";
 
@@ -279,7 +283,7 @@ fn masthead() -> Node {
     .identified("masthead")
 }
 
-/// Every card's key in selection order: recent, recommended, instruments.
+/// Every card's key in focus order: recent, recommended, instruments.
 fn card_keys() -> Vec<u64> {
     let keys = |base: u64, count: usize| (0..count as u64).map(move |index| base + index * 10);
     keys(RECENT_KEY, RECENT.len())
@@ -288,23 +292,12 @@ fn card_keys() -> Vec<u64> {
         .collect()
 }
 
-/// The card that owns `key`: card keys are multiples of ten and their parts
-/// use the nine keys after them.
-fn card_of(key: u64) -> Option<u64> {
-    let card = key - key % 10;
-    card_keys().contains(&card).then_some(card)
+/// A focusable card that reports its own key when Enter or Space launches it.
+fn launchable(key: u64, node: Node) -> Node {
+    node.with_activation(key)
 }
 
-/// Add the `selected` class to the selected card.
-fn mark(node: Node, key: u64, selected: u64) -> Node {
-    if key == selected {
-        node.class("selected")
-    } else {
-        node
-    }
-}
-
-fn recent(selected: u64) -> Node {
+fn recent() -> Node {
     let cards = RECENT
         .iter()
         .enumerate()
@@ -326,7 +319,7 @@ fn recent(selected: u64) -> Node {
                 ],
             )
             .class("recent");
-            mark(card, key, selected)
+            launchable(key, card)
         })
         .collect();
     Node::row(20, cards).identified("recent")
@@ -348,33 +341,25 @@ fn card(key: u64, (title, team, tag, description): (&str, &str, &str, &str)) -> 
     ]
 }
 
-fn recommended(selected: u64) -> Node {
+fn recommended() -> Node {
     let cards = RECOMMENDED
         .iter()
         .enumerate()
         .map(|(index, entry)| {
             let key = WIDE_KEY + index as u64 * 10;
-            mark(
-                Node::column(key, card(key, *entry)).class("wide"),
-                key,
-                selected,
-            )
+            launchable(key, Node::column(key, card(key, *entry)).class("wide"))
         })
         .collect();
     Node::row(21, cards).identified("recommended")
 }
 
-fn instruments(selected: u64) -> Node {
+fn instruments() -> Node {
     let cards = INSTRUMENTS
         .iter()
         .enumerate()
         .map(|(index, entry)| {
             let key = TOOL_KEY + index as u64 * 10;
-            mark(
-                Node::column(key, card(key, *entry)).class("tool"),
-                key,
-                selected,
-            )
+            launchable(key, Node::column(key, card(key, *entry)).class("tool"))
         })
         .collect();
     Node::column(22, cards)
@@ -420,15 +405,15 @@ fn footer() -> Node {
     .identified("footer")
 }
 
-fn view(selected: u64) -> Node {
+fn view() -> Node {
     let body = Node::column(
         11,
         vec![
-            recent(selected),
+            recent(),
             text(12, "[underline]Recommended[/]").class("heading"),
-            recommended(selected),
+            recommended(),
             text(13, "[underline]Instruments[/]").class("heading"),
-            instruments(selected),
+            instruments(),
         ],
     )
     .identified("body");
@@ -458,7 +443,8 @@ fn title(key: u64) -> Option<&'static str> {
     match key {
         RECENT_KEY..WIDE_KEY => RECENT.get(index(RECENT_KEY)?).map(|card| card.0),
         WIDE_KEY..TOOL_KEY => RECOMMENDED.get(index(WIDE_KEY)?).map(|card| card.0),
-        _ => INSTRUMENTS.get(index(TOOL_KEY)?).map(|card| card.0),
+        TOOL_KEY.. => INSTRUMENTS.get(index(TOOL_KEY)?).map(|card| card.0),
+        _ => None,
     }
 }
 
@@ -476,12 +462,13 @@ fn main() -> Result<(), Error> {
         )?
     };
     session.set_stylesheet(CSS)?;
+    // The first card takes focus on submit, as the first focusable component.
+    session.submit(view())?;
     let cards = card_keys();
-    let mut selected = 0;
-    session.submit(view(cards[selected]))?;
     bind(&mut session, KeySymbol::Left, PREVIOUS, "Select")?;
     bind(&mut session, KeySymbol::Right, NEXT, "Select")?;
-    bind(&mut session, KeySymbol::Tab, NEXT, "Next")?;
+    // A global Enter binding labels the footer hint; Space reaches the
+    // focused card's own activation.
     bind(&mut session, KeySymbol::Enter, LAUNCH, "Launch")?;
     for (index, digit) in ['1', '2', '3'].into_iter().enumerate() {
         bind(
@@ -502,39 +489,32 @@ fn main() -> Result<(), Error> {
         let Some(routed) = session.poll_interaction(Duration::from_millis(50))? else {
             continue;
         };
-        let previous = selected;
-        let mut launch = None;
-        match routed.outcome {
+        // Left and Right step through the cards like Shift+Tab and Tab.
+        let step = |offset: usize| {
+            let current = session
+                .focused_key()
+                .and_then(|key| cards.iter().position(|&card| card == key))
+                .unwrap_or(0);
+            cards[(current + offset) % cards.len()]
+        };
+        let launch = match routed.outcome {
             Event::Quit | Event::Action(QUIT) => break,
-            Event::Action(NEXT) => selected = (selected + 1) % cards.len(),
-            Event::Action(PREVIOUS) => selected = (selected + cards.len() - 1) % cards.len(),
-            Event::Action(LAUNCH) => launch = title(cards[selected]),
+            Event::Action(NEXT) => {
+                session.focus(step(1))?;
+                None
+            }
+            Event::Action(PREVIOUS) => {
+                session.focus(step(cards.len() - 1))?;
+                None
+            }
+            Event::Action(LAUNCH) => session.focused_key().and_then(title),
             Event::Action(action @ QUICK..=12) => {
-                launch = RECENT.get((action - QUICK) as usize).map(|card| card.0);
+                RECENT.get((action - QUICK) as usize).map(|card| card.0)
             }
-            // A click on any part of a card selects it.
-            Event::Targeted(key)
-                if matches!(
-                    routed.input,
-                    InteractionInput::Pointer {
-                        pointer: PointerKind::Down(_),
-                        ..
-                    }
-                ) =>
-            {
-                if let Some(card) = card_of(key) {
-                    selected = cards
-                        .iter()
-                        .position(|&each| each == card)
-                        .unwrap_or(selected);
-                }
-            }
-            _ => {}
-        }
-        if selected != previous {
-            session.submit(view(cards[selected]))?;
-            session.reveal_component(cards[selected])?;
-        }
+            // Space on a focused card reports the card's key.
+            Event::Action(card) => title(card),
+            _ => None,
+        };
         if let Some(title) = launch {
             session.notify(
                 Notification::new(RichText::plain(format!("{title} is starting")))
