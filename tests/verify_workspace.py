@@ -494,6 +494,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "command-fuzzy")
     verify_replay(stage, sys.argv[2], "stylesheet-breakpoints")
     verify_replay(stage, sys.argv[2], "widget-part-styles")
+    verify_replay(stage, sys.argv[2], "static-markdown-parts")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

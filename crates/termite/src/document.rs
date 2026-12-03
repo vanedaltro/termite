@@ -2569,12 +2569,9 @@ impl SceneLayout {
                     return Err(Error::InvalidView(crate::ViewError::InvalidTextTarget).into());
                 }
                 let scroll = document.text().scroll_y;
-                Node::attributed_text(
-                    key,
-                    document
-                        .into_attributed_text()
-                        .with_viewport(0, scroll, rows),
-                )
+                let (text, regions) = document.into_regions();
+                Node::attributed_text(key, text.with_viewport(0, scroll, rows))
+                    .with_markdown_regions(regions)
             }
             Self::Animated {
                 transition,
