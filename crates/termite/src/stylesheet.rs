@@ -433,6 +433,12 @@ enum Property {
     PartMarkdownTableLineColor,
     PartMarkdownTableLineBackground,
     PartMarkdownTableLineStyle,
+    PartSuggestionMenuColor,
+    PartSuggestionMenuBackground,
+    PartSuggestionMenuStyle,
+    PartSuggestionMenuHighlightColor,
+    PartSuggestionMenuHighlightBackground,
+    PartSuggestionMenuHighlightStyle,
     Pointer,
     OffsetX,
     OffsetY,
@@ -657,6 +663,16 @@ impl Property {
             Self::PartMarkdownTableLineColor,
             Self::PartMarkdownTableLineBackground,
             Self::PartMarkdownTableLineStyle,
+        ],
+        [
+            Self::PartSuggestionMenuColor,
+            Self::PartSuggestionMenuBackground,
+            Self::PartSuggestionMenuStyle,
+        ],
+        [
+            Self::PartSuggestionMenuHighlightColor,
+            Self::PartSuggestionMenuHighlightBackground,
+            Self::PartSuggestionMenuHighlightStyle,
         ],
     ];
     const OUTLINE: [Self; 4] = [

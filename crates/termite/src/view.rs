@@ -884,7 +884,16 @@ impl Node {
         match &self.kind {
             Kind::Header(header) if header.options.expand_on_click => Some("pointer"),
             Kind::Button { enabled, .. } => Some(if *enabled { "pointer" } else { "not-allowed" }),
-            Kind::Widget(Widget::Editor(_)) => Some("text"),
+            Kind::Widget(Widget::Editor(_)) => {
+                // Rows of an open suggestion menu accept on click.
+                let over_menu = cell.is_some_and(|(column, row)| {
+                    frame.select_menu().is_some_and(|menu| {
+                        menu.key == self.key
+                            && menu.clip.contains(i32::from(column), i32::from(row))
+                    })
+                });
+                Some(if over_menu { "pointer" } else { "text" })
+            }
             Kind::Panes(panes) => {
                 let (column, row) = cell?;
                 let x = pane_header_column(frame, self.key, panes, column, row)?;

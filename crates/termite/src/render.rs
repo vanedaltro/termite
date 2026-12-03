@@ -60,6 +60,9 @@ pub struct Frame {
     paint_backdrop: Option<PaintBackdrop>,
     paint_effects: PaintEffects,
     select_menu: Option<SelectMenu>,
+    /// Stylesheet parts of the focused field's suggestion menu, resolved
+    /// while the field painted so composition can style its rows.
+    pub(crate) field_menu_parts: Option<FieldMenuParts>,
     notifications: Arc<Vec<NotificationRegion>>,
     covers: Arc<Vec<CoverRegion>>,
 }
@@ -105,6 +108,14 @@ pub(crate) struct SelectMenu {
     pub(crate) clip: Rect,
     /// Option rows inside the border.
     pub(crate) items: Rect,
+}
+
+/// The `suggestion-menu` and `suggestion-menu-highlight` parts of a field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FieldMenuParts {
+    pub(crate) key: Key,
+    pub(crate) rows: Option<crate::parts::PartStyle>,
+    pub(crate) highlight: Option<crate::parts::PartStyle>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -1539,6 +1550,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
         select_menu: None,
+        field_menu_parts: None,
         notifications: Arc::default(),
         covers: Arc::default(),
     }
@@ -1634,6 +1646,7 @@ pub(crate) fn repaint(
         paint_backdrop: None,
         paint_effects: PaintEffects::default(),
         select_menu: None,
+        field_menu_parts: previous.field_menu_parts,
         notifications: Arc::default(),
         // Incremental repaints run only without covers.
         covers: Arc::default(),
@@ -5376,6 +5389,17 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::Widget(crate::Widget::Editor(editor)) => {
                 let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                if editor.editor.suggestion_menu().is_some()
+                    && self.details.selectors.focus == Some(node.key)
+                {
+                    self.frame.field_menu_parts = Some(FieldMenuParts {
+                        key: node.key,
+                        rows: parts.and_then(|parts| parts.get(crate::parts::Part::SuggestionMenu)),
+                        highlight: parts.and_then(|parts| {
+                            parts.get(crate::parts::Part::SuggestionMenuHighlight)
+                        }),
+                    });
+                }
                 let caret = self.editor_caret(node.key, &editor.editor);
                 let syntax = self.editor_syntax(node.key, &editor.editor);
                 let (text, scroll) = editor.display(caret, bounds, parts.as_ref(), syntax);

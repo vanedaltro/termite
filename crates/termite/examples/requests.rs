@@ -1,20 +1,20 @@
 //! A request console for a fictional observatory telemetry API: a request
-//! bar, a collection tree, request headers with a completing key field, and a
-//! line-numbered JSON response.
+//! bar, a collection tree, request headers with a completing key field and
+//! its suggestion menu, and a line-numbered JSON response.
 //!
 //! Run with `cargo run -p termite-tui --example requests`. Nothing is sent
-//! over the network; the response is a fixed document. Escape exits; `--svg`
-//! prints a scripted frame as SVG.
+//! over the network; the response is a fixed document. Escape closes an open
+//! suggestion menu and otherwise exits; `--svg` prints a scripted frame as SVG.
 
 use std::{collections::BTreeMap, time::Duration};
 use termite::{
     AttributedRichText, BindingScope, Choice, ChoiceItem, ChoiceKind, ChromeTextStyle, Color,
-    EditMode, Editor, EditorSyntax, Error, Event, FieldCompletion, FooterHintStyles, FooterOptions,
-    FooterRunStyle, GradientStop, InputModes, InteractionInput, KeyBinding, KeyPhase, KeySymbol,
-    Modifiers, Node, Notification, Pane, PaneMode, ProgressBar, RichText, SelectPresentation,
-    Session, Shortcut, Size, TabTrack, Table, TableColumn, TableCursorPriority, TableCursorStyle,
-    TableOptions, TableRow, TableRowStyles, TableSelection, TextSpan, TextStyle, Theme, Tree,
-    TreeChildren, TreeEntry, Widget,
+    EditMode, Editor, EditorSyntax, Error, Event, FieldCompletion, FieldSuggestionMenu,
+    FooterHintStyles, FooterOptions, FooterRunStyle, GradientStop, InputModes, InteractionInput,
+    KeyBinding, KeyPhase, KeySymbol, Modifiers, Node, Notification, Pane, PaneMode, ProgressBar,
+    RichText, SelectPresentation, Session, Shortcut, Size, TabTrack, Table, TableColumn,
+    TableCursorPriority, TableCursorStyle, TableOptions, TableRow, TableRowStyles, TableSelection,
+    TextSpan, TextStyle, Theme, Tree, TreeChildren, TreeEntry, Widget,
 };
 
 const CSS: &str = "
@@ -43,14 +43,14 @@ const CSS: &str = "
     .tabs { color: #8298b8; height: 1fr; }
     #headers { height: 5; margin-top: 1; }
     #entry { height: 1; margin-top: 1; }
-    #key { width: 1fr; background: #14233d; color: #e6eefb; margin-right: 2; suggestion-color: #8298b8; }
+    #key {
+        width: 1fr; background: #14233d; color: #e6eefb; margin-right: 2; suggestion-color: #8298b8;
+        suggestion-menu-background: #1a2b48; suggestion-menu-color: #adc4e5;
+        suggestion-menu-highlight-background: #3b3466; suggestion-menu-highlight-color: #e6eefb;
+        suggestion-menu-highlight-style: bold;
+    }
     #value { width: 1fr; background: #14233d; color: #e6eefb; margin-right: 2; placeholder-color: #5c6f8f; }
     #add { width: 7; background: #67e8c0; color: #101b30; bold: true; content-align: center middle; }
-    #suggestions { width: 1fr; height: auto; margin-right: 2; }
-    #suggestions-pad { width: 1fr; margin-right: 2; }
-    #suggestions-gap { width: 7; }
-    .suggestion { height: 1; background: #1a2b48; color: #adc4e5; padding: 0 1; }
-    .suggestion-active { background: #3b3466; color: #e6eefb; bold: true; }
     #json { height: 1fr; margin-top: 1; background: #0a1020; color: #e6eefb; gutter-color: #5c6f8f; }
     #status { height: 1; }
     #mode { width: 8; background: #b7a4ff; color: #101b30; content-align: center middle; }
@@ -70,7 +70,6 @@ const HEADERS: u64 = 40;
 const KEY: u64 = 42;
 const VALUE: u64 = 43;
 const ADD: u64 = 44;
-const SUGGESTIONS: u64 = 45;
 const JSON: u64 = 60;
 const POSITION: u64 = 63;
 const QUIT: u64 = 1;
@@ -349,7 +348,7 @@ fn headers_table() -> Node {
     Node::widget(HEADERS, Widget::table(table)).identified("headers")
 }
 
-/// Header names that extend what the key field holds, for the dropdown.
+/// Header names that extend what the key field holds, for the completion provider.
 fn matches(value: &str) -> Vec<&'static str> {
     if value.is_empty() {
         return Vec::new();
@@ -364,29 +363,6 @@ fn matches(value: &str) -> Vec<&'static str> {
         .collect()
 }
 
-fn suggestion_list(value: &str) -> Node {
-    let rows = matches(value)
-        .into_iter()
-        .enumerate()
-        .map(|(index, name)| {
-            let row = Node::label(SUGGESTIONS + 1 + index as u64, name).class("suggestion");
-            if index == 0 {
-                row.class("suggestion-active")
-            } else {
-                row
-            }
-        })
-        .collect();
-    Node::row(
-        70,
-        vec![
-            Node::column(SUGGESTIONS, rows).identified("suggestions"),
-            Node::label(71, "").identified("suggestions-pad"),
-            Node::label(72, "").identified("suggestions-gap"),
-        ],
-    )
-}
-
 fn pane(label: &str, node: Node) -> Pane {
     Pane {
         label: label.into(),
@@ -394,13 +370,20 @@ fn pane(label: &str, node: Node) -> Pane {
     }
 }
 
-fn request_panel(key_value: &str) -> Node {
-    let mut key = Editor::new(EditMode::Field, key_value);
+fn request_panel() -> Node {
+    let mut key = Editor::new(EditMode::Field, "");
     key.set_completion(Some(FieldCompletion {
         case_sensitive: false,
         ..FieldCompletion::new(1)
     }))
     .expect("a plain field accepts completion");
+    // The built-in menu lists the provider's completion and the matching
+    // header names under the field while it has focus.
+    key.set_suggestions(HEADER_NAMES.iter().map(|name| (*name).to_owned()).collect());
+    key.set_suggestion_menu(Some(
+        FieldSuggestionMenu::new().rows(std::num::NonZeroU16::new(3).expect("nonzero rows")),
+    ))
+    .expect("a plain field accepts a suggestion menu");
     let mut value = Editor::new(EditMode::Field, "");
     value.placeholder = "Value".into();
     let headers = Node::column(
@@ -416,7 +399,6 @@ fn request_panel(key_value: &str) -> Node {
                 ],
             )
             .identified("entry"),
-            suggestion_list(key_value),
         ],
     );
     let quiet = |key: u64, text: &str| Node::label(key, text).class("caption");
@@ -528,7 +510,7 @@ fn response_panel() -> Node {
         .with_border_subtitle(RichText::plain(" 151 B in 366 ms "))
 }
 
-fn view(key_value: &str) -> Node {
+fn view() -> Node {
     let titlebar = Node::row(
         2,
         vec![
@@ -553,8 +535,7 @@ fn view(key_value: &str) -> Node {
     .class("panel")
     .with_border_title(RichText::plain(" Collection "))
     .with_border_subtitle(RichText::plain(" array-07 telemetry "));
-    let right =
-        Node::column(28, vec![request_panel(key_value), response_panel()]).identified("right");
+    let right = Node::column(28, vec![request_panel(), response_panel()]).identified("right");
     let footer =
         Node::footer(7, FooterOptions::default()).with_footer_hint_styles(FooterHintStyles {
             key: FooterRunStyle::new(ChromeTextStyle::new(TextStyle {
@@ -665,8 +646,7 @@ fn main() -> Result<(), Error> {
         )?
     };
     session.set_stylesheet(CSS)?;
-    let mut key_value = String::new();
-    session.submit(view(&key_value))?;
+    session.submit(view())?;
     bind(&mut session, KeySymbol::Character('j'), true, SEND, "Send")?;
     bind(
         &mut session,
@@ -699,11 +679,6 @@ fn main() -> Result<(), Error> {
     }
     loop {
         complete_key(&mut session)?;
-        let typed = session.widget_value(KEY)?.value().to_owned();
-        if typed != key_value {
-            key_value = typed;
-            session.submit(view(&key_value))?;
-        }
         let response = session.widget_value(JSON)?;
         let caret = position(response.value(), response.cursor());
         session.update(&[termite::Update {

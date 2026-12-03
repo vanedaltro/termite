@@ -616,7 +616,8 @@ impl Session {
         {
             self.clear_table_hover();
         }
-        let outcome = if self.escape_restores(&input)? {
+        self.close_field_menu_outside(target, &input);
+        let outcome = if self.route_field_menu_key(&input)? || self.escape_restores(&input)? {
             Event::Updated
         } else if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)

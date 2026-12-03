@@ -117,10 +117,12 @@ pub(crate) enum Part {
     MarkdownCode,
     MarkdownTableHeader,
     MarkdownTableLine,
+    SuggestionMenu,
+    SuggestionMenuHighlight,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::MarkdownTableLine as usize + 1;
+    pub(crate) const COUNT: usize = Self::SuggestionMenuHighlight as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -150,6 +152,8 @@ impl Part {
         Self::MarkdownCode,
         Self::MarkdownTableHeader,
         Self::MarkdownTableLine,
+        Self::SuggestionMenu,
+        Self::SuggestionMenuHighlight,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -183,6 +187,8 @@ impl Part {
             Self::MarkdownCode => "markdown-code",
             Self::MarkdownTableHeader => "markdown-table-header",
             Self::MarkdownTableLine => "markdown-table-line",
+            Self::SuggestionMenu => "suggestion-menu",
+            Self::SuggestionMenuHighlight => "suggestion-menu-highlight",
         }
     }
 }
