@@ -11,7 +11,7 @@ use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicUsize, Ordering},
-        mpsc::{self, Receiver, SyncSender, TryRecvError},
+        mpsc::{self, Receiver, SyncSender},
     },
     thread::JoinHandle,
     time::Duration,
@@ -116,10 +116,7 @@ impl Server {
     }
 
     pub(crate) fn next_call(&self) -> Option<Call> {
-        match self.calls.try_recv() {
-            Ok(call) => Some(call),
-            Err(TryRecvError::Empty | TryRecvError::Disconnected) => None,
-        }
+        self.calls.try_recv().ok()
     }
 }
 
