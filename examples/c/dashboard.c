@@ -1,10 +1,27 @@
-#define _POSIX_C_SOURCE 200809L
 #include "termite_authoring.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
+
+/* Read one line of any length into *line, growing it as needed. Returns its
+   length including the newline, or -1 at the end of input or on failure. */
+static long read_line(char **line, size_t *capacity, FILE *stream) {
+    size_t length = 0;
+    for (;;) {
+        if (*capacity - length < 2) {
+            size_t grown = *capacity ? *capacity * 2 : 4096;
+            char *bigger = realloc(*line, grown);
+            if (!bigger) return -1;
+            *line = bigger;
+            *capacity = grown;
+        }
+        if (!fgets(*line + length, (int)(*capacity - length), stream))
+            return length ? (long)length : -1;
+        length += strlen(*line + length);
+        if ((*line)[length - 1] == '\n') return (long)length;
+    }
+}
 
 static TermiteStatus replay(TermiteHandle session, const char *line, size_t length) {
     TermiteStatus status = termite_runtime(session, (const uint8_t *)line, length);
@@ -67,7 +84,7 @@ int main(int argc, char **argv) {
 
     size_t capacity = 0;
     char *line = NULL;
-    for (ssize_t length; (length = getline(&line, &capacity, stdin)) >= 0;) {
+    for (long length; (length = read_line(&line, &capacity, stdin)) >= 0;) {
         status = replay(session, line, (size_t)length);
         if (status != TERMITE_OK) break;
     }

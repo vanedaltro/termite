@@ -76,7 +76,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=(), v
     subset expectations leave out and the cross-language comparison ignores.
     """
     source = Path(__file__).parent / "fixtures" / f"{fixture}.ndjson"
-    steps = [json.loads(line) for line in source.read_text().splitlines()]
+    steps = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines()]
     workload = "".join(json.dumps(step["request"], ensure_ascii=False) + "\n" for step in steps)
     consumers = dashboard_consumers(stage, lua)
     reference = None
@@ -84,7 +84,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=(), v
         if options is not None:
             command = [*command, json.dumps(options)]
         result = subprocess.run([*command, *arguments], input=workload, cwd=stage, timeout=15,
-                                capture_output=True, text=True)
+                                capture_output=True, encoding="utf-8")
         assert result.returncode == 0, (name, result.stderr)
         replies = [strip_keys(json.loads(line), volatile) for line in result.stdout.splitlines()]
         assert len(replies) == len(steps), (name, len(replies), len(steps))

@@ -77,7 +77,7 @@ jobs:
           name="termite-${{ needs.version.outputs.version }}-${{ matrix.target }}"
           mkdir -p "$name/lib" "$name/include"
           cp "target/${{ matrix.target }}/release/${{ matrix.library }}" "$name/lib/"
-          cp crates/termite-ffi/include/termite.h bindings/cpp/termite.hpp bindings/cpp/termite_authoring.hpp "$name/include/"
+          cp crates/termite-ffi/include/termite.h bindings/c/termite_authoring.h bindings/cpp/termite.hpp bindings/cpp/termite_authoring.hpp "$name/include/"
           cp LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md "$name/"
           tar -czf "$name.tar.gz" "$name"
           shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
@@ -85,6 +85,51 @@ jobs:
         with:
           name: c-library-${{ matrix.target }}
           path: termite-*.tar.gz*
+
+  c-library-windows:
+    # A zip with the DLL in bin, its MSVC import library in lib, and the same
+    # headers and documents as the tar archives. The packaged files build and
+    # run the C and C++ examples before upload.
+    needs: version
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the C ABI library
+        run: cargo build --locked --release -p termite-tui-ffi --target "$TARGET"
+      - name: Package the library, import library, headers and licenses
+        run: |
+          name="termite-${{ needs.version.outputs.version }}-$TARGET"
+          mkdir -p "$name/bin" "$name/lib" "$name/include"
+          cp "target/$TARGET/release/termite_ffi.dll" "$name/bin/"
+          cp "target/$TARGET/release/termite_ffi.dll.lib" "$name/lib/"
+          cp crates/termite-ffi/include/termite.h bindings/c/termite_authoring.h bindings/cpp/termite.hpp bindings/cpp/termite_authoring.hpp "$name/include/"
+          cp LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md "$name/"
+          7z a -tzip -bso0 "$name.zip" "$name"
+          sha256sum "$name.zip" > "$name.zip.sha256"
+          echo "PACKAGE=$name" >> "$GITHUB_ENV"
+      - name: Build the C and C++ examples against the packaged files with MSVC
+        shell: cmd
+        run: |
+          call tests\build-msvc-examples.cmd %PACKAGE%\include %PACKAGE%\lib %RUNNER_TEMP%\examples || exit /b 1
+          copy %PACKAGE%\bin\termite_ffi.dll %RUNNER_TEMP%\examples\ || exit /b 1
+      - name: Run the packaged examples headless
+        run: |
+          examples="$(cygpath -u "$RUNNER_TEMP")/examples"
+          for language in c cpp; do
+              out="$("$examples/$language-counter.exe" --headless | tr -d '\r')"
+              [ "$(echo "$out" | tail -n 1)" = "event 4 0" ] || { echo "$out"; exit 1; }
+              echo '{"op":"draw"}' | "$examples/$language-dashboard.exe" | grep -q '"snapshot"'
+              echo "$language examples ran against $PACKAGE"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: c-library-${{ env.TARGET }}
+          path: termite-*.zip*
 
   python-wheels:
     needs: version
@@ -160,8 +205,51 @@ jobs:
           name: python-wheel-${{ matrix.target }}
           path: wheels/*.whl
 
+  python-wheel-windows:
+    # The win_amd64 wheel bundles termite_ffi.dll for 64-bit CPython on
+    # Windows 10/11.
+    needs: version
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check out the license links as symbolic links
+        # Git for Windows writes symbolic links as text files by default; the
+        # wheel would then ship the link target instead of the license.
+        run: |
+          git config core.symlinks true
+          git ls-files -s | awk '$1 == "120000" {print $4}' | xargs rm -f
+          git checkout -- .
+          head -n 1 bindings/python/LICENSE-MIT | grep -q 'MIT License'
+      - uses: actions/setup-python@v7
+        id: python39
+        with:
+          python-version: '3.9'
+      - uses: actions/setup-python@v7
+        id: python313
+        with:
+          python-version: '3.13'
+      - name: Build the wheel
+        env:
+          PYTHON: ${{ steps.python313.outputs.python-path }}
+        run: |
+          bindings/python/build-wheel.sh wheels
+          ls wheels/*-win_amd64.whl
+          python -m zipfile -l wheels/*.whl
+      - name: Smoke-test the wheel in fresh virtual environments
+        run: |
+          for python in '${{ steps.python39.outputs.python-path }}' '${{ steps.python313.outputs.python-path }}'; do
+              tests/verify_python_wheel.sh wheels/*.whl "$(cygpath -u "$python")"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-wheel-x86_64-pc-windows-msvc
+          path: wheels/*.whl
+
   github-release:
-    needs: [version, c-library, python-wheels]
+    needs: [version, c-library, c-library-windows, python-wheels, python-wheel-windows]
     if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-24.04
     permissions:
@@ -183,11 +271,12 @@ jobs:
         run: |
           # The release notes are this version's CHANGELOG section.
           awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
-          gh release create "v$VERSION" termite-*.tar.gz termite-*.tar.gz.sha256 termite_tui-*.whl \
+          gh release create "v$VERSION" termite-*.tar.gz termite-*.tar.gz.sha256 \
+              termite-*.zip termite-*.zip.sha256 termite_tui-*.whl \
               --title "Termite $VERSION" --notes-file notes.md --verify-tag
 
   crates-io:
-    needs: [version, c-library]
+    needs: [version, c-library, c-library-windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -231,7 +320,7 @@ jobs:
   pypi:
     # Tag releases only, and only once Trusted Publishing is configured (see
     # the header). Dry runs never reach this job.
-    needs: [version, python-wheels, github-release]
+    needs: [version, python-wheels, python-wheel-windows, github-release]
     if: needs.version.outputs.release == 'true' && vars.PUBLISH_PYPI == 'true'
     runs-on: ubuntu-24.04
     environment:

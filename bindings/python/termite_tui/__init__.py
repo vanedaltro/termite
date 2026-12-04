@@ -151,8 +151,17 @@ class _Event(ct.Structure):
 
 
 def _load():
-    filename = "libtermite_ffi.dylib" if sys.platform == "darwin" else "libtermite_ffi.so"
+    if sys.platform == "win32":
+        filename = "termite_ffi.dll"
+    elif sys.platform == "darwin":
+        filename = "libtermite_ffi.dylib"
+    else:
+        filename = "libtermite_ffi.so"
     path = os.environ.get("TERMITE_LIBRARY") or str(Path(__file__).with_name(filename))
+    if sys.platform == "win32" and os.path.isfile(path):
+        # Windows resolves a relative DLL path against the search path, not
+        # the working directory.
+        path = os.path.abspath(path)
     lib = ct.CDLL(path)
     signatures = {
         "abi_version": (ct.c_uint32, []),

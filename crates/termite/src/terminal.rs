@@ -76,6 +76,15 @@ impl LiveTerminal {
         if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
             return Err(Error::NoTerminal);
         }
+        // Frames, hyperlinks and cursor shapes are written as VT sequences, so
+        // a Windows console must accept them (Windows 10 1809 or later).
+        // Crossterm switches on virtual terminal processing for this check.
+        #[cfg(windows)]
+        if !crossterm::ansi_support::supports_ansi() {
+            return Err(Error::Io(io::Error::other(
+                "the console does not support virtual terminal sequences",
+            )));
+        }
         if TERMINAL_OWNED.swap(true, Ordering::AcqRel) {
             return Err(Error::TerminalInUse);
         }
@@ -280,10 +289,9 @@ impl LiveTerminal {
             event::poll(Duration::ZERO)?;
             resize_handler_on_alternate_stack();
         }
-        if !event::poll(timeout)? {
+        let Some(mut input) = self.next_input(timeout)? else {
             return Ok(None);
-        }
-        let mut input = normalize(event::read()?);
+        };
         match &mut input {
             InteractionInput::Resize { columns, rows } => {
                 let size = self.resize_panel(Size::new(*columns, *rows))?;
@@ -310,6 +318,44 @@ impl LiveTerminal {
             _ => {}
         }
         Ok(Some(QueuedInput::Interaction(input)))
+    }
+
+    #[cfg(not(windows))]
+    fn next_input(&self, timeout: Duration) -> io::Result<Option<InteractionInput>> {
+        if !event::poll(timeout)? {
+            return Ok(None);
+        }
+        Ok(Some(normalize(event::read()?)))
+    }
+
+    /// The Windows console reports every key release, while other terminals
+    /// report releases only when key phases are enabled. Drop releases the
+    /// session did not ask for, so keys act once, and keep waiting for the
+    /// rest of the timeout.
+    #[cfg(windows)]
+    fn next_input(&self, timeout: Duration) -> io::Result<Option<InteractionInput>> {
+        let deadline = std::time::Instant::now().checked_add(timeout);
+        let mut wait = timeout;
+        loop {
+            if !event::poll(wait)? {
+                return Ok(None);
+            }
+            let input = normalize(event::read()?);
+            let unrequested_release = !self.modes.input.key_phases
+                && matches!(
+                    input,
+                    InteractionInput::Key {
+                        phase: KeyPhase::Release,
+                        ..
+                    }
+                );
+            if !unrequested_release {
+                return Ok(Some(input));
+            }
+            if let Some(deadline) = deadline {
+                wait = deadline.saturating_duration_since(std::time::Instant::now());
+            }
+        }
     }
 
     pub(crate) fn draw(

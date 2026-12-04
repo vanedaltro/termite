@@ -16,6 +16,10 @@
 # aarch64-apple-darwin and x86_64-apple-darwin Rust targets. The default is
 # the host architecture. MACOSX_DEPLOYMENT_TARGET sets the minimum macOS
 # version in the tag (default 11.0).
+#
+# On Windows, run it from Git Bash (or another MSYS2 bash) with the MSVC Rust
+# toolchain: it bundles termite_ffi.dll and pip tags the wheel for the
+# interpreter's platform (win_amd64 for 64-bit CPython).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -24,6 +28,7 @@ python="${PYTHON:-python3}"
 
 case "$(uname -s)" in
     Darwin) library=libtermite_ffi.dylib ;;
+    MINGW* | MSYS* | CYGWIN*) library=termite_ffi.dll ;;
     *) library=libtermite_ffi.so ;;
 esac
 
@@ -36,6 +41,10 @@ cleanup
 cd "$root"
 target_dir="$(cargo metadata --format-version 1 --no-deps \
     | "$python" -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')"
+# Cargo reports a Windows path on Windows; bash wants the POSIX form.
+if command -v cygpath >/dev/null 2>&1; then
+    target_dir="$(cygpath -u "$target_dir")"
+fi
 
 if [ "$(uname -s)" = Darwin ]; then
     arch="${TERMITE_WHEEL_ARCH:-$(uname -m)}"
