@@ -15,6 +15,12 @@ complete new buffer. A glyph with width greater than one occupies
 subsequent cells, whose width is zero. Use that occupancy when sending
 the cells to a display or rasterizer.
 
+`paint_image` draws decoded straight-alpha RGBA pixels (`RgbaImage`) into
+a rectangle as half-block cells, two pixels per cell in their own colors,
+with the same `ImageFit` and `ImageAlign` options as the hosted image node.
+The crate does not decode files; `image_cells`, `resample` and `fit_rect`
+expose the integer resampling for other subcell layouts.
+
 The [embedded example](../examples/embedded/src/lib.rs) returns a frame
 of sensor progress and samples. A board application can call it through
 a crate dependency and write the returned cells to its display. The

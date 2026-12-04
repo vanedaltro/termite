@@ -37,6 +37,10 @@ pub(crate) struct LiveTerminal {
     pointer_shape: Option<&'static str>,
     scrolling_regions: bool,
     needs_clear: bool,
+    /// Graphics protocol images on screen.
+    images: crate::image::ProtocolImages,
+    /// The graphics protocol detected for this terminal.
+    image_protocol: crate::ImageProtocol,
 }
 
 // One surface exists per live session, so boxing the panel saves nothing.
@@ -88,6 +92,8 @@ impl LiveTerminal {
                 && backend == Backend::Crossterm
                 && viewport == Viewport::Fullscreen,
             needs_clear: false,
+            images: Default::default(),
+            image_protocol: crate::ImageProtocol::detect(),
         };
         live.acquire(requested, after_raw)?;
         Ok(live)
@@ -175,6 +181,11 @@ impl LiveTerminal {
         }
     }
 
+    /// The graphics protocol detected for this terminal.
+    pub(crate) const fn image_protocol(&self) -> crate::ImageProtocol {
+        self.image_protocol
+    }
+
     pub(crate) const fn scrolling_regions(&self) -> bool {
         self.scrolling_regions
     }
@@ -211,6 +222,10 @@ impl LiveTerminal {
     pub(crate) fn clear(&mut self) -> io::Result<()> {
         self.linked_cells.clear();
         self.needs_clear = false;
+        let deletes = self.images.clear();
+        if !deletes.is_empty() {
+            self.write_effect(&deletes)?;
+        }
         match self.surface.as_mut().expect("terminal is open") {
             Surface::Fullscreen(renderer) => renderer.erase(),
             Surface::Panel(panel) => panel.clear(),
@@ -303,13 +318,41 @@ impl LiveTerminal {
         hyperlinks: bool,
         cursor: Option<Cursor>,
         pointer_shape: Option<&'static str>,
+        images: crate::ImageProtocol,
     ) -> Result<(), Error> {
-        if self.needs_clear {
+        let screen = match self.surface.as_ref().expect("terminal is open") {
+            Surface::Fullscreen(renderer) => renderer.dimensions()?,
+            Surface::Panel(_) => {
+                let (columns, rows) = terminal::size()?;
+                Size::new(columns, rows)
+            }
+        };
+        let cell = if frame.image_placements().is_empty() {
+            crate::image::DEFAULT_CELL_PIXELS
+        } else {
+            crate::image::terminal_cell_pixels()
+        };
+        let plan = crate::image::ProtocolImages::plan(
+            frame,
+            (self.area.x, self.area.y),
+            screen,
+            images,
+            cell,
+        );
+        let (deletes, repaint) = self.images.withdraw(&plan);
+        if !deletes.is_empty() {
+            self.write_effect(&deletes)?;
+        }
+        if self.needs_clear || repaint {
             self.clear()?;
         }
         match self.surface.as_mut().expect("terminal is open") {
             Surface::Fullscreen(renderer) => self.area = renderer.paint(frame)?,
             Surface::Panel(panel) => panel.draw(frame)?,
+        }
+        let shown = self.images.show(plan);
+        if !shown.is_empty() {
+            self.write_effect(&shown)?;
         }
         let visible_cursor =
             cursor.filter(|point| point.column < self.area.width && point.row < self.area.height);
@@ -402,7 +445,13 @@ impl LiveTerminal {
     }
 
     pub(crate) fn restore(&mut self) -> io::Result<()> {
-        let pointer = self.set_pointer_shape(None);
+        let deletes = self.images.clear();
+        let images = if deletes.is_empty() || self.surface.is_none() {
+            Ok(())
+        } else {
+            self.write_effect(&deletes)
+        };
+        let pointer = images.and(self.set_pointer_shape(None));
         let hyperlinks = if self.linked_cells.is_empty() {
             Ok(())
         } else {

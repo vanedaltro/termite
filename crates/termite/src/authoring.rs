@@ -276,9 +276,59 @@ impl Frame {
                 }
             }
         }
+        for placement in self.image_placements() {
+            if placement.view.protocol() == crate::ImageProtocol::Cells
+                || placement.visible.empty()
+                || !placement.unobstructed(self)
+            {
+                continue;
+            }
+            svg_image(&mut svg, placement);
+        }
         svg.push_str("</svg>");
         svg
     }
+}
+
+/// Embed the real image over its cell fallback, clipped to its visible cells.
+fn svg_image(svg: &mut String, placement: &crate::image::ImagePlacement) {
+    let view = &placement.view;
+    let visible = placement.visible;
+    let [image_x, image_y, image_width, image_height] =
+        placement.pixel_rect((CELL_WIDTH, CELL_HEIGHT));
+    let id = format!(
+        "termite-image-{}-{}-{}",
+        placement.key, visible.x, visible.y
+    );
+    let (x, y) = (
+        i64::from(visible.x) * i64::from(CELL_WIDTH),
+        i64::from(visible.y) * i64::from(CELL_HEIGHT),
+    );
+    let (width, height) = (
+        u32::from(visible.width) * CELL_WIDTH,
+        u32::from(visible.height) * CELL_HEIGHT,
+    );
+    write!(
+        svg,
+        "<clipPath id=\"{id}\"><rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{height}\"/></clipPath>"
+    )
+    .expect("String write");
+    write!(
+        svg,
+        "<image clip-path=\"url(#{id})\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"none\" href=\"{}\">",
+        image_x,
+        image_y,
+        image_width,
+        image_height,
+        view.image().data_uri(),
+    )
+    .expect("String write");
+    if !view.alt().is_empty() {
+        svg.push_str("<title>");
+        escape_xml(svg, view.alt());
+        svg.push_str("</title>");
+    }
+    svg.push_str("</image>");
 }
 
 pub(crate) fn css_color(color: Color, foreground: bool) -> String {

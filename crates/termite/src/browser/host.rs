@@ -199,7 +199,7 @@ fn send(request: Request, code: u16, content_type: &'static str, data: Vec<u8>) 
         ("Referrer-Policy", "no-referrer"),
         (
             "Content-Security-Policy",
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'",
+            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'",
         ),
     ];
     let mut response = response;

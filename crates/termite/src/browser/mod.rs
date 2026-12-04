@@ -90,6 +90,8 @@ impl Connection {
         }
         // Clipboard exports reach the page only from a gesture-triggered dispatch.
         session.browser_effects = Some(Default::default());
+        // Images that do not force cells show as an image layer over the cells.
+        session.browser_images = true;
         Ok(Self {
             client: ClientState::default(),
             supported: capabilities.input,
@@ -274,6 +276,8 @@ struct ClientState {
     connected: bool,
     sequence: u64,
     last_view: Option<(Frame, Option<Cursor>)>,
+    /// Image ids whose data the page already holds.
+    sent_images: std::collections::HashSet<u64>,
 }
 
 #[derive(Serialize)]
@@ -355,7 +359,13 @@ impl ClientState {
                     ),
                 })
                 .collect();
-            json!({ "columns": frame.size().columns, "rows": frame.size().rows, "cells": cells, "cursor": cursor })
+            let (images, sources) = self.image_layer(session, &frame);
+            let mut view = json!({ "columns": frame.size().columns, "rows": frame.size().rows, "cells": cells, "cursor": cursor });
+            if !images.is_empty() {
+                view["images"] = Value::Array(images);
+                view["image_sources"] = Value::Object(sources);
+            }
+            view
         } else {
             Value::Null
         };
@@ -373,6 +383,43 @@ impl ClientState {
             payload["clipboard"] = Value::String(text);
         }
         Ok(payload.to_string().into_bytes())
+    }
+}
+
+impl ClientState {
+    /// Unobstructed images that do not force cells, positioned in pixels, and
+    /// the data of images the page has not received yet.
+    fn image_layer(
+        &mut self,
+        session: &Session,
+        frame: &Frame,
+    ) -> (Vec<Value>, serde_json::Map<String, Value>) {
+        let protocol = session.image_protocol();
+        let mut sources = serde_json::Map::new();
+        let images = frame
+            .image_placements()
+            .iter()
+            .filter(|placement| {
+                placement.view.protocol().resolve(protocol) != crate::ImageProtocol::Cells
+                    && !placement.visible.empty()
+                    && placement.unobstructed(frame)
+            })
+            .map(|placement| {
+                let image = placement.view.image();
+                let id = format!("{:016x}", image.id());
+                if self.sent_images.insert(image.id()) {
+                    sources.insert(id.clone(), Value::String(image.data_uri()));
+                }
+                let [x, y, width, height] = placement.pixel_rect((8, 16));
+                let clip = placement.visible;
+                json!({
+                    "key": placement.key, "id": id, "alt": placement.view.alt(),
+                    "clip": {"x": clip.x * 8, "y": clip.y * 16, "width": u32::from(clip.width) * 8, "height": u32::from(clip.height) * 16},
+                    "rect": {"x": x, "y": y, "width": width, "height": height},
+                })
+            })
+            .collect();
+        (images, sources)
     }
 }
 

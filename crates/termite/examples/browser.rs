@@ -88,6 +88,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--widget-parts") {
         session = Session::headless(Size::new(24, 8), Theme::default())?;
         configure_widget_parts(&mut session)?;
+    } else if std::env::args().any(|argument| argument == "--images") {
+        session = Session::headless(Size::new(20, 6), Theme::default())?;
+        session.set_stylesheet("#art { height: 1fr; }")?;
+        session.submit(image_scene(false))?;
+        session.focus(2)?;
     } else if std::env::args().any(|argument| argument == "--breakpoints") {
         session = Session::headless(Size::new(30, 4), Theme::default())?;
         configure_breakpoints(&mut session)?;
@@ -133,6 +138,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     io::stdout().flush()?;
     let mut legend = true;
+    let mut image_covered = false;
     let mut anchored_rows = ANCHORED_ROWS;
     let exit = host.serve(session, |session, routed| {
         if clipboard {
@@ -173,6 +179,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         state.max_y,
                         session.scroll_anchor(ANCHORED_FEED)?
                     );
+                }
+                (IMAGE_COVER_ACTION, _) => {
+                    image_covered = !image_covered;
+                    session.submit(image_scene(image_covered))?;
                 }
                 (LEGEND_ACTION, _) => {
                     legend = !legend;
@@ -640,6 +650,36 @@ fn configure_keymaps(session: &mut Session) -> Result<(), termite::Error> {
 }
 
 /// A row whose side label and main padding follow the screen's breakpoint classes.
+const IMAGE_COVER_ACTION: u64 = 99;
+
+/// An image under a button; the button toggles a label covering one image cell.
+fn image_scene(covered: bool) -> Node {
+    let image = termite::Image::decode(include_bytes!("../tests/images/quadrants.png"))
+        .expect("bundled PNG");
+    let overlays = if covered {
+        vec![termite::Layer {
+            x: 1,
+            y: 1,
+            size: Size::new(2, 1),
+            node: Node::label(5, "!!"),
+        }]
+    } else {
+        Vec::new()
+    };
+    Node::column(
+        1,
+        vec![
+            Node::button(2, "Cover", IMAGE_COVER_ACTION),
+            Node::layers(
+                3,
+                Node::image(4, termite::ImageView::new(image).with_alt("Quadrants")),
+                overlays,
+            )
+            .identified("art"),
+        ],
+    )
+}
+
 fn configure_breakpoints(session: &mut Session) -> Result<(), termite::Error> {
     session.set_stylesheet(
         "#side { width: 8; } .-narrow #side { display: none; } .-tall #main { padding-top: 1; }",

@@ -18,6 +18,7 @@ pub enum ComponentKind {
     #[serde(rename = "markdown_viewer")]
     Markdown,
     Drawing,
+    Image,
     Buffer,
     Panes,
     Animated,
@@ -55,6 +56,7 @@ impl ComponentKind {
             Self::Chart => "chart",
             Self::Markdown => "markdown_viewer",
             Self::Drawing => "drawing",
+            Self::Image => "image",
             Self::Buffer => "buffer",
             Self::Panes => "panes",
             Self::Animated => "animated",

@@ -177,7 +177,7 @@ impl CellBuffer {
         self.attributes.get(&index).copied().unwrap_or_default()
     }
 
-    fn put(
+    pub(crate) fn put(
         &mut self,
         x: i32,
         y: i32,

@@ -6,6 +6,7 @@ extern crate alloc;
 mod buffer;
 mod clock;
 mod geometry;
+mod image;
 mod markup;
 mod rich_text;
 mod sparkline;
@@ -15,6 +16,10 @@ mod visual;
 pub use buffer::{CellBuffer, replace_cells};
 pub use clock::{ClockFormat, ClockFormatError, WallTime, WallTimeError};
 pub use geometry::{Rect, Size};
+pub use image::{
+    FitRect, HALF_BLOCKS, ImageAlign, ImageCell, ImageCellMode, ImageFit, ImageLayout, RgbaImage,
+    fit_rect, image_cells, resample, resample_region,
+};
 pub use markup::{MarkupError, escape_markup};
 pub use rich_text::{
     AttributedRichText, AttributedTextSpan, RichText, TextAlign, TextFlow, TextGlyph, TextOverflow,

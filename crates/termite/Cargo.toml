@@ -78,6 +78,8 @@ pulldown-cmark = { version = "0.13", default-features = false }
 regex = "1.13.2"
 fluent-uri = "0.4.1"
 unicase = "2.10"
+png = { version = "0.18.1", default-features = false }
+zune-jpeg = { version = "0.5.15", default-features = false }
 
 # Terminal I/O; WebAssembly builds paint through the browser protocol instead.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

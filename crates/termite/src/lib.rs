@@ -26,6 +26,7 @@ mod field_completion;
 mod field_restriction;
 mod field_suggestion_menu;
 mod field_validation;
+mod image;
 mod input;
 mod input_template;
 mod item_grid;
@@ -129,6 +130,11 @@ pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
 };
+pub use image::{
+    DEFAULT_CELL_PIXELS, Image, ImageAlign, ImageCellMode, ImageError, ImageFit, ImageFormat,
+    ImageLayout, ImageProtocol, ImageState, ImageView, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS,
+    MAX_IMAGE_SIDE, RgbaImage, iterm2_sequence, kitty_delete, kitty_sequence, sixel_sequence,
+};
 pub use input::{
     InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerBoundary, PointerButton,
     PointerClick, PointerKind, RoutedInput,
@@ -229,6 +235,8 @@ pub enum Error {
     InvalidReactive(ReactiveError),
     /// An invalid or rejected syntax grammar, theme, query or profile operation.
     InvalidSyntax(String),
+    /// An image that could not be decoded, loaded or accepted.
+    InvalidImage(ImageError),
     WorkerLimit,
     Closed,
     NotHeadless,
@@ -261,6 +269,7 @@ impl fmt::Display for Error {
             Self::InvalidMotion => f.write_str("invalid transition value or timing"),
             Self::InvalidTask => f.write_str("invalid timer, worker, or component owner"),
             Self::InvalidSyntax(message) => write!(f, "invalid syntax profile: {message}"),
+            Self::InvalidImage(error) => error.fmt(f),
             Self::WorkerLimit => f.write_str("session has reached its worker limit"),
             Self::Closed => f.write_str("session is closed"),
             Self::NotHeadless => f.write_str("input injection requires a headless session"),
@@ -278,6 +287,7 @@ impl StdError for Error {
             Self::InvalidStyle(error) => Some(error),
             Self::InvalidMarkup(error) => Some(error),
             Self::InvalidReactive(error) => Some(error),
+            Self::InvalidImage(error) => Some(error),
             Self::Io(error) => Some(error),
             _ => None,
         }
@@ -404,6 +414,12 @@ pub struct Session {
     stylesheet_source: String,
     /// The live inspector, absent unless the application starts it.
     devtools: Option<Box<devtools::Devtools>>,
+    /// A graphics protocol forced for every image that does not force one.
+    image_protocol_override: Option<ImageProtocol>,
+    /// The directory scene image paths may read, when file access is enabled.
+    image_file_root: Option<std::path::PathBuf>,
+    /// The image protocol a browser transport reports instead of cells.
+    browser_images: bool,
     mode: Mode,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
@@ -462,6 +478,9 @@ impl Session {
             clock_sample: None,
             stylesheet_source: String::new(),
             devtools: None,
+            image_protocol_override: None,
+            image_file_root: None,
+            browser_images: false,
             output: output::Output::default(),
             title: "Termite".into(),
             subtitle: String::new(),
@@ -1596,7 +1615,14 @@ impl Session {
         };
         let flushing = self.devtools_clock();
         if let Mode::Live(terminal) = &mut self.mode
-            && let Err(error) = terminal.draw(&frame, self.hyperlinks, self.cursor, pointer)
+            && let Err(error) = terminal.draw(
+                &frame,
+                self.hyperlinks,
+                self.cursor,
+                pointer,
+                self.image_protocol_override
+                    .unwrap_or_else(|| terminal.image_protocol()),
+            )
         {
             let _ = self.close();
             return Err(error);

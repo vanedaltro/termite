@@ -1789,6 +1789,82 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   batch's cells. Terminals and browsers need fonts with sextant and
   octant glyphs for those modes. Rust exposes `Node::drawing_with_steps`,
   `DrawingStep`, `MarkerBatch`, `MarkerShape`, and `MarkerMode`.
+- ABI 1.NEXT adds `image`, which shows a PNG or JPEG raster image. See
+  [inline images](#inline-images).
+
+### Inline images
+
+An `image` node takes exactly one source: `data`, the base64 PNG or JPEG
+bytes, or `path`, a file inside the session's image directory. File paths
+are off by default. `image_options` with `file_root` enables them for one
+existing directory; a relative `path` resolves against it, and a path that
+leaves the directory, by `..` or as an absolute path, is an error. One
+request line is at most 1 MiB, so larger images use `path`. Encoded images
+are limited to 32 MiB and 16 megapixels, with at most 16384 pixels per side.
+
+```json
+{"op": "submit", "root": {"kind": "image", "key": 1, "data": "iVBORw0KGgo…",
+  "fit": "cover", "align": "start", "vertical_align": "center",
+  "alt": "Release chart", "fallback": "half_block"}}
+```
+
+The image fills the area its layout gives it. `fit` is `contain` (the
+default: scale to fit, keeping the aspect ratio), `cover` (scale to cover
+and crop), `fill` (stretch) or `none` (natural size, cropped). `align` and
+`vertical_align` are `start`, `center` (the default) or `end`. Without a
+layout size, the node asks for one column per eight pixels and the rows that
+keep its aspect ratio at its width; `columns` and `rows` set that preferred
+size. Fitting uses eight by sixteen pixel cells.
+
+Every image paints a subcell fallback into the frame, so headless snapshots,
+`inspect_cell`, attributed snapshots and terminals without graphics show the
+picture as text cells. `fallback` is `half_block` (the default: two pixels
+per cell, each in its own color), `quadrant` (two by two pixels in two
+colors) or `braille` (two by four dots in one color). Subcells with alpha
+below one half are transparent and keep the cell's background.
+
+A live terminal shows the real image over those cells with a graphics
+protocol: `kitty` (the Kitty graphics protocol), `iterm2` (iTerm2 inline
+images) or `sixel`. The session detects one from the environment:
+`TERMITE_IMAGE_PROTOCOL` (`kitty`, `iterm2`, `sixel` or `cells`) wins, then
+Kitty, Ghostty and WezTerm use Kitty, iTerm2 and VS Code use iTerm2, foot,
+mlterm, contour and `TERM` values containing `sixel` use Sixel, and tmux,
+screen and every other terminal use cells. A node's `protocol` (`auto`, the
+default, `kitty`, `iterm2`, `sixel` or `cells`) forces one for that image.
+`{"op": "image_options", "protocol": "kitty"}` forces one for every `auto`
+image in the session; omitting `protocol` returns to the detected one. The
+reply reports the session `protocol`, the `detected` one and `file_access`.
+`image_options` replaces both settings, so send `file_root` again to keep
+file access.
+
+The graphics image is rendered at the terminal's cell size in pixels (or
+8 × 16 when the terminal reports none) and drawn without moving the cursor.
+It is shown only while every visible cell still holds what the image
+painted: an overlay, tooltip, notification or selection over any of its
+cells withdraws it, and the cell fallback shows with the cover on top. A
+scroll region or clip shows only the visible part. When the image changes,
+moves, resizes, is covered or unmounts, Termite deletes its Kitty image by
+id, or repaints the screen for iTerm2 and Sixel, whose pixels replace the
+cells. Suspending the terminal and closing the session delete Kitty images,
+and resuming draws them again. Sixel images never touch the last screen row,
+where drawing one would scroll the terminal, and use cells there instead.
+
+`widget_state` for an image reports `kind: "image"`, the resolved `protocol`
+and the `requested` one, `graphics` (whether the protocol draws the image
+now), `covered`, `fallback`, `fit`, `format` (`png`, `jpeg` or `rgba`),
+`image` (the decoded `[width, height]`), `cells` (the laid-out
+`[columns, rows]`), `visible` (the visible rectangle in frame cells),
+`cell_pixels`, `pixels` (the rendered size of the whole area: pixels for a
+protocol, subcells for cells) and `alt`. A headless session reports `cells`
+unless a protocol is forced, and the browser transport reports `browser`.
+
+`snapshot_svg` embeds each unobstructed image that does not force `cells` as
+an SVG `<image>` with a data URI over its cells, clipped to its visible cells,
+with the `alt` text as its title. The browser transport draws the same images
+as an image layer over the cells. Rust exposes `Node::image`, `Image`,
+`ImageView`, `Session::set_image_protocol`, `Session::set_image_file_root`
+and `Session::image_state`. The alloc-only `termite-render` crate paints
+decoded pixels with `CellBuffer::paint_image`.
 
 A `panes` node takes `mode` (`tabs`, `switcher`, or `collapsible`) and
 `items` with `label` and `node`. Set `active` to a child node's key. A

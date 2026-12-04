@@ -116,6 +116,7 @@ fn map_error(error: Error) -> Status {
         | Error::InvalidReactive(_)
         | Error::InvalidTheme
         | Error::InvalidSyntax(_)
+        | Error::InvalidImage(_)
         | Error::WorkerLimit => INVALID_ARGUMENT,
         Error::InvalidView(_) | Error::InvalidStyle(_) => INVALID_VIEW,
         Error::Closed => CLOSED,
