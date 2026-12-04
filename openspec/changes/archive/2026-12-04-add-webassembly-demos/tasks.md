@@ -23,8 +23,8 @@
 
 ## 4. Verification
 
-- [x] 4.1 Native protocol tests for `BrowserPage`. [browser_page.rs](../../../crates/termite/tests/browser_page.rs)
-- [x] 4.2 Native demo and exported-function tests. [demos.rs](../../../crates/termite-web/tests/demos.rs)
-- [x] 4.3 Chromium playground checks with and without the module, in `just wasm-check` and a CI `wasm` job. [verify_wasm.cjs](../../../tests/verify_wasm.cjs)
+- [x] 4.1 Native protocol tests for `BrowserPage`. [browser_page.rs](../../../../crates/termite/tests/browser_page.rs)
+- [x] 4.2 Native demo and exported-function tests. [demos.rs](../../../../crates/termite-web/tests/demos.rs)
+- [x] 4.3 Chromium playground checks with and without the module, in `just wasm-check` and a CI `wasm` job. [verify_wasm.cjs](../../../../tests/verify_wasm.cjs)
 - [x] 4.4 Existing browser verifier, fixture replay and screenshots unchanged.
 - [x] 4.5 Document the feature in the guide, README, support matrix, browser transport guide and changelog.

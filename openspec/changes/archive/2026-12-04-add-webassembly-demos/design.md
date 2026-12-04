@@ -2,7 +2,7 @@
 
 ## Context
 
-The [browser transport](../../../docs/browser-transport.md) serves a headless session to
+The [browser transport](../../../../docs/browser-transport.md) serves a headless session to
 Chromium: `BrowserHost` owns a `tiny_http` socket, answers version 1 JSON packets on
 `POST /session`, and serves `app.js`, which paints frame cells as positioned spans and sends
 normalized input. The session itself is already transport-neutral: a headless session uses a
