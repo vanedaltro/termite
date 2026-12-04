@@ -17,7 +17,9 @@ operations, so clients built against an older 1.x ABI keep working.
   needs virtual terminal processing (Windows 10 1809 or later) and fails with
   an I/O error without it. Suspension releases and restores console modes;
   Windows has no job control. Header clocks show the local UTC offset
-  without a zone abbreviation. Scrolling regions stay Unix-only, and the
+  without a zone abbreviation. The console reports every key release; a
+  session drops them unless it enabled key phases, so keys act once as on
+  Unix. Scrolling regions stay Unix-only, and the
   Termina, Termion and Termwiz adapters remain Unix-only.
 - The C ABI builds as `termite_ffi.dll` with the `termite_ffi.dll.lib` import
   library. Releases add a `termite-VERSION-x86_64-pc-windows-msvc.zip` (DLL in

@@ -6,7 +6,7 @@ Termite SHALL run live and headless sessions on Windows 10 and 11 (x86_64, MSVC 
 #### Scenario: Draw, read keys and resize in a pseudoconsole
 - GIVEN a live fullscreen, fixed or inline session in a Windows pseudoconsole
 - WHEN the console delivers a key and then a resize, and the user presses Escape
-- THEN the session SHALL draw the view, report the key, report the resized dimensions and quit with a successful exit status
+- THEN the session SHALL draw the view, report the key once, report the resized dimensions and quit with a successful exit status
 
 #### Scenario: Equivalent replies on Windows
 - GIVEN the shared replay fixtures and the Rust, C, C++, Go and Python dashboard consumers built on Windows

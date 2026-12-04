@@ -223,7 +223,7 @@ def main():
         sys.exit(__doc__.strip())
     target = Path(sys.argv[1]).resolve()
     transport = str(target / "examples" / "transport.exe")
-    with tempfile.TemporaryDirectory() as directory:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
         work = Path(directory)
         for viewport in ("fullscreen", "fixed", "inline"):
             verify_transport(transport, viewport, work)

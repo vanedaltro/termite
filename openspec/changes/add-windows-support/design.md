@@ -23,6 +23,15 @@ resize arrives as a console buffer event, so no signal handler exists to patch
 and the Go `SA_ONSTACK` fix is a no-op. Scrolling regions stay disabled on
 Windows, as before, so `scroll_rows` reports that capability as absent.
 
+### Key releases
+
+The Windows console reports a release for every key, while Unix terminals
+report releases only after key phases are enabled. Without this, a Windows key
+would reach the application twice. On Windows the live poll drops releases
+unless the session enabled key phases (Crossterm reports no keyboard
+enhancement there, so the press-only fallback applies) and keeps waiting for
+the rest of the timeout. The Unix poll is unchanged.
+
 ### Suspension without job control
 
 `suspend_terminal` and `with_suspended_terminal` release and restore console

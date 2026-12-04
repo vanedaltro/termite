@@ -1,8 +1,9 @@
 ## 1. Runtime
 
 - [x] 1.1 Require virtual terminal processing for a live session on Windows and keep every Unix path unchanged. [Terminal](../../../crates/termite/src/terminal.rs)
-- [x] 1.2 Read the local UTC offset for header clocks with `localtime_s`, with a civil-date day count tested on every platform. [Wall clock](../../../crates/termite/src/wall_clock.rs)
-- [x] 1.3 Lint the Windows build with `-D warnings`, where Crossterm is the only scrolling device. [Backend output](../../../crates/termite/src/backend_output.rs)
+- [x] 1.2 Drop the key releases the Windows console reports unless the session enabled key phases, so a key acts once. [Terminal](../../../crates/termite/src/terminal.rs)
+- [x] 1.3 Read the local UTC offset for header clocks with `localtime_s`, with a civil-date day count tested on every platform. [Wall clock](../../../crates/termite/src/wall_clock.rs)
+- [x] 1.4 Lint the Windows build with `-D warnings`, where Crossterm is the only scrolling device. [Backend output](../../../crates/termite/src/backend_output.rs)
 
 ## 2. C ABI and examples
 
