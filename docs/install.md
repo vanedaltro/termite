@@ -82,7 +82,7 @@ Use Python 3.9 or later.
 
 ### From PyPI
 
-Once a release is published, install the `termite-tui` wheel. It bundles
+Install the `termite-tui` wheel from PyPI. It bundles
 the native library, so `TERMITE_LIBRARY` is not needed. Wheels are built
 for Linux x86_64 (manylinux, glibc 2.28 or later) and macOS 11 or later on
 Apple silicon.

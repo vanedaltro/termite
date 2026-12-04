@@ -12,8 +12,8 @@
   <a href="#c-and-cpp">C and C++</a><a href="#lua">Lua</a><a href="#just">just recipes</a>
 </nav>
 
-<p class="note">Version 0.1.0 is tagged but not yet published. Packages on crates.io and PyPI are coming soon;
-  until then, build from a checkout as shown here, or follow
+<p class="note">Rust and Python projects can install Termite from crates.io and PyPI. To run the
+  examples or use the C, C++, Go and Lua bindings, build from a checkout as shown here, or follow
   <a href="{{root}}guides/install.html">Install from source</a> to install a chosen revision into a separate project.</p>
 
 <h2 id="requirements">Requirements</h2>
@@ -35,9 +35,9 @@ cargo build --locked -p termite-tui-ffi   <span class="tok-comment"># the shared
 <p>The package is <code>termite-tui</code>; its library is imported as <code>termite</code>. Inside the
   repository, run the quick start directly:</p>
 <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cargo run --locked -p termite-tui --example quickstart</code></pre></figure>
-<p>From your own project, depend on the tagged source until the crate is published:</p>
+<p>From your own project, add the crate from crates.io:</p>
 <figure class="code" data-lang="toml"><figcaption>Cargo.toml</figcaption><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-toml">[dependencies]
-termite-tui = { git = "https://github.com/vanedaltro/termite", tag = "v0.1.0" }</code></pre></figure>
+termite-tui = "0.2"</code></pre></figure>
 <!-- code: crates/termite/examples/quickstart.rs -->
 <p>Optional features add the <code>browser</code> transport, grammar-based <code>syntax</code> highlighting and
   the <code>backend-termina</code>, <code>backend-termion</code> and <code>backend-termwiz</code> output adapters.</p>
@@ -48,7 +48,7 @@ termite-tui = { git = "https://github.com/vanedaltro/termite", tag = "v0.1.0" }<
 <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
     python3 examples/python/quickstart.py</code></pre></figure>
 <!-- code: examples/python/quickstart.py -->
-<p>Released versions will install with <code>pip install termite-tui</code>; those wheels bundle the library,
+<p>Install the released package with <code>pip install termite-tui</code>; its wheels bundle the library,
   so <code>TERMITE_LIBRARY</code> is not needed. Build the same wheel locally with <code>just wheel</code>, and
   check it in a fresh virtual environment with <code>just wheel-check</code>.</p>
 
