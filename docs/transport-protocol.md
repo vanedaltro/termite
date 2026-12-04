@@ -146,6 +146,10 @@ Press `w` twice to replace a wide-glyph label with a single-cell label.
 | `report_diagnostic` | Takes `level` (`info`, `warning`, or `error`), `message`, and an optional mounted component `key` |
 | `poll_diagnostic` | Returns the next diagnostic or null. Stylesheet syntax errors include the source file and a one-based line and column |
 
+The opt-in [live inspector](devtools.md) builds on these operations. It
+adds a browser inspector, a terminal inspect mode, an event log and frame
+timings.
+
 Invalid edits preserve the last valid stylesheet. A watched file can be
 replaced atomically. A syntax or file-read diagnostic is reported once per
 observed content or error. Runtime diagnostics carrying a key include the

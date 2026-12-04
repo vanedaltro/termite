@@ -14,6 +14,18 @@ operations, so clients built against an older 1.x ABI keep working.
   repository's examples, screenshots and guides, with a five-step to-do list
   tutorial (`tutorial_1` to `tutorial_4` examples and `examples/python/todo.py`)
   and the Rust API documentation.
+- An opt-in live inspector (devtools, ABI 1.NEXT). Start it with
+  `Session::start_devtools`, the `devtools_start` document operation or
+  `TERMITE_DEVTOOLS=1`. A browser inspector served on 127.0.0.1 behind a
+  random token shows the component tree, the stylesheet rules that match a
+  component with their specificity and winning values, widget state, a
+  filterable event log of input, actions, focus changes and widget outcomes,
+  and frame timings. Stylesheet edits apply through the watched-file reload
+  path. Selecting a component outlines it in the terminal, and F12 toggles a
+  terminal inspect mode that names the component under the mouse. The
+  `devtools` Cargo feature provides the server, and the C library includes
+  it. A session that never starts the inspector is unchanged. See
+  [the live inspector guide](docs/devtools.md).
 
 ## [0.1.0] - Unreleased
 

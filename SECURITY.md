@@ -23,6 +23,9 @@ Areas where a defect is most likely to matter:
   handling across the boundary);
 - the JSON scene protocol parser in `crates/termite/src/document.rs`;
 - the browser transport, which serves a session over a local HTTP port;
+- the opt-in live inspector (`devtools`), which serves a token-protected
+  inspector page and API on a loopback HTTP port (see
+  [its security notes](docs/devtools.md#security));
 - terminal escape sequences written from application-provided text.
 
 Grammars registered through the optional `syntax` feature run native parser
