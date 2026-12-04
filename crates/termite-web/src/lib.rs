@@ -21,6 +21,13 @@
 //!    `termite_web_reply_length()` locate the reply body.
 //! 4. `termite_web_close(handle)` releases the session.
 
+// The examples compiled in below carry their own unit tests, which compare
+// frames with snapshot files under termite-tui's `tests/snapshots`. They run
+// there; this crate's unit-test build is left empty so they do not look for
+// (or write) snapshots here. `tests/demos.rs` drives the demos through the
+// normal library build.
+#![cfg(not(test))]
+
 use std::{cell::RefCell, io, time::Duration};
 
 use termite::{
