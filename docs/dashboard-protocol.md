@@ -65,6 +65,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `input` | `input` object with `kind` and its fields | `null`. Headless sessions only |
 | `poll` | `timeout_ms` | One input event |
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
+| `snapshot_text` | None | `version` (`1`) and `text`, the current frame as [snapshot text](#snapshot-testing) (ABI 1.127) |
+| `snapshot_diff` | `expected`, optional `actual` and `name` | `equal`, `differing_cells`, the readable `diff`, and the HTML `report` (ABI 1.127) |
 | `feature_capabilities` | None | `features`, the sorted names of the supported [document features](#discover-document-features) |
 
 ## Discover document features
@@ -343,6 +345,38 @@ reach focusable containers through this scene protocol. In Rust, use
 Headers, footers, key panels, help panels, welcome text, digits, placeholders, separators, and rules also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.
 
 Structural text widgets use the measured width of their displayed content for `width: auto` and horizontal overflow. Mounted headers remeasure when the title changes. Footers and key or help panels remeasure when their shortcut hints or contextual help change. A separator spans its allocated box. A horizontal rule spans its allocated width and a vertical rule measures one column.
+
+## Snapshot testing
+
+ABI 1.127 adds two read-only operations for snapshot tests. They change
+nothing in the session, and every other reply is unchanged.
+
+`snapshot_text` replies with `version` (`1`) and `text`, the current logical
+frame in the stable snapshot text format described in the
+[testing guide](testing.md#the-snapshot-format): a header with the frame
+size, one `|`-wrapped line of symbols per row, one style letter per cell, and
+a legend that names each letter's colors and text attributes. Letters follow
+first appearance in row-major order, so a frame always encodes to the same
+bytes. The color policy applies, as for the other snapshot encodings.
+
+`snapshot_diff` compares the snapshot text in `expected` with `actual`, or
+with the current frame when `actual` is omitted. It replies with `equal`,
+`differing_cells` (cells whose symbol or resolved style differs, counting
+cells outside the smaller frame when the sizes differ), `diff`, the readable
+text diff that the Rust, Python and Go assertions print, and `report`, a
+self-contained HTML page that shows both frames side by side with the
+differing cells outlined. `name` titles the report and defaults to
+`snapshot`. When either text is not a version 1 snapshot, `diff` says so and
+falls back to a line diff, and `differing_cells` is zero.
+
+```json
+{"op":"snapshot_text"}
+{"op":"snapshot_diff","expected":"termite snapshot v1 8x3\n-- text\n…","name":"greeting"}
+```
+
+Rust exposes the same encoder as `Frame::snapshot_text` and the comparison as
+`termite::testing::compare_snapshots` and `snapshot_report`. The
+[testing guide](testing.md) covers the assertion helpers built on them.
 
 ## Terminal color policies
 

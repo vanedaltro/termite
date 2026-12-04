@@ -7,3 +7,7 @@ __pycache__/
 /bindings/python/*.egg-info/
 # Website build output (python3 site/build.py).
 /_site/
+# Snapshot review files: the actual frame and the side-by-side diff report.
+*.snap.new
+*.svg.new
+*.diff.html

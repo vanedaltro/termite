@@ -319,6 +319,8 @@ NAV = [("index", "index.html", "Home"), ("start", "start.html", "Get started"),
 GUIDES = [
     ("install", "docs/install.md", "Install from source",
      "Build the runtime, headers and bindings from one source archive and use them from a separate project.", "Start"),
+    ("testing", "docs/testing.md", "Testing your app",
+     "Snapshot assertions with cell diffs and HTML reports, and a pilot that types, clicks and advances the clock.", "Start"),
     ("dashboard-protocol", "docs/dashboard-protocol.md", "Document protocol",
      "The JSON document interface every binding uses: views, styles, widgets, timers, workers and motion.", "Protocols"),
     ("workspace-protocol", "docs/workspace-protocol.md", "Workspace protocol",
