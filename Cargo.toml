@@ -13,7 +13,7 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/vanedaltro/termite"
-homepage = "https://github.com/vanedaltro/termite"
+homepage = "https://vanedaltro.github.io/termite/"
 
 # The WebAssembly demos (`just wasm`): small, with no unwinding tables.
 [profile.wasm]
