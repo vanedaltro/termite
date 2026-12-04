@@ -473,6 +473,7 @@ just quickstart go    # run the quick start in rust, python, go, c, cpp or lua
 just debug gallery    # run an example with full backtraces
 just screenshots      # re-render the README screenshots
 just site-serve       # build the website and serve it at http://localhost:8000/termite/
+just wasm             # build the WebAssembly demos that site-serve then includes
 ```
 
 The website's source is in [`site/`](site): `just site` (or `python3 site/build.py`)
@@ -559,6 +560,23 @@ Use the `transport` example to try fixed and inline terminal viewports.
 The optional `browser` feature runs the same session in Chromium, and
 `termite-render` supports native Rust targets with an allocator.
 [Terminal options and authoring](docs/transport-protocol.md) · [Browser transport](docs/browser-transport.md) · [Alloc-only rendering](docs/alloc-rendering.md)
+
+## Run in the browser with WebAssembly
+
+The runtime also compiles for `wasm32-unknown-unknown`. With the `web`
+feature, `termite::browser::BrowserPage` answers the browser transport's
+packets inside the page, so the same page painter shows a session that runs
+entirely in the browser, with no server. The
+[playground](https://vanedaltro.github.io/termite/playground.html) runs the
+calculator, the quick-start counter and the tutorial to-do list this way.
+Try them locally:
+
+```sh
+just wasm         # build crates/termite-web for wasm32-unknown-unknown
+just site-serve   # then open http://localhost:8000/termite/playground.html
+```
+
+[WebAssembly guide](docs/webassembly.md)
 
 ## Verify the language bindings
 

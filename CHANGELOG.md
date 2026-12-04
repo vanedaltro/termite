@@ -14,6 +14,19 @@ operations, so clients built against an older 1.x ABI keep working.
   repository's examples, screenshots and guides, with a five-step to-do list
   tutorial (`tutorial_1` to `tutorial_4` examples and `examples/python/todo.py`)
   and the Rust API documentation.
+- WebAssembly: `termite-tui` compiles for `wasm32-unknown-unknown`, and the
+  new `web` feature adds `termite::browser::BrowserPage`, which answers the
+  browser transport's packets in-process. The unpublished `termite-web` crate
+  compiles the calculator, quick-start counter and to-do examples into a
+  module the website runs live on its landing page and new playground, with
+  no server. `just wasm` builds it, `just site-serve` includes it, and
+  `just wasm-check` drives it in Chromium. No C ABI change.
+
+### Changed
+
+- The browser transport's page script sends packets through a transport the
+  page provides, when there is one. `BrowserHost` and its protocol are
+  unchanged. Crossterm is now a dependency only on non-WebAssembly targets.
 
 ## [0.1.0] - Unreleased
 

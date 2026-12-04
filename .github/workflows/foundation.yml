@@ -30,6 +30,31 @@ jobs:
       - name: Build the site and check its links
         run: python3 site/build.py --out "$RUNNER_TEMP/site"
 
+  wasm:
+    # The runtime compiles for wasm32-unknown-unknown, and the website's live
+    # demos (crates/termite-web) run in Chromium from a built site, with and
+    # without the module.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the WebAssembly demo module
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --target wasm32-unknown-unknown
+          cargo check --locked -p termite-tui --features web --lib --target wasm32-unknown-unknown
+          cargo build --locked -p termite-web --target wasm32-unknown-unknown --profile wasm
+      - name: Drive the playground in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
+          "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
+          python3 site/build.py --wasm target/wasm32-unknown-unknown/wasm/termite_web.wasm --out "$RUNNER_TEMP/live"
+          python3 site/build.py --out "$RUNNER_TEMP/plain"
+          NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_wasm.cjs "$RUNNER_TEMP/live" "$RUNNER_TEMP/plain"
+
   package:
     runs-on: ubuntu-24.04
     steps:
@@ -55,6 +80,12 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.99.1
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Lint the WebAssembly build
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo clippy --locked -p termite-tui -p termite-web --features termite-tui/web --lib --target wasm32-unknown-unknown -- -D warnings
 
   coverage:
     runs-on: ubuntu-24.04

@@ -97,3 +97,10 @@ impl LiveTerminal {
         match self.0 {}
     }
 }
+
+// Matches the native terminal, which restores the screen when dropped.
+impl Drop for LiveTerminal {
+    fn drop(&mut self) {
+        match self.0 {}
+    }
+}
