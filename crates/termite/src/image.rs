@@ -420,13 +420,13 @@ fn decode_png(bytes: &[u8]) -> Result<RgbaImage, ImageError> {
     match info.color_type {
         png::ColorType::Rgba => rgba.extend_from_slice(&data[..pixel_count * 4]),
         png::ColorType::Rgb => {
-            for pixel in data.chunks_exact(3).take(pixel_count) {
-                rgba.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]);
+            for &[red, green, blue] in data.as_chunks::<3>().0.iter().take(pixel_count) {
+                rgba.extend_from_slice(&[red, green, blue, 255]);
             }
         }
         png::ColorType::GrayscaleAlpha => {
-            for pixel in data.chunks_exact(2).take(pixel_count) {
-                rgba.extend_from_slice(&[pixel[0], pixel[0], pixel[0], pixel[1]]);
+            for &[gray, alpha] in data.as_chunks::<2>().0.iter().take(pixel_count) {
+                rgba.extend_from_slice(&[gray, gray, gray, alpha]);
             }
         }
         png::ColorType::Grayscale => {
