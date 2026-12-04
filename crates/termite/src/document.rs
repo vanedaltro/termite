@@ -735,6 +735,11 @@ enum Request {
         key: Option<Key>,
     },
     TransportCapabilities,
+    /// Force an image protocol for the session and enable image file paths.
+    ImageOptions {
+        protocol: Option<crate::ImageProtocol>,
+        file_root: Option<String>,
+    },
     BackendProfiles,
     FeatureCapabilities {},
     Cursor,
@@ -2045,6 +2050,26 @@ enum SceneLayout {
         rows: u16,
         commands: Vec<SceneDrawingStep>,
     },
+    Image {
+        /// Base64 PNG or JPEG bytes.
+        data: Option<String>,
+        /// A file inside the session's image file root.
+        path: Option<String>,
+        #[serde(default)]
+        fit: crate::ImageFit,
+        #[serde(default)]
+        align: crate::ImageAlign,
+        #[serde(default)]
+        vertical_align: crate::ImageAlign,
+        #[serde(default)]
+        alt: String,
+        #[serde(default)]
+        protocol: crate::ImageProtocol,
+        #[serde(default)]
+        fallback: crate::ImageCellMode,
+        columns: Option<u16>,
+        rows: Option<u16>,
+    },
     Table {
         columns: Vec<SceneTableColumn>,
         rows: Vec<TableRow>,
@@ -2899,6 +2924,37 @@ impl SceneLayout {
                 }
                 Node::widget(key, Widget::Calendar(calendar))
             }
+            Self::Image {
+                data,
+                path,
+                fit,
+                align,
+                vertical_align,
+                alt,
+                protocol,
+                fallback,
+                columns,
+                rows,
+            } => {
+                let image = match (data, path) {
+                    (Some(data), None) => crate::Image::decode_base64(&data),
+                    (None, Some(path)) => crate::image::open_scene_file(&path),
+                    _ => Err(crate::ImageError::Malformed(
+                        "an image needs exactly one of data or path".into(),
+                    )),
+                }
+                .map_err(Error::InvalidImage)?;
+                Node::image(
+                    key,
+                    crate::ImageView::new(image)
+                        .with_fit(fit)
+                        .with_align(align, vertical_align)
+                        .with_alt(alt)
+                        .with_protocol(protocol)
+                        .with_fallback(fallback)
+                        .with_size(columns, rows),
+                )
+            }
             Self::Drawing {
                 columns,
                 rows,
@@ -3481,7 +3537,8 @@ pub fn open(request: &str) -> Result<Session, DocumentError> {
 /// See the dashboard document protocol for request fields and response shapes.
 pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentError> {
     let command: Request = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
-    command.execute(session)
+    let file_root = session.image_file_root().map(std::path::Path::to_path_buf);
+    crate::image::with_file_root(file_root.as_deref(), || command.execute(session))
 }
 
 /// Run newline-delimited commands and emit one JSON reply per line.
@@ -4246,6 +4303,12 @@ impl Request {
                 Value::Null
             }
             Self::PollWidget => json!(session.poll_widget()?),
+            Self::WidgetState { key } if session.image_view(key).is_some() => {
+                let state = session.image_state(key)?.expect("image node was checked");
+                let mut state = serde_json::to_value(state).expect("image state JSON");
+                state["kind"] = json!("image");
+                state
+            }
             Self::WidgetState { key } if session.structured_list(key).is_some() => {
                 let frame = session.inspect_frame()?;
                 let layout = frame.list_layout(key).cloned();
@@ -4478,6 +4541,15 @@ impl Request {
             }
             Self::TransportCapabilities => json!(session.transport_capabilities()?),
             Self::FeatureCapabilities {} => json!({ "features": feature_capabilities() }),
+            Self::ImageOptions { protocol, file_root } => {
+                session.set_image_protocol(protocol)?;
+                session.set_image_file_root(file_root.as_deref().map(std::path::Path::new))?;
+                json!({
+                    "protocol": session.image_protocol(),
+                    "detected": session.detected_image_protocol(),
+                    "file_access": session.image_file_root().is_some(),
+                })
+            }
             Self::Cursor => json!(session.cursor()?),
             Self::SetCursor { cursor } => {
                 session.set_cursor(cursor)?;

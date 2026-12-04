@@ -21,6 +21,7 @@ let heartbeat;
 let resize;
 let latestDimensions;
 let primaryCapture = null;
+const imageSources = new Map();
 
 function dimensions() {
     return {
@@ -70,6 +71,26 @@ function render(frame) {
             span.textContent = cell.symbol;
         }
         result.append(span);
+    }
+    for (const [id, source] of Object.entries(frame.image_sources ?? {})) imageSources.set(id, source);
+    for (const image of frame.images ?? []) {
+        // Clip the fitted image to its visible cells; input passes through.
+        const layer = document.createElement("div");
+        layer.className = "image-layer";
+        layer.dataset.key = image.key;
+        Object.assign(layer.style, {
+            left: image.clip.x + "px", top: image.clip.y + "px",
+            width: image.clip.width + "px", height: image.clip.height + "px",
+        });
+        const picture = document.createElement("img");
+        picture.alt = image.alt;
+        picture.src = imageSources.get(image.id) ?? "";
+        Object.assign(picture.style, {
+            left: image.rect.x - image.clip.x + "px", top: image.rect.y - image.clip.y + "px",
+            width: image.rect.width + "px", height: image.rect.height + "px",
+        });
+        layer.append(picture);
+        result.append(layer);
     }
     if (frame.cursor) {
         const caret = document.createElement("span");
