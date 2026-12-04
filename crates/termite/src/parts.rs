@@ -130,10 +130,13 @@ pub(crate) enum Part {
     TableCursor,
     SuggestionMenu,
     SuggestionMenuHighlight,
+    SplitterDivider,
+    SplitterDividerHover,
+    SplitterDividerActive,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::SuggestionMenuHighlight as usize + 1;
+    pub(crate) const COUNT: usize = Self::SplitterDividerActive as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -176,6 +179,9 @@ impl Part {
         Self::TableCursor,
         Self::SuggestionMenu,
         Self::SuggestionMenuHighlight,
+        Self::SplitterDivider,
+        Self::SplitterDividerHover,
+        Self::SplitterDividerActive,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -222,6 +228,9 @@ impl Part {
             Self::TableCursor => "table-cursor",
             Self::SuggestionMenu => "suggestion-menu",
             Self::SuggestionMenuHighlight => "suggestion-menu-highlight",
+            Self::SplitterDivider => "splitter-divider",
+            Self::SplitterDividerHover => "splitter-divider-hover",
+            Self::SplitterDividerActive => "splitter-divider-active",
         }
     }
 }

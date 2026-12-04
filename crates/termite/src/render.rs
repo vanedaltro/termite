@@ -3510,6 +3510,21 @@ impl<'view> Painter<'_, 'view> {
                 .map(|item| self.intrinsic_columns(&item.node))
                 .max()
                 .unwrap_or(0),
+            Kind::Split(split) => {
+                let mut widths = Vec::new();
+                for (pane, collapsed) in split.panes.iter().zip(&split.collapsed) {
+                    if !collapsed {
+                        widths.push(self.intrinsic_columns(&pane.node));
+                    }
+                }
+                match split.orientation {
+                    crate::SplitOrientation::Horizontal => widths.into_iter().fold(
+                        u16::try_from(split.dividers()).unwrap_or(u16::MAX),
+                        u16::saturating_add,
+                    ),
+                    crate::SplitOrientation::Vertical => widths.into_iter().max().unwrap_or(0),
+                }
+            }
             Kind::Panes(panes) => {
                 let header = span_columns(&panes.header(false).as_text().spans);
                 let child = panes
@@ -3930,6 +3945,18 @@ impl<'view> Painter<'_, 'view> {
                         },
                         clip,
                     );
+                }
+            }
+            Kind::Split(split) => {
+                self.paint_leaf(node, bounds, clip);
+                let layout = split.arrange(bounds);
+                for ((pane, slot), collapsed) in
+                    split.panes.iter().zip(layout.panes).zip(&split.collapsed)
+                {
+                    if !collapsed {
+                        let slot = self.node_margin(&pane.node).content_bounds(slot);
+                        self.paint_child(&pane.node, slot, clip, &mut ordered);
+                    }
                 }
             }
             Kind::List(list) => self.paint_list(node.key, list, bounds, clip),
@@ -5248,6 +5275,32 @@ impl<'view> Painter<'_, 'view> {
                         &palette,
                         None,
                         area.height,
+                    );
+                }
+            }
+            Kind::Split(split) => {
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let focused = self.details.selectors.focus == Some(node.key);
+                let layout = split.arrange(bounds);
+                for (index, divider) in layout.dividers.iter().enumerate() {
+                    let area = clip.intersection(*divider);
+                    if area.empty() {
+                        continue;
+                    }
+                    let state = self.details.selectors.routing.divider_state(
+                        node.key,
+                        index,
+                        focused && index == split.active,
+                    );
+                    let length = split.orientation.cross(*divider);
+                    let text = split.divider_text(index, length, state, parts.as_ref());
+                    self.paint_attributed_text(
+                        node.key,
+                        *divider,
+                        area,
+                        &text,
+                        None,
+                        divider.height,
                     );
                 }
             }

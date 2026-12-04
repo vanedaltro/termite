@@ -554,6 +554,12 @@ pub enum WidgetOutcome {
     PaneChanged {
         pane: Option<Key>,
     },
+    /// A split's panes were resized, collapsed or expanded. `sizes` are the
+    /// pane sizes in cells along the split axis.
+    SplitResized {
+        sizes: Vec<u16>,
+        collapsed: Vec<bool>,
+    },
     DateSelected {
         date: CalendarDate,
         activated: bool,

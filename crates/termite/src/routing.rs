@@ -147,6 +147,7 @@ pub(crate) struct Routing {
     pub(crate) pointer_cell: Option<(u16, u16)>,
     text_recipients: HashSet<ComponentId>,
     pub(crate) scroll_pointer: crate::scroll::ScrollPointer,
+    pub(crate) split: crate::split::SplitPointer,
     pub(crate) text_selection: crate::selection::TextSelectionState,
 }
 
@@ -156,7 +157,9 @@ impl Routing {
     }
 
     pub(crate) fn capture_owner(&self) -> Option<ComponentId> {
-        self.capture.or(self.editor_capture)
+        self.capture
+            .or(self.editor_capture)
+            .or(self.split.capture())
     }
 
     /// Forget the hovered component and its hover cell.
@@ -177,6 +180,7 @@ impl Routing {
         self.table_hover = false;
         self.pointer_cell = None;
         self.scroll_pointer = Default::default();
+        self.split = Default::default();
         self.text_selection.release_pointer();
     }
 
@@ -205,6 +209,7 @@ impl Routing {
             self.clear_clicks();
         }
         self.scroll_pointer.unmount(id);
+        self.split.unmount(id);
         self.text_selection.unmount(id);
         if self.capture == Some(id) {
             self.capture = None;
@@ -245,6 +250,7 @@ impl Session {
         let was_hovering = self.routing.hovered_key().is_some();
         let repaint_links = self.styles.uses_action_link_hover && self.routing.hover_cell.is_some();
         self.clear_scroll_pointer();
+        self.clear_split_pointer();
         self.routing.release_pointer();
         self.clear_tooltip();
         if repaint_links {
@@ -431,6 +437,7 @@ impl Session {
         self.clear_table_hover();
         self.routing.editor_capture = None;
         self.clear_scroll_pointer();
+        self.clear_split_pointer();
         self.sync_capture_notifications();
         Ok(())
     }
@@ -644,6 +651,7 @@ impl Session {
             let hit = target.filter(|_| !outside_viewport);
             let scrollbar =
                 self.routing.capture_owner().is_none() && self.route_scroll_pointer(hit, &input)?;
+            let scrollbar = scrollbar || self.route_split_pointer(hit, &input, click)?;
             self.route_text_selection(&input, outside_viewport, scrollbar)?;
             if let Some(click) = click.filter(|_| !scrollbar) {
                 self.select_clicked_text(&click)?;
@@ -666,6 +674,7 @@ impl Session {
                     Some(key) => {
                         self.route_widget(key, &input)?
                             || self.route_pane(key, &input)?
+                            || self.route_split(key, &input)?
                             || self.route_text_target(key, &input)?
                             || self.route_list(key, &input)?
                             || self.route_scroll(key, &input)?
@@ -901,7 +910,10 @@ impl Session {
                 .as_ref()
                 .and_then(|root| root.find(key))
                 .is_some_and(|node| {
-                    node.has_text_targets() || node.has_pane_header() || node.focusable_container()
+                    node.has_text_targets()
+                        || node.has_pane_header()
+                        || node.focusable_container()
+                        || node.split_focusable()
                 })
             || self.component(key).is_some_and(|node| {
                 node.kind != crate::ComponentKind::Button && self.routing.accepts_text(node.id)
@@ -972,6 +984,7 @@ impl Session {
             self.routing.capture = None;
             self.routing.editor_capture = None;
             self.clear_scroll_pointer();
+            self.clear_split_pointer();
         }
         self.release_covered_capture();
     }

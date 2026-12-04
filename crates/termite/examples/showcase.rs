@@ -6,7 +6,7 @@ use termite::{
     InputModes, InteractionInput, KeyBinding, KeyPhase, KeySymbol, LoadingCover, MarkerBatch,
     MarkerMode, MarkerShape, Modifiers, Node, Notification, Point, PointerKind, ProgressBar,
     RichText, Rule, RuleStroke, SelectAppearance, SelectPresentation, SeriesKind, Session,
-    Shortcut, Size, Style, TextStyle, Theme, Widget,
+    Shortcut, Size, Split, SplitLength, SplitPane, Style, TextStyle, Theme, Widget,
 };
 
 const APPEND: u64 = 1;
@@ -55,6 +55,8 @@ const CSS: &str = "
     #cover > * { width: 1fr; text-align: center; }
     #cover > label { color: #8298b8; }
     tooltip { background: #24406a; color: #e6eefb; }
+    Split { splitter-divider-color: #32476b; splitter-divider-hover-color: #81b8ff; splitter-divider-active-color: #67e8c0; }
+    .selected { background: #1a2b48; }
 ";
 
 fn markup(key: u64, content: &str) -> Node {
@@ -97,6 +99,77 @@ fn field_notes(count: usize) -> Node {
         "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]FIELD NOTES  /  NORTH STATION[/]",
         Node::column(10, vec![stream]),
         "Wheel  Scroll log                     a  Append sample                     Esc  Exit",
+    )
+}
+
+const ARRAY_STATIONS: [(&str, &str, &str); 6] = [
+    ("NORTH", "#67e8c0", "locked  −71 dB"),
+    ("POLAR", "#81b8ff", "handoff −69 dB"),
+    ("WEST A", "#ffc978", "noisy   −54 dB"),
+    ("WEST B", "#ffc978", "noisy   −56 dB"),
+    ("SOUTH", "#67e8c0", "locked  −70 dB"),
+    ("RELAY", "#8298b8", "standby     —"),
+];
+
+/// A station list beside a log and a console, in resizable split panes.
+fn workspace() -> Node {
+    let stations = ARRAY_STATIONS
+        .iter()
+        .enumerate()
+        .map(|(index, (name, color, status))| {
+            let row = markup(
+                81 + index as u64,
+                &format!("[fg={color}][bold]{name:<7}[/][/] [fg=#adc4e5]{status}[/]"),
+            );
+            if index == 0 {
+                row.class("selected")
+            } else {
+                row
+            }
+        })
+        .collect();
+    let stations = Node::column(80, stations)
+        .identified("stations")
+        .class("panel")
+        .with_border_title(RichText::plain(" Stations "));
+    let log = Node::column(
+        90,
+        NOTES
+            .iter()
+            .take(3)
+            .enumerate()
+            .map(|(index, source)| markup(91 + index as u64, source))
+            .collect(),
+    )
+    .identified("stream")
+    .class("panel")
+    .with_border_title(RichText::plain(" Observation log "));
+    let console = markup(
+        95,
+        "[fg=#8298b8]›[/] [fg=#e6eefb]calibrate --polar[/]\n[fg=#67e8c0]✓[/] [fg=#adc4e5]reference sweep queued for 10:12[/]\n[fg=#8298b8]›[/] [fg=#e6eefb]capture --window 60s[/]\n[fg=#ffc978]…[/] [fg=#adc4e5]waiting for the polar relay[/]",
+    )
+    .class("panel")
+    .with_border_title(RichText::plain(" Console "));
+    let right = Split::vertical(vec![
+        SplitPane::new(log).with_min(SplitLength::Cells(5)),
+        SplitPane::new(console)
+            .with_size(SplitLength::Cells(6))
+            .with_min(SplitLength::Cells(3))
+            .collapsible(true),
+    ]);
+    let split = Split::horizontal(vec![
+        SplitPane::new(stations)
+            .with_size(SplitLength::Cells(30))
+            .with_min(SplitLength::Cells(20))
+            .with_max(SplitLength::Fraction(0.5))
+            .collapsible(true),
+        SplitPane::new(Node::split(79, right).identified("right-panes")),
+    ])
+    .with_step(2);
+    shell(
+        "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]WORKSPACE  /  SPLIT PANES[/]",
+        Node::split(78, split),
+        "Drag  Resize     ←→  Move divider     Enter  Collapse stations     Esc  Exit",
     )
 }
 
@@ -526,6 +599,7 @@ enum Scene {
     Signals,
     Controls,
     Editor,
+    Split,
 }
 
 fn main() -> Result<(), Error> {
@@ -536,6 +610,8 @@ fn main() -> Result<(), Error> {
         Scene::Controls
     } else if args.iter().any(|arg| arg == "editor") {
         Scene::Editor
+    } else if args.iter().any(|arg| arg == "split") {
+        Scene::Split
     } else {
         Scene::Notes
     };
@@ -561,6 +637,7 @@ fn main() -> Result<(), Error> {
         Scene::Signals => signal_monitor(),
         Scene::Controls => controls(),
         Scene::Editor => editor_scene(),
+        Scene::Split => workspace(),
     })?;
     bind(&mut session, KeySymbol::Escape, QUIT, "Exit")?;
     match scene {
@@ -572,7 +649,7 @@ fn main() -> Result<(), Error> {
         )?,
         Scene::Controls => start_controls(&mut session, svg)?,
         Scene::Editor => start_editor(&mut session)?,
-        Scene::Signals => {}
+        Scene::Signals | Scene::Split => {}
     }
     loop {
         let frame = session.draw()?;

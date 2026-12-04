@@ -962,6 +962,50 @@ def verify_live_widget_parts(master, send, request, wait, output):
     request({"op": "stylesheet", "css": ""}, b"null")
 
 
+def verify_live_split_panes(master, send, request, wait, output):
+    """Drag a split divider with real SGR press, motion and release reports."""
+    request({"op": "submit", "root": {"kind": "split", "key": 160, "panes": [
+        {"node": {"kind": "label", "key": 161, "text": "Left"}, "size": {"cells": 9}},
+        {"node": {"kind": "label", "key": 162, "text": "Right"}}]}}, b'"lifecycle"')
+    # Drain widget events left by earlier checks.
+    for _ in range(64):
+        request({"op": "poll_widget"}, b"\n")
+        if output.startswith(b"null"):
+            break
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": 9, "row": 0}, '"symbol":"│"'.encode())
+    wait(b'}\n')
+    assert b'"owner":160' in output, output
+    # Hover, press, drag with the left button held, and release; reports are 1-based.
+    hover, motion = b"\x1b[<35;10;2M", b"\x1b[<32;13;4M"
+    for report in (hover, b"\x1b[<0;10;2M", motion, b"\x1b[<32;15;6M", b"\x1b[<0;15;6m"):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, report)
+        wait(b'"target":160')
+        wait(b'}\n')
+        if report == hover:
+            request({"op": "pointer_shape"}, b'"shape":"ew-resize"')
+        if report == motion:
+            request({"op": "widget_state", "key": 160}, b'"dragging":0')
+            wait(b'}\n')
+            assert b'"sizes":[12,13]' in output, output
+    request({"op": "widget_state", "key": 160}, b'"sizes":[14,11]')
+    wait(b'}\n')
+    assert b'"dragging":null' in output, output
+    request({"op": "poll_widget"}, b'"kind":"split_resized"')
+    wait(b'}\n')
+    assert b'"sizes":[14,11]' in output and b'"key":160' in output, output
+    request({"op": "poll_widget"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # Only changed cells are rewritten, so read the committed cells back.
+    request({"op": "inspect_cell", "column": 14, "row": 0}, '"symbol":"│"'.encode())
+    request({"op": "inspect_cell", "column": 9, "row": 0}, b'"symbol":" "')
+    request({"op": "inspect_cell", "column": 15, "row": 0}, b'"symbol":"R"')
+
+
 def verify_live_editor_decorations(master, send, request, wait, output):
     """A live editor paints its cursor line and brackets and blinks its caret while idle."""
     request({"op": "reduced_motion", "enabled": False}, b"null")
@@ -1762,6 +1806,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
                 (verify_live_breakpoints, (slave, process, request, wait)),
                 (verify_live_structured_list, (master, send, request, wait, output)),
                 (verify_live_widget_parts, (master, send, request, wait, output)),
+                (verify_live_split_panes, (master, send, request, wait, output)),
             ):
                 with_own_deadline(10, check, *arguments)
             deadline[0] = time.monotonic() + 5
