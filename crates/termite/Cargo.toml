@@ -91,7 +91,7 @@ termwiz = { version = "0.23.3", optional = true }
 
 [dev-dependencies]
 # A caller-provided grammar outside the packaged catalog.
-tree-sitter-powershell = "=0.26.4"
+tree-sitter-powershell = "=0.26.6"
 # The same language as a packaged grammar, built separately for replacement tests.
 tree-sitter-json = "=0.24.8"
 
