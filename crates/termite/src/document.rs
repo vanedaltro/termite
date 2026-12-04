@@ -724,6 +724,13 @@ enum Request {
     },
     SnapshotAttributed,
     SnapshotSvg,
+    SnapshotText,
+    SnapshotDiff {
+        expected: String,
+        actual: Option<String>,
+        #[serde(default)]
+        name: Option<String>,
+    },
     WatchStylesheet {
         path: String,
     },
@@ -4448,6 +4455,23 @@ impl Request {
                 json!({ "version": 1, "snapshot": snapshot_hex(&frame.snapshot_attributed_bytes()) })
             }
             Self::SnapshotSvg => json!({"svg": session.inspect_frame()?.snapshot_svg()}),
+            Self::SnapshotText => {
+                json!({"version": 1, "text": session.inspect_frame()?.snapshot_text()})
+            }
+            Self::SnapshotDiff { expected, actual, name } => {
+                let actual = match actual {
+                    Some(actual) => actual,
+                    None => session.inspect_frame()?.snapshot_text(),
+                };
+                let comparison = crate::testing::compare_snapshots(&expected, &actual);
+                let name = name.as_deref().unwrap_or("snapshot");
+                json!({
+                    "equal": comparison.equal,
+                    "differing_cells": comparison.differing_cells,
+                    "diff": comparison.diff,
+                    "report": crate::testing::snapshot_report(name, &expected, &actual),
+                })
+            }
             Self::WatchStylesheet { path } => {
                 session.watch_stylesheet(path)?;
                 Value::Null
