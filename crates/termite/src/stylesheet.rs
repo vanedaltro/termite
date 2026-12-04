@@ -4610,7 +4610,7 @@ fn parse_color_with_opacity(value: &str, allow_auto: bool, percentage: f64) -> O
             let [red, green, blue, _] = color.to_rgba8();
             return Some(Value::Color(PaintColor {
                 color: Color::Rgb(red, green, blue),
-                opacity: opacity(color.a),
+                opacity: opacity(f64::from(color.a)),
                 automatic: false,
             }));
         }
