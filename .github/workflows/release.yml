@@ -186,6 +186,27 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
           RELEASE: ${{ needs.version.outputs.release }}
         run: |
+          # Report whether the token is set and accepted by crates.io, without
+          # printing it, so a dry run confirms the secret before a tag is pushed.
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+              echo "::warning::CARGO_REGISTRY_TOKEN is not set"
+          else
+              # A token crates.io does not recognise gets "authentication
+              # failed"; a valid one gets 200, or a different refusal if the
+              # endpoint is limited to browser sessions.
+              reply=$(curl -s -m 30 -w ' HTTP %{http_code}' \
+                  -H "Authorization: $CARGO_REGISTRY_TOKEN" \
+                  -H "User-Agent: termite-release-check" \
+                  https://crates.io/api/v1/me/updates)
+              case "$reply" in
+                  *"authentication failed"*)
+                      echo "::warning::crates.io rejected CARGO_REGISTRY_TOKEN; replace the secret before tagging" ;;
+                  *"HTTP 200"*|*"HTTP 403"*)
+                      echo "CARGO_REGISTRY_TOKEN is set and crates.io recognises it (${reply##* HTTP })" ;;
+                  *)
+                      echo "::warning::Could not check CARGO_REGISTRY_TOKEN (HTTP ${reply##* HTTP })" ;;
+              esac
+          fi
           if [ "$RELEASE" != true ] || [ -z "$CARGO_REGISTRY_TOKEN" ]; then
               [ "$RELEASE" = true ] && echo "::warning::CARGO_REGISTRY_TOKEN is not set; skipping crates.io publishing"
               cargo publish --locked --dry-run -p termite-render
