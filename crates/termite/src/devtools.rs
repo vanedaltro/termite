@@ -904,7 +904,8 @@ impl Session {
                 frame.paint_devtools_label(x, y.max(0), &label, LABEL_STYLE);
             }
             None => {
-                let mut banner = format!(" Inspect: point at a component, F{INSPECT_KEY} exits ");
+                let mut banner =
+                    format!(" Inspect mode (F{INSPECT_KEY} exits): point at a component ");
                 if let Some(url) = devtools.server_url() {
                     banner.push_str(&url);
                     banner.push(' ');
