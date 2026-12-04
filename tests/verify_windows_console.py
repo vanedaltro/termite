@@ -118,9 +118,15 @@ def wait_file(path, marker, timeout=15):
 
 
 def reported(command, log):
-    """Run `command` under cmd.exe with stderr redirected to `log`."""
+    """Run `command` under cmd.exe with stderr redirected to `log`.
+
+    The command line goes into a batch file, because the pseudoconsole spawn
+    quotes its arguments again and cmd.exe would misread nested quotes.
+    """
+    script = log.with_suffix(".cmd")
     quoted = " ".join(f'"{part}"' for part in command)
-    return f'cmd.exe /d /s /c "{quoted} 2>"{log}""'
+    script.write_text(f'@{quoted} 2>"{log}"\r\nexit /b %ERRORLEVEL%\r\n', encoding="utf-8")
+    return ["cmd.exe", "/d", "/c", str(script)]
 
 
 def verify_transport(binary, viewport, work):
