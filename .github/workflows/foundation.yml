@@ -11,8 +11,8 @@ jobs:
   openspec:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Validate OpenSpec
@@ -26,7 +26,7 @@ jobs:
     # publishes the API documentation.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the site and check its links
         run: python3 site/build.py --out "$RUNNER_TEMP/site"
 
@@ -36,8 +36,8 @@ jobs:
     # without the module.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Build the WebAssembly demo module
@@ -58,7 +58,7 @@ jobs:
   package:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Audit advisories, licenses, bans and sources
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
@@ -71,7 +71,7 @@ jobs:
   clippy:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install a pinned clippy
         # Pinned so a new Rust release's lints cannot break CI unannounced.
         # Bump deliberately and fix any new warnings in the same change.
@@ -90,7 +90,7 @@ jobs:
   coverage:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Rust with LLVM tools
         run: rustup toolchain install 1.99.1 --profile minimal --component llvm-tools-preview
       - uses: taiki-e/install-action@v2
@@ -110,7 +110,7 @@ jobs:
             cargo llvm-cov report --summary-only | tail -1
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-lcov
           path: lcov.info
@@ -120,8 +120,8 @@ jobs:
     # packaging itself from rotting between releases.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           # The last entry is the default `python3`; 3.9 is the oldest supported.
           python-version: |
@@ -144,7 +144,7 @@ jobs:
         os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install Rust 1.88
@@ -153,7 +153,7 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: python3 tests/verify_dependency_profiles.py
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.24.x'
           cache: false
