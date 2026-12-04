@@ -345,7 +345,7 @@ fn terminal_resizes_scale_user_sizes_and_respect_minimums() {
             1,
             Split::horizontal(vec![
                 label(2, "L").with_size(SplitLength::Cells(10)),
-                label(3, "R").with_min(SplitLength::Cells(18)),
+                label(3, "R").with_min(SplitLength::Cells(20)),
             ]),
         ))
         .unwrap();
@@ -354,16 +354,17 @@ fn terminal_resizes_scale_user_sizes_and_respect_minimums() {
     resize(&mut session, 61, 2);
     assert_eq!(session.split_state(1).unwrap().sizes, [10, 50]);
     resize(&mut session, 41, 2);
-    drag(&mut session, (10, 0), (20, 0));
-    assert_eq!(session.split_state(1).unwrap().sizes, [20, 20]);
+    drag(&mut session, (10, 0), (14, 0));
+    assert_eq!(session.split_state(1).unwrap().sizes, [14, 26]);
+    // Doubling the shared space doubles both panes.
     resize(&mut session, 81, 2);
-    assert_eq!(session.split_state(1).unwrap().sizes, [40, 40]);
-    // Shrinking keeps the right pane at its minimum.
+    assert_eq!(session.split_state(1).unwrap().sizes, [28, 52]);
+    // Shrinking scales to 11 and 19, then keeps the right pane at its minimum.
     resize(&mut session, 31, 2);
-    assert_eq!(session.split_state(1).unwrap().sizes, [12, 18]);
+    assert_eq!(session.split_state(1).unwrap().sizes, [10, 20]);
     // Returning to the original width restores the dragged sizes exactly.
     resize(&mut session, 41, 2);
-    assert_eq!(session.split_state(1).unwrap().sizes, [20, 20]);
+    assert_eq!(session.split_state(1).unwrap().sizes, [14, 26]);
 }
 
 #[test]
