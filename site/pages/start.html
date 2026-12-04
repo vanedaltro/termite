@@ -18,7 +18,8 @@
 
 <h2 id="requirements">Requirements</h2>
 <ul>
-  <li>Rust 1.88 or later, on Linux or macOS. Every language needs it to build the runtime.</li>
+  <li>Rust 1.88 or later, on Linux, macOS or Windows 10/11 (x86_64, MSVC toolchain). Every language needs it to build the runtime.
+    See <a href="{{root}}guides/install.html#windows">Windows</a> for the library names and which bindings are verified there.</li>
   <li>For the bindings: a C11 or C++20 compiler, Python 3.9+, Go 1.22+ with cgo, or Lua 5.4 with its headers and pkg-config.</li>
   <li>Optional: <a href="https://github.com/casey/just">just</a> (<code>brew install just</code> or
     <code>cargo install just</code>) to run the recipes below.</li>
@@ -44,7 +45,7 @@ termite-tui = "0.2"</code></pre></figure>
 
 <h2 id="python">Python</h2>
 <p>The <code>termite_tui</code> package loads the library named by <code>TERMITE_LIBRARY</code>
-  (<code>libtermite_ffi.so</code> on Linux, <code>libtermite_ffi.dylib</code> on macOS):</p>
+  (<code>libtermite_ffi.so</code> on Linux, <code>libtermite_ffi.dylib</code> on macOS, <code>termite_ffi.dll</code> on Windows):</p>
 <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
     python3 examples/python/quickstart.py</code></pre></figure>
 <!-- code: examples/python/quickstart.py -->

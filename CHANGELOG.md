@@ -8,6 +8,40 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Added
+
+- Windows 10 and 11 support on x86_64 with the MSVC toolchain. Live sessions
+  run in Windows Terminal and the console host through Crossterm (fullscreen,
+  fixed and inline viewports, raw mode, keys, mouse capture, and resize as a
+  console event), and headless sessions work as on Unix. A live session
+  needs virtual terminal processing (Windows 10 1809 or later) and fails with
+  an I/O error without it. Suspension releases and restores console modes;
+  Windows has no job control. Header clocks show the local UTC offset
+  without a zone abbreviation. Scrolling regions stay Unix-only, and the
+  Termina, Termion and Termwiz adapters remain Unix-only.
+- The C ABI builds as `termite_ffi.dll` with the `termite_ffi.dll.lib` import
+  library. Releases add a `termite-VERSION-x86_64-pc-windows-msvc.zip` (DLL in
+  `bin`, import library in `lib`, headers, licenses, README and changelog,
+  with a SHA-256 checksum) and a `win_amd64` Python wheel, also uploaded to
+  PyPI. The Python binding loads `termite_ffi.dll`, and `build-wheel.sh` runs
+  from Git Bash. The Go binding builds with cgo and MinGW-w64; the Lua module
+  is not yet built or tested on Windows.
+- A `windows` CI job tests the workspace with the Tree-sitter grammars built by
+  MSVC, lints for Windows, builds the C and C++ examples with MSVC, replays
+  every fixture through Rust, C, C++, Go and Python, drives live sessions in a
+  pseudoconsole, and installs the wheel in fresh environments.
+- `tests/replay_fixtures.py --consumer NAME=COMMAND` replays the fixtures
+  through further dashboard consumers and compares their replies.
+
+### Changed
+
+- The release C library archives' `include` directory now also holds
+  `termite_authoring.h`, which `termite_authoring.hpp` includes.
+- `examples/c/dashboard.c` reads lines with `fgets` instead of POSIX
+  `getline`, so it builds with MSVC.
+- Text files are checked out with LF line endings on every platform
+  (`.gitattributes`).
+
 ### Fixed
 
 - The macOS Python wheel is now a real universal2 wheel. The 0.1.0 and 0.2.0

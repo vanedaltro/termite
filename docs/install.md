@@ -2,8 +2,9 @@
 
 Choose a Termite commit or tag and use the same revision for the
 runtime, headers, and bindings. These instructions target Linux and
-macOS. The [support matrix](support-matrix.md) lists the verified hosts
-and toolchain versions.
+macOS; [Windows](#windows) has its own section. The
+[support matrix](support-matrix.md) lists the verified hosts and
+toolchain versions.
 
 ## Prepare the source
 
@@ -170,6 +171,100 @@ The headless counters emit styled frames and action outcomes. Use the
 full comparison and live terminal checks. The
 [dashboard protocol](dashboard-protocol.md) shows how to submit a view
 through the installed bindings.
+
+## Windows
+
+Termite supports Windows 10 and 11 on x86_64 with the MSVC Rust toolchain
+(`x86_64-pc-windows-msvc`) in Windows Terminal and the classic console host.
+Live sessions need a console that accepts virtual terminal sequences
+(Windows 10 version 1809 or later); MinTTY, the default Git Bash window, is
+not a Windows console, so run live apps in Windows Terminal instead.
+Headless sessions work anywhere.
+
+Rust needs nothing beyond the Visual Studio C++ build tools that the MSVC
+toolchain already requires; the optional `syntax` feature compiles its
+grammars with the same compiler. The `backend-termina`, `backend-termion` and
+`backend-termwiz` adapters are Unix-only, and selecting one on Windows returns
+`TERMITE_UNSUPPORTED`.
+
+### C and C++ on Windows
+
+Cargo builds the C ABI as `termite_ffi.dll` with its import library
+`termite_ffi.dll.lib`. Each release also has a
+`termite-VERSION-x86_64-pc-windows-msvc.zip` with the DLL in `bin`, the import
+library in `lib` and the headers in `include`. From a Developer Command Prompt
+for Visual Studio:
+
+```bat
+cargo build --locked -p termite-tui-ffi
+mkdir termite-include
+copy crates\termite-ffi\include\termite.h termite-include
+copy bindings\c\termite_authoring.h termite-include
+copy bindings\cpp\termite*.hpp termite-include
+cl -std:c11 -Itermite-include examples\c\counter.c -Fe:c-counter.exe -link target\debug\termite_ffi.dll.lib
+cl -std:c++20 -EHsc -Itermite-include examples\cpp\counter.cpp -Fe:cpp-counter.exe -link target\debug\termite_ffi.dll.lib
+copy target\debug\termite_ffi.dll .
+c-counter.exe --headless
+cpp-counter.exe --headless
+```
+
+[`tests\build-msvc-examples.cmd`](../tests/build-msvc-examples.cmd) builds the
+counter, quick start and dashboard examples this way. Keep
+`termite_ffi.dll` next to the executable or on `PATH`. The DLL uses the
+Microsoft Visual C++ runtime, which Visual Studio and most Windows systems
+already have; otherwise install the Visual C++ Redistributable.
+
+### Python on Windows
+
+`pip install termite-tui` installs the `win_amd64` wheel, which bundles
+`termite_ffi.dll`, for 64-bit CPython 3.9 or later. To use a source build
+instead, point `TERMITE_LIBRARY` at the DLL:
+
+```powershell
+cargo build --locked -p termite-tui-ffi
+$env:TERMITE_LIBRARY = "$PWD\target\debug\termite_ffi.dll"
+$env:PYTHONPATH = "$PWD\bindings\python"
+python examples\python\counter.py --headless
+```
+
+`bindings/python/build-wheel.sh` builds the wheel from Git Bash. Run
+Python with `PYTHONUTF8=1` (or `python -X utf8`) when piping non-ASCII
+protocol text, as the dashboard examples do.
+
+### Go on Windows
+
+The Go binding builds with cgo and MinGW-w64 GCC, which links
+`termite_ffi.dll` directly. From Git Bash in the checkout:
+
+```sh
+cargo build --locked -p termite-tui-ffi
+cd bindings/go
+CGO_ENABLED=1 CGO_CFLAGS="-I$(cygpath -m "$PWD/../../crates/termite-ffi/include")" \
+CGO_LDFLAGS="-L$(cygpath -m "$PWD/../../target/debug")" \
+    go build -o ../../target/debug/go-counter.exe ./examples/counter
+../../target/debug/go-counter.exe --headless
+```
+
+### Lua on Windows
+
+The Lua module has not been built or tested on Windows yet.
+
+### What differs on Windows
+
+- Resize arrives as a console event; there is no SIGWINCH handler, so the
+  `SA_ONSTACK` adjustment for Go hosts does not apply.
+- Terminal suspension (`suspend_terminal`, `with_suspended_terminal`) releases
+  and restores console modes so a host can run another program. Windows has
+  no job control, so there is no SIGTSTP; in raw mode Ctrl+Z arrives as a key
+  event, as it does on Unix.
+- Scrolling regions are not used, so `scroll_rows` reports the capability as
+  absent and the session repaints instead.
+- Header clocks show the local UTC offset without a zone abbreviation.
+- The inspector URL file (`TERMITE_DEVTOOLS_URL_FILE`) gets its directory's
+  permissions rather than owner-only mode bits; keep it in your user profile.
+- Mouse capture uses the console's mouse input mode. Hosted CI drives
+  sessions through a pseudoconsole and cannot click in a real console window,
+  so mouse, focus and paste input on Windows have no automated check yet.
 
 ## ABI compatibility
 

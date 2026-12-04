@@ -4,7 +4,8 @@ Usage: python tests/verify_windows_console.py TARGET_DIR [LIB_TESTS]
 
 TARGET_DIR is the Cargo profile directory (for example target/debug) holding
 the `transport` example and the C and C++ counters built against
-termite_ffi.dll as `c-counter.exe` and `cpp-counter.exe`. LIB_TESTS is the
+termite_ffi.dll as `c-counter.exe` and `cpp-counter.exe` (and `go-counter.exe`
+when present). LIB_TESTS is the
 termite-tui library test binary; when given, its ignored terminal probes run
 in a pseudoconsole too.
 
@@ -223,6 +224,8 @@ def main():
         verify_mouse(transport, work)
     verify_counter("C", [str(target / "c-counter.exe")])
     verify_counter("C++", [str(target / "cpp-counter.exe")])
+    if (target / "go-counter.exe").is_file():
+        verify_counter("Go", [str(target / "go-counter.exe")])
     env = dict(os.environ, TERMITE_LIBRARY=str(target / "termite_ffi.dll"),
                PYTHONPATH=str(ROOT / "bindings" / "python"))
     verify_counter("Python", [sys.executable, str(ROOT / "examples" / "python" / "counter.py")], env=env)

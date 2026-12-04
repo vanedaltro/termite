@@ -251,6 +251,10 @@ jobs:
         id: python313
         with:
           python-version: '3.13'
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24.x'
+          cache: false
       - name: Test Rust and FFI
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
@@ -284,9 +288,19 @@ jobs:
       - name: Build the C and C++ examples with MSVC
         shell: cmd
         run: call tests\build-msvc-examples.cmd target\msvc-include target\debug target\debug || exit /b 1
-      - name: Run the C and C++ examples headless
+      - name: Build the Go examples with cgo and MinGW-w64
+        # GNU ld links termite_ffi.dll directly; the executables find it next to them.
         run: |
-          for language in c cpp; do
+          gcc --version | head -n 1
+          workspace="$(cygpath -m "$GITHUB_WORKSPACE")"
+          cd bindings/go
+          export CGO_ENABLED=1 CGO_CFLAGS="-I$workspace/crates/termite-ffi/include" CGO_LDFLAGS="-L$workspace/target/debug"
+          for example in counter dashboard; do
+              go build -o "$workspace/target/debug/go-$example.exe" "./examples/$example"
+          done
+      - name: Run the C, C++ and Go examples headless
+        run: |
+          for language in c cpp go; do
               target/debug/$language-counter.exe --headless | tr -d '\r' > "$RUNNER_TEMP/$language-counter.out"
               actions="$(grep '^event 3 ' "$RUNNER_TEMP/$language-counter.out" | tr '\n' ' ')"
               last="$(tail -n 1 "$RUNNER_TEMP/$language-counter.out")"
@@ -302,6 +316,7 @@ jobs:
           python tests/replay_fixtures.py target/debug/examples/dashboard_replay.exe \
               --consumer C=target/debug/c-dashboard.exe \
               --consumer C++=target/debug/cpp-dashboard.exe \
+              --consumer Go=target/debug/go-dashboard.exe \
               --consumer "Python=python examples/python/dashboard.py"
       - name: Drive the live terminal in a pseudoconsole
         run: |

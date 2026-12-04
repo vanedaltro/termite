@@ -20,6 +20,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 
+# The verifier modules also hold PTY checks that import POSIX-only modules.
+# Replay needs none of them, so stand in empty modules on Windows.
+if sys.platform == "win32":
+    import types
+
+    for _posix in ("fcntl", "pty", "termios"):
+        sys.modules.setdefault(_posix, types.ModuleType(_posix))
+
 import verify_workspace  # noqa: E402
 
 
