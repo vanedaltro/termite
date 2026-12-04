@@ -262,9 +262,9 @@ The Lua module has not been built or tested on Windows yet.
 - Header clocks show the local UTC offset without a zone abbreviation.
 - The inspector URL file (`TERMITE_DEVTOOLS_URL_FILE`) gets its directory's
   permissions rather than owner-only mode bits; keep it in your user profile.
-- Mouse capture uses the console's mouse input mode. Hosted CI drives
-  sessions through a pseudoconsole and cannot click in a real console window,
-  so mouse, focus and paste input on Windows have no automated check yet.
+- Mouse capture uses the console's mouse input mode. Hosted CI clicks
+  through a pseudoconsole; focus and paste input, and rendering inside a
+  Windows Terminal or console host window, have no automated check yet.
 
 ## ABI compatibility
 

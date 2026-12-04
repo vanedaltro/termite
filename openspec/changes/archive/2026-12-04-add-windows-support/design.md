@@ -63,10 +63,8 @@ programs in a pseudoconsole (ConPTY, through pywinpty) and reads the screen
 through a terminal emulator (pyte), because the pseudoconsole re-renders and
 repaints only changed cells. Events come from the `transport` example's
 stderr. The script covers fullscreen, fixed and inline viewports, keys,
-resize, the C, C++, Go and Python counters, and the two terminal probes that
-check startup rollback and scoped suspension. Mouse delivery through a
-pseudoconsole depends on the Windows build, so it is reported but not
-required.
+resize, a mouse click, the C, C++, Go and Python counters, and the two
+terminal probes that check startup rollback and scoped suspension.
 
 The C and C++ examples build with MSVC at `/W4 /WX` from the packaged header
 layout. `examples/c/dashboard.c` now reads lines with `fgets`, because MSVC has
@@ -82,8 +80,8 @@ as links so the wheel carries the license texts, not their link targets.
 
 ## Risks
 
-- Interactive behaviour that a pseudoconsole cannot show (Windows Terminal
-  rendering, mouse in the console host, focus and paste events) is not
+- Interactive behaviour that a pseudoconsole cannot show (rendering in a
+  Windows Terminal or console host window, focus and paste events) is not
   exercised by CI.
 - Lua on Windows is not built or tested.
 - The DLL links the Visual C++ runtime dynamically, so C and C++ hosts need

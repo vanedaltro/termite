@@ -168,11 +168,10 @@ def verify_transport(binary, viewport, work):
 
 
 def verify_mouse(binary, work):
-    """Report whether the pseudoconsole delivers mouse input.
+    """Click the button through the pseudoconsole.
 
-    Mouse capture uses the console's mouse input mode on Windows. Whether a
-    pseudoconsole translates the host's mouse reports into console input
-    depends on the Windows build, so this is reported, not required.
+    Mouse capture uses the console's mouse input mode on Windows; the
+    pseudoconsole turns the host's SGR mouse reports into console input.
     """
     log = work / "transport-mouse.log"
     console = Console(reported([binary, "fullscreen"], log), 40, 12)
@@ -180,11 +179,9 @@ def verify_mouse(binary, work):
         console.wait_text("Termite view")
         wait_file(log, '"area"')
         console.send("\x1b[<0;2;1M\x1b[<0;2;1m")
-        try:
-            wait_file(log, "Action(1)", timeout=5)
-            print("transport mouse: a click on the button reported Action(1)")
-        except AssertionError:
-            print("transport mouse: this pseudoconsole did not deliver mouse input (not required)")
+        trace = wait_file(log, "outcome: Action(1)")
+        assert trace.count("outcome: Action(1)") == 1, trace[-600:]
+        print("transport mouse: a click on the button reported Action(1) once")
         console.send("\x1b")
         assert console.wait_exit() == 0
     finally:
