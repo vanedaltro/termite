@@ -220,7 +220,7 @@ dashboard *args:
 workspace:
     cargo run --locked -p termite-tui --example workspace
 
-# An Array 07 showcase scene: notes, signals, controls or editor.
+# An Array 07 showcase scene: notes, signals, controls, editor or split.
 [group('run')]
 showcase scene="notes" *args:
     cargo run --locked -p termite-tui --example showcase -- {{ scene }} {{ args }}

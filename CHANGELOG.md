@@ -14,6 +14,16 @@ operations, so clients built against an older 1.x ABI keep working.
   repository's examples, screenshots and guides, with a five-step to-do list
   tutorial (`tutorial_1` to `tutorial_4` examples and `examples/python/todo.py`)
   and the Rust API documentation.
+- Resizable split panes (ABI 1.NEXT): a `split` scene node and `Node::split`
+  arrange two or more panes horizontally or vertically, nested as needed,
+  with draggable one-cell dividers (pointer capture, resize pointer shapes,
+  and `splitter-divider`, `splitter-divider-hover` and
+  `splitter-divider-active` widget parts), keyboard resizing on the focused
+  split, initial sizes and minimum and maximum sizes in cells or fractions,
+  collapsible panes, and proportional resizing with the terminal. Sizes are
+  kept by keyed resubmission, reported by `widget_state` and `split_resized`
+  events, and set with `set_split_sizes` and `set_split_collapsed`. The
+  showcase has a new `split` scene.
 
 ## [0.1.0] - Unreleased
 

@@ -42,6 +42,13 @@
     "command": "just showcase editor"
   },
   {
+    "image": "showcase-split.png", "width": 1504, "height": 768,
+    "title": "Split workspace",
+    "caption": "A station list beside an observation log and a console in resizable split panes with styled dividers, pane limits and a collapsible sidebar.",
+    "alt": "Termite workspace with a station list beside an observation log and a console, separated by a highlighted vertical divider and a horizontal divider",
+    "command": "just showcase split"
+  },
+  {
     "image": "showcase-signals.png", "width": 1504, "height": 768,
     "title": "Signal monitor",
     "caption": "A two-series chart with axes and a legend, and a custom trace, sharing the 2 × 4 Braille subcell renderer.",

@@ -416,6 +416,12 @@ A line-numbered Rust document with the built-in Rust lexical colors and highligh
 
 ![Termite editor with highlighted Rust source, a highlighted cursor line and bracket pair, a command field with a dimmed completion, and an integer gain field](docs/screenshots/showcase-editor.png)
 
+### Array 07 split workspace
+
+A station list beside an observation log and a console in resizable split panes. Drag a divider, or focus the split and use the arrow keys, Home and End; Enter or a double click on a divider collapses the station list. Pane limits keep each side readable, styled dividers show hover and focus, and the sizes scale with the terminal and survive keyed updates. The same `split` node reaches all six language APIs.
+
+![Termite workspace with a station list beside an observation log and a console, separated by a highlighted vertical divider and a horizontal divider](docs/screenshots/showcase-split.png)
+
 [Run the Array 07 showcase](#run-the-array-07-showcase)
 
 ### Dashboard
@@ -468,7 +474,7 @@ just verify           # format check, tests, replay, specs and README snippets
 just ci               # everything CI runs, including all six installed APIs
 just gallery          # run the widget gallery
 just app monitor      # run an example app: launcher, requests, monitor, calculator
-just showcase editor  # run a showcase scene: notes, signals, controls, editor
+just showcase editor  # run a showcase scene: notes, signals, controls, editor, split
 just quickstart go    # run the quick start in rust, python, go, c, cpp or lua
 just debug gallery    # run an example with full backtraces
 just screenshots      # re-render the README screenshots
@@ -505,13 +511,16 @@ cargo run --locked -p termite-tui --example showcase -- notes
 cargo run --locked -p termite-tui --example showcase -- signals
 cargo run --locked -p termite-tui --example showcase -- controls
 cargo run --locked -p termite-tui --example showcase -- editor
+cargo run --locked -p termite-tui --example showcase -- split
 ```
 
 In the field notes scene, use the mouse wheel to scroll and press `a` to
 append a sample entry. In the control deck, press Enter to open the station
 list, type to jump to a station, and hover the uplink status line for its
 tooltip. In the editor, Tab moves between the document and fields, and Right
-accepts a command completion. Press Escape to exit any scene. Add `--svg`
+accepts a command completion. In the split workspace, drag a divider, or use
+the arrow keys, Home and End while the split has focus, and press Enter or
+double-click the divider to collapse the station list. Press Escape to exit any scene. Add `--svg`
 after a scene name to export a 94 × 24 logical frame to standard output.
 
 ## Run the foundation counter
