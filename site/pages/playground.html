@@ -1,0 +1,53 @@
+<!-- title: Playground -->
+<!-- description: Termite example apps compiled to WebAssembly and running live in your browser, with no server: the calculator, the quick-start counter and the tutorial to-do list. -->
+<!-- nav: playground -->
+<div class="page-head">
+  <h1>Playground</h1>
+  <p class="lede">These are the repository's own examples compiled to WebAssembly. Each one is a headless
+    Termite session running inside this page and painted by the same page script as the
+    <a href="{{root}}guides/browser-transport.html">browser transport</a>. Nothing is sent to a server.
+    Click a demo to give it the keyboard.</p>
+</div>
+
+<div class="playground">
+  <section aria-labelledby="calculator">
+    <h2 id="calculator">Calculator</h2>
+    <p>Large digits over a grid of styled buttons. Click the keys, or type digits, <kbd>.</kbd>,
+      <kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd>, <kbd>=</kbd> or <kbd>Enter</kbd>, <kbd>c</kbd> to clear
+      and <kbd>Backspace</kbd>. Source: <a href="{{gh:crates/termite/examples/calculator.rs}}">calculator.rs</a>.</p>
+    <div class="window">
+      <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>just app calculator</span></div>
+      <!-- demo: calculator "the calculator" -->
+    </div>
+  </section>
+
+  <section aria-labelledby="counter">
+    <h2 id="counter">Quick-start counter</h2>
+    <p>The counter every <a href="{{root}}index.html#quick-start">quick start</a> builds: a label and two buttons.
+      Click <code>[-]</code> and <code>[+]</code>, or press <kbd>Tab</kbd> and <kbd>Enter</kbd>.
+      Source: <a href="{{gh:crates/termite/examples/counter.rs}}">counter.rs</a>.</p>
+    <div class="window">
+      <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>just counter</span></div>
+      <!-- demo: counter "the counter" -->
+    </div>
+  </section>
+
+  <section aria-labelledby="todo">
+    <h2 id="todo">Tutorial to-do list</h2>
+    <p>The app the <a href="{{root}}tutorial.html">tutorial</a> builds. Type a task and press <kbd>Enter</kbd> to add
+      it, <kbd>Tab</kbd> to a task and press <kbd>Enter</kbd> to tick it off, or click it.
+      Source: <a href="{{gh:crates/termite/examples/tutorial_4.rs}}">tutorial_4.rs</a>.</p>
+    <div class="window">
+      <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>cargo run -p termite-tui --example tutorial_4</span></div>
+      <!-- demo: todo "the to-do list" -->
+    </div>
+  </section>
+</div>
+
+<h2 id="how">How it works</h2>
+<p>The <code>termite-web</code> crate compiles the examples for <code>wasm32-unknown-unknown</code> with the
+  runtime's <code>web</code> feature, which leaves out the terminal backends. Each demo wraps a headless session in a
+  <code>BrowserPage</code>, which answers the browser transport's JSON packets in-process instead of over HTTP.
+  The page loads the module with a few lines of JavaScript, installs it as the painter's transport, and the painter's
+  heartbeat advances the session clock. The <a href="{{root}}guides/webassembly.html">WebAssembly guide</a> shows how to
+  build your own.</p>

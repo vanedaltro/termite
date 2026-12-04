@@ -1,0 +1,20 @@
+[package]
+name = "termite-web"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Termite example apps compiled to WebAssembly and painted by the browser transport's page"
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "termite_web"
+# `cdylib` is the .wasm module the website loads; `rlib` lets native tests drive the same code.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+termite-tui = { path = "../termite", version = "0.1.0", features = ["web"] }
+
+[dev-dependencies]
+serde_json = "1"

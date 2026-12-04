@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use termite::{Error, Event, Frame, Input, Node, Session, Size, Theme};
 
-fn view(count: i64) -> Node {
+pub(crate) fn view(count: i64) -> Node {
     Node::column(
         1,
         vec![
@@ -15,7 +15,7 @@ fn view(count: i64) -> Node {
     )
 }
 
-fn update(session: &mut Session, count: &mut i64, event: Event) -> Result<bool, Error> {
+pub(crate) fn update(session: &mut Session, count: &mut i64, event: Event) -> Result<bool, Error> {
     match event {
         Event::Action(1) => *count = count.saturating_sub(1),
         Event::Action(2) => *count = count.saturating_add(1),

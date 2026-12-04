@@ -442,3 +442,15 @@ details.full figure.code { margin: 0; border: 0; border-radius: 0 0 10px 10px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Live WebAssembly demos (site/demo, embedded by `<!-- demo: -->` directives) */
+.demo { background: #000; }
+.demo iframe { display: block; width: 100%; border: 0; background: #000; }
+.demo-missing { padding: 0 0 18px; background: var(--code-bg); }
+.demo-missing img { display: block; width: 100%; }
+.demo-missing .note { margin: 18px 18px 0; }
+.window.live { max-width: 760px; margin: 0 auto; }
+.playground { display: grid; gap: 40px; }
+.playground .window { margin: 0; }
+.playground h2 { margin-bottom: 4px; }
+.playground p { margin-top: 0; color: var(--muted); }

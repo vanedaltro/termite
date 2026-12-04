@@ -4,13 +4,16 @@
     python3 site/build.py                 # build into _site/
     python3 site/build.py --api target/doc  # also publish rustdoc output under api/
     python3 site/build.py --serve          # build, then serve on http://localhost:8000/termite/
+    python3 site/build.py --wasm termite_web.wasm  # include the live WebAssembly demos
 
 Pages are HTML fragments in site/pages/. Code shown on the site is never
 copied by hand: `<!-- code: path#anchor -->` directives pull it from the
 repository at build time, and the build fails when a file or an anchor is
 missing. Guides are rendered from docs/*.md with a small Markdown converter.
 Every internal href and src in the output is checked before the build
-succeeds.
+succeeds. `<!-- demo: name "title" -->` directives embed a live WebAssembly
+demo when --wasm names the module built by `just wasm`; without it they show
+a note instead, so the site still builds without the wasm toolchain.
 """
 
 import argparse
@@ -313,7 +316,7 @@ class Markdown:
 
 NAV = [("index", "index.html", "Home"), ("start", "start.html", "Get started"),
        ("tutorial", "tutorial.html", "Tutorial"), ("gallery", "gallery.html", "Gallery"),
-       ("guides", "guides/index.html", "Guides"), ("api", "api/index.html", "API")]
+       ("playground", "playground.html", "Playground"), ("guides", "guides/index.html", "Guides"), ("api", "api/index.html", "API")]
 
 # Rendered guides: output name, source, title, one-line summary, group.
 GUIDES = [
@@ -327,6 +330,8 @@ GUIDES = [
      "Backends, fullscreen, fixed and inline viewports, and input modes.", "Transports"),
     ("browser-transport", "docs/browser-transport.md", "Browser transport",
      "Serve the same session to Chromium over a small JSON protocol.", "Transports"),
+    ("webassembly", "docs/webassembly.md", "WebAssembly",
+     "Run a Termite app inside a web page, with no server, through the browser transport's painter.", "Transports"),
     ("alloc-rendering", "docs/alloc-rendering.md", "Alloc-only rendering",
      "Use the no_std termite-render crate on targets that only provide an allocator.", "Transports"),
     ("support-matrix", "docs/support-matrix.md", "Support matrix",
@@ -390,11 +395,51 @@ def gallery(root, teaser=False):
     return f'<div class="{"teaser-grid" if teaser else "gallery-grid"}">{"".join(cards)}</div>'
 
 
+# Demos the WebAssembly module provides (crates/termite-web DEMOS): fallback screenshot and terminal rows.
+DEMOS = {"calculator": ("app-calculator.png", 29), "counter": (None, 6), "todo": ("tutorial-4.png", 18)}
+DEMO_FILES = ("index.html", "termite-web.js")
+PAINTER = ("crates/termite/src/browser/app.js", "crates/termite/src/browser/style.css")
+
+
+def demo(root, name, title, live):
+    if name not in DEMOS:
+        raise BuildError(f"unknown demo: {name}")
+    image, rows = DEMOS[name]
+    if live:
+        # The painter draws 16-pixel rows; the frame sizes the terminal.
+        return (f'<div class="demo"><iframe src="{root}demo/index.html?app={name}" title="{html.escape(title)}" '
+                f'style="height:{rows * 16}px" loading="lazy"></iframe></div>')
+    picture = (f'<img src="{root}images/{image}" alt="{html.escape(title)} screenshot" loading="lazy">'
+               if image else "")
+    return (f'<div class="demo demo-missing">{picture}<p class="note">This build of the site has no '
+            f'WebAssembly demos. Run <code>just wasm</code>, then <code>just site-serve</code>, to try '
+            f'{html.escape(title)} live here.</p></div>')
+
+
+def build_demo(out, wasm):
+    """Copy the demo page, the browser transport's painter and, when built, the module."""
+    target = out / "demo"
+    target.mkdir()
+    for name in DEMO_FILES:
+        shutil.copy2(SITE / "demo" / name, target / name)
+    for path in PAINTER:
+        if not (ROOT / path).is_file():
+            _missing(path)
+        shutil.copy2(ROOT / path, target / Path(path).name)
+    if wasm is None:
+        return False
+    wasm = Path(wasm)
+    if not wasm.is_file() or wasm.read_bytes()[:4] != b"\0asm":
+        raise BuildError(f"{wasm} is not a WebAssembly module; run just wasm first")
+    shutil.copy2(wasm, target / "termite_web.wasm")
+    return True
+
+
 def _missing(path):
     raise BuildError(f"referenced file does not exist: {path}")
 
 
-def expand(page, root):
+def expand(page, root, live=False):
     def code(match):
         spec, *rest = match.group(1).split(None, 1)
         text, lang = excerpt(spec)
@@ -410,6 +455,7 @@ def expand(page, root):
     page = re.sub(r"<!--\s*tabs:\s*quickstart\s*-->", lambda _: quickstart_tabs(), page)
     page = re.sub(r"<!--\s*gallery:\s*(all|teaser)\s*-->", lambda m: gallery(root, m.group(1) == "teaser"), page)
     page = re.sub(r"<!--\s*guides\s*-->", lambda _: guide_cards(root), page)
+    page = re.sub(r'<!--\s*demo:\s*(\w+)\s+"([^"]+)"\s*-->', lambda m: demo(root, m.group(1), m.group(2), live), page)
     page = re.sub(r"\{\{gh:([^}]+)\}\}", github, page)
     return page.replace("{{root}}", root)
 
@@ -483,7 +529,7 @@ def guide_page(template, name, source, title):
 PAGE_META = re.compile(r"^<!--\s*(\w+):\s*(.*?)\s*-->\n", re.MULTILINE)
 
 
-def build_pages(out, template):
+def build_pages(out, template, live=False):
     for page in sorted((SITE / "pages").glob("*.html")):
         text = page.read_text(encoding="utf-8")
         meta = {}
@@ -494,7 +540,7 @@ def build_pages(out, template):
         name = page.stem.replace("__", "/")
         target = out / f"{name}.html"
         target.parent.mkdir(parents=True, exist_ok=True)
-        content = expand(text, root)
+        content = expand(text, root, live)
         target.write_text(render(template, title=meta.get("title", name), description=meta.get("description", ""),
                                  nav=meta.get("nav", name), content=content, root=root,
                                  wide=meta.get("wide") == "true"), encoding="utf-8")
@@ -596,7 +642,7 @@ def check_links(out):
 
 # ─── Main ───────────────────────────────────────────────────────────────────
 
-def build(out, api):
+def build(out, api, wasm=None):
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -606,7 +652,8 @@ def build(out, api):
     images.mkdir()
     for image in sorted((ROOT / "docs/screenshots").glob("*.png")):
         shutil.copy2(image, images / image.name)
-    build_pages(out, template)
+    live = build_demo(out, wasm)
+    build_pages(out, template, live)
     (out / "guides").mkdir(exist_ok=True)
     for name, source, title, *_ in GUIDES:
         (out / "guides" / f"{name}.html").write_text(guide_page(template, name, source, title), encoding="utf-8")
@@ -639,16 +686,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", default=str(ROOT / "_site"), help="output directory (default: _site)")
     parser.add_argument("--api", help="rustdoc output directory (target/doc) to publish under api/")
+    parser.add_argument("--wasm", help="termite_web.wasm from `just wasm`, to include the live demos")
     parser.add_argument("--serve", action="store_true", help="serve the site after building it")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     out = Path(args.out).resolve()
     try:
-        pages, links = build(out, args.api)
+        pages, links = build(out, args.api, args.wasm)
     except BuildError as error:
         print(f"site build failed: {error}", file=sys.stderr)
         sys.exit(1)
-    print(f"Built {out}: {pages} pages, {links} internal links checked")
+    demos = "with" if args.wasm else "without"
+    print(f"Built {out}: {pages} pages, {links} internal links checked, {demos} live demos")
     if args.serve:
         serve(out, args.port)
 
