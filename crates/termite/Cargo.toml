@@ -18,7 +18,11 @@ name = "termite"
 backend-termina = ["dep:termina"]
 backend-termion = ["dep:termion"]
 backend-termwiz = ["dep:termwiz"]
-browser = ["dep:getrandom", "dep:tiny_http"]
+# The browser transport. It includes the browser inspector server.
+browser = ["devtools"]
+# The live inspector's local browser server (devtools). Capture and terminal
+# inspect mode need no feature.
+devtools = ["dep:getrandom", "dep:tiny_http"]
 # Grammar-backed TextArea syntax profiles with the packaged Tree-sitter catalog.
 syntax = [
     "dep:streaming-iterator",

@@ -150,6 +150,7 @@ impl Session {
                 crate::cell_count(size)?;
                 let mut session = Self::new(size, theme, crate::Mode::Live(terminal));
                 session.requested_input = options.input;
+                session.start_devtools_from_environment();
                 Ok(session)
             }
         }

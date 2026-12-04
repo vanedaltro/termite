@@ -185,7 +185,17 @@ impl BrowserHost {
             if remaining.is_zero() {
                 return Ok(BrowserExit::ConnectionExpired);
             }
-            let Some(mut request) = self.server.recv_timeout(remaining)? else {
+            // A running inspector gets answers between browser requests.
+            let wait = if session.devtools_serving() {
+                session.service_devtools().map_err(io::Error::other)?;
+                remaining.min(crate::devtools::SERVICE_INTERVAL)
+            } else {
+                remaining
+            };
+            let Some(mut request) = self.server.recv_timeout(wait)? else {
+                if wait < remaining {
+                    continue;
+                }
                 return Ok(BrowserExit::ConnectionExpired);
             };
             if header(&request, "Host") != Some(self.authority.as_str()) {

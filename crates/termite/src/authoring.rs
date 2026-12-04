@@ -60,7 +60,17 @@ impl Session {
     pub(crate) fn inspect_frame(&mut self) -> Result<&Frame, Error> {
         self.ensure_open()?;
         self.refresh_stylesheet();
-        self.refresh_frame()
+        self.refresh_frame()?;
+        if self.devtools_overlay() {
+            // Inspection reads the frame the terminal shows, with the inspector overlay.
+            let frame = self.present_devtools(self.frame.clone().expect("frame refreshed"));
+            let devtools = self
+                .devtools
+                .as_deref_mut()
+                .expect("overlay needs devtools");
+            return Ok(devtools.presented.insert(frame));
+        }
+        Ok(self.frame.as_ref().expect("frame refreshed"))
     }
 
     /// Watch a regular UTF-8 file for stylesheet changes during draw or diagnostic polling.
@@ -112,36 +122,48 @@ impl Session {
         };
         let content = read_stylesheet(&watch.path);
         if watch.seen.as_ref() != Some(&content) {
-            let mut diagnostic = Diagnostic {
-                level: DiagnosticLevel::Info,
-                message: String::from("stylesheet reloaded"),
-                key: None,
-                generation: None,
-                source: Some(watch.path.clone()),
-                line: None,
-                column: None,
-            };
-            match &content {
-                Ok(css) => {
-                    if let Err(error) = self.set_stylesheet(css) {
-                        diagnostic.level = DiagnosticLevel::Error;
-                        diagnostic.message = error.to_string();
-                        if let Error::InvalidStyle(error) = error {
-                            let (line, column) = location(css, error.offset);
-                            diagnostic.line = Some(line);
-                            diagnostic.column = Some(column);
-                        }
-                    }
-                }
-                Err(message) => {
-                    diagnostic.level = DiagnosticLevel::Error;
-                    diagnostic.message.clone_from(message);
-                }
-            }
+            self.reload_stylesheet(content.as_deref(), Some(watch.path.clone()));
             watch.seen = Some(content);
-            self.authoring.push(diagnostic);
         }
         self.authoring.watch = Some(watch);
+    }
+
+    /// Apply stylesheet source as a watched file reload does: an invalid
+    /// source keeps the last valid stylesheet, and either way the session
+    /// queues a diagnostic, which is also returned.
+    pub(crate) fn reload_stylesheet(
+        &mut self,
+        content: Result<&str, &String>,
+        source: Option<PathBuf>,
+    ) -> Diagnostic {
+        let mut diagnostic = Diagnostic {
+            level: DiagnosticLevel::Info,
+            message: String::from("stylesheet reloaded"),
+            key: None,
+            generation: None,
+            source,
+            line: None,
+            column: None,
+        };
+        match content {
+            Ok(css) => {
+                if let Err(error) = self.set_stylesheet(css) {
+                    diagnostic.level = DiagnosticLevel::Error;
+                    diagnostic.message = error.to_string();
+                    if let Error::InvalidStyle(error) = error {
+                        let (line, column) = location(css, error.offset);
+                        diagnostic.line = Some(line);
+                        diagnostic.column = Some(column);
+                    }
+                }
+            }
+            Err(message) => {
+                diagnostic.level = DiagnosticLevel::Error;
+                diagnostic.message.clone_from(message);
+            }
+        }
+        self.authoring.push(diagnostic.clone());
+        diagnostic
     }
 }
 

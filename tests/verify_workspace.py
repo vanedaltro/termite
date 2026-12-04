@@ -500,6 +500,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "static-markdown-parts")
     verify_replay(stage, sys.argv[2], "lexical-syntax-theme")
     verify_replay(stage, sys.argv[2], "themeable-cursors")
+    verify_replay(stage, sys.argv[2], "devtools")
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

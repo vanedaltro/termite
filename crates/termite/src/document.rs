@@ -716,6 +716,34 @@ enum Request {
     Inspect {
         selector: Option<String>,
     },
+    DevtoolsStart {
+        #[serde(default = "default_true")]
+        server: bool,
+        event_limit: Option<usize>,
+    },
+    DevtoolsStop,
+    DevtoolsStatus,
+    DevtoolsTree,
+    DevtoolsStyle {
+        key: Key,
+    },
+    DevtoolsEvents {
+        #[serde(default)]
+        since: u64,
+        #[serde(default)]
+        kinds: Vec<crate::DevtoolsEventKind>,
+    },
+    DevtoolsTimings,
+    DevtoolsSelect {
+        key: Option<Key>,
+    },
+    DevtoolsInspectMode {
+        enabled: bool,
+    },
+    DevtoolsStylesheet,
+    DevtoolsApplyStylesheet {
+        css: String,
+    },
     InspectCell {
         column: u16,
         row: u16,
@@ -3484,6 +3512,40 @@ pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentEr
     command.execute(session)
 }
 
+/// The document operations the browser inspector may run.
+const INSPECTOR_OPERATIONS: [&str; 10] = [
+    "devtools_status",
+    "devtools_tree",
+    "devtools_style",
+    "devtools_events",
+    "devtools_timings",
+    "devtools_select",
+    "devtools_inspect_mode",
+    "devtools_stylesheet",
+    "devtools_apply_stylesheet",
+    "widget_state",
+];
+
+/// Answer one browser inspector request with `{"ok": reply}` or
+/// `{"error": message}`, and report whether it changed what the terminal shows.
+#[cfg_attr(not(feature = "devtools"), allow(dead_code))]
+pub(crate) fn execute_inspector(session: &mut Session, request: &str) -> (Value, bool) {
+    let operation = serde_json::from_str::<Value>(request)
+        .ok()
+        .and_then(|value| value.get("op").and_then(Value::as_str).map(str::to_owned));
+    let Some(operation) = operation.filter(|op| INSPECTOR_OPERATIONS.contains(&op.as_str())) else {
+        return (json!({ "error": "unsupported inspector operation" }), false);
+    };
+    let mutates = matches!(
+        operation.as_str(),
+        "devtools_select" | "devtools_inspect_mode" | "devtools_apply_stylesheet"
+    );
+    match execute(session, request) {
+        Ok(reply) => (json!({ "ok": reply }), mutates),
+        Err(error) => (json!({ "error": error.to_string() }), false),
+    }
+}
+
 /// Run newline-delimited commands and emit one JSON reply per line.
 pub fn replay(
     session: &mut Session,
@@ -4388,6 +4450,50 @@ impl Request {
             Self::MarkdownHeadings { source } => {
                 let document = MarkdownDocument::parse(&source);
                 json!(headings(document.headings()))
+            }
+            Self::DevtoolsStart { server, event_limit } => {
+                let status = session.start_devtools(crate::DevtoolsOptions {
+                    server,
+                    event_limit: event_limit.unwrap_or(crate::devtools::DEFAULT_EVENT_LIMIT),
+                })?;
+                json!(status)
+            }
+            Self::DevtoolsStop => json!({ "stopped": session.stop_devtools()? }),
+            Self::DevtoolsStatus => {
+                session.ensure_open()?;
+                json!(session.devtools_status())
+            }
+            Self::DevtoolsTree => {
+                let nodes = session.devtools_tree()?;
+                json!({ "nodes": nodes, "focus": session.focused_key(),
+                        "selected": session.devtools_status().selected })
+            }
+            Self::DevtoolsStyle { key } => json!(session.computed_style(key)?),
+            Self::DevtoolsEvents { since, kinds } => {
+                let events = session.devtools_events(since, &kinds)?;
+                let status = session.devtools_status();
+                json!({ "events": events, "retained": status.events, "dropped": status.dropped })
+            }
+            Self::DevtoolsTimings => json!({ "frames": session.frame_timings()? }),
+            Self::DevtoolsSelect { key } => {
+                session.devtools_select(key)?;
+                json!({ "selected": key })
+            }
+            Self::DevtoolsInspectMode { enabled } => {
+                session.set_inspect_mode(enabled)?;
+                json!({ "inspect_mode": enabled })
+            }
+            Self::DevtoolsStylesheet => json!({ "css": session.stylesheet_source()? }),
+            Self::DevtoolsApplyStylesheet { css } => {
+                let diagnostic = session.apply_devtools_stylesheet(&css)?;
+                let applied = diagnostic.level != DiagnosticLevel::Error;
+                json!({
+                    "applied": applied,
+                    "diagnostic": (!applied).then(|| json!({
+                        "message": diagnostic.message, "line": diagnostic.line,
+                        "column": diagnostic.column,
+                    })),
+                })
             }
             Self::Inspect { selector } => {
                 let frame = session.inspect_frame()?.clone();
