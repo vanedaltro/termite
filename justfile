@@ -178,6 +178,16 @@ consumers revision="HEAD":
     LUA="$lua" LUA_PKG_CONFIG="$lua_pkg" GO="{{ go }}" RUSTUP_TOOLCHAIN={{ msrv }} \
         tests/verify-consumers.sh --installed {{ revision }}
 
+# Run the Python and Go snapshot tests against the C ABI library.
+[group('test')]
+snapshot-bindings:
+    GO="{{ go }}" tests/verify-snapshot-bindings.sh
+
+# Accept every Rust snapshot that changed (review the diff before committing).
+[group('test')]
+snapshots-update:
+    TERMITE_UPDATE_SNAPSHOTS=1 cargo test --locked --workspace --all-targets
+
 # Run the browser transport checks in Chromium.
 [group('test')]
 browser:

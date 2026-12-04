@@ -1,0 +1,13 @@
+termite snapshot v1 8x3
+-- text
+|Hi      |
+|there   |
+|        |
+-- styles
+|AABBBBBB|
+|CCCCCBBB|
+|BBBBBBBB|
+-- legend
+A fg=#67e8c0 bg=default bold
+B fg=default bg=default
+C fg=white bg=default

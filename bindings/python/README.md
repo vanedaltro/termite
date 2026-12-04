@@ -42,6 +42,26 @@ with Session() as session:
 
 Tab moves focus, Enter presses a button, and Escape exits.
 
+## Testing your app
+
+`termite_tui.testing` drives a headless session and compares its frames with
+stored snapshot files, under pytest or in a plain script:
+
+```python
+from termite_tui.testing import Pilot, assert_snapshot
+
+def test_greeting():
+    with Pilot(columns=20, rows=3) as pilot:
+        pilot.call("submit", root={"kind": "label", "key": 1, "text": "Hello"})
+        pilot.press("tab")
+        assert_snapshot(pilot, "greeting")
+```
+
+The first run records `snapshots/greeting.snap` next to the test file. A
+changed frame fails with a cell diff and writes a side-by-side HTML report;
+set `TERMITE_UPDATE_SNAPSHOTS=1` to accept it. See the
+[testing guide](https://github.com/vanedaltro/termite/blob/main/docs/testing.md).
+
 ## The native library
 
 `termite_tui` loads `libtermite_ffi` from its own package directory. Set
@@ -56,6 +76,7 @@ A session must be used from the OS thread that opened it.
 
 - [Examples](https://github.com/vanedaltro/termite/tree/main/examples/python)
 - [Installation guide](https://github.com/vanedaltro/termite/blob/main/docs/install.md#python)
+- [Testing guide](https://github.com/vanedaltro/termite/blob/main/docs/testing.md)
 - [Changelog](https://github.com/vanedaltro/termite/blob/main/CHANGELOG.md)
 
 Termite is licensed under either the MIT license or the Apache License 2.0, at

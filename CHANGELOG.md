@@ -14,6 +14,17 @@ operations, so clients built against an older 1.x ABI keep working.
   repository's examples, screenshots and guides, with a five-step to-do list
   tutorial (`tutorial_1` to `tutorial_4` examples and `examples/python/todo.py`)
   and the Rust API documentation.
+- Snapshot testing for Termite apps (ABI 1.NEXT). `assert_snapshot!` in Rust,
+  `termite_tui.testing.assert_snapshot` in Python and
+  `termitetest.AssertSnapshot` in Go compare a headless frame with a stored,
+  reviewable `.snap` file, fail with a readable cell diff, write the new frame
+  and a side-by-side HTML report next to it, and accept changes with
+  `TERMITE_UPDATE_SNAPSHOTS=1`. The `snapshot_text` and `snapshot_diff`
+  document operations make the files byte-identical across languages. A
+  `Pilot` in Rust and Python presses keys, types text, clicks selectors and
+  advances the virtual clock. The tutorial and calculator examples use them,
+  and `just snapshot-bindings` runs the Python and Go snapshot tests. See
+  the [testing guide](docs/testing.md).
 
 ## [0.1.0] - Unreleased
 

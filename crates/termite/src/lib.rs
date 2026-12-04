@@ -62,6 +62,7 @@ mod syntax_profile;
 mod system_commands;
 mod table;
 mod terminal;
+pub mod testing;
 mod theme;
 mod tooltip;
 mod tree;
