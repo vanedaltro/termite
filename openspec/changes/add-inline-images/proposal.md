@@ -23,6 +23,6 @@ Dashboards, viewers and launchers need pictures: logos, charts rendered elsewher
 
 ## Impact
 
-- New protocol feature at ABI 1.NEXT: the `image` node, the `image_options` request and image `widget_state`. Existing requests, fixtures and screenshots are unchanged; nothing is emitted for scenes without images.
+- New protocol feature at ABI 1.129: the `image` node, the `image_options` request and image `widget_state`. Existing requests, fixtures and screenshots are unchanged; nothing is emitted for scenes without images.
 - New public Rust API: `Node::image`, `Image`, `ImageView`, `ImageFit`, `ImageAlign`, `ImageCellMode`, `ImageProtocol`, `ImageState`, `ImageError`, `Error::InvalidImage`, the protocol encoders and `Session` image methods. `termite-render` gains `RgbaImage`, fitting, resampling and `CellBuffer::paint_image`.
 - New dependencies of `termite-tui`: `png` 0.18 and `zune-jpeg` 0.5 (MIT or Apache-2.0, and Zlib for zune), with their deflate and checksum crates. No Ratatui packages.

@@ -10,7 +10,7 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
-- Inline images (ABI 1.NEXT): an opt-in `image` scene node and `Node::image`
+- Inline images (ABI 1.129): an opt-in `image` scene node and `Node::image`
   show PNG and JPEG images with `contain`, `cover`, `fill` or `none` fits.
   Live terminals draw them with the Kitty graphics protocol, iTerm2 inline
   images or Sixel, detected from the terminal or forced with `image_options`

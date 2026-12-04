@@ -1789,7 +1789,7 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   batch's cells. Terminals and browsers need fonts with sextant and
   octant glyphs for those modes. Rust exposes `Node::drawing_with_steps`,
   `DrawingStep`, `MarkerBatch`, `MarkerShape`, and `MarkerMode`.
-- ABI 1.NEXT adds `image`, which shows a PNG or JPEG raster image. See
+- ABI 1.129 adds `image`, which shows a PNG or JPEG raster image. See
   [inline images](#inline-images).
 
 ### Inline images

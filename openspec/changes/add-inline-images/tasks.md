@@ -19,4 +19,4 @@
 ## 4. Examples and documentation
 
 - [x] 4.1 Add the `image_viewer` example and its screenshot.
-- [x] 4.2 Document the protocol (ABI 1.NEXT), support matrix, alloc-only rendering, README, website gallery and changelog.
+- [x] 4.2 Document the protocol (ABI 1.129), support matrix, alloc-only rendering, README, website gallery and changelog.
