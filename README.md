@@ -366,7 +366,7 @@ These captures show frames rendered by Termite's bundled examples.
 
 ### Example apps
 
-Four standalone examples show complete application layouts built only from public APIs. Each one runs interactively in a terminal and exports a fixed frame with `--svg`, so the captures below are the same on every run. [Run the example apps](#run-the-example-apps)
+Five standalone examples show complete application layouts built only from public APIs. Each one runs interactively in a terminal and exports a fixed frame with `--svg`, so the captures below are the same on every run. [Run the example apps](#run-the-example-apps)
 
 #### Tool launcher
 
@@ -391,6 +391,12 @@ Five bordered stat panels with colored values, a one-row sparkline with per-samp
 A working calculator: a right-aligned Digits display above a stylesheet-styled grid of buttons, with a double-width zero and colored function and operator keys. It accepts mouse clicks and the keyboard (digits, `.`, `+ - * /`, `=` or Enter, `c`, `n` for +/-, `%` and Backspace).
 
 ![Termite calculator showing 355 ÷ 113 = 3.14159292035 above a grid of purple, dark and orange buttons](docs/screenshots/app-calculator.png)
+
+#### Image viewer
+
+An inline image fitted into a bordered panel. Kitty, iTerm2 and Sixel terminals show the real image; other terminals show half-block, quadrant or Braille cells, and `f` and `c` cycle the fit and the cell fallback. `cargo run --example image_viewer photo.png` opens a PNG or JPEG. The capture embeds the image over its cells, as SVG export does.
+
+![Termite image viewer showing a dusk landscape with a sun over mountains and a lake in a rounded border](docs/screenshots/app-image-viewer.png)
 
 ### Array 07 field notes
 
