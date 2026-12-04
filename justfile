@@ -311,7 +311,7 @@ screenshots:
         --example tutorial_1 --example tutorial_2 --example tutorial_3 --example tutorial_4
     out=$(mktemp -d)
     render() { NODE_PATH="{{ node_path }}" node tests/render_screenshot.cjs "$1" "docs/screenshots/$2.png"; echo "docs/screenshots/$2.png"; }
-    for scene in notes signals controls editor; do
+    for scene in notes signals controls editor split; do
         target/debug/examples/showcase "$scene" --svg > "$out/$scene.svg"
         render "$out/$scene.svg" "showcase-$scene"
     done
