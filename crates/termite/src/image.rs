@@ -373,6 +373,7 @@ impl Image {
 
     /// Render the `visible` cells of an `area` at `cell` pixels per cell.
     /// Returns the pixel width, height and RGBA bytes.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn render(
         &self,
         layout: ImageLayout,
@@ -693,6 +694,7 @@ impl ImagePlacement {
     }
 
     /// The visible rectangle relative to the area.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub fn local_visible(&self) -> Rect {
         Rect::new(
             self.visible.x - self.area.x,
@@ -867,6 +869,13 @@ pub fn sixel_sequence(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
 }
 
 /// The terminal's cell size in pixels, or the default when it reports none.
+#[cfg(target_arch = "wasm32")]
+pub(crate) const fn terminal_cell_pixels() -> (u16, u16) {
+    DEFAULT_CELL_PIXELS
+}
+
+/// The terminal's cell size in pixels, or the default when it reports none.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn terminal_cell_pixels() -> (u16, u16) {
     match crossterm::terminal::window_size() {
         Ok(size) if size.columns > 0 && size.rows > 0 && size.width > 0 && size.height > 0 => {
@@ -883,6 +892,7 @@ pub(crate) fn terminal_cell_pixels() -> (u16, u16) {
 }
 
 /// What makes a shown protocol image current.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Signature {
     key: Key,
@@ -896,12 +906,14 @@ struct Signature {
     screen: Size,
 }
 
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 struct Shown {
     signature: Signature,
     kitty: Option<u32>,
 }
 
 /// Graphics protocol images currently on a live terminal.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Default)]
 pub(crate) struct ProtocolImages {
     shown: Vec<Shown>,
@@ -909,10 +921,12 @@ pub(crate) struct ProtocolImages {
 }
 
 /// Protocol images a frame wants on screen.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) struct ImagePlan<'frame> {
     wanted: Vec<(Signature, &'frame ImagePlacement)>,
 }
 
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 impl ProtocolImages {
     /// Choose the frame's images that a graphics protocol shows: those whose
     /// resolved protocol draws pixels and whose visible cells are unobstructed.
@@ -999,9 +1013,12 @@ impl ProtocolImages {
                 visible,
                 signature.cell,
             );
-            crossterm::queue!(
+            // Move the cursor to the image's first visible cell (1-based CUP).
+            write!(
                 output,
-                crossterm::cursor::MoveTo(signature.visible.x as u16, signature.visible.y as u16)
+                "\x1b[{};{}H",
+                signature.visible.y as u16 + 1,
+                signature.visible.x as u16 + 1
             )
             .expect("Vec write");
             let (columns, rows) = (visible.width, visible.height);
