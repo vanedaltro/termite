@@ -389,6 +389,7 @@ async function verify() {
         await verifyMaximize(page);
         await verifyKeymaps(page);
         await verifyBreakpoints(page);
+        await verifyImages(page);
         await verifyWidgetParts(page);
         await verifyDeferredMount(page);
         await verifyItemGrid(page);
@@ -1307,6 +1308,74 @@ async function verifyWidgetParts(page) {
     }
 }
 
+async function verifyImages(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--images"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 160, height: 96});
+        await page.goto(url);
+        // The real image is drawn over its cells, fitted and clipped in pixels.
+        const layer = page.locator("#screen .image-layer");
+        const geometry = () => layer.evaluate((element) => {
+            const image = element.querySelector("img");
+            return {
+                clip: [element.style.left, element.style.top, element.style.width, element.style.height],
+                image: [image.style.left, image.style.top, image.style.width, image.style.height],
+                alt: image.alt, loaded: image.complete && image.naturalWidth,
+                source: image.src.slice(0, 22),
+            };
+        });
+        await page.waitForFunction(() => document.querySelector("#screen .image-layer img")?.naturalWidth === 4);
+        // 20x6 cells: a button row, then a 20x5 image area of 160x80 pixels.
+        assert.deepEqual(await geometry(), {
+            clip: ["0px", "16px", "160px", "80px"], image: ["40px", "0px", "80px", "80px"],
+            alt: "Quadrants", loaded: 4, source: "data:image/png;base64,",
+        });
+        // The image pixels are painted: sample the red quadrant on screen.
+        const red = await page.evaluate(async () => {
+            const image = document.querySelector("#screen .image-layer img");
+            const canvas = document.createElement("canvas");
+            canvas.width = 4; canvas.height = 4;
+            const context = canvas.getContext("2d");
+            context.drawImage(image, 0, 0);
+            return Array.from(context.getImageData(0, 0, 1, 1).data);
+        });
+        assert.deepEqual(red, [255, 0, 0, 255]);
+        const box = await page.locator("#screen .image-layer img").boundingBox();
+        assert.deepEqual([box.x, box.y, box.width, box.height], [40, 16, 80, 80]);
+
+        // Resizing the page lays the image out again: 30x8 cells give a 30x7 area.
+        await page.setViewportSize({width: 240, height: 128});
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 30 &&
+            document.querySelector("#screen .image-layer")?.style.width === "240px");
+        assert.deepEqual((await geometry()).image, ["64px", "0px", "112px", "112px"]);
+        assert.deepEqual((await geometry()).clip, ["0px", "16px", "240px", "112px"]);
+
+        // Covering one cell withdraws the layer; the cell fallback shows instead.
+        await page.locator("#screen").focus();
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(() => !document.querySelector("#screen .image-layer"));
+        await page.waitForFunction(() => {
+            const frame = window.lastTermiteFrame;
+            return frame.cells.slice(2 * 30 + 1, 2 * 30 + 3).map((cell) => cell.symbol).join("") === "!!" &&
+                frame.cells.some((cell) => cell.symbol === "█" || cell.symbol === "▀");
+        });
+        await page.keyboard.press("Enter");
+        await layer.waitFor();
+        assert.deepEqual((await geometry()).image, ["64px", "0px", "112px", "112px"]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified the image layer, its fit, resize relayout and withdrawal under a cover");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
 async function verifyBreakpoints(page) {
     const host = spawn(path.resolve(process.argv[2]), ["--breakpoints"], {
         stdio: ["ignore", "pipe", "pipe"],
@@ -2024,7 +2093,27 @@ async function verifyProtocolClose() {
     }
 }
 
-const checks = process.argv[3] === "--host-only"
+async function verifyImagesOnly() {
+    // node tests/verify_browser.cjs BROWSER REPLAY --chromium-single-process --images-only
+    const {chromium} = require("playwright");
+    const args = process.argv[4] === "--chromium-single-process" ? ["--single-process"] : [];
+    const browser = await chromium.launch({args});
+    try {
+        const page = await browser.newPage({viewport: {width: 640, height: 256}});
+        await page.addInitScript(() => {
+            document.addEventListener("termite:frame", (event) => {
+                if (event.detail.frame) window.lastTermiteFrame = event.detail.frame;
+            }, true);
+        });
+        await verifyImages(page);
+    } finally {
+        await browser.close();
+    }
+}
+
+const checks = process.argv.includes("--images-only")
+    ? verifyImagesOnly()
+    : process.argv[3] === "--host-only"
     ? verifyProtocolClose()
     : verify().then(verifyAutomaticTooltip).then(verifyProtocolClose);
 checks.catch((error) => {

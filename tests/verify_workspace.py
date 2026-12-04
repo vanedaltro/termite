@@ -90,6 +90,10 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
                 assert document.tag == "{http://www.w3.org/2000/svg}svg"
                 spans = [node.text for node in document if node.tag.endswith("}text")]
                 assert spans == step["svg_spans"], (name, index, spans)
+            if "svg_images" in step:
+                document = ET.fromstring(reply["svg"])
+                images = [node.get("href") for node in document if node.tag.endswith("}image")]
+                assert images == step["svg_images"], (name, index, [image[:40] for image in images])
             if "svg_fills" in step:
                 document = ET.fromstring(reply["svg"])
                 fills = sorted({node.get("fill") for node in document.iter() if node.get("fill")})
@@ -367,6 +371,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "chart-and-gauge")
     verify_replay(stage, sys.argv[2], "drawing-markers")
     verify_replay(stage, sys.argv[2], "subcell-markers")
+    verify_replay(stage, sys.argv[2], "inline-images")
     verify_replay(stage, sys.argv[2], "chart-presentation")
     verify_replay(stage, sys.argv[2], "chart-presentation-ticks")
     verify_replay(stage, sys.argv[2], "chart-presentation-legend")
