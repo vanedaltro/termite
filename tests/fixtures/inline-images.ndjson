@@ -1,0 +1,39 @@
+{"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 4, "rows": 2}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 4, "rows": 2}}}
+{"request": {"op": "submit", "root": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg==", "alt": "Quadrants"}}, "expect": {"lifecycle": [{"event": "mounted", "component": {"key": 1, "generation": 1}}]}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "████"], [0, 1, "██  "]], "cell_styles": [[0, 0, {"foreground": 33488896}], [3, 0, {"foreground": 16842496}], [1, 1, {"foreground": 16777471}], [3, 1, {"foreground": 0, "background": 0}]]}
+{"request": {"op": "widget_state", "key": 1}, "expect": {"kind": "image", "protocol": "cells", "requested": "auto", "graphics": false, "covered": false, "fallback": "half_block", "fit": "contain", "format": "png", "image": [4, 4], "cells": [4, 2], "visible": {"x": 0, "y": 0, "width": 4, "height": 2}, "cell_pixels": [8, 16], "pixels": [4, 4], "alt": "Quadrants"}}
+{"request": {"op": "query", "selector": "image"}, "expect": {"keys": [1]}}
+{"request": {"op": "snapshot_svg"}, "expect": {}, "svg_images": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg=="]}
+{"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 4, "rows": 1}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 4, "rows": 1}}}
+{"request": {"op": "submit", "root": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg==", "fit": "cover", "vertical_align": "start"}}, "expect": {"lifecycle": []}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "████"]], "cell_styles": [[0, 0, {"foreground": 33488896}], [1, 0, {"foreground": 33488896}], [2, 0, {"foreground": 16842496}], [3, 0, {"foreground": 16842496}]]}
+{"request": {"op": "submit", "root": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg==", "fit": "cover", "vertical_align": "end"}}, "expect": {"lifecycle": []}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "██  "]], "cell_styles": [[0, 0, {"foreground": 16777471}], [1, 0, {"foreground": 16777471}]]}
+{"request": {"op": "submit", "root": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg==", "align": "end"}}, "expect": {"lifecycle": []}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "  ▀▀"]], "cell_styles": [[2, 0, {"foreground": 33488896, "background": 16777471}], [3, 0, {"foreground": 16842496, "background": 0}]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 2, "rows": 1}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 2, "rows": 1}}}
+{"request": {"op": "submit", "root": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg==", "fallback": "quadrant"}}, "expect": {"lifecycle": []}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "▀▀"]], "cell_styles": [[0, 0, {"foreground": 33488896, "background": 16777471}], [1, 0, {"foreground": 16842496, "background": 0}]]}
+{"request": {"op": "submit", "root": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg==", "fallback": "braille", "fit": "fill"}}, "expect": {"lifecycle": []}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "⠛⠛"]], "cell_styles": [[0, 0, {"foreground": 33488896}]]}
+{"request": {"op": "inject_interaction", "input": {"kind": "resize", "columns": 4, "rows": 2}}, "expect": {"accepted": true}}
+{"request": {"op": "poll_interaction", "timeout_ms": 0}, "expect": {"outcome": {"kind": "resized", "columns": 4, "rows": 2}}}
+{"request": {"op": "submit", "root": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg=="}}, "expect": {"lifecycle": []}}
+{"request": {"op": "image_options", "protocol": "kitty"}, "expect": {"protocol": "kitty", "detected": "cells", "file_access": false}}
+{"request": {"op": "widget_state", "key": 1}, "expect": {"protocol": "kitty", "requested": "auto", "graphics": true, "covered": false, "cell_pixels": [8, 16], "pixels": [32, 32]}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "████"], [0, 1, "██  "]]}
+{"request": {"op": "submit", "root": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg==", "protocol": "cells"}}, "expect": {"lifecycle": []}}
+{"request": {"op": "widget_state", "key": 1}, "expect": {"protocol": "cells", "requested": "cells", "graphics": false, "pixels": [4, 4]}}
+{"request": {"op": "snapshot_svg"}, "expect": {}, "svg_images": []}
+{"request": {"op": "submit", "root": {"kind": "layers", "key": 5, "base": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg=="}, "overlays": [{"x": 1, "y": 1, "columns": 1, "rows": 1, "node": {"kind": "label", "key": 6, "text": "x"}}]}}, "expect": {"lifecycle": [{"event": "mounted", "component": {"key": 5, "generation": 2}}, {"event": "mounted", "component": {"key": 6, "generation": 3}}]}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "████"], [0, 1, "█x  "]]}
+{"request": {"op": "widget_state", "key": 1}, "expect": {"protocol": "kitty", "graphics": false, "covered": true, "visible": {"x": 0, "y": 0, "width": 4, "height": 2}}}
+{"request": {"op": "snapshot_svg"}, "expect": {}, "svg_images": []}
+{"request": {"op": "submit", "root": {"kind": "scroll", "key": 7, "columns": 4, "rows": 4, "y": 2, "content": {"kind": "image", "key": 1, "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGUlEQVR42mP4z8DwH4SRIJoAlA9iwACqAADIpRfpEbgpjQAAAABJRU5ErkJggg==", "rows": 4}}}, "expect": {"lifecycle": [{"event": "unmounted", "component": {"key": 6, "generation": 3}}, {"event": "unmounted", "component": {"key": 5, "generation": 2}}, {"event": "mounted", "component": {"key": 7, "generation": 4}}]}}
+{"request": {"op": "draw"}, "expect": {}, "cells": [[0, 0, "██  "]]}
+{"request": {"op": "widget_state", "key": 1}, "expect": {"graphics": true, "covered": false, "cells": [4, 4], "visible": {"x": 0, "y": 0, "width": 4, "height": 2}}}
+{"request": {"op": "image_options"}, "expect": {"protocol": "cells", "detected": "cells", "file_access": false}}
+{"request": {"op": "widget_state", "key": 1}, "expect": {"protocol": "cells", "graphics": false}}

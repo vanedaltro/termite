@@ -82,6 +82,7 @@ pub(crate) enum Kind {
     Canvas(Vec<DrawText>),
     Buffer(CellBuffer),
     Drawing(DrawingView),
+    Image(Box<crate::ImageView>),
     Button {
         text: String,
         action: ActionId,
@@ -449,6 +450,11 @@ impl Node {
         Self::new(key, Kind::Drawing(drawing.into()))
     }
 
+    /// Show a raster image that fits the node's laid-out area.
+    pub fn image(key: Key, image: crate::ImageView) -> Self {
+        Self::new(key, Kind::Image(Box::new(image)))
+    }
+
     /// Draw cell commands and marker batches in their supplied order.
     pub fn drawing_with_steps(key: Key, size: Size, steps: Vec<DrawingStep>) -> Self {
         Self::new(
@@ -736,6 +742,9 @@ impl Node {
                     );
                 }
                 Kind::Drawing(drawing) if !drawing.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::Image(image) if !image.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::Animated { child, .. } => pending.push((child, Some(node.key), depth + 1)),
@@ -1188,6 +1197,7 @@ impl Node {
             Kind::Scroll { .. } => ComponentKind::Scroll,
             Kind::Canvas(_) => ComponentKind::Canvas,
             Kind::Drawing(_) => ComponentKind::Drawing,
+            Kind::Image(_) => ComponentKind::Image,
             Kind::Buffer(_) => ComponentKind::Buffer,
         }
     }
@@ -1230,6 +1240,7 @@ impl Node {
             }
 
             Kind::Drawing(drawing) => drawing.rows,
+            Kind::Image(image) => image.desired_rows(width),
             Kind::Buffer(buffer) => buffer.size().rows,
             Kind::Animated { child, .. } => measure(child, width),
             Kind::Chrome(chrome) => chrome.rows(),

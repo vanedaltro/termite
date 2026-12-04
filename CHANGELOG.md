@@ -10,6 +10,17 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
+- Inline images (ABI 1.129): an opt-in `image` scene node and `Node::image`
+  show PNG and JPEG images with `contain`, `cover`, `fill` or `none` fits.
+  Live terminals draw them with the Kitty graphics protocol, iTerm2 inline
+  images or Sixel, detected from the terminal or forced with `image_options`
+  or the node's `protocol`; every other target shows half-block, quadrant or
+  Braille cells. Images are withdrawn under overlays, clipped by scroll
+  regions, replaced when they move and deleted on suspension. File paths are
+  opt-in and confined to one directory. `widget_state` reports the protocol
+  and sizes, SVG export embeds the image, and the browser transport shows it
+  as an image layer. New `image_viewer` example. New dependencies: `png` and
+  `zune-jpeg`.
 - A project website for GitHub Pages, built by `site/build.py` from the
   repository's examples, screenshots and guides, with a five-step to-do list
   tutorial (`tutorial_1` to `tutorial_4` examples and `examples/python/todo.py`)

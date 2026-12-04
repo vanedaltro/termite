@@ -65,6 +65,8 @@ pub struct Frame {
     pub(crate) field_menu_parts: Option<FieldMenuParts>,
     notifications: Arc<Vec<NotificationRegion>>,
     covers: Arc<Vec<CoverRegion>>,
+    /// Image nodes painted into the frame, in paint order.
+    images: Arc<Vec<crate::image::ImagePlacement>>,
 }
 
 /// A painted loading cover. It consumes pointer input over the geometry
@@ -429,6 +431,24 @@ impl Frame {
                 clip: bounds.intersection(outer.clip),
                 ..outer
             })
+    }
+
+    /// Image nodes painted into the frame, in paint order.
+    pub(crate) fn image_placements(&self) -> &[crate::image::ImagePlacement] {
+        &self.images
+    }
+
+    /// The last painted placement of an image node.
+    pub(crate) fn image_placement(&self, key: Key) -> Option<&crate::image::ImagePlacement> {
+        self.images
+            .iter()
+            .rev()
+            .find(|placement| placement.key == key)
+    }
+
+    /// A hash of the cells, styles and attributes inside a rectangle.
+    pub(crate) fn region_hash(&self, rect: Rect) -> u64 {
+        crate::image::hash_cells(self, rect)
     }
 
     pub(crate) fn list_layout(&self, key: Key) -> Option<&crate::list::ListLayout> {
@@ -1584,6 +1604,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         field_menu_parts: None,
         notifications: Arc::default(),
         covers: Arc::default(),
+        images: Arc::default(),
     }
 }
 
@@ -1681,6 +1702,7 @@ pub(crate) fn repaint(
         notifications: Arc::default(),
         // Incremental repaints run only without covers.
         covers: Arc::default(),
+        images: Arc::default(),
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
@@ -3473,6 +3495,7 @@ impl<'view> Painter<'_, 'view> {
                 .unwrap_or(0),
             Kind::Buffer(buffer) => buffer.size().columns,
             Kind::Drawing(drawing) => drawing.columns,
+            Kind::Image(image) => image.intrinsic_columns(),
             Kind::Canvas(commands) => commands
                 .iter()
                 .map(|command| {
@@ -5010,6 +5033,55 @@ impl<'view> Painter<'_, 'view> {
         first..last
     }
 
+    /// Paint an image's subcell fallback over its whole area and record the
+    /// placement, so a live terminal can show the real image over the cells.
+    fn paint_image(&mut self, key: Key, image: &crate::ImageView, bounds: Rect, clip: Rect) {
+        let visible = clip.intersection(bounds);
+        if visible.empty() {
+            return;
+        }
+        let cells = image
+            .image
+            .cells((bounds.width, bounds.height), image.fallback, image.layout);
+        let base = self.glyph_style(self.theme.text);
+        let animated = self.animated_style;
+        let opacity = self.background.text_opacity;
+        let mut bytes = [0; 4];
+        for y in visible.y..visible.bottom() {
+            for x in visible.x..visible.right() {
+                let local =
+                    (y - bounds.y) as usize * usize::from(bounds.width) + (x - bounds.x) as usize;
+                let cell = cells[local];
+                if cell.transparent() {
+                    continue;
+                }
+                let index = self.frame.index(x as u16, y as u16);
+                let style = TextStyle {
+                    foreground: crate::image::rgb(cell.foreground),
+                    background: crate::image::rgb(cell.background)
+                        .or(Some(self.frame.background_at(index))),
+                    bold: None,
+                };
+                let glyph = image.glyph(cell.bits).encode_utf8(&mut bytes);
+                self.frame.write_text(
+                    x,
+                    y,
+                    visible,
+                    glyph,
+                    base.apply(style).apply(animated).text_opacity(opacity),
+                );
+            }
+        }
+        let cells_hash = self.frame.region_hash(visible);
+        Arc::make_mut(&mut self.frame.images).push(crate::image::ImagePlacement {
+            key,
+            view: image.clone(),
+            area: bounds,
+            visible,
+            cells_hash,
+        });
+    }
+
     fn paint_leaf(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         if !self.visible || clip.empty() || self.frame.paint_effects.hidden {
             return;
@@ -5308,6 +5380,7 @@ impl<'view> Painter<'_, 'view> {
                     },
                 );
             }
+            Kind::Image(image) => self.paint_image(node.key, image, bounds, clip),
             Kind::Canvas(commands) => {
                 for command in commands {
                     self.frame.write_text(

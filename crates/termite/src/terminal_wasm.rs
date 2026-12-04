@@ -39,6 +39,10 @@ impl LiveTerminal {
         match self.0 {}
     }
 
+    pub(crate) const fn image_protocol(&self) -> crate::ImageProtocol {
+        match self.0 {}
+    }
+
     pub(crate) const fn scrolling_regions(&self) -> bool {
         match self.0 {}
     }
@@ -89,6 +93,7 @@ impl LiveTerminal {
         _hyperlinks: bool,
         _cursor: Option<Cursor>,
         _pointer_shape: Option<&'static str>,
+        _images: crate::ImageProtocol,
     ) -> Result<(), Error> {
         match self.0 {}
     }

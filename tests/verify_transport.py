@@ -2092,9 +2092,132 @@ def verify_abi():
     assert handle.value == 0
 
 
+def verify_live_images(command, stage):
+    """Forced image protocols reach a live terminal and are replaced, withdrawn and deleted."""
+    import base64
+    quadrants = base64.b64encode(
+        (Path(__file__).resolve().parent.parent / "crates/termite/tests/images/quadrants.png")
+        .read_bytes()).decode()
+    master, slave = pty.openpty()
+    process = None
+    try:
+        # 20x6 cells of 8x16 pixels.
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 6, 20, 160, 96))
+        options = {"version": 1, "options": {"backend": "crossterm", "viewport": {"kind": "fullscreen"}}}
+        environment = os.environ.copy()
+        environment.pop("TERMITE_IMAGE_PROTOCOL", None)
+        environment.update(TERM="xterm-256color", TERM_PROGRAM="termite-test")
+        for name in ("KITTY_WINDOW_ID", "TMUX", "LC_TERMINAL"):
+            environment.pop(name, None)
+        process = subprocess.Popen(
+            [*command, json.dumps(options)], cwd=stage, stdin=slave, stdout=slave,
+            stderr=subprocess.PIPE, start_new_session=True, env=environment,
+        )
+        output = bytearray()
+        deadline = time.monotonic() + 20
+
+        def request(payload, marker):
+            nonlocal deadline
+            deadline = max(deadline, time.monotonic() + 5)
+            output.clear()
+            os.write(master, json.dumps(payload).encode() + b"\n")
+            wait_for(master, output, marker, deadline)
+
+        def draw():
+            request({"op": "draw"}, b'"snapshot"')
+            wait_for(master, output, b"}\n", deadline)
+            return bytes(output)
+
+        kitty = re.compile(rb"\x1b_Ga=T,f=32,s=(\d+),v=(\d+),i=(\d+),c=(\d+),r=(\d+),C=1,q=2")
+        wait_for(master, output, b"\x1b[?25l", deadline)
+        # The first poll installs the resize handler.
+        request({"op": "poll_interaction", "timeout_ms": 0}, b"null")
+        image = {"kind": "image", "key": 2, "data": quadrants, "rows": 4, "alt": "quadrants"}
+        request({"op": "submit", "root": {"kind": "column", "key": 1, "children": [
+            {"kind": "label", "key": 3, "text": "Image"}, image]}}, b'"lifecycle"')
+        request({"op": "image_options"}, b'"detected":"cells"')
+        painted = draw()
+        assert b"\x1b_G" not in painted and b"1337;File" not in painted, painted
+        assert "▀".encode() in painted or "█".encode() in painted
+
+        request({"op": "image_options", "protocol": "kitty"}, b'"protocol":"kitty"')
+        painted = draw()
+        placements = kitty.findall(painted)
+        assert placements == [(b"160", b"64", b"1", b"20", b"4")], painted[:200]
+        # The image follows its cells: one row down, at the first column.
+        assert b"\x1b[2;1H\x1b_Ga=T" in painted
+        assert painted.endswith(b"}\n")
+        # An unchanged frame does not send the image again.
+        assert b"\x1b_G" not in draw()
+        request({"op": "widget_state", "key": 2}, b'"graphics":true')
+
+        # A tooltip over one cell withdraws the image; dismissing it shows a new one.
+        request({"op": "show_overlay", "id": 90, "overlay": "tooltip",
+                 "bounds": {"x": 3, "y": 2, "width": 2, "height": 1}, "text": "OK", "style": {}},
+                b"null")
+        covered = draw()
+        assert b"\x1b_Ga=d,d=I,i=1,q=2\x1b\\" in covered and not kitty.search(covered), covered[:300]
+        request({"op": "widget_state", "key": 2}, b'"covered":true')
+        request({"op": "dismiss_overlay", "id": 90}, b'"removed":true')
+        assert [match[2] for match in kitty.findall(draw())] == [b"2"]
+
+        # Resizing re-places the image at the new size.
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 6, 10, 80, 96))
+        os.killpg(process.pid, signal.SIGWINCH)
+        request({"op": "poll_interaction", "timeout_ms": 2000}, b'"resized"')
+        resized = draw()
+        assert b"\x1b_Ga=d,d=I,i=2,q=2\x1b\\" in resized
+        assert kitty.findall(resized) == [(b"80", b"64", b"3", b"10", b"4")], resized[:300]
+
+        # iTerm2 images replace the Kitty image without moving the cursor.
+        request({"op": "image_options", "protocol": "iterm2"}, b'"protocol":"iterm2"')
+        switched = draw()
+        assert b"\x1b_Ga=d,d=I,i=3,q=2\x1b\\" in switched
+        assert re.search(rb"\x1b\[2;1H\x1b\]1337;File=inline=1;size=\d+;width=10;height=4;"
+                         rb"preserveAspectRatio=0;doNotMoveCursor=1:iVBORw0KGgo", switched), switched[:300]
+
+        # Sixel: leaving iTerm2 clears the screen so the cells under it repaint.
+        request({"op": "image_options", "protocol": "sixel"}, b'"protocol":"sixel"')
+        sixel = draw()
+        clear = sixel.find(b"\x1b[2J")
+        start = sixel.find(b"\x1bP0;1;0q\"1;1;80;64")
+        assert 0 <= clear < sixel.find("Image".encode()) < start, sixel[:300]
+        assert b"\x1b\\" in sixel[start:]
+
+        # Back to cells: no graphics, and the screen is repainted from cells.
+        request({"op": "image_options", "protocol": "cells"}, b'"protocol":"cells"')
+        cells = draw()
+        assert b"\x1b[2J" in cells and b"\x1bP" not in cells and b"\x1b_G" not in cells
+
+        # Suspension deletes Kitty images; resuming draws them again.
+        request({"op": "image_options", "protocol": "kitty"}, b'"protocol":"kitty"')
+        assert len(kitty.findall(draw())) == 1
+        request({"op": "suspend_terminal"}, b'{"changed":true}')
+        assert b"\x1b_Ga=d,d=I,i=4,q=2\x1b\\" in output
+        request({"op": "resume_terminal"}, b'{"changed":true}')
+        resumed = bytes(output)
+        assert [match[2] for match in kitty.findall(resumed + draw())] == [b"5"]
+        # Suspending again deletes the image still shown.
+        request({"op": "suspend_terminal"}, b'{"changed":true}')
+        assert b"\x1b_Ga=d,d=I,i=5,q=2\x1b\\" in output
+        os.write(master, b"\x04")
+        assert process.wait(timeout=10) == 0, process.stderr.read()
+    finally:
+        if process and process.poll() is None:
+            process.kill()
+            process.wait()
+        os.close(master)
+        os.close(slave)
+
+
 if __name__ == "__main__" and sys.argv[1] == "--devtools":
     dashboard = Path(sys.argv[2]).resolve()
     verify_live_inspect_mode([dashboard], dashboard.parent)
+elif __name__ == "__main__" and sys.argv[1] == "--images":
+    # python3 tests/verify_transport.py --images target/debug/examples/dashboard_replay
+    dashboard = Path(sys.argv[2]).resolve()
+    verify_live_images([dashboard], dashboard.parent)
+    print("Kitty, iTerm2 and Sixel images, replacement, withdrawal and suspension verified")
 elif __name__ == "__main__" and sys.argv[1] == "--backends":
     transport = Path(sys.argv[2]).resolve()
     dashboard = Path(sys.argv[3]).resolve()
@@ -2120,6 +2243,7 @@ elif __name__ == "__main__":
     verify_suspension([staged / "rust-dashboard"], staged,
                       {"kind": "fixed", "x": 2, "y": 1, "columns": 12, "rows": 3}, (12, 3))
     verify_suspension([staged / "rust-dashboard"], staged, {"kind": "inline", "rows": 3}, (26, 3))
+    verify_live_images([staged / "rust-dashboard"], staged)
     print("Fixed and inline viewport text effects and suspension verified")
     verify_live_inspect_mode([staged / "rust-dashboard"], staged)
     verify_optional_backend(staged / "rust-transport", "crossterm")

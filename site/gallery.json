@@ -28,6 +28,13 @@
     "command": "just app calculator"
   },
   {
+    "image": "app-image-viewer.png", "width": 960, "height": 640,
+    "title": "Image viewer",
+    "caption": "An inline image fitted into a bordered panel. Kitty, iTerm2 and Sixel terminals show the real image; other terminals, headless snapshots and the alloc-only renderer show half-block, quadrant or Braille cells.",
+    "alt": "Termite image viewer showing a dusk landscape with a sun over mountains and a lake in a rounded border",
+    "command": "just app image_viewer"
+  },
+  {
     "image": "showcase-controls.png", "width": 1504, "height": 768,
     "title": "Control deck",
     "caption": "An open floating select with type-to-search, a tooltip, a timed toast and a loading cover, beside a Digits clock and a progress bar with a three-color gradient.",
