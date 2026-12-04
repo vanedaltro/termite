@@ -1,0 +1,106 @@
+<!-- title: Get started -->
+<!-- description: Install Termite and run the quick-start counter in Rust, Python, Go, C++, C or Lua. -->
+<!-- nav: start -->
+<div class="page-head">
+  <h1>Get started</h1>
+  <p class="lede">Termite is a Rust crate plus a shared library that the other five languages load. Clone the
+    repository, build once, and run the same counter in any language.</p>
+</div>
+<div class="prose">
+<nav class="lang-grid" aria-label="Languages">
+  <a href="#rust">Rust</a><a href="#python">Python</a><a href="#go">Go</a>
+  <a href="#c-and-cpp">C and C++</a><a href="#lua">Lua</a><a href="#just">just recipes</a>
+</nav>
+
+<p class="note">Version 0.1.0 is tagged but not yet published. Packages on crates.io and PyPI are coming soon;
+  until then, build from a checkout as shown here, or follow
+  <a href="{{root}}guides/install.html">Install from source</a> to install a chosen revision into a separate project.</p>
+
+<h2 id="requirements">Requirements</h2>
+<ul>
+  <li>Rust 1.88 or later, on Linux or macOS. Every language needs it to build the runtime.</li>
+  <li>For the bindings: a C11 or C++20 compiler, Python 3.9+, Go 1.22+ with cgo, or Lua 5.4 with its headers and pkg-config.</li>
+  <li>Optional: <a href="https://github.com/casey/just">just</a> (<code>brew install just</code> or
+    <code>cargo install just</code>) to run the recipes below.</li>
+</ul>
+
+<figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">git clone https://github.com/vanedaltro/termite
+cd termite
+cargo build --locked -p termite-tui-ffi   <span class="tok-comment"># the shared library the five bindings load</span></code></pre></figure>
+
+<p>In every quick start, <kbd>Tab</kbd> moves between the buttons, <kbd>Enter</kbd> presses one, and
+  <kbd>Escape</kbd> exits.</p>
+
+<h2 id="rust">Rust</h2>
+<p>The package is <code>termite-tui</code>; its library is imported as <code>termite</code>. Inside the
+  repository, run the quick start directly:</p>
+<figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cargo run --locked -p termite-tui --example quickstart</code></pre></figure>
+<p>From your own project, depend on the tagged source until the crate is published:</p>
+<figure class="code" data-lang="toml"><figcaption>Cargo.toml</figcaption><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-toml">[dependencies]
+termite-tui = { git = "https://github.com/vanedaltro/termite", tag = "v0.1.0" }</code></pre></figure>
+<!-- code: crates/termite/examples/quickstart.rs -->
+<p>Optional features add the <code>browser</code> transport, grammar-based <code>syntax</code> highlighting and
+  the <code>backend-termina</code>, <code>backend-termion</code> and <code>backend-termwiz</code> output adapters.</p>
+
+<h2 id="python">Python</h2>
+<p>The <code>termite_tui</code> package loads the library named by <code>TERMITE_LIBRARY</code>
+  (<code>libtermite_ffi.so</code> on Linux, <code>libtermite_ffi.dylib</code> on macOS):</p>
+<figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
+    python3 examples/python/quickstart.py</code></pre></figure>
+<!-- code: examples/python/quickstart.py -->
+<p>Released versions will install with <code>pip install termite-tui</code>; those wheels bundle the library,
+  so <code>TERMITE_LIBRARY</code> is not needed. Build the same wheel locally with <code>just wheel</code>, and
+  check it in a fresh virtual environment with <code>just wheel-check</code>.</p>
+
+<h2 id="go">Go</h2>
+<p>The Go module, <code>github.com/vanedaltro/termite/bindings/go</code>, uses cgo, so point the compiler at the
+  header and the library:</p>
+<figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">(cd bindings/go &amp;&amp; CGO_CFLAGS="-I$PWD/../../crates/termite-ffi/include" \
+    CGO_LDFLAGS="-L$PWD/../../target/debug -Wl,-rpath,$PWD/../../target/debug" \
+    go run ./examples/quickstart)</code></pre></figure>
+<!-- code: bindings/go/examples/quickstart/main.go -->
+
+<h2 id="c-and-cpp">C and C++</h2>
+<p><a href="{{gh:crates/termite-ffi/include/termite.h}}"><code>termite.h</code></a> is the stable C ABI that every
+  binding builds on. <a href="{{gh:bindings/cpp/termite.hpp}}"><code>termite.hpp</code></a> wraps it in an RAII
+  session that throws <code>termite::Error</code>.</p>
+<figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cc -std=c11 -I crates/termite-ffi/include examples/c/quickstart.c \
+    -L target/debug -ltermite_ffi "-Wl,-rpath,$PWD/target/debug" -o target/debug/c-quickstart \
+    &amp;&amp; target/debug/c-quickstart
+
+c++ -std=c++20 -I crates/termite-ffi/include -I bindings/cpp examples/cpp/quickstart.cpp \
+    -L target/debug -ltermite_ffi "-Wl,-rpath,$PWD/target/debug" -o target/debug/cpp-quickstart \
+    &amp;&amp; target/debug/cpp-quickstart</code></pre></figure>
+<!-- code: examples/c/quickstart.c -->
+<!-- code: examples/cpp/quickstart.cpp -->
+
+<h2 id="lua">Lua</h2>
+<p>The <code>termite</code> module is a C extension for Lua 5.4. With Homebrew Lua, set <code>LUA</code> to the
+  formula's interpreter and <code>LUA_PKG_CONFIG=lua</code>.</p>
+<figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cc -std=c11 -shared -fPIC -I crates/termite-ffi/include $(pkg-config --cflags "${LUA_PKG_CONFIG:-lua5.4}") \
+    bindings/lua/termite.c $(pkg-config --libs "${LUA_PKG_CONFIG:-lua5.4}") -L target/debug -ltermite_ffi \
+    "-Wl,-rpath,$PWD/target/debug" -o target/debug/termite.so \
+    &amp;&amp; LUA_CPATH='target/debug/?.so' "${LUA:-lua5.4}" examples/lua/quickstart.lua</code></pre></figure>
+<!-- code: examples/lua/quickstart.lua -->
+
+<h2 id="just">just recipes</h2>
+<p>The <a href="{{gh:justfile}}">justfile</a> collects the common commands. Run <code>just</code> to list them all.</p>
+<figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">just quickstart go    <span class="tok-comment"># the quick start in rust, python, go, c, cpp or lua</span>
+just app monitor      <span class="tok-comment"># an example app: launcher, requests, monitor, calculator</span>
+just showcase editor  <span class="tok-comment"># a showcase scene: notes, signals, controls, editor</span>
+just gallery          <span class="tok-comment"># the widget gallery (F1–F5 switch pages)</span>
+just web              <span class="tok-comment"># the same session served to Chromium</span>
+just test             <span class="tok-comment"># every Rust test</span>
+just replay           <span class="tok-comment"># replay all shared fixtures natively</span>
+just verify           <span class="tok-comment"># format check, tests, replay, specs and README snippets</span>
+just ci               <span class="tok-comment"># everything CI runs, including all six installed APIs</span>
+just site-serve       <span class="tok-comment"># build this website and serve it locally</span></code></pre></figure>
+
+<h2 id="next">Next steps</h2>
+<ul>
+  <li>Build a real app in the <a href="{{root}}tutorial.html">tutorial</a>.</li>
+  <li>Browse the <a href="{{root}}gallery.html">gallery</a> and run the examples.</li>
+  <li>Read the <a href="{{root}}guides/dashboard-protocol.html">document protocol</a> that gives every binding access to widgets, styles and timers.</li>
+  <li>Look up types in the <a href="{{root}}api/index.html">API reference</a>.</li>
+</ul>
+</div>

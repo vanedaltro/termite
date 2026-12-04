@@ -8,6 +8,13 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Added
+
+- A project website for GitHub Pages, built by `site/build.py` from the
+  repository's examples, screenshots and guides, with a five-step to-do list
+  tutorial (`tutorial_1` to `tutorial_4` examples and `examples/python/todo.py`)
+  and the Rust API documentation.
+
 ## [0.1.0] - Unreleased
 
 The first release. It covers the terminal UI feature catalog of Textual 8.2.8

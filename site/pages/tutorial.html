@@ -1,0 +1,138 @@
+<!-- title: Tutorial -->
+<!-- description: Build a styled to-do list with Termite in five steps: a view, state and actions, a text field, a stylesheet and headless tests. Then the same app in Python. -->
+<!-- nav: tutorial -->
+<div class="page-head">
+  <h1>Tutorial: a to-do list</h1>
+  <p class="lede">Build a small but complete terminal app in Rust: a list of tasks you can tick off, a field to
+    add new ones, a stylesheet, and tests that drive it without a terminal. Then see the same app in Python.</p>
+</div>
+<div class="prose">
+<p>Every step is a runnable example in the repository, compiled by <code>cargo test --all-targets</code>, and
+  every screenshot below is that step's own <code>--svg</code> export. Clone the repository
+  (see <a href="{{root}}start.html">Get started</a>) and run each step as you read:</p>
+<figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cargo run --locked -p termite-tui --example tutorial_1</code></pre></figure>
+
+<ol class="steps">
+  <li><a href="#step-1">Show a view <span>— nodes, keys and the session loop</span></a></li>
+  <li><a href="#step-2">Keep state and handle presses <span>— buttons, actions and resubmitting</span></a></li>
+  <li><a href="#step-3">Add tasks from a field <span>— editors, widget events and focus</span></a></li>
+  <li><a href="#step-4">Style it <span>— stylesheets, ids, classes and borders</span></a></li>
+  <li><a href="#step-5">Test it headless <span>— injected input and frame assertions</span></a></li>
+  <li><a href="#python">The same app in Python <span>— the document protocol</span></a></li>
+</ol>
+
+<section class="step" aria-labelledby="step-1">
+  <h2 id="step-1"><span class="step-num">1</span>Show a view</h2>
+  <p>A Termite view is a tree of <code>Node</code>s. Each node has a <em>key</em>, a number that is unique in the
+    tree. Rows and columns lay out their children; labels show text. Write a function that builds the
+    whole screen from your data:</p>
+  <!-- code: crates/termite/examples/tutorial_1.rs#view -->
+  <p>A <code>Session</code> owns the terminal. <code>Session::live</code> switches to the full screen and
+    <code>Session::headless</code> renders off-screen at a fixed size, which is how this page's screenshots are
+    made. Submit the view, then loop: <code>draw</code> paints the changed cells and <code>poll</code> waits for
+    the next event. <kbd>Escape</kbd> and <kbd>Ctrl</kbd>+<kbd>C</kbd> arrive as <code>Event::Quit</code>.
+    Always <code>close</code> the session, which restores the terminal.</p>
+  <!-- code: crates/termite/examples/tutorial_1.rs#main -->
+  <figure class="result">
+    <img src="{{root}}images/tutorial-1.png" width="384" height="80" alt="A terminal showing the title Termite to-do above three unticked tasks: Buy milk, Write the release notes and Water the plants">
+    <figcaption><code>cargo run --locked -p termite-tui --example tutorial_1</code></figcaption>
+  </figure>
+  <details class="full"><summary>Full source of tutorial_1.rs</summary><!-- code: crates/termite/examples/tutorial_1.rs --></details>
+</section>
+
+<section class="step" aria-labelledby="step-2">
+  <h2 id="step-2"><span class="step-num">2</span>Keep state and handle presses</h2>
+  <p>Give each task a <code>done</code> flag. Turn the labels into buttons: a button takes a key, its text and an
+    <em>action</em>, a number reported when it is pressed. Using the same number for a task's key and action keeps
+    the bookkeeping simple.</p>
+  <!-- code: crates/termite/examples/tutorial_2.rs#state -->
+  <!-- code: crates/termite/examples/tutorial_2.rs#view -->
+  <p>When <code>poll</code> returns <code>Event::Action</code>, update your state and submit the whole view
+    again. You never patch the screen by hand: Termite compares the new tree with the mounted one by key, keeps
+    the focus on the button you pressed and redraws only the cells that changed.</p>
+  <!-- code: crates/termite/examples/tutorial_2.rs#update -->
+  <!-- code: crates/termite/examples/tutorial_2.rs#loop -->
+  <p>For the screenshot, the example injects keys into a headless session instead of reading the terminal.
+    The first button starts with focus, so this ticks off the first and third tasks:</p>
+  <!-- code: crates/termite/examples/tutorial_2.rs#replay -->
+  <figure class="result">
+    <img src="{{root}}images/tutorial-2.png" width="384" height="96" alt="The to-do list reads 2 of 3 done, with Buy milk and Water the plants ticked and the focused third task highlighted">
+    <figcaption><code>cargo run --locked -p termite-tui --example tutorial_2</code></figcaption>
+  </figure>
+  <details class="full"><summary>Full source of tutorial_2.rs</summary><!-- code: crates/termite/examples/tutorial_2.rs --></details>
+</section>
+
+<section class="step" aria-labelledby="step-3">
+  <h2 id="step-3"><span class="step-num">3</span>Add tasks from a field</h2>
+  <p>Text input comes from an <code>Editor</code> in <code>EditMode::Field</code>, mounted with
+    <code>Node::widget</code>. A mounted field keeps its text across submissions, which is what you want while
+    the user types. To start empty after adding a task, the app gives the field a new key, and Termite mounts a
+    fresh one in its place:</p>
+  <!-- code: crates/termite/examples/tutorial_3.rs#app -->
+  <!-- code: crates/termite/examples/tutorial_3.rs#view -->
+  <p>Switch from <code>poll</code> to <code>poll_interaction</code>, which routes every key to the focused control,
+    so typing reaches the field. Widgets report what happened to them through <code>poll_widget</code>; pressing
+    <kbd>Enter</kbd> in a field reports <code>EditEvent::Submitted</code> with its text.</p>
+  <!-- code: crates/termite/examples/tutorial_3.rs#step -->
+  <p>The scripted session pastes a title, presses <kbd>Enter</kbd>, and starts typing the next task:</p>
+  <!-- code: crates/termite/examples/tutorial_3.rs#replay -->
+  <figure class="result">
+    <img src="{{root}}images/tutorial-3.png" width="384" height="128" alt="The to-do list now has a fourth task, Book the dentist, and the field below it holds the text Call Sam with a cursor">
+    <figcaption><code>cargo run --locked -p termite-tui --example tutorial_3</code></figcaption>
+  </figure>
+  <details class="full"><summary>Full source of tutorial_3.rs</summary><!-- code: crates/termite/examples/tutorial_3.rs --></details>
+</section>
+
+<section class="step" aria-labelledby="step-4">
+  <h2 id="step-4"><span class="step-num">4</span>Style it</h2>
+  <p>Termite stylesheets use CSS syntax with terminal units: sizes are cells, <code>1fr</code> shares the
+    remaining space, and borders are drawn with box characters. Select nodes by <code>#id</code>,
+    <code>.class</code> or kind (<code>button</code>), and by state with <code>:focus</code>,
+    <code>:focus-within</code>, <code>:hover</code> and more. Load the stylesheet once with
+    <code>session.set_stylesheet(CSS)</code>.</p>
+  <!-- code: crates/termite/examples/tutorial_4.rs#css -->
+  <p>In the view, <code>.identified("…")</code> sets an id, <code>.class("…")</code> adds a class and
+    <code>with_border_title</code> captions a border. Done tasks get a <code>done</code> class, so the stylesheet
+    alone decides how they look. A <em>Clear done</em> button removes them.</p>
+  <!-- code: crates/termite/examples/tutorial_4.rs#view -->
+  <figure class="result">
+    <img src="{{root}}images/tutorial-4.png" width="768" height="432" alt="The styled to-do list: a mint title, 2 of 4 done, a rounded Tasks border around four tasks with two dimmed as done, an amber-bordered field and a Clear done button">
+    <figcaption><code>cargo run --locked -p termite-tui --example tutorial_4</code></figcaption>
+  </figure>
+  <details class="full"><summary>Full source of tutorial_4.rs</summary><!-- code: crates/termite/examples/tutorial_4.rs --></details>
+</section>
+
+<section class="step" aria-labelledby="step-5">
+  <h2 id="step-5"><span class="step-num">5</span>Test it headless</h2>
+  <p>A headless session behaves exactly like a live one, so you can test the real app: inject input with
+    <code>inject_interaction</code>, run the same <code>step</code> function the event loop uses, and read the
+    rendered cells from the <code>Frame</code> that <code>draw</code> returns. These tests live at the bottom of
+    <code>tutorial_4.rs</code>:</p>
+  <!-- code: crates/termite/examples/tutorial_4.rs#tests -->
+  <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cargo test --locked -p termite-tui --example tutorial_4</code></pre></figure>
+  <p>The same session can also be exported: <code>frame.snapshot_svg()</code> returns the frame as an SVG, which
+    is how every screenshot on this site is produced. Try
+    <code>cargo run --locked -p termite-tui --example tutorial_4 -- --svg &gt; todo.svg</code>.</p>
+</section>
+
+<section class="step" aria-labelledby="python">
+  <h2 id="python">The same app in Python</h2>
+  <p>Every binding can drive the full runtime through the <a href="{{root}}guides/dashboard-protocol.html">document
+    protocol</a>: you send JSON requests such as <code>submit</code>, <code>stylesheet</code>,
+    <code>poll_interaction</code> and <code>poll_widget</code>, and get JSON replies. Here is the finished to-do list
+    in Python, with the same stylesheet, keys and behavior. Its <code>--headless</code> mode replays the same
+    scripted session and prints the resulting list.</p>
+  <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cargo build --locked -p termite-tui-ffi
+TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
+    python3 examples/python/todo.py</code></pre></figure>
+  <!-- code: examples/python/todo.py -->
+</section>
+
+<h2 id="next">Where to go next</h2>
+<ul>
+  <li>Browse the <a href="{{root}}gallery.html">gallery</a> and read the example apps' source for tables, trees, charts and tabs.</li>
+  <li>Add key bindings, screens and a command palette with the <a href="{{root}}guides/workspace-protocol.html">workspace protocol</a>.</li>
+  <li>Run inline or in a fixed region of the terminal with the <a href="{{root}}guides/transport-protocol.html">transport options</a>.</li>
+  <li>Look up every type used here in the <a href="{{root}}api/index.html">API reference</a>.</li>
+</ul>
+</div>

@@ -1,0 +1,103 @@
+<!-- title: Termite -->
+<!-- description: Termite is a Rust terminal UI runtime with C, C++, Python, Go and Lua bindings: one runtime for dashboards, forms, editors and data browsers. -->
+<!-- nav: index -->
+<section class="hero">
+  <p class="eyebrow">0.1.0 · Textual 8.2.8 feature parity</p>
+  <h1>Terminal UIs, <span class="grad">one runtime</span>, six languages</h1>
+  <p class="lede">Termite is a Rust terminal UI runtime with C, C++, Python, Go and Lua bindings.
+    Build interactive dashboards, forms, editors and data browsers with layout, stylesheets,
+    widgets and motion — the same behavior from every language.</p>
+  <div class="actions">
+    <a class="button primary" href="{{root}}start.html">Get started</a>
+    <a class="button" href="{{root}}tutorial.html">Follow the tutorial</a>
+    <a class="button" href="https://github.com/vanedaltro/termite">View on GitHub</a>
+  </div>
+  <div class="install">
+    <span class="prompt" aria-hidden="true">$</span>
+    <code>git clone https://github.com/vanedaltro/termite &amp;&amp; cd termite &amp;&amp; just app monitor</code>
+    <button class="copy" type="button" aria-label="Copy command">Copy</button>
+  </div>
+  <p class="status">Release packages on crates.io and PyPI are coming soon. Until then, build from source.</p>
+  <div class="window">
+    <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>just app monitor</span></div>
+    <a class="zoom" href="{{root}}images/app-monitor.png"><img src="{{root}}images/app-monitor.png" width="2400" height="1664"
+      alt="Termite database monitor with five stat panels, a load strip, four Braille time-series charts and a job table"></a>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="why">
+  <h2 id="why">Why Termite</h2>
+  <p class="sub">A complete terminal UI toolkit that you can embed from whichever language your application is written in.</p>
+  <div class="features">
+    <div class="feature">
+      <span class="icon" aria-hidden="true">×6</span>
+      <h3>One runtime, six languages</h3>
+      <p>Rust is native. C, C++, Python, Go and Lua call the same runtime through one stable C ABI, so every
+        language gets the same layout, widgets and input handling.</p>
+    </div>
+    <div class="feature">
+      <span class="icon" aria-hidden="true">✓</span>
+      <h3>Textual 8.2.8 feature parity</h3>
+      <p>Covers the terminal UI feature catalog of Textual 8.2.8: fields, editors, tables, trees, charts,
+        command palette, toasts, tooltips and more. The <a href="{{root}}guides/support-matrix.html">support matrix</a>
+        links each feature to its checks.</p>
+    </div>
+    <div class="feature">
+      <span class="icon" aria-hidden="true">{ }</span>
+      <h3>Stylesheets and motion</h3>
+      <p>CSS-style stylesheets with nesting, variables, pseudo-classes, breakpoints and transitions,
+        plus themes and color policies such as <code>NO_COLOR</code>.</p>
+    </div>
+    <div class="feature">
+      <span class="icon" aria-hidden="true">∅</span>
+      <h3>Ratatui-free</h3>
+      <p>Termite owns its layout, cell diffs and output adapters. CI checks that no release profile pulls
+        in a Ratatui package. Crossterm by default, with optional Termina, Termion and Termwiz.</p>
+    </div>
+    <div class="feature">
+      <span class="icon" aria-hidden="true">⇄</span>
+      <h3>Browser and alloc-only transports</h3>
+      <p>Serve the same session to <a href="{{root}}guides/browser-transport.html">Chromium</a>, use fixed and
+        inline viewports, or render with the <code>no_std</code>
+        <a href="{{root}}guides/alloc-rendering.html">termite-render</a> crate on bare-metal targets.</p>
+    </div>
+    <div class="feature">
+      <span class="icon" aria-hidden="true">≡</span>
+      <h3>Tested the same way everywhere</h3>
+      <p>Each binding replays the same shared fixtures — thousands of expected replies — and must match
+        the native Rust session frame for frame.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="quick-start">
+  <h2 id="quick-start">The same counter in every language</h2>
+  <p class="sub">A view is a tree of keyed nodes. Submit it to a session, draw, and poll for events. Each
+    snippet below is the real file in the repository, built and run by CI.</p>
+  <!-- tabs: quickstart -->
+  <p class="more"><a href="{{root}}start.html">Install and run each language →</a></p>
+</section>
+
+<section class="section" aria-labelledby="gallery">
+  <h2 id="gallery">Built with Termite</h2>
+  <p class="sub">Every screenshot is a frame rendered by one of the bundled examples. Each runs in your terminal with one command.</p>
+  <!-- gallery: teaser -->
+  <p class="more"><a class="button" href="{{root}}gallery.html">See the full gallery</a></p>
+</section>
+
+<section class="section" aria-labelledby="links">
+  <h2 id="links">Packages and source</h2>
+  <p class="sub">Version 0.1.0 is tagged and being prepared for release.</p>
+  <div class="links">
+    <a class="card" href="https://github.com/vanedaltro/termite"><h3>GitHub</h3><p>Source, issues and releases.</p></a>
+    <a class="card" href="https://crates.io/crates/termite-tui"><h3>crates.io <span class="pill">Coming soon</span></h3><p><code>termite-tui</code> and <code>termite-render</code>.</p></a>
+    <a class="card" href="https://pypi.org/project/termite-tui/"><h3>PyPI <span class="pill">Coming soon</span></h3><p><code>termite-tui</code> wheels with the library bundled.</p></a>
+    <a class="card" href="{{root}}api/index.html"><h3>API reference</h3><p>Rust docs and the C ABI header.</p></a>
+  </div>
+</section>
+
+<section class="cta">
+  <h2>Build your first app</h2>
+  <p>The tutorial builds a styled to-do list in five short steps, with a screenshot of each, then shows the same app in Python.</p>
+  <a class="button primary" href="{{root}}tutorial.html">Start the tutorial</a>
+</section>

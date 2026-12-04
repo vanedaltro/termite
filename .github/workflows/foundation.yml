@@ -20,6 +20,16 @@ jobs:
           OPENSPEC_TELEMETRY: '0'
         run: npm exec --yes --package=@fission-ai/openspec@2.0.0 -- openspec validate --all --strict
 
+  site:
+    # A quick check that the website still builds: every injected example and
+    # guide exists and every internal link resolves. The Website workflow also
+    # publishes the API documentation.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the site and check its links
+        run: python3 site/build.py --out "$RUNNER_TEMP/site"
+
   package:
     runs-on: ubuntu-24.04
     steps:

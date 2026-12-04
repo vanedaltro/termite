@@ -1,0 +1,17 @@
+<!-- title: Gallery -->
+<!-- description: Screenshots of the Termite example apps, showcase scenes and widget gallery, with the command that runs each one. -->
+<!-- nav: gallery -->
+<div class="page-head">
+  <h1>Gallery</h1>
+  <p class="lede">Every image is a frame rendered by a bundled example. The apps and showcase scenes export a
+    fixed frame with <code>--svg</code>, so these captures are the same on every run. Click a screenshot to
+    see it full size, and run the command beside it to try it in your terminal.</p>
+</div>
+<!-- gallery: all -->
+<h2 id="run">Running the examples</h2>
+<p>The commands use <a href="https://github.com/casey/just">just</a>. Each recipe wraps
+  <code>cargo run --locked -p termite-tui --example NAME</code>, so you can also run that directly.
+  Press <kbd>Escape</kbd> to exit any example. The widget gallery switches pages with <kbd>F1</kbd>–<kbd>F5</kbd>;
+  the workspace opens the command palette with <kbd>Ctrl</kbd>+<kbd>K</kbd>.</p>
+<p>Add <code>--svg</code> to an app or showcase scene to print a fixed frame, for example
+  <code>just svg monitor</code>. <code>just screenshots</code> re-renders all of these images.</p>

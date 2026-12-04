@@ -307,7 +307,8 @@ screenshots:
     #!/usr/bin/env bash
     set -euo pipefail
     cargo build --quiet --locked -p termite-tui --example showcase --example launcher \
-        --example requests --example monitor --example calculator
+        --example requests --example monitor --example calculator \
+        --example tutorial_1 --example tutorial_2 --example tutorial_3 --example tutorial_4
     out=$(mktemp -d)
     render() { NODE_PATH="{{ node_path }}" node tests/render_screenshot.cjs "$1" "docs/screenshots/$2.png"; echo "docs/screenshots/$2.png"; }
     for scene in notes signals controls editor; do
@@ -318,4 +319,20 @@ screenshots:
         target/debug/examples/$app --svg > "$out/$app.svg"
         render "$out/$app.svg" "app-$app"
     done
+    for step in 1 2 3 4; do
+        target/debug/examples/tutorial_$step --svg > "$out/tutorial-$step.svg"
+        render "$out/tutorial-$step.svg" "tutorial-$step"
+    done
     git status --short docs/screenshots
+
+# Build the website with the API documentation into _site and check its links.
+[group('docs')]
+site:
+    cargo doc --locked -p termite-tui -p termite-render --no-deps
+    python3 site/build.py --api "$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')/doc"
+
+# Build the website and serve it at http://localhost:8000/termite/.
+[group('docs')]
+site-serve port="8000":
+    cargo doc --locked -p termite-tui -p termite-render --no-deps
+    python3 site/build.py --api "$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')/doc" --serve --port {{ port }}
