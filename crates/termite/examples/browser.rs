@@ -12,9 +12,9 @@ use termite::{
     HeaderClock, HeaderOptions, InteractionInput, KeyBinding, KeySymbol, Keymap, LoadingCover,
     MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity,
     Pane, Point, PointerButton, PointerKind, ProgressBar, RichText, RuntimeEvent, ScrollMotion,
-    ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut, Size, SystemCommands,
-    TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme, TooltipOptions, Tree, TreeChildren,
-    TreeEntry, Widget, WidgetOutcome, browser::BrowserHost,
+    ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut, Size, Split, SplitLength,
+    SplitPane, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme,
+    TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, WidgetOutcome, browser::BrowserHost,
 };
 use termite::{ListItem, StructuredList};
 
@@ -46,6 +46,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let screen_overlays = std::env::args().any(|argument| argument == "--screen-overlays");
     let structured = std::env::args().any(|argument| argument == "--structured-list");
     let devtools = std::env::args().any(|argument| argument == "--devtools");
+    let split_panes = std::env::args().any(|argument| argument == "--split-panes");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
@@ -82,6 +83,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--maximize") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_maximize(&mut session)?;
+    } else if split_panes {
+        session = Session::headless(Size::new(24, 6), Theme::default())?;
+        configure_split_panes(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--keymaps") {
         session = Session::headless(Size::new(30, 4), Theme::default())?;
         configure_keymaps(&mut session)?;
@@ -217,6 +221,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 _ => {}
             }
+        }
+        while split_panes && let Some(event) = session.poll_widget()? {
+            eprintln!("Widget(key={}, {:?})", event.key, event.outcome);
         }
         while structured && let Some(event) = session.poll_widget()? {
             eprintln!("Widget(key={}, {:?})", event.key, event.outcome);
@@ -631,6 +638,26 @@ fn configure_widget_parts(session: &mut Session) -> Result<(), termite::Error> {
 }
 
 /// An identified F1 binding that the F3 binding moves to F2 through a keymap.
+/// A collapsible left pane beside a right pane, with styled divider states.
+fn configure_split_panes(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_stylesheet(
+        "Split { splitter-divider-color: #00ff00; splitter-divider-hover-color: #0000ff; \
+         splitter-divider-active-color: #ff0000; }",
+    )?;
+    session.submit(Node::split(
+        1,
+        Split::horizontal(vec![
+            SplitPane::new(Node::label(2, "Left"))
+                .with_size(SplitLength::Cells(9))
+                .collapsible(true),
+            SplitPane::new(Node::button(3, "Right", 5)),
+        ]),
+    ))?;
+    // Keep keyboard focus on the button so the divider shows its idle paint.
+    session.draw()?;
+    session.focus(3)
+}
+
 fn configure_keymaps(session: &mut Session) -> Result<(), termite::Error> {
     session.submit(Node::column(
         1,

@@ -584,6 +584,15 @@ enum Request {
     ActivePane {
         key: Key,
     },
+    SetSplitSizes {
+        key: Key,
+        sizes: Vec<crate::SplitLength>,
+    },
+    SetSplitCollapsed {
+        key: Key,
+        pane: Key,
+        collapsed: bool,
+    },
     FinishDirectory {
         key: Key,
         ticket: u64,
@@ -2011,6 +2020,15 @@ enum SceneLayout {
         title: String,
         subtitle: String,
     },
+    Split {
+        #[serde(default)]
+        orientation: crate::SplitOrientation,
+        panes: Vec<SceneSplitPane>,
+        #[serde(default = "one")]
+        step: u16,
+        #[serde(default = "default_true")]
+        keyboard: bool,
+    },
     Panes {
         mode: PaneMode,
         active: Option<Key>,
@@ -2384,6 +2402,19 @@ struct SceneTabStrip {
     divider: Option<String>,
     active_underline: crate::Underline,
     track: Option<crate::TabTrack>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneSplitPane {
+    node: SceneNode,
+    size: Option<crate::SplitLength>,
+    min: Option<crate::SplitLength>,
+    max: Option<crate::SplitLength>,
+    #[serde(default)]
+    collapsible: bool,
+    #[serde(default)]
+    collapsed: bool,
 }
 
 #[derive(Deserialize)]
@@ -2764,6 +2795,32 @@ impl SceneLayout {
             },
             Self::Welcome { title, subtitle } => {
                 Node::chrome(key, Chrome::Welcome { title, subtitle })
+            }
+            Self::Split {
+                orientation,
+                panes,
+                step,
+                keyboard,
+            } => {
+                let panes = panes
+                    .into_iter()
+                    .map(|pane| {
+                        Ok(crate::SplitPane {
+                            node: pane.node.build()?,
+                            size: pane.size,
+                            min: pane.min,
+                            max: pane.max,
+                            collapsible: pane.collapsible,
+                            collapsed: pane.collapsed,
+                        })
+                    })
+                    .collect::<Result<_, DocumentError>>()?;
+                Node::split(
+                    key,
+                    crate::Split::new(orientation, panes)
+                        .with_step(step)
+                        .with_keyboard(keyboard),
+                )
             }
             Self::Panes {
                 mode,
@@ -4303,6 +4360,14 @@ impl Request {
             }
             Self::SetPane { key, pane } => json!({"changed":session.set_active_pane(key, pane)?}),
             Self::ActivePane { key } => json!({"pane":session.active_pane(key)?}),
+            Self::SetSplitSizes { key, sizes } => {
+                json!({"changed": session.set_split_sizes(key, &sizes)?})
+            }
+            Self::SetSplitCollapsed {
+                key,
+                pane,
+                collapsed,
+            } => json!({"changed": session.set_split_collapsed(key, pane, collapsed)?}),
             Self::FinishDirectory {
                 key,
                 ticket,
@@ -4376,6 +4441,12 @@ impl Request {
                 let state = session.image_state(key)?.expect("image node was checked");
                 let mut state = serde_json::to_value(state).expect("image state JSON");
                 state["kind"] = json!("image");
+                state
+            }
+            Self::WidgetState { key } if session.is_split(key) => {
+                let mut state = serde_json::to_value(session.split_state(key)?)
+                    .expect("split state serializes");
+                state["kind"] = json!("split");
                 state
             }
             Self::WidgetState { key } if session.structured_list(key).is_some() => {

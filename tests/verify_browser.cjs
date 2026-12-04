@@ -388,6 +388,7 @@ async function verify() {
         await verifyStructuredList(page);
         await verifyMaximize(page);
         await verifyKeymaps(page);
+        await verifySplitPanes(page);
         await verifyBreakpoints(page);
         await verifyImages(page);
         await verifyWidgetParts(page);
@@ -1323,6 +1324,83 @@ async function verifyMaximize(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified maximize and restore with live Tab, pointer, resize, Escape and retained edits");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifySplitPanes(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--split-panes"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 96});
+        await page.goto(url);
+        const columns = 24;
+        const rows = (expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every(([row, text]) =>
+                frame.cells.slice(row * columns, row * columns + text.length)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        const foreground = (column, color) => page.waitForFunction(([columns, column, color]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && frame.cells[column].foreground === color;
+        }, [columns, column, color]);
+        const cursor = (shape) => page.waitForFunction((shape) =>
+            document.querySelector("#screen").style.cursor === shape, shape);
+        // Cells are 8 by 16 pixels; the divider starts in column 9.
+        const at = (column, row) => [column * 8 + 4, row * 16 + 8];
+        await rows([[0, "Left     \u2502Right"], [3, "         \u2503"]]);
+        await foreground(9, "#00ff00");
+        // Hovering the divider shows the resize cursor and the hover part.
+        await page.mouse.move(...at(9, 1));
+        await cursor("ew-resize");
+        await foreground(9, "#0000ff");
+        // The button beside the divider keeps its own pointer.
+        await page.mouse.move(...at(18, 1));
+        await cursor("pointer");
+        await foreground(9, "#00ff00");
+        // A captured drag follows the pointer over the right pane and reports once on release.
+        await page.mouse.move(...at(9, 2));
+        await page.mouse.down();
+        await foreground(9, "#ff0000");
+        await page.mouse.move(...at(12, 4), {steps: 3});
+        await rows([[0, "Left        \u2502Right"]]);
+        await foreground(12, "#ff0000");
+        await cursor("ew-resize");
+        assert.equal(trace.includes("SplitResized"), false, trace);
+        await page.mouse.move(...at(14, 5), {steps: 2});
+        await page.mouse.up();
+        await rows([[0, "Left          \u2502Right"]]);
+        const resized = async (text) => {
+            const deadline = Date.now() + 5000;
+            while (!trace.includes(text) && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            assert.ok(trace.includes(text), trace);
+        };
+        await resized("SplitResized { sizes: [14, 9], collapsed: [false, false] }");
+        assert.equal(trace.match(/SplitResized/g).length, 1, trace);
+        // A double click on the divider collapses the left pane, and another expands it.
+        await page.mouse.dblclick(...at(14, 1));
+        await rows([[0, "\u2502Right"], [3, "\u25b8"]]);
+        await resized("SplitResized { sizes: [0, 23], collapsed: [true, false] }");
+        await page.mouse.dblclick(...at(0, 1));
+        await rows([[0, "Left          \u2502Right"]]);
+        // Clicks beside the divider still reach the button.
+        await page.mouse.click(...at(20, 0));
+        await page.waitForFunction(() => window.termiteFrames.some((event) =>
+            event.input.kind === "pointer" && event.outcome.action === 5));
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified split divider hover, cursor, captured drag, release event, double-click collapse and pass-through clicks");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

@@ -77,6 +77,7 @@ pub(crate) fn validate_cover(cover: &Node) -> Result<(), ViewError> {
             Kind::Widget(Widget::Chart(_)) | Kind::MarkedChart { .. } => true,
             Kind::Widget(_)
             | Kind::Panes(_)
+            | Kind::Split(_)
             | Kind::Header(_)
             | Kind::Footer(_)
             | Kind::Scroll { .. }
@@ -244,6 +245,7 @@ impl Session {
             self.routing.capture = None;
             self.routing.editor_capture = None;
             self.clear_scroll_pointer();
+            self.clear_split_pointer();
         }
     }
 

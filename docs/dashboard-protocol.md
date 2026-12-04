@@ -340,6 +340,99 @@ reach focusable containers through this scene protocol. In Rust, use
 `Node::focusable(true)` and `Node::with_activation(action)`, and call
 `Node::disabled()` after them to disable the container.
 
+### Split panes
+
+In ABI 1.130, a `split` node arranges two or more panes along one axis
+with a one-cell divider between neighbours, and the user resizes the panes
+by dragging a divider or with the keyboard. Nodes of other kinds lay out
+as before.
+
+```json
+{"kind": "split", "key": 1, "orientation": "horizontal", "step": 2, "panes": [
+  {"node": {"kind": "tree", "key": 2, "rows": 20, "entries": []},
+   "size": {"cells": 30}, "min": {"cells": 20}, "max": {"fraction": 0.5},
+   "collapsible": true},
+  {"node": {"kind": "log", "key": 3, "rows": 20}}
+]}
+```
+
+- `orientation` is `horizontal` (the default: panes side by side,
+  vertical dividers) or `vertical` (panes stacked, horizontal dividers).
+  `panes` is a non-empty list. Each pane has a `node` and optional
+  `size`, `min` and `max` lengths, `collapsible` and `collapsed`. A
+  length is `{"cells": n}` or `{"fraction": f}` with `f` from 0 to 1 of the
+  cells the panes share once the dividers are reserved. Panes without a
+  `size` share what the sized panes leave equally, with leftover cells
+  going to the first of them. `min` defaults to one cell and `max` is
+  unlimited. `step` (default 1) is the cells one arrow key moves a
+  divider, and `keyboard: false` keeps the split out of the focus order.
+  An empty pane list, a fraction outside 0 to 1, a cell `min` above a cell
+  `max`, `collapsed` without `collapsible`, a zero `step` or an unknown
+  pane field is rejected.
+- Pane sizes are fitted to their limits and the available space: panes
+  below their maximum grow first to last, panes above their minimum
+  shrink last to first, and when every pane is at its minimum the last
+  panes give up cells. Space that every maximum leaves free stays empty.
+  Children are laid out, clipped and hit tested inside their pane
+  rectangles; a divider cell belongs to the split.
+- Each divider is a line (`│` or `─`) with a heavy grip (`┃` or `━`) at its
+  middle. The grip becomes `▸` or `◂` (`▾` or `▴` for a vertical split) when
+  the pane before or after it is collapsed. Dividers paint dim gray, cyan
+  under the pointer, and cyan and bold while dragged or while the split has
+  focus and the divider is its active one. The `splitter-divider`,
+  `splitter-divider-hover` and `splitter-divider-active` widget parts
+  (`-color`, `-background` and `-style`) layer over that paint in turn, so
+  an active divider also takes the hover part.
+- Pointer: hovering a divider reports the `ew-resize` (horizontal) or
+  `ns-resize` (vertical) pointer shape. A left press on a divider
+  captures the pointer for the split, focuses it and makes the divider
+  active; moves and drags then resize the two neighbouring panes within
+  their limits, wherever the pointer is, and the release ends the capture.
+  Dragging a collapsed neighbour open past its minimum expands it. A
+  double click on a divider collapses or expands its pane (below).
+  Overlays, popovers and notifications above a divider take its cells.
+- Keyboard, on the focused split without modifiers: Left and Right
+  (Up and Down for a vertical split) move the active divider by `step`,
+  Home and End move it as far as the limits allow, the cross-axis arrows
+  select the previous or next divider, and Enter or Space collapses or
+  expands its pane. The split joins the Tab order before its panes, and as
+  the first focusable component it takes initial focus. Splits are not
+  maximizable by default.
+- Collapse: a divider toggles a collapsed neighbour first, then the
+  collapsible pane before it, then the one after it. A collapsed pane takes
+  no cells, gives its cells to the next expanded pane (or the previous
+  one), leaves the focus traversal like an inactive tab, and stays mounted.
+  Expanding restores its size from before the collapse, or its `size` or
+  minimum.
+- Resizing: until the user or `set_split_sizes` resizes a split, its
+  panes follow their declared lengths at every size, so a cell size stays
+  fixed. Afterwards the sizes scale in proportion with the split, within
+  the limits, from the size they were set at, so returning to that size
+  restores them exactly. A keyed resubmission with the same orientation
+  and pane keys keeps the sizes, collapsed panes and active divider.
+- `widget_state` on a split returns `{"kind": "split", "orientation",
+  "sizes", "collapsed", "dividers", "active", "dragging", "hovered"}`:
+  pane sizes in cells, a collapsed flag per pane, the screen column (or
+  row) of each displayed divider, the active divider, and the divider
+  being dragged or hovered or null. A drag that changed the sizes, a
+  keyboard resize, a collapse or expansion and the two operations below
+  queue `{"kind": "split_resized", "sizes": [...], "collapsed": [...]}`
+  from `poll_widget`; a drag reports once, on release.
+- `{"op": "set_split_sizes", "key": k, "sizes": [length, ...]}` sets one
+  length per pane, fitted to the limits, and returns `{"changed": bool}`.
+  Collapsed panes keep their state. `{"op": "set_split_collapsed",
+  "key": k, "pane": p, "collapsed": bool}` collapses or expands the
+  collapsible pane whose node key is `p` and returns `{"changed": bool}`.
+  A wrong number of lengths, an invalid fraction, an unknown pane or one
+  that is not collapsible is rejected as an invalid widget.
+
+The flat node arrays of the C, Python, Go and Lua bindings reach splits
+through this scene protocol. In Rust, use `Node::split(key, Split::horizontal(panes))`
+with `SplitPane::new(node).with_size(SplitLength::Cells(30))`,
+`with_min`, `with_max`, `collapsible` and `collapsed`, `Split::with_step`
+and `Split::with_keyboard`, and `Session::split_state`,
+`Session::set_split_sizes` and `Session::set_split_collapsed`.
+
 `content-align` also positions the rendered content of editors, choice controls, trees, tables, calendars, Markdown viewers, and logs. Pointer selection follows the aligned rows and columns. Editors keep a cell for the caret so moving focus leaves the text in place. Aligned editors, Markdown viewers, and logs keep their configured visible row limits.
 
 Headers, footers, key panels, help panels, welcome text, digits, placeholders, separators, and rules also support `content-align`. Contextual help and key hints align as one block. Tab and collapsible captions align horizontally within their reserved header row, and pointer input follows the displayed captions.
@@ -534,6 +627,7 @@ ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, 
 - Trees support `tree-guide`, `tree-folder`, `tree-file`, `tree-extension`, and `tree-hidden`. Declaring a `tree-guide` property replaces each two-cell indentation unit with `├─`, `└─`, `│ `, or blank guide cells in that style; without one, trees keep their space indentation. Guides use the same cells as the indentation, so labels, markers, row hits, and measured widths stay the same. The directory parts style entries listed by a directory provider and entries whose children come from a directory path. `tree-folder` styles a branch's marker and label, and `tree-file` a leaf's. `tree-extension` styles a file label from its last `.` when that is not the first character, and `tree-hidden` styles a label starting with `.`. From bottom to top, a label layers the row's cursor paint, the folder or file part, the extension, and the hidden part. Status suffixes keep the row paint.
 - Tables support `table-header-cursor`, `table-header-hover`, `table-fixed-cursor`, and `table-fixed-hover`. Header parts apply to the column header of the cursor's column in cell or column selection, to the row label of the cursor's row in cell or row selection, and to hovered header and label cells. Fixed parts apply to body cells in pinned rows or pinned columns that are under the cursor or hovered. Cursor parts require a focused table with a visible cursor and layer over hover parts, which layer over each cell's resolved paint, including padding. Footer cells keep their paint.
 - ABI 1.124 adds cursor parts for tabs, trees and tables. `tab-active` layers over the active tab's caption, including its padding and any `active_underline`, in a `tabs` pane header. Its default paint is cyan and bold, with an indexed color 4 background while the panes have focus, so `#tabs:focus { tab-active-background: #000080; }` replaces only the focused background. `tab-track` layers over the dim bar of a tab track, and `tab-indicator` over the cyan run under the active tab. `tree-cursor` layers over the cyan, bold paint of the focused tree's cursor row, under the directory parts. `table-cursor` overrides the table's `cursor_style` field by field, so its colors still follow the cursor's `foreground_priority` and `background_priority` against cell colors, and its text flags layer over the cursor cells' spans, under the header and fixed band parts. These parts appear only where the default cursor paint appears: an unfocused tree or table shows no cursor and so paints neither part. Collapsible pane titles keep their paint.
+- ABI 1.130 gives [split](#split-panes) dividers `splitter-divider`, `splitter-divider-hover` and `splitter-divider-active`. The first layers over every divider's default paint, the hover part over a divider under the pointer, and the active part over a dragged divider or the focused split's active divider, which also takes the hover part.
 - Markdown viewers support `markdown-strong`, `markdown-emphasis`, `markdown-strike`, `markdown-code`, `markdown-table-header`, and `markdown-table-line`. They layer in that order over each span's rendered style, so `markdown-strike-style: not strike` removes the strike. `markdown-code` styles inline code, and `markdown-table-line` styles the ` │ ` cell separators. Wrapping, heading rows, link targets, and streamed appends use the same rendered text. ABI 1.121 gives static `markdown` text nodes the same six parts in the same order, resolved in the node's own state, so `#notes:hover { markdown-code-color: blue; }` applies while the pointer is over the node and `!important` wins over `:hover`. Wrapping, resize and stylesheet reloads repaint the parts, and a node without Markdown part declarations keeps its rendered styles.
 
 Labels, rich text, markup, and button captions support `text-align` with `start`, `left`, `center`, `end`, `right`, or `justify`. Use `text-wrap: wrap` to break between words and `nowrap` to skip word wrapping. Leading spaces remain part of the first line's text. `text-overflow` selects grapheme-aware `fold`, `clip`, or `ellipsis` for long lines or words. Ellipsis mode also marks overflow caused by spaces at the end of a paragraph. Soft-wrapped lines can justify, and the final line of a paragraph starts at the left. A matching alignment declaration overrides the text value's alignment, and `initial` restores it. An explicit rich-text row reservation still controls the widget height. Text targets follow their painted cells, and an ellipsis has no target.
@@ -660,6 +754,7 @@ In ABI 1.80, any node can also set `maximizable` to allow or forbid [screen maxi
 | `dock` | `content` node and `docks` containing `edge`, `length`, and `node` |
 | `layers` | `base` node and `overlays` containing `x`, `y`, `columns`, `rows`, and `node` |
 | `scroll` | `columns` and `rows` of the content extent, optional `x` and `y` offsets, and `content` node |
+| `split` | `panes` containing `node`, optional `size`, `min`, `max`, `collapsible` and `collapsed`, and optional `orientation`, `step` and `keyboard` ([split panes](#split-panes), ABI 1.130) |
 | `canvas` | `commands` containing `x`, `y`, `text`, and `style` |
 
 A grid track is `{"cells": 4}` or `{"fraction": 1}`. The grid reserves gutters first, then allocates fixed tracks in declaration order. It divides the remaining cells by fractional weight and assigns leftover cells to the first positive fractional tracks in declaration order. A child spanning multiple tracks occupies the intervening gutters. Dock edges are `top`, `right`, `bottom`, and `left`. Each dock reserves its length from the area remaining after earlier docks, and the content receives the final rectangle.

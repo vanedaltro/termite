@@ -55,6 +55,16 @@ operations, so clients built against an older 1.x ABI keep working.
   `devtools` Cargo feature provides the server, and the C library includes
   it. A session that never starts the inspector is unchanged. See
   [the live inspector guide](docs/devtools.md).
+- Resizable split panes (ABI 1.130): a `split` scene node and `Node::split`
+  arrange two or more panes horizontally or vertically, nested as needed,
+  with draggable one-cell dividers (pointer capture, resize pointer shapes,
+  and `splitter-divider`, `splitter-divider-hover` and
+  `splitter-divider-active` widget parts), keyboard resizing on the focused
+  split, initial sizes and minimum and maximum sizes in cells or fractions,
+  collapsible panes, and proportional resizing with the terminal. Sizes are
+  kept by keyed resubmission, reported by `widget_state` and `split_resized`
+  events, and set with `set_split_sizes` and `set_split_collapsed`. The
+  showcase has a new `split` scene.
 
 ### Changed
 

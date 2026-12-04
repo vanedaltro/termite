@@ -121,6 +121,7 @@ fn child_nodes_mut(node: &mut Node) -> Vec<&mut Node> {
         Kind::Scroll { content, .. } => vec![&mut **content],
         Kind::Animated { child, .. } => vec![&mut **child],
         Kind::Panes(panes) => panes.items.iter_mut().map(|pane| &mut pane.node).collect(),
+        Kind::Split(split) => split.panes.iter_mut().map(|pane| &mut pane.node).collect(),
         _ => Vec::new(),
     }
 }

@@ -59,6 +59,7 @@ mod scroll_motion;
 mod select_menu;
 mod selection;
 mod shortcuts;
+mod split;
 mod structural;
 mod stylesheet;
 mod syntax;
@@ -186,6 +187,7 @@ pub use shortcuts::{
     BindingAvailability, BindingRegistration, BindingScope, BindingTableRow, BindingTableSection,
     KeyBinding, Keymap, Shortcut,
 };
+pub use split::{Split, SplitLength, SplitOrientation, SplitPane, SplitSnapshot};
 pub use structural::{Rule, RuleOrientation, RuleStroke};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
@@ -1452,6 +1454,13 @@ impl Session {
             self.paint_tooltip(&mut frame);
             frame.quantize(&self.styles);
             self.routing.scroll_pointer.retain_visible_bars(&frame);
+            if self.routing.split.retain_hover(
+                self.root.as_ref(),
+                &frame,
+                self.routing.pointer_cell,
+            ) {
+                self.invalidate(Invalidation::Paint);
+            }
             self.clock_sample = frame.chrome_measurements.clock.then_some(wall_time);
             self.loading_sample = frame
                 .chrome_measurements
@@ -1576,7 +1585,7 @@ impl Session {
         }
         self.styles
             .pointer_shape(&path, self.selector_context(), |node| {
-                node.default_pointer_shape(frame, cell)
+                node.default_pointer_shape(frame, &self.routing, cell)
             })
     }
 
