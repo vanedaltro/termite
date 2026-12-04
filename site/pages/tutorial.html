@@ -105,11 +105,16 @@
 <section class="step" aria-labelledby="step-5">
   <h2 id="step-5"><span class="step-num">5</span>Test it headless</h2>
   <p>A headless session behaves exactly like a live one, so you can test the real app: inject input with
-    <code>inject_interaction</code>, run the same <code>step</code> function the event loop uses, and read the
-    rendered cells from the <code>Frame</code> that <code>draw</code> returns. These tests live at the bottom of
-    <code>tutorial_4.rs</code>:</p>
+    <code>inject_interaction</code>, run the same <code>step</code> function the event loop uses, and compare the
+    painted frame with a stored snapshot using <code>assert_snapshot!</code>. The first run records
+    <code>tests/snapshots/tutorial_4_scripted.snap</code>, a readable text file with every cell's symbol and style;
+    later runs fail with a cell diff and a side-by-side HTML report when the frame changes. These tests live at the
+    bottom of <code>tutorial_4.rs</code>:</p>
   <!-- code: crates/termite/examples/tutorial_4.rs#tests -->
   <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cargo test --locked -p termite-tui --example tutorial_4</code></pre></figure>
+  <p>Set <code>TERMITE_UPDATE_SNAPSHOTS=1</code> to accept a changed frame. The
+    <a href="{{root}}guides/testing.html">testing guide</a> covers the snapshot format, the update modes and a pilot
+    that presses keys, types and clicks for you, in Rust, Python and Go.</p>
   <p>The same session can also be exported: <code>frame.snapshot_svg()</code> returns the frame as an SVG, which
     is how every screenshot on this site is produced. Try
     <code>cargo run --locked -p termite-tui --example tutorial_4 -- --svg &gt; todo.svg</code>.</p>
@@ -126,6 +131,10 @@
 TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
     python3 examples/python/todo.py</code></pre></figure>
   <!-- code: examples/python/todo.py -->
+  <p>Because every binding reads snapshots from the same runtime, the Python app can be tested against the Rust
+    tutorial's snapshot files. <a href="{{gh:tests/python/test_snapshots.py}}">tests/python/test_snapshots.py</a>
+    replays the same script with <code>termite_tui.testing.assert_snapshot</code> and matches
+    <code>tutorial_4_scripted.snap</code> byte for byte.</p>
 </section>
 
 <h2 id="next">Where to go next</h2>

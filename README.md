@@ -463,6 +463,7 @@ The [`justfile`](justfile) collects the common commands. Install
 ```sh
 just build            # build the workspace
 just test             # run every Rust test
+just snapshot-bindings # run the Python and Go snapshot tests
 just replay           # replay all shared fixtures natively
 just verify           # format check, tests, replay, specs and README snippets
 just ci               # everything CI runs, including all six installed APIs
@@ -474,6 +475,12 @@ just debug gallery    # run an example with full backtraces
 just screenshots      # re-render the README screenshots
 just site-serve       # build the website and serve it at http://localhost:8000/termite/
 ```
+
+Test your own app headless with snapshot assertions and a pilot that presses
+keys, types and clicks: `assert_snapshot!(session, "name")` in Rust and
+`termite_tui.testing.assert_snapshot` in Python store reviewable `.snap` files
+and fail with a cell diff and a side-by-side HTML report. The
+[testing guide](docs/testing.md) explains the format and update modes.
 
 The website's source is in [`site/`](site): `just site` (or `python3 site/build.py`)
 builds it into `_site/`, pulling every code sample from the example files and
