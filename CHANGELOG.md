@@ -8,6 +8,15 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Fixed
+
+- The macOS Python wheel is now a real universal2 wheel. The 0.1.0 and 0.2.0
+  wheels were tagged universal2 but carried only an arm64 library, so pip
+  installed them on Intel Macs, where the library failed to load.
+  `build-wheel.sh` now tags macOS wheels by the architectures of the library
+  they carry, and `TERMITE_WHEEL_ARCH=universal2` builds and merges both.
+  The release checks the x86_64 slice under Rosetta.
+
 ## [0.2.0] - 2026-12-04
 
 Adds inline images, snapshot testing, resizable split panes, a live

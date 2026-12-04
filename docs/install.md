@@ -85,7 +85,8 @@ Use Python 3.9 or later.
 Install the `termite-tui` wheel from PyPI. It bundles
 the native library, so `TERMITE_LIBRARY` is not needed. Wheels are built
 for Linux x86_64 (manylinux, glibc 2.28 or later) and macOS 11 or later on
-Apple silicon.
+Apple silicon and Intel (one universal2 wheel; Intel Macs need Termite 0.2.1
+or later).
 
 ```sh
 python3 -m pip install termite-tui

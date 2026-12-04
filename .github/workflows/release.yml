@@ -99,10 +99,11 @@ jobs:
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             container: quay.io/pypa/manylinux_2_28_x86_64
-          # The Rust default for aarch64-apple-darwin, and the oldest macOS
-          # that runs on Apple silicon.
+          # One universal2 wheel for Apple silicon and Intel Macs: the library
+          # is built for both and merged with lipo. macOS 11 is the Rust
+          # default for aarch64-apple-darwin and the oldest that runs on it.
           - os: macos-15
-            target: aarch64-apple-darwin
+            target: universal2-apple-darwin
             container: ''
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -122,6 +123,9 @@ jobs:
           python-version: |
             3.9
             3.13
+      - name: Add the x86_64 macOS Rust target
+        if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
       - name: Build the wheel
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
@@ -131,7 +135,7 @@ jobs:
               auditwheel show wheels/*.whl
           else
               export PYTHON=python3
-              bindings/python/build-wheel.sh wheels
+              TERMITE_WHEEL_ARCH=universal2 bindings/python/build-wheel.sh wheels
           fi
           "$PYTHON" -m zipfile -l wheels/*.whl
       - name: Smoke-test the wheel in fresh virtual environments
@@ -145,6 +149,12 @@ jobs:
           for python in $pythons; do
               tests/verify_python_wheel.sh wheels/*.whl "$python"
           done
+          if [ "$RUNNER_OS" = macOS ]; then
+              # setup-python's python.org builds are universal2, so Rosetta
+              # runs the same wheel's x86_64 slice.
+              softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+              TERMITE_WHEEL_RUN_ARCH=x86_64 tests/verify_python_wheel.sh wheels/*.whl python3.13
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: python-wheel-${{ matrix.target }}

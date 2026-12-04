@@ -3,6 +3,9 @@
 # works headless with only the library it bundles.
 #
 # Usage: tests/verify_python_wheel.sh WHEEL [PYTHON]
+#
+# On macOS, set TERMITE_WHEEL_RUN_ARCH=x86_64 to run the checks under Rosetta
+# with a universal2 Python, which proves the x86_64 slice of a universal2 wheel.
 set -euo pipefail
 
 wheel="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
@@ -10,6 +13,10 @@ python="${2:-${PYTHON:-python3}}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+run=()
+if [ -n "${TERMITE_WHEEL_RUN_ARCH:-}" ]; then
+    run=(arch "-$TERMITE_WHEEL_RUN_ARCH")
+fi
 
 "$python" -m venv "$work/venv"
 "$work/venv/bin/python" -m pip install --quiet --disable-pip-version-check "$wheel"
@@ -17,7 +24,7 @@ trap 'rm -rf "$work"' EXIT
 # Run outside the source tree, without TERMITE_LIBRARY, so only the installed
 # package and its bundled library can load.
 cd "$work"
-env -u TERMITE_LIBRARY -u PYTHONPATH "$work/venv/bin/python" -I - <<'EOF'
+env -u TERMITE_LIBRARY -u PYTHONPATH ${run[@]+"${run[@]}"} "$work/venv/bin/python" -I - <<'EOF'
 from importlib.metadata import version
 from pathlib import Path
 import sys
@@ -34,10 +41,11 @@ with termite_tui.Session(headless=True, columns=16, rows=3) as session:
                     termite_tui.Node(2, termite_tui.Kind.LABEL, 0, "ok")])
     session.draw()
     assert session.snapshot(), "empty snapshot"
-print(f"termite-tui {version('termite-tui')} on Python {sys.version.split()[0]}: "
+import platform
+print(f"termite-tui {version('termite-tui')} on Python {sys.version.split()[0]} ({platform.machine()}): "
       f"ABI {abi >> 16}.{abi & 0xFFFF}, library {package / library}")
 EOF
-env -u TERMITE_LIBRARY -u PYTHONPATH "$work/venv/bin/python" -I \
+env -u TERMITE_LIBRARY -u PYTHONPATH ${run[@]+"${run[@]}"} "$work/venv/bin/python" -I \
     "$root/examples/python/counter.py" --headless > "$work/counter.out"
 # The replay presses [+] then [-] and ends with Escape, which quits (kind 4).
 actions="$(grep '^event 3 ' "$work/counter.out" | tr '\n' ' ')"
