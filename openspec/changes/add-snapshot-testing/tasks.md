@@ -2,7 +2,7 @@
 
 - [x] 1.1 Encode a frame as version 1 snapshot text with `Frame::snapshot_text`, assigning style letters by first appearance and keeping wide glyphs aligned. [Format](../../../crates/termite/src/testing/format.rs)
 - [x] 1.2 Decode snapshots, compare resolved cells, and render a text diff with row carets and style changes plus a side-by-side HTML report. [Diff and report](../../../crates/termite/src/testing/diff.rs)
-- [x] 1.3 Add the read-only `snapshot_text` and `snapshot_diff` document operations (ABI 1.NEXT) and a replay fixture. [Replay](../../../tests/fixtures/snapshot-text.ndjson)
+- [x] 1.3 Add the read-only `snapshot_text` and `snapshot_diff` document operations (ABI 1.127) and a replay fixture. [Replay](../../../tests/fixtures/snapshot-text.ndjson)
 
 ## 2. Rust helpers
 
@@ -21,4 +21,4 @@
 
 - [x] 4.1 Convert the tutorial tests to snapshot tests and add pilot-driven calculator snapshot tests. [Tutorial](../../../crates/termite/examples/tutorial_4.rs) · [Calculator](../../../crates/termite/examples/calculator.rs)
 - [x] 4.2 Write the testing guide and publish it on the website, and update the protocol documents, support matrix, README, Python README, tutorial page and changelog. [Guide](../../../docs/testing.md)
-- [ ] 4.3 Assign the ABI minor version and archive this change (integrator).
+- [x] 4.3 Assign the ABI minor version (1.127) and archive this change.

@@ -15,8 +15,8 @@ every language.
 - Add a stable, reviewable snapshot text encoding of a frame (symbols, a style
   letter per cell and a legend of colors and attributes), exposed as
   `Frame::snapshot_text` and the read-only `snapshot_text` document operation
-  (ABI 1.NEXT).
-- Add the read-only `snapshot_diff` document operation (ABI 1.NEXT) and the
+  (ABI 1.127).
+- Add the read-only `snapshot_diff` document operation (ABI 1.127) and the
   Rust `compare_snapshots` and `snapshot_report` functions: a cell diff with
   row carets and named style changes, and a self-contained side-by-side HTML
   report with differing cells outlined.
@@ -47,4 +47,4 @@ No existing reply, fixture or frame changes. The new operations are additive.
 - New module `crates/termite/src/testing/` and two document operations in
   `crates/termite/src/document.rs`. No new dependencies.
 - New `bindings/python/termite_tui/testing.py` and `bindings/go/termitetest/`.
-- The C ABI minor version must be bumped by the integrator (ABI 1.NEXT).
+- The C ABI minor version is bumped to 1.127.

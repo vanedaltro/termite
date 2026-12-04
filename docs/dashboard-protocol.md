@@ -65,8 +65,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `input` | `input` object with `kind` and its fields | `null`. Headless sessions only |
 | `poll` | `timeout_ms` | One input event |
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
-| `snapshot_text` | None | `version` (`1`) and `text`, the current frame as [snapshot text](#snapshot-testing) (ABI 1.NEXT) |
-| `snapshot_diff` | `expected`, optional `actual` and `name` | `equal`, `differing_cells`, the readable `diff`, and the HTML `report` (ABI 1.NEXT) |
+| `snapshot_text` | None | `version` (`1`) and `text`, the current frame as [snapshot text](#snapshot-testing) (ABI 1.127) |
+| `snapshot_diff` | `expected`, optional `actual` and `name` | `equal`, `differing_cells`, the readable `diff`, and the HTML `report` (ABI 1.127) |
 | `feature_capabilities` | None | `features`, the sorted names of the supported [document features](#discover-document-features) |
 
 ## Discover document features
@@ -348,7 +348,7 @@ Structural text widgets use the measured width of their displayed content for `w
 
 ## Snapshot testing
 
-ABI 1.NEXT adds two read-only operations for snapshot tests. They change
+ABI 1.127 adds two read-only operations for snapshot tests. They change
 nothing in the session, and every other reply is unchanged.
 
 `snapshot_text` replies with `version` (`1`) and `text`, the current logical

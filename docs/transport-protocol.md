@@ -141,8 +141,8 @@ Press `w` twice to replace a wide-glyph label with a single-cell label.
 | `inspect_cell` | Takes `column` and `row`. Returns the glyph, display width, style, owner key, and optional semantic text target. Set `attributes: true` to include text attributes. Out-of-range cells return null |
 | `snapshot_attributed` | Returns `version: 1` and `snapshot`, the hexadecimal bytes of the current attributed frame |
 | `snapshot_svg` | Returns the current logical frame as an SVG string in `svg`. The fixed export palette keeps snapshots reproducible |
-| `snapshot_text` | Returns `version: 1` and `text`, the current frame as reviewable [snapshot text](testing.md#the-snapshot-format) (ABI 1.NEXT) |
-| `snapshot_diff` | Compares snapshot texts and returns a cell diff and an HTML report. See [snapshot testing](dashboard-protocol.md#snapshot-testing) (ABI 1.NEXT) |
+| `snapshot_text` | Returns `version: 1` and `text`, the current frame as reviewable [snapshot text](testing.md#the-snapshot-format) (ABI 1.127) |
+| `snapshot_diff` | Compares snapshot texts and returns a cell diff and an HTML report. See [snapshot testing](dashboard-protocol.md#snapshot-testing) (ABI 1.127) |
 | `watch_stylesheet` | Takes the path to a local UTF-8 stylesheet. Draw and diagnostic polling detect file changes |
 | `unwatch_stylesheet` | Stops watching the file |
 | `report_diagnostic` | Takes `level` (`info`, `warning`, or `error`), `message`, and an optional mounted component `key` |
