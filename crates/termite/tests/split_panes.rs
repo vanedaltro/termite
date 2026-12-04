@@ -267,6 +267,9 @@ fn the_focused_split_resizes_with_the_keyboard() {
     assert_eq!(session.split_state(1).unwrap().active, 1);
     press(&mut session, KeySymbol::End);
     assert_eq!(session.split_state(1).unwrap().sizes, [1, 36, 1]);
+    // Enter without a collapsible neighbour changes nothing.
+    press(&mut session, KeySymbol::Enter);
+    assert_eq!(session.split_state(1).unwrap().collapsed, [false; 3]);
     // The active divider paints in the focused style.
     let frame = session.draw().unwrap();
     let divider = session.split_state(1).unwrap().dividers[1] as u16;

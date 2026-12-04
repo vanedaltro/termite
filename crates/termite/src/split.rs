@@ -1170,9 +1170,9 @@ impl Session {
                 }
                 return Ok(true);
             }
+            // Without a collapsible neighbour the key falls through.
             KeySymbol::Enter | KeySymbol::Character(' ') => {
-                self.toggle_divider(key, active)?;
-                return Ok(true);
+                return self.toggle_divider(key, active);
             }
             _ => return Ok(false),
         };
