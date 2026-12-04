@@ -5,8 +5,6 @@
 //! Escape to exit. `--svg` prints a fixed frame.
 
 use std::time::Duration;
-#[cfg(test)]
-use termite::Frame;
 use termite::{
     EditEvent, EditMode, Editor, Error, Event, InputModes, InteractionInput, KeyPhase, KeySymbol,
     Modifiers, Node, RichText, Session, Size, Theme, Widget, WidgetOutcome,
@@ -235,19 +233,7 @@ fn main() -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The frame's characters, one line per terminal row.
-    fn screen(frame: &Frame) -> String {
-        let columns = usize::from(frame.size().columns);
-        let rows = frame.cells().chunks(columns);
-        rows.map(|row| {
-            row.iter()
-                .map(|cell| cell.symbol.as_str())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-    }
+    use termite::assert_snapshot;
 
     fn start() -> Result<(Session, App), Error> {
         let mut session = Session::headless(Size::new(64, 18), Theme::default())?;
@@ -266,9 +252,9 @@ mod tests {
             &mut app,
             vec![type_text("Book the dentist"), press(KeySymbol::Enter)],
         )?;
-        let text = screen(&session.draw()?);
-        assert!(text.contains("[ ] Book the dentist"), "{text}");
-        assert!(text.contains("0 of 4 done"), "{text}");
+        assert_eq!(app.tasks.len(), 4);
+        // Compares the frame with tests/snapshots/tutorial_4_added.snap.
+        assert_snapshot!(session, "tutorial_4_added");
         session.close()
     }
 
@@ -276,9 +262,8 @@ mod tests {
     fn the_scripted_session_ticks_off_two_tasks() -> Result<(), Error> {
         let (mut session, mut app) = start()?;
         replay(&mut session, &mut app, script())?;
-        let text = screen(&session.draw()?);
-        assert!(text.contains("2 of 4 done"), "{text}");
         assert_eq!(session.focused_key(), Some(app.field));
+        assert_snapshot!(session, "tutorial_4_scripted");
         session.close()
     }
 }

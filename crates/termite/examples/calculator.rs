@@ -391,16 +391,97 @@ fn main() -> Result<(), Error> {
             Some(Event::Action(action)) => action,
             _ => continue,
         };
-        let Some(press) = press_for(action) else {
-            continue;
-        };
-        calculator.press(press);
-        active = match press {
-            Press::Operator(op) => Some(op),
-            Press::Digit(_) | Press::Point | Press::Backspace => active,
-            _ => None,
-        };
-        session.submit(view(&calculator, active))?;
+        if handle(&mut calculator, &mut active, action) {
+            session.submit(view(&calculator, active))?;
+        }
     }
     session.close()
+}
+
+/// Apply one button or key action. Returns false when the action is not a key.
+fn handle(calculator: &mut Calculator, active: &mut Option<Op>, action: u64) -> bool {
+    let Some(press) = press_for(action) else {
+        return false;
+    };
+    calculator.press(press);
+    *active = match press {
+        Press::Operator(op) => Some(op),
+        Press::Digit(_) | Press::Point | Press::Backspace => *active,
+        _ => None,
+    };
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use termite::{RoutedInput, assert_snapshot, testing::Pilot};
+
+    /// The calculator in a headless pilot, fed the same way as `main`.
+    struct App {
+        pilot: Pilot,
+        calculator: Calculator,
+        active: Option<Op>,
+    }
+
+    impl App {
+        fn new() -> Result<Self, Error> {
+            let mut pilot = Pilot::new(78, 29)?;
+            pilot.set_stylesheet(CSS)?;
+            let calculator = Calculator::default();
+            pilot.submit(view(&calculator, None))?;
+            bindings(&mut pilot)?;
+            pilot.focus(BUTTON + 18)?;
+            Ok(Self {
+                pilot,
+                calculator,
+                active: None,
+            })
+        }
+
+        fn apply(&mut self, routed: impl IntoIterator<Item = RoutedInput>) -> Result<(), Error> {
+            for routed in routed {
+                if let Event::Action(action) = routed.outcome
+                    && handle(&mut self.calculator, &mut self.active, action)
+                {
+                    self.pilot.submit(view(&self.calculator, self.active))?;
+                }
+            }
+            Ok(())
+        }
+
+        fn click(&mut self, label: &str) -> Result<(), Error> {
+            let index = KEYS.iter().position(|key| key.0 == label).expect("a key");
+            let routed = self.pilot.click_key(BUTTON + index as u64)?;
+            self.apply(routed)
+        }
+
+        fn type_keys(&mut self, text: &str) -> Result<(), Error> {
+            let routed = self.pilot.type_text(text)?;
+            self.apply(routed)
+        }
+    }
+
+    #[test]
+    fn typed_keys_divide_355_by_113() -> Result<(), Error> {
+        let mut app = App::new()?;
+        app.type_keys("355/113=")?;
+        assert_eq!(app.calculator.display(), "3.14159292035");
+        assert_snapshot!(app.pilot, "calculator_typed_division");
+        Ok(())
+    }
+
+    #[test]
+    fn clicked_buttons_highlight_the_pending_operator() -> Result<(), Error> {
+        let mut app = App::new()?;
+        for label in ["7", "×", "6"] {
+            app.click(label)?;
+        }
+        assert_eq!(app.active, Some(Op::Multiply));
+        assert_snapshot!(app.pilot, "calculator_pending_multiply");
+        app.click("=")?;
+        assert_eq!(app.calculator.display(), "42");
+        assert_eq!(app.active, None);
+        Ok(())
+    }
 }

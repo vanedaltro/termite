@@ -1,0 +1,86 @@
+termite snapshot v1 78x29
+-- text
+|                                                                              |
+|                                                                              |
+|                                                                       7 ×    |
+|                                                                              |
+|                                                                       ┌─╴    |
+|                                                                       ├─┐    |
+|                                                                       └─┘    |
+|                                                                              |
+|                                                                              |
+|  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  |
+|          C                 +/-                 %                  ÷          |
+|  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  |
+|                                                                              |
+|  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  |
+|          7                  8                  9                  ×          |
+|  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  |
+|                                                                              |
+|  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  |
+|          4                  5                  6                  −          |
+|  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  |
+|                                                                              |
+|  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  |
+|          1                  2                  3                  +          |
+|  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  |
+|                                                                              |
+|  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  |
+|                   0                            .                  =          |
+|  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  |
+|                                                                              |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAA|
+|AABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCBBAA|
+|AABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAA|
+|AABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBDDDBBAA|
+|AABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBDDDBBAA|
+|AABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBDDDBBAA|
+|AABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAEEEEEEEEEEEEEEEEEAAEEEEEEEEEEEEEEEEEAAEEEEEEEEEEEEEEEEEAAFFFFFFFFFFFFFFFFFAA|
+|AAGGGGGGGGHGGGGGGGGAAGGGGGGGHHHGGGGGGGAAGGGGGGGGHGGGGGGGGAAIIIIIIIIJIIIIIIIIAA|
+|AAKKKKKKKKKKKKKKKKKAAKKKKKKKKKKKKKKKKKAAKKKKKKKKKKKKKKKKKAALLLLLLLLLLLLLLLLLAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAMMMMMMMMMMMMMMMMMAAMMMMMMMMMMMMMMMMMAAMMMMMMMMMMMMMMMMMAANNNNNNNNNNNNNNNNNAA|
+|AAOOOOOOOOPOOOOOOOOAAOOOOOOOOPOOOOOOOOAAOOOOOOOOPOOOOOOOOAAQQQQQQQQRQQQQQQQQAA|
+|AASSSSSSSSSSSSSSSSSAASSSSSSSSSSSSSSSSSAASSSSSSSSSSSSSSSSSAATTTTTTTTTTTTTTTTTAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAMMMMMMMMMMMMMMMMMAAMMMMMMMMMMMMMMMMMAAUUUUUUUUUUUUUUUUUAAFFFFFFFFFFFFFFFFFAA|
+|AAOOOOOOOOPOOOOOOOOAAOOOOOOOOPOOOOOOOOAAVVVVVVVVWVVVVVVVVAAIIIIIIIIJIIIIIIIIAA|
+|AASSSSSSSSSSSSSSSSSAASSSSSSSSSSSSSSSSSAAXXXXXXXXXXXXXXXXXAALLLLLLLLLLLLLLLLLAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAMMMMMMMMMMMMMMMMMAAMMMMMMMMMMMMMMMMMAAMMMMMMMMMMMMMMMMMAAFFFFFFFFFFFFFFFFFAA|
+|AAOOOOOOOOPOOOOOOOOAAOOOOOOOOPOOOOOOOOAAOOOOOOOOPOOOOOOOOAAIIIIIIIIJIIIIIIIIAA|
+|AASSSSSSSSSSSSSSSSSAASSSSSSSSSSSSSSSSSAASSSSSSSSSSSSSSSSSAALLLLLLLLLLLLLLLLLAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMAAMMMMMMMMMMMMMMMMMAAFFFFFFFFFFFFFFFFFAA|
+|AAOOOOOOOOOOOOOOOOOPOOOOOOOOOOOOOOOOOOAAOOOOOOOOPOOOOOOOOAAIIIIIIIIJIIIIIIIIAA|
+|AASSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSAASSSSSSSSSSSSSSSSSAALLLLLLLLLLLLLLLLLAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=default bg=#14233d
+C fg=#8298b8 bg=#14233d
+D fg=#e6eefb bg=#14233d
+E fg=#d4c9ff bg=#b7a4ff
+F fg=#ffe0a8 bg=#ffc978
+G fg=default bg=#b7a4ff
+H fg=#101b30 bg=#b7a4ff bold
+I fg=default bg=#ffc978
+J fg=#101b30 bg=#ffc978 bold
+K fg=#7e6cc4 bg=#b7a4ff
+L fg=#c4924a bg=#ffc978
+M fg=#24395e bg=#1a2b48
+N fg=#a4f3dc bg=#67e8c0
+O fg=default bg=#1a2b48
+P fg=#e6eefb bg=#1a2b48 bold
+Q fg=default bg=#67e8c0
+R fg=#101b30 bg=#67e8c0 bold
+S fg=#101b30 bg=#1a2b48
+T fg=#3fae8e bg=#67e8c0
+U fg=#24395e bg=#24406a
+V fg=default bg=#24406a
+W fg=#67e8c0 bg=#24406a bold
+X fg=#101b30 bg=#24406a
