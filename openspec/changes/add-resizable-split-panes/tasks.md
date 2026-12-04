@@ -24,4 +24,4 @@
 ## 4. Example and documentation
 
 - [x] 4.1 Add the `split` showcase scene and its screenshot. [showcase.rs](../../../crates/termite/examples/showcase.rs)
-- [x] 4.2 Document the node, operations, events and parts at ABI 1.NEXT, and update the support matrix, README, changelog and website gallery. [Dashboard protocol](../../../docs/dashboard-protocol.md#split-panes)
+- [x] 4.2 Document the node, operations, events and parts at ABI 1.130, and update the support matrix, README, changelog and website gallery. [Dashboard protocol](../../../docs/dashboard-protocol.md#split-panes)

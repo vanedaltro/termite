@@ -55,7 +55,7 @@ operations, so clients built against an older 1.x ABI keep working.
   `devtools` Cargo feature provides the server, and the C library includes
   it. A session that never starts the inspector is unchanged. See
   [the live inspector guide](docs/devtools.md).
-- Resizable split panes (ABI 1.NEXT): a `split` scene node and `Node::split`
+- Resizable split panes (ABI 1.130): a `split` scene node and `Node::split`
   arrange two or more panes horizontally or vertically, nested as needed,
   with draggable one-cell dividers (pointer capture, resize pointer shapes,
   and `splitter-divider`, `splitter-divider-hover` and

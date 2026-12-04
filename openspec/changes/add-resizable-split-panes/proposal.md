@@ -16,7 +16,7 @@ Workspace applications put a navigator, an editor and a console side by side and
 - Clip and hit test panes and dividers correctly while dragging, inside scroll regions, under overlays and with maximize and restore.
 - Show the feature in a new `split` showcase scene with a screenshot.
 
-Existing node kinds, fixtures and screenshots are unchanged. The protocol additions are additive and documented at ABI 1.NEXT; the integrator assigns the ABI minor version.
+Existing node kinds, fixtures and screenshots are unchanged. The protocol additions are additive and documented at ABI 1.130.
 
 ## Capabilities
 
