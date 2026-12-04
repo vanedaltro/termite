@@ -55,6 +55,7 @@ pub(crate) enum Kind {
     },
     ChartPresentation(Box<crate::ChartPresentation>),
     Panes(Panes),
+    Split(Box<crate::Split>),
     Header(crate::chrome::Header),
     Footer(crate::chrome::Footer),
     Chrome(Chrome),
@@ -608,7 +609,7 @@ impl Node {
         self
     }
 
-    fn new(key: Key, kind: Kind) -> Self {
+    pub(crate) fn new(key: Key, kind: Kind) -> Self {
         Self {
             key,
             kind,
@@ -751,6 +752,18 @@ impl Node {
                             .map(|pane| (&pane.node, Some(node.key), depth + 1)),
                     );
                 }
+                Kind::Split(split) => {
+                    if !split.valid() {
+                        return Err(ViewError::InvalidWidget(node.key));
+                    }
+                    pending.extend(
+                        split
+                            .panes
+                            .iter()
+                            .rev()
+                            .map(|pane| (&pane.node, Some(node.key), depth + 1)),
+                    );
+                }
                 Kind::Widget(widget) if !widget.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
@@ -820,6 +833,7 @@ impl Node {
             Kind::Scroll { content, .. } => visit(content),
             Kind::Animated { child, .. } => visit(child),
             Kind::Panes(panes) => panes.items.iter().for_each(|pane| visit(&pane.node)),
+            Kind::Split(split) => split.panes.iter().for_each(|pane| visit(&pane.node)),
             Kind::List(list) => list.items.iter().for_each(|item| visit(&item.node)),
             _ => {}
         }
@@ -830,6 +844,13 @@ impl Node {
             if let Some(child) = panes.child() {
                 visit(child);
             }
+        } else if let Kind::Split(split) = &self.kind {
+            split
+                .panes
+                .iter()
+                .zip(&split.collapsed)
+                .filter(|(_, collapsed)| !**collapsed)
+                .for_each(|(pane, _)| visit(&pane.node));
         } else {
             self.visit_children(visit);
         }
@@ -862,6 +883,7 @@ impl Node {
         }
         match &self.kind {
             Kind::Button { .. } | Kind::Scroll { .. } | Kind::List(_) => true,
+            Kind::Split(split) => split.focusable(),
             Kind::Widget(widget) => widget.supports_focus(),
             _ => text_recipient || self.has_text_targets() || self.has_pane_header(),
         }
@@ -895,6 +917,7 @@ impl Node {
     pub(crate) fn default_pointer_shape(
         &self,
         frame: &crate::Frame,
+        routing: &crate::routing::Routing,
         cell: Option<(u16, u16)>,
     ) -> Option<&'static str> {
         match &self.kind {
@@ -914,6 +937,9 @@ impl Node {
                 let (column, row) = cell?;
                 let x = pane_header_column(frame, self.key, panes, column, row)?;
                 panes.click(x).map(|_| "pointer")
+            }
+            Kind::Split(split) => {
+                crate::split::pointer_shape(split, self.key, frame, routing, cell)
             }
             Kind::Widget(Widget::Choice(choice)) => {
                 let (column, row) = cell?;
@@ -1007,6 +1033,7 @@ impl Node {
                 root.kind,
                 Kind::Widget(_)
                     | Kind::Panes(_)
+                    | Kind::Split(_)
                     | Kind::Header(_)
                     | Kind::Footer(_)
                     | Kind::ProgressBar(_)
@@ -1022,6 +1049,7 @@ impl Node {
             match (&mut root.kind, previous.map(|node| &node.kind)) {
                 (Kind::Widget(new), Some(Kind::Widget(old))) => new.retain(old),
                 (Kind::Panes(new), Some(Kind::Panes(old))) => new.retain(old),
+                (Kind::Split(new), Some(Kind::Split(old))) => new.retain(old),
                 (Kind::List(new), Some(Kind::List(old))) => new.retain(old),
                 (Kind::ProgressBar(new), Some(Kind::ProgressBar(old))) => new.retain(old),
                 (Kind::Header(new), Some(Kind::Header(old))) => {
@@ -1104,6 +1132,10 @@ impl Node {
                 .items
                 .iter_mut()
                 .for_each(|pane| visit(&mut pane.node)),
+            Kind::Split(split) => split
+                .panes
+                .iter_mut()
+                .for_each(|pane| visit(&mut pane.node)),
             Kind::List(list) => list.items.iter_mut().for_each(|item| visit(&mut item.node)),
             _ => {}
         }
@@ -1136,6 +1168,10 @@ impl Node {
                 .items
                 .iter_mut()
                 .find_map(|pane| pane.node.find_mut(key)),
+            Kind::Split(split) => split
+                .panes
+                .iter_mut()
+                .find_map(|pane| pane.node.find_mut(key)),
             Kind::List(list) => list
                 .items
                 .iter_mut()
@@ -1163,6 +1199,7 @@ impl Node {
             Kind::Widget(Widget::Markdown(_)) => ComponentKind::Markdown,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Panes(_) => ComponentKind::Panes,
+            Kind::Split(_) => ComponentKind::Split,
             Kind::Header(_) => ComponentKind::Header,
             Kind::Footer(_) => ComponentKind::Footer,
             Kind::Animated { .. } => ComponentKind::Animated,
@@ -1228,6 +1265,27 @@ impl Node {
                 let header = panes.header_rows(width);
                 header.saturating_add(panes.child().map_or(0, |child| measure(child, width)))
             }
+            Kind::Split(split) => match split.orientation {
+                crate::SplitOrientation::Horizontal => split
+                    .panes
+                    .iter()
+                    .zip(split.sizes(width))
+                    .zip(&split.collapsed)
+                    .filter(|(_, collapsed)| !**collapsed)
+                    .map(|((pane, size), _)| measure(&pane.node, size))
+                    .max()
+                    .unwrap_or(0),
+                crate::SplitOrientation::Vertical => split
+                    .panes
+                    .iter()
+                    .zip(&split.collapsed)
+                    .filter(|(_, collapsed)| !**collapsed)
+                    .map(|(pane, _)| measure(&pane.node, width))
+                    .fold(
+                        u16::try_from(split.dividers()).unwrap_or(u16::MAX),
+                        u16::saturating_add,
+                    ),
+            },
 
             Kind::Drawing(drawing) => drawing.rows,
             Kind::Buffer(buffer) => buffer.size().rows,

@@ -111,6 +111,7 @@ impl Session {
             self.focusable_in_layout(key)
                 && !self.scroll_container(key)
                 && self.container_focus(key).is_none()
+                && !self.is_split(key)
                 && self
                     .component(key)
                     .is_some_and(|node| node.kind != ComponentKind::Scroll)

@@ -472,6 +472,15 @@ enum Property {
     PartSuggestionMenuHighlightColor,
     PartSuggestionMenuHighlightBackground,
     PartSuggestionMenuHighlightStyle,
+    PartSplitterDividerColor,
+    PartSplitterDividerBackground,
+    PartSplitterDividerStyle,
+    PartSplitterDividerHoverColor,
+    PartSplitterDividerHoverBackground,
+    PartSplitterDividerHoverStyle,
+    PartSplitterDividerActiveColor,
+    PartSplitterDividerActiveBackground,
+    PartSplitterDividerActiveStyle,
     Pointer,
     OffsetX,
     OffsetY,
@@ -761,6 +770,21 @@ impl Property {
             Self::PartSuggestionMenuHighlightColor,
             Self::PartSuggestionMenuHighlightBackground,
             Self::PartSuggestionMenuHighlightStyle,
+        ],
+        [
+            Self::PartSplitterDividerColor,
+            Self::PartSplitterDividerBackground,
+            Self::PartSplitterDividerStyle,
+        ],
+        [
+            Self::PartSplitterDividerHoverColor,
+            Self::PartSplitterDividerHoverBackground,
+            Self::PartSplitterDividerHoverStyle,
+        ],
+        [
+            Self::PartSplitterDividerActiveColor,
+            Self::PartSplitterDividerActiveBackground,
+            Self::PartSplitterDividerActiveStyle,
         ],
     ];
     const OUTLINE: [Self; 4] = [

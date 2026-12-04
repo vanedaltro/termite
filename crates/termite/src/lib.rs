@@ -55,6 +55,7 @@ mod scroll_motion;
 mod select_menu;
 mod selection;
 mod shortcuts;
+mod split;
 mod structural;
 mod stylesheet;
 mod syntax;
@@ -167,6 +168,7 @@ pub use shortcuts::{
     BindingAvailability, BindingRegistration, BindingScope, BindingTableRow, BindingTableSection,
     KeyBinding, Keymap, Shortcut,
 };
+pub use split::{Split, SplitLength, SplitOrientation, SplitPane, SplitSnapshot};
 pub use structural::{Rule, RuleOrientation, RuleStroke};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
@@ -1477,7 +1479,7 @@ impl Session {
         }
         self.styles
             .pointer_shape(&path, self.selector_context(), |node| {
-                node.default_pointer_shape(frame, cell)
+                node.default_pointer_shape(frame, &self.routing, cell)
             })
     }
 
