@@ -8,6 +8,8 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-04
+
 ### Fixed
 
 - The macOS Python wheel is now a real universal2 wheel. The 0.1.0 and 0.2.0
@@ -131,6 +133,7 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/vanedaltro/termite/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/vanedaltro/termite/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vanedaltro/termite/releases/tag/v0.1.0
