@@ -5,3 +5,5 @@ __pycache__/
 /bindings/python/termite_tui/libtermite_ffi.*
 /bindings/python/build/
 /bindings/python/*.egg-info/
+# Website build output (python3 site/build.py).
+/_site/

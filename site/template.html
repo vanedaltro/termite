@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="{{root}}assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{root}}assets/style.css">
+<script src="{{root}}assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="{{root}}index.html" aria-label="Termite home">
+      <img src="{{root}}assets/logo.svg" alt="" width="28" height="28">
+      <span>Termite</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">{{nav}}<a class="gh" href="https://github.com/vanedaltro/termite">GitHub</a></nav>
+  </div>
+</header>
+<main id="main" class="{{main_class}}">
+{{content}}
+</main>
+<footer class="site-footer">
+  <div class="bar">
+    <p>Termite is dual-licensed under <a href="https://github.com/vanedaltro/termite/blob/main/LICENSE-MIT">MIT</a>
+      or <a href="https://github.com/vanedaltro/termite/blob/main/LICENSE-APACHE">Apache-2.0</a>, at your option.</p>
+    <p><a href="https://github.com/vanedaltro/termite">Source</a> ·
+      <a href="{{root}}guides/changelog.html">Changelog</a> ·
+      <a href="{{root}}guides/contributing.html">Contributing</a> ·
+      <a href="https://github.com/vanedaltro/termite/issues">Issues</a></p>
+  </div>
+</footer>
+<dialog class="lightbox" aria-label="Screenshot">
+  <button class="close" type="button" aria-label="Close">×</button>
+  <img alt="">
+  <p class="lightbox-caption"></p>
+</dialog>
+</body>
+</html>

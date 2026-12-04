@@ -2,6 +2,11 @@
 
 Termite is a Rust terminal UI runtime with C, C++, Python, Go, and Lua bindings. Build interactive dashboards, forms, editors, and data browsers from the same runtime. [Development roadmap](openspec/roadmap.md)
 
+**Website:** [vanedaltro.github.io/termite](https://vanedaltro.github.io/termite/) has the
+gallery, quick starts for all six languages, a step-by-step
+[tutorial](https://vanedaltro.github.io/termite/tutorial.html), rendered guides, and the
+[API reference](https://vanedaltro.github.io/termite/api/index.html).
+
 ## Quick start
 
 A view is a tree of keyed nodes. Submit it to a session, draw, and poll for
@@ -467,7 +472,12 @@ just showcase editor  # run a showcase scene: notes, signals, controls, editor
 just quickstart go    # run the quick start in rust, python, go, c, cpp or lua
 just debug gallery    # run an example with full backtraces
 just screenshots      # re-render the README screenshots
+just site-serve       # build the website and serve it at http://localhost:8000/termite/
 ```
+
+The website's source is in [`site/`](site): `just site` (or `python3 site/build.py`)
+builds it into `_site/`, pulling every code sample from the example files and
+failing on a missing file or a broken internal link.
 
 Set `GO`, `LUA`, `LUA_PKG_CONFIG` or `NODE_PATH` to point the recipes at
 other toolchains; `just consumers` finds Homebrew's `lua@5.4` by itself.

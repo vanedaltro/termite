@@ -1,0 +1,107 @@
+[
+  {
+    "image": "app-monitor.png", "width": 2400, "height": 1664, "teaser": true,
+    "title": "Database monitor",
+    "caption": "Five bordered stat panels, a one-row sparkline with per-sample colors, tabs with an animated track, four Braille line charts with tick-labelled axes and overlay legends, and a job table with styled cells.",
+    "alt": "Termite database monitor with five stat panels, a load strip, four Braille time-series charts and a job table",
+    "command": "just app monitor"
+  },
+  {
+    "image": "app-requests.png", "width": 1920, "height": 1280, "teaser": true,
+    "title": "Request console",
+    "caption": "A floating method select, a URL field, a gradient progress bar and a collection tree. Tabs hold a header table and a key field with inline completion; the response is a line-numbered JSON document with lexical colors.",
+    "alt": "Termite request console with a collection tree, a header table, a key field with suggestions, and a line-numbered JSON response",
+    "command": "just app requests"
+  },
+  {
+    "image": "app-launcher.png", "width": 1920, "height": 1280, "teaser": true,
+    "title": "Tool launcher",
+    "caption": "A Braille emblem beside styled header text, recent tools with large Digits indices, bordered recommendation cards and an item grid whose column count follows the terminal width. Every card is a focusable container.",
+    "alt": "Termite tool launcher with a ringed-planet Braille emblem, three recent tools with large indices, two recommended tools and a grid of instrument cards",
+    "command": "just app launcher"
+  },
+  {
+    "image": "app-calculator.png", "width": 1248, "height": 928, "teaser": true,
+    "title": "Calculator",
+    "caption": "A working calculator: a right-aligned Digits display above a stylesheet-styled button grid with a double-width zero. It takes mouse clicks and the keyboard.",
+    "alt": "Termite calculator showing 355 ÷ 113 = 3.14159292035 above a grid of purple, dark and orange buttons",
+    "command": "just app calculator"
+  },
+  {
+    "image": "showcase-controls.png", "width": 1504, "height": 768,
+    "title": "Control deck",
+    "caption": "An open floating select with type-to-search, a tooltip, a timed toast and a loading cover, beside a Digits clock and a progress bar with a three-color gradient.",
+    "alt": "Termite control deck with an open station list, a large digital clock, a gradient progress bar with a tooltip, a loading indicator over the archive panel, and an Uplink started toast",
+    "command": "just showcase controls"
+  },
+  {
+    "image": "showcase-editor.png", "width": 1504, "height": 768,
+    "title": "Calibration editor",
+    "caption": "A line-numbered Rust document with built-in lexical colors, a highlighted cursor line and matching bracket, a command field with completion and an integer-only field.",
+    "alt": "Termite editor with highlighted Rust source, a highlighted cursor line and bracket pair, a command field with a dimmed completion, and an integer gain field",
+    "command": "just showcase editor"
+  },
+  {
+    "image": "showcase-signals.png", "width": 1504, "height": 768,
+    "title": "Signal monitor",
+    "caption": "A two-series chart with axes and a legend, and a custom trace, sharing the 2 × 4 Braille subcell renderer.",
+    "alt": "Termite signal dashboard with three metrics, a two-series Braille chart, and a custom Braille trace",
+    "command": "just showcase signals"
+  },
+  {
+    "image": "showcase-notes.png", "width": 1504, "height": 768,
+    "title": "Field notes",
+    "caption": "A scrollable observation log with content-sized cards, wrapped text and a scroll position that holds as entries are appended.",
+    "alt": "Termite field log with timestamped observation cards and an independent scrollbar",
+    "command": "just showcase notes"
+  },
+  {
+    "image": "gallery-content.png", "width": 1000, "height": 524,
+    "title": "Rich content",
+    "caption": "Gallery page F1: styled markup, Markdown, a log and structured values.",
+    "alt": "Termite widget gallery showing styled markup, Markdown headings, a log, and structured session data",
+    "command": "just gallery"
+  },
+  {
+    "image": "gallery-editors.png", "width": 1000, "height": 394,
+    "title": "Editors",
+    "caption": "Gallery page F2: an input field, a syntax-highlighted Rust document and collapsible read-only JSON.",
+    "alt": "Termite widget gallery with a field, a line-numbered Rust editor, and read-only JSON",
+    "command": "just gallery"
+  },
+  {
+    "image": "gallery-controls.png", "width": 1000, "height": 420,
+    "title": "Controls and data",
+    "caption": "Gallery page F3: checkboxes, radio buttons, a select control, a directory tree and a data table.",
+    "alt": "Termite widget gallery showing choices, directory entries, and a table with ID and Widget columns",
+    "command": "just gallery"
+  },
+  {
+    "image": "gallery-visuals.png", "width": 1000, "height": 498,
+    "title": "Visualizations",
+    "caption": "Gallery page F4: a chart, a calendar, a progress bar, a sparkline and custom cell drawing.",
+    "alt": "Termite widget gallery with a line and scatter chart next to a February calendar, above progress and custom drawing",
+    "command": "just gallery"
+  },
+  {
+    "image": "dashboard.png", "width": 1000, "height": 290,
+    "title": "Dashboard",
+    "caption": "Dock and grid layout, a keyboard-controlled theme switch, a background worker and custom drawing.",
+    "alt": "Termite dashboard showing a theme button, timer, worker result, progress cells, and docked footer",
+    "command": "just dashboard"
+  },
+  {
+    "image": "workspace.png", "width": 1000, "height": 186,
+    "title": "Interactive workspace",
+    "caption": "An editable field and keyboard shortcuts for the command palette (Ctrl+K), named screens and help (Ctrl+H).",
+    "alt": "Termite workspace showing an editable field, Commands, Secondary, and Help buttons, and keyboard shortcuts",
+    "command": "just workspace"
+  },
+  {
+    "image": "tutorial-4.png", "width": 1024, "height": 576,
+    "title": "Tutorial to-do list",
+    "caption": "The app built step by step in the tutorial: a styled task list with a field to add tasks, and headless tests.",
+    "alt": "A styled Termite to-do list with two ticked-off tasks, a rounded task border and an input field",
+    "command": "cargo run --locked -p termite-tui --example tutorial_4"
+  }
+]
