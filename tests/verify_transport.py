@@ -1935,6 +1935,137 @@ def verify_optional_backend(binary, backend, pointer_shapes=False):
         os.close(slave)
 
 
+def verify_live_inspect_mode(command, stage):
+    """TERMITE_DEVTOOLS=1 starts the inspector; F12 and the mouse drive inspect mode in a real terminal."""
+    import tempfile
+    import threading
+    import urllib.request
+
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    url_file = Path(tempfile.mkdtemp()) / "devtools-url"
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 8, 30, 0, 0))
+        options = {"version": 1, "options": {
+            "backend": "crossterm", "viewport": {"kind": "fullscreen"},
+            "input": {"mouse": True, "focus": True},
+        }}
+        environment = os.environ.copy()
+        environment.pop("NO_COLOR", None)
+        environment["TERMITE_DEVTOOLS"] = "1"
+        environment["TERMITE_DEVTOOLS_URL_FILE"] = str(url_file)
+        process = subprocess.Popen(
+            [*command, json.dumps(options)], cwd=stage, stdin=slave, stdout=slave,
+            stderr=subprocess.PIPE, start_new_session=True, env=environment,
+        )
+        output = bytearray()
+        deadline = time.monotonic() + 20
+
+        def wait(marker):
+            wait_for(master, output, marker, deadline)
+
+        def send(payload):
+            output.clear()
+            os.write(master, json.dumps(payload).encode() + b"\n")
+
+        def request(payload, marker):
+            send(payload)
+            wait(marker)
+
+        def report(payload, marker, terminal):
+            # Requests and terminal reports share the PTY, so report only while the poll waits.
+            send({"op": "poll_interaction", "timeout_ms": 3000})
+            time.sleep(0.2)
+            os.write(master, terminal)
+            wait(marker)
+
+        wait(b"\x1b[?25l")
+        request({"op": "devtools_status"}, b'"active":true')
+        wait(b"}\n")
+        serving = b'"server":true' in output
+        request({"op": "submit", "root": {"kind": "column", "key": 1, "children": [
+            {"kind": "label", "key": 2, "text": "Title"},
+            {"kind": "button", "key": 3, "id": "save", "classes": ["primary"], "text": "Save", "action": 7},
+        ]}}, b'"lifecycle"')
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b"}\n")
+        assert b"Inspect" not in output, output
+
+        # F12 (CSI 24 ~) enters inspect mode; the banner names the exit key.
+        report(None, b'"function":12', b"\x1b[24~")
+        wait(b'"outcome":{"kind":"updated"}')
+        request({"op": "devtools_status"}, b'"inspect_mode":true')
+        request({"op": "draw"}, b'"snapshot"')
+        assert b"Inspect mode (F12 exits)" in output, output
+        wait(b"}\n")
+
+        # Pointing at the button outlines it and names it in a label below.
+        report(None, b'"target":3', b"\x1b[<35;3;2M")
+        request({"op": "draw"}, b'"snapshot"')
+        assert b"button#save.primary key=3" in output, output
+        wait(b"}\n")
+        request({"op": "inspect_cell", "column": 0, "row": 1}, b'"background":269')
+
+        # A click selects the component instead of pressing the button.
+        report(None, b'"pointer":{"down":"left"}', b"\x1b[<0;3;2M")
+        wait(b'"outcome":{"kind":"updated"}')
+        report(None, b'"pointer":{"up":"left"}', b"\x1b[<0;3;2m")
+        wait(b'"outcome":{"kind":"updated"}')
+        request({"op": "devtools_status"}, b'"selected":3')
+        request({"op": "devtools_events", "kinds": ["action"]}, b'"events":[]')
+
+        # F12 again leaves inspect mode; the selection outline stays until cleared.
+        report(None, b'"function":12', b"\x1b[24~")
+        request({"op": "devtools_status"}, b'"inspect_mode":false')
+        request({"op": "devtools_select", "key": None}, b'"selected":null')
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b"}\n")
+        request({"op": "inspect_cell", "column": 0, "row": 1}, b'"background":0')
+
+        if serving:
+            # The URL file is private to the user and the page is served on loopback.
+            url = url_file.read_text().strip()
+            assert re.fullmatch(r"http://127\.0\.0\.1:\d+/#[0-9a-f]{48}", url), url
+            assert url_file.stat().st_mode & 0o077 == 0
+            origin, token = url.split("/#")
+            with urllib.request.urlopen(origin + "/") as page:
+                assert b"Termite devtools" in page.read()
+            replies = []
+
+            def call():
+                api = urllib.request.Request(origin + "/api", method="POST",
+                                             data=b'{"op":"devtools_tree"}',
+                                             headers={"Origin": origin, "X-Termite-Token": token})
+                with urllib.request.urlopen(api, timeout=10) as reply:
+                    replies.append(json.loads(reply.read()))
+
+            caller = threading.Thread(target=call)
+            caller.start()
+            # The session answers inspector requests while it waits for input.
+            request({"op": "poll_interaction", "timeout_ms": 1500}, b"null")
+            caller.join(timeout=10)
+            assert replies and replies[0]["ok"]["nodes"][2]["id"] == "save", replies
+        else:
+            assert not url_file.exists()
+
+        request({"op": "devtools_stop"}, b'"stopped":true')
+        request({"op": "suspend_terminal"}, b'{"changed":true}')
+        os.write(master, b"\x04")
+        assert process.wait(timeout=4) == 0, process.stderr.read()
+        assert termios.tcgetattr(slave) == before
+        print(f"{command[-1]}: inspect mode from TERMITE_DEVTOOLS, F12 toggle, pointer label, "
+              f"click selection{' and the local inspector server' if serving else ''} verified")
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+        os.close(master)
+        os.close(slave)
+
+
 def verify_abi():
     import ctypes as ct
     import json
@@ -1961,7 +2092,10 @@ def verify_abi():
     assert handle.value == 0
 
 
-if __name__ == "__main__" and sys.argv[1] == "--backends":
+if __name__ == "__main__" and sys.argv[1] == "--devtools":
+    dashboard = Path(sys.argv[2]).resolve()
+    verify_live_inspect_mode([dashboard], dashboard.parent)
+elif __name__ == "__main__" and sys.argv[1] == "--backends":
     transport = Path(sys.argv[2]).resolve()
     dashboard = Path(sys.argv[3]).resolve()
     for backend in ("termina", "termion", "termwiz"):
@@ -1987,6 +2121,7 @@ elif __name__ == "__main__":
                       {"kind": "fixed", "x": 2, "y": 1, "columns": 12, "rows": 3}, (12, 3))
     verify_suspension([staged / "rust-dashboard"], staged, {"kind": "inline", "rows": 3}, (26, 3))
     print("Fixed and inline viewport text effects and suspension verified")
+    verify_live_inspect_mode([staged / "rust-dashboard"], staged)
     verify_optional_backend(staged / "rust-transport", "crossterm")
     verify_optional_backend(staged / "rust-transport", "crossterm", pointer_shapes=True)
     verify_pty(staged, "fixed")

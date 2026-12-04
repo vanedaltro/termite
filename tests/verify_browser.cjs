@@ -400,8 +400,128 @@ async function verify() {
         await verifyHeaderClock(page);
         await verifyComponentNotifications(page);
         await verifyCommandFuzzy(page);
+        await verifyDevtools(page);
     } finally {
         if (browser) await browser.close();
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyDevtools(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--devtools"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    const lines = output[Symbol.asyncIterator]();
+    let inspector;
+    try {
+        const url = (await lines.next()).value;
+        const devtoolsUrl = (await lines.next()).value;
+        // The inspector listens on loopback behind its own random token.
+        assert.match(devtoolsUrl, /^http:\/\/127\.0\.0\.1:\d+\/#[0-9a-f]{48}$/);
+        assert.notEqual(new URL(devtoolsUrl).port, new URL(url).port);
+        await page.setViewportSize({width: 240, height: 96});
+        await page.goto(url);
+        const cell = (column, row) => page.evaluate(([column, row]) => {
+            const frame = window.lastTermiteFrame;
+            return frame.cells[row * frame.columns + column];
+        }, [column, row]);
+        const waitCell = (column, row, field, value) => page.waitForFunction(([column, row, field, value]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 30 && frame.cells[row * frame.columns + column][field] === value;
+        }, [column, row, field, value]);
+        await page.waitForFunction(() => window.lastTermiteFrame?.columns === 30
+            && window.lastTermiteFrame.cells.slice(30, 34).map((cell) => cell.symbol).join("") === "Save");
+        await waitCell(0, 1, "foreground", "#00ff00");
+        const background = (await cell(0, 1)).background;
+        const quitBackground = (await cell(0, 2)).background;
+
+        // Open the inspector as a popup: single-process Chromium keeps one context.
+        [inspector] = await Promise.all([
+            page.waitForEvent("popup"),
+            page.evaluate((address) => void window.open(address, "_blank", "popup"), devtoolsUrl),
+        ]);
+        await inspector.waitForLoadState();
+        assert.equal(new URL(inspector.url()).hash, "", "the token leaves the address bar");
+        const save = inspector.locator('#tree button[data-key="3"]');
+        await save.waitFor();
+        assert.match(await save.textContent(), /^button#save\.primary 3 \[0, 1, 30, 1\]$/);
+        assert.match(await inspector.locator('#tree button[data-key="2"]').textContent(), /^label#title\.hero 2/);
+
+        // Selecting a node shows its cascade and outlines it in the terminal.
+        await save.click();
+        await inspector.locator('#style .rule[data-selector="#save"]').waitFor();
+        assert.deepEqual(await inspector.locator("#style .rule .selector").allTextContents(),
+            ["#save", ".primary", "button"]);
+        assert.match(await inspector.locator('#style .rule[data-selector="#save"]').textContent(),
+            /specificity \(1, 0, 0\)/);
+        assert.equal(await inspector.locator("#style .declaration.overridden").count(), 2);
+        assert.equal(await inspector.locator('#final-values tr[data-property="color"] .value').textContent(), "#00ff00");
+        assert.match(await inspector.locator("#painted-cell").textContent(), /#00ff00 on/);
+        await page.waitForFunction(([before]) => {
+            const cells = window.lastTermiteFrame.cells;
+            return cells[30].background !== before && cells[59].background === cells[30].background;
+        }, [background]);
+        assert.equal((await cell(0, 2)).background, quitBackground, "the outline covers only the selection");
+
+        // A stylesheet edit applies through the reload path and repaints the terminal.
+        const source = await inspector.locator("#css").inputValue();
+        assert.match(source, /#save \{ color: #00ff00; \}/);
+        await inspector.locator("#css").fill(source.replace("#00ff00", "#0000ff"));
+        await inspector.locator("#apply").click();
+        await inspector.waitForFunction(() => document.querySelector("#diagnostic").textContent === "Applied");
+        await waitCell(0, 1, "foreground", "#0000ff");
+        await inspector.waitForFunction(() =>
+            document.querySelector('#final-values tr[data-property="color"] .value')?.textContent === "#0000ff");
+        // An invalid edit keeps the last valid stylesheet and reports where it failed.
+        await inspector.locator("#css").fill("#save { color: #00ff00; }\n#save { color: nope; }");
+        await inspector.locator("#apply").click();
+        await inspector.waitForFunction(() => document.querySelector("#diagnostic.error")?.textContent.includes("line 2"));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert.equal((await cell(0, 1)).foreground, "#0000ff");
+
+        // Input in the terminal reaches the event log, which filters by kind and text.
+        await page.mouse.click(4, 24);
+        await inspector.waitForFunction(() => [...document.querySelectorAll('#events li[data-kind="action"]')]
+            .some((item) => item.textContent.includes('{"action":7}')));
+        await inspector.locator("#event-filter").fill("action");
+        await inspector.waitForFunction(() => [...document.querySelectorAll("#events li")]
+            .every((item) => item.textContent.includes("action")));
+        await inspector.locator('#event-kinds input[value="action"]').uncheck();
+        await inspector.waitForFunction(() => !document.querySelector('#events li[data-kind="action"]'));
+        await inspector.locator('#event-kinds input[value="stylesheet"]').waitFor();
+        await inspector.locator("#event-filter").fill("");
+        assert.ok(await inspector.locator('#events li[data-kind="stylesheet"]').count() >= 2);
+
+        // Frame timings arrive as the terminal draws.
+        await inspector.waitForFunction(() => document.querySelectorAll("#timings tbody tr").length > 0);
+        assert.match(await inspector.locator("#timing-summary").textContent(), /frames/);
+
+        // Terminal inspect mode can be toggled from the inspector, and the outline cleared.
+        await inspector.locator("#inspect-mode").check();
+        await page.waitForFunction(() => window.lastTermiteFrame.cells.slice(0, 30)
+            .map((cell) => cell.symbol).join("").includes("Inspect"));
+        await inspector.locator("#inspect-mode").uncheck();
+        await page.waitForFunction(() => window.lastTermiteFrame.cells.slice(0, 14)
+            .map((cell) => cell.symbol).join("") === "Inspector demo");
+        await inspector.locator("#clear-selection").click();
+        await waitCell(0, 1, "background", background);
+
+        // The API refuses requests without the token.
+        assert.equal(await inspector.evaluate(async () =>
+            (await fetch("/api", {method: "POST", body: '{"op":"devtools_tree"}'})).status), 403);
+        await inspector.close();
+        inspector = undefined;
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        assert.match(trace, /Action\(7\)/);
+        console.log("Chromium verified the live inspector tree, computed style, terminal outline, stylesheet edits, event log and timings");
+    } finally {
+        if (inspector) await inspector.close();
         output.close();
         if (host.exitCode === null) host.kill();
     }

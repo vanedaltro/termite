@@ -13,6 +13,9 @@ name = "termite_ffi"
 crate-type = ["cdylib", "rlib"]
 
 [features]
+# The C library serves the browser inspector when an application starts it.
+default = ["devtools"]
+devtools = ["termite-tui/devtools"]
 backend-termina = ["termite-tui/backend-termina"]
 backend-termion = ["termite-tui/backend-termion"]
 backend-termwiz = ["termite-tui/backend-termwiz"]

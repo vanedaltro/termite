@@ -45,6 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let screen_selection = std::env::args().any(|argument| argument == "--screen-selection");
     let screen_overlays = std::env::args().any(|argument| argument == "--screen-overlays");
     let structured = std::env::args().any(|argument| argument == "--structured-list");
+    let devtools = std::env::args().any(|argument| argument == "--devtools");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
@@ -108,6 +109,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--editor-decorations") {
         session = Session::headless(Size::new(20, 4), Theme::default())?;
         configure_editor_decorations(&mut session)?;
+    } else if devtools {
+        session = Session::headless(Size::new(30, 6), Theme::default())?;
+        configure_devtools(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
@@ -122,6 +126,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let host = BrowserHost::bind()?;
     println!("{}", host.url());
+    if devtools {
+        // The inspector serves its own page; the browser host answers its requests.
+        let status = session.start_devtools(termite::DevtoolsOptions::default())?;
+        println!("{}", status.url.expect("devtools server URL"));
+    }
     io::stdout().flush()?;
     let mut legend = true;
     let mut anchored_rows = ANCHORED_ROWS;
@@ -859,6 +868,25 @@ fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {
         )?;
     }
     Ok(())
+}
+
+/// A small form for the live inspector: a styled title and two buttons.
+fn configure_devtools(session: &mut Session) -> Result<(), termite::Error> {
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::label(2, "Inspector demo")
+                .identified("title")
+                .class("hero"),
+            Node::button(3, "Save", 7)
+                .identified("save")
+                .class("primary"),
+            Node::button(4, "Quit", 8),
+        ],
+    ))?;
+    session.set_stylesheet(
+        "button { color: #ff0000; }\n.primary { color: #ffff00; }\n#save { color: #00ff00; }",
+    )
 }
 
 /// Tabs wider than the viewport, with an animated track and a scrolling label row.

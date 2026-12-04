@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Termite devtools</title>
+    <link rel="stylesheet" href="/devtools.css">
+    <script src="/devtools.js" defer></script>
+</head>
+<body>
+    <header>
+        <h1>Termite devtools</h1>
+        <label><input type="checkbox" id="inspect-mode"> Terminal inspect mode (F12)</label>
+        <button type="button" id="clear-selection">Clear outline</button>
+        <span id="status" role="status"></span>
+    </header>
+    <main>
+        <section id="tree-panel" aria-labelledby="tree-heading">
+            <h2 id="tree-heading">Components</h2>
+            <ul id="tree" role="tree"></ul>
+        </section>
+        <section id="details">
+            <div class="panel" aria-labelledby="style-heading">
+                <h2 id="style-heading">Computed style</h2>
+                <div id="style"><p class="hint">Select a component to see the rules that style it.</p></div>
+            </div>
+            <div class="panel" aria-labelledby="widget-heading">
+                <h2 id="widget-heading">Widget state</h2>
+                <pre id="widget-state" class="hint">No widget selected.</pre>
+            </div>
+            <div class="panel" aria-labelledby="stylesheet-heading">
+                <h2 id="stylesheet-heading">Stylesheet</h2>
+                <textarea id="css" spellcheck="false" rows="10" aria-label="Stylesheet source"></textarea>
+                <div class="row">
+                    <button type="button" id="apply">Apply</button>
+                    <button type="button" id="revert">Reload from session</button>
+                    <span id="diagnostic" role="status"></span>
+                </div>
+            </div>
+            <div class="panel" aria-labelledby="events-heading">
+                <h2 id="events-heading">Events</h2>
+                <div class="row" id="event-kinds">
+                    <label><input type="checkbox" value="input" checked> input</label>
+                    <label><input type="checkbox" value="action" checked> action</label>
+                    <label><input type="checkbox" value="focus" checked> focus</label>
+                    <label><input type="checkbox" value="widget" checked> widget</label>
+                    <label><input type="checkbox" value="inspect" checked> inspect</label>
+                    <label><input type="checkbox" value="stylesheet" checked> stylesheet</label>
+                    <input type="search" id="event-filter" placeholder="Filter text" aria-label="Filter events">
+                </div>
+                <ol id="events"></ol>
+            </div>
+            <div class="panel" aria-labelledby="timings-heading">
+                <h2 id="timings-heading">Frame timings</h2>
+                <p id="timing-summary" class="hint">No frames drawn yet.</p>
+                <table id="timings">
+                    <thead><tr><th>Frame</th><th>Pass</th><th>Render µs</th><th>Flush µs</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

@@ -17,6 +17,7 @@ mod component_notifications;
 mod container_focus;
 mod decoration;
 mod deferred_mount;
+pub mod devtools;
 pub mod document;
 mod drawing;
 mod editor;
@@ -107,6 +108,10 @@ use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use component_notifications::{ComponentNotification, MAX_COMPONENT_NOTIFICATIONS};
 pub use deferred_mount::MountMode;
+pub use devtools::{
+    ComputedStyle, DevtoolsEvent, DevtoolsEventKind, DevtoolsNode, DevtoolsOptions, DevtoolsStatus,
+    FramePass, FrameTiming, PaintedCell, StyleDeclaration, StyleRule, StyleValue,
+};
 pub use drawing::{
     Drawing, DrawingCommand, DrawingShape, DrawingStep, MarkerBatch, MarkerShape, Point,
 };
@@ -395,6 +400,10 @@ pub struct Session {
     wall_clock: wall_clock::WallClock,
     /// The wall time painted into the current frame's clocks, if any.
     clock_sample: Option<WallTime>,
+    /// The source of the applied stylesheet, which the inspector shows.
+    stylesheet_source: String,
+    /// The live inspector, absent unless the application starts it.
+    devtools: Option<Box<devtools::Devtools>>,
     mode: Mode,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
@@ -451,6 +460,8 @@ impl Session {
                 wall_clock::WallClock::Host
             },
             clock_sample: None,
+            stylesheet_source: String::new(),
+            devtools: None,
             output: output::Output::default(),
             title: "Termite".into(),
             subtitle: String::new(),
@@ -992,6 +1003,7 @@ impl Session {
         let filtered_presentation = self.styles.filters_presentation();
         let had_overflow = self.styles.uses_overflow;
         let invalidation = self.styles.replace(css).map_err(Error::InvalidStyle)?;
+        css.clone_into(&mut self.stylesheet_source);
         self.stream_cache.get_mut().clear();
         self.invalidate(invalidation);
         if filtered_presentation || self.styles.filters_presentation() {
@@ -1100,14 +1112,42 @@ impl Session {
             self.expire_notifications();
         }
         self.reconcile_hidden_focus();
-        match self.next_input(timeout)? {
+        let event = match self.next_input(timeout)? {
             None | Some(QueuedInput::OutsidePointer(_)) => Ok(Event::Idle),
             Some(QueuedInput::Legacy(input)) => self.dispatch_legacy(input),
-            Some(QueuedInput::Interaction(input)) => self.dispatch_legacy(input.legacy()),
+            Some(QueuedInput::Interaction(input)) => {
+                let target = match &input {
+                    InteractionInput::Pointer { column, row, .. } if self.devtools.is_some() => {
+                        self.refresh_frame()?.hit_test(*column, *row)
+                    }
+                    _ => None,
+                };
+                match self.devtools_intercept(&input, target) {
+                    Some(event) => Ok(event),
+                    None => self.dispatch_legacy(input.legacy()),
+                }
+            }
+        };
+        if self.devtools.is_some()
+            && let Ok(event) = &event
+        {
+            if *event != Event::Idle {
+                let outcome = *event;
+                self.record_devtools(
+                    devtools::DevtoolsEventKind::Input,
+                    None,
+                    || serde_json::json!({ "outcome": document::event(outcome) }),
+                );
+            }
+            self.record_devtools_outcome(*event);
         }
+        event
     }
 
     fn next_input(&mut self, timeout: Duration) -> Result<Option<QueuedInput>, Error> {
+        if self.devtools.is_some() && !matches!(&self.mode, Mode::Closed) {
+            self.service_devtools()?;
+        }
         match &mut self.mode {
             Mode::Closed => Err(Error::Closed),
             Mode::Suspended(_) => Ok(None),
@@ -1115,10 +1155,26 @@ impl Session {
             Mode::Headless => {
                 let input = self.input.pop_front();
                 if input.is_none() && !timeout.is_zero() {
-                    std::thread::sleep(timeout);
+                    self.headless_wait(timeout)?;
                 }
                 Ok(input)
             }
+        }
+    }
+
+    /// Sleep for a headless poll, answering inspector requests while it waits.
+    fn headless_wait(&mut self, timeout: Duration) -> Result<(), Error> {
+        if !self.devtools_serving() {
+            std::thread::sleep(timeout);
+            return Ok(());
+        }
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            if remaining.is_zero() || self.service_devtools()? {
+                return Ok(());
+            }
+            std::thread::sleep(remaining.min(devtools::SERVICE_INTERVAL));
         }
     }
 
@@ -1134,6 +1190,10 @@ impl Session {
                 .clock_refresh_wait()
                 .into_iter()
                 .chain(self.loading_refresh_wait())
+                .chain(
+                    self.devtools_serving()
+                        .then_some(devtools::SERVICE_INTERVAL),
+                )
                 .min()
                 .filter(|wait| *wait < remaining);
             let Mode::Live(terminal) = &mut self.mode else {
@@ -1153,6 +1213,10 @@ impl Session {
             if input.is_none() || refocused {
                 self.refresh_due_clock()?;
                 self.refresh_due_loading()?;
+            }
+            // An inspector change ends the wait so the application redraws.
+            if input.is_none() && self.devtools.is_some() && self.service_devtools()? {
+                return Ok(None);
             }
             if input.is_some() || boundary.is_none() {
                 return Ok(input);
@@ -1402,6 +1466,14 @@ impl Session {
                 }
             }
             self.sync_geometry_notifications();
+            if let Some(devtools) = self.devtools.as_deref_mut() {
+                // A draw that repaints after a layout pass still reports the layout.
+                devtools.pending_pass = Some(if layout_changed {
+                    devtools::FramePass::Layout
+                } else {
+                    devtools.pending_pass.unwrap_or(devtools::FramePass::Paint)
+                });
+            }
             return Ok(true);
         }
         Ok(false)
@@ -1491,6 +1563,14 @@ impl Session {
 
     pub fn draw(&mut self) -> Result<Frame, Error> {
         self.ensure_open()?;
+        if self.devtools.is_some() {
+            self.service_devtools()?;
+        }
+        let started = self.devtools_clock();
+        if let Some(devtools) = self.devtools.as_deref_mut() {
+            // Report only the passes this draw runs.
+            devtools.pending_pass = None;
+        }
         self.deliver_output()?;
         self.refresh_stylesheet();
         if let Mode::Live(terminal) = &mut self.mode {
@@ -1507,21 +1587,32 @@ impl Session {
             }
         }
         let frame = self.refresh_frame()?.clone();
+        let rendered = started.map(|started| started.elapsed());
+        let frame = self.present_devtools(frame);
         let pointer = if self.terminal_pointer_shapes && matches!(&self.mode, Mode::Live(_)) {
             self.pointer_shape_for(&frame)
         } else {
             None
         };
+        let flushing = self.devtools_clock();
         if let Mode::Live(terminal) = &mut self.mode
             && let Err(error) = terminal.draw(&frame, self.hyperlinks, self.cursor, pointer)
         {
             let _ = self.close();
             return Err(error);
         }
+        if let Some(rendered) = rendered {
+            let flush = flushing
+                .filter(|_| matches!(&self.mode, Mode::Live(_)))
+                .map(|flushing| flushing.elapsed());
+            self.record_frame_timing(rendered, flush);
+            self.observe_devtools_focus();
+        }
         Ok(frame)
     }
 
     pub fn close(&mut self) -> Result<(), Error> {
+        self.devtools = None;
         self.input.clear();
         self.widget_events.clear();
         self.clipboard = None;

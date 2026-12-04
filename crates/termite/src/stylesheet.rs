@@ -122,6 +122,26 @@ pub(crate) struct Styles {
 struct Rule {
     selectors: Vec<Selector>,
     declarations: Vec<Declaration>,
+    /// The declarations as authored, before shorthand expansion, for inspection.
+    authored: Vec<AuthoredDeclaration>,
+}
+
+/// One declaration as written in the stylesheet, with variables expanded.
+#[derive(Clone)]
+pub(crate) struct AuthoredDeclaration {
+    pub(crate) property: String,
+    pub(crate) value: String,
+    pub(crate) important: bool,
+}
+
+/// A stylesheet rule that matches an inspected node, with the selector of
+/// that rule that matched with the highest specificity.
+pub(crate) struct MatchedRule<'a> {
+    /// The rule's position in the stylesheet, which breaks specificity ties.
+    pub(crate) index: usize,
+    pub(crate) selector: &'a str,
+    pub(crate) specificity: (usize, usize, usize),
+    pub(crate) declarations: &'a [AuthoredDeclaration],
 }
 
 struct RuleScope {
@@ -135,6 +155,8 @@ struct Selector {
     first: Compound,
     rest: Vec<(Relation, Compound)>,
     specificity: (usize, usize, usize),
+    /// The selector as written after nesting expansion, for inspection.
+    text: String,
 }
 
 #[derive(Clone, Copy)]
@@ -2546,6 +2568,32 @@ impl Styles {
         }));
     }
 
+    /// The rules whose selectors match the last node of `path`, in
+    /// stylesheet order, each with its most specific matching selector.
+    pub(crate) fn matched_rules(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Vec<MatchedRule<'_>> {
+        self.rules
+            .iter()
+            .enumerate()
+            .filter_map(|(index, rule)| {
+                let selector = rule
+                    .selectors
+                    .iter()
+                    .filter(|selector| selector.matches(path, context))
+                    .max_by_key(|selector| selector.specificity)?;
+                Some(MatchedRule {
+                    index,
+                    selector: &selector.text,
+                    specificity: selector.specificity,
+                    declarations: &rule.authored,
+                })
+            })
+            .collect()
+    }
+
     fn winners_for<'a>(
         &'a self,
         path: &[&Node],
@@ -3250,6 +3298,7 @@ fn parse_rules(source: &str, styles: &Styles) -> Result<Vec<Rule>, StyleError> {
                 rules.push(Rule {
                     selectors,
                     declarations: Vec::new(),
+                    authored: Vec::new(),
                 });
             }
             _ => {
@@ -3263,7 +3312,19 @@ fn parse_rules(source: &str, styles: &Styles) -> Result<Vec<Rule>, StyleError> {
                     let value = variables.expand(value, start + property.len() + 1)?;
                     let declarations = parse_declaration(property, &value)
                         .ok_or_else(|| error("invalid style declaration"))?;
-                    rules[scope.index].declarations.extend(declarations);
+                    let rule = &mut rules[scope.index];
+                    rule.declarations.extend(declarations);
+                    let value = value.trim();
+                    let important = value.ends_with("!important");
+                    rule.authored.push(AuthoredDeclaration {
+                        property: property.trim().to_owned(),
+                        value: value
+                            .strip_suffix("!important")
+                            .unwrap_or(value)
+                            .trim()
+                            .to_owned(),
+                        important,
+                    });
                 }
                 if delimiter == "}" {
                     scopes.pop();
@@ -3641,6 +3702,7 @@ fn parse_selector(text: &str) -> Option<Selector> {
         first,
         rest,
         specificity,
+        text: text.trim().to_owned(),
     })
 }
 
