@@ -693,10 +693,19 @@ mod server {
         assert_eq!(value["error"], "unsupported inspector operation");
         assert!(session.component(9).is_none());
 
-        // Stopping joins the thread and closes the port.
+        // Stopping joins the thread and closes the port. The HTTP library
+        // closes its listener on its own accept thread just after the
+        // server is dropped, so allow it a moment.
         assert!(session.stop_devtools().unwrap());
         assert_eq!(devtools::running_servers(), 0);
-        assert!(TcpStream::connect(&authority).is_err());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while TcpStream::connect(&authority).is_ok() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the inspector port stayed open after stop"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
 
         // Dropping a session also stops its server.
         let mut dropped = super::session();
