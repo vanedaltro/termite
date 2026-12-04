@@ -10,7 +10,7 @@ use termite::{
     Session, Shortcut, Size, Theme, Track,
 };
 
-const CSS: &str = "
+pub(crate) const CSS: &str = "
     #calculator { background: #0a1020; padding: 1 2; }
     #display { height: 7; background: #14233d; padding: 1 2; margin-bottom: 1; }
     #expression { height: 1; color: #8298b8; content-align: right middle; }
@@ -34,7 +34,7 @@ const CSS: &str = "
 
 const DISPLAY: u64 = 3;
 const EXPRESSION: u64 = 4;
-const QUIT: u64 = 100;
+pub(crate) const QUIT: u64 = 100;
 
 /// One calculator key: its label, its action and the keyboard keys that press it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -346,6 +346,32 @@ fn press_for(action: u64) -> Option<Press> {
     }
 }
 
+/// The calculator and the operator waiting for its second operand, which
+/// stays highlighted. The browser demo drives the same app.
+#[derive(Default)]
+pub(crate) struct App {
+    calculator: Calculator,
+    active: Option<Op>,
+}
+
+impl App {
+    /// Show the calculator in `session` with its keyboard bindings.
+    pub(crate) fn mount(&self, session: &mut Session) -> Result<(), Error> {
+        session.set_stylesheet(CSS)?;
+        session.submit(view(&self.calculator, self.active))?;
+        bindings(session)?;
+        session.focus(BUTTON + 18)
+    }
+
+    /// Apply one action; actions that press no calculator key are ignored.
+    pub(crate) fn act(&mut self, session: &mut Session, action: u64) -> Result<(), Error> {
+        if handle(&mut self.calculator, &mut self.active, action) {
+            session.submit(view(&self.calculator, self.active))?;
+        }
+        Ok(())
+    }
+}
+
 fn main() -> Result<(), Error> {
     let svg = std::env::args().any(|arg| arg == "--svg");
     let mut session = if svg {
@@ -359,40 +385,32 @@ fn main() -> Result<(), Error> {
             },
         )?
     };
-    session.set_stylesheet(CSS)?;
-    let mut calculator = Calculator::default();
-    // The operator waiting for its second operand stays highlighted.
-    let mut active = None;
+    let mut app = App::default();
     if svg {
         // 355 / 113 is a close approximation of pi.
         for press in [3, 5, 5].map(Press::Digit) {
-            calculator.press(press);
+            app.calculator.press(press);
         }
-        calculator.press(Press::Operator(Op::Divide));
+        app.calculator.press(Press::Operator(Op::Divide));
         for press in [1, 1, 3].map(Press::Digit) {
-            calculator.press(press);
+            app.calculator.press(press);
         }
-        calculator.press(Press::Equals);
+        app.calculator.press(Press::Equals);
     }
-    session.submit(view(&calculator, active))?;
-    bindings(&mut session)?;
-    session.focus(BUTTON + 18)?;
+    app.mount(&mut session)?;
     loop {
         let frame = session.draw()?;
         if svg {
             println!("{}", frame.snapshot_svg());
             break;
         }
-        let action = match session
+        match session
             .poll_interaction(Duration::from_millis(50))?
             .map(|event| event.outcome)
         {
             Some(Event::Quit | Event::Action(QUIT)) => break,
-            Some(Event::Action(action)) => action,
+            Some(Event::Action(action)) => app.act(&mut session, action)?,
             _ => continue,
-        };
-        if handle(&mut calculator, &mut active, action) {
-            session.submit(view(&calculator, active))?;
         }
     }
     session.close()

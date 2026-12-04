@@ -11,7 +11,7 @@ use termite::{
 };
 
 // ANCHOR: css
-const CSS: &str = "
+pub(crate) const CSS: &str = "
     #app { background: #0a1020; padding: 1 2; }
     #title { height: 1; color: #67e8c0; bold: true; }
     #status { height: 1; color: #8298b8; margin-bottom: 1; }
@@ -53,14 +53,14 @@ struct Task {
     done: bool,
 }
 
-struct App {
+pub(crate) struct App {
     tasks: Vec<Task>,
     /// The input field's current key. A new key mounts a new, empty field.
-    field: u64,
+    pub(crate) field: u64,
 }
 
 impl App {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let tasks = ["Buy milk", "Write the release notes", "Water the plants"];
         Self {
             tasks: tasks
@@ -76,7 +76,7 @@ impl App {
 }
 
 // ANCHOR: view
-fn view(app: &App) -> Node {
+pub(crate) fn view(app: &App) -> Node {
     let done = app.tasks.iter().filter(|task| task.done).count();
     let tasks = app.tasks.iter().enumerate().map(|(index, task)| {
         let id = TASK + index as u64;
@@ -114,11 +114,20 @@ fn view(app: &App) -> Node {
 
 /// Handle one input. Returns false once the user asks to exit.
 fn step(session: &mut Session, app: &mut App, timeout: Duration) -> Result<bool, Error> {
-    let (mut changed, mut added) = (false, false);
-    match session
+    let outcome = session
         .poll_interaction(timeout)?
-        .map(|routed| routed.outcome)
-    {
+        .map(|routed| routed.outcome);
+    update(session, app, outcome)
+}
+
+/// Apply one routed outcome and any submitted text. Returns false on exit.
+pub(crate) fn update(
+    session: &mut Session,
+    app: &mut App,
+    outcome: Option<Event>,
+) -> Result<bool, Error> {
+    let (mut changed, mut added) = (false, false);
+    match outcome {
         Some(Event::Quit) => return Ok(false),
         Some(Event::Action(CLEAR)) => {
             app.tasks.retain(|task| !task.done);

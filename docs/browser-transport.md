@@ -51,3 +51,10 @@ Use `BrowserHost::bind` with a hosted in-memory session and call
 application actions before the next frame is sent. The reference host
 advances the existing virtual clock between client updates. Chromium
 conformance compares the resulting cells to an independent headless replay.
+
+The protocol does not need the server. With the `web` feature,
+`BrowserPage` answers the same packets in-process and reports the status
+and message this host would refuse a packet with. A page can install its
+own transport as `window.termiteTransport` before loading the painter;
+the [WebAssembly guide](webassembly.md) uses this to run sessions inside
+the page.

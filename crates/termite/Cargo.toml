@@ -18,7 +18,9 @@ name = "termite"
 backend-termina = ["dep:termina"]
 backend-termion = ["dep:termion"]
 backend-termwiz = ["dep:termwiz"]
-browser = ["dep:getrandom", "dep:tiny_http"]
+# The browser frame and input protocol without a server, for in-process hosts such as WebAssembly.
+web = []
+browser = ["web", "dep:getrandom", "dep:tiny_http"]
 # Grammar-backed TextArea syntax profiles with the packaged Tree-sitter catalog.
 syntax = [
     "dep:streaming-iterator",
@@ -63,7 +65,6 @@ tree-sitter-toml-ng = { version = "=0.7.0", optional = true }
 tree-sitter-xml = { version = "=0.7.0", optional = true }
 tree-sitter-yaml = { version = "=0.7.2", optional = true }
 termite-render = { path = "../termite-render", version = "0.1.0" }
-crossterm = "0.29"
 csscolorparser = "0.6.2"
 unicode-segmentation = "1.12"
 unicode-width = "0.2"
@@ -73,6 +74,10 @@ pulldown-cmark = { version = "0.13", default-features = false }
 regex = "1.13.2"
 fluent-uri = "0.4.1"
 unicase = "2.10"
+
+# Terminal I/O; WebAssembly builds paint through the browser protocol instead.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+crossterm = "0.29"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
