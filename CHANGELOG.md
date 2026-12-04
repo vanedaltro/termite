@@ -32,6 +32,18 @@ operations, so clients built against an older 1.x ABI keep working.
   module the website runs live on its landing page and new playground, with
   no server. `just wasm` builds it, `just site-serve` includes it, and
   `just wasm-check` drives it in Chromium. No C ABI change.
+- An opt-in live inspector (devtools, ABI 1.128). Start it with
+  `Session::start_devtools`, the `devtools_start` document operation or
+  `TERMITE_DEVTOOLS=1`. A browser inspector served on 127.0.0.1 behind a
+  random token shows the component tree, the stylesheet rules that match a
+  component with their specificity and winning values, widget state, a
+  filterable event log of input, actions, focus changes and widget outcomes,
+  and frame timings. Stylesheet edits apply through the watched-file reload
+  path. Selecting a component outlines it in the terminal, and F12 toggles a
+  terminal inspect mode that names the component under the mouse. The
+  `devtools` Cargo feature provides the server, and the C library includes
+  it. A session that never starts the inspector is unchanged. See
+  [the live inspector guide](docs/devtools.md).
 
 ### Changed
 

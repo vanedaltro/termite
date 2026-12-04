@@ -902,6 +902,35 @@ impl Frame {
         }
     }
 
+    /// Tint the background of the cells on the edge of `bounds`, the
+    /// inspector's outline. Glyphs and input targets keep their values.
+    pub(crate) fn paint_devtools_outline(&mut self, bounds: Rect, color: Color) {
+        let viewport = Rect::new(0, 0, self.size.columns, self.size.rows);
+        let clip = bounds.intersection(viewport);
+        if clip.empty() {
+            return;
+        }
+        let columns = usize::from(self.size.columns);
+        let cells = Arc::make_mut(&mut self.cells);
+        for y in clip.y..clip.bottom() {
+            for x in clip.x..clip.right() {
+                let edge = y == bounds.y
+                    || y == bounds.bottom() - 1
+                    || x == bounds.x
+                    || x == bounds.right() - 1;
+                if edge {
+                    cells[y as usize * columns + x as usize].style.background = color;
+                }
+            }
+        }
+    }
+
+    /// Write the inspector's one-line label at a cell, clipped to the frame.
+    pub(crate) fn paint_devtools_label(&mut self, x: i32, y: i32, text: &str, style: Style) {
+        let viewport = Rect::new(0, 0, self.size.columns, self.size.rows);
+        self.write_text(x, y, viewport, text, style);
+    }
+
     /// Paint the automatic tooltip surface with one padding column on each side.
     /// Like explicit tooltips, it keeps the input targets of the cells it covers.
     pub(crate) fn paint_tooltip(

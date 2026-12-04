@@ -638,11 +638,15 @@ impl Session {
 
     pub(crate) fn queue_widget(&mut self, key: Key, outcome: WidgetOutcome) {
         if let Some(owner) = self.component(key) {
-            self.widget_events.push_back(WidgetEvent {
+            let event = WidgetEvent {
                 key,
                 generation: owner.id.generation,
                 outcome,
-            });
+            };
+            if self.devtools.is_some() {
+                self.record_devtools_widget(&event);
+            }
+            self.widget_events.push_back(event);
         }
     }
 
@@ -666,6 +670,9 @@ impl Session {
 
     pub(crate) fn queue_field_validation(&mut self, key: Key, trigger: crate::ValidationTrigger) {
         if let Some(event) = self.field_validation_event(key, trigger) {
+            if self.devtools.is_some() {
+                self.record_devtools_widget(&event);
+            }
             self.widget_events.push_back(event);
         }
     }

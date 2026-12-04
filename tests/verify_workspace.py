@@ -61,7 +61,20 @@ def dashboard_consumers(stage, lua):
     }
 
 
-def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
+def strip_keys(value, keys):
+    if isinstance(value, dict):
+        return {key: strip_keys(item, keys) for key, item in value.items() if key not in keys}
+    if isinstance(value, list):
+        return [strip_keys(item, keys) for item in value]
+    return value
+
+
+def verify_replay(stage, lua, fixture="workspace", options=None, arguments=(), volatile=()):
+    """Replay a fixture through every API and compare their replies.
+
+    Keys in `volatile` hold wall-clock measurements, which the fixture's
+    subset expectations leave out and the cross-language comparison ignores.
+    """
     source = Path(__file__).parent / "fixtures" / f"{fixture}.ndjson"
     steps = [json.loads(line) for line in source.read_text().splitlines()]
     workload = "".join(json.dumps(step["request"], ensure_ascii=False) + "\n" for step in steps)
@@ -73,7 +86,7 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=()):
         result = subprocess.run([*command, *arguments], input=workload, cwd=stage, timeout=15,
                                 capture_output=True, text=True)
         assert result.returncode == 0, (name, result.stderr)
-        replies = [json.loads(line) for line in result.stdout.splitlines()]
+        replies = [strip_keys(json.loads(line), volatile) for line in result.stdout.splitlines()]
         assert len(replies) == len(steps), (name, len(replies), len(steps))
         for index, (step, reply) in enumerate(zip(steps, replies), 1):
             match(step["expect"], reply, (name, index, step["request"]["op"]))
@@ -501,6 +514,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "lexical-syntax-theme")
     verify_replay(stage, sys.argv[2], "themeable-cursors")
     verify_replay(stage, sys.argv[2], "snapshot-text")
+    verify_replay(stage, sys.argv[2], "devtools", volatile={"render_us"})
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)
     print("Live workspace: enhanced and fallback input, command palette, and mode restoration verified")

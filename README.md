@@ -585,6 +585,17 @@ just site-serve   # then open http://localhost:8000/termite/playground.html
 
 [WebAssembly guide](docs/webassembly.md)
 
+## Inspect a running app
+
+Run any Termite application with `TERMITE_DEVTOOLS=1` to start the live
+inspector. Press F12 in the terminal to outline and name the component under
+the mouse. When the `devtools` feature is built in (the C library includes
+it), open the inspector URL in a browser to browse the component tree, see
+which stylesheet rules style a component, follow the event log and frame
+timings, and edit the stylesheet while the app runs. The inspector listens
+only on 127.0.0.1 behind a random token and stays off unless you turn it on.
+[Live inspector guide](docs/devtools.md)
+
 ## Verify the language bindings
 
 The [source installation guide](docs/install.md) shows how to use a

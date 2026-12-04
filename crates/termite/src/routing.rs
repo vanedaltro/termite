@@ -524,6 +524,11 @@ impl Session {
     ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {
         let polled = self.route_next_interaction(timeout);
         self.sync_capture_notifications();
+        if self.devtools.is_some()
+            && let Ok(Some((routed, _))) = &polled
+        {
+            self.record_devtools_routed(routed);
+        }
         polled
     }
 
@@ -551,6 +556,18 @@ impl Session {
         };
         self.reconcile_hidden_focus();
         let target = self.target_for(&input, outside_viewport)?;
+        if self.devtools.is_some()
+            && let Some(outcome) = self.devtools_intercept(&input, target)
+        {
+            return Ok(Some((
+                RoutedInput {
+                    input,
+                    target,
+                    outcome,
+                },
+                Vec::new(),
+            )));
+        }
         let click = self.track_click(&input, outside_viewport)?;
         // Resolve toast clicks against the frame that produced the target.
         let notification_action = self.route_notification_pointer(&input, outside_viewport)?;

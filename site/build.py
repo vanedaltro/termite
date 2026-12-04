@@ -334,6 +334,8 @@ GUIDES = [
      "Serve the same session to Chromium over a small JSON protocol.", "Transports"),
     ("webassembly", "docs/webassembly.md", "WebAssembly",
      "Run a Termite app inside a web page, with no server, through the browser transport's painter.", "Transports"),
+    ("devtools", "docs/devtools.md", "Live inspector",
+     "Inspect a running app in the browser or the terminal: component tree, matched style rules, events and frame timings.", "Transports"),
     ("alloc-rendering", "docs/alloc-rendering.md", "Alloc-only rendering",
      "Use the no_std termite-render crate on targets that only provide an allocator.", "Transports"),
     ("support-matrix", "docs/support-matrix.md", "Support matrix",

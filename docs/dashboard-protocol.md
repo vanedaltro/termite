@@ -2293,3 +2293,21 @@ A Ctrl+C press with a nonempty selection copies its text with
 off, Ctrl+C keeps interrupting. Application bindings on Ctrl+C and widgets
 that handle the key still take precedence. In Rust, use
 `Session::set_screen_selection` and `Session::screen_selection`.
+
+## Live inspector
+
+ABI 1.128 adds the opt-in live inspector. Send `devtools_start` to record
+an event log and frame timings, turn on terminal inspect mode with F12, and
+serve a token-protected browser inspector on `127.0.0.1` when the library
+includes the `devtools` feature. The C library includes it by default.
+Send `{"op": "devtools_start", "server": false}` to capture events without
+a server. `devtools_tree` lists the mounted components with their selector
+identity and bounds. `devtools_style` lists the stylesheet rules that match
+a component, with their specificity and the winning declarations.
+`devtools_events`, `devtools_timings`, `devtools_select`,
+`devtools_inspect_mode`, `devtools_stylesheet`, `devtools_apply_stylesheet`
+and `devtools_stop` complete the set. A session that never starts the
+inspector keeps no inspector state and runs no thread, and its replies do
+not change. Setting `TERMITE_DEVTOOLS=1` starts the inspector for every
+live terminal session. The [live inspector guide](devtools.md) describes
+each reply and the security model.
