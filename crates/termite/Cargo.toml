@@ -85,7 +85,7 @@ crossterm = "0.29"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
-termina = { version = "0.3.3", optional = true }
+termina = { version = "0.4.0", optional = true }
 termion = { version = "4.0.6", optional = true }
 termwiz = { version = "0.23.3", optional = true }
 
