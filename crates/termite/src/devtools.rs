@@ -8,7 +8,7 @@
 
 use std::{
     collections::{HashMap, VecDeque},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
@@ -849,8 +849,8 @@ impl Session {
         });
     }
 
-    pub(crate) fn devtools_clock(&self) -> Option<Instant> {
-        self.devtools.is_some().then(Instant::now)
+    pub(crate) fn devtools_clock(&self) -> Option<Stopwatch> {
+        self.devtools.is_some().then(Stopwatch::start)
     }
 
     /// Whether the inspector paints over the frame.
@@ -969,4 +969,27 @@ fn write_private(path: &std::path::Path, text: &str) -> std::io::Result<()> {
     }
     let mut file = options.open(path)?;
     writeln!(file, "{text}")
+}
+
+/// Measures frame timings. WebAssembly has no monotonic clock in the
+/// standard library, so its timings read zero instead of panicking.
+pub(crate) struct Stopwatch {
+    #[cfg(not(target_arch = "wasm32"))]
+    started: std::time::Instant,
+}
+
+impl Stopwatch {
+    fn start() -> Self {
+        Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            started: std::time::Instant::now(),
+        }
+    }
+
+    pub(crate) fn elapsed(&self) -> Duration {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.started.elapsed();
+        #[cfg(target_arch = "wasm32")]
+        Duration::ZERO
+    }
 }
