@@ -305,6 +305,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2])
     verify_replay(stage, sys.argv[2], "focus")
     verify_replay(stage, sys.argv[2], "focusable-containers")
+    verify_replay(stage, sys.argv[2], "split-panes")
     verify_replay(stage, sys.argv[2], "screen-modes")
     verify_replay(stage, sys.argv[2], "screen-maximize")
     verify_replay(stage, sys.argv[2], "deferred-mount")

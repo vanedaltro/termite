@@ -622,6 +622,44 @@ impl SplitPointer {
         }
     }
 
+    /// Forget a hovered divider that moved away from the pointer, as after
+    /// a resize. Returns whether the hover changed.
+    pub(crate) fn retain_hover(
+        &mut self,
+        root: Option<&Node>,
+        frame: &crate::Frame,
+        cell: Option<(u16, u16)>,
+    ) -> bool {
+        let Some((owner, divider)) = self.hover else {
+            return false;
+        };
+        let still = cell.is_some_and(|(column, row)| {
+            let Some(Kind::Split(split)) = root
+                .and_then(|root| root.find(owner.key))
+                .map(|node| &node.kind)
+            else {
+                return false;
+            };
+            let Some(geometry) = frame.content_geometry(owner.key) else {
+                return false;
+            };
+            if frame.hit_test(column, row) != Some(owner.key) {
+                return false;
+            }
+            let (column, row) = (i32::from(column), i32::from(row));
+            geometry.clip.contains(column, row)
+                && split
+                    .arrange(geometry.bounds)
+                    .dividers
+                    .get(divider)
+                    .is_some_and(|rect| rect.contains(column, row))
+        });
+        if !still {
+            self.hover = None;
+        }
+        !still
+    }
+
     fn hovered(&self, key: Key) -> Option<usize> {
         self.hover
             .filter(|(owner, _)| owner.key == key)
