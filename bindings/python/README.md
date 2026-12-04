@@ -64,7 +64,9 @@ set `TERMITE_UPDATE_SNAPSHOTS=1` to accept it. See the
 
 ## The native library
 
-`termite_tui` loads `libtermite_ffi` from its own package directory. Set
+`termite_tui` loads the bundled library from its own package directory:
+`libtermite_ffi.so` on Linux, `libtermite_ffi.dylib` on macOS and
+`termite_ffi.dll` on Windows. Set
 `TERMITE_LIBRARY` to the path of another build to use that one instead, for
 example a debug build from a source checkout. A session's `abi_version`
 property reports the packed C ABI version of the loaded library (major in

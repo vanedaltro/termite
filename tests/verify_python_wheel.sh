@@ -19,12 +19,15 @@ if [ -n "${TERMITE_WHEEL_RUN_ARCH:-}" ]; then
 fi
 
 "$python" -m venv "$work/venv"
-"$work/venv/bin/python" -m pip install --quiet --disable-pip-version-check "$wheel"
+# Windows virtual environments keep the interpreter in Scripts (run from Git Bash).
+venv_python="$work/venv/bin/python"
+[ -x "$venv_python" ] || venv_python="$work/venv/Scripts/python.exe"
+"$venv_python" -m pip install --quiet --disable-pip-version-check "$wheel"
 
 # Run outside the source tree, without TERMITE_LIBRARY, so only the installed
 # package and its bundled library can load.
 cd "$work"
-env -u TERMITE_LIBRARY -u PYTHONPATH ${run[@]+"${run[@]}"} "$work/venv/bin/python" -I - <<'EOF'
+env -u TERMITE_LIBRARY -u PYTHONPATH ${run[@]+"${run[@]}"} "$venv_python" -I - <<'EOF'
 from importlib.metadata import version
 from pathlib import Path
 import sys
@@ -32,7 +35,7 @@ import sys
 import termite_tui
 
 package = Path(termite_tui.__file__).parent
-library = "libtermite_ffi.dylib" if sys.platform == "darwin" else "libtermite_ffi.so"
+library = {"win32": "termite_ffi.dll", "darwin": "libtermite_ffi.dylib"}.get(sys.platform, "libtermite_ffi.so")
 assert (package / library).is_file(), f"{library} is not bundled in {package}"
 with termite_tui.Session(headless=True, columns=16, rows=3) as session:
     abi = session.abi_version
@@ -45,8 +48,8 @@ import platform
 print(f"termite-tui {version('termite-tui')} on Python {sys.version.split()[0]} ({platform.machine()}): "
       f"ABI {abi >> 16}.{abi & 0xFFFF}, library {package / library}")
 EOF
-env -u TERMITE_LIBRARY -u PYTHONPATH ${run[@]+"${run[@]}"} "$work/venv/bin/python" -I \
-    "$root/examples/python/counter.py" --headless > "$work/counter.out"
+env -u TERMITE_LIBRARY -u PYTHONPATH ${run[@]+"${run[@]}"} "$venv_python" -I \
+    "$root/examples/python/counter.py" --headless | tr -d '\r' > "$work/counter.out"
 # The replay presses [+] then [-] and ends with Escape, which quits (kind 4).
 actions="$(grep '^event 3 ' "$work/counter.out" | tr '\n' ' ')"
 last="$(tail -n 1 "$work/counter.out")"

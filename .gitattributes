@@ -1,0 +1,6 @@
+# Check text out with LF line endings on every platform, Windows included:
+# fixtures, snapshots and include_str! sources compare bytes, and the shell
+# scripts must run under Git Bash.
+* text=auto eol=lf
+# cmd.exe misreads labels in LF-only batch files.
+*.cmd text eol=crlf

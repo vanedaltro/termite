@@ -298,6 +298,8 @@ impl Fullscreen {
         }
     }
 
+    // Crossterm is the only device without the optional backends (always on Windows).
+    #[allow(clippy::infallible_destructuring_match)]
     pub(crate) fn scroll(&mut self, region: Range<u16>, amount: i16) -> io::Result<()> {
         let output = match &mut self.device {
             Device::Crossterm(output) => output,

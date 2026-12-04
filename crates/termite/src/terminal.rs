@@ -76,6 +76,15 @@ impl LiveTerminal {
         if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
             return Err(Error::NoTerminal);
         }
+        // Frames, hyperlinks and cursor shapes are written as VT sequences, so
+        // a Windows console must accept them (Windows 10 1809 or later).
+        // Crossterm switches on virtual terminal processing for this check.
+        #[cfg(windows)]
+        if !crossterm::ansi_support::supports_ansi() {
+            return Err(Error::Io(io::Error::other(
+                "the console does not support virtual terminal sequences",
+            )));
+        }
         if TERMINAL_OWNED.swap(true, Ordering::AcqRel) {
             return Err(Error::TerminalInUse);
         }

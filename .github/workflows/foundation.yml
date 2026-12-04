@@ -218,3 +218,105 @@ jobs:
           RUSTUP_TOOLCHAIN: 1.88.0
           TERMITE_FEATURES: syntax
         run: tests/verify-consumers.sh --installed
+
+  windows:
+    # Windows 10/11 with the MSVC toolchain. Live terminal behaviour runs in a
+    # pseudoconsole (ConPTY) instead of the POSIX PTY checks above.
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Python reads and writes the UTF-8 fixtures and replies, not the ANSI code page.
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check out the license links as symbolic links
+        # Git for Windows writes symbolic links as text files by default; the
+        # wheel would then ship the link target instead of the license.
+        run: |
+          git config core.symlinks true
+          git ls-files -s | awk '$1 == "120000" {print $4}' | xargs rm -f
+          git checkout -- .
+          head -n 1 bindings/python/LICENSE-MIT | grep -q 'MIT License'
+      - name: Install Rust 1.88 and a pinned clippy
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal
+          rustup toolchain install 1.99.1 --profile minimal --component clippy
+      - uses: actions/setup-python@v7
+        id: python39
+        with:
+          python-version: '3.9'
+      - uses: actions/setup-python@v7
+        id: python313
+        with:
+          python-version: '3.13'
+      - name: Test Rust and FFI
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: cargo test --workspace --all-targets --locked
+      - name: Test optional syntax profiles (Tree-sitter grammars built with MSVC)
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          cargo test --locked -p termite-tui --features syntax --test syntax_profiles
+          cargo test --locked -p termite-tui-ffi --features syntax --lib
+      - name: Check all workspace features
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: cargo check --workspace --all-features --all-targets --locked
+      - name: Lint every crate, target and feature for Windows
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Build the C ABI library, examples and terminal probes
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          cargo build --locked -p termite-tui-ffi
+          cargo build --locked -p termite-tui --example dashboard_replay --example transport
+          probes=$(cargo test --locked -p termite-tui --lib --no-run --message-format=json \
+              | python -c 'import json, sys; print(next(m["executable"] for m in map(json.loads, sys.stdin) if m.get("reason") == "compiler-artifact" and m["target"]["kind"] == ["lib"] and m.get("executable")))')
+          echo "TERMITE_PROBES=$probes" >> "$GITHUB_ENV"
+          ls target/debug/termite_ffi.dll target/debug/termite_ffi.dll.lib
+          mkdir -p target/msvc-include
+          cp crates/termite-ffi/include/termite.h bindings/c/termite_authoring.h bindings/cpp/termite*.hpp target/msvc-include/
+      - name: Build the C and C++ examples with MSVC
+        shell: cmd
+        run: call tests\build-msvc-examples.cmd target\msvc-include target\debug target\debug || exit /b 1
+      - name: Run the C and C++ examples headless
+        run: |
+          for language in c cpp; do
+              target/debug/$language-counter.exe --headless | tr -d '\r' > "$RUNNER_TEMP/$language-counter.out"
+              actions="$(grep '^event 3 ' "$RUNNER_TEMP/$language-counter.out" | tr '\n' ' ')"
+              last="$(tail -n 1 "$RUNNER_TEMP/$language-counter.out")"
+              [ "$actions" = "event 3 2 event 3 1 " ] && [ "$last" = "event 4 0" ] \
+                  || { echo "$language counter: actions '$actions', last '$last'"; exit 1; }
+              echo "$language counter --headless: actions [+] [-], then quit"
+          done
+      - name: Replay fixtures natively and through C, C++ and Python
+        env:
+          TERMITE_LIBRARY: target/debug/termite_ffi.dll
+          PYTHONPATH: bindings/python
+        run: |
+          python tests/replay_fixtures.py target/debug/examples/dashboard_replay.exe \
+              --consumer C=target/debug/c-dashboard.exe \
+              --consumer C++=target/debug/cpp-dashboard.exe \
+              --consumer "Python=python examples/python/dashboard.py"
+      - name: Drive the live terminal in a pseudoconsole
+        run: |
+          python -m pip install --disable-pip-version-check pywinpty==2.0.15 pyte==0.8.2
+          python tests/verify_windows_console.py target/debug "$TERMITE_PROBES"
+      - name: Build the wheel
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+          PYTHON: ${{ steps.python313.outputs.python-path }}
+        run: |
+          bindings/python/build-wheel.sh wheels
+          ls wheels/*-win_amd64.whl
+          python -m zipfile -l wheels/*.whl
+      - name: Install the wheel in fresh virtual environments and run it headless
+        run: |
+          for python in '${{ steps.python39.outputs.python-path }}' '${{ steps.python313.outputs.python-path }}'; do
+              tests/verify_python_wheel.sh wheels/*.whl "$(cygpath -u "$python")"
+          done

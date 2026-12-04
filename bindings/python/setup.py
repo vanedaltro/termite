@@ -12,7 +12,12 @@ import sys
 from setuptools import Distribution, setup
 from setuptools.command.bdist_wheel import bdist_wheel
 
-LIBRARY = "libtermite_ffi.dylib" if sys.platform == "darwin" else "libtermite_ffi.so"
+if sys.platform == "win32":
+    LIBRARY = "termite_ffi.dll"
+elif sys.platform == "darwin":
+    LIBRARY = "libtermite_ffi.dylib"
+else:
+    LIBRARY = "libtermite_ffi.so"
 
 
 class BinaryDistribution(Distribution):

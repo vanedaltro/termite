@@ -82,11 +82,52 @@ fn local_time(seconds: i64) -> Option<WallTime> {
     })
 }
 
+/// Windows has no `tm_gmtoff` or zone abbreviation, so the offset is the
+/// difference between the local calendar time and the UTC instant, and the
+/// clock shows the offset without a zone name.
+#[cfg(windows)]
+fn local_time(seconds: i64) -> Option<WallTime> {
+    let time = libc::time_t::try_from(seconds).ok()?;
+    // SAFETY: `tm` is plain data that `localtime_s` fully initializes on
+    // success, and both pointers are valid for the duration of the call.
+    let tm = unsafe {
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_s(&mut tm, &time) != 0 {
+            return None;
+        }
+        tm
+    };
+    let days = days_from_civil(
+        i64::from(tm.tm_year) + 1900,
+        i64::from(tm.tm_mon) + 1,
+        i64::from(tm.tm_mday),
+    );
+    let local = days * 86_400
+        + i64::from(tm.tm_hour) * 3_600
+        + i64::from(tm.tm_min) * 60
+        + i64::from(tm.tm_sec);
+    WallTime::new(seconds, i32::try_from(local - seconds).ok()?).ok()
+}
+
+/// Days from 1970-01-01 to a proleptic Gregorian date (Howard Hinnant's
+/// `days_from_civil`).
+#[cfg(any(windows, test))]
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let year_of_era = year - era * 400;
+    let month_index = (month + 9) % 12;
+    let day_of_year = (153 * month_index + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * 146_097 + day_of_era - 719_468
+}
+
 #[cfg(not(any(
     target_os = "linux",
     target_os = "android",
     target_vendor = "apple",
-    target_os = "freebsd"
+    target_os = "freebsd",
+    windows
 )))]
 fn local_time(_seconds: i64) -> Option<WallTime> {
     None
@@ -206,5 +247,27 @@ impl Session {
     #[cfg(feature = "browser")]
     pub(crate) fn use_host_wall_time(&mut self) {
         self.wall_clock = WallClock::Host;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::days_from_civil;
+
+    #[test]
+    fn civil_dates_count_days_from_the_unix_epoch() {
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(days_from_civil(1969, 12, 31), -1);
+        assert_eq!(days_from_civil(2000, 3, 1), 11_017);
+        assert_eq!(days_from_civil(2024, 2, 29), 19_782);
+        assert_eq!(days_from_civil(2026, 12, 4), 20_791);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_local_time_has_a_whole_minute_offset() {
+        let time = super::local_time(1_800_000_000).expect("localtime_s");
+        assert_eq!(time.unix_seconds(), 1_800_000_000);
+        assert_eq!(time.offset_seconds() % 60, 0);
     }
 }

@@ -20,6 +20,7 @@ classifiers = [
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -41,4 +42,4 @@ packages = ["termite_tui"]
 
 [tool.setuptools.package-data]
 # build-wheel.sh stages the native library here; it is never committed.
-termite_tui = ["libtermite_ffi.so", "libtermite_ffi.dylib"]
+termite_tui = ["libtermite_ffi.so", "libtermite_ffi.dylib", "termite_ffi.dll"]
