@@ -85,6 +85,14 @@ def main():
         ("-p", "termite-tui", "--target", "all", "--features", "browser"),
         ("termite-tui", "tiny_http", "termite-render"),
     )
+    wasm = verify_tree(
+        "WebAssembly demos",
+        ("-p", "termite-web", "--target", "wasm32-unknown-unknown", "-e", "normal,build"),
+        ("termite-web", "termite-tui", "termite-render"),
+    )
+    terminal = wasm.keys() & {"crossterm", "libc", "tiny_http", "getrandom", *BACKENDS}
+    if terminal:
+        raise SystemExit(f"WebAssembly demos resolve terminal or server crates: {', '.join(sorted(terminal))}")
     embedded = verify_tree(
         "Alloc-only renderer",
         ("-p", "termite-embedded-example", "--target", "thumbv7em-none-eabihf"),

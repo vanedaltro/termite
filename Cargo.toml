@@ -1,5 +1,11 @@
 [workspace]
-members = ["crates/termite", "crates/termite-ffi", "crates/termite-render", "examples/embedded"]
+members = [
+    "crates/termite",
+    "crates/termite-ffi",
+    "crates/termite-render",
+    "crates/termite-web",
+    "examples/embedded",
+]
 resolver = "3"
 
 [workspace.package]
@@ -8,3 +14,12 @@ rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/vanedaltro/termite"
 homepage = "https://github.com/vanedaltro/termite"
+
+# The WebAssembly demos (`just wasm`): small, with no unwinding tables.
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

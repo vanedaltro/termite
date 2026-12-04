@@ -2,8 +2,9 @@
 
 const screen = document.querySelector("#screen");
 const status = document.querySelector("#status");
-const token = location.hash.slice(1);
-history.replaceState(null, "", location.pathname);
+// A page that runs the session itself (the WebAssembly demos) installs its own
+// transport before loading this script; otherwise BrowserHost serves it over HTTP.
+const transport = window.termiteTransport ?? httpTransport();
 const cellWidth = 8;
 const cellHeight = 16;
 const keys = {
@@ -85,13 +86,30 @@ function render(frame) {
     screen.dataset.rows = frame.rows;
 }
 
-function request(message, keepalive = false) {
-    return fetch("/session", {
-        method: "POST",
-        headers: {"Content-Type": "application/json", "X-Termite-Token": token},
-        body: JSON.stringify({version: 1, message}),
-        keepalive,
-    });
+// Each transport answers a packet with the parsed frame response, throwing when
+// the host refuses it, and says goodbye without waiting for an answer.
+function httpTransport() {
+    const token = location.hash.slice(1);
+    history.replaceState(null, "", location.pathname);
+    function request(message, keepalive = false) {
+        return fetch("/session", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-Termite-Token": token},
+            body: JSON.stringify({version: 1, message}),
+            keepalive,
+        });
+    }
+    return {
+        unavailable: token ? null : "Open the session URL printed by Termite.",
+        async send(message) {
+            const response = await request(message);
+            if (!response.ok) throw new Error("Session request failed (" + response.status + ")");
+            return response.json();
+        },
+        disconnect() {
+            void request({kind: "disconnect"}, true).catch(() => {});
+        },
+    };
 }
 
 function seal(message) {
@@ -102,9 +120,7 @@ function seal(message) {
 }
 
 async function send(message) {
-    const response = await request(message);
-    if (!response.ok) throw new Error("Session request failed (" + response.status + ")");
-    const payload = await response.json();
+    const payload = await transport.send(message);
     if (payload.version !== 1 || payload.sequence !== sequence + 1) {
         throw new Error("Unexpected terminal frame sequence");
     }
@@ -228,17 +244,18 @@ window.addEventListener("resize", () => {
     }, 20);
 });
 window.addEventListener("pagehide", () => {
-    if (connected) void request({kind: "disconnect"}, true).catch(() => {});
+    if (connected) transport.disconnect();
     connected = false;
 });
 
 async function connect() {
-    if (!token) return seal("Open the session URL printed by Termite.");
+    if (transport.unavailable) return seal(transport.unavailable);
     latestDimensions = dimensions();
     const input = {mouse: true, paste: true, focus: true, key_phases: true};
     await send({kind: "connect", input, ...latestDimensions});
     connected = true;
-    screen.focus();
+    // Embedded demos wait for a click instead of taking focus from their page.
+    if (transport.autofocus !== false) screen.focus();
     heartbeat = setInterval(() => {
         if (!queued) enqueue({kind: "refresh"});
     }, 120);

@@ -1,9 +1,10 @@
 //! A caller-driven terminal UI with a native Rust component API.
 mod authoring;
+#[cfg(not(target_arch = "wasm32"))]
 mod backend_output;
 mod border_merge;
 mod breakpoints;
-#[cfg(feature = "browser")]
+#[cfg(feature = "web")]
 pub mod browser;
 mod calendar;
 mod chart;
@@ -41,6 +42,7 @@ mod notification;
 mod output;
 mod overlay;
 mod palette;
+#[cfg(not(target_arch = "wasm32"))]
 mod panel;
 mod panes;
 mod parts;
@@ -61,6 +63,11 @@ mod syntax;
 mod syntax_profile;
 mod system_commands;
 mod table;
+// WebAssembly has no terminal: an uninhabited stand-in keeps the live paths compiling.
+#[cfg(not(target_arch = "wasm32"))]
+mod terminal;
+#[cfg(target_arch = "wasm32")]
+#[path = "terminal_wasm.rs"]
 mod terminal;
 pub mod testing;
 mod theme;

@@ -1,0 +1,222 @@
+"use strict";
+
+// Drive the website's live WebAssembly demos in Chromium.
+//
+// Usage: node tests/verify_wasm.cjs SITE_WITH_WASM [SITE_WITHOUT_WASM] [--chromium-single-process]
+//
+// SITE_WITH_WASM is `python3 site/build.py --wasm termite_web.wasm --out DIR`
+// output; SITE_WITHOUT_WASM, when given, is a build without --wasm. The check
+// serves each directory over HTTP, opens the playground, clicks and types into
+// the calculator, counter and to-do demos, and reads the result back from the
+// painted DOM cells. Without the module it expects the fallback notes. Needs
+// Playwright with Chromium on NODE_PATH.
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+
+const TYPES = {
+    ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8", ".wasm": "application/wasm", ".png": "image/png",
+    ".svg": "image/svg+xml", ".json": "application/json",
+};
+
+function serve(root) {
+    const server = http.createServer((request, response) => {
+        const url = new URL(request.url, "http://localhost");
+        let file = path.join(root, decodeURIComponent(url.pathname));
+        if (!file.startsWith(root)) file = root;
+        if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+        fs.readFile(file, (error, data) => {
+            if (error) {
+                response.writeHead(404, {"Content-Type": "text/plain"});
+                response.end("not found");
+                return;
+            }
+            response.writeHead(200, {"Content-Type": TYPES[path.extname(file)] || "application/octet-stream"});
+            response.end(data);
+        });
+    });
+    return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+}
+
+// The painted screen as text rows, rebuilt from each cell span's position.
+async function screenText(frame) {
+    return frame.evaluate(() => {
+        const screen = document.querySelector("#screen");
+        const columns = Number(screen.dataset.columns || 0);
+        const rows = Array.from({length: Number(screen.dataset.rows || 0)}, () => Array(columns).fill(" "));
+        for (const span of screen.querySelectorAll("span:not(.cursor)")) {
+            const column = Math.round(parseFloat(span.style.left) / 8);
+            const row = Math.round(parseFloat(span.style.top) / 16);
+            if (rows[row]) rows[row][column] = span.textContent;
+        }
+        return rows.map((row) => row.join(""));
+    });
+}
+
+async function waitForText(frame, pattern, label) {
+    const deadline = Date.now() + 10_000;
+    let rows = [];
+    while (Date.now() < deadline) {
+        rows = await screenText(frame);
+        if (rows.some((row) => pattern.test(row))) return rows;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(`${label}: ${pattern} never painted:\n${rows.join("\n")}`);
+}
+
+// Click the first painted occurrence of `text` (on `row` when given).
+async function clickText(page, frame, text, row = null) {
+    const rows = await screenText(frame);
+    const found = rows.map((line, index) => [index, line.indexOf(text)])
+        .find(([index, column]) => column >= 0 && (row === null || index === row));
+    assert.ok(found, `"${text}" is not on screen:\n${rows.join("\n")}`);
+    const box = await frame.locator("#screen").boundingBox();
+    const [line, column] = found;
+    await page.mouse.click(box.x + column * 8 + 4, box.y + line * 16 + 8);
+}
+
+async function demoFrame(page, name) {
+    const element = page.locator(`iframe[src*="app=${name}"]`);
+    await element.scrollIntoViewIfNeeded();
+    const frame = await (await element.elementHandle()).contentFrame();
+    await frame.waitForFunction(() => document.querySelector("#screen")?.dataset.columns, null, {timeout: 15_000});
+    return frame;
+}
+
+async function verifyCalculator(page) {
+    const frame = await demoFrame(page, "calculator");
+    const screen = frame.locator("#screen");
+    const expression = (rows) => rows.find((row) => /[=×÷+−]/.test(row) && !/[▔▁]/.test(row) && row.trim().length < 30) || "";
+    // Click 7, the multiply key, then type the rest.
+    await clickText(page, frame, " 7 ");
+    await clickText(page, frame, "×");
+    await waitForText(frame, /7 ×\s*$/, "calculator operator");
+    assert.equal(await screen.evaluate((node) => document.activeElement === node), true);
+    await page.keyboard.type("6");
+    await page.keyboard.press("Enter");
+    let rows = await waitForText(frame, /7 × 6 =/, "calculator result");
+    assert.match(expression(rows), /7 × 6 =/);
+    // A second calculation from the keyboard alone uses the stored result.
+    await page.keyboard.type("/7=");
+    rows = await waitForText(frame, /42 ÷ 7 =/, "calculator chained result");
+    // `c` clears the expression line.
+    await page.keyboard.type("c");
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline && (await screenText(frame)).some((row) => /÷ 7 =/.test(row))) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.ok(!(await screenText(frame)).some((row) => /÷ 7 =/.test(row)), "clear resets the expression");
+    console.log("WebAssembly calculator: clicks, typed keys, Enter, chaining and clear painted in the DOM");
+}
+
+async function verifyCounter(page) {
+    const frame = await demoFrame(page, "counter");
+    await waitForText(frame, /Count: 0/, "counter start");
+    await clickText(page, frame, "[+]");
+    await waitForText(frame, /Count: 1/, "counter increment");
+    await clickText(page, frame, "[+]");
+    await waitForText(frame, /Count: 2/, "counter second increment");
+    await clickText(page, frame, "[-]");
+    await waitForText(frame, /Count: 1/, "counter decrement");
+    console.log("WebAssembly counter: button clicks update the painted count");
+}
+
+async function verifyTodo(page) {
+    const frame = await demoFrame(page, "todo");
+    await waitForText(frame, /0 of 3 done/, "to-do start");
+    await clickText(page, frame, "What needs doing?");
+    await page.keyboard.type("Ship the wasm demo");
+    await page.keyboard.press("Enter");
+    await waitForText(frame, /\[ \] Ship the wasm demo/, "to-do added task");
+    await waitForText(frame, /0 of 4 done/, "to-do count after adding");
+    await clickText(page, frame, "Buy milk");
+    await waitForText(frame, /\[x\] Buy milk/, "to-do ticked task");
+    await waitForText(frame, /1 of 4 done/, "to-do count after ticking");
+    console.log("WebAssembly to-do list: typing, Enter and clicks add and tick tasks");
+}
+
+async function verifyHeartbeat(page, origin) {
+    // The painter's heartbeat keeps sending refresh packets while idle; each one
+    // advances the session clock (crates/termite-web/tests/demos.rs checks the clock).
+    await page.goto(`${origin}/demo/index.html?app=todo`);
+    const frame = page.mainFrame();
+    await frame.waitForFunction(() => document.querySelector("#screen")?.dataset.columns);
+    const sequences = await page.evaluate(() => new Promise((resolve) => {
+        const seen = [];
+        document.querySelector("#screen").addEventListener("termite:frame", (event) => {
+            seen.push(event.detail.sequence);
+        });
+        setTimeout(() => resolve(seen), 1600);
+    }));
+    assert.ok(sequences.length >= 8, `the heartbeat refreshed ${sequences.length} times in 1.6 s`);
+    assert.ok(sequences.every((sequence, index) => index === 0 || sequence === sequences[index - 1] + 1));
+    console.log(`WebAssembly heartbeat: ${sequences.length} ordered refreshes in 1.6 s idle`);
+}
+
+async function verifyErrors(page, origin) {
+    await page.goto(`${origin}/demo/index.html?app=missing`);
+    await page.waitForSelector("#status:not([hidden])");
+    assert.match(await page.textContent("#status"), /no demo called "missing"/);
+}
+
+async function verifyMissing(page, origin) {
+    await page.goto(`${origin}/playground.html`);
+    assert.equal(await page.locator(".demo-missing").count(), 3);
+    assert.equal(await page.locator(".demo iframe").count(), 0);
+    assert.match(await page.textContent(".demo-missing .note"), /just wasm/);
+    await page.goto(`${origin}/demo/index.html?app=calculator`);
+    await page.waitForSelector("#status:not([hidden])");
+    assert.match(await page.textContent("#status"), /no WebAssembly demos/);
+    assert.equal(await page.getAttribute("html", "data-termite"), "unavailable");
+    console.log("Site without the module: playground notes and the demo page message shown");
+}
+
+async function main() {
+    const [built, missing] = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
+    if (!built) {
+        console.error("usage: node tests/verify_wasm.cjs SITE_WITH_WASM [SITE_WITHOUT_WASM] [--chromium-single-process]");
+        process.exit(2);
+    }
+    const root = path.resolve(built);
+    assert.ok(fs.existsSync(path.join(root, "demo/termite_web.wasm")), `${root} was built without --wasm`);
+    const {chromium} = require("playwright");
+    const args = process.argv.includes("--chromium-single-process") ? ["--single-process"] : [];
+    const browser = await chromium.launch({args});
+    const servers = [];
+    try {
+        const server = await serve(root);
+        servers.push(server);
+        const origin = `http://127.0.0.1:${server.address().port}`;
+        const page = await browser.newPage({viewport: {width: 1100, height: 900}});
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.goto(`${origin}/index.html`);
+        const landing = await demoFrame(page, "calculator");
+        await waitForText(landing, /[C÷]/, "landing calculator");
+        console.log("Landing page: the live calculator paints");
+        await page.goto(`${origin}/playground.html`);
+        await verifyCalculator(page);
+        await verifyCounter(page);
+        await verifyTodo(page);
+        await verifyHeartbeat(page, origin);
+        await verifyErrors(page, origin);
+        assert.deepEqual(errors, []);
+        if (missing) {
+            const fallback = await serve(path.resolve(missing));
+            servers.push(fallback);
+            await verifyMissing(page, `http://127.0.0.1:${fallback.address().port}`);
+        }
+        console.log("Chromium verified the WebAssembly demos");
+    } finally {
+        await browser.close();
+        for (const server of servers) server.close();
+    }
+}
+
+main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

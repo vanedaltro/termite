@@ -64,6 +64,8 @@ pub enum Viewport {
 }
 
 impl Viewport {
+    // Only the terminal writers use this, and WebAssembly has none.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn fixed_area(self, screen: Size) -> Rect {
         let Self::Fixed {
             x,

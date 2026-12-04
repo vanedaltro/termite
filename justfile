@@ -74,6 +74,18 @@ embedded:
     rustup target add thumbv7em-none-eabihf --toolchain {{ msrv }} >/dev/null
     RUSTUP_TOOLCHAIN={{ msrv }} cargo build --locked -p termite-embedded-example --target thumbv7em-none-eabihf
 
+# Build the WebAssembly demo module (calculator, counter, to-do) for the website.
+[group('build')]
+wasm:
+    rustup target add wasm32-unknown-unknown >/dev/null
+    cargo build --locked -p termite-web --target wasm32-unknown-unknown --profile wasm
+    @echo "$(just _wasm-module)"
+
+# Path of the module `just wasm` builds.
+[private]
+_wasm-module:
+    @echo "$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')/wasm32-unknown-unknown/wasm/termite_web.wasm"
+
 # Build and open the API documentation.
 [group('build')]
 doc:
@@ -188,6 +200,17 @@ snapshot-bindings:
 snapshots-update:
     TERMITE_UPDATE_SNAPSHOTS=1 cargo test --locked --workspace --all-targets
 
+# Build the site with the WebAssembly demos (and without them) and drive them in Chromium.
+[group('test')]
+wasm-check: wasm
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(mktemp -d)
+    trap 'rm -rf "$out"' EXIT
+    python3 site/build.py --wasm "$(just _wasm-module)" --out "$out/live"
+    python3 site/build.py --out "$out/plain"
+    NODE_PATH={{ node_path }} node tests/verify_wasm.cjs "$out/live" "$out/plain" --chromium-single-process
+
 # Run the browser transport checks in Chromium.
 [group('test')]
 browser:
@@ -201,7 +224,7 @@ verify: fmt-check test replay spec snippets version-check
 
 # Everything CI runs, plus the browser and all-feature checks.
 [group('test')]
-ci: fmt-check lint test-msrv check deps audit package version-check replay spec snippets wheel-check browser consumers
+ci: fmt-check lint test-msrv check deps audit package version-check replay spec snippets wheel-check browser wasm-check consumers
 
 # ─── Run ────────────────────────────────────────────────────────────────────
 
@@ -335,14 +358,16 @@ screenshots:
     done
     git status --short docs/screenshots
 
-# Build the website with the API documentation into _site and check its links.
+# Build the website with the API docs (and the live demos once `just wasm` built them) into _site.
 [group('docs')]
-site:
+site *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
     cargo doc --locked -p termite-tui -p termite-render --no-deps
-    python3 site/build.py --api "$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')/doc"
+    target="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')"
+    wasm="$target/wasm32-unknown-unknown/wasm/termite_web.wasm"
+    python3 site/build.py --api "$target/doc" $([ -f "$wasm" ] && echo --wasm "$wasm") {{ args }}
 
-# Build the website and serve it at http://localhost:8000/termite/.
+# Build the website and serve it at http://localhost:8000/termite/, with the live demos once built.
 [group('docs')]
-site-serve port="8000":
-    cargo doc --locked -p termite-tui -p termite-render --no-deps
-    python3 site/build.py --api "$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')/doc" --serve --port {{ port }}
+site-serve port="8000": (site "--serve" "--port" port)

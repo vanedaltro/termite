@@ -1,15 +1,20 @@
-//! Optional browser transport for an owner-thread Termite session.
+//! The browser frame and input protocol for an owner-thread Termite session.
+//!
+//! [`BrowserHost`] (feature `browser`) serves the protocol and its page over a
+//! local HTTP socket. [`BrowserPage`] (feature `web`) answers the same packets
+//! in-process, for hosts without a socket such as a WebAssembly module that a
+//! web page calls directly.
 
-use std::{
-    fmt::Write,
-    io,
-    net::{Ipv4Addr, SocketAddr},
-    time::{Duration, Instant},
-};
+#[cfg(feature = "browser")]
+mod host;
+
+use std::{io, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tiny_http::{Header, Method, Request, Response, Server};
+
+#[cfg(feature = "browser")]
+pub use host::BrowserHost;
 
 use crate::{
     Backend, Blink, Color, Cursor, Error, Frame, InputModes, InteractionInput, RoutedInput,
@@ -18,17 +23,10 @@ use crate::{
 
 const MAX_COLUMNS: u16 = 240;
 const MAX_ROWS: u16 = 120;
-const MAX_MESSAGE: usize = 131_072;
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(120);
-const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// The largest packet, in bytes, that a browser client may send.
+pub(crate) const MAX_MESSAGE: usize = 131_072;
 
-pub struct BrowserHost {
-    server: Server,
-    origin: String,
-    authority: String,
-    token: String,
-}
-
+/// Why a browser session ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrowserExit {
     ClientDisconnected,
@@ -58,6 +56,217 @@ enum Message {
     },
     Refresh,
     Disconnect,
+}
+
+/// The answer to one client packet, before a transport encodes it.
+pub(crate) enum Reply {
+    /// A frame response to send with status 200.
+    Frame(Vec<u8>),
+    /// A refused packet; the session continues.
+    Rejected(u16, &'static str),
+    /// The connected client said goodbye.
+    Disconnected,
+    /// A connected client spoke an unsupported protocol version.
+    ProtocolError,
+}
+
+const UNSUPPORTED_VERSION: &str = "unsupported browser protocol version";
+
+/// Protocol state for one browser client of one session.
+pub(crate) struct Connection {
+    client: ClientState,
+    supported: InputModes,
+}
+
+impl Connection {
+    /// Prepare `session` for a browser client: it must paint into memory.
+    pub(crate) fn new(session: &mut Session) -> io::Result<Self> {
+        let capabilities = session.transport_capabilities().map_err(io::Error::other)?;
+        if capabilities.backend != Backend::Memory {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "browser needs an in-memory session",
+            ));
+        }
+        // Clipboard exports reach the page only from a gesture-triggered dispatch.
+        session.browser_effects = Some(Default::default());
+        Ok(Self {
+            client: ClientState::default(),
+            supported: capabilities.input,
+        })
+    }
+
+    pub(crate) const fn connected(&self) -> bool {
+        self.client.connected
+    }
+
+    /// Answer one packet. `elapsed` is asked for once the packet is accepted and
+    /// returns the time since the previous accepted packet.
+    pub(crate) fn handle(
+        &mut self,
+        session: &mut Session,
+        body: &[u8],
+        elapsed: impl FnOnce() -> Duration,
+        dispatch: &mut impl FnMut(&mut Session, &RoutedInput) -> Result<(), Error>,
+    ) -> io::Result<Reply> {
+        let Ok(packet) = serde_json::from_slice::<Packet>(body) else {
+            return Ok(Reply::Rejected(400, "invalid browser message"));
+        };
+        let client = &mut self.client;
+        if packet.version != 1 {
+            return Ok(if client.connected {
+                Reply::ProtocolError
+            } else {
+                Reply::Rejected(400, UNSUPPORTED_VERSION)
+            });
+        }
+        if matches!(packet.message, Message::Disconnect) && client.connected {
+            return Ok(Reply::Disconnected);
+        }
+        let permitted = match &packet.message {
+            Message::Connect { columns, rows, .. } => {
+                !client.connected && valid_size(*columns, *rows)
+            }
+            Message::Input {
+                input,
+                outside_viewport: true,
+            } => {
+                client.connected
+                    && matches!(
+                        input,
+                        InteractionInput::Pointer {
+                            pointer: crate::PointerKind::Move
+                                | crate::PointerKind::Drag(_)
+                                | crate::PointerKind::Up(_),
+                            ..
+                        }
+                    )
+            }
+            Message::Input {
+                input: InteractionInput::Resize { columns, rows },
+                ..
+            } => client.connected && valid_size(*columns, *rows),
+            _ => client.connected,
+        };
+        if !permitted {
+            return Ok(Reply::Rejected(409, "invalid session state or viewport"));
+        }
+        let elapsed = elapsed();
+        if client.connected {
+            session.advance_clock(elapsed).map_err(io::Error::other)?;
+        }
+        let result =
+            apply(session, packet.message, self.supported, dispatch).map_err(io::Error::other)?;
+        client.connected = true;
+        client.sequence = client
+            .sequence
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("browser sequence exhausted"))?;
+        client.frame_response(session, result).map(Reply::Frame)
+    }
+}
+
+/// What [`BrowserPage::handle`] answers to one packet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PageResponse {
+    /// A frame response, the JSON body the HTTP host sends with status 200.
+    Frame(String),
+    /// A refused packet with the HTTP status and message the host would send.
+    /// The session continues.
+    Rejected { status: u16, message: &'static str },
+    /// The session ended; later packets get the same answer.
+    Closed(BrowserExit),
+}
+
+/// The browser protocol answered in-process instead of over HTTP.
+///
+/// A host passes each JSON packet the page painter sends to [`Self::handle`]
+/// and returns the reply to the page. WebAssembly builds use it so the same
+/// painter shows a session that runs inside the page. The session must be
+/// headless; its wall time is whatever the host sets with
+/// [`Session::set_wall_time`], advanced by the time between packets.
+pub struct BrowserPage {
+    session: Session,
+    connection: Connection,
+    last_packet: Option<Duration>,
+    closed: Option<BrowserExit>,
+}
+
+impl BrowserPage {
+    /// Wrap a headless session for an in-process browser client.
+    pub fn new(mut session: Session) -> io::Result<Self> {
+        let connection = Connection::new(&mut session)?;
+        Ok(Self {
+            session,
+            connection,
+            last_packet: None,
+            closed: None,
+        })
+    }
+
+    pub const fn session(&self) -> &Session {
+        &self.session
+    }
+
+    pub const fn session_mut(&mut self) -> &mut Session {
+        &mut self.session
+    }
+
+    /// Whether the client has connected and not yet left.
+    pub const fn connected(&self) -> bool {
+        self.connection.connected() && self.closed.is_none()
+    }
+
+    /// Answer one client packet.
+    ///
+    /// `now` is the host's monotonic time; the session clock advances by the
+    /// time between accepted packets. Apply application actions in `dispatch`
+    /// before the frame is produced, as with [`BrowserHost::serve`].
+    pub fn handle(
+        &mut self,
+        packet: &[u8],
+        now: Duration,
+        mut dispatch: impl FnMut(&mut Session, &RoutedInput) -> Result<(), Error>,
+    ) -> io::Result<PageResponse> {
+        if let Some(exit) = self.closed {
+            return Ok(PageResponse::Closed(exit));
+        }
+        if packet.len() > MAX_MESSAGE {
+            return Ok(PageResponse::Rejected {
+                status: 413,
+                message: "request length is missing or exceeds the limit",
+            });
+        }
+        let last = &mut self.last_packet;
+        let reply = self.connection.handle(
+            &mut self.session,
+            packet,
+            || {
+                let elapsed = now.saturating_sub(last.unwrap_or(now));
+                *last = Some(now);
+                elapsed
+            },
+            &mut dispatch,
+        )?;
+        Ok(match reply {
+            Reply::Frame(body) => {
+                PageResponse::Frame(String::from_utf8(body).expect("frame responses are JSON text"))
+            }
+            Reply::Rejected(status, message) => PageResponse::Rejected { status, message },
+            Reply::Disconnected => self.close_with(BrowserExit::ClientDisconnected),
+            Reply::ProtocolError => self.close_with(BrowserExit::ProtocolError),
+        })
+    }
+
+    fn close_with(&mut self, exit: BrowserExit) -> PageResponse {
+        self.closed = Some(exit);
+        PageResponse::Closed(exit)
+    }
+
+    /// Close the session.
+    pub fn close(mut self) -> Result<(), Error> {
+        self.session.close()
+    }
 }
 
 #[derive(Default)]
@@ -116,160 +325,6 @@ impl BrowserAttributes {
                 Blink::Rapid => "rapid",
             },
         })
-    }
-}
-
-impl BrowserHost {
-    /// Listen on a local ephemeral port and create a single-use session URL.
-    pub fn bind() -> io::Result<Self> {
-        let server = Server::http((Ipv4Addr::LOCALHOST, 0)).map_err(io::Error::other)?;
-        let SocketAddr::V4(addr) = server.server_addr().to_ip().expect("IPv4 listener") else {
-            unreachable!("IPv4 listener");
-        };
-        let authority = addr.to_string();
-        let mut random = [0_u8; 24];
-        getrandom::fill(&mut random).map_err(|error| io::Error::other(error.to_string()))?;
-        let mut token = String::with_capacity(random.len() * 2);
-        for byte in random {
-            write!(token, "{byte:02x}").expect("String write");
-        }
-        Ok(Self {
-            server,
-            origin: format!("http://{authority}"),
-            authority,
-            token,
-        })
-    }
-
-    pub fn url(&self) -> String {
-        format!("{}/#{}", self.origin, self.token)
-    }
-
-    /// Run the browser transport on the session's owner thread.
-    /// Apply application actions in `dispatch` before the frame is published.
-    pub fn serve(
-        self,
-        mut session: Session,
-        mut dispatch: impl FnMut(&mut Session, &RoutedInput) -> Result<(), Error>,
-    ) -> io::Result<BrowserExit> {
-        let served = self.run(&mut session, &mut dispatch);
-        let closed = session.close().map_err(io::Error::other);
-        served.and_then(|exit| closed.map(|()| exit))
-    }
-
-    fn run(
-        &self,
-        session: &mut Session,
-        dispatch: &mut impl FnMut(&mut Session, &RoutedInput) -> Result<(), Error>,
-    ) -> io::Result<BrowserExit> {
-        let capabilities = session.transport_capabilities().map_err(io::Error::other)?;
-        if capabilities.backend != Backend::Memory {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "browser needs an in-memory session",
-            ));
-        }
-        // Clipboard exports reach the page only from a gesture-triggered dispatch.
-        session.browser_effects = Some(Default::default());
-        // Clocks show the host's local time; the heartbeat repaints them.
-        session.use_host_wall_time();
-        let mut client = ClientState::default();
-        let mut last_activity = Instant::now();
-        loop {
-            let timeout = if client.connected {
-                DISCONNECT_TIMEOUT
-            } else {
-                CONNECT_TIMEOUT
-            };
-            let remaining = timeout.saturating_sub(last_activity.elapsed());
-            if remaining.is_zero() {
-                return Ok(BrowserExit::ConnectionExpired);
-            }
-            let Some(mut request) = self.server.recv_timeout(remaining)? else {
-                return Ok(BrowserExit::ConnectionExpired);
-            };
-            if header(&request, "Host") != Some(self.authority.as_str()) {
-                let _ = send_error(request, 403, "unrecognized host");
-                continue;
-            }
-            if request.method() == &Method::Get {
-                let _ = serve_asset(request);
-                continue;
-            }
-            if request.method() != &Method::Post || request.url() != "/session" {
-                let _ = send_error(request, 404, "unknown endpoint");
-                continue;
-            }
-            if header(&request, "Origin") != Some(self.origin.as_str())
-                || header(&request, "X-Termite-Token") != Some(self.token.as_str())
-            {
-                let _ = send_error(request, 403, "browser session authorization failed");
-                continue;
-            }
-            let packet = match read_packet(&mut request) {
-                Ok(packet) => packet,
-                Err((code, message)) => {
-                    let _ = send_error(request, code, message);
-                    continue;
-                }
-            };
-            if packet.version != 1 {
-                let _ = send_error(request, 400, "unsupported browser protocol version");
-                if client.connected {
-                    return Ok(BrowserExit::ProtocolError);
-                }
-                continue;
-            }
-            if matches!(packet.message, Message::Disconnect) && client.connected {
-                let _ = send(request, 200, "application/json", b"null".to_vec());
-                return Ok(BrowserExit::ClientDisconnected);
-            }
-            let permitted = match &packet.message {
-                Message::Connect { columns, rows, .. } => {
-                    !client.connected && valid_size(*columns, *rows)
-                }
-                Message::Input {
-                    input,
-                    outside_viewport: true,
-                } => {
-                    client.connected
-                        && matches!(
-                            input,
-                            InteractionInput::Pointer {
-                                pointer: crate::PointerKind::Move
-                                    | crate::PointerKind::Drag(_)
-                                    | crate::PointerKind::Up(_),
-                                ..
-                            }
-                        )
-                }
-                Message::Input {
-                    input: InteractionInput::Resize { columns, rows },
-                    ..
-                } => client.connected && valid_size(*columns, *rows),
-                _ => client.connected,
-            };
-            if !permitted {
-                let _ = send_error(request, 409, "invalid session state or viewport");
-                continue;
-            }
-            let elapsed = last_activity.elapsed();
-            last_activity = Instant::now();
-            if client.connected {
-                session.advance_clock(elapsed).map_err(io::Error::other)?;
-            }
-            let result = apply(session, packet.message, capabilities.input, dispatch)
-                .map_err(io::Error::other)?;
-            client.connected = true;
-            client.sequence = client
-                .sequence
-                .checked_add(1)
-                .ok_or_else(|| io::Error::other("browser sequence exhausted"))?;
-            let payload = client.frame_response(session, result)?;
-            if send(request, 200, "application/json", payload).is_err() {
-                return Ok(BrowserExit::ClientDisconnected);
-            }
-        }
     }
 }
 
@@ -382,64 +437,4 @@ fn apply(
 
 fn valid_size(columns: u16, rows: u16) -> bool {
     (1..=MAX_COLUMNS).contains(&columns) && (1..=MAX_ROWS).contains(&rows)
-}
-
-fn read_packet(request: &mut Request) -> Result<Packet, (u16, &'static str)> {
-    let length = request
-        .body_length()
-        .filter(|size| *size <= MAX_MESSAGE)
-        .ok_or((413, "request length is missing or exceeds the limit"))?;
-    let mut buffer = vec![0_u8; length];
-    request
-        .as_reader()
-        .read_exact(&mut buffer)
-        .map_err(|_| (400, "incomplete request"))?;
-    serde_json::from_slice(&buffer).map_err(|_| (400, "invalid browser message"))
-}
-
-fn header<'a>(request: &'a Request, name: &'static str) -> Option<&'a str> {
-    let mut matching = request
-        .headers()
-        .iter()
-        .filter(|field| field.field.equiv(name));
-    let value = matching.next()?.value.as_str();
-    matching.next().is_none().then_some(value)
-}
-
-fn serve_asset(request: Request) -> io::Result<()> {
-    let (content_type, text) = match request.url() {
-        "/" => ("text/html; charset=utf-8", include_str!("index.html")),
-        "/app.js" => ("text/javascript; charset=utf-8", include_str!("app.js")),
-        "/style.css" => ("text/css; charset=utf-8", include_str!("style.css")),
-        _ => return send_error(request, 404, "unknown asset"),
-    };
-    send(request, 200, content_type, text.as_bytes().to_vec())
-}
-
-fn send_error(request: Request, code: u16, message: &'static str) -> io::Result<()> {
-    send(
-        request,
-        code,
-        "text/plain; charset=utf-8",
-        message.as_bytes().to_vec(),
-    )
-}
-
-fn send(request: Request, code: u16, content_type: &'static str, data: Vec<u8>) -> io::Result<()> {
-    let response = Response::from_data(data).with_status_code(code);
-    let headers = [
-        ("Content-Type", content_type),
-        ("Cache-Control", "no-store"),
-        ("X-Content-Type-Options", "nosniff"),
-        ("Referrer-Policy", "no-referrer"),
-        (
-            "Content-Security-Policy",
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'",
-        ),
-    ];
-    let mut response = response;
-    for (name, value) in headers {
-        response.add_header(Header::from_bytes(name, value).expect("static response header"));
-    }
-    request.respond(response)
 }

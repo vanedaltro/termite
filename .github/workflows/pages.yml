@@ -47,8 +47,12 @@ jobs:
           python-version: '3.13'
       - name: Build the Rust API documentation
         run: cargo doc --locked -p termite-tui -p termite-render --no-deps
+      - name: Build the WebAssembly demos
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked -p termite-web --target wasm32-unknown-unknown --profile wasm
       - name: Build the site and check its internal links
-        run: python3 site/build.py --api target/doc --out _site
+        run: python3 site/build.py --api target/doc --wasm target/wasm32-unknown-unknown/wasm/termite_web.wasm --out _site
       - name: Upload the Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

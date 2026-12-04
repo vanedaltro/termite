@@ -541,6 +541,8 @@ impl Frame {
             .unwrap_or(&self.text_targets)
     }
 
+    // Only the terminal writers use this, and WebAssembly has none.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn hyperlink_cells(&self) -> impl Iterator<Item = (u16, u16, &str)> {
         let columns = usize::from(self.size.columns);
         self.text_targets
