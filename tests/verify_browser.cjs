@@ -1980,7 +1980,7 @@ async function verifyClipboard(page) {
         await page.keyboard.press("F8");
         await page.keyboard.press("F9");
         const deadline = Date.now() + 5000;
-        while (!/Some\("local"\)/.test(trace) && Date.now() < deadline) {
+        while (!/clipboard=Some\("local"\)\)\n/.test(trace) && Date.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, 20));
         }
         assert.match(trace, /Effect\(Action\(75\), Unavailable\(Unsupported\), clipboard=Some\("Grüße 界\\n\\u\{7\}"\)\)/);
@@ -2080,11 +2080,13 @@ async function verifyScreenSelection(page) {
         await lastSelection(null);
         await page.waitForFunction(() => window.lastTermiteFrame.cells[0].background !== "#000080");
         await page.keyboard.press("Control+c");
+        // The trace arrives in chunks, so wait for the whole line, not just its start.
+        const quitLine = /Selection\(None, outcome=Quit, clipboard=Some\("hello world\\nsecond line"\)\)\n/;
         const deadline = Date.now() + 5000;
-        while (!/outcome=Quit/.test(trace) && Date.now() < deadline) {
+        while (!quitLine.test(trace) && Date.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, 20));
         }
-        assert.match(trace, /Selection\(None, outcome=Quit, clipboard=Some\("hello world\\nsecond line"\)\)/);
+        assert.match(trace, quitLine);
         assert.equal(await page.evaluate(() => window.termiteClipboard.length), 2);
         await page.goto("about:blank");
         await boundedExit(exited);
