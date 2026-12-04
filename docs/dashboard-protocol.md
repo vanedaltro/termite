@@ -2296,7 +2296,7 @@ that handle the key still take precedence. In Rust, use
 
 ## Live inspector
 
-ABI 1.NEXT adds the opt-in live inspector. Send `devtools_start` to record
+ABI 1.128 adds the opt-in live inspector. Send `devtools_start` to record
 an event log and frame timings, turn on terminal inspect mode with F12, and
 serve a token-protected browser inspector on `127.0.0.1` when the library
 includes the `devtools` feature. The C library includes it by default.

@@ -53,7 +53,7 @@ turns it on.
   methods, hooks in polling, routing, widget events and drawing that do
   nothing while the inspector is stopped. Stylesheet rules keep their
   selector text and authored declarations for explanation.
-- Scene protocol: eleven `devtools_*` operations (ABI 1.NEXT). Existing
+- Scene protocol: eleven `devtools_*` operations (ABI 1.128). Existing
   operations, replies and fixtures are unchanged. The feature catalog
   (`feature_capabilities`) is unchanged, so consumers detect the inspector
   by ABI version.

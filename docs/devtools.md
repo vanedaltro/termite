@@ -127,7 +127,7 @@ reaches the application unchanged.
 
 ## Document operations
 
-These operations need ABI 1.NEXT. `devtools_tree`, `devtools_style` and
+These operations need ABI 1.128. `devtools_tree`, `devtools_style` and
 `devtools_stylesheet` also work while the inspector is stopped. The other
 operations return an error until `devtools_start` runs.
 

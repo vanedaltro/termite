@@ -112,7 +112,7 @@ shared fixture deterministic. `devtools_start` with the default
 the `devtools` feature. The C library enables it by default, so every
 binding can serve the inspector. The `feature_capabilities` catalog keeps
 its frozen list, because an existing fixture checks it exactly. Consumers
-gate on ABI 1.NEXT.
+gate on ABI 1.128.
 
 ## Risks
 
