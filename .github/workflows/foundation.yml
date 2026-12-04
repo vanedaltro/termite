@@ -145,6 +145,10 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: cargo check --workspace --all-features --all-targets --locked
+      - name: Run the Python and Go snapshot tests
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: tests/verify-snapshot-bindings.sh
       - name: Test optional syntax profiles
         env:
           RUSTUP_TOOLCHAIN: 1.88.0

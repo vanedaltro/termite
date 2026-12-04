@@ -1,0 +1,50 @@
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 3 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Water the plants                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAFAHHHHHHHHHHHHHHHHHIAAAAAAAAAAAAAAAAAAAAAFAAGAAJJJJJJJJJJAAGAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#ffc978 bg=#0a1020
+G fg=#5b4f99 bg=#0a1020
+H fg=#5d7090 bg=#0a1020
+I fg=#e6eefb bg=idx(4) bold
+J fg=#b7a4ff bg=#0a1020
