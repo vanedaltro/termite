@@ -42,7 +42,7 @@ def test_appended_points_slide_the_live_chart():
         # The state also reports the plot and axes (ABI 1.134).
         live = {key: state.get(key) for key in ("kind", "x", "datasets")}
         assert live == {"kind": "chart", "x": [5.0, 15.0],
-                        "datasets": [{"points": 3, "newest": [15.0, 4.0]}]}, state
+                        "datasets": [{"kind": "line", "points": 3, "newest": [15.0, 4.0]}]}, state
         assert state["axes"]["x"]["min"] == 5.0, state
 
 
