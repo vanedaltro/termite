@@ -2,6 +2,7 @@
 mod authoring;
 #[cfg(not(target_arch = "wasm32"))]
 mod backend_output;
+mod big_text;
 mod border_merge;
 mod breakpoints;
 #[cfg(feature = "web")]
@@ -11,6 +12,7 @@ mod cell_plot;
 mod chart;
 // Categorical bars and histograms (ABI 1.131).
 mod chart_bars;
+mod chart_live;
 mod chart_presentation;
 mod choice;
 mod chrome;
@@ -102,6 +104,7 @@ pub use chart_bars::{
     BarChart, BarLayout, BarOrientation, BarSeries, Histogram, HistogramBinning, HistogramBins,
     MAX_HISTOGRAM_BINS,
 };
+pub use chart_live::{ChartDatasetSelector, ChartLive, ChartTimeLabels, SeriesAppend};
 pub use chart_presentation::{
     ChartAlignment, ChartAxis, ChartDataset, ChartDatasetKind, ChartLegend, ChartLegendLimit,
     ChartLegendPosition, ChartPresentation,
@@ -223,6 +226,7 @@ pub use termite_render::{
     TextStyle, TextTarget, Underline, WallTime, WallTimeError, escape_markup, sparkline,
     sparkline_buckets,
 };
+pub use termite_render::{BigText, BigTextFont};
 pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
 pub use tooltip::{TooltipOptions, TooltipState};
 pub use tree::{Tree, TreeChildren, TreeEntry};

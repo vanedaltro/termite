@@ -378,6 +378,22 @@ enum Request {
         key: Key,
         text: String,
     },
+    SetBigText {
+        key: Key,
+        text: String,
+    },
+    AppendChartPoints {
+        key: Key,
+        dataset: SceneDatasetSelector,
+        #[serde(default)]
+        points: Vec<SceneChartPoint>,
+    },
+    AppendSparklineSamples {
+        key: Key,
+        #[serde(default)]
+        samples: Vec<Option<SceneSparklineSample>>,
+        capacity: Option<usize>,
+    },
     SetLoading {
         key: Key,
         loading: SceneLoading,
@@ -1374,6 +1390,49 @@ struct SceneChartPresentation {
     datasets: Vec<SceneChartDataset>,
     #[serde(default = "default_chart_legend")]
     legend: Option<SceneChartLegend>,
+    live: Option<SceneChartLive>,
+}
+
+/// The rolling-buffer and sliding-axis policy of a live chart (ABI 1.132).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartLive {
+    capacity: Option<usize>,
+    window: Option<f64>,
+    #[serde(default)]
+    follow: bool,
+    time_labels: Option<crate::ChartTimeLabels>,
+    tick_count: Option<u16>,
+}
+
+impl SceneChartLive {
+    fn build(self) -> crate::ChartLive {
+        let default = crate::ChartLive::default();
+        crate::ChartLive {
+            capacity: self.capacity,
+            window: self.window,
+            follow: self.follow,
+            time_labels: self.time_labels,
+            tick_count: self.tick_count.unwrap_or(default.tick_count),
+        }
+    }
+}
+
+/// A dataset of a chart presentation, by position or legend name.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneDatasetSelector {
+    Index(usize),
+    Name(String),
+}
+
+impl SceneDatasetSelector {
+    fn build(self) -> crate::ChartDatasetSelector {
+        match self {
+            Self::Index(index) => crate::ChartDatasetSelector::Index(index),
+            Self::Name(name) => crate::ChartDatasetSelector::Name(name),
+        }
+    }
 }
 
 fn default_chart_legend() -> Option<SceneChartLegend> {
@@ -1493,6 +1552,7 @@ impl SceneChartPresentation {
                 width: legend.width.build(),
                 height: legend.height.build(),
             }),
+            live: self.live.map(SceneChartLive::build),
         })
     }
 }
@@ -2019,6 +2079,13 @@ enum SceneLayout {
     Digits {
         value: Option<i64>,
         text: Option<String>,
+    },
+    BigText {
+        text: String,
+        #[serde(default)]
+        font: crate::BigTextFont,
+        #[serde(default)]
+        align: TextAlign,
     },
     Welcome {
         title: String,
@@ -2801,6 +2868,10 @@ impl SceneLayout {
                 (None, Some(text)) => Node::formatted_digits(key, text),
                 _ => return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into()),
             },
+            Self::BigText { text, font, align } => Node::big_text(
+                key,
+                crate::BigText::new(text).with_font(font).with_align(align),
+            ),
             Self::Welcome { title, subtitle } => {
                 Node::chrome(key, Chrome::Welcome { title, subtitle })
             }
@@ -4121,6 +4192,18 @@ impl Request {
             Self::HeaderTall { key } => json!(session.header_tall(key)?),
             Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
             Self::SetDigits { key, text } => json!({"changed": session.set_digits(key, text)?}),
+            Self::SetBigText { key, text } => json!({"changed": session.set_big_text(key, text)?}),
+            Self::AppendChartPoints { key, dataset, points } => {
+                let points: Vec<_> = points.iter().map(|point| (point.x, point.y)).collect();
+                json!(session.append_chart_points(key, dataset.build(), &points)?)
+            }
+            Self::AppendSparklineSamples { key, samples, capacity } => {
+                let samples = samples
+                    .into_iter()
+                    .map(|sample| sample.map(SceneSparklineSample::build).transpose().map(Option::unwrap_or_default))
+                    .collect::<Result<Vec<_>, _>>()?;
+                json!(session.append_sparkline_samples(key, &samples, capacity)?)
+            }
             Self::SetLoading { key, loading } => {
                 json!({"changed": session.set_loading(key, loading.build()?)?})
             }
@@ -4457,6 +4540,28 @@ impl Request {
             Self::WidgetState { key } if session.cell_plot(key).is_some() => {
                 let no_color = session.plot_no_color();
                 session.cell_plot(key).expect("plot was checked").state(no_color)
+            }
+            Self::WidgetState { key } if session.big_text(key).is_some() => {
+                let frame = session.inspect_frame()?;
+                let bounds = frame.content_geometry(key).map(|geometry| geometry.bounds);
+                let big = session.big_text(key).expect("big text was checked");
+                json!({
+                    "kind": "big_text", "text": big.text, "font": big_text_font(big.font),
+                    "columns": big.columns(), "rows": big.rows(),
+                    "fallback": bounds.is_some_and(|bounds| !big.fits(bounds.width, bounds.height)),
+                })
+            }
+            Self::WidgetState { key } if session.chart_presentation(key).is_some() => {
+                let chart = session.chart_presentation(key).expect("chart was checked");
+                let x = chart.displayed_x_axis();
+                json!({
+                    "kind": "chart",
+                    "x": [x.min, x.max],
+                    "datasets": chart.datasets.iter().map(|dataset| json!({
+                        "points": dataset.points.len(),
+                        "newest": dataset.points.last().map(|&(x, y)| json!([x, y])),
+                    })).collect::<Vec<_>>(),
+                })
             }
             Self::WidgetState { key } if session.is_split(key) => {
                 let mut state = serde_json::to_value(session.split_state(key)?)
@@ -4801,6 +4906,13 @@ impl Request {
                         "focus": session.focused_key() })
             }
         })
+    }
+}
+
+fn big_text_font(font: crate::BigTextFont) -> &'static str {
+    match font {
+        crate::BigTextFont::Block => "block",
+        crate::BigTextFont::Half => "half",
     }
 }
 
