@@ -1370,6 +1370,115 @@ struct SceneChartPresentation {
     datasets: Vec<SceneChartDataset>,
     #[serde(default = "default_chart_legend")]
     legend: Option<SceneChartLegend>,
+    /// The second Y axis (ABI 1.NEXT).
+    y2: Option<SceneChartAxis>,
+    /// Reference lines and bands (ABI 1.NEXT).
+    #[serde(default)]
+    annotations: Vec<SceneChartAnnotation>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartTicks {
+    #[serde(default)]
+    format: SceneChartTickFormat,
+    #[serde(default)]
+    values: Vec<f64>,
+    #[serde(default)]
+    minor: bool,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneChartTickFormat {
+    number: crate::ChartNumberFormat,
+    decimals: Option<u8>,
+    prefix: String,
+    suffix: String,
+}
+
+impl SceneChartTicks {
+    fn build(self) -> crate::ChartTicks {
+        crate::ChartTicks {
+            format: crate::ChartTickFormat {
+                number: self.format.number,
+                decimals: self.format.decimals,
+                prefix: self.format.prefix,
+                suffix: self.format.suffix,
+            },
+            values: self.values,
+            minor: self.minor,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneChartMarkKind {
+    HorizontalLine,
+    VerticalLine,
+    HorizontalBand,
+    VerticalBand,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartAnnotation {
+    kind: SceneChartMarkKind,
+    /// The line position. Lines need it; bands use `from` and `to`.
+    value: Option<f64>,
+    from: Option<f64>,
+    to: Option<f64>,
+    label: Option<SceneInlineText>,
+    #[serde(default)]
+    line: crate::ChartLineStyle,
+    #[serde(default = "default_annotation_label_position")]
+    label_position: crate::ChartAlignment,
+    #[serde(default)]
+    y_axis: crate::ChartAxisSide,
+    style: Option<SceneTextStyle>,
+}
+
+fn default_annotation_label_position() -> crate::ChartAlignment {
+    crate::ChartAlignment::End
+}
+
+impl SceneChartAnnotation {
+    fn build(self) -> Result<crate::ChartAnnotation, DocumentError> {
+        // A missing coordinate makes the chart invalid, so the scene is
+        // rejected like any other invalid chart.
+        let value = |value: Option<f64>| value.unwrap_or(f64::NAN);
+        let mark = match self.kind {
+            SceneChartMarkKind::HorizontalLine => {
+                crate::ChartMark::HorizontalLine(value(self.value))
+            }
+            SceneChartMarkKind::VerticalLine => crate::ChartMark::VerticalLine(value(self.value)),
+            SceneChartMarkKind::HorizontalBand => {
+                crate::ChartMark::HorizontalBand(value(self.from), value(self.to))
+            }
+            SceneChartMarkKind::VerticalBand => {
+                crate::ChartMark::VerticalBand(value(self.from), value(self.to))
+            }
+        };
+        let misplaced = match self.kind {
+            SceneChartMarkKind::HorizontalLine | SceneChartMarkKind::VerticalLine => {
+                self.from.is_some() || self.to.is_some()
+            }
+            _ => self.value.is_some(),
+        };
+        Ok(crate::ChartAnnotation {
+            mark: if misplaced {
+                crate::ChartMark::HorizontalLine(f64::NAN)
+            } else {
+                mark
+            },
+            label: self.label.map(SceneInlineText::build).transpose()?,
+            line: self.line,
+            label_position: self.label_position,
+            axis: self.y_axis,
+            style: self.style.map(SceneTextStyle::build).transpose()?,
+        })
+    }
 }
 
 fn default_chart_legend() -> Option<SceneChartLegend> {
@@ -1388,6 +1497,11 @@ struct SceneChartAxis {
     alignment: crate::ChartAlignment,
     #[serde(default)]
     style: SceneTextStyle,
+    /// Linear, log10 or log2 (ABI 1.NEXT).
+    #[serde(default)]
+    scale: crate::ChartScale,
+    /// Ticks at data values with formatted labels (ABI 1.NEXT).
+    value_ticks: Option<SceneChartTicks>,
 }
 
 #[derive(Deserialize)]
@@ -1408,6 +1522,9 @@ struct SceneChartDataset {
     marker: Option<crate::MarkerMode>,
     #[serde(default)]
     baseline: f64,
+    /// The Y axis the dataset uses (ABI 1.NEXT).
+    #[serde(default)]
+    y_axis: crate::ChartAxisSide,
 }
 
 #[derive(Default, Deserialize)]
@@ -1455,6 +1572,8 @@ impl SceneChartAxis {
                 .collect::<Result<_, _>>()?,
             alignment: self.alignment,
             style: self.style.build()?,
+            scale: self.scale,
+            value_ticks: self.value_ticks.map(SceneChartTicks::build),
         })
     }
 }
@@ -1476,6 +1595,7 @@ impl SceneChartPresentation {
                     style: dataset.style.map(SceneTextStyle::build).transpose()?,
                     marker: dataset.marker,
                     baseline: dataset.baseline,
+                    axis: dataset.y_axis,
                 })
             })
             .collect::<Result<_, DocumentError>>()?;
@@ -1489,6 +1609,12 @@ impl SceneChartPresentation {
                 width: legend.width.build(),
                 height: legend.height.build(),
             }),
+            y2: self.y2.map(SceneChartAxis::build).transpose()?,
+            annotations: self
+                .annotations
+                .into_iter()
+                .map(SceneChartAnnotation::build)
+                .collect::<Result<_, _>>()?,
         })
     }
 }
@@ -4447,6 +4573,15 @@ impl Request {
                 let mut state = serde_json::to_value(session.split_state(key)?)
                     .expect("split state serializes");
                 state["kind"] = json!("split");
+                state
+            }
+            Self::WidgetState { key } if session.chart_presentation(key).is_some() => {
+                // Chart presentations report their axes and annotations (ABI 1.NEXT).
+                let bounds = session.inspect_frame()?.widget_geometry(key).map(|geometry| geometry.bounds);
+                let chart = session.chart_presentation(key).expect("chart was checked");
+                let mut state = bounds.map_or_else(|| json!({}), |bounds| chart.axes_report(bounds.width, bounds.height));
+                state["kind"] = json!("chart");
+                state["presentation"] = json!(true);
                 state
             }
             Self::WidgetState { key } if session.structured_list(key).is_some() => {

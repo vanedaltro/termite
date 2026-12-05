@@ -7,6 +7,13 @@
     "command": "just app monitor"
   },
   {
+    "image": "app-chart-axes.png", "width": 1920, "height": 768,
+    "title": "SLO board",
+    "caption": "Labelled threshold lines, shaded warning bands and a deploy marker over Braille charts, a logarithmic latency axis with SI ticks, and request rates on a logarithmic second Y axis.",
+    "alt": "Termite SLO board with a logarithmic latency chart crossed by a dashed 300 ms SLO line and a dotted deploy marker, and an availability chart with a 99.9% SLO line and a request rate on a right-hand log axis",
+    "command": "just app chart_axes"
+  },
+  {
     "image": "app-requests.png", "width": 1920, "height": 1280, "teaser": true,
     "title": "Request console",
     "caption": "A floating method select, a URL field, a gradient progress bar and a collection tree. Tabs hold a header table and a key field with inline completion; the response is a line-numbered JSON document with lexical colors.",

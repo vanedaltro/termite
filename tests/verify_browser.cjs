@@ -381,6 +381,7 @@ async function verify() {
         await verifyScreenOverlay(page);
         await verifySyntax(page);
         await verifyChartPresentation(page);
+        await verifyChartAxes(page);
         await verifyScrollMotion(page);
         await verifyScrollAnchor(page);
         await verifyTabTrack(page);
@@ -948,6 +949,46 @@ async function verifyChartPresentation(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified chart presentation ticks, overlay legend toggling, dataset styles and resize");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyChartAxes(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--chart-axes"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 240, height: 160});
+        await page.goto(url);
+        const rowIs = (columns, row, text) => page.waitForFunction(([columns, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && frame.cells.slice(row * columns, (row + 1) * columns)
+                .map((cell) => cell.symbol || "").join("") === text;
+        }, [columns, row, text]);
+        const cell = (column, row) => page.evaluate(([column, row]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            const {symbol, foreground, background} = cells[row * columns + column];
+            return {symbol, foreground, background};
+        }, [column, row]);
+        // Value ticks, the dashed threshold with its label, the band and the log second axis.
+        await rowIs(30, 0, "100%┤                     ├1k ");
+        await rowIs(30, 2, "    │╌╌╌╌╌╌╌╌╌╌●╌╌╌· SLO ╌├100");
+        await rowIs(30, 7, "0%  ┤░░░░░░░░░░░░░░░░░░░░░├1  ");
+        await rowIs(30, 9, "     0   2   4   6   8   10   ");
+        assert.equal((await cell(6, 2)).foreground, "#ff0000");
+        assert.equal((await cell(6, 7)).background, "#000080");
+        // A narrower viewport resolves fewer ticks for the smaller plot.
+        await page.setViewportSize({width: 160, height: 160});
+        await rowIs(20, 2, "    │╌╌╌╌╌ SLO ╌├100");
+        await rowIs(20, 9, "     0    5    10   ");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified chart value ticks, threshold and band parts, the log second axis and resize");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

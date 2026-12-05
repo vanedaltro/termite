@@ -34,6 +34,21 @@ operations, so clients built against an older 1.x ABI keep working.
   pseudoconsole, and installs the wheel in fresh environments.
 - `tests/replay_fixtures.py --consumer NAME=COMMAND` replays the fixtures
   through further dashboard consumers and compares their replies.
+- Chart presentations (ABI 1.NEXT) take logarithmic axes (`log10`, `log2`),
+  `value_ticks` placed at round or explicit values with `plain`, `si`,
+  `percent` and time-of-day labels, fixed decimals, prefixes and suffixes,
+  and optional minor ticks; a second Y axis (`y2`) that datasets and
+  horizontal annotations bind to with `y_axis: "right"`, tagged `(L)` and
+  `(R)` in the legend; and `annotations`: horizontal and vertical threshold
+  lines (solid, dashed or dotted) and shaded bands with placed labels such
+  as "SLO 99.9%". The new `chart-threshold`, `chart-band` and
+  `chart-annotation` stylesheet parts colour them, and glyphs keep them
+  readable under `NO_COLOR`. `widget_state` on a presentation reports its
+  plot rectangle, resolved ticks and annotation cells. In Rust, see
+  `ChartScale`, `ChartTicks`, `ChartTickFormat`, `ChartAnnotation`,
+  `ChartMark`, `ChartLineStyle` and `ChartAxisSide`; `ChartAxis`,
+  `ChartDataset` and `ChartPresentation` gain public fields for them. The
+  `chart_axes` example shows an SLO board.
 
 ### Changed
 

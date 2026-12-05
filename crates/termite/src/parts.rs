@@ -133,10 +133,14 @@ pub(crate) enum Part {
     SplitterDivider,
     SplitterDividerHover,
     SplitterDividerActive,
+    // Chart annotation parts (ABI 1.NEXT).
+    ChartThreshold,
+    ChartBand,
+    ChartAnnotation,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::SplitterDividerActive as usize + 1;
+    pub(crate) const COUNT: usize = Self::ChartAnnotation as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -182,6 +186,9 @@ impl Part {
         Self::SplitterDivider,
         Self::SplitterDividerHover,
         Self::SplitterDividerActive,
+        Self::ChartThreshold,
+        Self::ChartBand,
+        Self::ChartAnnotation,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -231,6 +238,9 @@ impl Part {
             Self::SplitterDivider => "splitter-divider",
             Self::SplitterDividerHover => "splitter-divider-hover",
             Self::SplitterDividerActive => "splitter-divider-active",
+            Self::ChartThreshold => "chart-threshold",
+            Self::ChartBand => "chart-band",
+            Self::ChartAnnotation => "chart-annotation",
         }
     }
 }

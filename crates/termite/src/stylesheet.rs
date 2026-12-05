@@ -503,6 +503,16 @@ enum Property {
     PartSplitterDividerActiveColor,
     PartSplitterDividerActiveBackground,
     PartSplitterDividerActiveStyle,
+    // Chart annotation parts (ABI 1.NEXT).
+    PartChartThresholdColor,
+    PartChartThresholdBackground,
+    PartChartThresholdStyle,
+    PartChartBandColor,
+    PartChartBandBackground,
+    PartChartBandStyle,
+    PartChartAnnotationColor,
+    PartChartAnnotationBackground,
+    PartChartAnnotationStyle,
     Pointer,
     OffsetX,
     OffsetY,
@@ -807,6 +817,22 @@ impl Property {
             Self::PartSplitterDividerActiveColor,
             Self::PartSplitterDividerActiveBackground,
             Self::PartSplitterDividerActiveStyle,
+        ],
+        // Chart annotation parts (ABI 1.NEXT).
+        [
+            Self::PartChartThresholdColor,
+            Self::PartChartThresholdBackground,
+            Self::PartChartThresholdStyle,
+        ],
+        [
+            Self::PartChartBandColor,
+            Self::PartChartBandBackground,
+            Self::PartChartBandStyle,
+        ],
+        [
+            Self::PartChartAnnotationColor,
+            Self::PartChartAnnotationBackground,
+            Self::PartChartAnnotationStyle,
         ],
     ];
     const OUTLINE: [Self; 4] = [

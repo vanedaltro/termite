@@ -386,6 +386,12 @@ Five bordered stat panels with colored values, a one-row sparkline with per-samp
 
 ![Termite database monitor with five stat panels, a load strip, four Braille time-series charts and a job table](docs/screenshots/app-monitor.png)
 
+#### SLO board
+
+Two Braille charts with dashed SLO threshold lines, shaded warning bands, a dotted deploy marker and time-of-day ticks. Latency uses a logarithmic axis with SI tick labels and minor ticks; availability shares its chart with request rates on a logarithmic second Y axis, tagged `(L)` and `(R)` in the legend. Run it with `just app chart_axes`.
+
+![Termite SLO board with a logarithmic latency chart crossed by a dashed 300 ms SLO line and a dotted deploy marker, and an availability chart with a 99.9% SLO line and a request rate on a right-hand log axis](docs/screenshots/app-chart-axes.png)
+
 #### Calculator
 
 A working calculator: a right-aligned Digits display above a stylesheet-styled grid of buttons, with a double-width zero and colored function and operator keys. It accepts mouse clicks and the keyboard (digits, `.`, `+ - * /`, `=` or Enter, `c`, `n` for +/-, `%` and Backspace).

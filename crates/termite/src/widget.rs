@@ -634,6 +634,14 @@ impl Session {
         ))
     }
 
+    /// The chart presentation mounted at `key` on the active view.
+    pub fn chart_presentation(&self, key: Key) -> Option<&crate::ChartPresentation> {
+        match &self.root.as_ref()?.find(key)?.kind {
+            Kind::ChartPresentation(chart) => Some(chart),
+            _ => None,
+        }
+    }
+
     /// Read a widget on the active view.
     pub fn widget(&self, key: Key) -> Option<&Widget> {
         match &self.root.as_ref()?.find(key)?.kind {

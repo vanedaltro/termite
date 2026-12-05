@@ -627,6 +627,7 @@ ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, 
 - Trees support `tree-guide`, `tree-folder`, `tree-file`, `tree-extension`, and `tree-hidden`. Declaring a `tree-guide` property replaces each two-cell indentation unit with `├─`, `└─`, `│ `, or blank guide cells in that style; without one, trees keep their space indentation. Guides use the same cells as the indentation, so labels, markers, row hits, and measured widths stay the same. The directory parts style entries listed by a directory provider and entries whose children come from a directory path. `tree-folder` styles a branch's marker and label, and `tree-file` a leaf's. `tree-extension` styles a file label from its last `.` when that is not the first character, and `tree-hidden` styles a label starting with `.`. From bottom to top, a label layers the row's cursor paint, the folder or file part, the extension, and the hidden part. Status suffixes keep the row paint.
 - Tables support `table-header-cursor`, `table-header-hover`, `table-fixed-cursor`, and `table-fixed-hover`. Header parts apply to the column header of the cursor's column in cell or column selection, to the row label of the cursor's row in cell or row selection, and to hovered header and label cells. Fixed parts apply to body cells in pinned rows or pinned columns that are under the cursor or hovered. Cursor parts require a focused table with a visible cursor and layer over hover parts, which layer over each cell's resolved paint, including padding. Footer cells keep their paint.
 - ABI 1.124 adds cursor parts for tabs, trees and tables. `tab-active` layers over the active tab's caption, including its padding and any `active_underline`, in a `tabs` pane header. Its default paint is cyan and bold, with an indexed color 4 background while the panes have focus, so `#tabs:focus { tab-active-background: #000080; }` replaces only the focused background. `tab-track` layers over the dim bar of a tab track, and `tab-indicator` over the cyan run under the active tab. `tree-cursor` layers over the cyan, bold paint of the focused tree's cursor row, under the directory parts. `table-cursor` overrides the table's `cursor_style` field by field, so its colors still follow the cursor's `foreground_priority` and `background_priority` against cell colors, and its text flags layer over the cursor cells' spans, under the header and fixed band parts. These parts appear only where the default cursor paint appears: an unfocused tree or table shows no cursor and so paints neither part. Collapsible pane titles keep their paint.
+- ABI 1.NEXT gives chart presentations `chart-threshold`, `chart-band` and `chart-annotation` for [annotation](#chart-axes-and-annotations) lines, bands and labels. An annotation's own `style` layers over its part.
 - ABI 1.130 gives [split](#split-panes) dividers `splitter-divider`, `splitter-divider-hover` and `splitter-divider-active`. The first layers over every divider's default paint, the hover part over a divider under the pointer, and the active part over a dragged divider or the focused split's active divider, which also takes the hover part.
 - Markdown viewers support `markdown-strong`, `markdown-emphasis`, `markdown-strike`, `markdown-code`, `markdown-table-header`, and `markdown-table-line`. They layer in that order over each span's rendered style, so `markdown-strike-style: not strike` removes the strike. `markdown-code` styles inline code, and `markdown-table-line` styles the ` │ ` cell separators. Wrapping, heading rows, link targets, and streamed appends use the same rendered text. ABI 1.121 gives static `markdown` text nodes the same six parts in the same order, resolved in the node's own state, so `#notes:hover { markdown-code-color: blue; }` applies while the pointer is over the node and `!important` wins over `:hover`. Wrapping, resize and stylesheet reloads repaint the parts, and a node without Markdown part declarations keeps its rendered styles.
 
@@ -1833,6 +1834,8 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   Invalid bounds, values, limits, markers, or text with control characters
   reject the update. In Rust, use `ChartPresentation`, `ChartAxis`,
   `ChartDataset`, `ChartLegend`, and `Node::chart_presentation`.
+  ABI 1.NEXT adds [axis scales, value ticks, annotations and a second Y
+  axis](#chart-axes-and-annotations) to `presentation`.
 - `calendar` takes `date` and optional `featured` dates as `year`, `month`,
   and `day`. Arrow keys move by day or week, Page Up and Page Down change
   month, and Enter activates the selected date. Date changes queue
@@ -1886,6 +1889,115 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   `DrawingStep`, `MarkerBatch`, `MarkerShape`, and `MarkerMode`.
 - ABI 1.129 adds `image`, which shows a PNG or JPEG raster image. See
   [inline images](#inline-images).
+
+### Chart axes and annotations
+
+ABI 1.NEXT adds logarithmic axes, value ticks with formatted labels,
+reference lines and bands, and a second Y axis to a chart `presentation`.
+Every field is optional, and a presentation without them renders exactly as
+before. The legacy integer `chart` does not take them: its ranges are
+integers and it has no tick labels, so the features live on the
+presentation, which has both.
+
+```json
+{"op": "submit", "root": {"kind": "chart", "key": 1, "presentation": {
+  "rows": 12,
+  "x": {"min": 0, "max": 86400, "alignment": "center",
+        "value_ticks": {"format": {"number": "time_of_day"}}},
+  "y": {"min": 1, "max": 10000, "scale": "log10",
+        "value_ticks": {"format": {"number": "si", "suffix": " ms"}, "minor": true}},
+  "y2": {"min": 0.99, "max": 1, "title": "avail",
+         "value_ticks": {"format": {"number": "percent", "decimals": 1}}},
+  "annotations": [
+    {"kind": "horizontal_line", "value": 300, "label": "SLO p99 300 ms", "line": "dashed"},
+    {"kind": "horizontal_band", "from": 0.99, "to": 0.999, "y_axis": "right"},
+    {"kind": "vertical_line", "value": 53000, "label": "deploy", "label_position": "start"}
+  ],
+  "datasets": [
+    {"name": "p99", "kind": "line", "points": [{"x": 0, "y": 120}, {"x": 86400, "y": 180}]},
+    {"name": "avail", "kind": "line", "y_axis": "right",
+     "points": [{"x": 0, "y": 0.9998}, {"x": 86400, "y": 0.9991}]}
+  ]}}}
+```
+
+- **Scales.** An axis takes `scale`: `linear` (the default), `log10` or
+  `log2`. A logarithmic axis needs a positive `min`, or the update is
+  rejected. Samples at or below zero cannot sit on it: scatter points and
+  bars at those values are skipped, and a line or area is split into runs
+  at them, so it breaks there instead of dropping to the bottom and a lone
+  sample between them is drawn as a point. A bar or area baseline at or
+  below zero extends to the axis minimum. Lines are straight between samples in the scale's space.
+- **Value ticks.** `value_ticks` places ticks at data values and labels them
+  from those values. It takes an optional `format`, a `values` list and a
+  `minor` flag, and the axis's `ticks` list must then be empty. Without
+  `values` the axis chooses round values that fit: steps of 1, 2 and 5
+  times a power of ten on a linear axis (whole seconds, minutes and hours
+  for time labels), and whole powers on a logarithmic one, thinned to every
+  second, third and so on power when they would crowd. Labels stay at least
+  two rows apart on a Y axis and one blank cell apart on the X axis. A
+  logarithmic range without a whole power inside it uses round linear
+  values. Explicit `values` outside the axis, or at or below zero on a
+  logarithmic axis, are dropped. `minor: true` marks unlabelled minor ticks
+  on the rule: 2 to 9 times each power on a base-10 axis whose powers are
+  all labelled, and half steps on a linear axis. Value ticks mark the rule
+  with `┤`, `├` or `┬` at each label, and with minor ticks the labelled
+  ones become `┥`, `┝` and `┰`. Y labels use the gutter and its
+  `alignment` as explicit ticks do; X labels sit at their projected column
+  with the axis `alignment` and are pulled inside the chart.
+- **Formats.** `format` takes `number`: `plain` (the default), `si` (`1`,
+  `10`, `100`, `1k`, `1.5M`, `2m`, from nano to exa), `percent` (the value
+  times 100, so `0.999` is `99.9%`), `time_of_day` (`HH:MM` of the value in
+  seconds, UTC, so Unix timestamps work), or `time_of_day_seconds`
+  (`HH:MM:SS`). `decimals` (0 to 9) fixes the decimals of `plain`, `si` and
+  `percent` labels; without it, `plain` and `percent` labels show enough
+  decimals for the tick step and `si` labels trim trailing zeros. `prefix`
+  and `suffix` add text such as `$` or ` ms` around each label.
+- **Second Y axis.** `y2` is an axis object like `y`, drawn on the right
+  with its own rule, ticks, scale, `style` and `title`. The title sits at
+  the plot's top right, clear of the Y title. A dataset or horizontal
+  annotation takes `y_axis: "right"` to use it; that is rejected without a
+  `y2`. Its rule and labels take columns from the right while at least one
+  plot column remains, and its gutter is capped at a third of the width.
+  While any dataset uses the right axis, every legend entry ends in `(L)`
+  or `(R)`, so the binding reads without colour.
+- **Annotations.** Each entry in `annotations` takes `kind`
+  (`horizontal_line`, `vertical_line`, `horizontal_band` or
+  `vertical_band`). Lines take a finite `value` and bands finite `from` and
+  `to` in either order; a missing or misplaced coordinate rejects the
+  update. Optional fields are `label` (a string or styled spans), `line`
+  (`solid` `─`/`│`, `dashed` `╌`/`╎` or `dotted` `┈`/`┊`), `label_position`
+  (`start`, `center` or `end`, the default), `y_axis` (`left` or `right`,
+  for horizontal kinds only) and `style`. Bands and lines are drawn beneath
+  the datasets, in order, and labels above them. Bands fill their cells
+  with `░`, and data drawn over a band keeps the band's background. A line
+  outside its axis is not drawn; a band is clipped to the plot, and a band
+  edge at or below zero on a logarithmic axis reaches the axis minimum. A
+  horizontal label sits on its line (or the band's top row) at the left,
+  middle or right with a blank either side, keeping one line cell at the
+  near edge when there is room. A vertical label sits beside its line (or
+  inside the band) on the top, middle or bottom row. Labels that do not fit
+  the plot are omitted. The titles and the legend draw over annotations.
+- **Parts.** Stylesheet widget parts `chart-threshold`, `chart-band` and
+  `chart-annotation` (each with `-color`, `-background` and `-style`)
+  paint lines, bands and labels. An annotation's own `style` layers over
+  its part. Glyphs, not colour, tell lines, bands and styles apart, so
+  `NO_COLOR` and monochrome terminals keep every annotation readable.
+- **State.** `widget_state` on a presentation reports `kind: "chart"`,
+  `presentation: true`, the `plot` rectangle (`x`, `y`, `width`, `height`
+  relative to the chart), `axes` with `x`, `y` and, when present, `y2`,
+  each with its `scale`, `min`, `max` and the resolved value `ticks`
+  (`value`, `label` and the cell `offset`: a column for X, a row for Y),
+  and `annotations` in order with their `kind`, `visible`, and `row`,
+  `column`, `rows` or `columns`. Ticks and placement follow the last
+  painted size.
+
+In Rust, use `ChartAxis::with_scale` and `with_value_ticks` with
+`ChartScale`, `ChartTicks` and `ChartTickFormat` (whose `format` method
+formats one value), `ChartPresentation::with_y2` and `with_annotation`
+with `ChartAnnotation`, `ChartMark` and `ChartLineStyle`, and
+`ChartDataset::with_axis` with `ChartAxisSide`. See the shared [chart axes
+and annotations fixture](../tests/fixtures/chart-axes-annotations.ndjson)
+and the [`chart_axes` example](../crates/termite/examples/chart_axes.rs).
 
 ### Inline images
 
