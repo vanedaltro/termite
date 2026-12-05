@@ -54,6 +54,8 @@ pub(crate) enum Kind {
         modes: Vec<Option<MarkerMode>>,
     },
     ChartPresentation(Box<crate::ChartPresentation>),
+    /// A categorical bar chart, histogram or heatmap (ABI 1.131).
+    CellPlot(Box<crate::cell_plot::CellPlot>),
     Panes(Panes),
     Split(Box<crate::Split>),
     Header(crate::chrome::Header),
@@ -484,6 +486,30 @@ impl Node {
         Self::new(key, Kind::ChartPresentation(Box::new(chart)))
     }
 
+    /// Draw grouped, stacked or 100% stacked bars by category.
+    pub fn bar_chart(key: Key, chart: crate::BarChart) -> Self {
+        Self::new(
+            key,
+            Kind::CellPlot(Box::new(crate::cell_plot::CellPlot::Bars(chart))),
+        )
+    }
+
+    /// Bin raw samples and draw them as adjacent bars.
+    pub fn histogram(key: Key, histogram: crate::Histogram) -> Self {
+        Self::new(
+            key,
+            Kind::CellPlot(Box::new(crate::cell_plot::CellPlot::Histogram(histogram))),
+        )
+    }
+
+    /// Draw a grid of values through a sequential color scale.
+    pub fn heatmap(key: Key, heatmap: crate::Heatmap) -> Self {
+        Self::new(
+            key,
+            Kind::CellPlot(Box::new(crate::cell_plot::CellPlot::Heatmap(heatmap))),
+        )
+    }
+
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
         Self::new(key, Kind::Canvas(commands))
     }
@@ -801,6 +827,9 @@ impl Node {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::ChartPresentation(chart) if !chart.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::CellPlot(plot) if !plot.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::Header(header)
@@ -1204,7 +1233,8 @@ impl Node {
             Kind::Widget(Widget::Calendar(_)) => ComponentKind::Calendar,
             Kind::Widget(Widget::Chart(_))
             | Kind::MarkedChart { .. }
-            | Kind::ChartPresentation(_) => ComponentKind::Chart,
+            | Kind::ChartPresentation(_)
+            | Kind::CellPlot(_) => ComponentKind::Chart,
             Kind::Widget(Widget::Markdown(_)) => ComponentKind::Markdown,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Panes(_) => ComponentKind::Panes,
@@ -1269,6 +1299,7 @@ impl Node {
             Kind::RichText(text) => text.desired_rows(width, None),
             Kind::Sparkline(plot) => plot.rows,
             Kind::ChartPresentation(chart) => chart.rows,
+            Kind::CellPlot(plot) => plot.rows(),
             Kind::List(list) => list.rows(),
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {

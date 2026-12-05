@@ -386,6 +386,12 @@ Five bordered stat panels with colored values, a one-row sparkline with per-samp
 
 ![Termite database monitor with five stat panels, a load strip, four Braille time-series charts and a job table](docs/screenshots/app-monitor.png)
 
+#### Bars, histogram and heatmaps
+
+A service report with grouped requests by region, a stacked error budget whose negative values stack downward, a 100% horizontal traffic mix, a latency histogram, an hourly load heatmap and a half-block deploy calendar. Bar ends use eighth blocks. `--no-color` shows the fallback: fill patterns for bar series and shade glyphs for the heatmaps.
+
+![Termite service report with grouped and stacked bar charts, a horizontal percent bar chart, a latency histogram, an hourly load heatmap and a deploy calendar](docs/screenshots/app-plots.png)
+
 #### Calculator
 
 A working calculator: a right-aligned Digits display above a stylesheet-styled grid of buttons, with a double-width zero and colored function and operator keys. It accepts mouse clicks and the keyboard (digits, `.`, `+ - * /`, `=` or Enter, `c`, `n` for +/-, `%` and Backspace).

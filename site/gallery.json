@@ -35,6 +35,13 @@
     "command": "just app image_viewer"
   },
   {
+    "image": "app-plots.png", "width": 1920, "height": 1216,
+    "title": "Bars, histogram and heatmaps",
+    "caption": "Grouped requests by region, a stacked error budget whose negative values stack downward, a 100% horizontal traffic mix, a latency histogram, an hourly load heatmap and a half-block deploy calendar. Bar ends use eighth blocks; with NO_COLOR the series switch to fill patterns and the heatmaps to shade glyphs.",
+    "alt": "Termite service report with grouped and stacked bar charts, a horizontal percent bar chart, a latency histogram, an hourly load heatmap and a deploy calendar",
+    "command": "just app plots"
+  },
+  {
     "image": "showcase-controls.png", "width": 1504, "height": 768,
     "title": "Control deck",
     "caption": "An open floating select with type-to-search, a tooltip, a timed toast and a loading cover, beside a Digits clock and a progress bar with a three-color gradient.",

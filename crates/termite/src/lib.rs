@@ -7,7 +7,10 @@ mod breakpoints;
 #[cfg(feature = "web")]
 pub mod browser;
 mod calendar;
+mod cell_plot;
 mod chart;
+// Categorical bars and histograms (ABI 1.131).
+mod chart_bars;
 mod chart_presentation;
 mod choice;
 mod chrome;
@@ -49,6 +52,8 @@ mod panel;
 mod panes;
 mod parts;
 mod progress_bar;
+// Heatmaps (ABI 1.131).
+mod heatmap;
 mod raster;
 mod reactive;
 mod render;
@@ -91,7 +96,12 @@ use std::{
 pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use breakpoints::{Breakpoint, Breakpoints};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
+pub use cell_plot::{PlotContext, format_plot_value};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
+pub use chart_bars::{
+    BarChart, BarLayout, BarOrientation, BarSeries, Histogram, HistogramBinning, HistogramBins,
+    MAX_HISTOGRAM_BINS,
+};
 pub use chart_presentation::{
     ChartAlignment, ChartAxis, ChartDataset, ChartDatasetKind, ChartLegend, ChartLegendLimit,
     ChartLegendPosition, ChartPresentation,
@@ -131,6 +141,7 @@ pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
 };
+pub use heatmap::{HEATMAP_SHADES, Heatmap, HeatmapCells, HeatmapShading};
 pub use image::{
     DEFAULT_CELL_PIXELS, Image, ImageAlign, ImageCellMode, ImageError, ImageFit, ImageFormat,
     ImageLayout, ImageProtocol, ImageState, ImageView, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS,

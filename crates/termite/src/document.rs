@@ -3,6 +3,10 @@
 use std::{collections::BTreeMap, fmt::Write, io, num::NonZeroU16, time::Duration};
 
 use serde::Deserialize;
+
+// Bar chart, histogram and heatmap scene nodes (ABI 1.131).
+#[path = "document_plots.rs"]
+mod plots;
 use serde_json::{Value, json};
 
 use crate::{
@@ -2090,6 +2094,10 @@ enum SceneLayout {
         #[serde(default)]
         presentation: Option<Box<SceneChartPresentation>>,
     },
+    // Categorical plots (ABI 1.131).
+    BarChart(Box<plots::SceneBarChart>),
+    Histogram(Box<plots::SceneHistogram>),
+    Heatmap(Box<plots::SceneHeatmap>),
     Calendar {
         date: CalendarDate,
         #[serde(default)]
@@ -2998,6 +3006,9 @@ impl SceneLayout {
                 }
                 _ => return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into()),
             },
+            Self::BarChart(chart) => chart.build(key)?,
+            Self::Histogram(histogram) => histogram.build(key)?,
+            Self::Heatmap(heatmap) => heatmap.build(key)?,
             Self::Calendar {
                 date,
                 featured,
@@ -4442,6 +4453,10 @@ impl Request {
                 let mut state = serde_json::to_value(state).expect("image state JSON");
                 state["kind"] = json!("image");
                 state
+            }
+            Self::WidgetState { key } if session.cell_plot(key).is_some() => {
+                let no_color = session.plot_no_color();
+                session.cell_plot(key).expect("plot was checked").state(no_color)
             }
             Self::WidgetState { key } if session.is_split(key) => {
                 let mut state = serde_json::to_value(session.split_state(key)?)

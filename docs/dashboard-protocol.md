@@ -628,6 +628,7 @@ ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, 
 - Tables support `table-header-cursor`, `table-header-hover`, `table-fixed-cursor`, and `table-fixed-hover`. Header parts apply to the column header of the cursor's column in cell or column selection, to the row label of the cursor's row in cell or row selection, and to hovered header and label cells. Fixed parts apply to body cells in pinned rows or pinned columns that are under the cursor or hovered. Cursor parts require a focused table with a visible cursor and layer over hover parts, which layer over each cell's resolved paint, including padding. Footer cells keep their paint.
 - ABI 1.124 adds cursor parts for tabs, trees and tables. `tab-active` layers over the active tab's caption, including its padding and any `active_underline`, in a `tabs` pane header. Its default paint is cyan and bold, with an indexed color 4 background while the panes have focus, so `#tabs:focus { tab-active-background: #000080; }` replaces only the focused background. `tab-track` layers over the dim bar of a tab track, and `tab-indicator` over the cyan run under the active tab. `tree-cursor` layers over the cyan, bold paint of the focused tree's cursor row, under the directory parts. `table-cursor` overrides the table's `cursor_style` field by field, so its colors still follow the cursor's `foreground_priority` and `background_priority` against cell colors, and its text flags layer over the cursor cells' spans, under the header and fixed band parts. These parts appear only where the default cursor paint appears: an unfocused tree or table shows no cursor and so paints neither part. Collapsible pane titles keep their paint.
 - ABI 1.130 gives [split](#split-panes) dividers `splitter-divider`, `splitter-divider-hover` and `splitter-divider-active`. The first layers over every divider's default paint, the hover part over a divider under the pointer, and the active part over a dragged divider or the focused split's active divider, which also takes the hover part.
+- ABI 1.131 gives [bar charts and histograms](#bar-charts-histograms-and-heatmaps) `bar-axis` (the value rule, its tick marks and labels, and the category rule), `bar-label` (category and bin edge labels) and `bar-legend` (legend names; markers keep their series colors), and heatmaps `heatmap-label` (row and column labels), `heatmap-legend` (the color bar's minimum and maximum) and `heatmap-missing` (the blank cells of missing values, which otherwise keep the frame background). Each layers over the default text style. Bars and heatmap cells keep their series and scale colors.
 - Markdown viewers support `markdown-strong`, `markdown-emphasis`, `markdown-strike`, `markdown-code`, `markdown-table-header`, and `markdown-table-line`. They layer in that order over each span's rendered style, so `markdown-strike-style: not strike` removes the strike. `markdown-code` styles inline code, and `markdown-table-line` styles the ` │ ` cell separators. Wrapping, heading rows, link targets, and streamed appends use the same rendered text. ABI 1.121 gives static `markdown` text nodes the same six parts in the same order, resolved in the node's own state, so `#notes:hover { markdown-code-color: blue; }` applies while the pointer is over the node and `!important` wins over `:hover`. Wrapping, resize and stylesheet reloads repaint the parts, and a node without Markdown part declarations keeps its rendered styles.
 
 Labels, rich text, markup, and button captions support `text-align` with `start`, `left`, `center`, `end`, `right`, or `justify`. Use `text-wrap: wrap` to break between words and `nowrap` to skip word wrapping. Leading spaces remain part of the first line's text. `text-overflow` selects grapheme-aware `fold`, `clip`, or `ellipsis` for long lines or words. Ellipsis mode also marks overflow caused by spaces at the end of a paragraph. Soft-wrapped lines can justify, and the final line of a paragraph starts at the left. A matching alignment declaration overrides the text value's alignment, and `initial` restores it. An explicit rich-text row reservation still controls the widget height. Text targets follow their painted cells, and an ellipsis has no target.
@@ -1833,6 +1834,8 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   Invalid bounds, values, limits, markers, or text with control characters
   reject the update. In Rust, use `ChartPresentation`, `ChartAxis`,
   `ChartDataset`, `ChartLegend`, and `Node::chart_presentation`.
+- ABI 1.131 adds `bar_chart`, `histogram` and `heatmap`. See
+  [bar charts, histograms and heatmaps](#bar-charts-histograms-and-heatmaps).
 - `calendar` takes `date` and optional `featured` dates as `year`, `month`,
   and `day`. Arrow keys move by day or week, Page Up and Page Down change
   month, and Enter activates the selected date. Date changes queue
@@ -1886,6 +1889,122 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   `DrawingStep`, `MarkerBatch`, `MarkerShape`, and `MarkerMode`.
 - ABI 1.129 adds `image`, which shows a PNG or JPEG raster image. See
   [inline images](#inline-images).
+
+### Bar charts, histograms and heatmaps
+
+ABI 1.131 adds three chart nodes that paint whole and fractional cells.
+They report the `chart` component kind, accept the `bar-*` and `heatmap-*`
+[widget parts](#theme-palettes), and export to SVG and the browser like any
+other cells. Without color (`NO_COLOR` through the
+[color policy](#terminal-color-policies), or monochrome depth) bar series
+switch to fill patterns and heatmaps to shade glyphs, so no chart depends
+on color alone. Invalid values reject the scene update before any state
+changes.
+
+`bar_chart` takes `rows`, `categories` (labels), and `series`, each with
+`values` (one finite number per category; missing trailing values are
+zero) and optional `name`, `style` and `fill` (a single-width glyph). The
+chart has as many categories as the longer of `categories` and the longest
+series. `layout` is `grouped` (series side by side, the default),
+`stacked` (positive values stack up from zero and negative values stack
+down from zero, each in series order) or `percent` (stacked, each category
+scaled so its absolute values sum to 100). `orientation` is `vertical`
+(the default) or `horizontal`. `range` (`{"min": a, "max": b}`, finite,
+`min` below `max`) fixes the value axis; without it the axis spans zero and
+every bar end, or 0 to 100 (and -100 with negative values) for `percent`,
+and an all-zero chart spans 0 to 1. Bars beyond the range are clipped to it.
+`bar_width` sets the cells across each bar (otherwise bars share the plot
+evenly, at least one cell), `bar_gap` (default 0) the cells between the bars
+of a group, and `group_gap` (default 1) the cells between categories. The
+groups are centered and clip at the plot's far edge. `axis` (default `true`)
+draws the value rule with labels for the range ends and, inside the range,
+zero: in the left gutter for vertical charts, and in a row under the plot
+for horizontal ones. Vertical charts label categories centered under their
+group, truncated to the group and its gap; horizontal charts label them in
+the left gutter, right-aligned, on the group's middle row. The gutter takes
+at most a third of the width. `legend` (default `true`) draws one row with
+each named series' fill glyph and name. Rows below the plot are given up
+from the legend upward when the height is short, keeping at least one plot
+row.
+
+Each bar resolves eight steps per cell along its value axis. A bar
+growing up or right ends in a lower (`▁` to `▇`) or left (`▏` to `▉`)
+eighth block. The zero baseline snaps to the nearer cell edge. A bar that
+grows down or left, or starts inside a cell, ends in `▔` or `▕` (one or two
+eighths), `▀` or `▐` (three to five) or a full block. In a stacked cell
+shared by two solid series, the glyph takes the lower series' color and the
+cell background the next series' color. Without color each series without
+a `fill` uses `█`, `░`, `▓` and `▒` by series index, and a cell shared by
+patterned series shows the series covering most of it, when at least half
+the cell is covered. Series without a `style` use the existing chart
+palette.
+
+`histogram` takes `rows` and `samples` and bins them into adjacent bars.
+`bins` sets a bin count and `bin_width` a bin width (not both); without
+either it uses Sturges' rule, `ceil(log2(n)) + 1` bins for `n` samples.
+Width bins start at the range minimum and the last may end past the
+maximum. A histogram has at most 4,096 bins. `range` fixes the binned
+range; without it the range spans the samples, a single distinct value `v`
+spans `v - 0.5` to `v + 0.5`, and no samples span 0 to 1. Each bin includes
+its lower edge, and the last bin also includes its upper edge. Samples
+outside an explicit range are not counted. `cumulative: true` shows running
+totals. It also takes `orientation`, `name` (a legend row), `style`, `fill`,
+`bar_width`, `gap` (default 0) and `axis`. The category axis shows the
+first and last bin edges. `widget_state` reports `kind: "histogram"`,
+`edges` (one more than the bins), `counts`, `skipped`, `outside`,
+`cumulative` and `orientation`. Rust skips and counts non-finite samples
+in `skipped`; JSON cannot carry them. For a bar chart `widget_state` reports
+`kind: "bar_chart"`, `layout`, `orientation`, `categories`, `series` and
+the resolved `range`.
+
+`heatmap` takes `values`, rows of numbers or `null` (missing). Rows may
+differ in length. Instead of `values`, `calendar` takes `first_weekday`
+(0 for Monday through 6 for Sunday, default 0) and `days`, one value or
+`null` per day, and lays them out as seven weekday rows (labelled `Mon`,
+`Wed` and `Fri`) by week columns; days before the first and after the last
+are missing. Optional fields: `row_labels`, `column_labels`, `scale` (color
+stops as for a `progress_bar` gradient: two or more color codes spaced
+evenly, or `{position, color}` stops from 0 to 1; default dark blue `#440154`,
+teal `#21918c` and yellow `#fde725`), `range` (default: the present values,
+widened to include zero when they are all equal, and 0 to 1 without
+values), `cells` (`full`, one value row per terminal row, or `half_block`,
+two value rows per row drawn as `▀` with the upper value as foreground and
+the lower as background), `cell_width` (columns per value, default 2),
+`show_values` with `decimals` (0 to 6) to print each value centered in a
+full cell wide enough for it, in black or white for contrast, `legend`
+(default `true`), `shading` and `rows`. Values are normalized against the
+range and clamped. A missing value leaves its cells blank. Column labels
+start at their column and are omitted when they would touch the previous
+label; row labels sit right-aligned in a gutter of at most a third of the
+width. The legend row shows the range ends around a color bar of up to 16
+cells. Without `rows` the height fits the column labels, grid and legend;
+a shorter height gives up the legend, then the column labels.
+
+`shading` is `auto` (the default: shade glyphs only without color),
+`always` (shade glyphs, colored through the scale when color is
+available) or `never` (colored cells; the color policy then strips the
+color). Shade glyphs are ` `, `░`, `▒`, `▓` and `█` for the fifths of the
+range, and a half-block cell shades by the mean of its two values. Because
+the lowest fifth is a space, a missing value and a value in the lowest
+fifth look the same without color. `widget_state` reports
+`kind: "heatmap"`, `rows`, `columns`, the resolved `range`, `cells` and
+whether `shading` is active.
+
+```json
+{"kind": "bar_chart", "key": 2, "rows": 8, "layout": "stacked",
+ "categories": ["Mon", "Tue", "Wed"],
+ "series": [{"name": "read", "values": [2, 3.5, 1]},
+            {"name": "write", "values": [1, -1, 2.25]}]}
+{"kind": "histogram", "key": 3, "rows": 6, "bins": 4, "samples": [1, 2, 2, 3, 8]}
+{"kind": "heatmap", "key": 4, "values": [[0, 1], [2, null]],
+ "row_labels": ["db", "web"], "cells": "half_block"}
+```
+
+Rust exposes `BarChart`, `BarSeries`, `BarLayout`, `BarOrientation`,
+`Histogram`, `HistogramBins`, `HistogramBinning`, `Heatmap`,
+`HeatmapCells`, `HeatmapShading`, `PlotContext`, `format_plot_value`, and
+`Node::bar_chart`, `Node::histogram` and `Node::heatmap`. The
+[plots example](../crates/termite/examples/plots.rs) shows each of them.
 
 ### Inline images
 

@@ -3435,6 +3435,7 @@ impl<'view> Painter<'_, 'view> {
             Kind::LineGauge(_) | Kind::ProgressBar(_) => 0,
             Kind::Sparkline(plot) => plot.columns,
             Kind::ChartPresentation(_) => 0,
+            Kind::CellPlot(plot) => plot.intrinsic_columns(),
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Header(header) => {
@@ -5470,6 +5471,14 @@ impl<'view> Painter<'_, 'view> {
             }
             Kind::ChartPresentation(chart) => {
                 let text = chart.display(bounds.width, bounds.height);
+                self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+            }
+            Kind::CellPlot(plot) => {
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let context = crate::PlotContext::new()
+                    .with_no_color(self.styles.no_color_state())
+                    .with_parts(parts.as_ref());
+                let text = plot.display(bounds.width, bounds.height, context);
                 self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
             }
             Kind::ProgressBar(bar) => {

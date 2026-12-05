@@ -68,6 +68,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         session = Session::headless(Size::new(26, 8), Theme::default())?;
         session.set_stylesheet("#plot { border: solid; }")?;
         session.submit(chart_presentation(true))?;
+    } else if std::env::args().any(|argument| argument == "--plots") {
+        session = Session::headless(Size::new(24, 9), Theme::default())?;
+        session.submit(plots())?;
     } else if std::env::args().any(|argument| argument == "--loading-cover") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_loading_cover(&mut session)?;
@@ -322,6 +325,31 @@ fn chart_presentation(legend: bool) -> Node {
                 .with_border_title(RichText::plain("Load")),
         ],
     )
+}
+
+/// A stacked bar chart over a heatmap (ABI 1.131).
+fn plots() -> Node {
+    let style = |index| TextStyle {
+        foreground: Some(Color::Indexed(index)),
+        ..TextStyle::default()
+    };
+    let bars = termite::BarChart::new(6)
+        .with_categories(["read", "write"])
+        .with_series(
+            termite::BarSeries::new([3.0, 1.5])
+                .with_name("ok")
+                .with_style(style(2)),
+        )
+        .with_series(
+            termite::BarSeries::new([1.0, 2.0])
+                .with_name("err")
+                .with_style(style(1)),
+        )
+        .with_layout(termite::BarLayout::Stacked);
+    let heatmap = termite::Heatmap::new([[Some(0.0), Some(4.0)], [Some(8.0), None]])
+        .with_row_labels(["a", "b"])
+        .with_legend(false);
+    Node::column(1, vec![Node::bar_chart(2, bars), Node::heatmap(3, heatmap)])
 }
 
 /// A list whose items own styled, wrapping, disabled and interactive children.
