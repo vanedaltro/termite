@@ -258,7 +258,7 @@ workspace:
 showcase scene="notes" *args:
     cargo run --locked -p termite-tui --example showcase -- {{ scene }} {{ args }}
 
-# An example app: launcher, requests, monitor or calculator.
+# An example app: launcher, requests, monitor, calculator or plots.
 [group('run')]
 app name="calculator" *args:
     cargo run --locked -p termite-tui --example {{ name }} -- {{ args }}
@@ -342,14 +342,14 @@ screenshots:
     cargo build --quiet --locked -p termite-tui --example showcase --example launcher \
         --example requests --example monitor --example calculator \
         --example tutorial_1 --example tutorial_2 --example tutorial_3 --example tutorial_4 \
-        --example image_viewer
+        --example image_viewer --example plots
     out=$(mktemp -d)
     render() { NODE_PATH="{{ node_path }}" node tests/render_screenshot.cjs "$1" "docs/screenshots/$2.png"; echo "docs/screenshots/$2.png"; }
     for scene in notes signals controls editor split; do
         target/debug/examples/showcase "$scene" --svg > "$out/$scene.svg"
         render "$out/$scene.svg" "showcase-$scene"
     done
-    for app in launcher requests monitor calculator; do
+    for app in launcher requests monitor calculator plots; do
         target/debug/examples/$app --svg > "$out/$app.svg"
         render "$out/$app.svg" "app-$app"
     done
