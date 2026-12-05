@@ -1006,6 +1006,80 @@ def verify_live_split_panes(master, send, request, wait, output):
     request({"op": "inspect_cell", "column": 15, "row": 0}, b'"symbol":"R"')
 
 
+def verify_live_chart_interaction(master, send, request, wait, output):
+    """Hover, wheel-zoom and drag-pan an interactive chart with real SGR reports."""
+    presentation = {
+        "rows": 7, "legend": None,
+        "x": {"min": 0, "max": 8, "ticks": ["0", "8"]},
+        "y": {"min": 0, "max": 4, "ticks": ["0", "4"]},
+        "datasets": [
+            {"name": "a", "kind": "line", "points": [
+                {"x": 0, "y": 0}, {"x": 2, "y": 2}, {"x": 4, "y": 4}, {"x": 6, "y": 2},
+                {"x": 8, "y": 0}]},
+            {"name": "b", "kind": "scatter", "points": [
+                {"x": 1, "y": 3}, {"x": 5, "y": 1}, {"x": 7, "y": 3}]},
+        ],
+    }
+    request({"op": "submit", "root": {"kind": "column", "key": 170, "children": [
+        {"kind": "chart", "key": 171, "presentation": presentation, "interactive": True},
+        {"kind": "button", "key": 172, "text": "Other", "action": 9}]}}, b'"lifecycle"')
+    request({"op": "focus", "key": 172}, b"null")
+    # Drain widget events left by earlier checks.
+    for _ in range(64):
+        request({"op": "poll_widget"}, b"\n")
+        if output.startswith(b"null"):
+            break
+
+    def report(sequence, marker):
+        send({"op": "poll_interaction", "timeout_ms": 1500})
+        time.sleep(0.05)
+        os.write(master, sequence)
+        wait(marker)
+        wait(b'}\n')
+
+    # Earlier checks may have resized the terminal, so read the chart width.
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    bounds = re.search(rb'"bounds":\[0,0,(\d+),7\],"clip":\[[^\]]*\],"key":171', output)
+    assert bounds, output
+    width = int(bounds.group(1))
+    # The plot starts after a two-cell gutter, so X 4 of 0..8 sits at this
+    # screen column; SGR reports are 1-based.
+    column = 2 + int((4 / 8) * (width - 3) + 0.5)
+    hover = f"\x1b[<35;{column + 1};3M".encode()
+    report(hover, b'"target":171')
+    request({"op": "poll_widget"}, b'"kind":"chart_cursor"')
+    wait(b'}\n')
+    assert b'"cursor":{"index":2,"series":0,"x":4.0,"y":4.0}' in output, output
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    # Only changed cells are rewritten, so read the committed cells back.
+    request({"op": "inspect_cell", "column": column, "row": 0}, '"symbol":"◆"'.encode())
+    request({"op": "inspect_cell", "column": column, "row": 4}, '"symbol":"┊"'.encode())
+    # Wheel up over the plot zooms the X axis around the pointer.
+    report(f"\x1b[<64;{column + 1};3M".encode(), b'"target":171')
+    request({"op": "poll_widget"}, b'"kind":"chart_view"')
+    wait(b'}\n')
+    assert b'"zoomed":true' in output, output
+    # Press, drag right over the button row with the left button held, and
+    # release: ten columns pan past the authored start, where the view stops.
+    for sequence in (b"\x1b[<0;4;3M", b"\x1b[<32;14;8M", b"\x1b[<0;14;8m"):
+        report(sequence, b'"target":171')
+    request({"op": "widget_state", "key": 171}, b'"dragging":false')
+    wait(b'}\n')
+    assert b'"view":{"x_max":6.0,"x_min":0.0,"y_max":4.0,"y_min":0.0}' in output, output
+    # The press moved the cursor first; the release reports the view once.
+    request({"op": "poll_widget"}, b'"kind":"chart_cursor"')
+    wait(b'}\n')
+    request({"op": "poll_widget"}, b'"kind":"chart_view"')
+    wait(b'}\n')
+    assert b'"x_max":6.0' in output, output
+    request({"op": "poll_widget"}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    request({"op": "inspect_cell", "column": width - 1, "row": 6}, b'"symbol":"6"')
+
+
 def verify_live_editor_decorations(master, send, request, wait, output):
     """A live editor paints its cursor line and brackets and blinks its caret while idle."""
     request({"op": "reduced_motion", "enabled": False}, b"null")
@@ -1807,6 +1881,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
                 (verify_live_structured_list, (master, send, request, wait, output)),
                 (verify_live_widget_parts, (master, send, request, wait, output)),
                 (verify_live_split_panes, (master, send, request, wait, output)),
+                (verify_live_chart_interaction, (master, send, request, wait, output)),
             ):
                 with_own_deadline(10, check, *arguments)
             deadline[0] = time.monotonic() + 5
@@ -2258,6 +2333,11 @@ def verify_live_images(command, stage):
 if __name__ == "__main__" and sys.argv[1] == "--devtools":
     dashboard = Path(sys.argv[2]).resolve()
     verify_live_inspect_mode([dashboard], dashboard.parent)
+elif __name__ == "__main__" and sys.argv[1] == "--live":
+    # python3 tests/verify_transport.py --live target/debug/examples/dashboard_replay
+    dashboard = Path(sys.argv[2]).resolve()
+    verify_suspension([dashboard], dashboard.parent, {"kind": "fullscreen"}, (26, 8))
+    print("Fullscreen live checks, suspension, and terminal restoration verified")
 elif __name__ == "__main__" and sys.argv[1] == "--images":
     # python3 tests/verify_transport.py --images target/debug/examples/dashboard_replay
     dashboard = Path(sys.argv[2]).resolve()

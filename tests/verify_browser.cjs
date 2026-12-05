@@ -389,6 +389,7 @@ async function verify() {
         await verifyMaximize(page);
         await verifyKeymaps(page);
         await verifySplitPanes(page);
+        await verifyChartInteraction(page);
         await verifyBreakpoints(page);
         await verifyImages(page);
         await verifyWidgetParts(page);
@@ -1407,6 +1408,76 @@ async function verifySplitPanes(page) {
     }
 }
 
+async function verifyChartInteraction(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--chart-interaction"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 168, height: 128});
+        await page.goto(url);
+        const columns = 21;
+        const rows = (expected) => page.waitForFunction(([columns, expected]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && expected.every(([row, text]) =>
+                frame.cells.slice(row * columns, (row + 1) * columns)
+                    .map((cell) => cell.symbol).join("") === text);
+        }, [columns, expected]);
+        const traced = async (text) => {
+            const deadline = Date.now() + 5000;
+            while (!trace.includes(text) && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            assert.ok(trace.includes(text), trace);
+        };
+        // Cells are 8 by 16 pixels; the plot starts after a two-cell gutter.
+        const at = (column, row) => [column * 8 + 4, row * 16 + 8];
+        await rows([[0, "4│        ···        "], [6, "  0                 8"]]);
+        // Hovering X 4 draws the guide, the cursor point and the tooltip.
+        await page.mouse.move(...at(11, 2));
+        await rows([
+            [0, "4│        ·◆·┌──────┐"],
+            [1, " │  ●   ·· ┊ │x 4   │"],
+            [2, " │    ··   ┊ │›· a 4│"],
+        ]);
+        assert.equal(await page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells[11].foreground;
+        }), "#ff0000");
+        await traced("ChartCursor { cursor: Some(ChartCursor { series: 0, index: 2, x: 4.0, y: 4.0 }) }");
+        // Leaving the chart hides the crosshair because the button keeps focus.
+        await page.mouse.move(...at(1, 7));
+        await rows([[0, "4│        ···        "]]);
+        // The wheel zooms around the pointer and regenerates the X ticks.
+        await page.mouse.move(...at(11, 3));
+        await page.mouse.wheel(0, -100);
+        await rows([[6, "  1                 7"]]);
+        await traced("ChartView { view: ChartView { x_min: 1.0, x_max: 7.0, y_min: 0.0, y_max: 4.0 }, zoomed: true }");
+        // A drag pans with capture and reports the view once on release.
+        await page.mouse.move(...at(6, 3));
+        await page.mouse.down();
+        await page.mouse.move(...at(10, 7), {steps: 3});
+        await rows([[6, "  0                 6"]]);
+        assert.equal(trace.match(/zoomed: /g).length, 1, trace);
+        await page.mouse.up();
+        await traced("ChartView { view: ChartView { x_min: 0.0, x_max: 6.0, y_min: 0.0, y_max: 4.0 }, zoomed: true }");
+        assert.equal(trace.match(/zoomed: /g).length, 2, trace);
+        // The click focused the chart, so Home restores the authored range.
+        await page.keyboard.press("Home");
+        await rows([[6, "  0                 8"]]);
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified chart hover crosshair and tooltip, leave, wheel zoom, captured drag pan with one release event and keyboard reset");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
 async function verifyKeymaps(page) {
     const host = spawn(path.resolve(process.argv[2]), ["--keymaps"], {
         stdio: ["ignore", "pipe", "pipe"],
@@ -2311,8 +2382,28 @@ async function verifyImagesOnly() {
     }
 }
 
+async function verifyChartInteractionOnly() {
+    // node tests/verify_browser.cjs BROWSER REPLAY --chromium-single-process --chart-interaction-only
+    const {chromium} = require("playwright");
+    const args = process.argv[4] === "--chromium-single-process" ? ["--single-process"] : [];
+    const browser = await chromium.launch({args});
+    try {
+        const page = await browser.newPage();
+        await page.addInitScript(() => {
+            document.addEventListener("termite:frame", (event) => {
+                if (event.detail.frame) window.lastTermiteFrame = event.detail.frame;
+            }, true);
+        });
+        await verifyChartInteraction(page);
+    } finally {
+        await browser.close();
+    }
+}
+
 const checks = process.argv.includes("--images-only")
     ? verifyImagesOnly()
+    : process.argv.includes("--chart-interaction-only")
+    ? verifyChartInteractionOnly()
     : process.argv[3] === "--host-only"
     ? verifyProtocolClose()
     : verify().then(verifyAutomaticTooltip).then(verifyProtocolClose);
