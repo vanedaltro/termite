@@ -84,6 +84,13 @@
     "command": "just showcase explore"
   },
   {
+    "image": "showcase-markets.png", "width": 1504, "height": 768,
+    "title": "Relay market",
+    "caption": "Hourly candlesticks with hollow rising and filled falling bodies over volume bars, latency box plots with Tukey whiskers and outliers, and a Braille donut with merged slices and a legend of percentages.",
+    "alt": "Termite relay market with hourly candlesticks over volume bars, four latency box plots with outliers, and a donut chart with a legend of percentages",
+    "command": "just showcase markets"
+  },
+  {
     "image": "showcase-signals.png", "width": 1504, "height": 768,
     "title": "Signal monitor",
     "caption": "A two-series chart with axes and a legend, and a custom trace, sharing the 2 × 4 Braille subcell renderer.",

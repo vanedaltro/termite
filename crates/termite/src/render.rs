@@ -3434,7 +3434,7 @@ impl<'view> Painter<'_, 'view> {
             ),
             Kind::LineGauge(_) | Kind::ProgressBar(_) => 0,
             Kind::Sparkline(plot) => plot.columns,
-            Kind::ChartPresentation(_) => 0,
+            Kind::ChartPresentation(_) | Kind::PieChart(_) => 0,
             Kind::CellPlot(plot) => plot.intrinsic_columns(),
             Kind::BigText(text) => text.columns(),
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.intrinsic_columns(),
@@ -5473,6 +5473,13 @@ impl<'view> Painter<'_, 'view> {
             Kind::ChartPresentation(chart) => {
                 let parts = self.styles.widget_parts(&self.path, self.details.selectors);
                 let text = chart.display_with_parts(bounds.width, bounds.height, parts.as_ref());
+                self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+            }
+            Kind::PieChart(chart) => {
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let no_color = self.styles.no_color_state();
+                let text =
+                    chart.display_with_parts(bounds.width, bounds.height, no_color, parts.as_ref());
                 self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
             }
             Kind::CellPlot(plot) => {

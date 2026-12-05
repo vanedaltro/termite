@@ -21,6 +21,8 @@ use termite::{
     ChartAnnotation, ChartAxisSide, ChartLineStyle, ChartNumberFormat, ChartScale, ChartTickFormat,
     ChartTicks, ListItem, StructuredList,
 };
+// Candlestick, box plot and pie charts (ABI 1.135).
+use termite::{Candle, PieChart, PieLegendPosition, PieSlice};
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
 fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
@@ -86,6 +88,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ".chart { chart-threshold-color: #ff0000; chart-band-background: #000080; }",
         )?;
         session.submit(chart_axes())?;
+    } else if std::env::args().any(|argument| argument == "--summary-charts") {
+        session = Session::headless(Size::new(12, 10), Theme::default())?;
+        session.submit(summary_charts())?;
     } else if std::env::args().any(|argument| argument == "--loading-cover") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_loading_cover(&mut session)?;
@@ -447,6 +452,27 @@ fn chart_axes() -> Node {
             .with_axis(ChartAxisSide::Right),
     );
     Node::chart_presentation(1, chart).class("chart")
+}
+
+/// Candlesticks above a half-block pie, which both reproject on resize.
+fn summary_charts() -> Node {
+    let candles = ChartPresentation::new(6, ChartAxis::new(0.0, 2.0), ChartAxis::new(0.0, 5.0))
+        .without_legend()
+        .with_dataset(ChartDataset::candlestick([
+            Candle::new(0.0, 1.0, 4.0, 0.0, 3.0),
+            Candle::new(1.0, 4.0, 5.0, 1.0, 2.0),
+            Candle::new(2.0, 2.0, 4.0, 0.0, 2.0),
+        ]));
+    let pie = PieChart::new(4, [PieSlice::new("A", 1.0), PieSlice::new("B", 1.0)])
+        .with_marker(MarkerMode::HalfBlock)
+        .with_legend(PieLegendPosition::Hidden);
+    Node::column(
+        1,
+        vec![
+            Node::chart_presentation(2, candles),
+            Node::pie_chart(3, pie),
+        ],
+    )
 }
 
 /// A list whose items own styled, wrapping, disabled and interactive children.

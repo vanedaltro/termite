@@ -58,6 +58,8 @@ pub(crate) enum Kind {
     CellPlot(Box<crate::cell_plot::CellPlot>),
     /// Large block-character text (ABI 1.132).
     BigText(Box<crate::BigText>),
+    /// A pie or donut chart (ABI 1.135).
+    PieChart(Box<crate::PieChart>),
     Panes(Panes),
     Split(Box<crate::Split>),
     Header(crate::chrome::Header),
@@ -528,6 +530,11 @@ impl Node {
         Self::widget(key, Widget::interactive_chart(chart, interaction))
     }
 
+    /// Draw a pie or donut chart with a legend of percentages.
+    pub fn pie_chart(key: Key, chart: crate::PieChart) -> Self {
+        Self::new(key, Kind::PieChart(Box::new(chart)))
+    }
+
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
         Self::new(key, Kind::Canvas(commands))
     }
@@ -851,6 +858,9 @@ impl Node {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::BigText(text) if !text.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::PieChart(chart) if !chart.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::Header(header)
@@ -1255,7 +1265,8 @@ impl Node {
             Kind::Widget(Widget::Chart(_) | Widget::InteractiveChart(_))
             | Kind::MarkedChart { .. }
             | Kind::ChartPresentation(_)
-            | Kind::CellPlot(_) => ComponentKind::Chart,
+            | Kind::CellPlot(_)
+            | Kind::PieChart(_) => ComponentKind::Chart,
             Kind::BigText(_) => ComponentKind::BigText,
             Kind::Widget(Widget::Markdown(_)) => ComponentKind::Markdown,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
@@ -1323,6 +1334,7 @@ impl Node {
             Kind::ChartPresentation(chart) => chart.rows,
             Kind::CellPlot(plot) => plot.rows(),
             Kind::BigText(text) => text.rows(),
+            Kind::PieChart(chart) => chart.rows,
             Kind::List(list) => list.rows(),
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {

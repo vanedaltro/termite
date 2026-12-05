@@ -119,6 +119,11 @@ pub use chart_presentation::{
     ChartAlignment, ChartAxis, ChartDataset, ChartDatasetKind, ChartLegend, ChartLegendLimit,
     ChartLegendPosition, ChartPresentation,
 };
+// Candlestick, box plot and pie charts (ABI 1.135).
+pub use chart_presentation::{
+    BoxStats, Candle, CandleDirection, ChartBox, ChartBoxData, ChartOrientation, PieChart, PieFill,
+    PieLegendPosition, PieShare, PieSlice,
+};
 pub use choice::{
     Choice, ChoiceItem, ChoiceKind, FLOATING_SELECT_ROWS, RadioMode, SELECT_SEARCH_TIMEOUT,
     SelectAppearance, SelectPresentation, SelectValuePolicy,

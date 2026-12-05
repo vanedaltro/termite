@@ -1385,6 +1385,77 @@ impl SceneInlineText {
     }
 }
 
+/// A pie or donut chart. See `PieChart`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScenePieChart {
+    rows: u16,
+    #[serde(default)]
+    slices: Vec<ScenePieSlice>,
+    #[serde(default)]
+    hole: f64,
+    #[serde(default)]
+    start_angle: f64,
+    #[serde(default = "default_pie_marker")]
+    marker: crate::MarkerMode,
+    #[serde(default)]
+    fill: crate::PieFill,
+    #[serde(default)]
+    legend: crate::PieLegendPosition,
+    center_label: Option<String>,
+    #[serde(default)]
+    other_threshold: f64,
+    other_label: Option<String>,
+    #[serde(default = "default_cell_aspect")]
+    cell_aspect: f64,
+}
+
+fn default_pie_marker() -> crate::MarkerMode {
+    crate::MarkerMode::Braille
+}
+
+fn default_cell_aspect() -> f64 {
+    2.0
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScenePieSlice {
+    label: String,
+    value: f64,
+    style: Option<SceneTextStyle>,
+}
+
+impl ScenePieChart {
+    fn build(self) -> Result<crate::PieChart, DocumentError> {
+        let slices = self
+            .slices
+            .into_iter()
+            .map(|slice| {
+                Ok(crate::PieSlice {
+                    label: slice.label,
+                    value: slice.value,
+                    style: slice.style.map(SceneTextStyle::build).transpose()?,
+                })
+            })
+            .collect::<Result<_, DocumentError>>()?;
+        let mut chart = crate::PieChart::new(self.rows, std::iter::empty())
+            .with_hole(self.hole)
+            .with_start_angle(self.start_angle)
+            .with_marker(self.marker)
+            .with_fill(self.fill)
+            .with_legend(self.legend)
+            .with_cell_aspect(self.cell_aspect);
+        chart.slices = slices;
+        chart.center_label = self.center_label;
+        chart.other_threshold = self.other_threshold;
+        if let Some(label) = self.other_label {
+            chart.other_label = label;
+        }
+        Ok(chart)
+    }
+}
+
 /// The opt-in chart presentation. See `ChartPresentation`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1594,6 +1665,71 @@ struct SceneChartDataset {
     /// The Y axis the dataset uses (ABI 1.134).
     #[serde(default)]
     y_axis: crate::ChartAxisSide,
+    /// Candlestick samples (ABI 1.135).
+    #[serde(default)]
+    candles: Vec<SceneCandle>,
+    /// Box plot boxes (ABI 1.135).
+    #[serde(default)]
+    boxes: Vec<SceneChartBox>,
+    #[serde(default)]
+    orientation: crate::ChartOrientation,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneCandle {
+    x: f64,
+    open: f64,
+    high: f64,
+    low: f64,
+    close: f64,
+    volume: Option<f64>,
+}
+
+/// A box with raw `samples` or the precomputed `min`, `q1`, `median`, `q3`,
+/// `max` and optional `outliers`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartBox {
+    position: f64,
+    label: Option<String>,
+    samples: Option<Vec<f64>>,
+    min: Option<f64>,
+    q1: Option<f64>,
+    median: Option<f64>,
+    q3: Option<f64>,
+    max: Option<f64>,
+    outliers: Option<Vec<f64>>,
+}
+
+impl SceneChartBox {
+    fn build(self) -> Result<crate::ChartBox, DocumentError> {
+        let data = match (
+            self.samples,
+            [self.min, self.q1, self.median, self.q3, self.max],
+            self.outliers,
+        ) {
+            (Some(samples), [None, None, None, None, None], None) => {
+                crate::ChartBoxData::Samples(samples)
+            }
+            (None, [Some(min), Some(q1), Some(median), Some(q3), Some(max)], outliers) => {
+                crate::ChartBoxData::Stats(
+                    crate::BoxStats::new(min, q1, median, q3, max)
+                        .with_outliers(outliers.unwrap_or_default()),
+                )
+            }
+            _ => {
+                return Err(DocumentError::Syntax(serde::de::Error::custom(
+                    "a box takes either samples or min, q1, median, q3 and max",
+                )));
+            }
+        };
+        Ok(crate::ChartBox {
+            position: self.position,
+            label: self.label,
+            data,
+        })
+    }
 }
 
 #[derive(Default, Deserialize)]
@@ -1665,6 +1801,24 @@ impl SceneChartPresentation {
                     marker: dataset.marker,
                     baseline: dataset.baseline,
                     axis: dataset.y_axis,
+                    candles: dataset
+                        .candles
+                        .into_iter()
+                        .map(|candle| crate::Candle {
+                            x: candle.x,
+                            open: candle.open,
+                            high: candle.high,
+                            low: candle.low,
+                            close: candle.close,
+                            volume: candle.volume,
+                        })
+                        .collect(),
+                    boxes: dataset
+                        .boxes
+                        .into_iter()
+                        .map(SceneChartBox::build)
+                        .collect::<Result<_, _>>()?,
+                    orientation: dataset.orientation,
                 })
             })
             .collect::<Result<_, DocumentError>>()?;
@@ -2382,6 +2536,8 @@ enum SceneLayout {
         rows: u16,
         commands: Vec<SceneDrawingStep>,
     },
+    /// A pie or donut chart (ABI 1.135).
+    Pie(Box<ScenePieChart>),
     Image {
         /// Base64 PNG or JPEG bytes.
         data: Option<String>,
@@ -3341,6 +3497,7 @@ impl SceneLayout {
                         .with_size(columns, rows),
                 )
             }
+            Self::Pie(pie) => Node::pie_chart(key, pie.build()?),
             Self::Drawing {
                 columns,
                 rows,
@@ -4788,10 +4945,14 @@ impl Request {
                     .datasets
                     .iter()
                     .map(|dataset| {
-                        json!({
-                            "points": dataset.points.len(),
-                            "newest": dataset.points.last().map(|&(x, y)| json!([x, y])),
-                        })
+                        // Each dataset's kind, with candle counts and box
+                        // statistics for the summary kinds (ABI 1.135).
+                        let mut entry =
+                            crate::chart_presentation::box_plot::dataset_state(dataset);
+                        entry["points"] = json!(dataset.points.len());
+                        entry["newest"] =
+                            json!(dataset.points.last().map(|&(x, y)| json!([x, y])));
+                        entry
                     })
                     .collect();
                 state
@@ -4814,6 +4975,11 @@ impl Request {
                         json!([item.key, item.top, item.height])
                     }).collect()),
                 })
+            }
+            Self::WidgetState { key } if session.pie_chart(key).is_some() => {
+                let no_color = session.color_policy()?.no_color;
+                let chart = session.pie_chart(key).expect("pie chart was checked");
+                crate::chart_presentation::pie::state(chart, no_color)
             }
             Self::WidgetState { key } => {
                 let widget_bounds = if matches!(session.widget(key), Some(Widget::Log { .. } | Widget::Table(_))) {

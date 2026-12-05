@@ -636,6 +636,7 @@ ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, 
 - ABI 1.130 gives [split](#split-panes) dividers `splitter-divider`, `splitter-divider-hover` and `splitter-divider-active`. The first layers over every divider's default paint, the hover part over a divider under the pointer, and the active part over a dragged divider or the focused split's active divider, which also takes the hover part.
 - ABI 1.131 gives [bar charts and histograms](#bar-charts-histograms-and-heatmaps) `bar-axis` (the value rule, its tick marks and labels, and the category rule), `bar-label` (category and bin edge labels) and `bar-legend` (legend names; markers keep their series colors), and heatmaps `heatmap-label` (row and column labels), `heatmap-legend` (the color bar's minimum and maximum) and `heatmap-missing` (the blank cells of missing values, which otherwise keep the frame background). Each layers over the default text style. Bars and heatmap cells keep their series and scale colors.
 - ABI 1.132 gives [big-digit text](#big-digit-text) the `glyph` part. It styles the ink cells of the large glyphs, and of the plain fallback text, and leaves blank cells with the node's own colors.
+- ABI 1.135 gives chart presentations the candlestick parts `candle-rising`, `candle-falling` and `candle-volume` and the box plot parts `box-plot`, `box-median` and `box-outlier`, and gives `pie` nodes `pie-center`, `pie-legend` and `pie-other`. Each layers over the default paint described under [content, choice controls, and motion](#content-choice-controls-and-motion).
 - Markdown viewers support `markdown-strong`, `markdown-emphasis`, `markdown-strike`, `markdown-code`, `markdown-table-header`, and `markdown-table-line`. They layer in that order over each span's rendered style, so `markdown-strike-style: not strike` removes the strike. `markdown-code` styles inline code, and `markdown-table-line` styles the ` │ ` cell separators. Wrapping, heading rows, link targets, and streamed appends use the same rendered text. ABI 1.121 gives static `markdown` text nodes the same six parts in the same order, resolved in the node's own state, so `#notes:hover { markdown-code-color: blue; }` applies while the pointer is over the node and `!important` wins over `:hover`. Wrapping, resize and stylesheet reloads repaint the parts, and a node without Markdown part declarations keeps its rendered styles.
 
 Labels, rich text, markup, and button captions support `text-align` with `start`, `left`, `center`, `end`, `right`, or `justify`. Use `text-wrap: wrap` to break between words and `nowrap` to skip word wrapping. Leading spaces remain part of the first line's text. `text-overflow` selects grapheme-aware `fold`, `clip`, or `ellipsis` for long lines or words. Ellipsis mode also marks overflow caused by spaces at the end of a paragraph. Soft-wrapped lines can justify, and the final line of a paragraph starts at the left. A matching alignment declaration overrides the text value's alignment, and `initial` restores it. An explicit rich-text row reservation still controls the widget height. Text targets follow their painted cells, and an ellipsis has no target.
@@ -1844,6 +1845,49 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   `ChartDataset`, `ChartLegend`, and `Node::chart_presentation`.
   ABI 1.134 adds [axis scales, value ticks, annotations and a second Y
   axis](#chart-axes-and-annotations) to `presentation`.
+  ABI 1.135 adds the `candlestick` and `box_plot` dataset kinds, which
+  draw at cell resolution over the other datasets in dataset order. A
+  `candlestick` dataset takes `candles`, each with finite `x`, `open`,
+  `high`, `low` and `close` and an optional `volume` that is finite and not
+  negative; the low must not exceed the open or close and the high must not
+  be below either. Each candle takes the plot column of its `x`, and candles
+  outside the X range are omitted. The wick spans the high and low with `│`.
+  A rising candle (close above open) has a hollow `║` body and a falling
+  candle a filled `█` body, so the direction reads without color. A doji
+  (open equal to close) draws `┼`, `┴`, `┬` or `─` as its wicks require.
+  Rising candles default to color 2 and falling candles to color 1, and a
+  dataset `style` replaces both. When any visible candle has a volume, the
+  volumes draw dim eighth-block bars (`▁` to `█`) scaled to the largest
+  volume in the bottom quarter of the plot (at least one row), under the
+  candles. A `box_plot` dataset takes `boxes` and an `orientation`
+  (`vertical`, the default, or `horizontal`). Each box has a finite
+  `position` on the category axis (X for vertical boxes, Y for horizontal
+  ones), an optional `label`, and either raw `samples` or the precomputed
+  `min`, `q1`, `median`, `q3`, `max` and optional `outliers`, which must be
+  finite and ordered. Samples are summarized with linearly interpolated
+  quartiles (the default of R and NumPy): the whiskers reach the most
+  extreme samples within 1.5 interquartile ranges of the box, and samples
+  beyond those fences are outliers. A whisker never ends inside the box.
+  Empty or non-finite samples reject the update. A box is three to seven
+  cells across when each box has at least four cells of the category axis,
+  and one cell across otherwise: `┌─┴─┐` edges with a `╞═╡` median, or a
+  `█` column with a `━` median (`┃` horizontally), between `┬` and `┴` (or
+  `├` and `┤`) whisker caps. Outliers are `○` markers. Boxes use the
+  dataset style or palette color, with a bold median. When the category
+  axis has no ticks, box labels are drawn centered under vertical boxes in
+  the X tick row or right-aligned in the Y gutter beside horizontal boxes,
+  and a label that would overlap an earlier one is omitted. Points on these
+  kinds, and candles or boxes on other kinds, reject the update. Candles
+  and boxes follow a [logarithmic axis](#chart-axes-and-annotations) and
+  measure against the left Y axis, so `y_axis: "right"` on these kinds
+  rejects the update. The stylesheet parts `candle-rising`, `candle-falling`
+  and `candle-volume`, and `box-plot`, `box-median` and `box-outlier`, layer over this paint.
+  `widget_state` on a chart presentation reports each dataset's `kind`; a
+  candlestick adds its `candles`, `rising`, `falling` and `doji` counts, a
+  box plot its `orientation` and the statistics each box draws, and other
+  kinds their `points` count. In Rust, use `ChartDataset::candlestick`
+  with `Candle`, and `ChartDataset::box_plot` with `ChartBox`, `BoxStats`
+  and `ChartOrientation`.
 - ABI 1.131 adds `bar_chart`, `histogram` and `heatmap`. See
   [bar charts, histograms and heatmaps](#bar-charts-histograms-and-heatmaps).
 - ABI 1.133 makes a chart presentation interactive with an opt-in
@@ -1856,6 +1900,35 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   `interactive` on a presentation with a [`live`](#live-series) policy, whose
   X axis follows its data, reject the update. See
   [interactive charts](#interactive-charts).
+- ABI 1.135 adds `pie`, a pie or donut chart. It takes `rows` and
+  `slices`, each with a `label`, a finite positive `value` and an optional
+  `style`; zero, negative or non-finite values reject the update. Slices
+  start at `start_angle` degrees clockwise from twelve o'clock (default 0)
+  and continue clockwise. `hole` (from 0 to less than 1, default 0) makes a
+  donut whose hole radius is that fraction of the outer radius, and
+  `center_label` is drawn bold in the middle of the hole when it fits.
+  `marker` selects the raster: `braille` (the default), `octant`,
+  `sextant`, `quadrant`, `half_block` or `block`. The circle is measured
+  with each row `cell_aspect` cell widths tall (default 2, from 0.25 to 8),
+  so it stays round in terminal cells. Each subcell dot belongs to the
+  slice under its center, and a cell takes the color of the slice that owns
+  most of its dots; half blocks show two slices in one cell. `fill` is
+  `auto` (the default), `solid` or `pattern`. Pattern fill gives each slice
+  one of six distinct dot patterns (shades for half blocks and blocks), and
+  `auto` uses patterns while the session has no color (`NO_COLOR` or
+  monochrome depth). `legend` is `right` (the default), `bottom` or
+  `none`. Each legend row shows the slice marker, its label and its
+  percentage with one decimal. A right legend that leaves fewer than four
+  columns for the pie moves below it, and a legend below that leaves fewer
+  than two rows is hidden. With `other_threshold` above 0, slices whose
+  share is below it merge into one slice named `other_label` (default
+  `Other`, color 8) when at least two qualify. The stylesheet parts
+  `pie-center`, `pie-legend` and `pie-other` layer over the center label,
+  the legend text and the merged slice. The node reports the `chart`
+  component kind, and `widget_state` reports `kind` `pie`, the resolved
+  `fill`, the `total`, and each drawn slice's `label`, `value`, `fraction`
+  and `merged` count. In Rust, use `PieChart`, `PieSlice`, `PieFill`,
+  `PieLegendPosition` and `Node::pie_chart`.
 - `calendar` takes `date` and optional `featured` dates as `year`, `month`,
   and `day`. Arrow keys move by day or week, Page Up and Page Down change
   month, and Enter activates the selected date. Date changes queue
