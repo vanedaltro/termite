@@ -462,7 +462,7 @@ fn merge(spans: Vec<AttributedTextSpan>) -> Vec<AttributedTextSpan> {
 }
 
 /// Blend between the stops around `position`, truncating each channel.
-fn sample_gradient(stops: &[GradientStop], position: f64) -> Color {
+pub(crate) fn sample_gradient(stops: &[GradientStop], position: f64) -> Color {
     let rgb = |color: Color| color.rgb().unwrap_or([0, 0, 0]);
     let position = position.clamp(0.0, 1.0);
     let upper = stops

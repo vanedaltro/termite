@@ -133,10 +133,17 @@ pub(crate) enum Part {
     SplitterDivider,
     SplitterDividerHover,
     SplitterDividerActive,
+    // Categorical plot parts (ABI 1.NEXT).
+    BarAxis,
+    BarLabel,
+    BarLegend,
+    HeatmapLabel,
+    HeatmapLegend,
+    HeatmapMissing,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::SplitterDividerActive as usize + 1;
+    pub(crate) const COUNT: usize = Self::HeatmapMissing as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -182,6 +189,12 @@ impl Part {
         Self::SplitterDivider,
         Self::SplitterDividerHover,
         Self::SplitterDividerActive,
+        Self::BarAxis,
+        Self::BarLabel,
+        Self::BarLegend,
+        Self::HeatmapLabel,
+        Self::HeatmapLegend,
+        Self::HeatmapMissing,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -231,6 +244,12 @@ impl Part {
             Self::SplitterDivider => "splitter-divider",
             Self::SplitterDividerHover => "splitter-divider-hover",
             Self::SplitterDividerActive => "splitter-divider-active",
+            Self::BarAxis => "bar-axis",
+            Self::BarLabel => "bar-label",
+            Self::BarLegend => "bar-legend",
+            Self::HeatmapLabel => "heatmap-label",
+            Self::HeatmapLegend => "heatmap-legend",
+            Self::HeatmapMissing => "heatmap-missing",
         }
     }
 }

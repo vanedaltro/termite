@@ -381,6 +381,7 @@ async function verify() {
         await verifyScreenOverlay(page);
         await verifySyntax(page);
         await verifyChartPresentation(page);
+        await verifyPlots(page);
         await verifyScrollMotion(page);
         await verifyScrollAnchor(page);
         await verifyTabTrack(page);
@@ -948,6 +949,53 @@ async function verifyChartPresentation(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified chart presentation ticks, overlay legend toggling, dataset styles and resize");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyPlots(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--plots"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 144});
+        await page.goto(url);
+        const rowIs = (columns, row, text) => page.waitForFunction(([columns, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && frame.cells.slice(row * columns, (row + 1) * columns)
+                .map((cell) => cell.symbol || "").join("") === text;
+        }, [columns, row, text]);
+        const cell = (column, row) => page.evaluate(([column, row]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            const {symbol, foreground, background} = cells[row * columns + column];
+            return {symbol, foreground, background};
+        }, [column, row]);
+        // Stacked bars end in eighth blocks; a shared cell paints both series.
+        await rowIs(24, 0, "4┤▂▂▂▂▂▂▂▂▂▂ ▅▅▅▅▅▅▅▅▅▅ ");
+        await rowIs(24, 2, "0┤██████████ ██████████ ");
+        await rowIs(24, 4, "     read      write    ");
+        await rowIs(24, 5, "█ ok  █ err             ");
+        assert.deepEqual(await cell(2, 0), {symbol: "▂", foreground: "#008000", background: "#800000"});
+        assert.deepEqual(await cell(6, 5), {symbol: "█", foreground: "#800000", background: "#000000"});
+        // Heatmap cells carry the scale as their background.
+        assert.equal((await cell(2, 6)).background, "#440154");
+        assert.equal((await cell(4, 6)).background, "#21918c");
+        assert.equal((await cell(2, 7)).background, "#fde725");
+        assert.equal((await cell(4, 7)).background, "#000000");
+        // A narrower viewport narrows the bars and reprojects the stack.
+        await page.setViewportSize({width: 112, height: 144});
+        await rowIs(14, 0, "4┤▂▂▂▂▂ ▅▅▅▅▅ ");
+        await rowIs(14, 1, " │█████ ▁▁▁▁▁ ");
+        await rowIs(14, 4, "  read  write ");
+        assert.deepEqual(await cell(8, 1), {symbol: "▁", foreground: "#008000", background: "#800000"});
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified stacked bar eighths, shared-cell colors, heatmap scale backgrounds and resize");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();
