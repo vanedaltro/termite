@@ -327,7 +327,7 @@ fn chart_presentation(legend: bool) -> Node {
     )
 }
 
-/// A stacked bar chart over a heatmap (ABI 1.NEXT).
+/// A stacked bar chart over a heatmap (ABI 1.131).
 fn plots() -> Node {
     let style = |index| TextStyle {
         foreground: Some(Color::Indexed(index)),

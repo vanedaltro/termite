@@ -1,4 +1,4 @@
-//! Scene shapes for `bar_chart`, `histogram` and `heatmap` nodes (ABI 1.NEXT).
+//! Scene shapes for `bar_chart`, `histogram` and `heatmap` nodes (ABI 1.131).
 
 use serde::Deserialize;
 

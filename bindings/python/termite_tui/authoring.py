@@ -23,7 +23,7 @@ def table_row(key, cells):
 
 
 def bar_chart(key, rows, series, categories=(), **options):
-    """A categorical bar chart (ABI 1.NEXT).
+    """A categorical bar chart (ABI 1.131).
 
     ``series`` holds dictionaries with ``values`` and optional ``name``,
     ``style`` and ``fill``. ``options`` passes ``layout`` (``grouped``,
@@ -35,7 +35,7 @@ def bar_chart(key, rows, series, categories=(), **options):
 
 
 def histogram(key, rows, samples, **options):
-    """A histogram of raw samples (ABI 1.NEXT).
+    """A histogram of raw samples (ABI 1.131).
 
     ``options`` passes ``bins`` or ``bin_width``, ``range``, ``cumulative``,
     ``orientation``, ``name``, ``style``, ``fill``, ``bar_width``, ``gap``
@@ -45,7 +45,7 @@ def histogram(key, rows, samples, **options):
 
 
 def heatmap(key, values=None, *, calendar=None, **options):
-    """A heatmap of rows of values, or a calendar of daily values (ABI 1.NEXT).
+    """A heatmap of rows of values, or a calendar of daily values (ABI 1.131).
 
     Pass ``values`` as rows of numbers or ``None``, or ``calendar`` as
     ``{"first_weekday": 0, "days": [...]}``. ``options`` passes

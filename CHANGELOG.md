@@ -10,7 +10,7 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
-- Bar charts, histograms and heatmaps (ABI 1.NEXT). `bar_chart` draws
+- Bar charts, histograms and heatmaps (ABI 1.131). `bar_chart` draws
   categories with grouped, stacked or 100% stacked series, vertically or
   horizontally; negative values stack downward, bar ends use eighth blocks,
   and a stacked cell shared by two series shows both colors. `histogram`

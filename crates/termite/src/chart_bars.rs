@@ -1,5 +1,5 @@
 //! Categorical bar charts (grouped, stacked and 100% stacked, vertical or
-//! horizontal) and histograms (ABI 1.NEXT).
+//! horizontal) and histograms (ABI 1.131).
 //!
 //! Bars are drawn cell by cell. A solid bar ends in an eighth block, so a
 //! bar resolves eight steps per cell along its value axis. A stacked

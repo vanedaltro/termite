@@ -36,8 +36,7 @@ dashboards Termite is built for, and they must stay readable without color.
   helpers, a `plots` example and screenshot, docs and a gallery entry.
 
 The nodes are opt-in. Existing scenes, replies, fixtures and screenshots
-are unchanged. The protocol additions take the next ABI minor version
-(written ABI 1.NEXT until the integrator assigns it).
+are unchanged. The protocol additions take ABI 1.131.
 
 ## Capabilities
 

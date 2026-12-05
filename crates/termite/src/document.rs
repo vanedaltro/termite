@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, fmt::Write, io, num::NonZeroU16, time::Duration
 
 use serde::Deserialize;
 
-// Bar chart, histogram and heatmap scene nodes (ABI 1.NEXT).
+// Bar chart, histogram and heatmap scene nodes (ABI 1.131).
 #[path = "document_plots.rs"]
 mod plots;
 use serde_json::{Value, json};
@@ -2094,7 +2094,7 @@ enum SceneLayout {
         #[serde(default)]
         presentation: Option<Box<SceneChartPresentation>>,
     },
-    // Categorical plots (ABI 1.NEXT).
+    // Categorical plots (ABI 1.131).
     BarChart(Box<plots::SceneBarChart>),
     Histogram(Box<plots::SceneHistogram>),
     Heatmap(Box<plots::SceneHeatmap>),

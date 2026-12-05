@@ -1,5 +1,5 @@
 //! A grid of values colored through a sequential scale, with a color bar
-//! legend and a shade-glyph fallback for sessions without color (ABI 1.NEXT).
+//! legend and a shade-glyph fallback for sessions without color (ABI 1.131).
 
 use serde::Deserialize;
 use serde_json::json;

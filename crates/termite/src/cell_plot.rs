@@ -1,5 +1,5 @@
 //! Shared cell grid, paint context and number labels for the categorical
-//! bar chart, the histogram and the heatmap (ABI 1.NEXT).
+//! bar chart, the histogram and the heatmap (ABI 1.131).
 //!
 //! These plots draw whole and fractional cells directly instead of going
 //! through the marker raster, so a bar top can use an eighth block and a

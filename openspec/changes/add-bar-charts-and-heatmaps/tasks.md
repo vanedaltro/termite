@@ -25,6 +25,6 @@
 
 ## 4. Documentation
 
-- [x] 4.1 Document the nodes, parts and fallbacks with ABI 1.NEXT. [Dashboard protocol](../../../docs/dashboard-protocol.md#bar-charts-histograms-and-heatmaps)
+- [x] 4.1 Document the nodes, parts and fallbacks with ABI 1.131. [Dashboard protocol](../../../docs/dashboard-protocol.md#bar-charts-histograms-and-heatmaps)
 - [x] 4.2 Update the support matrix, README, changelog and website gallery. [Support matrix](../../../docs/support-matrix.md)
 - [x] 4.3 Add the `plots` example and its screenshot. [Example](../../../crates/termite/examples/plots.rs) · [Screenshot](../../../docs/screenshots/app-plots.png)

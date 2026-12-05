@@ -1,4 +1,4 @@
-"""Bar charts, histograms and heatmaps through the Python binding (ABI 1.NEXT).
+"""Bar charts, histograms and heatmaps through the Python binding (ABI 1.131).
 
     cargo build --locked -p termite-tui-ffi
     TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \

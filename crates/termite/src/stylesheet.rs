@@ -503,7 +503,7 @@ enum Property {
     PartSplitterDividerActiveColor,
     PartSplitterDividerActiveBackground,
     PartSplitterDividerActiveStyle,
-    // Categorical plot parts (ABI 1.NEXT).
+    // Categorical plot parts (ABI 1.131).
     PartBarAxisColor,
     PartBarAxisBackground,
     PartBarAxisStyle,

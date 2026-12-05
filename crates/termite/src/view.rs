@@ -54,7 +54,7 @@ pub(crate) enum Kind {
         modes: Vec<Option<MarkerMode>>,
     },
     ChartPresentation(Box<crate::ChartPresentation>),
-    /// A categorical bar chart, histogram or heatmap (ABI 1.NEXT).
+    /// A categorical bar chart, histogram or heatmap (ABI 1.131).
     CellPlot(Box<crate::cell_plot::CellPlot>),
     Panes(Panes),
     Split(Box<crate::Split>),

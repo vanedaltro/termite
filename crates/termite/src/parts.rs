@@ -133,7 +133,7 @@ pub(crate) enum Part {
     SplitterDivider,
     SplitterDividerHover,
     SplitterDividerActive,
-    // Categorical plot parts (ABI 1.NEXT).
+    // Categorical plot parts (ABI 1.131).
     BarAxis,
     BarLabel,
     BarLegend,

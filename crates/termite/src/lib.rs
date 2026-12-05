@@ -9,7 +9,7 @@ pub mod browser;
 mod calendar;
 mod cell_plot;
 mod chart;
-// Categorical bars and histograms (ABI 1.NEXT).
+// Categorical bars and histograms (ABI 1.131).
 mod chart_bars;
 mod chart_presentation;
 mod choice;
@@ -52,7 +52,7 @@ mod panel;
 mod panes;
 mod parts;
 mod progress_bar;
-// Heatmaps (ABI 1.NEXT).
+// Heatmaps (ABI 1.131).
 mod heatmap;
 mod raster;
 mod reactive;
