@@ -21,7 +21,7 @@
 - [x] 3.4 Add the shared replay fixture and register it. [Fixture](../../../tests/fixtures/bar-charts-and-heatmaps.ndjson) · [Registration](../../../tests/verify_workspace.py)
 - [x] 3.5 Test the Python helpers through the C ABI. [Python test](../../../tests/python/test_plots.py)
 - [x] 3.6 Check bar eighths, shared-cell colors, heatmap backgrounds and resize in Chromium. [Browser check](../../../tests/verify_browser.cjs)
-- [ ] 3.7 Replay the fixture through all six consumers with `tests/verify-consumers.sh` (run by the integrator).
+- [x] 3.7 Replay the fixture through all six consumers with `tests/verify-consumers.sh` (run by the integrator). [Consumer replay](../../../tests/verify-consumers.sh)
 
 ## 4. Documentation
 
