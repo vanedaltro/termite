@@ -136,7 +136,7 @@ fn appended_points_slide_the_axis_and_elapsed_labels() {
     assert_eq!(state["x"], json!([5.0, 15.0]));
     assert_eq!(
         state["datasets"],
-        json!([{"points": 4, "newest": [15.0, 4.0]}])
+        json!([{"kind": "line", "points": 4, "newest": [15.0, 4.0]}])
     );
     assert_eq!(state["axes"]["x"]["min"], json!(5.0));
 }

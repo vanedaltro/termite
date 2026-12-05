@@ -452,6 +452,12 @@ A p50 and p99 latency chart you can explore: hover or use the arrow keys to move
 
 ![Termite latency chart zoomed to 40 to 100 seconds with a vertical crosshair on a p99 burst, a tooltip listing p50, p99 and an alert, and a readout panel](docs/screenshots/showcase-explore.png)
 
+### Array 07 relay market
+
+Hourly candlesticks with hollow rising and filled falling bodies over dim volume bars, box plots of station latency computed from raw samples with Tukey whiskers and outliers, and a Braille donut whose two smallest slices merge into "Other". The candlestick and box plot are chart presentation datasets and the donut is a `pie` node, so all three reach the six language APIs; without color the pie switches to a distinct pattern per slice.
+
+![Termite relay market with hourly candlesticks over volume bars, four latency box plots with outliers, and a donut chart with a legend of percentages](docs/screenshots/showcase-markets.png)
+
 [Run the Array 07 showcase](#run-the-array-07-showcase)
 
 ### Dashboard
@@ -505,7 +511,7 @@ just verify           # format check, tests, replay, specs and README snippets
 just ci               # everything CI runs, including all six installed APIs
 just gallery          # run the widget gallery
 just app monitor      # run an example app: launcher, requests, monitor, calculator
-just showcase editor  # run a showcase scene: notes, signals, controls, editor, split, explore
+just showcase editor  # run a showcase scene: notes, signals, controls, editor, split, explore, markets
 just quickstart go    # run the quick start in rust, python, go, c, cpp or lua
 just debug gallery    # run an example with full backtraces
 just screenshots      # re-render the README screenshots
@@ -550,6 +556,7 @@ cargo run --locked -p termite-tui --example showcase -- signals
 cargo run --locked -p termite-tui --example showcase -- controls
 cargo run --locked -p termite-tui --example showcase -- editor
 cargo run --locked -p termite-tui --example showcase -- split
+cargo run --locked -p termite-tui --example showcase -- markets
 ```
 
 In the field notes scene, use the mouse wheel to scroll and press `a` to

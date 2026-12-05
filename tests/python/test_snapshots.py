@@ -267,8 +267,44 @@ def test_the_pilot_pastes_and_resizes():
         assert snapshot_text(pilot).startswith("termite snapshot v1 12x3\n")
 
 
+def test_chart_scenes_match_the_rust_snapshots():
+    """Candlestick and pie scenes match the files the Rust chart tests store."""
+    with Pilot(columns=7, rows=6) as pilot:
+        pilot.call("submit", root={"kind": "chart", "key": 1, "presentation": {
+            "rows": 6, "x": {"min": 0, "max": 2}, "y": {"min": 0, "max": 5}, "legend": None,
+            "datasets": [{"kind": "candlestick", "candles": [
+                {"x": 0, "open": 1, "high": 4, "low": 0, "close": 3, "volume": 2},
+                {"x": 1, "open": 4, "high": 5, "low": 1, "close": 2, "volume": 4},
+                {"x": 2, "open": 2, "high": 4, "low": 0, "close": 2},
+            ]}],
+        }})
+        assert_snapshot(pilot, "chart_candlestick", directory=RUST_SNAPSHOTS, update=NEVER)
+        state = pilot.call("widget_state", key=1)
+        assert state["datasets"][0]["doji"] == 1, state
+    with Pilot(columns=30, rows=10) as pilot:
+        pilot.call("submit", root={
+            "kind": "pie", "key": 1, "rows": 10, "hole": 0.6, "center_label": "52",
+            "other_threshold": 0.1, "slices": [
+                {"label": "CPU", "value": 30, "style": {"foreground": 260}},
+                {"label": "IO", "value": 20}, {"label": "a", "value": 1},
+                {"label": "b", "value": 1},
+            ]})
+        assert_snapshot(pilot, "pie_chart_donut", directory=RUST_SNAPSHOTS, update=NEVER)
+        state = pilot.call("widget_state", key=1)
+        assert [s["label"] for s in state["slices"]] == ["CPU", "IO", "Other"], state
+        assert state["slices"][2]["merged"] == 2
+        try:
+            pilot.call("submit", root={"kind": "pie", "key": 1, "rows": 10,
+                                       "slices": [{"label": "zero", "value": 0}]})
+        except Exception:  # noqa: BLE001 - the binding raises its own error type
+            pass
+        else:
+            raise AssertionError("a zero slice must be rejected")
+        assert_snapshot(pilot, "pie_chart_donut", directory=RUST_SNAPSHOTS, update=NEVER)
+
+
 def main():
-    tests = [(name, test) for name, test in sorted(globals().items())
+    tests =[(name, test) for name, test in sorted(globals().items())
              if name.startswith("test_") and callable(test)]
     for name, test in tests:
         test()

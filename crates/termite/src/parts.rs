@@ -151,10 +151,20 @@ pub(crate) enum Part {
     ChartThreshold,
     ChartBand,
     ChartAnnotation,
+    // Candlestick, box plot and pie parts (ABI 1.135).
+    CandleRising,
+    CandleFalling,
+    CandleVolume,
+    BoxPlot,
+    BoxMedian,
+    BoxOutlier,
+    PieCenter,
+    PieLegend,
+    PieOther,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::ChartAnnotation as usize + 1;
+    pub(crate) const COUNT: usize = Self::PieOther as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -214,6 +224,15 @@ impl Part {
         Self::ChartThreshold,
         Self::ChartBand,
         Self::ChartAnnotation,
+        Self::CandleRising,
+        Self::CandleFalling,
+        Self::CandleVolume,
+        Self::BoxPlot,
+        Self::BoxMedian,
+        Self::BoxOutlier,
+        Self::PieCenter,
+        Self::PieLegend,
+        Self::PieOther,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -277,6 +296,15 @@ impl Part {
             Self::ChartThreshold => "chart-threshold",
             Self::ChartBand => "chart-band",
             Self::ChartAnnotation => "chart-annotation",
+            Self::CandleRising => "candle-rising",
+            Self::CandleFalling => "candle-falling",
+            Self::CandleVolume => "candle-volume",
+            Self::BoxPlot => "box-plot",
+            Self::BoxMedian => "box-median",
+            Self::BoxOutlier => "box-outlier",
+            Self::PieCenter => "pie-center",
+            Self::PieLegend => "pie-legend",
+            Self::PieOther => "pie-other",
         }
     }
 }
