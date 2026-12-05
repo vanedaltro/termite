@@ -1,13 +1,13 @@
 use std::{num::NonZeroU16, time::Duration};
 use termite::{
     BindingScope, Chart, ChartAxis, ChartCursor, ChartDataset, ChartDatasetKind, ChartInteraction,
-    ChartPoint, ChartPresentation, ChartRange, ChartSeries, ChartView, Choice, ChoiceItem, ChoiceKind,
-    Color, DocumentTabMode, DrawingCommand, DrawingShape, DrawingStep, EditMode, Editor,
-    EditorSyntax, Error, Event, FieldCompletion, FieldInputType, FieldRestriction, GradientStop,
-    InputModes, InteractionInput, KeyBinding, KeyPhase, KeySymbol, LoadingCover, MarkerBatch,
-    MarkerMode, MarkerShape, Modifiers, Node, Notification, Point, PointerKind, ProgressBar,
-    RichText, Rule, RuleStroke, SelectAppearance, SelectPresentation, SeriesKind, Session,
-    Shortcut, Size, Split, SplitLength, SplitPane, Style, TextStyle, Theme, Widget,
+    ChartPoint, ChartPresentation, ChartRange, ChartSeries, ChartView, Choice, ChoiceItem,
+    ChoiceKind, Color, DocumentTabMode, DrawingCommand, DrawingShape, DrawingStep, EditMode,
+    Editor, EditorSyntax, Error, Event, FieldCompletion, FieldInputType, FieldRestriction,
+    GradientStop, InputModes, InteractionInput, KeyBinding, KeyPhase, KeySymbol, LoadingCover,
+    MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification, Point, PointerKind,
+    ProgressBar, RichText, Rule, RuleStroke, SelectAppearance, SelectPresentation, SeriesKind,
+    Session, Shortcut, Size, Split, SplitLength, SplitPane, Style, TextStyle, Theme, Widget,
 };
 
 const APPEND: u64 = 1;
@@ -600,8 +600,10 @@ fn bind(session: &mut Session, key: KeySymbol, action: u64, label: &str) -> Resu
 const EXPLORER: u64 = 101;
 const EXPLORER_SERIES: [&str; 3] = ["p50", "p99", "alert"];
 
+type Samples = Vec<(f64, f64)>;
+
 /// Two seconds per sample over two minutes, with a burst near 70 s.
-fn latency_samples() -> (Vec<(f64, f64)>, Vec<(f64, f64)>, Vec<(f64, f64)>) {
+fn latency_samples() -> (Samples, Samples, Samples) {
     let (mut p50, mut p99, mut alerts) = (Vec::new(), Vec::new(), Vec::new());
     for step in 0..=60 {
         let t = f64::from(step) * 2.0;
@@ -676,7 +678,11 @@ fn explorer(cursor: Option<ChartCursor>, view: ChartView, zoomed: bool) -> Node 
         "[fg=#e6eefb]{:.0} s to {:.0} s[/]{}",
         view.x_min,
         view.x_max,
-        if zoomed { "  [fg=#67e8c0]zoomed[/]" } else { "" }
+        if zoomed {
+            "  [fg=#67e8c0]zoomed[/]"
+        } else {
+            ""
+        }
     );
     let readout = Node::column(
         102,

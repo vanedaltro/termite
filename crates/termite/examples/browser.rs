@@ -5,17 +5,17 @@ use std::{
 
 use termite::{
     AttributedRichText, BindingScope, Breakpoints, Chart, ChartAlignment, ChartAxis, ChartDataset,
-    ChartInteraction,
-    ChartDatasetKind, ChartLegend, ChartLegendLimit, ChartLegendPosition, ChartPoint,
-    ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind, ClockFormat, Color,
-    DrawingShape, DrawingStep, EditEvent, EditMode, Editor, Event, FieldInputType,
-    FieldRestriction, FooterGroup, FooterOptions, FooterPresentation, GradientStop, HeaderAction,
-    HeaderClock, HeaderOptions, InteractionInput, KeyBinding, KeySymbol, Keymap, LoadingCover,
-    MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity,
-    Pane, Point, PointerButton, PointerKind, ProgressBar, RichText, RuntimeEvent, ScrollMotion,
-    ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut, Size, Split, SplitLength,
-    SplitPane, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme,
-    TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, WidgetOutcome, browser::BrowserHost,
+    ChartDatasetKind, ChartInteraction, ChartLegend, ChartLegendLimit, ChartLegendPosition,
+    ChartPoint, ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind,
+    ClockFormat, Color, DrawingShape, DrawingStep, EditEvent, EditMode, Editor, Event,
+    FieldInputType, FieldRestriction, FooterGroup, FooterOptions, FooterPresentation, GradientStop,
+    HeaderAction, HeaderClock, HeaderOptions, InteractionInput, KeyBinding, KeySymbol, Keymap,
+    LoadingCover, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification,
+    NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar, RichText,
+    RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut,
+    Size, Split, SplitLength, SplitPane, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle,
+    TextTarget, Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, WidgetOutcome,
+    browser::BrowserHost,
 };
 use termite::{ListItem, StructuredList};
 
@@ -227,7 +227,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 _ => {}
             }
         }
-        while (split_panes || chart_interaction) && let Some(event) = session.poll_widget()? {
+        while (split_panes || chart_interaction)
+            && let Some(event) = session.poll_widget()?
+        {
             eprintln!("Widget(key={}, {:?})", event.key, event.outcome);
         }
         while structured && let Some(event) = session.poll_widget()? {

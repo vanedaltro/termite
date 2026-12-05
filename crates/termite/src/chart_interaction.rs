@@ -525,7 +525,7 @@ impl InteractiveChart {
         // Prefer the right of the guide, then its left, then the plot edge.
         let left = if u32::from(column) + 2 + u32::from(width) <= u32::from(plot.width) {
             column + 2
-        } else if column >= width + 1 {
+        } else if column > width {
             column - 1 - width
         } else {
             plot.width - width
