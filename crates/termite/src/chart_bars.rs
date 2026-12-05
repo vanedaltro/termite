@@ -411,7 +411,7 @@ impl BarChart {
         };
         let bars = self.bars();
         let geometry = Geometry::new(self, bars.len(), across);
-        let first_bar_cell = i64::from(baseline / 8).min(i64::from(along) - 1);
+        let first_bar_cell = (baseline / 8).min(i64::from(along) - 1);
 
         // Value axis rule and labels.
         if self.axis && separator && x0 > 0 {
