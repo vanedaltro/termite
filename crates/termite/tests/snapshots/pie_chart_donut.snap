@@ -1,0 +1,30 @@
+termite snapshot v1 30x10
+-- text
+|                              |
+|   ⢀⣤⣴⣶⣶⣶⣦⣤⡀                  |
+| ⢠⣾⣿⣿⣿⠿⠿⠿⣿⣿⣿⣷⡄                |
+|⢰⣿⣿⡿⠋     ⠙⢿⣿⣿⡆ █ CPU    57.7%|
+|⣿⣿⣿⠁   52  ⠈⣿⣿⣿ █ IO     38.5%|
+|⣿⣿⣿⡀       ⢀⣿⣿⣿ █ Other   3.8%|
+|⠸⣿⣿⣷⣄     ⣠⣾⣿⣿⠇               |
+| ⠘⢿⣿⣿⣿⣶⣶⣶⣿⣿⣿⡿⠃                |
+|   ⠈⠛⠻⠿⠿⠿⠟⠛⠁                  |
+|                              |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|BBBCCCDEEEEEAAAAAAAAAAAAAAAAAA|
+|BCCCCCDEEEEEEEAAAAAAAAAAAAAAAA|
+|CCCCCBBBBBEEEEEBEBBBBBBBBBBBBB|
+|CCCCBBBFFBBEEEEBCBBBBBBBBBBBBB|
+|CCCCBBBBBBBEEEEBDBBBBBBBBBBBBB|
+|CCCCCBBBBBEEEEEAAAAAAAAAAAAAAA|
+|BCCCCEEEEEEEEEAAAAAAAAAAAAAAAA|
+|BBBCEEEEEEEEAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default
+B fg=white bg=default
+C fg=idx(5) bg=default
+D fg=idx(8) bg=default
+E fg=idx(4) bg=default
+F fg=white bg=default bold

@@ -390,6 +390,8 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "chart-presentation-ticks")
     verify_replay(stage, sys.argv[2], "chart-presentation-legend")
     verify_replay(stage, sys.argv[2], "chart-presentation-geometry")
+    verify_replay(stage, sys.argv[2], "chart-candlestick-box-plot")
+    verify_replay(stage, sys.argv[2], "pie-chart")
     verify_replay(stage, sys.argv[2], "component-notifications")
     verify_replay(stage, sys.argv[2], "system-commands")
     verify_replay(stage, sys.argv[2], "sparkline-presentation")

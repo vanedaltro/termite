@@ -479,3 +479,26 @@ fn snapshots_export_the_pie_as_svg() {
     let svg = session.draw().unwrap().snapshot_svg();
     assert!(svg.contains('⣿') && svg.contains('%'));
 }
+
+/// The Python binding replays the same scene and compares it with this file.
+#[test]
+fn the_donut_snapshot_matches_the_stored_file() {
+    let donut = PieChart::new(
+        10,
+        [
+            PieSlice::new("CPU", 30.0).with_style(TextStyle {
+                foreground: Some(Color::Indexed(4)),
+                ..TextStyle::default()
+            }),
+            PieSlice::new("IO", 20.0),
+            PieSlice::new("a", 1.0),
+            PieSlice::new("b", 1.0),
+        ],
+    )
+    .with_hole(0.6)
+    .with_center_label("52")
+    .with_other(0.1, "Other");
+    let mut session = session(30, 10);
+    session.submit(Node::pie_chart(1, donut)).unwrap();
+    termite::assert_snapshot!(session, "pie_chart_donut");
+}

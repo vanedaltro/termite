@@ -1,0 +1,21 @@
+termite snapshot v1 7x6
+-- text
+|   │   |
+|│  █  │|
+|║  █  │|
+|║  █  ┼|
+|║  │  │|
+|│  █  │|
+-- styles
+|AAABCCC|
+|DAABAAD|
+|DAABAAD|
+|DAABAAD|
+|DAABAAD|
+|DAAEAAD|
+-- legend
+A fg=white bg=default
+B fg=idx(1) bg=default
+C fg=default bg=default
+D fg=idx(2) bg=default
+E fg=idx(1) bg=default dim

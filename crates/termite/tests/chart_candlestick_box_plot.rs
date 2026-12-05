@@ -651,3 +651,18 @@ fn snapshots_export_candles_and_boxes_as_svg() {
     let svg = session.draw().unwrap().snapshot_svg();
     assert!(svg.contains('║') && svg.contains('█') && svg.contains('┼'));
 }
+
+/// The Python binding replays the same scene and compares it with this file.
+#[test]
+fn the_candlestick_snapshot_matches_the_stored_file() {
+    let chart = ChartPresentation::new(6, ChartAxis::new(0.0, 2.0), ChartAxis::new(0.0, 5.0))
+        .without_legend()
+        .with_dataset(ChartDataset::candlestick([
+            Candle::new(0.0, 1.0, 4.0, 0.0, 3.0).with_volume(2.0),
+            Candle::new(1.0, 4.0, 5.0, 1.0, 2.0).with_volume(4.0),
+            Candle::new(2.0, 2.0, 4.0, 0.0, 2.0),
+        ]));
+    let mut session = session(7, 6);
+    session.submit(Node::chart_presentation(1, chart)).unwrap();
+    termite::assert_snapshot!(session, "chart_candlestick");
+}
