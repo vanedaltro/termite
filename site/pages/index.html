@@ -14,15 +14,17 @@
   </div>
   <div class="install">
     <span class="prompt" aria-hidden="true">$</span>
-    <code>git clone https://github.com/vanedaltro/termite &amp;&amp; cd termite &amp;&amp; just app monitor</code>
+    <code>git clone https://github.com/vanedaltro/termite &amp;&amp; cd termite &amp;&amp; just app system_monitor</code>
     <button class="copy" type="button" aria-label="Copy command">Copy</button>
   </div>
   <p class="status">Or add it to a project: <code>cargo add termite-tui</code> · <code>pip install termite-tui</code></p>
   <div class="window">
-    <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>just app monitor</span></div>
-    <a class="zoom" href="{{root}}images/app-monitor.png"><img src="{{root}}images/app-monitor.png" width="2400" height="1664"
-      alt="Termite database monitor with five stat panels, a load strip, four Braille time-series charts and a job table"></a>
+    <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>just app system_monitor</span></div>
+    <a class="zoom" href="{{root}}images/app-system-monitor.png"><img src="{{root}}images/app-system-monitor.png" width="1920" height="1408"
+      alt="Termite system monitor with a big-digit clock and CPU, memory and network headlines, an interactive CPU chart with a crosshair tooltip and a 90% alert line, a live network chart, a per-core heatmap, stacked memory bars, a latency histogram, box plots and a process table"></a>
   </div>
+  <p class="status">The system monitor also runs live in the <a href="{{root}}playground.html#monitor">playground</a>,
+    compiled to WebAssembly.</p>
 </section>
 
 <section class="section" aria-labelledby="try-it-live">

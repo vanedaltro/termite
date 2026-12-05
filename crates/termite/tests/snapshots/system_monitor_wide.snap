@@ -1,0 +1,185 @@
+termite snapshot v1 120x44
+-- text
+| ◆ termite sysmon      devbox-01 · 8 cores · 32 GiB · simulated                              up 3d 04:12:00      ● LIVE |
+|                                                                                                                        |
+| LOCAL TIME                        CPU                         MEMORY IN USE               NETWORK RX MB/S              |
+|  █  ███   ███ ███   ███ ███                        ███  █  █ █                 ███ ███ █ █                     ███ ███ |
+| ██  █ █ █   █   █ █ █ █ █ █                        █ █ ██    █                 █   █ █   █                     █ █   █ |
+|  █  █ █   ███ ███   █ █ ███                        ███  █   █                  ███ ███  █                      ███ ███ |
+|  █  █ █ █ █   █   █ █ █ █ █                          █  █  █                     █   █ █                       █ █ █   |
+| ███ ███   ███ ███   ███ ███                        ███ ███ █ █                 ███ ███ █ █                     ███ ███ |
+| ╭  CPU · last 3 min · load avg (R)  ─────────────────────────────────────────╮╭  Network MB/s · pkts/s (R)  ─────────╮ |
+| │ 100%│┌───────────┐                                                     ⣀│8 ││ 125│┌──────────┐               │100k │ |
+| │     ││⣿ cpu % (L)│╌╌╌╌╌╌╌⣰⣿⣿⣿⣿⣿⣷⣆╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌ alert 90% ⣿│  ││    ││⣿ rx (L)  │           ·   │     │ |
+| │     ││⣿ load (R) │      ⣰⣿⣿⣿⣿⣿⣿⣿⣿⡀                                  ⢠⣿⣿⣿│  ││    ││⣿ tx (L)  │link 100 MB/s ·│     │ |
+| │     │└───────────┘     ⢀⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⢤⣀⡀                   ⣿⣿⣿⣿│  ││    ││· pkts (R)│          ⢀⣿⣿·⣾│     │ |
+| │  50%│⠒⠢⢄⣀             ⢀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇             ⠉⠙⠒⠤⣀⡀             ⢰⣿⣿⣿⣿│4 ││  60│└──────────┘          ⢸⣿⣿⣿⣿│50k  │ |
+| │     │⣶⣶⣦⣬⣍⣗⣲⣒⣶⣶⣶⣶⣶⣾⣾⣿⣷⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣶⣾⣷⣾⣿⣶⣶⣶⣶⣶⣿⣿⣷⣦⣴⣤⣤⣤⣾⣯⣶⣶⣶⣶⣶⣶⣶⣶⣶⣒⣦⣴⣿⣿⣿⣿⣿│  ││    │···· ············  · ··⣿⣿⣿⣿│     │ |
+| │     │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│  ││    │⣾⣦···⣾⣿⣿⣿⣿⣿⣶⣴⣴·⣠·····⣾⣿⣿⣿⣿⣿│     │ |
+| │     │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│  ││    │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│     │ |
+| │   0%│⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│0 ││   0│⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│0    │ |
+| │     └───────────────────────────────────────────────────────────────────┘  ││    └───────────────────────────┘     │ |
+| │     -3m                   -2m                   -1m                   now  ││    -1m          -30s         now     │ |
+| ╰────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────╯ |
+| ╭  Per-core load %  ─────────────────────────────────────────────────╮╭  Memory  ────────────────────────────────────╮ |
+| │                      -30s                -20s                -10s  ││             │                                │ |
+| │ c0                                                                 ││ RAM 18.7/32G│██████████████████▏██████▌█████ │ |
+| │ c1                                                                 ││             │██████████████████▏██████▌█████ │ |
+| │ c2                                                                 ││             │                                │ |
+| │ c3                                                                 ││  swap 0.7/8G│██▌████████████████████████████ │ |
+| │ c4                                                                 ││             │██▌████████████████████████████ │ |
+| │ c5                                                                 ││             │                                │ |
+| │ c6                                                                 ││             └┬─────────────────────────────┬ │ |
+| │ c7                                                                 ││              0                           100 │ |
+| │    0                  100                                          ││ █ used  █ cache  █ free                      │ |
+| ╰────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────╯ |
+| ╭  Processes · by CPU (s)  ───────────────────────────────╮╭  Latency ms  ─────────────╮╭  Per endpoint  ────────────╮ |
+| │ PID     USER      CPU%   MEM    COMMAND                 ││ 143┤▅▅██▁▁                ││ 120│   ○              ○    │ |
+| │ 48211   dev       344.9   1.9G  rustc --crate-name term ││    │██████▄▄              ││    │   ○              │    │ |
+| │ 48230   dev       341.8   0.3G  cargo build --workspace ││    │████████▂▂            ││  60│   ○    ○    ○   ┌┴┐   │ |
+| │ 5120    dev        29.3   4.4G  python3 train.py --epoc ││    │██████████▅▅▅▅▂▂      ││    │  ┌┴┐   │    ┬   ╞═╡   │ |
+| │ 3302    dev         9.9   3.1G  rust-analyzer           ││   0┤████████████████▄▄▃▃  ││    │  ╞═╡  ╞═╡  ┌┴┐  └─┘   │ |
+| │ 1187    postgres    8.1   2.4G  postgres: checkpointer  ││    └───────────────────── ││   0│   ┴   └─┘  ╞═╡        │ |
+| │ 2210    dev         7.8   0.8G  node vite --port 5173   ││     0                100  ││    └────────────────────── │ |
+| │ 912     www         4.5   0.2G  nginx: worker process   ││ █ requests                ││       api   db   kv  auth  │ |
+| ╰─────────────────────────────────────────────────────────╯╰───────────────────────────╯╰────────────────────────────╯ |
+| Tab chart · ←→ cursor · +/- zoom · h/l pan · 0 reset · s sort · Space pause · ? help · q quit                          |
+-- styles
+|ABBBBBBBBBBBBBBBBCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCDDDDDDDDDDDDDDCCCCCCBBBBBBA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAEEEAAAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEEEAAAAAAAAAAAAAAAEEEEEEEEEEEEEEEAAAAAAAAAAAAAA|
+|AFGFFGGGFFFGGGFGGGFFFGGGFGGGAAAAAAAAAAAAAAAAAAAAAAAAHHHFFHFFHFHAAAAAAAAAAAAAAAAAIIIFIIIFIFIAAAAAAAAAAAAAAAAAAAAAJJJFJJJA|
+|AGGFFGFGFGFFFGFFFGFGFGFGFGFGAAAAAAAAAAAAAAAAAAAAAAAAHFHFHHFFFFHAAAAAAAAAAAAAAAAAIFFFIFIFFFIAAAAAAAAAAAAAAAAAAAAAJFJFFFJA|
+|AFGFFGFGFFFGGGFGGGFFFGFGFGGGAAAAAAAAAAAAAAAAAAAAAAAAHHHFFHFFFHFAAAAAAAAAAAAAAAAAIIIFIIIFFIFAAAAAAAAAAAAAAAAAAAAAJJJFJJJA|
+|AFGFFGFGFGFGFFFGFFFGFGFGFGFGAAAAAAAAAAAAAAAAAAAAAAAAFFHFFHFFHFFAAAAAAAAAAAAAAAAAFFIFFFIFIFFAAAAAAAAAAAAAAAAAAAAAJFJFJFFA|
+|AGGGFGGGFFFGGGFGGGFFFGGGFGGGAAAAAAAAAAAAAAAAAAAAAAAAHHHFHHHFHFHAAAAAAAAAAAAAAAAAIIIFIIIFIFIAAAAAAAAAAAAAAAAAAAAAJJJFJJJA|
+|AHKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHLKKKKKKKKKKKKKKKKKKKKKKKKKKKKKLLLLLLLLLLA|
+|AHAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEHEEAHLAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEALA|
+|AHAEEEEEEHEHHHHHHHHHEMMMMMMMHHHHHHHHMMMMMMMMMMMMMMMMMMMMMMMMMMMNNNNNNNNNNNHEAAHLAEEEEEJEJJJJJJEEEEEEEEEEEEEEOEEEEAAAAALA|
+|AHAEEEEEEPEPPPPPPPPEEEEEEEEHHHHHHHHHHEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEHHHHEAAHLAEEEEEIEIIIIIIEEENNNNNNNNNNNNNNOEAAAAALA|
+|AHAEEEEEEEEEEEEEEEEEEEEEEEHHHHHHHHPPPPPPPPPPPPPPPPPPEEEEEEEEEEEEEEEEEEEHHHHEAAHLAEEEEEOEOOOOOOOOEEEEEEEEEEEJJJOJEAAAAALA|
+|AHAEEEEEPPPPEEEEEEEEEEEEEHHHHHPPPPPHHHEEEEEEEEEEEEEPPPPPPEEEEEEEEEEEEEHHHHPEEAHLAEEEEEEEEEEEEEEEEEEEEEEEEEEJJJJJEEEEAALA|
+|AHAEEEEEHHHPPPPPPPPPPPPPPPPPPPHHHHHHHHHHHHHHHHHHHHHHHHHHPPPPPPPPPPPPPPPPPPPEAAHLAEEEEOOOOEOOOOOOOOOOOOEEOEOOJJJJEAAAAALA|
+|AHAEEEEEHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHEAAHLAEEEEJJOOOJJJJJJJJJOJOOOOOJJJJIIEAAAAALA|
+|AHAEEEEEHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHEAAHLAEEEEIIIIIIIIIIIIIIIIIIIIJJIIIJJEAAAAALA|
+|AHAEEEEEHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHEEAHLAEEEEJJIJIIIIJJJJJJJJJJJIIIIJJJJEEAAAALA|
+|AHAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAAHLAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAALA|
+|AHAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAAHLAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAALA|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLA|
+|ALKKKKKKKKKKKKKKKKKKKLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLKKKKKKKKKKLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLA|
+|ALAEEEEEEEEEEEEEEEEEEEEEQQQQEEEEEEEEEEEEEEEEQQQQEEEEEEEEEEEEEEEEQQQQAALLAEEEEEEEEEEEEOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALA|
+|ALAQQERRSSRRTTUUTTSSSSVVVVWWXXYYZZaabbccbbddYYaaXXeeffVVffgghhgghhiiXALLAQQQQQQQQQQQQOIIIIIIIIIIIIIIIIIIjJJJJJJkOOOOOALA|
+|ALAQQEaabbllbbmmnnooooppmmqqllccrrmmbbqqqqqqaaYYqqddddqqqqrrppccmmrrsALLAEEEEEEEEEEEEOIIIIIIIIIIIIIIIIIIjJJJJJJkOOOOOALA|
+|ALAQQEiittiitthhiihhhhhhffggWWWWggRRSSffuuffffvvXXeeYYrrmmqqrrrrddwwxALLAEEEEEEEEEEEEOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALA|
+|ALAQQEwwrrbboollddppqqYYllyyaayyqqllrrllccoollbbccoorrmmrrcczzzz0000xALLAEQQQQQQQQQQQOII1OOOOOOOOOOOOOOOOOOOOOOOOOOOOALA|
+|ALAQQE223333TTggWWvv44iiWWffffffVV556633336633335555RRRR77UUUUWWcc889ALLAEEEEEEEEEEEEOII1OOOOOOOOOOOOOOOOOOOOOOOOOOOOALA|
+|ALAQQEqqddllYYyyZZYYddXXYYddaaddZZeeeeaaeeYYhhhhhhffffĀĀuuVVeezz88āāĂALLAEEEEEEEEEEEEOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALA|
+|ALAQQEggSSuuUUăăĄĄĄĄ66ăăĄĄ66ăă22ąą5533RRRR55ĀĀWWvvvveeYYYYoossĆĆĂĂćććALLAEEEEEEEEEEEEOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOALA|
+|ALAQQEĈĈ88ĉĉ88ĉĉĊĊċċssĈĈĉĉČČ00oozznnrrbbllrrppddll44iieeaappcc00ččĎĎďALLAEEEEEEEEEEEEEOEEEEEEEEEEEEEEEEEEEEEEEEEEEOOOALA|
+|ALAEEEQEĐđĒ3ēĔYĕĖĉėĘęĚěćEQQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALLAIEQQQQEEJEQQQQQEEOEQQQQAAAAAAAAAAAAAAAAAAAAAALA|
+|ALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLA|
+|ALKKKKKKKKKKKKKKKKKKKKKKKKKKLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLKKKKKKKKKKKKKKLLLLLLLLLLLLLLLKKKKKKKKKKKKKKKKLLLLLLLLLLLLLA|
+|ALAĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜĜALLAOOOOPPPPPPAAAAAAAAAAAAAAAALLAEEEEEEEHEEEEEEEEEEEEEEHAAAALA|
+|ALAEEEEEEEEEEEEEEEEEEĝĝĝĝĝEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGGGALLAEEEOPPPPPPPPAAAAAAAAAAAAAALLAEEEEEEEHEEEEEEEEEEEEEEHAAAALA|
+|ALAEEEEEEEEEEEEEEEEEEĝĝĝĝĝEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGGGALLAEEEOPPPPPPPPPPAAAAAAAAAAAALLAEEEEEEEHEEEEHEEEEHEEEHHHAAALA|
+|ALAEEEEEEEEEEEEEEEEEEPPPPPEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGGGALLAEEEOPPPPPPPPPPPPPPPPAAAAAALLAEEEEEEHHHEEEHEEEEHEEEĞĞĞAAALA|
+|ALAEEEEEEEEEEEEEEEEEEHHHHHEEEEEEEEEGGGGGGGGGGGGGEEEEEEEEEEALLAEEOOPPPPPPPPPPPPPPPPPPPPAALLAEEEEEEĞĞĞEEĞĞĞEEHHHEEHHHAAALA|
+|ALAEEEEEEEEEEEEEEEEEEHHHHHEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGGEALLAEEEOOOOOOOOOOOOOOOOOOOOOOALLAEEEEEEEHEEEHHHEEĞĞĞAAAAAAAALA|
+|ALAEEEEEEEEEEEEEEEEEEHHHHHEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGEEALLAEEEEQEEEEEEEEEEEEEEEEQQQAALLAEEEEEEEEEEEEEEEEEEEEEEEEEEALA|
+|ALAEEEEEEEEEEEEEEEEEEHHHHHEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGEEALLAPEQQQQQQQQAAAAAAAAAAAAAAAALLAEEEEEEEEEEEEEEEEEEEEEEEEEAALA|
+|ALLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLA|
+|AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#101b30 bold
+C fg=default bg=#101b30
+D fg=#adc4e5 bg=#101b30
+E fg=#8298b8 bg=#0a1020
+F fg=white bg=#0a1020
+G fg=#e6eefb bg=#0a1020
+H fg=#67e8c0 bg=#0a1020
+I fg=#b7a4ff bg=#0a1020
+J fg=#81b8ff bg=#0a1020
+K fg=#e6eefb bg=#0a1020 bold
+L fg=#32476b bg=#0a1020
+M fg=#ff6b6b bg=#0a1020
+N fg=#ffd166 bg=#0a1020
+O fg=#4a5f86 bg=#0a1020
+P fg=#ffc978 bg=#0a1020
+Q fg=#c3d2ea bg=#0a1020
+R fg=#8298b8 bg=#33436d
+S fg=#8298b8 bg=#314b71
+T fg=#8298b8 bg=#33466e
+U fg=#8298b8 bg=#34406c
+V fg=#8298b8 bg=#305173
+W fg=#8298b8 bg=#2e5a76
+X fg=#8298b8 bg=#296e7e
+Y fg=#8298b8 bg=#287480
+Z fg=#8298b8 bg=#28717f
+a fg=#8298b8 bg=#277781
+b fg=#8298b8 bg=#238587
+c fg=#8298b8 bg=#21918c
+d fg=#8298b8 bg=#257c84
+e fg=#8298b8 bg=#2a6b7d
+f fg=#8298b8 bg=#2f5775
+g fg=#8298b8 bg=#2f5474
+h fg=#8298b8 bg=#2d5d77
+i fg=#8298b8 bg=#2b657b
+j fg=#b7a4ff bg=#81b8ff
+k fg=#81b8ff bg=#4a5f86
+l fg=#8298b8 bg=#248286
+m fg=#8298b8 bg=#218e8a
+n fg=#8298b8 bg=#299487
+o fg=#8298b8 bg=#259289
+p fg=#8298b8 bg=#238888
+q fg=#8298b8 bg=#257f85
+r fg=#8298b8 bg=#228b89
+s fg=#8298b8 bg=#55a573
+t fg=#8298b8 bg=#2c627a
+u fg=#8298b8 bg=#324970
+v fg=#8298b8 bg=#2c6078
+w fg=#8298b8 bg=#329783
+x fg=#8298b8 bg=#67ac6b
+y fg=#8298b8 bg=#267983
+z fg=#8298b8 bg=#2e9685
+0 fg=#8298b8 bg=#3f9d7d
+1 fg=#b7a4ff bg=#4a5f86
+2 fg=#8298b8 bg=#382f65
+3 fg=#8298b8 bg=#363a6a
+4 fg=#8298b8 bg=#2a687c
+5 fg=#8298b8 bg=#353d6b
+6 fg=#8298b8 bg=#383167
+7 fg=#8298b8 bg=#373468
+8 fg=#8298b8 bg=#5aa771
+9 fg=#8298b8 bg=#8aba5a
+Ā fg=#8298b8 bg=#314e72
+ā fg=#8298b8 bg=#a9c64c
+Ă fg=#8298b8 bg=#d9d935
+ă fg=#8298b8 bg=#392c64
+Ą fg=#8298b8 bg=#3a2963
+ą fg=#8298b8 bg=#363769
+Ć fg=#8298b8 bg=#9cc152
+ć fg=#8298b8 bg=#fde725
+Ĉ fg=#8298b8 bg=#48a079
+ĉ fg=#8298b8 bg=#4da277
+Ċ fg=#8298b8 bg=#63aa6d
+ċ fg=#8298b8 bg=#449e7b
+Č fg=#8298b8 bg=#379981
+č fg=#8298b8 bg=#51a375
+Ď fg=#8298b8 bg=#5ea96f
+ď fg=#8298b8 bg=#78b362
+Đ fg=#8298b8 bg=#440154
+đ fg=#8298b8 bg=#3f145b
+Ē fg=#8298b8 bg=#3a2762
+ē fg=#8298b8 bg=#314d71
+Ĕ fg=#8298b8 bg=#2c6179
+ĕ fg=#8298b8 bg=#238788
+Ė fg=#8298b8 bg=#2f9685
+ė fg=#8298b8 bg=#6aad69
+Ę fg=#8298b8 bg=#87b95b
+ę fg=#8298b8 bg=#a5c44e
+Ě fg=#8298b8 bg=#c2d040
+ě fg=#8298b8 bg=#dfdb32
+Ĝ fg=#8298b8 bg=#0a1020 bold
+ĝ fg=#ff808c bg=#0a1020
+Ğ fg=#67e8c0 bg=#0a1020 bold

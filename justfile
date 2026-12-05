@@ -74,7 +74,7 @@ embedded:
     rustup target add thumbv7em-none-eabihf --toolchain {{ msrv }} >/dev/null
     RUSTUP_TOOLCHAIN={{ msrv }} cargo build --locked -p termite-embedded-example --target thumbv7em-none-eabihf
 
-# Build the WebAssembly demo module (calculator, counter, to-do) for the website.
+# Build the WebAssembly demo module (calculator, counter, system monitor, to-do) for the website.
 [group('build')]
 wasm:
     rustup target add wasm32-unknown-unknown >/dev/null
@@ -258,7 +258,7 @@ workspace:
 showcase scene="notes" *args:
     cargo run --locked -p termite-tui --example showcase -- {{ scene }} {{ args }}
 
-# An example app: launcher, requests, monitor, calculator, plots or live.
+# An example app: launcher, requests, monitor, system_monitor, calculator, plots or live.
 [group('run')]
 app name="calculator" *args:
     cargo run --locked -p termite-tui --example {{ name }} -- {{ args }}
@@ -342,7 +342,7 @@ screenshots:
     cargo build --quiet --locked -p termite-tui --example showcase --example launcher \
         --example requests --example monitor --example calculator --example live \
         --example tutorial_1 --example tutorial_2 --example tutorial_3 --example tutorial_4 \
-        --example image_viewer --example plots --example chart_axes
+        --example image_viewer --example plots --example chart_axes --example system_monitor
     out=$(mktemp -d)
     render() { NODE_PATH="{{ node_path }}" node tests/render_screenshot.cjs "$1" "docs/screenshots/$2.png"; echo "docs/screenshots/$2.png"; }
     for scene in notes signals controls editor split explore markets; do
@@ -357,6 +357,8 @@ screenshots:
     render "$out/image-viewer.svg" "app-image-viewer"
     target/debug/examples/chart_axes --svg > "$out/chart-axes.svg"
     render "$out/chart-axes.svg" "app-chart-axes"
+    target/debug/examples/system_monitor --svg > "$out/system-monitor.svg"
+    render "$out/system-monitor.svg" "app-system-monitor"
     for step in 1 2 3 4; do
         target/debug/examples/tutorial_$step --svg > "$out/tutorial-$step.svg"
         render "$out/tutorial-$step.svg" "tutorial-$step"

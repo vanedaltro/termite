@@ -10,6 +10,15 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
+- A `system_monitor` showcase example: a btop-style dashboard over a seeded
+  simulation driven by the session clock that combines big-digit text, an
+  interactive CPU chart with a threshold line and a second Y axis, a live
+  network chart fed by `append_chart_points`, a per-core heatmap, stacked
+  memory bars, a latency histogram and box plots and a process table, with
+  breakpoints that collapse panels on small terminals. Snapshot tests pin it
+  at a fixed clock, `examples/python/monitor.py` ports it to Python through
+  the scene protocol, and it runs in the WebAssembly playground and on the
+  landing page's screenshot.
 - Bar charts, histograms and heatmaps (ABI 1.131). `bar_chart` draws
   categories with grouped, stacked or 100% stacked series, vertically or
   horizontally; negative values stack downward, bar ends use eighth blocks,
