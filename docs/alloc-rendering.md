@@ -21,8 +21,16 @@ with the same `ImageFit` and `ImageAlign` options as the hosted image node.
 The crate does not decode files; `image_cells`, `resample` and `fit_rect`
 expose the integer resampling for other subcell layouts.
 
+`BigText` lays out clocks and headline numbers as large block-character
+glyphs: `BigTextFont::Block` is five rows of full blocks and
+`BigTextFont::Half` is four rows of half blocks. `display` returns
+attributed text for `paint_attributed_text`, with an ink style for the
+glyph cells and a one-row plain fallback when the area is too small.
+`Sparkline::push_samples` appends to a rolling sample buffer of a fixed
+capacity, so a streaming plot never keeps more history than it shows.
+
 The [embedded example](../examples/embedded/src/lib.rs) returns a frame
-of sensor progress and samples. A board application can call it through
+of sensor progress and samples, and a big-digit clock. A board application can call it through
 a crate dependency and write the returned cells to its display. The
 example is compiled as a reusable library and the board supplies its
 allocator and startup code.

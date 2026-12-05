@@ -2255,9 +2255,99 @@ def verify_live_images(command, stage):
         os.close(slave)
 
 
+def drain(fd, transcript, quiet=0.05):
+    """Read whatever the terminal has written until it stays quiet briefly."""
+    import select
+    while select.select([fd], [], [], quiet)[0]:
+        try:
+            chunk = os.read(fd, 65536)
+        except OSError:
+            return
+        if not chunk:
+            return
+        transcript.extend(chunk)
+
+
+def verify_live_series(binary):
+    """Each live append rewrites only cells inside the chart and sparkline.
+
+    The `live` example appends one point per series and tick with a frozen
+    clock and headline. After the first full paint, every frame may move the
+    cursor only into the rows of the chart and sparkline, and stays a small
+    fraction of the first frame's bytes.
+    """
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 62, 0, 0))
+        process = subprocess.Popen(
+            [binary, "--frozen", "--pushes", "40"], stdin=slave, stdout=slave,
+            stderr=subprocess.PIPE, start_new_session=True,
+        )
+        terminal = bytearray()
+        trace = bytearray()
+        deadline = time.monotonic() + 30
+
+        def reported(marker):
+            # Keep reading the terminal so a full PTY buffer never blocks the app.
+            import select
+            error = process.stderr.fileno()
+            while marker not in trace:
+                wait = deadline - time.monotonic()
+                ready = select.select([error, master], [], [], max(wait, 0))[0] if wait > 0 else []
+                assert ready, f"missing {marker!r}: {bytes(trace[-200:])!r}"
+                if master in ready:
+                    terminal.extend(os.read(master, 65536))
+                if error in ready:
+                    chunk = os.read(error, 65536)
+                    assert chunk, f"exited before {marker!r}: {bytes(trace)!r}"
+                    trace.extend(chunk)
+
+        reported(b"regions ")
+        reported(b"\n")
+        regions = re.search(rb"chart=Some\(Rect \{ x: \d+, y: (\d+), width: \d+, height: (\d+) \}\) "
+                            rb"spark=Some\(Rect \{ x: \d+, y: (\d+), width: \d+, height: (\d+) \}\)", trace)
+        assert regions, trace
+        chart_y, chart_h, spark_y, spark_h = map(int, regions.groups())
+        allowed = set(range(chart_y, chart_y + chart_h)) | set(range(spark_y, spark_y + spark_h))
+        reported(b"drawn 0\n")
+        drain(master, terminal)
+        first = len(terminal)
+        assert b"Live metrics" in terminal, terminal[-300:]
+        sizes = []
+        mark = first
+        for tick in range(1, 41):
+            # Frame bytes reach the terminal before the tick is reported.
+            reported(f"drawn {tick}\n".encode())
+            drain(master, terminal)
+            frame = bytes(terminal[mark:])
+            mark = len(terminal)
+            rows = {int(row) - 1 for row in re.findall(rb"\x1b\[(\d+);\d+H", frame)}
+            assert rows <= allowed, (tick, sorted(rows - allowed), frame[:200])
+            sizes.append(len(frame))
+        assert process.wait(timeout=10) == 0, process.stderr.read()
+        assert max(sizes) * 3 < first, (first, sizes)
+        assert sum(size > 0 for size in sizes) >= 30, sizes
+        assert termios.tcgetattr(slave) == before
+        print(f"Live series: first frame {first} bytes, appends at most {max(sizes)} bytes, "
+              f"all inside rows {min(allowed)}-{max(allowed)}")
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+        os.close(master)
+        os.close(slave)
+
+
 if __name__ == "__main__" and sys.argv[1] == "--devtools":
     dashboard = Path(sys.argv[2]).resolve()
     verify_live_inspect_mode([dashboard], dashboard.parent)
+elif __name__ == "__main__" and sys.argv[1] == "--live-series":
+    # python3 tests/verify_transport.py --live-series target/debug/examples/live
+    verify_live_series(Path(sys.argv[2]).resolve())
 elif __name__ == "__main__" and sys.argv[1] == "--images":
     # python3 tests/verify_transport.py --images target/debug/examples/dashboard_replay
     dashboard = Path(sys.argv[2]).resolve()

@@ -3436,6 +3436,7 @@ impl<'view> Painter<'_, 'view> {
             Kind::Sparkline(plot) => plot.columns,
             Kind::ChartPresentation(_) => 0,
             Kind::CellPlot(plot) => plot.intrinsic_columns(),
+            Kind::BigText(text) => text.columns(),
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.intrinsic_columns(),
             Kind::Chrome(chrome) => self.intrinsic_chrome_columns(chrome),
             Kind::Header(header) => {
@@ -5480,6 +5481,19 @@ impl<'view> Painter<'_, 'view> {
                     .with_parts(parts.as_ref());
                 let text = plot.display(bounds.width, bounds.height, context);
                 self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+            }
+            Kind::BigText(big) => {
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let glyph = parts
+                    .and_then(|parts| parts.get(crate::parts::Part::Glyph))
+                    .unwrap_or_default();
+                let text = big.display(bounds.width, bounds.height, glyph.style, glyph.attributes);
+                let rows = if big.fits(bounds.width, bounds.height) {
+                    big.rows()
+                } else {
+                    1
+                };
+                self.paint_attributed_text(node.key, bounds, clip, &text, None, rows);
             }
             Kind::ProgressBar(bar) => {
                 let display = bar.display(bounds.width, self.details.now);

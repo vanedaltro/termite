@@ -56,6 +56,8 @@ pub(crate) enum Kind {
     ChartPresentation(Box<crate::ChartPresentation>),
     /// A categorical bar chart, histogram or heatmap (ABI 1.131).
     CellPlot(Box<crate::cell_plot::CellPlot>),
+    /// Large block-character text (ABI 1.132).
+    BigText(Box<crate::BigText>),
     Panes(Panes),
     Split(Box<crate::Split>),
     Header(crate::chrome::Header),
@@ -510,6 +512,12 @@ impl Node {
         )
     }
 
+    /// Draw short text, such as a clock or a headline number, as large
+    /// block-character glyphs that fall back to plain text when too small.
+    pub fn big_text(key: Key, text: crate::BigText) -> Self {
+        Self::new(key, Kind::BigText(Box::new(text)))
+    }
+
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
         Self::new(key, Kind::Canvas(commands))
     }
@@ -830,6 +838,9 @@ impl Node {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::CellPlot(plot) if !plot.valid() => {
+                    return Err(ViewError::InvalidWidget(node.key));
+                }
+                Kind::BigText(text) if !text.valid() => {
                     return Err(ViewError::InvalidWidget(node.key));
                 }
                 Kind::Header(header)
@@ -1235,6 +1246,7 @@ impl Node {
             | Kind::MarkedChart { .. }
             | Kind::ChartPresentation(_)
             | Kind::CellPlot(_) => ComponentKind::Chart,
+            Kind::BigText(_) => ComponentKind::BigText,
             Kind::Widget(Widget::Markdown(_)) => ComponentKind::Markdown,
             Kind::Widget(Widget::Log { .. }) => ComponentKind::Log,
             Kind::Panes(_) => ComponentKind::Panes,
@@ -1300,6 +1312,7 @@ impl Node {
             Kind::Sparkline(plot) => plot.rows,
             Kind::ChartPresentation(chart) => chart.rows,
             Kind::CellPlot(plot) => plot.rows(),
+            Kind::BigText(text) => text.rows(),
             Kind::List(list) => list.rows(),
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => widget.rows(),
             Kind::Panes(panes) => {

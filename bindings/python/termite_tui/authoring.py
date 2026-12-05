@@ -59,3 +59,18 @@ def heatmap(key, values=None, *, calendar=None, **options):
     else:
         node["values"] = [list(row) for row in values]
     return node
+
+
+def big_text(key, text, *, font=None, align=None):
+    """Large block-character text: ``font`` is ``"block"`` or ``"half"``."""
+    node = {"key": key, "kind": "big_text", "text": text}
+    if font is not None:
+        node["font"] = font
+    if align is not None:
+        node["align"] = align
+    return node
+
+
+def chart_points(points):
+    """Encode ``(x, y)`` pairs for ``append_chart_points`` and chart datasets."""
+    return [{"x": x, "y": y} for x, y in points]

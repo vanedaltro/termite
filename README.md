@@ -392,6 +392,12 @@ A service report with grouped requests by region, a stacked error budget whose n
 
 ![Termite service report with grouped and stacked bar charts, a horizontal percent bar chart, a latency histogram, an hourly load heatmap and a deploy calendar](docs/screenshots/app-plots.png)
 
+#### Live metrics
+
+A big-digit clock and load headline above a chart whose X axis follows the newest sample with elapsed-time labels, and a rolling two-row sparkline. Each tick appends one point per series with `append_chart_points` instead of resubmitting the scene, so only the chart's changed cells reach the terminal. `--svg` exports a fixed frame.
+
+![Termite live metrics with a big-digit clock and load percentage above a following Braille chart and a rolling sparkline](docs/screenshots/app-live.png)
+
 #### Calculator
 
 A working calculator: a right-aligned Digits display above a stylesheet-styled grid of buttons, with a double-width zero and colored function and operator keys. It accepts mouse clicks and the keyboard (digits, `.`, `+ - * /`, `=` or Enter, `c`, `n` for +/-, `%` and Backspace).

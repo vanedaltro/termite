@@ -71,6 +71,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if std::env::args().any(|argument| argument == "--plots") {
         session = Session::headless(Size::new(24, 9), Theme::default())?;
         session.submit(plots())?;
+    } else if std::env::args().any(|argument| argument == "--live-series") {
+        session = Session::headless(Size::new(24, 12), Theme::default())?;
+        session.set_stylesheet("#ticks { glyph-color: #00ff00; }")?;
+        session.submit(live_series())?;
     } else if std::env::args().any(|argument| argument == "--loading-cover") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_loading_cover(&mut session)?;
@@ -145,6 +149,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     io::stdout().flush()?;
     let mut legend = true;
+    let mut live_ticks = 0u32;
     let mut image_covered = false;
     let mut anchored_rows = ANCHORED_ROWS;
     let exit = host.serve(session, |session, routed| {
@@ -190,6 +195,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 (IMAGE_COVER_ACTION, _) => {
                     image_covered = !image_covered;
                     session.submit(image_scene(image_covered))?;
+                }
+                (LIVE_TICK_ACTION, _) => {
+                    // One appended point and a new headline, never a resubmitted scene.
+                    live_ticks += 1;
+                    let value = f64::from(live_ticks % 4);
+                    session.append_chart_points(
+                        LIVE_CHART,
+                        "load",
+                        &[(f64::from(live_ticks), value)],
+                    )?;
+                    session.set_big_text(LIVE_TICKS, live_ticks.to_string())?;
                 }
                 (LEGEND_ACTION, _) => {
                     legend = !legend;
@@ -279,6 +295,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 const LEGEND_ACTION: u64 = 81;
+const LIVE_TICK_ACTION: u64 = 82;
+const LIVE_TICKS: u64 = 4;
+const LIVE_CHART: u64 = 5;
+
+/// A tick button that appends one point to a following chart and updates a
+/// big-digit counter.
+fn live_series() -> Node {
+    let chart = ChartPresentation::new(
+        6,
+        ChartAxis::new(0.0, 8.0),
+        ChartAxis::new(0.0, 3.0).with_ticks([RichText::plain("0"), RichText::plain("3")]),
+    )
+    .without_legend()
+    .with_live(
+        termite::ChartLive::default()
+            .with_capacity(32)
+            .following()
+            .with_time_labels(termite::ChartTimeLabels::Elapsed, 2),
+    )
+    .with_dataset(
+        ChartDataset::new(ChartDatasetKind::Line, [(0.0, 0.0)])
+            .with_name(RichText::plain("load"))
+            .with_marker(MarkerMode::Custom('*')),
+    );
+    Node::column(
+        1,
+        vec![
+            Node::button(2, "Tick", LIVE_TICK_ACTION),
+            Node::big_text(LIVE_TICKS, termite::BigText::new("0")).identified("ticks"),
+            Node::chart_presentation(LIVE_CHART, chart),
+        ],
+    )
+}
 
 /// A bordered chart presentation whose button toggles the overlay legend.
 fn chart_presentation(legend: bool) -> Node {

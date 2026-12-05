@@ -140,10 +140,12 @@ pub(crate) enum Part {
     HeatmapLabel,
     HeatmapLegend,
     HeatmapMissing,
+    /// Ink cells of big text (ABI 1.132).
+    Glyph,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::HeatmapMissing as usize + 1;
+    pub(crate) const COUNT: usize = Self::Glyph as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -195,6 +197,7 @@ impl Part {
         Self::HeatmapLabel,
         Self::HeatmapLegend,
         Self::HeatmapMissing,
+        Self::Glyph,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -250,6 +253,7 @@ impl Part {
             Self::HeatmapLabel => "heatmap-label",
             Self::HeatmapLegend => "heatmap-legend",
             Self::HeatmapMissing => "heatmap-missing",
+            Self::Glyph => "glyph",
         }
     }
 }

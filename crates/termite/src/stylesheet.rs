@@ -522,6 +522,9 @@ enum Property {
     PartHeatmapMissingColor,
     PartHeatmapMissingBackground,
     PartHeatmapMissingStyle,
+    PartGlyphColor,
+    PartGlyphBackground,
+    PartGlyphStyle,
     Pointer,
     OffsetX,
     OffsetY,
@@ -856,6 +859,11 @@ impl Property {
             Self::PartHeatmapMissingColor,
             Self::PartHeatmapMissingBackground,
             Self::PartHeatmapMissingStyle,
+        ],
+        [
+            Self::PartGlyphColor,
+            Self::PartGlyphBackground,
+            Self::PartGlyphStyle,
         ],
     ];
     const OUTLINE: [Self; 4] = [
