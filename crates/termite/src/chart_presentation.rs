@@ -15,8 +15,18 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, MarkerMode, TextAlign, TextAttributeOverrides,
     TextOverflow, TextSpan, TextStyle,
+    parts::WidgetParts,
     raster::{MarkerRaster, line_points},
 };
+
+// Candlestick, box plot and pie charts (ABI 1.NEXT).
+pub(crate) mod box_plot;
+pub(crate) mod candlestick;
+pub(crate) mod pie;
+
+pub use box_plot::{BoxStats, ChartBox, ChartBoxData, ChartOrientation};
+pub use candlestick::{Candle, CandleDirection};
+pub use pie::{PieChart, PieFill, PieLegendPosition, PieShare, PieSlice};
 
 /// Where a tick label sits relative to its tick position.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -113,6 +123,10 @@ pub enum ChartDatasetKind {
     Bar,
     /// A line filled towards the dataset's Y baseline.
     Area,
+    /// Open, high, low and close samples from [`ChartDataset::candles`] (ABI 1.NEXT).
+    Candlestick,
+    /// Box-and-whisker summaries from [`ChartDataset::boxes`] (ABI 1.NEXT).
+    BoxPlot,
 }
 
 /// One dataset of a [`ChartPresentation`].
@@ -130,6 +144,13 @@ pub struct ChartDataset {
     pub marker: Option<MarkerMode>,
     /// The Y value towards which bars and areas extend.
     pub baseline: f64,
+    /// Samples of a [`ChartDatasetKind::Candlestick`] dataset (ABI 1.NEXT).
+    pub candles: Vec<Candle>,
+    /// Boxes of a [`ChartDatasetKind::BoxPlot`] dataset (ABI 1.NEXT).
+    pub boxes: Vec<ChartBox>,
+    /// The value axis direction of a box plot. Vertical boxes take their
+    /// values from the Y axis, horizontal boxes from the X axis.
+    pub orientation: ChartOrientation,
 }
 
 impl Eq for ChartDataset {}
@@ -143,6 +164,9 @@ impl ChartDataset {
             style: None,
             marker: None,
             baseline: 0.0,
+            candles: Vec::new(),
+            boxes: Vec::new(),
+            orientation: ChartOrientation::Vertical,
         }
     }
 
@@ -174,6 +198,7 @@ impl ChartDataset {
                 .all(|(x, y)| x.is_finite() && y.is_finite())
             && self.marker.is_none_or(MarkerMode::valid)
             && self.name.as_ref().is_none_or(printable)
+            && self.valid_summaries()
     }
 
     fn mode(&self) -> MarkerMode {
@@ -181,6 +206,8 @@ impl ChartDataset {
             ChartDatasetKind::Line => '·',
             ChartDatasetKind::Scatter => '●',
             ChartDatasetKind::Bar | ChartDatasetKind::Area => '█',
+            ChartDatasetKind::Candlestick => '┃',
+            ChartDatasetKind::BoxPlot => '▐',
         }))
     }
 }
@@ -308,6 +335,16 @@ impl ChartPresentation {
 
     /// Render into `columns` by `height` cells, limited to `rows`.
     pub fn display(&self, columns: u16, height: u16) -> AttributedRichText {
+        self.display_with_parts(columns, height, None)
+    }
+
+    /// Render with stylesheet widget parts layered over the summary datasets.
+    pub(crate) fn display_with_parts(
+        &self,
+        columns: u16,
+        height: u16,
+        parts: Option<&WidgetParts>,
+    ) -> AttributedRichText {
         let height = height.min(self.rows);
         let mut grid = Grid::new(columns, height);
         if columns == 0 || height == 0 || !self.valid() {
@@ -315,7 +352,9 @@ impl ChartPresentation {
         }
         let layout = Layout::measure(self, columns, height);
         self.draw_axes(&mut grid, &layout);
+        box_plot::draw_category_labels(self, &mut grid, &layout);
         self.draw_datasets(&mut grid, &layout);
+        self.draw_summaries(&mut grid, &layout, parts);
         let titles = self.draw_titles(&mut grid, &layout);
         self.draw_legend(&mut grid, &layout, titles);
         grid.into_text()
@@ -380,6 +419,9 @@ impl ChartPresentation {
     fn draw_datasets(&self, grid: &mut Grid, layout: &Layout) {
         let mut plot = MarkerRaster::new(layout.width, layout.height, Color::Default);
         for (index, dataset) in self.datasets.iter().enumerate() {
+            if dataset.summary() {
+                continue;
+            }
             let style = dataset_style(dataset, index);
             let mode = dataset.mode();
             let size = plot.resolution(mode);
@@ -458,6 +500,8 @@ impl ChartPresentation {
                     }
                 }
             }
+            // Drawn at cell resolution by `draw_summaries`.
+            ChartDatasetKind::Candlestick | ChartDatasetKind::BoxPlot => {}
         }
     }
 
@@ -597,7 +641,7 @@ impl ChartPresentation {
             }
         }
         for (offset, (index, dataset, name)) in entries.into_iter().enumerate() {
-            let style = dataset_style(dataset, index);
+            let style = candlestick::legend_style(dataset, index);
             let mode = dataset.mode();
             let (columns, rows) = mode.resolution();
             let mut buffer = [0; 4];
@@ -638,14 +682,23 @@ struct Layout {
 impl Layout {
     /// Measure both axes before projecting. Labels give way before the plot.
     fn measure(chart: &ChartPresentation, columns: u16, rows: u16) -> Self {
-        let x_ticks = !chart.x.ticks.is_empty();
-        let y_ticks = !chart.y.ticks.is_empty();
+        let x_ticks = !chart.x.ticks.is_empty()
+            || box_plot::has_category_labels(chart, ChartOrientation::Vertical);
+        let y_ticks = !chart.y.ticks.is_empty()
+            || box_plot::has_category_labels(chart, ChartOrientation::Horizontal);
         let x_rule = x_ticks && rows >= 2;
         let x_labels = x_ticks && rows >= 3;
         let height = rows - u16::from(x_rule) - u16::from(x_labels);
         let y_rule = y_ticks && columns >= 2;
         let y_labels = if y_ticks {
-            chart.y.ticks.iter().map(text_width).max().unwrap_or(0)
+            chart
+                .y
+                .ticks
+                .iter()
+                .map(text_width)
+                .max()
+                .unwrap_or(0)
+                .max(box_plot::category_label_width(chart))
         } else {
             0
         };

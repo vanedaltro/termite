@@ -133,10 +133,20 @@ pub(crate) enum Part {
     SplitterDivider,
     SplitterDividerHover,
     SplitterDividerActive,
+    // Candlestick, box plot and pie parts (ABI 1.NEXT).
+    CandleRising,
+    CandleFalling,
+    CandleVolume,
+    BoxPlot,
+    BoxMedian,
+    BoxOutlier,
+    PieCenter,
+    PieLegend,
+    PieOther,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::SplitterDividerActive as usize + 1;
+    pub(crate) const COUNT: usize = Self::PieOther as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -182,6 +192,15 @@ impl Part {
         Self::SplitterDivider,
         Self::SplitterDividerHover,
         Self::SplitterDividerActive,
+        Self::CandleRising,
+        Self::CandleFalling,
+        Self::CandleVolume,
+        Self::BoxPlot,
+        Self::BoxMedian,
+        Self::BoxOutlier,
+        Self::PieCenter,
+        Self::PieLegend,
+        Self::PieOther,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -231,6 +250,15 @@ impl Part {
             Self::SplitterDivider => "splitter-divider",
             Self::SplitterDividerHover => "splitter-divider-hover",
             Self::SplitterDividerActive => "splitter-divider-active",
+            Self::CandleRising => "candle-rising",
+            Self::CandleFalling => "candle-falling",
+            Self::CandleVolume => "candle-volume",
+            Self::BoxPlot => "box-plot",
+            Self::BoxMedian => "box-median",
+            Self::BoxOutlier => "box-outlier",
+            Self::PieCenter => "pie-center",
+            Self::PieLegend => "pie-legend",
+            Self::PieOther => "pie-other",
         }
     }
 }
