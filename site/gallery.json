@@ -70,6 +70,13 @@
     "command": "just showcase split"
   },
   {
+    "image": "showcase-explore.png", "width": 1504, "height": 768,
+    "title": "Latency explorer",
+    "caption": "An interactive chart with a crosshair that snaps to the nearest sample, a tooltip for every series, wheel zoom, drag to pan and ticks that follow the zoomed window.",
+    "alt": "Termite latency chart zoomed to 40 to 100 seconds with a vertical crosshair on a p99 burst, a tooltip listing p50, p99 and an alert, and a readout panel",
+    "command": "just showcase explore"
+  },
+  {
     "image": "showcase-signals.png", "width": 1504, "height": 768,
     "title": "Signal monitor",
     "caption": "A two-series chart with axes and a legend, and a custom trace, sharing the 2 × 4 Braille subcell renderer.",

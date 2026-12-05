@@ -248,6 +248,9 @@ impl Session {
     pub(crate) fn reset_pointer(&mut self) {
         self.clear_table_hover();
         let was_hovering = self.routing.hovered_key().is_some();
+        if let Some(component) = self.routing.hovered {
+            self.chart_hover_changed(&[component]);
+        }
         let repaint_links = self.styles.uses_action_link_hover && self.routing.hover_cell.is_some();
         self.clear_scroll_pointer();
         self.clear_split_pointer();
@@ -628,6 +631,15 @@ impl Session {
         };
         if !boundaries.is_empty() {
             self.invalidate_hover();
+            let components: Vec<_> = boundaries
+                .iter()
+                .map(|boundary| match *boundary {
+                    PointerBoundary::Leave { component } | PointerBoundary::Enter { component } => {
+                        component
+                    }
+                })
+                .collect();
+            self.chart_hover_changed(&components);
         }
         if target == self.routing.hovered_key()
             && matches!(input, InteractionInput::Key {

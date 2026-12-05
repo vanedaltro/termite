@@ -440,6 +440,12 @@ A station list beside an observation log and a console in resizable split panes.
 
 ![Termite workspace with a station list beside an observation log and a console, separated by a highlighted vertical divider and a horizontal divider](docs/screenshots/showcase-split.png)
 
+### Array 07 latency explorer
+
+A p50 and p99 latency chart you can explore: hover or use the arrow keys to move a crosshair that snaps to the nearest sample and shows every series in a tooltip, zoom with the wheel or `+` and `-`, drag to pan, and press `0` to reset. Ticks follow the zoomed window, the readout follows the chart's events, and the chart keeps its view when the app resubmits it. The same `interactive` chart option reaches all six language APIs.
+
+![Termite latency chart zoomed to 40 to 100 seconds with a vertical crosshair on a p99 burst, a tooltip listing p50, p99 and an alert, and a readout panel](docs/screenshots/showcase-explore.png)
+
 [Run the Array 07 showcase](#run-the-array-07-showcase)
 
 ### Dashboard
@@ -493,7 +499,7 @@ just verify           # format check, tests, replay, specs and README snippets
 just ci               # everything CI runs, including all six installed APIs
 just gallery          # run the widget gallery
 just app monitor      # run an example app: launcher, requests, monitor, calculator
-just showcase editor  # run a showcase scene: notes, signals, controls, editor, split
+just showcase editor  # run a showcase scene: notes, signals, controls, editor, split, explore
 just quickstart go    # run the quick start in rust, python, go, c, cpp or lua
 just debug gallery    # run an example with full backtraces
 just screenshots      # re-render the README screenshots

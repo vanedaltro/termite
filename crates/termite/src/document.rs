@@ -613,6 +613,12 @@ enum Request {
         pane: Key,
         collapsed: bool,
     },
+    /// ABI 1.133: set or reset an interactive chart's view.
+    SetChartView {
+        key: Key,
+        #[serde(default)]
+        view: Option<SceneChartView>,
+    },
     FinishDirectory {
         key: Key,
         ticket: u64,
@@ -1557,6 +1563,75 @@ impl SceneChartPresentation {
     }
 }
 
+/// `true`, `false`, or interaction options for a chart presentation.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SceneChartInteraction {
+    Enabled(bool),
+    Options(SceneChartInteractionOptions),
+}
+
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneChartInteractionOptions {
+    crosshair: crate::ChartCrosshair,
+    tooltip: bool,
+    zoom: crate::ChartZoom,
+    drag: crate::ChartDrag,
+    max_zoom: f64,
+}
+
+impl Default for SceneChartInteractionOptions {
+    fn default() -> Self {
+        let defaults = crate::ChartInteraction::default();
+        Self {
+            crosshair: defaults.crosshair,
+            tooltip: defaults.tooltip,
+            zoom: defaults.zoom,
+            drag: defaults.drag,
+            max_zoom: defaults.max_zoom,
+        }
+    }
+}
+
+impl SceneChartInteraction {
+    /// The interaction options, or `None` when interaction is off.
+    fn build(self) -> Option<crate::ChartInteraction> {
+        match self {
+            Self::Enabled(false) => None,
+            Self::Enabled(true) => Some(crate::ChartInteraction::default()),
+            Self::Options(options) => Some(crate::ChartInteraction {
+                crosshair: options.crosshair,
+                tooltip: options.tooltip,
+                zoom: options.zoom,
+                drag: options.drag,
+                max_zoom: options.max_zoom,
+            }),
+        }
+    }
+}
+
+/// A view for `set_chart_view`. Omitted bounds keep the current view.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartView {
+    x_min: Option<f64>,
+    x_max: Option<f64>,
+    y_min: Option<f64>,
+    y_max: Option<f64>,
+}
+
+impl SceneChartView {
+    fn over(self, current: crate::ChartView) -> crate::ChartView {
+        crate::ChartView::new(
+            self.x_min.unwrap_or(current.x_min),
+            self.x_max.unwrap_or(current.x_max),
+            self.y_min.unwrap_or(current.y_min),
+            self.y_max.unwrap_or(current.y_max),
+        )
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SceneGaugeSegment {
@@ -2160,6 +2235,9 @@ enum SceneLayout {
         marker_modes: Vec<Option<crate::MarkerMode>>,
         #[serde(default)]
         presentation: Option<Box<SceneChartPresentation>>,
+        /// ABI 1.133: opt-in crosshair, tooltip, zoom and pan.
+        #[serde(default)]
+        interactive: Option<SceneChartInteraction>,
     },
     // Categorical plots (ABI 1.131).
     BarChart(Box<plots::SceneBarChart>),
@@ -3067,13 +3145,21 @@ impl SceneLayout {
                 chart,
                 marker_modes,
                 presentation,
-            } => match (chart, presentation) {
-                (Some(chart), None) if marker_modes.is_empty() => {
+                interactive,
+            } => match (
+                chart,
+                presentation,
+                interactive.and_then(SceneChartInteraction::build),
+            ) {
+                (Some(chart), None, None) if marker_modes.is_empty() => {
                     Node::widget(key, Widget::chart(chart))
                 }
-                (Some(chart), None) => Node::chart_with_markers(key, chart, marker_modes),
-                (None, Some(presentation)) if marker_modes.is_empty() => {
+                (Some(chart), None, None) => Node::chart_with_markers(key, chart, marker_modes),
+                (None, Some(presentation), None) if marker_modes.is_empty() => {
                     Node::chart_presentation(key, presentation.build()?)
+                }
+                (None, Some(presentation), Some(interaction)) if marker_modes.is_empty() => {
+                    Node::interactive_chart(key, presentation.build()?, interaction)
                 }
                 _ => return Err(Error::InvalidView(ViewError::InvalidWidget(key)).into()),
             },
@@ -4462,6 +4548,11 @@ impl Request {
                 pane,
                 collapsed,
             } => json!({"changed": session.set_split_collapsed(key, pane, collapsed)?}),
+            Self::SetChartView { key, view } => {
+                let current = session.chart_state(key)?.view;
+                let changed = session.set_chart_view(key, view.map(|view| view.over(current)))?;
+                json!({"changed": changed, "view": session.chart_state(key)?.view})
+            }
             Self::FinishDirectory {
                 key,
                 ticket,
@@ -4656,6 +4747,12 @@ impl Request {
                     json!({"kind":"calendar", "date":calendar.date()})
                 }
                 Some(Widget::Chart(_)) => json!({"kind":"chart"}),
+                Some(Widget::InteractiveChart(chart)) => {
+                    let mut state = serde_json::to_value(chart.state()).expect("chart state JSON");
+                    state["kind"] = json!("chart");
+                    state["interactive"] = json!(true);
+                    state
+                }
                 Some(Widget::Table(table)) => json!({
                     "kind": "table", "selection": table.selection(),
                     "scroll": widget_bounds.map_or_else(|| table.offsets(), |bounds| table.offsets_in(bounds)),

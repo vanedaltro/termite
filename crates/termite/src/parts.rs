@@ -142,10 +142,15 @@ pub(crate) enum Part {
     HeatmapMissing,
     /// Ink cells of big text (ABI 1.132).
     Glyph,
+    // Interactive chart parts (ABI 1.133).
+    ChartCrosshair,
+    ChartCursor,
+    ChartTooltip,
+    ChartSelection,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::Glyph as usize + 1;
+    pub(crate) const COUNT: usize = Self::ChartSelection as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -198,6 +203,10 @@ impl Part {
         Self::HeatmapLegend,
         Self::HeatmapMissing,
         Self::Glyph,
+        Self::ChartCrosshair,
+        Self::ChartCursor,
+        Self::ChartTooltip,
+        Self::ChartSelection,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -254,6 +263,10 @@ impl Part {
             Self::HeatmapLegend => "heatmap-legend",
             Self::HeatmapMissing => "heatmap-missing",
             Self::Glyph => "glyph",
+            Self::ChartCrosshair => "chart-crosshair",
+            Self::ChartCursor => "chart-cursor",
+            Self::ChartTooltip => "chart-tooltip",
+            Self::ChartSelection => "chart-selection",
         }
     }
 }
