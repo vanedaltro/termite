@@ -11,6 +11,7 @@ mod calendar;
 mod cell_plot;
 mod chart;
 // Categorical bars and histograms (ABI 1.131).
+mod chart_axes;
 mod chart_bars;
 mod chart_interaction;
 mod chart_live;
@@ -101,6 +102,10 @@ pub use breakpoints::{Breakpoint, Breakpoints};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use cell_plot::{PlotContext, format_plot_value};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
+pub use chart_axes::{
+    ChartAnnotation, ChartAxisSide, ChartLineStyle, ChartMark, ChartNumberFormat, ChartScale,
+    ChartTickFormat, ChartTicks,
+};
 pub use chart_bars::{
     BarChart, BarLayout, BarOrientation, BarSeries, Histogram, HistogramBinning, HistogramBins,
     MAX_HISTOGRAM_BINS,

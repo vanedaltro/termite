@@ -1397,6 +1397,11 @@ struct SceneChartPresentation {
     #[serde(default = "default_chart_legend")]
     legend: Option<SceneChartLegend>,
     live: Option<SceneChartLive>,
+    /// The second Y axis (ABI 1.134).
+    y2: Option<SceneChartAxis>,
+    /// Reference lines and bands (ABI 1.134).
+    #[serde(default)]
+    annotations: Vec<SceneChartAnnotation>,
 }
 
 /// The rolling-buffer and sliding-axis policy of a live chart (ABI 1.132).
@@ -1424,6 +1429,41 @@ impl SceneChartLive {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartTicks {
+    #[serde(default)]
+    format: SceneChartTickFormat,
+    #[serde(default)]
+    values: Vec<f64>,
+    #[serde(default)]
+    minor: bool,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct SceneChartTickFormat {
+    number: crate::ChartNumberFormat,
+    decimals: Option<u8>,
+    prefix: String,
+    suffix: String,
+}
+
+impl SceneChartTicks {
+    fn build(self) -> crate::ChartTicks {
+        crate::ChartTicks {
+            format: crate::ChartTickFormat {
+                number: self.format.number,
+                decimals: self.format.decimals,
+                prefix: self.format.prefix,
+                suffix: self.format.suffix,
+            },
+            values: self.values,
+            minor: self.minor,
+        }
+    }
+}
+
 /// A dataset of a chart presentation, by position or legend name.
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -1438,6 +1478,75 @@ impl SceneDatasetSelector {
             Self::Index(index) => crate::ChartDatasetSelector::Index(index),
             Self::Name(name) => crate::ChartDatasetSelector::Name(name),
         }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneChartMarkKind {
+    HorizontalLine,
+    VerticalLine,
+    HorizontalBand,
+    VerticalBand,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneChartAnnotation {
+    kind: SceneChartMarkKind,
+    /// The line position. Lines need it; bands use `from` and `to`.
+    value: Option<f64>,
+    from: Option<f64>,
+    to: Option<f64>,
+    label: Option<SceneInlineText>,
+    #[serde(default)]
+    line: crate::ChartLineStyle,
+    #[serde(default = "default_annotation_label_position")]
+    label_position: crate::ChartAlignment,
+    #[serde(default)]
+    y_axis: crate::ChartAxisSide,
+    style: Option<SceneTextStyle>,
+}
+
+fn default_annotation_label_position() -> crate::ChartAlignment {
+    crate::ChartAlignment::End
+}
+
+impl SceneChartAnnotation {
+    fn build(self) -> Result<crate::ChartAnnotation, DocumentError> {
+        // A missing coordinate makes the chart invalid, so the scene is
+        // rejected like any other invalid chart.
+        let value = |value: Option<f64>| value.unwrap_or(f64::NAN);
+        let mark = match self.kind {
+            SceneChartMarkKind::HorizontalLine => {
+                crate::ChartMark::HorizontalLine(value(self.value))
+            }
+            SceneChartMarkKind::VerticalLine => crate::ChartMark::VerticalLine(value(self.value)),
+            SceneChartMarkKind::HorizontalBand => {
+                crate::ChartMark::HorizontalBand(value(self.from), value(self.to))
+            }
+            SceneChartMarkKind::VerticalBand => {
+                crate::ChartMark::VerticalBand(value(self.from), value(self.to))
+            }
+        };
+        let misplaced = match self.kind {
+            SceneChartMarkKind::HorizontalLine | SceneChartMarkKind::VerticalLine => {
+                self.from.is_some() || self.to.is_some()
+            }
+            _ => self.value.is_some(),
+        };
+        Ok(crate::ChartAnnotation {
+            mark: if misplaced {
+                crate::ChartMark::HorizontalLine(f64::NAN)
+            } else {
+                mark
+            },
+            label: self.label.map(SceneInlineText::build).transpose()?,
+            line: self.line,
+            label_position: self.label_position,
+            axis: self.y_axis,
+            style: self.style.map(SceneTextStyle::build).transpose()?,
+        })
     }
 }
 
@@ -1457,6 +1566,11 @@ struct SceneChartAxis {
     alignment: crate::ChartAlignment,
     #[serde(default)]
     style: SceneTextStyle,
+    /// Linear, log10 or log2 (ABI 1.134).
+    #[serde(default)]
+    scale: crate::ChartScale,
+    /// Ticks at data values with formatted labels (ABI 1.134).
+    value_ticks: Option<SceneChartTicks>,
 }
 
 #[derive(Deserialize)]
@@ -1477,6 +1591,9 @@ struct SceneChartDataset {
     marker: Option<crate::MarkerMode>,
     #[serde(default)]
     baseline: f64,
+    /// The Y axis the dataset uses (ABI 1.134).
+    #[serde(default)]
+    y_axis: crate::ChartAxisSide,
 }
 
 #[derive(Default, Deserialize)]
@@ -1524,6 +1641,8 @@ impl SceneChartAxis {
                 .collect::<Result<_, _>>()?,
             alignment: self.alignment,
             style: self.style.build()?,
+            scale: self.scale,
+            value_ticks: self.value_ticks.map(SceneChartTicks::build),
         })
     }
 }
@@ -1545,6 +1664,7 @@ impl SceneChartPresentation {
                     style: dataset.style.map(SceneTextStyle::build).transpose()?,
                     marker: dataset.marker,
                     baseline: dataset.baseline,
+                    axis: dataset.y_axis,
                 })
             })
             .collect::<Result<_, DocumentError>>()?;
@@ -1559,6 +1679,12 @@ impl SceneChartPresentation {
                 height: legend.height.build(),
             }),
             live: self.live.map(SceneChartLive::build),
+            y2: self.y2.map(SceneChartAxis::build).transpose()?,
+            annotations: self
+                .annotations
+                .into_iter()
+                .map(SceneChartAnnotation::build)
+                .collect::<Result<_, _>>()?,
         })
     }
 }
@@ -4643,16 +4769,32 @@ impl Request {
                 })
             }
             Self::WidgetState { key } if session.chart_presentation(key).is_some() => {
+                // The plot, axes and annotations (ABI 1.134) follow the
+                // last painted size; the live fields (ABI 1.132) do not.
+                let bounds = session
+                    .inspect_frame()?
+                    .widget_geometry(key)
+                    .map(|geometry| geometry.bounds);
                 let chart = session.chart_presentation(key).expect("chart was checked");
+                let mut state = bounds.map_or_else(
+                    || json!({}),
+                    |bounds| chart.axes_report(bounds.width, bounds.height),
+                );
                 let x = chart.displayed_x_axis();
-                json!({
-                    "kind": "chart",
-                    "x": [x.min, x.max],
-                    "datasets": chart.datasets.iter().map(|dataset| json!({
-                        "points": dataset.points.len(),
-                        "newest": dataset.points.last().map(|&(x, y)| json!([x, y])),
-                    })).collect::<Vec<_>>(),
-                })
+                state["kind"] = json!("chart");
+                state["presentation"] = json!(true);
+                state["x"] = json!([x.min, x.max]);
+                state["datasets"] = chart
+                    .datasets
+                    .iter()
+                    .map(|dataset| {
+                        json!({
+                            "points": dataset.points.len(),
+                            "newest": dataset.points.last().map(|&(x, y)| json!([x, y])),
+                        })
+                    })
+                    .collect();
+                state
             }
             Self::WidgetState { key } if session.is_split(key) => {
                 let mut state = serde_json::to_value(session.split_state(key)?)

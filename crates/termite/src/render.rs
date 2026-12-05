@@ -5471,7 +5471,8 @@ impl<'view> Painter<'_, 'view> {
                 self.paint_attributed_text(node.key, bounds, clip, &text, None, 1);
             }
             Kind::ChartPresentation(chart) => {
-                let text = chart.display(bounds.width, bounds.height);
+                let parts = self.styles.widget_parts(&self.path, self.details.selectors);
+                let text = chart.display_with_parts(bounds.width, bounds.height, parts.as_ref());
                 self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
             }
             Kind::CellPlot(plot) => {

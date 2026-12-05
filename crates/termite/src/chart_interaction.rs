@@ -345,6 +345,9 @@ impl InteractiveChart {
             datasets: Vec::new(),
             legend: None,
             live: None,
+            // The right axis takes gutter columns, so it shapes the plot.
+            y2: self.chart.y2.clone(),
+            annotations: Vec::new(),
         };
         self.apply_view(&mut chart);
         chart
@@ -370,7 +373,7 @@ impl InteractiveChart {
         let selection = self
             .drag
             .filter(|_| self.interaction.drag == ChartDrag::Select);
-        chart.display_with(columns, height, |grid, plot| {
+        chart.display_with(columns, height, parts, |grid, plot| {
             let part = |part| parts.and_then(|parts| parts.get(part));
             if let Some(cursor) = cursor {
                 self.draw_cursor(&chart, grid, plot, cursor, part);

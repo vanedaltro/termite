@@ -147,10 +147,14 @@ pub(crate) enum Part {
     ChartCursor,
     ChartTooltip,
     ChartSelection,
+    // Chart annotation parts (ABI 1.134).
+    ChartThreshold,
+    ChartBand,
+    ChartAnnotation,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::ChartSelection as usize + 1;
+    pub(crate) const COUNT: usize = Self::ChartAnnotation as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -207,6 +211,9 @@ impl Part {
         Self::ChartCursor,
         Self::ChartTooltip,
         Self::ChartSelection,
+        Self::ChartThreshold,
+        Self::ChartBand,
+        Self::ChartAnnotation,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -267,6 +274,9 @@ impl Part {
             Self::ChartCursor => "chart-cursor",
             Self::ChartTooltip => "chart-tooltip",
             Self::ChartSelection => "chart-selection",
+            Self::ChartThreshold => "chart-threshold",
+            Self::ChartBand => "chart-band",
+            Self::ChartAnnotation => "chart-annotation",
         }
     }
 }

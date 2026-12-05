@@ -210,14 +210,20 @@ impl ChartPresentation {
         if live.follow
             && let Some(newest) = self.newest_x()
         {
-            let span = self.x.max - self.x.min;
-            let min = newest - span;
-            if min.is_finite() && min < newest {
+            // A logarithmic axis keeps its ratio, so it stays positive.
+            let min = if self.x.scale.is_log() {
+                newest / (self.x.max / self.x.min)
+            } else {
+                newest - (self.x.max - self.x.min)
+            };
+            if min.is_finite() && min < newest && (!self.x.scale.is_log() || min > 0.0) {
                 axis.min = min;
                 axis.max = newest;
             }
         }
         if let Some(labels) = live.time_labels {
+            // Generated time labels replace value ticks (ABI 1.134).
+            axis.value_ticks = None;
             let count = live.tick_count.max(2);
             let step = (axis.max - axis.min) / f64::from(count - 1);
             axis.ticks = (0..count)

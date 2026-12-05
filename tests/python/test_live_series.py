@@ -39,8 +39,11 @@ def test_appended_points_slide_the_live_chart():
         reply = pilot.call("append_chart_points", key=2, dataset=0, points=chart_points([(15, 4)]))
         assert reply == {"length": 3, "dropped": 1}, reply
         state = pilot.call("widget_state", key=2)
-        assert state == {"kind": "chart", "x": [5.0, 15.0],
-                         "datasets": [{"points": 3, "newest": [15.0, 4.0]}]}, state
+        # The state also reports the plot and axes (ABI 1.134).
+        live = {key: state.get(key) for key in ("kind", "x", "datasets")}
+        assert live == {"kind": "chart", "x": [5.0, 15.0],
+                        "datasets": [{"points": 3, "newest": [15.0, 4.0]}]}, state
+        assert state["axes"]["x"]["min"] == 5.0, state
 
 
 def test_big_text_draws_large_digits_and_falls_back():
