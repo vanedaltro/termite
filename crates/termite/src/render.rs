@@ -5636,6 +5636,15 @@ impl<'view> Painter<'_, 'view> {
                     self.paint_attributed_text(node.key, bounds, clip, &text, None, viewport_rows);
                 self.record_widget_viewport(node.key, bounds, viewport_rows, offset);
             }
+            Kind::Widget(crate::Widget::InteractiveChart(chart)) => {
+                // The crosshair and tooltip show while focused or hovered.
+                let selectors = self.details.selectors;
+                let active =
+                    selectors.focus == Some(node.key) || selectors.hovered == Some(node.key);
+                let parts = self.styles.widget_parts(&self.path, selectors);
+                let text = chart.display(bounds.width, bounds.height, active, parts.as_ref());
+                self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
+            }
             Kind::Widget(widget) | Kind::MarkedChart { widget, .. } => {
                 let (text, scroll) = match (&node.kind, widget) {
                     (Kind::MarkedChart { modes, .. }, crate::Widget::Chart(chart)) => (

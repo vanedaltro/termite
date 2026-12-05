@@ -8,6 +8,7 @@ mod breakpoints;
 pub mod browser;
 mod calendar;
 mod chart;
+mod chart_interaction;
 mod chart_presentation;
 mod choice;
 mod chrome;
@@ -92,6 +93,10 @@ pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use breakpoints::{Breakpoint, Breakpoints};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
+pub use chart_interaction::{
+    ChartCrosshair, ChartCursor, ChartDrag, ChartInteraction, ChartInteractionState, ChartView,
+    ChartZoom, DEFAULT_MAX_ZOOM, InteractiveChart,
+};
 pub use chart_presentation::{
     ChartAlignment, ChartAxis, ChartDataset, ChartDatasetKind, ChartLegend, ChartLegendLimit,
     ChartLegendPosition, ChartPresentation,

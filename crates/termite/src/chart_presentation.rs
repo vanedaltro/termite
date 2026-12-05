@@ -308,6 +308,18 @@ impl ChartPresentation {
 
     /// Render into `columns` by `height` cells, limited to `rows`.
     pub fn display(&self, columns: u16, height: u16) -> AttributedRichText {
+        self.display_with(columns, height, |_, _| {})
+    }
+
+    /// Render like [`Self::display`], then let `overlay` draw over the
+    /// finished grid inside the plot rectangle. Interactive charts draw
+    /// their crosshair, tooltip and selection through this hook.
+    pub(crate) fn display_with(
+        &self,
+        columns: u16,
+        height: u16,
+        overlay: impl FnOnce(&mut Grid, PlotArea),
+    ) -> AttributedRichText {
         let height = height.min(self.rows);
         let mut grid = Grid::new(columns, height);
         if columns == 0 || height == 0 || !self.valid() {
@@ -318,7 +330,27 @@ impl ChartPresentation {
         self.draw_datasets(&mut grid, &layout);
         let titles = self.draw_titles(&mut grid, &layout);
         self.draw_legend(&mut grid, &layout, titles);
+        overlay(&mut grid, layout.plot());
         grid.into_text()
+    }
+
+    /// The plot rectangle for `columns` by `height` cells, or `None` when
+    /// nothing is drawn.
+    pub(crate) fn plot_area(&self, columns: u16, height: u16) -> Option<PlotArea> {
+        let height = height.min(self.rows);
+        (columns > 0 && height > 0 && self.valid())
+            .then(|| Layout::measure(self, columns, height).plot())
+    }
+
+    /// The marker glyph and style a dataset uses in the legend.
+    pub(crate) fn dataset_symbol(&self, index: usize) -> Option<(char, TextStyle)> {
+        let dataset = self.datasets.get(index)?;
+        let mode = dataset.mode();
+        let (columns, rows) = mode.resolution();
+        Some((
+            mode.symbol((1 << (columns * rows)) - 1),
+            dataset_style(dataset, index),
+        ))
     }
 
     fn draw_axes(&self, grid: &mut Grid, layout: &Layout) {
@@ -623,6 +655,15 @@ struct Span {
     end: u16,
 }
 
+/// The plot rectangle of a measured chart. The plot starts at the top row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PlotArea {
+    /// Left plot column.
+    pub(crate) x0: u16,
+    pub(crate) width: u16,
+    pub(crate) height: u16,
+}
+
 struct Layout {
     /// Left plot column.
     x0: u16,
@@ -636,6 +677,14 @@ struct Layout {
 }
 
 impl Layout {
+    fn plot(&self) -> PlotArea {
+        PlotArea {
+            x0: self.x0,
+            width: self.width,
+            height: self.height,
+        }
+    }
+
     /// Measure both axes before projecting. Labels give way before the plot.
     fn measure(chart: &ChartPresentation, columns: u16, rows: u16) -> Self {
         let x_ticks = !chart.x.ticks.is_empty();
@@ -770,7 +819,7 @@ enum Cell {
 }
 
 /// A cell grid that keeps grapheme widths and span attributes.
-struct Grid {
+pub(crate) struct Grid {
     width: u16,
     height: u16,
     cells: BTreeMap<(u16, u16), Cell>,
@@ -785,7 +834,59 @@ impl Grid {
         }
     }
 
-    fn glyph(&mut self, column: u16, row: u16, text: &str, style: TextStyle) {
+    /// Whether a cell holds nothing or a space.
+    pub(crate) fn is_blank(&self, column: u16, row: u16) -> bool {
+        match self.cells.get(&(row, column)) {
+            None => true,
+            Some(Cell::Glyph { text, .. }) => text == " ",
+            Some(Cell::Continuation) => false,
+        }
+    }
+
+    /// Write a one-cell glyph with text attributes.
+    pub(crate) fn styled_glyph(
+        &mut self,
+        column: u16,
+        row: u16,
+        text: &str,
+        style: TextStyle,
+        attributes: TextAttributeOverrides,
+    ) {
+        self.put(i32::from(column), row, text, 1, style, attributes);
+    }
+
+    /// Layer `style` and `attributes` over the cell's current paint, keeping
+    /// its glyph. An empty cell becomes a styled space.
+    pub(crate) fn layer(
+        &mut self,
+        column: u16,
+        row: u16,
+        style: TextStyle,
+        attributes: TextAttributeOverrides,
+    ) {
+        if row >= self.height || column >= self.width {
+            return;
+        }
+        match self.cells.get_mut(&(row, column)) {
+            Some(Cell::Glyph {
+                style: current,
+                attributes: own,
+                ..
+            }) => {
+                let layered =
+                    crate::parts::PartStyle { style, attributes }.over(crate::parts::PartStyle {
+                        style: *current,
+                        attributes: *own,
+                    });
+                *current = layered.style;
+                *own = layered.attributes;
+            }
+            Some(Cell::Continuation) => {}
+            None => self.styled_glyph(column, row, " ", style, attributes),
+        }
+    }
+
+    pub(crate) fn glyph(&mut self, column: u16, row: u16, text: &str, style: TextStyle) {
         self.put(
             i32::from(column),
             row,
@@ -846,7 +947,7 @@ impl Grid {
 
     /// Write attributed text from `column`, layering the span styles over
     /// `base` and then `top` over each span.
-    fn text(
+    pub(crate) fn text(
         &mut self,
         mut column: i32,
         row: u16,

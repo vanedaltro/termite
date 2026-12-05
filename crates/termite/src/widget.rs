@@ -264,8 +264,13 @@ pub enum Widget {
     Table(Box<Table>),
     Calendar(Calendar),
     Chart(Box<Chart>),
+    /// An opt-in interactive chart presentation (ABI 1.NEXT).
+    InteractiveChart(Box<crate::InteractiveChart>),
     Markdown(Box<MarkdownView>),
-    Log { view: Box<LogView>, rows: u16 },
+    Log {
+        view: Box<LogView>,
+        rows: u16,
+    },
 }
 
 impl Widget {
@@ -289,6 +294,14 @@ impl Widget {
         Self::Chart(Box::new(chart))
     }
 
+    /// A chart presentation with a crosshair, tooltip, zoom and pan.
+    pub fn interactive_chart(
+        chart: crate::ChartPresentation,
+        interaction: crate::ChartInteraction,
+    ) -> Self {
+        Self::InteractiveChart(Box::new(crate::InteractiveChart::new(chart, interaction)))
+    }
+
     pub fn log(view: LogView, rows: u16) -> Self {
         Self::Log {
             view: Box::new(view),
@@ -304,6 +317,7 @@ impl Widget {
             Self::Table(table) => table.height(),
             Self::Calendar(calendar) => calendar.rows(),
             Self::Chart(chart) => chart.rows,
+            Self::InteractiveChart(chart) => chart.rows(),
             Self::Markdown(view) => view.rows(),
             Self::Log { rows, .. } => *rows,
         }
@@ -317,7 +331,7 @@ impl Widget {
             Self::Calendar(_) => CALENDAR_COLUMNS,
             Self::Markdown(view) => view.intrinsic_columns(),
             Self::Log { view, .. } => view.intrinsic_columns(),
-            Self::Editor(_) | Self::Chart(_) => 0,
+            Self::Editor(_) | Self::Chart(_) | Self::InteractiveChart(_) => 0,
         }
     }
 
@@ -330,6 +344,7 @@ impl Widget {
             Self::Table(table) => table.valid(),
             Self::Calendar(_) => true,
             Self::Chart(chart) => chart.valid(),
+            Self::InteractiveChart(chart) => chart.valid(),
             Self::Markdown(_) => true,
         }
     }
@@ -351,6 +366,7 @@ impl Widget {
                 | Self::Tree(_)
                 | Self::Table(_)
                 | Self::Calendar(_)
+                | Self::InteractiveChart(_)
                 | Self::Markdown(_)
         )
     }
@@ -372,6 +388,7 @@ impl Widget {
             (Self::Tree(new), Self::Tree(old)) => new.retain(old),
             (Self::Table(new), Self::Table(old)) => new.retain(old),
             (Self::Calendar(new), Self::Calendar(old)) => new.retain(old),
+            (Self::InteractiveChart(new), Self::InteractiveChart(old)) => new.retain(old),
             (Self::Markdown(new), Self::Markdown(old)) => new.retain(old),
             (Self::Log { view: new, .. }, Self::Log { view: old, .. }) => new.retain(old),
             _ => {}
@@ -394,6 +411,9 @@ impl Widget {
             Self::Table(table) => table.display(focused, bounds, None, None).into_text(),
             Self::Calendar(calendar) => calendar.display(focused),
             Self::Chart(chart) => chart.display(bounds.width, bounds.height),
+            Self::InteractiveChart(chart) => chart
+                .display(bounds.width, bounds.height, focused, None)
+                .into_text(),
             Self::Markdown(view) => view.display(focused, view.scroll()).into_text(),
             Self::Log { view, rows } => view.display((*rows).min(bounds.height)),
         };
@@ -464,7 +484,7 @@ impl Widget {
                 Some(WidgetOutcome::DateSelected { date, activated })
             }
             Self::Markdown(_) => None,
-            Self::Chart(_) => None,
+            Self::Chart(_) | Self::InteractiveChart(_) => None,
             Self::Table(table) => match input {
                 InteractionInput::Key { key, modifiers, .. }
                     if *modifiers == crate::Modifiers::default() =>
@@ -563,6 +583,16 @@ pub enum WidgetOutcome {
     DateSelected {
         date: CalendarDate,
         activated: bool,
+    },
+    /// An interactive chart's crosshair moved to a data point, or was
+    /// cleared with `null` (ABI 1.NEXT).
+    ChartCursor {
+        cursor: Option<crate::ChartCursor>,
+    },
+    /// An interactive chart's view changed by zoom or pan (ABI 1.NEXT).
+    ChartView {
+        view: crate::ChartView,
+        zoomed: bool,
     },
     TableSelected {
         position: TablePosition,
@@ -1714,6 +1744,10 @@ impl Session {
             return Ok(false);
         }
         let bounds = geometry.map_or(Rect::default(), |item| item.bounds);
+        if matches!(self.widget(key), Some(Widget::InteractiveChart(_))) {
+            return self.route_chart(key, input, bounds);
+        }
+        let frame = self.refresh_frame()?;
         let markdown = frame.markdown_viewports.get(&key).map(|viewport| {
             let links = if matches!(
                 input,
