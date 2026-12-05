@@ -1,6 +1,6 @@
 # Termite development roadmap
 
-All six milestones are complete. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
+Milestones 1–6 are complete; the [adoption roadmap](#adoption-roadmap) lists what comes next. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
 
 ## Delivered milestones
 
@@ -25,6 +25,135 @@ All six milestones are complete. **Milestone 6, the feature-parity release,** re
 | Content, widgets, and motion | Layout, styles, and navigation | Gallery with rich text, Markdown, logs, forms, trees, tables, editors, charts, canvas, calendar, and animation. Catalog checks cover widget behavior and a controlled clock verifies motion | [Gallery requirements](specs/widget-gallery/spec.md) · [Motion requirements](specs/styling-and-motion/spec.md) · [Milestone tasks](changes/archive/2026-11-27-build-content-widgets-and-motion/tasks.md) |
 | Transports and authoring tools | Shared frame and input contracts | Inline and fixed viewports, supported terminal backends, browser transport, native Rust alloc-only rendering, inspection, and live stylesheet reload. Verify each with its documented platform or runtime profile | [Rendering and platforms](specs/rendering-and-platforms/spec.md) · [Developer tools](specs/developer-tools/spec.md) · [Verified profiles](changes/archive/2026-11-27-build-transports-and-authoring-tools/acceptance.md) |
 | Feature-parity release | Applicable milestones above | Termite-owned terminal rendering with a Ratatui-free Cargo graph. The published support matrix links the complete pinned Textual TUI catalog to passing consumer tests and documents terminal fallbacks and host-specific profiles | [Release tasks](changes/archive/2026-12-02-specify-upstream-feature-parity/tasks.md#milestone-6-execution-order) |
+
+## Adoption roadmap
+
+Milestone 6 matched the features of Textual and Ratatui. The next goal is to make Termite the easier choice for people who already use them. Termite's remaining gaps are mostly about how it feels to use, not about missing widgets:
+
+- **Python:** today's binding is a thin layer over the C interface. It uses integer node keys, an explicit `poll` loop and no async support.
+- **Rust:** only the retained runtime is available, with no per-frame drawing.
+- **Text:** grapheme clusters, bidirectional text and input-method composition still need to be handled.
+- **Ecosystem:** there are no third-party widgets yet.
+- **Other gaps:** limited fuzzing and benchmarking, one-command installs only for Rust and Python, and no promise of API stability.
+
+Each milestone below starts as its own OpenSpec change, with a proposal, design, spec deltas and tasks. It finishes with a proof application and the same cross-language replay, consumer, terminal and browser checks used by earlier milestones. Every addition to the C ABI and scene protocol is additive. Existing fixtures must replay byte-identically.
+
+### Order and parallel tracks
+
+| Milestone | Target release | Depends on | Track |
+| --- | --- | --- | --- |
+| 7. Dashboard plots, Windows and Intel macOS | 0.3.0 | Milestone 6 | In progress |
+| 8. Idiomatic Python and async runtimes | 0.4.0 | 7 | API |
+| 9. Rust immediate mode and third-party widgets | 0.5.0 | 7 | API, can run alongside 8 |
+| H. Hardening and distribution | Every release | 7 | Continuous; starts now |
+| 10. Text handling and accessibility | 0.6.0 | 8 and 9 | Runtime |
+| 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | Release |
+
+Milestone 8 has the highest priority, because most potential users compare Termite with Textual from Python. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets start at the same time as Milestone 8.
+
+### Milestone 7: dashboard plots, Windows and Intel macOS (0.3.0)
+
+- **Scope:**
+  - Chart types: histograms, stacked and grouped bars, heatmaps, candlesticks, box plots, pie and donut charts.
+  - Axis features: threshold lines and bands, log-scale axes, a second Y axis.
+  - Interaction: a crosshair, zoom and pan.
+  - Live data: rolling series that accept pushed points.
+  - Big-digit text.
+  - Native Windows support, and the universal2 macOS wheel.
+- **Proof:** a system-monitor showcase in Rust and Python, plus a live WebAssembly demo on the website.
+- **Exit:** every feature passes CI on Linux, macOS and Windows; 0.3.0 is published to crates.io, PyPI and GitHub Releases.
+
+### Milestone 8: idiomatic Python and async runtimes (0.4.0)
+
+- **Python application layer.** A new pure-Python package module, `termite_tui.app`, built on the existing binding:
+  - Classes: `App` and `Widget` subclasses with a `compose()` method that yields children, and context managers for containers.
+  - Keys: string keys and ids. Integer keys become an internal detail.
+  - CSS: inline `CSS` and a `CSS_PATH` setting on the class, plus `classes` and `id` parameters.
+  - `reactive` descriptors that re-render the affected subtree. They support `watch_*` and `validate_*` methods and computed values.
+  - Events: `@on(Button.Pressed, "#save")` handlers, `on_mount` and `on_unmount`, key `BINDINGS` and actions.
+  - Navigation: screens with `push_screen` and `pop_screen` that `await` a modal result.
+  - Typed message classes for every widget outcome.
+  - A `run()` call that owns the event loop. The low-level `Session` API stays supported underneath.
+- **Async.**
+  - **Python:** an asyncio-native loop. Handlers can be `async def`. `@work` workers support cancellation, thread workers and progress, and `call_later` and `set_interval` are available. This needs a non-blocking poll (a file descriptor or event handle to wait on) exposed through the C ABI.
+  - **Rust:** a `tokio` feature (with an executor-agnostic core) that offers an async `Session::next_event`, spawned tasks that post messages back to the UI, and a `Stream` of input.
+- **Go:** a lighter idiomatic layer with functional options, `context.Context` cancellation, channels for events and goroutine-safe message posting.
+- **Testing:** `App.run_test()` returns the existing `Pilot`, so handlers and workers can be tested with `await pilot.click("#save")`.
+- **Typing:** type hints and a `py.typed` marker, checked with `mypy --strict` in CI.
+- **Proof:**
+  - Port Textual's tutorial stopwatch app and two gallery apps (todo and markdown browser) to the new layer.
+  - Compare line counts with the Textual originals in the docs.
+  - The same apps' snapshots must match the scene-protocol versions cell for cell.
+- **Exit:**
+  - The Python tutorial on the website uses only the new layer.
+  - Asyncio, cancellation and worker tests pass on Linux, macOS and Windows.
+  - Rust has a tokio example with a network-backed dashboard.
+
+### Milestone 9: Rust immediate mode and third-party widgets (0.5.0)
+
+- **Immediate mode.** An `ImmediateTerminal` lets the application own its loop: `terminal.draw(|frame| { ... })` each frame.
+  - `Frame` provides `area()`, `render_widget(widget, rect)`, `render_stateful_widget` and `set_cursor`, plus layout helpers (constraints and flex) on a `Buffer` of cells.
+  - Termite still owns diffing, terminal output and capability fallbacks, so immediate mode gets the same rendering, colour policy, images and browser and WebAssembly output as the retained runtime.
+  - Any retained Termite widget can be rendered into a `Frame`, and an immediate-mode region can be embedded in the retained tree.
+- **Widget contract.** A documented, semver-stable `termite_widget` API (traits for rendering, measuring, handling events, state, and stylesheet parts) plus a `cargo generate` template and a naming convention (`termite-widget-*`). Scene-protocol custom widgets let foreign languages publish widgets drawn with the existing drawing commands.
+- **Migration from Ratatui:** a porting guide that maps Ratatui concepts (Buffer, Layout, Widget, StatefulWidget) to Termite, and an optional `ratatui-compat` adapter crate, kept outside the default dependency profile so the Ratatui-free guarantee holds.
+- **Proof:**
+  - Port a well-known Ratatui demo app, written fresh in the same spirit.
+  - Publish two example community widgets from separate crates in the repository.
+- **Exit:**
+  - The immediate-mode and retained-mode examples render identical snapshots for the same scene.
+  - The widget template passes CI as an out-of-tree crate.
+
+### H track: hardening and distribution (continuous)
+
+- **Fuzzing:**
+  - Use `cargo fuzz` targets for the scene JSON parser and differ, the stylesheet parser, terminal input decoding (keys, mouse, paste, and Kitty and SGR sequences), Markdown and syntax highlighting, image decoders, and the C ABI entry points via an arbitrary operation sequence.
+  - Run nightly in CI with a seed corpus taken from the replay fixtures.
+  - Every crash becomes a regression fixture.
+- **Benchmarks:**
+  - `criterion` benchmarks for full redraws, incremental updates, large tables and logs, and live chart pushes.
+  - A published comparison with Ratatui and Textual on equivalent apps, measuring frame time, memory and bytes written to the terminal. Include the method so the results can be reproduced.
+  - CI fails when a benchmark regresses beyond a set threshold.
+- **Real terminals:**
+  - Scripted checks in tmux, Kitty, WezTerm, Alacritty, iTerm2 and Windows Terminal. Use real terminals where CI runners allow, and otherwise a manual release checklist with recorded results in the support matrix.
+  - Real tests for the Kitty and iTerm2 image protocols.
+- **Distribution:**
+  - Prebuilt libraries and wheels for Linux arm64, musl (x86_64 and arm64) and Windows arm64.
+  - A Go module that downloads or bundles the prebuilt library.
+  - A LuaRocks rock.
+  - A Homebrew formula and a vcpkg or Conan recipe for C and C++.
+  - Lua support on Windows.
+- **Exit per release:** no open fuzz crashes, no benchmark regressions, and every published artifact installs in a clean container or VM as part of the release dry run.
+
+### Milestone 10: text handling and accessibility (0.6.0)
+
+- **Text:**
+  - Grapheme-cluster segmentation everywhere text is measured, wrapped, edited or selected: emoji ZWJ sequences, flags, combining marks.
+  - Terminal-aware width tables with a probe for the emulator's actual behaviour.
+  - Bidirectional text (Unicode bidi algorithm) for labels and inputs, and right-to-left layouts where the terminal allows.
+  - Input-method composition (preedit) shown inline in inputs and the editor, through the Kitty keyboard protocol where available.
+  - A test corpus of mixed-script text.
+- **Accessibility:**
+  - An opt-in screen-reader mode: a linear, semantic text view of the focused screen, live-region announcements for notifications and value changes, and no decorative output.
+  - A semantic tree exported from the component tree (roles, names, states).
+  - High-contrast and colourblind-safe themes; the existing reduced-motion support extended to every animation.
+  - In the browser and WebAssembly transports, map the semantic tree to ARIA so screen readers work in the web demos.
+- **Proof:** the gallery used with VoiceOver and NVDA on the browser transport and with a terminal screen reader (e.g. Orca); a recorded walkthrough and an audit checklist.
+- **Exit:** the text corpus passes in all six languages; an accessibility guide and support-matrix rows are published.
+
+### Milestone 11: documentation, stability and 1.0
+
+- **Reference:**
+  - The docs.rs pages are complete, with every public item documented and an example on each widget.
+  - Generated API references for Python (with type hints), Go, C and C++ on the website.
+  - A searchable docs site.
+- **Cookbook:** starter templates (`cargo generate`, `pipx run` and `go run` starters) for common apps such as a log viewer, a form wizard, a file manager, a chat client, a monitoring dashboard and a git client.
+- **Stability policy:**
+  - Semantic versioning for the Rust crates and the Python layer.
+  - ABI major version 1 frozen with an additive-only rule.
+  - A minimum supported Rust version policy, a deprecation window of at least one minor release, and documented support levels per platform.
+- **Community:** contributing and governance docs, a code of conduct, issue templates, "good first issue" labels, GitHub Discussions, a showcase page for apps built with Termite, and release notes highlighting contributors.
+- **Exit:** 1.0.0 is published after a release candidate with no API changes for one release cycle; every page on the website and in `docs/` is checked against the released behaviour.
 
 ## Review and release checks
 
