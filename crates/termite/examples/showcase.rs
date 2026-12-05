@@ -1,6 +1,7 @@
 use std::{num::NonZeroU16, time::Duration};
 use termite::{
-    BindingScope, Chart, ChartPoint, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind,
+    BindingScope, Chart, ChartAxis, ChartCursor, ChartDataset, ChartDatasetKind, ChartInteraction,
+    ChartPoint, ChartPresentation, ChartRange, ChartSeries, ChartView, Choice, ChoiceItem, ChoiceKind,
     Color, DocumentTabMode, DrawingCommand, DrawingShape, DrawingStep, EditMode, Editor,
     EditorSyntax, Error, Event, FieldCompletion, FieldInputType, FieldRestriction, GradientStop,
     InputModes, InteractionInput, KeyBinding, KeyPhase, KeySymbol, LoadingCover, MarkerBatch,
@@ -57,6 +58,9 @@ const CSS: &str = "
     tooltip { background: #24406a; color: #e6eefb; }
     Split { splitter-divider-color: #32476b; splitter-divider-hover-color: #81b8ff; splitter-divider-active-color: #67e8c0; }
     .selected { background: #1a2b48; }
+    #explorer { width: 1fr; margin-right: 1; }
+    #readout { width: 34; }
+    Chart { chart-crosshair-color: #81b8ff; chart-tooltip-background: #172641; chart-tooltip-color: #e6eefb; chart-cursor-color: #ffc978; }
 ";
 
 fn markup(key: u64, content: &str) -> Node {
@@ -593,6 +597,150 @@ fn bind(session: &mut Session, key: KeySymbol, action: u64, label: &str) -> Resu
     )
 }
 
+const EXPLORER: u64 = 101;
+const EXPLORER_SERIES: [&str; 3] = ["p50", "p99", "alert"];
+
+/// Two seconds per sample over two minutes, with a burst near 70 s.
+fn latency_samples() -> (Vec<(f64, f64)>, Vec<(f64, f64)>, Vec<(f64, f64)>) {
+    let (mut p50, mut p99, mut alerts) = (Vec::new(), Vec::new(), Vec::new());
+    for step in 0..=60 {
+        let t = f64::from(step) * 2.0;
+        let median = 8.0 + 2.0 * (t / 9.0).sin() + 0.5 * (t / 3.0).cos();
+        let burst = if (64.0..=78.0).contains(&t) {
+            10.0 - (t - 71.0).abs()
+        } else {
+            0.0
+        };
+        let tail = median + 6.0 + 4.0 * (t / 5.0).sin().powi(2) + burst;
+        p50.push((t, (median * 10.0).round() / 10.0));
+        p99.push((t, (tail * 10.0).round() / 10.0));
+        if tail > 25.0 {
+            alerts.push((t, (tail * 10.0).round() / 10.0));
+        }
+    }
+    (p50, p99, alerts)
+}
+
+fn explorer_chart() -> ChartPresentation {
+    let (p50, p99, alerts) = latency_samples();
+    let style = |color| TextStyle {
+        foreground: Some(color),
+        ..TextStyle::default()
+    };
+    ChartPresentation::new(
+        16,
+        ChartAxis::new(0.0, 120.0)
+            .with_ticks(["0", "30", "60", "90", "120"].map(RichText::plain))
+            .with_style(style(Color::Rgb(130, 152, 184))),
+        ChartAxis::new(0.0, 32.0)
+            .with_ticks(["0", "16", "32"].map(RichText::plain))
+            .with_style(style(Color::Rgb(130, 152, 184))),
+    )
+    .without_legend()
+    .with_dataset(
+        ChartDataset::new(ChartDatasetKind::Line, p50)
+            .with_name(RichText::plain(EXPLORER_SERIES[0]))
+            .with_marker(MarkerMode::Braille)
+            .with_style(style(Color::Rgb(103, 232, 192))),
+    )
+    .with_dataset(
+        ChartDataset::new(ChartDatasetKind::Line, p99)
+            .with_name(RichText::plain(EXPLORER_SERIES[1]))
+            .with_marker(MarkerMode::Braille)
+            .with_style(style(Color::Rgb(129, 184, 255))),
+    )
+    .with_dataset(
+        ChartDataset::new(ChartDatasetKind::Scatter, alerts)
+            .with_name(RichText::plain(EXPLORER_SERIES[2]))
+            .with_marker(MarkerMode::Custom('▲'))
+            .with_style(style(Color::Rgb(255, 120, 120))),
+    )
+}
+
+/// The interactive latency chart beside a readout of its cursor and view.
+fn explorer(cursor: Option<ChartCursor>, view: ChartView, zoomed: bool) -> Node {
+    let chart = Node::interactive_chart(EXPLORER, explorer_chart(), ChartInteraction::default())
+        .identified("explorer")
+        .class("panel")
+        .with_border_title(RichText::plain(" p50 / p99 latency, ms "));
+    let point = cursor.map_or_else(
+        || "[fg=#8298b8]Hover or use the arrows[/]".to_owned(),
+        |cursor| {
+            format!(
+                "[fg=#e6eefb]{} at {:.0} s[/]\n[fg=#ffc978][bold]{:.1} ms[/][/]",
+                EXPLORER_SERIES[cursor.series], cursor.x, cursor.y
+            )
+        },
+    );
+    let range = format!(
+        "[fg=#e6eefb]{:.0} s to {:.0} s[/]{}",
+        view.x_min,
+        view.x_max,
+        if zoomed { "  [fg=#67e8c0]zoomed[/]" } else { "" }
+    );
+    let readout = Node::column(
+        102,
+        vec![
+            Node::label(103, "Cursor").class("caption"),
+            markup(104, &point),
+            Node::label(105, "").identified("spacer-a"),
+            Node::label(106, "Visible window").class("caption"),
+            markup(107, &range),
+            Node::label(108, ""),
+            markup(
+                109,
+                "[fg=#8298b8]Wheel[/]  [fg=#e6eefb]zoom at the pointer[/]\n[fg=#8298b8]Drag[/]   [fg=#e6eefb]pan the window[/]\n[fg=#8298b8]+ / -[/]  [fg=#e6eefb]zoom at the cursor[/]\n[fg=#8298b8]h / l[/]  [fg=#e6eefb]pan left or right[/]\n[fg=#8298b8]0[/]      [fg=#e6eefb]reset the view[/]",
+            ),
+        ],
+    )
+    .identified("readout")
+    .class("panel")
+    .with_border_title(RichText::plain(" Readout "));
+    shell(
+        "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]RECEIVER LATENCY  /  EXPLORE[/]",
+        Node::row(100, vec![chart, readout]).identified("columns"),
+        "Left/Right  Points     Up/Down  Series     +/-  Zoom     0  Reset     Esc  Exit",
+    )
+}
+
+/// Refresh the readout from the chart's state, keeping its view and cursor.
+fn refresh_explorer(session: &mut Session) -> Result<(), Error> {
+    let state = session.chart_state(EXPLORER)?;
+    session.submit(explorer(state.cursor, state.view, state.zoomed))
+}
+
+/// The screenshot shows a zoomed window with the crosshair on the burst.
+fn start_explorer(session: &mut Session, svg: bool) -> Result<(), Error> {
+    session.draw()?;
+    session.focus(EXPLORER)?;
+    if svg {
+        session.set_chart_view(EXPLORER, Some(ChartView::new(40.0, 100.0, 0.0, 32.0)))?;
+        for _ in 0..4 {
+            session.inject_interaction(InteractionInput::Key {
+                key: KeySymbol::Right,
+                phase: KeyPhase::Press,
+                modifiers: Modifiers::default(),
+            })?;
+            session.poll_interaction(Duration::ZERO)?;
+        }
+        session.inject_interaction(InteractionInput::Key {
+            key: KeySymbol::Down,
+            phase: KeyPhase::Press,
+            modifiers: Modifiers::default(),
+        })?;
+        session.poll_interaction(Duration::ZERO)?;
+        for _ in 0..12 {
+            session.inject_interaction(InteractionInput::Key {
+                key: KeySymbol::Right,
+                phase: KeyPhase::Press,
+                modifiers: Modifiers::default(),
+            })?;
+            session.poll_interaction(Duration::ZERO)?;
+        }
+    }
+    refresh_explorer(session)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Scene {
     Notes,
@@ -600,6 +748,7 @@ enum Scene {
     Controls,
     Editor,
     Split,
+    Explore,
 }
 
 fn main() -> Result<(), Error> {
@@ -612,11 +761,16 @@ fn main() -> Result<(), Error> {
         Scene::Editor
     } else if args.iter().any(|arg| arg == "split") {
         Scene::Split
+    } else if args.iter().any(|arg| arg == "explore") {
+        Scene::Explore
     } else {
         Scene::Notes
     };
     let svg = args.iter().any(|arg| arg == "--svg");
-    let mut session = if svg {
+    let mut session = if svg && scene == Scene::Explore {
+        // The scene drives the chart with injected keys before the export.
+        Session::headless_with_input(Size::new(94, 24), Theme::default(), InputModes::ALL)?
+    } else if svg {
         Session::headless(Size::new(94, 24), Theme::default())?
     } else {
         Session::live_with_input(
@@ -638,6 +792,7 @@ fn main() -> Result<(), Error> {
         Scene::Controls => controls(),
         Scene::Editor => editor_scene(),
         Scene::Split => workspace(),
+        Scene::Explore => explorer(None, ChartView::new(0.0, 120.0, 0.0, 32.0), false),
     })?;
     bind(&mut session, KeySymbol::Escape, QUIT, "Exit")?;
     match scene {
@@ -649,6 +804,7 @@ fn main() -> Result<(), Error> {
         )?,
         Scene::Controls => start_controls(&mut session, svg)?,
         Scene::Editor => start_editor(&mut session)?,
+        Scene::Explore => start_explorer(&mut session, svg)?,
         Scene::Signals | Scene::Split => {}
     }
     loop {
@@ -670,6 +826,15 @@ fn main() -> Result<(), Error> {
         }
         if scene == Scene::Editor {
             complete_command(&mut session)?;
+        }
+        if scene == Scene::Explore {
+            let mut changed = false;
+            while session.poll_widget()?.is_some() {
+                changed = true;
+            }
+            if changed {
+                refresh_explorer(&mut session)?;
+            }
         }
     }
     session.close()

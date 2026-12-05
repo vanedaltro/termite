@@ -531,7 +531,8 @@ impl InteractiveChart {
             plot.width - width
         };
         let (x0, right, bottom) = (plot.x0 + left, plot.x0 + left + width - 1, height - 1);
-        let border = TextStyle::default();
+        // The part paints the box; dataset markers keep their own colors.
+        let part = part.unwrap_or_default();
         for x in x0..=right {
             for y in 0..=bottom {
                 let glyph = match (x, y) {
@@ -543,24 +544,15 @@ impl InteractiveChart {
                     (x, _) if x == x0 || x == right => "│",
                     _ => " ",
                 };
-                grid.glyph(x, y, glyph, border);
+                grid.styled_glyph(x, y, glyph, part.style, part.attributes);
             }
         }
         for (offset, line) in lines.into_iter().enumerate() {
             let text = AttributedRichText::new(line.into_iter().map(Into::into).collect());
-            grid.text(
-                i32::from(x0 + 1),
-                1 + offset as u16,
-                &text,
-                TextStyle::default(),
-                None,
-            );
-        }
-        if let Some(part) = part {
-            for x in x0..=right {
-                for y in 0..=bottom {
-                    grid.layer(x, y, part.style, part.attributes);
-                }
+            let row = 1 + offset as u16;
+            grid.text(i32::from(x0 + 1), row, &text, part.style, None);
+            for x in x0 + 1..right {
+                grid.layer(x, row, TextStyle::default(), part.attributes);
             }
         }
     }
