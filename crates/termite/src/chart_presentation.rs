@@ -15,6 +15,9 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, MarkerMode, TextAlign, TextAttributeOverrides,
     TextOverflow, TextSpan, TextStyle,
+    chart_axes::{
+        ChartAnnotation, ChartAxisSide, ChartScale, ChartTicks, PlacedTicks, place_ticks,
+    },
     raster::{MarkerRaster, line_points},
 };
 
@@ -43,6 +46,11 @@ pub struct ChartAxis {
     pub alignment: ChartAlignment,
     /// Applied to the axis rule and beneath the title and tick spans.
     pub style: TextStyle,
+    /// Linear by default. A logarithmic axis needs a positive range (ABI 1.134).
+    pub scale: ChartScale,
+    /// Ticks placed at data values with formatted labels. `ticks` must be
+    /// empty when this is set (ABI 1.134).
+    pub value_ticks: Option<ChartTicks>,
 }
 
 impl Eq for ChartAxis {}
@@ -56,7 +64,19 @@ impl ChartAxis {
             ticks: Vec::new(),
             alignment: ChartAlignment::Start,
             style: TextStyle::default(),
+            scale: ChartScale::Linear,
+            value_ticks: None,
         }
+    }
+
+    pub fn with_scale(mut self, scale: ChartScale) -> Self {
+        self.scale = scale;
+        self
+    }
+
+    pub fn with_value_ticks(mut self, ticks: ChartTicks) -> Self {
+        self.value_ticks = Some(ticks);
+        self
     }
 
     pub fn with_title(mut self, title: impl Into<AttributedRichText>) -> Self {
@@ -87,6 +107,46 @@ impl ChartAxis {
             && self.max.is_finite()
             && self.min < self.max
             && self.title.iter().chain(&self.ticks).all(printable)
+            && (!self.scale.is_log() || self.min > 0.0)
+            && self
+                .value_ticks
+                .as_ref()
+                .is_none_or(|ticks| ticks.valid() && self.ticks.is_empty())
+    }
+
+    /// Whether the axis draws a rule and labels.
+    fn has_ticks(&self) -> bool {
+        !self.ticks.is_empty() || self.value_ticks.is_some()
+    }
+
+    /// The axis in its scale's linear space: itself when linear.
+    fn linearized(&self) -> std::borrow::Cow<'_, Self> {
+        match (
+            self.scale.transform(self.min),
+            self.scale.transform(self.max),
+        ) {
+            _ if !self.scale.is_log() => std::borrow::Cow::Borrowed(self),
+            (Some(min), Some(max)) => std::borrow::Cow::Owned(Self::new(min, max)),
+            _ => std::borrow::Cow::Borrowed(self),
+        }
+    }
+
+    /// The scale-aware normalized position of `value`, unclamped, or `None`
+    /// when a logarithmic axis cannot show it.
+    pub(crate) fn position(&self, value: f64) -> Option<f64> {
+        let axis = self.linearized();
+        Some(axis.normalize(self.scale.transform(value)?))
+    }
+
+    fn place(&self, cells: u16, vertical: bool) -> Option<PlacedTicks> {
+        let ticks = self.value_ticks.as_ref()?;
+        Some(place_ticks(
+            ticks,
+            self.scale,
+            (self.min, self.max),
+            cells,
+            vertical,
+        ))
     }
 
     fn contains(&self, value: f64) -> bool {
@@ -130,6 +190,8 @@ pub struct ChartDataset {
     pub marker: Option<MarkerMode>,
     /// The Y value towards which bars and areas extend.
     pub baseline: f64,
+    /// The Y axis the dataset is measured against (ABI 1.134).
+    pub axis: ChartAxisSide,
 }
 
 impl Eq for ChartDataset {}
@@ -143,7 +205,13 @@ impl ChartDataset {
             style: None,
             marker: None,
             baseline: 0.0,
+            axis: ChartAxisSide::Left,
         }
+    }
+
+    pub fn with_axis(mut self, axis: ChartAxisSide) -> Self {
+        self.axis = axis;
+        self
     }
 
     pub fn with_name(mut self, name: impl Into<AttributedRichText>) -> Self {
@@ -270,6 +338,10 @@ pub struct ChartPresentation {
     pub legend: Option<ChartLegend>,
     /// Rolling-buffer and sliding-axis policy for live series (ABI 1.132).
     pub live: Option<crate::ChartLive>,
+    /// The second Y axis, drawn on the right (ABI 1.134).
+    pub y2: Option<ChartAxis>,
+    /// Reference lines and bands (ABI 1.134).
+    pub annotations: Vec<ChartAnnotation>,
 }
 
 impl ChartPresentation {
@@ -281,7 +353,19 @@ impl ChartPresentation {
             datasets: Vec::new(),
             legend: Some(ChartLegend::default()),
             live: None,
+            y2: None,
+            annotations: Vec::new(),
         }
+    }
+
+    pub fn with_y2(mut self, axis: ChartAxis) -> Self {
+        self.y2 = Some(axis);
+        self
+    }
+
+    pub fn with_annotation(mut self, annotation: ChartAnnotation) -> Self {
+        self.annotations.push(annotation);
+        self
     }
 
     pub fn with_dataset(mut self, dataset: ChartDataset) -> Self {
@@ -308,20 +392,40 @@ impl ChartPresentation {
                 .legend
                 .is_none_or(|legend| legend.width.valid() && legend.height.valid())
             && self.live.is_none_or(|live| live.valid())
+            && self.y2.as_ref().is_none_or(ChartAxis::valid)
+            && self
+                .datasets
+                .iter()
+                .all(|dataset| dataset.axis == ChartAxisSide::Left || self.y2.is_some())
+            && self.annotations.iter().all(|annotation| {
+                annotation.valid(self.y2.is_some())
+                    && annotation.label.as_ref().is_none_or(printable)
+            })
     }
 
     /// Render into `columns` by `height` cells, limited to `rows`.
     pub fn display(&self, columns: u16, height: u16) -> AttributedRichText {
-        self.display_with(columns, height, |_, _| {})
+        self.display_with(columns, height, None, |_, _| {})
     }
 
-    /// Render like [`Self::display`], then let `overlay` draw over the
-    /// finished grid inside the plot rectangle. Interactive charts draw
-    /// their crosshair, tooltip and selection through this hook.
+    /// Render with the stylesheet parts resolved for the chart node.
+    pub(crate) fn display_with_parts(
+        &self,
+        columns: u16,
+        height: u16,
+        parts: Option<&crate::parts::WidgetParts>,
+    ) -> AttributedRichText {
+        self.display_with(columns, height, parts, |_, _| {})
+    }
+
+    /// Render like [`Self::display_with_parts`], then let `overlay` draw
+    /// over the finished grid inside the plot rectangle. Interactive charts
+    /// draw their crosshair, tooltip and selection through this hook.
     pub(crate) fn display_with(
         &self,
         columns: u16,
         height: u16,
+        parts: Option<&crate::parts::WidgetParts>,
         overlay: impl FnOnce(&mut Grid, PlotArea),
     ) -> AttributedRichText {
         let height = height.min(self.rows);
@@ -331,11 +435,13 @@ impl ChartPresentation {
         }
         // A live chart paints a copy with its followed axis and time ticks.
         if let Some(view) = self.live_view() {
-            return view.display_with(columns, height, overlay);
+            return view.display_with(columns, height, parts, overlay);
         }
         let layout = Layout::measure(self, columns, height);
         self.draw_axes(&mut grid, &layout);
+        self.draw_annotation_marks(&mut grid, &layout, parts);
         self.draw_datasets(&mut grid, &layout);
+        self.draw_annotation_labels(&mut grid, &layout, parts);
         let titles = self.draw_titles(&mut grid, &layout);
         self.draw_legend(&mut grid, &layout, titles);
         overlay(&mut grid, layout.plot());
@@ -361,6 +467,20 @@ impl ChartPresentation {
         ))
     }
 
+    /// The Y axis a dataset or horizontal annotation is measured against.
+    pub(crate) fn y_axis(&self, side: ChartAxisSide) -> &ChartAxis {
+        match (side, &self.y2) {
+            (ChartAxisSide::Right, Some(axis)) => axis,
+            _ => &self.y,
+        }
+    }
+
+    /// The plot layout at a size, for widget state reports.
+    pub(crate) fn layout(&self, columns: u16, height: u16) -> Option<Layout> {
+        let height = height.min(self.rows);
+        (columns > 0 && height > 0 && self.valid()).then(|| Layout::measure(self, columns, height))
+    }
+
     fn draw_axes(&self, grid: &mut Grid, layout: &Layout) {
         let (x0, width, height) = (layout.x0, layout.width, layout.height);
         if let Some(column) = layout.y_rule {
@@ -375,8 +495,12 @@ impl ChartPresentation {
             if let Some(column) = layout.y_rule {
                 grid.glyph(column, row, "└", self.x.style);
             }
+            if let Some(column) = layout.y2_rule {
+                grid.glyph(column, row, "┘", self.x.style);
+            }
         }
-        if let Some(row) = layout.x_labels {
+        self.draw_value_ticks(grid, layout);
+        if let Some(row) = layout.x_labels.filter(|_| layout.x_placed.is_none()) {
             let count = self.x.ticks.len();
             let mut end = None;
             for (index, tick) in self.x.ticks.iter().enumerate() {
@@ -398,7 +522,7 @@ impl ChartPresentation {
                 end = Some(start + i32::from(label));
             }
         }
-        if layout.gutter > 0 {
+        if layout.gutter > 0 && layout.y_placed.is_none() {
             let count = self.y.ticks.len();
             let mut used = BTreeSet::new();
             for (index, tick) in self.y.ticks.iter().enumerate() {
@@ -424,11 +548,19 @@ impl ChartPresentation {
             let mode = dataset.mode();
             let size = plot.resolution(mode);
             let mut draw = |x, y| plot.point(x, y, mode, style);
-            self.plot_dataset(dataset, size, &mut draw);
+            // Log scales and the second Y axis plot through a linear view.
+            match self.linear_view(dataset) {
+                None => self.plot_dataset(dataset, size, &mut draw),
+                Some((view, runs)) => {
+                    for run in &runs {
+                        view.plot_dataset(run, size, &mut draw);
+                    }
+                }
+            }
         }
         for (column, row, glyph, style) in plot.into_points() {
             let mut buffer = [0; 4];
-            grid.glyph(
+            grid.glyph_over(
                 layout.x0 + column,
                 row,
                 glyph.encode_utf8(&mut buffer),
@@ -531,8 +663,8 @@ impl ChartPresentation {
     }
 
     /// Draw titles inside the plot and return their occupied rectangles.
-    fn draw_titles(&self, grid: &mut Grid, layout: &Layout) -> [Option<Span>; 2] {
-        let mut placed = [None, None];
+    fn draw_titles(&self, grid: &mut Grid, layout: &Layout) -> [Option<Span>; 3] {
+        let mut placed = [None, None, None];
         if layout.height < 2 {
             return placed;
         }
@@ -560,10 +692,26 @@ impl ChartPresentation {
                 });
             }
         }
+        // The second Y axis title sits at the top right, clear of the first.
+        if let Some(axis) = &self.y2
+            && let Some(title) = &axis.title
+        {
+            let width = text_width(title);
+            let start = layout.width.saturating_sub(width);
+            let clear = placed[0].is_none_or(|left: Span| left.end < start);
+            if width > 0 && width <= layout.width && clear {
+                grid.text(i32::from(layout.x0 + start), 0, title, axis.style, None);
+                placed[2] = Some(Span {
+                    row: 0,
+                    start,
+                    end: layout.width,
+                });
+            }
+        }
         placed
     }
 
-    fn draw_legend(&self, grid: &mut Grid, layout: &Layout, titles: [Option<Span>; 2]) {
+    fn draw_legend(&self, grid: &mut Grid, layout: &Layout, titles: [Option<Span>; 3]) {
         let Some(legend) = self.legend else {
             return;
         };
@@ -576,9 +724,22 @@ impl ChartPresentation {
         if entries.is_empty() {
             return;
         }
+        // With a dataset on the second axis every entry names its axis, so
+        // the binding reads without colour.
+        let tagged = self.y2.is_some()
+            && self
+                .datasets
+                .iter()
+                .any(|dataset| dataset.axis == ChartAxisSide::Right);
+        let tag = |dataset: &ChartDataset| match dataset.axis {
+            ChartAxisSide::Left => " (L)",
+            ChartAxisSide::Right => " (R)",
+        };
         let inner = entries
             .iter()
-            .map(|(_, _, name)| 2 + u32::from(text_width(name)))
+            .map(|(_, dataset, name)| {
+                2 + u32::from(text_width(name)) + if tagged { tag(dataset).len() as u32 } else { 0 }
+            })
             .max()
             .unwrap_or(0);
         let (Ok(width), Ok(height)) = (u16::try_from(inner + 2), u16::try_from(entries.len() + 2))
@@ -651,6 +812,16 @@ impl ChartPresentation {
                 TextStyle::default(),
                 Some(style),
             );
+            if tagged {
+                let column = i32::from(left + 3 + text_width(name));
+                grid.text(
+                    column,
+                    row,
+                    &plain(tag(dataset)),
+                    TextStyle::default(),
+                    Some(style),
+                );
+            }
         }
     }
 }
@@ -672,16 +843,23 @@ pub(crate) struct PlotArea {
     pub(crate) height: u16,
 }
 
-struct Layout {
+pub(crate) struct Layout {
     /// Left plot column.
-    x0: u16,
+    pub(crate) x0: u16,
     /// Plot width and height. The plot always starts at the top row.
-    width: u16,
-    height: u16,
+    pub(crate) width: u16,
+    pub(crate) height: u16,
     gutter: u16,
     y_rule: Option<u16>,
     x_rule: Option<u16>,
     x_labels: Option<u16>,
+    /// The second Y axis rule column and the label gutter right of it.
+    pub(crate) y2_rule: Option<u16>,
+    right_gutter: u16,
+    /// Value ticks resolved for this size, when the axis has them.
+    pub(crate) x_placed: Option<PlacedTicks>,
+    pub(crate) y_placed: Option<PlacedTicks>,
+    pub(crate) y2_placed: Option<PlacedTicks>,
 }
 
 impl Layout {
@@ -695,16 +873,17 @@ impl Layout {
 
     /// Measure both axes before projecting. Labels give way before the plot.
     fn measure(chart: &ChartPresentation, columns: u16, rows: u16) -> Self {
-        let x_ticks = !chart.x.ticks.is_empty();
-        let y_ticks = !chart.y.ticks.is_empty();
+        let x_ticks = chart.x.has_ticks();
+        let y_ticks = chart.y.has_ticks();
         let x_rule = x_ticks && rows >= 2;
         let x_labels = x_ticks && rows >= 3;
         let height = rows - u16::from(x_rule) - u16::from(x_labels);
         let y_rule = y_ticks && columns >= 2;
-        let y_labels = if y_ticks {
-            chart.y.ticks.iter().map(text_width).max().unwrap_or(0)
-        } else {
-            0
+        let y_placed = chart.y.place(height, true);
+        let y_labels = match &y_placed {
+            Some(placed) => placed_width(placed),
+            None if y_ticks => chart.y.ticks.iter().map(text_width).max().unwrap_or(0),
+            None => 0,
         };
         let overhang = chart
             .x
@@ -725,16 +904,184 @@ impl Layout {
             .min(columns / 3)
             .min(columns - u16::from(y_rule) - 1);
         let x0 = gutter + u16::from(y_rule);
+        // The second Y axis takes its rule and labels from the right, and
+        // only while at least one plot column remains.
+        let y2 = chart.y2.as_ref().filter(|axis| axis.has_ticks());
+        let y2_placed = y2.and_then(|axis| axis.place(height, true));
+        let remaining = columns - x0;
+        let y2_rule = y2.is_some() && remaining >= 2;
+        let right_gutter = match (&y2_placed, y2) {
+            _ if !y2_rule => 0,
+            (Some(placed), _) => placed_width(placed),
+            (None, Some(axis)) => axis.ticks.iter().map(text_width).max().unwrap_or(0),
+            (None, None) => 0,
+        }
+        .min(columns / 3)
+        .min(remaining.saturating_sub(2));
+        let width = remaining - u16::from(y2_rule) - right_gutter;
+        let x_placed = chart.x.place(width, false);
         Self {
             x0,
-            width: columns - x0,
+            width,
             height,
             gutter,
             y_rule: y_rule.then_some(gutter),
             x_rule: x_rule.then_some(height),
             x_labels: x_labels.then_some(height + 1),
+            y2_rule: y2_rule.then_some(x0 + width),
+            right_gutter,
+            x_placed,
+            y_placed,
+            y2_placed,
         }
     }
+}
+
+/// The widest label of resolved value ticks.
+fn placed_width(placed: &PlacedTicks) -> u16 {
+    placed
+        .major
+        .iter()
+        .map(|tick| str_width(&tick.label))
+        .max()
+        .unwrap_or(0)
+}
+
+pub(crate) fn str_width(text: &str) -> u16 {
+    text.graphemes(true)
+        .map(grapheme_width)
+        .fold(0, u16::saturating_add)
+}
+
+/// The cell offset of a normalized position across `cells`.
+pub(crate) fn cell_offset(position: f64, cells: u16) -> i32 {
+    (position * f64::from(cells.saturating_sub(1))).round() as i32
+}
+
+impl ChartPresentation {
+    /// Draw value ticks on the X and Y rules, both kinds of second-axis
+    /// ticks, and the tick marks on the rules. Light marks only, unless
+    /// minor ticks are present: then majors are heavy and minors light.
+    fn draw_value_ticks(&self, grid: &mut Grid, layout: &Layout) {
+        let (x0, width, height) = (layout.x0, layout.width, layout.height);
+        let row_of = |position: f64| (i32::from(height) - 1 - cell_offset(position, height)) as u16;
+        let marks = |placed: &PlacedTicks, light: &'static str, heavy: &'static str| {
+            if placed.minor.is_empty() {
+                (light, light)
+            } else {
+                (heavy, light)
+            }
+        };
+        if let (Some(placed), Some(column)) = (&layout.y_placed, layout.y_rule) {
+            let (major, minor) = marks(placed, "┤", "┥");
+            for &position in &placed.minor {
+                grid.glyph(column, row_of(position), minor, self.y.style);
+            }
+            let mut used = BTreeSet::new();
+            for tick in &placed.major {
+                let row = row_of(tick.position);
+                grid.glyph(column, row, major, self.y.style);
+                let label = str_width(&tick.label);
+                if label == 0 || label > layout.gutter || !used.insert(row) {
+                    continue;
+                }
+                let start = match self.y.alignment {
+                    ChartAlignment::Start => 0,
+                    ChartAlignment::Center => (layout.gutter - label) / 2,
+                    ChartAlignment::End => layout.gutter - label,
+                };
+                grid.text(
+                    i32::from(start),
+                    row,
+                    &plain(&tick.label),
+                    self.y.style,
+                    None,
+                );
+            }
+        }
+        if let (Some(axis), Some(column)) = (&self.y2, layout.y2_rule) {
+            for row in 0..height {
+                grid.glyph(column, row, "│", axis.style);
+            }
+            let gutter = layout.right_gutter;
+            let start_of = |label: u16| {
+                i32::from(column + 1)
+                    + i32::from(match axis.alignment {
+                        ChartAlignment::Start => 0,
+                        ChartAlignment::Center => (gutter - label) / 2,
+                        ChartAlignment::End => gutter - label,
+                    })
+            };
+            let mut used = BTreeSet::new();
+            if let Some(placed) = &layout.y2_placed {
+                let (major, minor) = marks(placed, "├", "┝");
+                for &position in &placed.minor {
+                    grid.glyph(column, row_of(position), minor, axis.style);
+                }
+                for tick in &placed.major {
+                    let row = row_of(tick.position);
+                    grid.glyph(column, row, major, axis.style);
+                    let label = str_width(&tick.label);
+                    if label == 0 || label > gutter || !used.insert(row) {
+                        continue;
+                    }
+                    grid.text(start_of(label), row, &plain(&tick.label), axis.style, None);
+                }
+            } else {
+                let count = axis.ticks.len();
+                for (index, tick) in axis.ticks.iter().enumerate() {
+                    let label = text_width(tick);
+                    let row = (i32::from(height) - 1 - tick_offset(index, count, height)) as u16;
+                    if label == 0 || label > gutter || !used.insert(row) {
+                        continue;
+                    }
+                    grid.text(start_of(label), row, tick, axis.style, None);
+                }
+            }
+        }
+        if let Some(placed) = &layout.x_placed {
+            if let Some(row) = layout.x_rule {
+                let (major, minor) = marks(placed, "┬", "┰");
+                for &position in &placed.minor {
+                    grid.glyph(
+                        x0 + cell_offset(position, width) as u16,
+                        row,
+                        minor,
+                        self.x.style,
+                    );
+                }
+                for tick in &placed.major {
+                    let column = x0 + cell_offset(tick.position, width) as u16;
+                    grid.glyph(column, row, major, self.x.style);
+                }
+            }
+            if let Some(row) = layout.x_labels {
+                let mut end = None;
+                for tick in &placed.major {
+                    let label = str_width(&tick.label);
+                    if label == 0 || label > grid.width {
+                        continue;
+                    }
+                    let anchor = i32::from(x0) + cell_offset(tick.position, width);
+                    let lead = match self.x.alignment {
+                        ChartAlignment::Start => 0,
+                        ChartAlignment::Center => (i32::from(label) - 1) / 2,
+                        ChartAlignment::End => i32::from(label) - 1,
+                    };
+                    let start = (anchor - lead).clamp(0, i32::from(grid.width - label));
+                    if end.is_some_and(|end| start <= end) {
+                        continue;
+                    }
+                    grid.text(start, row, &plain(&tick.label), self.x.style, None);
+                    end = Some(start + i32::from(label));
+                }
+            }
+        }
+    }
+}
+
+pub(crate) fn plain(text: &str) -> AttributedRichText {
+    crate::RichText::plain(text).into()
 }
 
 /// The offset of tick `index` of `count` across `cells`, rounded to nearest.
@@ -787,7 +1134,7 @@ fn dataset_style(dataset: &ChartDataset, index: usize) -> TextStyle {
         .unwrap_or_else(|| crate::chart::plot_style(index))
 }
 
-fn printable(text: &AttributedRichText) -> bool {
+pub(crate) fn printable(text: &AttributedRichText) -> bool {
     text.as_text()
         .spans
         .iter()
@@ -798,7 +1145,7 @@ fn grapheme_width(grapheme: &str) -> u16 {
     grapheme.width().min(2) as u16
 }
 
-fn text_width(text: &AttributedRichText) -> u16 {
+pub(crate) fn text_width(text: &AttributedRichText) -> u16 {
     text.as_text()
         .spans
         .iter()
@@ -828,8 +1175,8 @@ enum Cell {
 
 /// A cell grid that keeps grapheme widths and span attributes.
 pub(crate) struct Grid {
-    width: u16,
-    height: u16,
+    pub(crate) width: u16,
+    pub(crate) height: u16,
     cells: BTreeMap<(u16, u16), Cell>,
 }
 
@@ -894,6 +1241,17 @@ impl Grid {
         }
     }
 
+    /// Write a one-cell glyph that keeps the background of the cell it
+    /// covers when its own style has none, such as data over a band.
+    pub(crate) fn glyph_over(&mut self, column: u16, row: u16, text: &str, mut style: TextStyle) {
+        if style.background.is_none()
+            && let Some(Cell::Glyph { style: under, .. }) = self.cells.get(&(row, column))
+        {
+            style.background = under.background;
+        }
+        self.glyph(column, row, text, style);
+    }
+
     pub(crate) fn glyph(&mut self, column: u16, row: u16, text: &str, style: TextStyle) {
         self.put(
             i32::from(column),
@@ -906,7 +1264,7 @@ impl Grid {
     }
 
     /// Write a grapheme only when it fits, clearing any wide glyph it splits.
-    fn put(
+    pub(crate) fn put(
         &mut self,
         column: i32,
         row: u16,
@@ -976,6 +1334,40 @@ impl Grid {
                 self.put(column, row, grapheme, width, style, span.attributes);
                 column += i32::from(width);
             }
+        }
+    }
+
+    /// Write attributed text over a part style: each span keeps its own
+    /// fields and inherits the rest from `paint`.
+    pub(crate) fn text_painted(
+        &mut self,
+        mut column: i32,
+        row: u16,
+        text: &AttributedRichText,
+        paint: crate::parts::PartStyle,
+    ) {
+        for span in text.clone().into_spans() {
+            let own = crate::parts::PartStyle {
+                style: span.span.style,
+                attributes: span.attributes,
+            }
+            .over(paint);
+            for grapheme in span.span.text.graphemes(true) {
+                let width = grapheme_width(grapheme);
+                if width == 0 {
+                    continue;
+                }
+                self.put(column, row, grapheme, width, own.style, own.attributes);
+                column += i32::from(width);
+            }
+        }
+    }
+
+    /// The background of the cell at a position, if any.
+    pub(crate) fn background_at(&self, column: u16, row: u16) -> Option<Color> {
+        match self.cells.get(&(row, column)) {
+            Some(Cell::Glyph { style, .. }) => style.background,
+            _ => None,
         }
     }
 

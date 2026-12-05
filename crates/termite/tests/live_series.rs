@@ -130,11 +130,15 @@ fn appended_points_slide_the_axis_and_elapsed_labels() {
             "  -10s     now",
         ]
     );
+    // The state also carries the plot and axes of ABI 1.134.
     let state = execute(&mut scene, json!({"op": "widget_state", "key": 1})).unwrap();
+    assert_eq!(state["kind"], json!("chart"));
+    assert_eq!(state["x"], json!([5.0, 15.0]));
     assert_eq!(
-        state,
-        json!({"kind": "chart", "x": [5.0, 15.0], "datasets": [{"points": 4, "newest": [15.0, 4.0]}]})
+        state["datasets"],
+        json!([{"points": 4, "newest": [15.0, 4.0]}])
     );
+    assert_eq!(state["axes"]["x"]["min"], json!(5.0));
 }
 
 #[test]

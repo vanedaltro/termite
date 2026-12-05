@@ -537,6 +537,16 @@ enum Property {
     PartChartSelectionColor,
     PartChartSelectionBackground,
     PartChartSelectionStyle,
+    // Chart annotation parts (ABI 1.134).
+    PartChartThresholdColor,
+    PartChartThresholdBackground,
+    PartChartThresholdStyle,
+    PartChartBandColor,
+    PartChartBandBackground,
+    PartChartBandStyle,
+    PartChartAnnotationColor,
+    PartChartAnnotationBackground,
+    PartChartAnnotationStyle,
     Pointer,
     OffsetX,
     OffsetY,
@@ -896,6 +906,22 @@ impl Property {
             Self::PartChartSelectionColor,
             Self::PartChartSelectionBackground,
             Self::PartChartSelectionStyle,
+        ],
+        // Chart annotation parts (ABI 1.134).
+        [
+            Self::PartChartThresholdColor,
+            Self::PartChartThresholdBackground,
+            Self::PartChartThresholdStyle,
+        ],
+        [
+            Self::PartChartBandColor,
+            Self::PartChartBandBackground,
+            Self::PartChartBandStyle,
+        ],
+        [
+            Self::PartChartAnnotationColor,
+            Self::PartChartAnnotationBackground,
+            Self::PartChartAnnotationStyle,
         ],
     ];
     const OUTLINE: [Self; 4] = [

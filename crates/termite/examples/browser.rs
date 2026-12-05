@@ -17,7 +17,10 @@ use termite::{
     TextTarget, Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, WidgetOutcome,
     browser::BrowserHost,
 };
-use termite::{ListItem, StructuredList};
+use termite::{
+    ChartAnnotation, ChartAxisSide, ChartLineStyle, ChartNumberFormat, ChartScale, ChartTickFormat,
+    ChartTicks, ListItem, StructuredList,
+};
 
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
 fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
@@ -77,6 +80,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         session = Session::headless(Size::new(24, 12), Theme::default())?;
         session.set_stylesheet("#ticks { glyph-color: #00ff00; }")?;
         session.submit(live_series())?;
+    } else if std::env::args().any(|argument| argument == "--chart-axes") {
+        session = Session::headless(Size::new(30, 10), Theme::default())?;
+        session.set_stylesheet(
+            ".chart { chart-threshold-color: #ff0000; chart-band-background: #000080; }",
+        )?;
+        session.submit(chart_axes())?;
     } else if std::env::args().any(|argument| argument == "--loading-cover") {
         session = Session::headless(Size::new(16, 8), Theme::default())?;
         configure_loading_cover(&mut session)?;
@@ -406,6 +415,38 @@ fn plots() -> Node {
         .with_row_labels(["a", "b"])
         .with_legend(false);
     Node::column(1, vec![Node::bar_chart(2, bars), Node::heatmap(3, heatmap)])
+}
+
+/// Value ticks, a threshold, a band and a logarithmic second Y axis.
+fn chart_axes() -> Node {
+    let format = ChartTickFormat::new;
+    let chart = ChartPresentation::new(
+        10,
+        ChartAxis::new(0.0, 10.0).with_value_ticks(ChartTicks::default()),
+        ChartAxis::new(0.0, 1.0)
+            .with_value_ticks(ChartTicks::new(format(ChartNumberFormat::Percent))),
+    )
+    .with_y2(
+        ChartAxis::new(1.0, 1000.0)
+            .with_scale(ChartScale::Log10)
+            .with_value_ticks(ChartTicks::new(format(ChartNumberFormat::Si))),
+    )
+    .without_legend()
+    .with_annotation(
+        ChartAnnotation::horizontal_line(0.75)
+            .with_label(RichText::plain("SLO"))
+            .with_line(ChartLineStyle::Dashed),
+    )
+    .with_annotation(ChartAnnotation::horizontal_band(0.0, 0.25))
+    .with_dataset(ChartDataset::new(
+        ChartDatasetKind::Line,
+        [(0.0, 0.1), (10.0, 0.9)],
+    ))
+    .with_dataset(
+        ChartDataset::new(ChartDatasetKind::Scatter, [(5.0, 100.0)])
+            .with_axis(ChartAxisSide::Right),
+    );
+    Node::chart_presentation(1, chart).class("chart")
 }
 
 /// A list whose items own styled, wrapping, disabled and interactive children.
