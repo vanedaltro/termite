@@ -10,6 +10,21 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
+- Bar charts, histograms and heatmaps (ABI 1.NEXT). `bar_chart` draws
+  categories with grouped, stacked or 100% stacked series, vertically or
+  horizontally; negative values stack downward, bar ends use eighth blocks,
+  and a stacked cell shared by two series shows both colors. `histogram`
+  bins raw samples by count, width or Sturges' rule into adjacent bars, with
+  an optional cumulative mode, and reports its bin edges and counts in
+  `widget_state`. `heatmap` colors a grid of values through a sequential
+  scale with a color bar legend, optional half-block density, printed
+  values and a calendar preset. Without color, bar series switch to fill
+  patterns and heatmaps to shade glyphs (` ░▒▓█`). New `bar-axis`,
+  `bar-label`, `bar-legend`, `heatmap-label`, `heatmap-legend` and
+  `heatmap-missing` widget parts style them. Rust adds `BarChart`,
+  `Histogram`, `Heatmap` and `Node::bar_chart`, `Node::histogram` and
+  `Node::heatmap`; Python adds `bar_chart`, `histogram` and `heatmap`
+  authoring helpers; the new `plots` example shows them together.
 - Windows 10 and 11 support on x86_64 with the MSVC toolchain. Live sessions
   run in Windows Terminal and the console host through Crossterm (fullscreen,
   fixed and inline viewports, raw mode, keys, mouse capture, and resize as a
