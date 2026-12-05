@@ -10,6 +10,18 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
+- Interactive charts (ABI 1.NEXT). A chart presentation with
+  `"interactive": true`, or `Node::interactive_chart` in Rust, gets a
+  crosshair that follows the pointer or the arrow keys and snaps to the
+  nearest data point, a tooltip with each dataset's value, wheel zoom around
+  the pointer, drag to pan or select a range, keyboard zoom, pan and reset,
+  and zoom limits. `chart_cursor` and `chart_view` widget events,
+  `widget_state` and the new `set_chart_view` operation let apps read the
+  cursor and keep several charts on the same window, and keyed updates keep
+  the user's view. The `chart-crosshair`, `chart-cursor`, `chart-tooltip`
+  and `chart-selection` parts style it. Charts without the option render
+  as before. The showcase has a new `explore` scene.
+
 - Windows 10 and 11 support on x86_64 with the MSVC toolchain. Live sessions
   run in Windows Terminal and the console host through Crossterm (fullscreen,
   fixed and inline viewports, raw mode, keys, mouse capture, and resize as a

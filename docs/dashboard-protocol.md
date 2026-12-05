@@ -68,6 +68,7 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `snapshot_text` | None | `version` (`1`) and `text`, the current frame as [snapshot text](#snapshot-testing) (ABI 1.127) |
 | `snapshot_diff` | `expected`, optional `actual` and `name` | `equal`, `differing_cells`, the readable `diff`, and the HTML `report` (ABI 1.127) |
 | `feature_capabilities` | None | `features`, the sorted names of the supported [document features](#discover-document-features) |
+| `set_chart_view` | `key`, optional `view` with any of `x_min`, `x_max`, `y_min` and `y_max`, or `null` | `changed` and the applied `view` of an [interactive chart](#interactive-charts) (ABI 1.NEXT) |
 
 ## Discover document features
 
@@ -627,6 +628,7 @@ ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, 
 - Trees support `tree-guide`, `tree-folder`, `tree-file`, `tree-extension`, and `tree-hidden`. Declaring a `tree-guide` property replaces each two-cell indentation unit with `├─`, `└─`, `│ `, or blank guide cells in that style; without one, trees keep their space indentation. Guides use the same cells as the indentation, so labels, markers, row hits, and measured widths stay the same. The directory parts style entries listed by a directory provider and entries whose children come from a directory path. `tree-folder` styles a branch's marker and label, and `tree-file` a leaf's. `tree-extension` styles a file label from its last `.` when that is not the first character, and `tree-hidden` styles a label starting with `.`. From bottom to top, a label layers the row's cursor paint, the folder or file part, the extension, and the hidden part. Status suffixes keep the row paint.
 - Tables support `table-header-cursor`, `table-header-hover`, `table-fixed-cursor`, and `table-fixed-hover`. Header parts apply to the column header of the cursor's column in cell or column selection, to the row label of the cursor's row in cell or row selection, and to hovered header and label cells. Fixed parts apply to body cells in pinned rows or pinned columns that are under the cursor or hovered. Cursor parts require a focused table with a visible cursor and layer over hover parts, which layer over each cell's resolved paint, including padding. Footer cells keep their paint.
 - ABI 1.124 adds cursor parts for tabs, trees and tables. `tab-active` layers over the active tab's caption, including its padding and any `active_underline`, in a `tabs` pane header. Its default paint is cyan and bold, with an indexed color 4 background while the panes have focus, so `#tabs:focus { tab-active-background: #000080; }` replaces only the focused background. `tab-track` layers over the dim bar of a tab track, and `tab-indicator` over the cyan run under the active tab. `tree-cursor` layers over the cyan, bold paint of the focused tree's cursor row, under the directory parts. `table-cursor` overrides the table's `cursor_style` field by field, so its colors still follow the cursor's `foreground_priority` and `background_priority` against cell colors, and its text flags layer over the cursor cells' spans, under the header and fixed band parts. These parts appear only where the default cursor paint appears: an unfocused tree or table shows no cursor and so paints neither part. Collapsible pane titles keep their paint.
+- ABI 1.NEXT gives [interactive charts](#interactive-charts) `chart-crosshair`, `chart-cursor`, `chart-tooltip` and `chart-selection`. They layer over the crosshair guides, the cursor point marker, the tooltip box and the drag selection band.
 - ABI 1.130 gives [split](#split-panes) dividers `splitter-divider`, `splitter-divider-hover` and `splitter-divider-active`. The first layers over every divider's default paint, the hover part over a divider under the pointer, and the active part over a dragged divider or the focused split's active divider, which also takes the hover part.
 - Markdown viewers support `markdown-strong`, `markdown-emphasis`, `markdown-strike`, `markdown-code`, `markdown-table-header`, and `markdown-table-line`. They layer in that order over each span's rendered style, so `markdown-strike-style: not strike` removes the strike. `markdown-code` styles inline code, and `markdown-table-line` styles the ` │ ` cell separators. Wrapping, heading rows, link targets, and streamed appends use the same rendered text. ABI 1.121 gives static `markdown` text nodes the same six parts in the same order, resolved in the node's own state, so `#notes:hover { markdown-code-color: blue; }` applies while the pointer is over the node and `!important` wins over `:hover`. Wrapping, resize and stylesheet reloads repaint the parts, and a node without Markdown part declarations keeps its rendered styles.
 
@@ -1833,6 +1835,14 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   Invalid bounds, values, limits, markers, or text with control characters
   reject the update. In Rust, use `ChartPresentation`, `ChartAxis`,
   `ChartDataset`, `ChartLegend`, and `Node::chart_presentation`.
+- ABI 1.NEXT makes a chart presentation interactive with an opt-in
+  `interactive` field beside `presentation`: `true`, `false` (the plain
+  presentation), or an object with `crosshair` (`vertical` by default,
+  `both`, or `none`), `tooltip` (default `true`), `zoom` (`x` by default,
+  `y`, `both`, or `none`), `drag` (`pan` by default, `select`, or `none`)
+  and `max_zoom` (default 64, a finite number of at least 1). Unknown
+  fields, a `max_zoom` below 1 and `interactive` on a legacy `chart` reject
+  the update. See [interactive charts](#interactive-charts).
 - `calendar` takes `date` and optional `featured` dates as `year`, `month`,
   and `day`. Arrow keys move by day or week, Page Up and Page Down change
   month, and Enter activates the selected date. Date changes queue
@@ -1886,6 +1896,101 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   `DrawingStep`, `MarkerBatch`, `MarkerShape`, and `MarkerMode`.
 - ABI 1.129 adds `image`, which shows a PNG or JPEG raster image. See
   [inline images](#inline-images).
+
+### Interactive charts
+
+ABI 1.NEXT adds opt-in interaction to the [chart presentation](#content-choice-controls-and-motion):
+a crosshair with a tooltip, and zoom and pan. Send
+`"interactive": true` (or an options object) beside `presentation` on a
+`chart` node. In Rust, use `Node::interactive_chart` with a
+`ChartInteraction`. Without the field, and with `false`, the chart renders
+and behaves exactly as before. An interactive chart at its authored range
+paints the same cells as the plain presentation until a cursor, tooltip or
+selection is drawn over it. [Interactive chart replay](../tests/fixtures/chart-interaction.ndjson)
+
+**Cursor and snapping.** The chart keeps a cursor on one data point,
+identified by its dataset (`series`) and point `index`. A pointer move
+over the chart maps the pointer column to a data X in the current view and
+selects the point nearest to it by X among every dataset's points inside
+the view's X range. A tie takes the earlier dataset, then the earlier
+point. Rows do not affect the choice. With `crosshair: "none"` and
+`tooltip: false`, hovering tracks no cursor. Datasets with no points in
+the view are skipped, so an empty chart never has a cursor.
+
+An interactive chart joins the focus order, and a left press focuses it.
+With focus, Left and Right move the cursor to the previous or next X of
+its dataset. When X zooms, the cursor can step to points outside the view,
+and the view pans by the smallest amount that shows them. Up and Down
+select the previous or next dataset that has a point, keeping the X and
+picking that dataset's nearest point. The first arrow press without a
+cursor selects the point nearest the start (Right, Up, Down) or end (Left)
+of the view. Escape clears a cursor; without one, Escape is left to the
+application. Keys with Control, Alt, Super, Meta or Hyper are ignored.
+
+**Crosshair and tooltip.** The cursor shows while the chart is focused
+or under the pointer, and hides (but is kept) otherwise. A dim `┊` guide
+runs through the cursor's column on blank plot cells, a `┈` guide crosses
+the plot at its row with `crosshair: "both"`, and a bold `◆` in the
+dataset's color marks the point. The tooltip is a box beside the guide,
+on its right when it fits and otherwise on its left or against the plot
+edge. Its first row shows `x` and the cursor X, and each dataset with a
+point in the view adds a row with its legend marker, name and the Y of its
+point nearest to the cursor X, using the same tie rule. A `›` marks the
+cursor's dataset. A tooltip that does not fit the plot is omitted.
+Numbers show integers in full, other values with up to two decimals, and
+magnitudes from 10⁹ up or below 10⁻³ in scientific notation. Glyphs carry
+the meaning, so the crosshair stays legible in monochrome and `NO_COLOR`
+sessions.
+
+**Zoom and pan.** The view is a data range within the authored axis
+ranges (`home`). Zooming changes the axes named by `zoom`, and panning
+moves them. A view never extends past `home` and never spans less than
+`home` divided by `max_zoom`; a pan that reaches an edge stops there and
+keeps the span. While an axis is zoomed its tick labels are replaced by
+the same number of evenly spaced values formatted as above.
+
+- The wheel over the plot zooms in (up) or out (down) by a factor of 0.75
+  per step and keeps the value under the pointer in place. Zooming out to
+  the full range restores `home` exactly. A horizontal wheel pans X by an
+  eighth of the view. Wheel input over a chart with `zoom: "none"` is left
+  to enclosing scroll regions.
+- With `drag: "pan"`, a left drag that starts in the plot captures the
+  pointer and moves the view with it, recomputed from the press so it does
+  not drift. With `drag: "select"`, the drag paints a band over the
+  selected columns (or rows for Y) and the release zooms to it; a release
+  in the press cell keeps the view. The capture ends on release, unmount,
+  focus changes and the other pointer capture release paths.
+- With focus, `+` or `=` zooms in and `-` or `_` zooms out around the
+  cursor point (or the view center), `h` and `l` or Shift+Left and
+  Shift+Right pan X by a quarter of the view, `k` and `j` or Shift+Up and
+  Shift+Down pan Y, and `0` or Home restores `home`.
+
+**Events and state.** `poll_widget` reports `chart_cursor` with
+`cursor` (`series`, `index`, `x`, `y`, or `null` once cleared) when the
+cursor point changes, and `chart_view` with `view` (`x_min`, `x_max`,
+`y_min`, `y_max`) and `zoomed` when the user changes the view. A drag
+reports one `chart_view` on release. Apps can forward a `chart_view` to
+`set_chart_view` on other charts to keep them in sync. `widget_state`
+returns `kind: "chart"`, `interactive: true`, `view`, `home`, `zoomed`,
+`cursor`, and `dragging`. Plain charts keep `{"kind":"chart"}`.
+
+`set_chart_view` takes `key` and `view`. Omitted bounds keep the current
+view, and `null` restores `home`. The view is clamped to `home` and the
+zoom limit like a user change, and the reply holds `changed` and the
+applied `view`. Programmatic changes queue no event. Non-finite or
+reversed bounds and keys of other nodes are rejected. Rust exposes
+`Session::set_chart_view` and `Session::chart_state`.
+
+Keyed resubmission keeps the view and the cursor. A zoomed view is clamped
+to the new authored ranges, and an unzoomed chart follows them, so a
+growing time range stays in view. A cursor whose point no longer exists is
+cleared.
+
+**Parts.** `chart-crosshair` layers over the guides, `chart-cursor` over
+the point marker, `chart-tooltip` over the tooltip box (dataset markers
+keep their colors), and `chart-selection` over the select band, whose
+default paint is reversed. The SVG export and the browser transport show
+the same cells, and the browser forwards hover, wheel and drag input.
 
 ### Inline images
 
