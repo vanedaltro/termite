@@ -386,6 +386,12 @@ Five bordered stat panels with colored values, a one-row sparkline with per-samp
 
 ![Termite database monitor with five stat panels, a load strip, four Braille time-series charts and a job table](docs/screenshots/app-monitor.png)
 
+#### Live metrics
+
+A big-digit clock and load headline above a chart whose X axis follows the newest sample with elapsed-time labels, and a rolling two-row sparkline. Each tick appends one point per series with `append_chart_points` instead of resubmitting the scene, so only the chart's changed cells reach the terminal. `--svg` exports a fixed frame.
+
+![Termite live metrics with a big-digit clock and load percentage above a following Braille chart and a rolling sparkline](docs/screenshots/app-live.png)
+
 #### Calculator
 
 A working calculator: a right-aligned Digits display above a stylesheet-styled grid of buttons, with a double-width zero and colored function and operator keys. It accepts mouse clicks and the keyboard (digits, `.`, `+ - * /`, `=` or Enter, `c`, `n` for +/-, `%` and Backspace).

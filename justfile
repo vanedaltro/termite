@@ -258,7 +258,7 @@ workspace:
 showcase scene="notes" *args:
     cargo run --locked -p termite-tui --example showcase -- {{ scene }} {{ args }}
 
-# An example app: launcher, requests, monitor or calculator.
+# An example app: launcher, requests, monitor, calculator or live.
 [group('run')]
 app name="calculator" *args:
     cargo run --locked -p termite-tui --example {{ name }} -- {{ args }}
@@ -340,7 +340,7 @@ screenshots:
     #!/usr/bin/env bash
     set -euo pipefail
     cargo build --quiet --locked -p termite-tui --example showcase --example launcher \
-        --example requests --example monitor --example calculator \
+        --example requests --example monitor --example calculator --example live \
         --example tutorial_1 --example tutorial_2 --example tutorial_3 --example tutorial_4 \
         --example image_viewer
     out=$(mktemp -d)
@@ -349,7 +349,7 @@ screenshots:
         target/debug/examples/showcase "$scene" --svg > "$out/$scene.svg"
         render "$out/$scene.svg" "showcase-$scene"
     done
-    for app in launcher requests monitor calculator; do
+    for app in launcher requests monitor calculator live; do
         target/debug/examples/$app --svg > "$out/$app.svg"
         render "$out/$app.svg" "app-$app"
     done

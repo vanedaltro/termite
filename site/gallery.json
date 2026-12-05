@@ -7,6 +7,13 @@
     "command": "just app monitor"
   },
   {
+    "image": "app-live.png", "width": 992, "height": 736,
+    "title": "Live metrics",
+    "caption": "A big-digit clock and load headline above a chart whose X axis follows the newest sample with elapsed-time labels, and a rolling sparkline. Each tick appends one point instead of resubmitting the scene.",
+    "alt": "Termite live metrics with a big-digit clock and load percentage above a following Braille chart and a rolling sparkline",
+    "command": "just app live"
+  },
+  {
     "image": "app-requests.png", "width": 1920, "height": 1280, "teaser": true,
     "title": "Request console",
     "caption": "A floating method select, a URL field, a gradient progress bar and a collection tree. Tabs hold a header table and a key field with inline completion; the response is a line-numbered JSON document with lexical colors.",

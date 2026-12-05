@@ -68,6 +68,9 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `snapshot_text` | None | `version` (`1`) and `text`, the current frame as [snapshot text](#snapshot-testing) (ABI 1.127) |
 | `snapshot_diff` | `expected`, optional `actual` and `name` | `equal`, `differing_cells`, the readable `diff`, and the HTML `report` (ABI 1.127) |
 | `feature_capabilities` | None | `features`, the sorted names of the supported [document features](#discover-document-features) |
+| `append_chart_points` | `key` of a chart presentation, `dataset` index or legend name, `points` with `x` and `y` | `length` and `dropped` ([live series](#live-series), ABI 1.NEXT) |
+| `append_sparkline_samples` | `key` of a sparkline presentation, `samples`, optional `capacity` | `length` and `dropped` ([live series](#live-series), ABI 1.NEXT) |
+| `set_big_text` | `key` of a `big_text` node and `text` | `changed` ([big-digit text](#big-digit-text), ABI 1.NEXT) |
 
 ## Discover document features
 
@@ -628,6 +631,7 @@ ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, 
 - Tables support `table-header-cursor`, `table-header-hover`, `table-fixed-cursor`, and `table-fixed-hover`. Header parts apply to the column header of the cursor's column in cell or column selection, to the row label of the cursor's row in cell or row selection, and to hovered header and label cells. Fixed parts apply to body cells in pinned rows or pinned columns that are under the cursor or hovered. Cursor parts require a focused table with a visible cursor and layer over hover parts, which layer over each cell's resolved paint, including padding. Footer cells keep their paint.
 - ABI 1.124 adds cursor parts for tabs, trees and tables. `tab-active` layers over the active tab's caption, including its padding and any `active_underline`, in a `tabs` pane header. Its default paint is cyan and bold, with an indexed color 4 background while the panes have focus, so `#tabs:focus { tab-active-background: #000080; }` replaces only the focused background. `tab-track` layers over the dim bar of a tab track, and `tab-indicator` over the cyan run under the active tab. `tree-cursor` layers over the cyan, bold paint of the focused tree's cursor row, under the directory parts. `table-cursor` overrides the table's `cursor_style` field by field, so its colors still follow the cursor's `foreground_priority` and `background_priority` against cell colors, and its text flags layer over the cursor cells' spans, under the header and fixed band parts. These parts appear only where the default cursor paint appears: an unfocused tree or table shows no cursor and so paints neither part. Collapsible pane titles keep their paint.
 - ABI 1.130 gives [split](#split-panes) dividers `splitter-divider`, `splitter-divider-hover` and `splitter-divider-active`. The first layers over every divider's default paint, the hover part over a divider under the pointer, and the active part over a dragged divider or the focused split's active divider, which also takes the hover part.
+- ABI 1.NEXT gives [big-digit text](#big-digit-text) the `glyph` part. It styles the ink cells of the large glyphs, and of the plain fallback text, and leaves blank cells with the node's own colors.
 - Markdown viewers support `markdown-strong`, `markdown-emphasis`, `markdown-strike`, `markdown-code`, `markdown-table-header`, and `markdown-table-line`. They layer in that order over each span's rendered style, so `markdown-strike-style: not strike` removes the strike. `markdown-code` styles inline code, and `markdown-table-line` styles the ` │ ` cell separators. Wrapping, heading rows, link targets, and streamed appends use the same rendered text. ABI 1.121 gives static `markdown` text nodes the same six parts in the same order, resolved in the node's own state, so `#notes:hover { markdown-code-color: blue; }` applies while the pointer is over the node and `!important` wins over `:hover`. Wrapping, resize and stylesheet reloads repaint the parts, and a node without Markdown part declarations keeps its rendered styles.
 
 Labels, rich text, markup, and button captions support `text-align` with `start`, `left`, `center`, `end`, `right`, or `justify`. Use `text-wrap: wrap` to break between words and `nowrap` to skip word wrapping. Leading spaces remain part of the first line's text. `text-overflow` selects grapheme-aware `fold`, `clip`, or `ellipsis` for long lines or words. Ellipsis mode also marks overflow caused by spaces at the end of a paragraph. Soft-wrapped lines can justify, and the final line of a paragraph starts at the left. A matching alignment declaration overrides the text value's alignment, and `initial` restores it. An explicit rich-text row reservation still controls the widget height. Text targets follow their painted cells, and an ellipsis has no target.
@@ -756,6 +760,7 @@ In ABI 1.80, any node can also set `maximizable` to allow or forbid [screen maxi
 | `scroll` | `columns` and `rows` of the content extent, optional `x` and `y` offsets, and `content` node |
 | `split` | `panes` containing `node`, optional `size`, `min`, `max`, `collapsible` and `collapsed`, and optional `orientation`, `step` and `keyboard` ([split panes](#split-panes), ABI 1.130) |
 | `canvas` | `commands` containing `x`, `y`, `text`, and `style` |
+| `big_text` | `text`, optional `font` (`block` or `half`) and `align` (`start`, `center` or `end`) ([big-digit text](#big-digit-text), ABI 1.NEXT) |
 
 A grid track is `{"cells": 4}` or `{"fraction": 1}`. The grid reserves gutters first, then allocates fixed tracks in declaration order. It divides the remaining cells by fractional weight and assigns leftover cells to the first positive fractional tracks in declaration order. A child spanning multiple tracks occupies the intervening gutters. Dock edges are `top`, `right`, `bottom`, and `left`. Each dock reserves its length from the area remaining after earlier docks, and the content receives the final rectangle.
 
@@ -1886,6 +1891,93 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   `DrawingStep`, `MarkerBatch`, `MarkerShape`, and `MarkerMode`.
 - ABI 1.129 adds `image`, which shows a PNG or JPEG raster image. See
   [inline images](#inline-images).
+
+### Live series
+
+ABI 1.NEXT adds rolling buffers, so a streaming chart or sparkline grows by
+appending points instead of resubmitting the scene. The request carries only
+the new points, and the work is proportional to the retained window.
+
+A chart `presentation` accepts an optional `live` object:
+
+- `capacity` keeps at most that many points per dataset, dropping the
+  oldest first. Zero is rejected.
+- `window` keeps the X span behind each dataset's newest point. One older
+  point stays so a line still enters from the left edge. It must be
+  positive and finite.
+- `follow: true` slides the X axis so its maximum is the newest point of
+  any dataset, keeping the declared span, so the right edge always shows
+  "now". Before any point arrives the declared range is shown. Without a
+  `window`, a following chart trims at its own span.
+- `time_labels` replaces the X ticks with `tick_count` (default 3, at least
+  2) labels evenly spaced from the axis minimum to its maximum. X values are
+  read as seconds: `clock` shows `HH:MM:SS` of the value modulo one day,
+  `clock_minutes` shows `HH:MM`, and `elapsed` shows the time before the
+  right edge, such as `-1m30s`, `-30s` and `now`. Pass local seconds (Unix
+  seconds plus the UTC offset) for local clock labels. The axis `alignment`
+  and `style` apply to the generated labels.
+
+`append_chart_points` takes the chart's `key`, a `dataset` given as its
+index or the plain text of its legend name (the first match wins), and
+`points` as finite `x` and `y` numbers. X values must not decrease within
+the batch or before the dataset's last point. The window is trimmed first,
+then the capacity, and the reply reports the retained `length` and the
+`dropped` count. An unknown dataset, a non-finite value or a decreasing X
+value rejects the request without a change, as does a key that is not a
+chart presentation. The component keeps its identity and only paint is
+invalidated, so the terminal rewrites only the chart's changed cells. An
+empty `points` list succeeds without a change. `widget_state` on a chart
+presentation reports `kind: "chart"`, the displayed `x` range and, for each
+dataset, its `points` count and `newest` point (or `null`).
+
+`append_sparkline_samples` takes the `key` of a sparkline with a
+`presentation` (or one with null or styled samples), and `samples` as
+integers, `null` for absent samples, or objects with `value`, `style` and
+`attributes`. It keeps the newest `capacity` samples, the sparkline's
+`columns` by default, so the newest sample is always in view. A zero
+capacity is rejected, and a plain integer sparkline, which is static text,
+rejects appends.
+
+Rust exposes `ChartLive`, `ChartTimeLabels`, `ChartPresentation::with_live`,
+`Session::append_chart_points` with a `ChartDatasetSelector` (an index or a
+name), `Session::append_sparkline_samples`, the `SeriesAppend` reply and
+`ChartPresentation::displayed_x_axis`. The alloc-only renderer exposes
+`Sparkline::push_samples`.
+
+```json
+{"op":"append_chart_points","key":20,"dataset":"cpu","points":[{"x":1712.5,"y":63}]}
+```
+
+### Big-digit text
+
+ABI 1.NEXT adds `big_text`, which draws short text such as a clock or a
+headline number as large block-character glyphs. `font` selects `block`
+(default), a 3 by 5 pixel font with one full block per pixel that measures
+five rows, or `half`, a 5 by 7 pixel font drawn with upper and lower half
+blocks that measures four rows. Digits, `A` to `Z` (lower case is drawn as
+upper case), space and `: . , - + % / = ! ? ( ) ' _` have large forms;
+colons, periods and commas are one column wide. One blank column separates
+glyphs, and any other grapheme is painted literally on the bottom row with
+blank cells above. The node measures the large form, so `width: auto`
+fits it. `align` places the rows at the `start`, `center` or `end` of the
+area. When the area is narrower than the large form or shorter than the
+font, the text is painted as one row of plain text with the same style and
+alignment. Glyph shapes never depend on color, so they stay legible with
+`NO_COLOR` and monochrome palettes. The `glyph` widget part styles the ink
+cells. Text with control characters is rejected.
+
+`set_big_text` replaces the text of a mounted `big_text` node and returns
+`{"changed": bool}`. It validates before committing, keeps the component
+identity and relayouts only when the measured width changes. `widget_state`
+reports `kind: "big_text"`, `text`, `font`, the large form's `columns` and
+`rows`, and `fallback` when the plain text is showing. Its stylesheet type
+is `big_text`. Rust exposes `BigText`, `BigTextFont`, `Node::big_text`,
+`Session::set_big_text` and `Session::big_text`; `BigText` lives in the
+alloc-only `termite-render` crate.
+
+```json
+{"kind":"big_text","key":10,"text":"10:42:07","font":"half","align":"center"}
+```
 
 ### Inline images
 

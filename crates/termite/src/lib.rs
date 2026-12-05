@@ -2,12 +2,14 @@
 mod authoring;
 #[cfg(not(target_arch = "wasm32"))]
 mod backend_output;
+mod big_text;
 mod border_merge;
 mod breakpoints;
 #[cfg(feature = "web")]
 pub mod browser;
 mod calendar;
 mod chart;
+mod chart_live;
 mod chart_presentation;
 mod choice;
 mod chrome;
@@ -92,6 +94,7 @@ pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use breakpoints::{Breakpoint, Breakpoints};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
+pub use chart_live::{ChartDatasetSelector, ChartLive, ChartTimeLabels, SeriesAppend};
 pub use chart_presentation::{
     ChartAlignment, ChartAxis, ChartDataset, ChartDatasetKind, ChartLegend, ChartLegendLimit,
     ChartLegendPosition, ChartPresentation,
@@ -212,6 +215,7 @@ pub use termite_render::{
     TextStyle, TextTarget, Underline, WallTime, WallTimeError, escape_markup, sparkline,
     sparkline_buckets,
 };
+pub use termite_render::{BigText, BigTextFont};
 pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
 pub use tooltip::{TooltipOptions, TooltipState};
 pub use tree::{Tree, TreeChildren, TreeEntry};

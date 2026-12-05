@@ -20,3 +20,18 @@ def column(key, *children):
 
 def table_row(key, cells):
     return {"key": key, "cells": {str(column_id): text for column_id, text in cells.items()}}
+
+
+def big_text(key, text, *, font=None, align=None):
+    """Large block-character text: ``font`` is ``"block"`` or ``"half"``."""
+    node = {"key": key, "kind": "big_text", "text": text}
+    if font is not None:
+        node["font"] = font
+    if align is not None:
+        node["align"] = align
+    return node
+
+
+def chart_points(points):
+    """Encode ``(x, y)`` pairs for ``append_chart_points`` and chart datasets."""
+    return [{"x": x, "y": y} for x, y in points]

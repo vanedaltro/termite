@@ -381,6 +381,7 @@ async function verify() {
         await verifyScreenOverlay(page);
         await verifySyntax(page);
         await verifyChartPresentation(page);
+        await verifyLiveSeries(page);
         await verifyScrollMotion(page);
         await verifyScrollAnchor(page);
         await verifyTabTrack(page);
@@ -948,6 +949,55 @@ async function verifyChartPresentation(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified chart presentation ticks, overlay legend toggling, dataset styles and resize");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifyLiveSeries(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--live-series"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 192, height: 192});
+        await page.goto(url);
+        const rows = () => page.evaluate(() => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return Array.from({length: cells.length / columns}, (_, row) =>
+                cells.slice(row * columns, (row + 1) * columns).map((cell) => cell.symbol || "").join(""));
+        });
+        const rowIs = (row, text) => page.waitForFunction(([row, text]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 24 && frame.cells.slice(row * 24, (row + 1) * 24)
+                .map((cell) => cell.symbol || "").join("") === text;
+        }, [row, text]);
+        // The big zero and the first point at the right edge of the followed axis.
+        await rowIs(1, "███                     ");
+        await rowIs(11, "  -8s                now");
+        await rowIs(10, " └──────────────────────");
+        const before = await rows();
+        assert.equal(before[9], "0│                     *");
+        // Each tick appends one point: the counter grows and the line slides left.
+        for (let tick = 1; tick <= 3; tick += 1) {
+            await page.mouse.click(1 * 8 + 4, 8);
+            await page.waitForFunction((tick) => window.termiteFrames.filter(
+                (event) => event.outcome.action === 82).length === tick, tick);
+        }
+        await rowIs(1, "███                     ");
+        await rowIs(2, "  █                     ");
+        const after = await rows();
+        assert.notDeepEqual(after.slice(6, 10), before.slice(6, 10));
+        assert.ok(after.slice(6, 10).some((row) => row.endsWith("*")), after.join("\n"));
+        assert.deepEqual(after.slice(10), before.slice(10));
+        const glyph = await page.evaluate(() => window.lastTermiteFrame.cells[24].foreground);
+        assert.equal(glyph, "#00ff00");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified live chart appends, the followed axis and big-digit text updates");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

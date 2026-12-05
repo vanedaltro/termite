@@ -103,6 +103,24 @@ impl Sparkline {
                 .all(|symbol| !symbol.is_control() && symbol.width() == Some(1))
     }
 
+    /// Append samples to a rolling buffer that keeps the newest `capacity`
+    /// samples, and return how many of the oldest samples were dropped.
+    /// The cost is proportional to the retained buffer, never to the history
+    /// pushed before it, so a live series can push one sample per frame
+    /// instead of resubmitting the whole sparkline. A zero capacity keeps
+    /// one sample.
+    pub fn push_samples(
+        &mut self,
+        samples: impl IntoIterator<Item = SparklineSample>,
+        capacity: usize,
+    ) -> usize {
+        let capacity = capacity.max(1);
+        self.samples.extend(samples);
+        let excess = self.samples.len().saturating_sub(capacity);
+        self.samples.drain(..excess);
+        excess
+    }
+
     /// Selects the bucket summary presentation with the given reducer.
     pub fn with_summary(mut self, summary: SparklineSummary) -> Self {
         self.summary = Some(summary);

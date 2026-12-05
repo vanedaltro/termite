@@ -3,6 +3,7 @@
 
 extern crate alloc;
 
+mod big_text;
 mod buffer;
 mod clock;
 mod geometry;
@@ -13,6 +14,7 @@ mod sparkline;
 mod style;
 mod visual;
 
+pub use big_text::{BigText, BigTextFont};
 pub use buffer::{CellBuffer, replace_cells};
 pub use clock::{ClockFormat, ClockFormatError, WallTime, WallTimeError};
 pub use geometry::{Rect, Size};

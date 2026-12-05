@@ -133,10 +133,12 @@ pub(crate) enum Part {
     SplitterDivider,
     SplitterDividerHover,
     SplitterDividerActive,
+    /// Ink cells of big text (ABI 1.NEXT).
+    Glyph,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::SplitterDividerActive as usize + 1;
+    pub(crate) const COUNT: usize = Self::Glyph as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -182,6 +184,7 @@ impl Part {
         Self::SplitterDivider,
         Self::SplitterDividerHover,
         Self::SplitterDividerActive,
+        Self::Glyph,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -231,6 +234,7 @@ impl Part {
             Self::SplitterDivider => "splitter-divider",
             Self::SplitterDividerHover => "splitter-divider-hover",
             Self::SplitterDividerActive => "splitter-divider-active",
+            Self::Glyph => "glyph",
         }
     }
 }

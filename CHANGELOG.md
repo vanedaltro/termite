@@ -10,6 +10,24 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
+- Live time series (ABI 1.NEXT). A chart presentation takes an opt-in `live`
+  policy with a per-dataset point `capacity`, an X `window`, a `follow` flag
+  that slides the X axis so the newest point sits at the right edge, and
+  generated `clock`, `clock_minutes` or `elapsed` tick labels.
+  `append_chart_points` and `append_sparkline_samples` add points without
+  resubmitting the scene, reply with the retained length and dropped count,
+  and invalidate paint only. Rust adds `ChartLive`, `ChartTimeLabels`,
+  `ChartDatasetSelector`, `SeriesAppend`, `Session::append_chart_points`,
+  `Session::append_sparkline_samples` and the alloc-only
+  `Sparkline::push_samples`. `widget_state` reports a chart presentation's
+  displayed X range and per-dataset point counts.
+- Big-digit text (ABI 1.NEXT): a `big_text` node with a five-row `block` font
+  and a four-row `half` font, alignment, a plain-text fallback when the area
+  is too small, the `glyph` widget part and `set_big_text`. The layout is in
+  the alloc-only renderer (`BigText`, `BigTextFont`), and the embedded
+  example draws a big clock.
+- A `live` example with a big clock, a load headline, a following chart and a
+  rolling sparkline, and a `--live-series` browser demo mode.
 - Windows 10 and 11 support on x86_64 with the MSVC toolchain. Live sessions
   run in Windows Terminal and the console host through Crossterm (fullscreen,
   fixed and inline viewports, raw mode, keys, mouse capture, and resize as a

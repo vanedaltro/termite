@@ -268,6 +268,8 @@ pub struct ChartPresentation {
     pub datasets: Vec<ChartDataset>,
     /// `None` hides the legend explicitly.
     pub legend: Option<ChartLegend>,
+    /// Rolling-buffer and sliding-axis policy for live series (ABI 1.NEXT).
+    pub live: Option<crate::ChartLive>,
 }
 
 impl ChartPresentation {
@@ -278,6 +280,7 @@ impl ChartPresentation {
             y,
             datasets: Vec::new(),
             legend: Some(ChartLegend::default()),
+            live: None,
         }
     }
 
@@ -304,6 +307,7 @@ impl ChartPresentation {
             && self
                 .legend
                 .is_none_or(|legend| legend.width.valid() && legend.height.valid())
+            && self.live.is_none_or(|live| live.valid())
     }
 
     /// Render into `columns` by `height` cells, limited to `rows`.
@@ -312,6 +316,10 @@ impl ChartPresentation {
         let mut grid = Grid::new(columns, height);
         if columns == 0 || height == 0 || !self.valid() {
             return grid.into_text();
+        }
+        // A live chart paints a copy with its followed axis and time ticks.
+        if let Some(view) = self.live_view() {
+            return view.display(columns, height);
         }
         let layout = Layout::measure(self, columns, height);
         self.draw_axes(&mut grid, &layout);

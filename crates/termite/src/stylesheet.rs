@@ -503,6 +503,9 @@ enum Property {
     PartSplitterDividerActiveColor,
     PartSplitterDividerActiveBackground,
     PartSplitterDividerActiveStyle,
+    PartGlyphColor,
+    PartGlyphBackground,
+    PartGlyphStyle,
     Pointer,
     OffsetX,
     OffsetY,
@@ -807,6 +810,11 @@ impl Property {
             Self::PartSplitterDividerActiveColor,
             Self::PartSplitterDividerActiveBackground,
             Self::PartSplitterDividerActiveStyle,
+        ],
+        [
+            Self::PartGlyphColor,
+            Self::PartGlyphBackground,
+            Self::PartGlyphStyle,
         ],
     ];
     const OUTLINE: [Self; 4] = [
