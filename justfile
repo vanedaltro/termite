@@ -253,7 +253,7 @@ dashboard *args:
 workspace:
     cargo run --locked -p termite-tui --example workspace
 
-# An Array 07 showcase scene: notes, signals, controls, editor or split.
+# An Array 07 showcase scene: notes, signals, controls, editor, split or markets.
 [group('run')]
 showcase scene="notes" *args:
     cargo run --locked -p termite-tui --example showcase -- {{ scene }} {{ args }}
@@ -345,7 +345,7 @@ screenshots:
         --example image_viewer
     out=$(mktemp -d)
     render() { NODE_PATH="{{ node_path }}" node tests/render_screenshot.cjs "$1" "docs/screenshots/$2.png"; echo "docs/screenshots/$2.png"; }
-    for scene in notes signals controls editor split; do
+    for scene in notes signals controls editor split markets; do
         target/debug/examples/showcase "$scene" --svg > "$out/$scene.svg"
         render "$out/$scene.svg" "showcase-$scene"
     done

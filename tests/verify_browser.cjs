@@ -381,6 +381,7 @@ async function verify() {
         await verifyScreenOverlay(page);
         await verifySyntax(page);
         await verifyChartPresentation(page);
+        await verifySummaryCharts(page);
         await verifyScrollMotion(page);
         await verifyScrollAnchor(page);
         await verifyTabTrack(page);
@@ -948,6 +949,50 @@ async function verifyChartPresentation(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified chart presentation ticks, overlay legend toggling, dataset styles and resize");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+async function verifySummaryCharts(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--summary-charts"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 96, height: 160});
+        await page.goto(url);
+        const rowIs = (columns, row, text) => page.waitForFunction(([columns, row, text]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === columns && frame.cells.slice(row * columns, (row + 1) * columns)
+                .map((cell) => cell.symbol || "").join("") === text;
+        }, [columns, row, text]);
+        const cell = (column, row) => page.evaluate(([column, row]) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            const {symbol, foreground} = cells[row * columns + column];
+            return {symbol, foreground};
+        }, [column, row]);
+        // A hollow rising, a filled falling and a doji candle in green and red.
+        await rowIs(12, 1, "│     █    │");
+        await rowIs(12, 3, "║     █    ┼");
+        assert.equal((await cell(0, 3)).foreground, "#008000");
+        assert.equal((await cell(6, 3)).foreground, "#800000");
+        // The half-block pie keeps its 2:1 aspect: eight columns for four rows,
+        // with the first slice on the right.
+        await rowIs(12, 6, "   ▄████▄   ");
+        await rowIs(12, 9, "   ▀████▀   ");
+        assert.equal((await cell(4, 7)).foreground, "#800080");
+        assert.equal((await cell(8, 7)).foreground, "#008080");
+        // A wider viewport moves the candles apart and recenters the pie.
+        await page.setViewportSize({width: 160, height: 160});
+        await rowIs(20, 3, "║         █        ┼");
+        await rowIs(20, 6, "       ▄████▄       ");
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified candlestick bodies, the aspect-corrected pie and their reprojection on resize");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

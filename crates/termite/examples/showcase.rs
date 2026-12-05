@@ -8,6 +8,10 @@ use termite::{
     RichText, Rule, RuleStroke, SelectAppearance, SelectPresentation, SeriesKind, Session,
     Shortcut, Size, Split, SplitLength, SplitPane, Style, TextStyle, Theme, Widget,
 };
+// The markets scene: candlesticks, box plots and a donut (ABI 1.NEXT).
+use termite::{
+    BoxStats, Candle, ChartAxis, ChartBox, ChartDataset, ChartPresentation, PieChart, PieSlice,
+};
 
 const APPEND: u64 = 1;
 const QUIT: u64 = 2;
@@ -57,6 +61,13 @@ const CSS: &str = "
     tooltip { background: #24406a; color: #e6eefb; }
     Split { splitter-divider-color: #32476b; splitter-divider-hover-color: #81b8ff; splitter-divider-active-color: #67e8c0; }
     .selected { background: #1a2b48; }
+    #markets { layout: horizontal; height: 1fr; }
+    #candles { width: 1fr; margin-right: 1; }
+    #spread { width: 26; margin-right: 1; }
+    #share { width: 30; }
+    Chart { candle-rising-color: #67e8c0; candle-falling-color: #ff8f8f; candle-volume-color: #4a6a9e;
+            box-plot-color: #81b8ff; box-median-color: #ffc978; box-outlier-color: #ff8f8f;
+            pie-center-color: #e6eefb; pie-legend-color: #adc4e5; pie-other-color: #5d7194; }
 ";
 
 fn markup(key: u64, content: &str) -> Node {
@@ -600,6 +611,7 @@ enum Scene {
     Controls,
     Editor,
     Split,
+    Markets,
 }
 
 fn main() -> Result<(), Error> {
@@ -612,6 +624,8 @@ fn main() -> Result<(), Error> {
         Scene::Editor
     } else if args.iter().any(|arg| arg == "split") {
         Scene::Split
+    } else if args.iter().any(|arg| arg == "markets") {
+        Scene::Markets
     } else {
         Scene::Notes
     };
@@ -622,7 +636,7 @@ fn main() -> Result<(), Error> {
         Session::live_with_input(
             Theme::default(),
             InputModes {
-                mouse: scene != Scene::Signals,
+                mouse: !matches!(scene, Scene::Signals | Scene::Markets),
                 ..InputModes::default()
             },
         )?
@@ -638,6 +652,7 @@ fn main() -> Result<(), Error> {
         Scene::Controls => controls(),
         Scene::Editor => editor_scene(),
         Scene::Split => workspace(),
+        Scene::Markets => markets(),
     })?;
     bind(&mut session, KeySymbol::Escape, QUIT, "Exit")?;
     match scene {
@@ -649,7 +664,7 @@ fn main() -> Result<(), Error> {
         )?,
         Scene::Controls => start_controls(&mut session, svg)?,
         Scene::Editor => start_editor(&mut session)?,
-        Scene::Signals | Scene::Split => {}
+        Scene::Signals | Scene::Split | Scene::Markets => {}
     }
     loop {
         let frame = session.draw()?;
@@ -673,4 +688,106 @@ fn main() -> Result<(), Error> {
         }
     }
     session.close()
+}
+
+// ─── Markets: candlesticks, box plots and a donut ──────────────────────────
+
+/// Twenty hourly candles of relay credit prices with traded volume.
+fn credit_candles() -> Vec<Candle> {
+    let mut close = 102.0f64;
+    (0..20)
+        .map(|hour| {
+            let t = f64::from(hour);
+            let open = close;
+            close = 104.0 + (t / 3.1).sin() * 7.0 + (t * 1.7).cos() * 2.5;
+            let high = open.max(close) + 1.0 + (t * 2.3).sin().abs() * 2.0;
+            let low = open.min(close) - 1.0 - (t * 1.3).cos().abs() * 2.0;
+            let volume = 6.0 + ((t * 0.9).sin() * 40.0).abs() + (close - open).abs() * 8.0;
+            // Hour 13 opens and closes at the same price: a doji.
+            let close_at = if hour == 13 { open } else { close };
+            Candle::new(t, open, high, low, close_at).with_volume(volume)
+        })
+        .collect()
+}
+
+/// Deterministic latency samples for one station, in milliseconds.
+fn latencies(seed: f64, center: f64, spread: f64) -> Vec<f64> {
+    (0..40)
+        .map(|index| {
+            let t = f64::from(index) + seed;
+            center + (t * 2.39).sin() * spread + (t * 0.71).cos() * spread * 0.4
+        })
+        .chain([center + spread * 3.2])
+        .collect()
+}
+
+fn markets() -> Node {
+    let candles = ChartPresentation::new(
+        14,
+        ChartAxis::new(-0.5, 19.5).with_ticks([
+            RichText::plain("06:00"),
+            RichText::plain("16:00"),
+            RichText::plain("now"),
+        ]),
+        ChartAxis::new(90.0, 116.0).with_ticks([
+            RichText::plain("90"),
+            RichText::plain("103"),
+            RichText::plain("116"),
+        ]),
+    )
+    .without_legend()
+    .with_dataset(ChartDataset::candlestick(credit_candles()));
+    let spread = ChartPresentation::new(
+        14,
+        ChartAxis::new(-0.5, 3.5),
+        ChartAxis::new(0.0, 40.0).with_ticks([RichText::plain("0"), RichText::plain("40")]),
+    )
+    .without_legend()
+    .with_dataset(ChartDataset::box_plot([
+        ChartBox::from_samples(0.0, latencies(0.0, 12.0, 3.0)).with_label("N"),
+        ChartBox::from_samples(1.0, latencies(5.0, 18.0, 4.5)).with_label("P"),
+        ChartBox::from_samples(2.0, latencies(9.0, 9.0, 2.0)).with_label("W"),
+        ChartBox::new(
+            3.0,
+            BoxStats::new(14.0, 20.0, 24.0, 27.0, 33.0).with_outliers([38.0]),
+        )
+        .with_label("S"),
+    ]));
+    let share = PieChart::new(
+        14,
+        [
+            PieSlice::new("Telemetry", 46.0),
+            PieSlice::new("Imaging", 31.0),
+            PieSlice::new("Control", 15.0),
+            PieSlice::new("Voice", 2.0),
+            PieSlice::new("Beacon", 1.5),
+        ],
+    )
+    .with_hole(0.55)
+    .with_center_label("96 GB")
+    .with_other(0.05, "Other")
+    .with_legend(termite::PieLegendPosition::Bottom);
+    let panels = Node::row(
+        80,
+        vec![
+            Node::chart_presentation(81, candles)
+                .identified("candles")
+                .class("panel")
+                .with_border_title(RichText::plain(" Relay credits  /  OHLC ")),
+            Node::chart_presentation(82, spread)
+                .identified("spread")
+                .class("panel")
+                .with_border_title(RichText::plain(" Latency ms ")),
+            Node::pie_chart(83, share)
+                .identified("share")
+                .class("panel")
+                .with_border_title(RichText::plain(" Downlink share ")),
+        ],
+    )
+    .identified("markets");
+    shell(
+        "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]RELAY MARKET  /  LAST 20 HOURS[/]",
+        panels,
+        "Candlesticks with volume   ·   Tukey box plots   ·   Donut with merged slices   Esc  Exit",
+    )
 }

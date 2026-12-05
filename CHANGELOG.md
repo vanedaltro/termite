@@ -34,6 +34,21 @@ operations, so clients built against an older 1.x ABI keep working.
   pseudoconsole, and installs the wheel in fresh environments.
 - `tests/replay_fixtures.py --consumer NAME=COMMAND` replays the fixtures
   through further dashboard consumers and compares their replies.
+- Candlestick, box plot and pie charts (ABI 1.NEXT). Chart presentations
+  accept `candlestick` datasets (open, high, low and close per X with
+  hollow rising and filled falling bodies, doji ticks and optional dim
+  volume bars) and `box_plot` datasets (precomputed statistics or raw
+  samples summarized with interpolated quartiles and 1.5 IQR whiskers,
+  vertical or horizontal, with outlier markers and category labels). The
+  new `pie` node draws pie and donut charts with a subcell raster, 2:1 cell
+  aspect correction, a start angle, a center label, a legend of
+  percentages, merged "Other" slices and distinct fill patterns under
+  `NO_COLOR`. Stylesheet parts `candle-rising`, `candle-falling`,
+  `candle-volume`, `box-plot`, `box-median`, `box-outlier`, `pie-center`,
+  `pie-legend` and `pie-other` restyle them, and `widget_state` reports
+  candle directions, box statistics and pie shares. In Rust, use
+  `ChartDataset::candlestick`, `ChartDataset::box_plot` and
+  `Node::pie_chart`. The showcase gains a `markets` scene.
 
 ### Changed
 
