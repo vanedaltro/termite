@@ -518,6 +518,16 @@ impl Node {
         Self::new(key, Kind::BigText(Box::new(text)))
     }
 
+    /// Draw a focusable chart presentation with a crosshair, tooltip, zoom
+    /// and pan. See [`crate::ChartInteraction`].
+    pub fn interactive_chart(
+        key: Key,
+        chart: crate::ChartPresentation,
+        interaction: crate::ChartInteraction,
+    ) -> Self {
+        Self::widget(key, Widget::interactive_chart(chart, interaction))
+    }
+
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
         Self::new(key, Kind::Canvas(commands))
     }
@@ -1242,7 +1252,7 @@ impl Node {
             Kind::Widget(Widget::Tree(_)) => ComponentKind::Tree,
             Kind::Widget(Widget::Table(_)) => ComponentKind::Table,
             Kind::Widget(Widget::Calendar(_)) => ComponentKind::Calendar,
-            Kind::Widget(Widget::Chart(_))
+            Kind::Widget(Widget::Chart(_) | Widget::InteractiveChart(_))
             | Kind::MarkedChart { .. }
             | Kind::ChartPresentation(_)
             | Kind::CellPlot(_) => ComponentKind::Chart,

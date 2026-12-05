@@ -12,6 +12,7 @@ mod cell_plot;
 mod chart;
 // Categorical bars and histograms (ABI 1.131).
 mod chart_bars;
+mod chart_interaction;
 mod chart_live;
 mod chart_presentation;
 mod choice;
@@ -103,6 +104,10 @@ pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use chart_bars::{
     BarChart, BarLayout, BarOrientation, BarSeries, Histogram, HistogramBinning, HistogramBins,
     MAX_HISTOGRAM_BINS,
+};
+pub use chart_interaction::{
+    ChartCrosshair, ChartCursor, ChartDrag, ChartInteraction, ChartInteractionState, ChartView,
+    ChartZoom, DEFAULT_MAX_ZOOM, InteractiveChart,
 };
 pub use chart_live::{ChartDatasetSelector, ChartLive, ChartTimeLabels, SeriesAppend};
 pub use chart_presentation::{

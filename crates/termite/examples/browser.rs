@@ -5,16 +5,17 @@ use std::{
 
 use termite::{
     AttributedRichText, BindingScope, Breakpoints, Chart, ChartAlignment, ChartAxis, ChartDataset,
-    ChartDatasetKind, ChartLegend, ChartLegendLimit, ChartLegendPosition, ChartPoint,
-    ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind, ClockFormat, Color,
-    DrawingShape, DrawingStep, EditEvent, EditMode, Editor, Event, FieldInputType,
-    FieldRestriction, FooterGroup, FooterOptions, FooterPresentation, GradientStop, HeaderAction,
-    HeaderClock, HeaderOptions, InteractionInput, KeyBinding, KeySymbol, Keymap, LoadingCover,
-    MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification, NotificationSeverity,
-    Pane, Point, PointerButton, PointerKind, ProgressBar, RichText, RuntimeEvent, ScrollMotion,
-    ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut, Size, Split, SplitLength,
-    SplitPane, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle, TextTarget, Theme,
-    TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, WidgetOutcome, browser::BrowserHost,
+    ChartDatasetKind, ChartInteraction, ChartLegend, ChartLegendLimit, ChartLegendPosition,
+    ChartPoint, ChartPresentation, ChartRange, ChartSeries, Choice, ChoiceItem, ChoiceKind,
+    ClockFormat, Color, DrawingShape, DrawingStep, EditEvent, EditMode, Editor, Event,
+    FieldInputType, FieldRestriction, FooterGroup, FooterOptions, FooterPresentation, GradientStop,
+    HeaderAction, HeaderClock, HeaderOptions, InteractionInput, KeyBinding, KeySymbol, Keymap,
+    LoadingCover, MarkerBatch, MarkerMode, MarkerShape, Modifiers, Node, Notification,
+    NotificationSeverity, Pane, Point, PointerButton, PointerKind, ProgressBar, RichText,
+    RuntimeEvent, ScrollMotion, ScrollOptions, SelectPresentation, SeriesKind, Session, Shortcut,
+    Size, Split, SplitLength, SplitPane, SystemCommands, TabStrip, TabTrack, TextSpan, TextStyle,
+    TextTarget, Theme, TooltipOptions, Tree, TreeChildren, TreeEntry, Widget, WidgetOutcome,
+    browser::BrowserHost,
 };
 use termite::{ListItem, StructuredList};
 
@@ -47,6 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let structured = std::env::args().any(|argument| argument == "--structured-list");
     let devtools = std::env::args().any(|argument| argument == "--devtools");
     let split_panes = std::env::args().any(|argument| argument == "--split-panes");
+    let chart_interaction = std::env::args().any(|argument| argument == "--chart-interaction");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
@@ -93,6 +95,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if split_panes {
         session = Session::headless(Size::new(24, 6), Theme::default())?;
         configure_split_panes(&mut session)?;
+    } else if chart_interaction {
+        session = Session::headless(Size::new(21, 8), Theme::default())?;
+        configure_chart_interaction(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--keymaps") {
         session = Session::headless(Size::new(30, 4), Theme::default())?;
         configure_keymaps(&mut session)?;
@@ -241,7 +246,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 _ => {}
             }
         }
-        while split_panes && let Some(event) = session.poll_widget()? {
+        while (split_panes || chart_interaction)
+            && let Some(event) = session.poll_widget()?
+        {
             eprintln!("Widget(key={}, {:?})", event.key, event.outcome);
         }
         while structured && let Some(event) = session.poll_widget()? {
@@ -712,6 +719,42 @@ fn configure_widget_parts(session: &mut Session) -> Result<(), termite::Error> {
         ],
     ))?;
     session.focus(2)
+}
+
+/// An interactive chart above a button: hover shows the crosshair and
+/// tooltip, the wheel zooms and a drag pans.
+fn configure_chart_interaction(session: &mut Session) -> Result<(), termite::Error> {
+    session.set_stylesheet("Chart { chart-cursor-color: #ff0000; }")?;
+    let chart = ChartPresentation::new(
+        7,
+        ChartAxis::new(0.0, 8.0).with_ticks([RichText::plain("0"), RichText::plain("8")]),
+        ChartAxis::new(0.0, 4.0).with_ticks([RichText::plain("0"), RichText::plain("4")]),
+    )
+    .without_legend()
+    .with_dataset(
+        ChartDataset::new(
+            ChartDatasetKind::Line,
+            [(0.0, 0.0), (2.0, 2.0), (4.0, 4.0), (6.0, 2.0), (8.0, 0.0)],
+        )
+        .with_name(RichText::plain("a")),
+    )
+    .with_dataset(
+        ChartDataset::new(
+            ChartDatasetKind::Scatter,
+            [(1.0, 3.0), (5.0, 1.0), (7.0, 3.0)],
+        )
+        .with_name(RichText::plain("b")),
+    );
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::interactive_chart(2, chart, ChartInteraction::default()),
+            Node::button(3, "Other", 5),
+        ],
+    ))?;
+    // Keep keyboard focus on the button so only hovering shows the crosshair.
+    session.draw()?;
+    session.focus(3)
 }
 
 /// An identified F1 binding that the F3 binding moves to F2 through a keymap.
