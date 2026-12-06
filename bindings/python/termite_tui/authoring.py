@@ -1,28 +1,34 @@
 """Compose nodes for Termite's document protocol."""
 
+from __future__ import annotations
+
 from dataclasses import asdict
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
+
+Node = Dict[str, Any]
 
 
-def label(key, text, style=None):
-    node = {"key": key, "kind": "label", "text": text}
+def label(key: int, text: str, style: Any = None) -> Node:
+    node: Node = {"key": key, "kind": "label", "text": text}
     if style is not None:
         node["style"] = asdict(style)
     return node
 
 
-def row(key, *children):
+def row(key: int, *children: Node) -> Node:
     return {"key": key, "kind": "row", "children": list(children)}
 
 
-def column(key, *children):
+def column(key: int, *children: Node) -> Node:
     return {"key": key, "kind": "column", "children": list(children)}
 
 
-def table_row(key, cells):
+def table_row(key: int, cells: Mapping[Any, str]) -> Node:
     return {"key": key, "cells": {str(column_id): text for column_id, text in cells.items()}}
 
 
-def bar_chart(key, rows, series, categories=(), **options):
+def bar_chart(key: int, rows: int, series: Iterable[Mapping[str, Any]],
+              categories: Iterable[str] = (), **options: Any) -> Node:
     """A categorical bar chart (ABI 1.131).
 
     ``series`` holds dictionaries with ``values`` and optional ``name``,
@@ -34,7 +40,7 @@ def bar_chart(key, rows, series, categories=(), **options):
             "series": [dict(entry) for entry in series], **options}
 
 
-def histogram(key, rows, samples, **options):
+def histogram(key: int, rows: int, samples: Iterable[float], **options: Any) -> Node:
     """A histogram of raw samples (ABI 1.131).
 
     ``options`` passes ``bins`` or ``bin_width``, ``range``, ``cumulative``,
@@ -44,7 +50,8 @@ def histogram(key, rows, samples, **options):
     return {"key": key, "kind": "histogram", "rows": rows, "samples": list(samples), **options}
 
 
-def heatmap(key, values=None, *, calendar=None, **options):
+def heatmap(key: int, values: Optional[Iterable[Iterable[Optional[float]]]] = None, *,
+            calendar: Optional[Mapping[str, Any]] = None, **options: Any) -> Node:
     """A heatmap of rows of values, or a calendar of daily values (ABI 1.131).
 
     Pass ``values`` as rows of numbers or ``None``, or ``calendar`` as
@@ -53,17 +60,18 @@ def heatmap(key, values=None, *, calendar=None, **options):
     ``cell_width``, ``show_values``, ``decimals``, ``legend``, ``shading``
     and ``rows`` through unchanged.
     """
-    node = {"key": key, "kind": "heatmap", **options}
+    node: Node = {"key": key, "kind": "heatmap", **options}
     if calendar is not None:
         node["calendar"] = calendar
     else:
-        node["values"] = [list(row) for row in values]
+        node["values"] = [list(row) for row in values or ()]
     return node
 
 
-def big_text(key, text, *, font=None, align=None):
+def big_text(key: int, text: str, *, font: Optional[str] = None,
+             align: Optional[str] = None) -> Node:
     """Large block-character text: ``font`` is ``"block"`` or ``"half"``."""
-    node = {"key": key, "kind": "big_text", "text": text}
+    node: Node = {"key": key, "kind": "big_text", "text": text}
     if font is not None:
         node["font"] = font
     if align is not None:
@@ -71,6 +79,6 @@ def big_text(key, text, *, font=None, align=None):
     return node
 
 
-def chart_points(points):
+def chart_points(points: Iterable[Tuple[float, float]]) -> List[Dict[str, float]]:
     """Encode ``(x, y)`` pairs for ``append_chart_points`` and chart datasets."""
     return [{"x": x, "y": y} for x, y in points]

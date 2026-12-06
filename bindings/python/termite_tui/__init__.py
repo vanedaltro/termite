@@ -1,5 +1,7 @@
 """Python facade over Termite's versioned shared library."""
 
+from __future__ import annotations
+
 import ctypes as ct
 import json
 from dataclasses import dataclass
@@ -129,7 +131,7 @@ class Node:
     text: str = ""
     action: int = 0
     disabled: bool = False
-    style: Style = None
+    style: Optional[Style] = None
 
 
 @dataclass(frozen=True)
@@ -147,7 +149,7 @@ class Posted:
     tag: int
     payload: Optional[str] = None
 
-    def json(self):
+    def json(self) -> Any:
         """Decode the payload as JSON, or return None without one."""
         return None if self.payload is None else json.loads(self.payload)
 
@@ -175,7 +177,7 @@ class _Event(ct.Structure):
                 ("columns", ct.c_uint16), ("rows", ct.c_uint16)]
 
 
-def _load():
+def _load() -> Any:
     if sys.platform == "win32":
         filename = "termite_ffi.dll"
     elif sys.platform == "darwin":
@@ -187,7 +189,7 @@ def _load():
         # Windows resolves a relative DLL path against the search path, not
         # the working directory.
         path = os.path.abspath(path)
-    lib = ct.CDLL(path)
+    lib: Any = ct.CDLL(path)
     signatures = {
         "abi_version": (ct.c_uint32, []),
         "open": (ct.c_int32, [ct.c_uint32, ct.c_uint16, ct.c_uint16,
@@ -236,15 +238,15 @@ def event_loop_features() -> int:
     """Return the LOOP_* bits the loaded library supports, or 0 before ABI 1.136."""
     lib = _load()
     query = getattr(lib, "termite_event_loop_features", None)
-    return query() if query is not None else 0
+    return int(query()) if query is not None else 0
 
 
-def _check(status):
+def _check(status: int) -> None:
     if status:
         raise TermiteError(status)
 
 
-def _unsigned(value, bits):
+def _unsigned(value: int, bits: int) -> int:
     if not isinstance(value, int) or not 0 <= value < 2**bits:
         raise ValueError(f"expected an unsigned {bits}-bit integer")
     return value
@@ -267,7 +269,7 @@ class Waker:
     closes they raise ``TermiteError``.
     """
 
-    def __init__(self, lib, waker_id: int):
+    def __init__(self, lib: Any, waker_id: int) -> None:
         self._lib = lib
         self.id = waker_id
 
@@ -281,7 +283,7 @@ class Waker:
         _check(self._lib.termite_post(self.id, _unsigned(tag, 64), data,
                                       0 if data is None else len(data)))
 
-    def post_json(self, tag: int, value) -> None:
+    def post_json(self, tag: int, value: Any) -> None:
         """Queue a tagged message whose payload is ``value`` encoded as JSON."""
         self.post(tag, json.dumps(value))
 
@@ -307,10 +309,10 @@ class Session:
         self._waker: Optional[Waker] = None
         self._waker_lock = threading.Lock()
 
-    def __enter__(self):
+    def __enter__(self) -> "Session":
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: object) -> None:
         self.close()
 
     def close(self) -> None:
@@ -320,7 +322,7 @@ class Session:
                 self._handle = 0
             _check(status)
 
-    def submit(self, nodes: Sequence[Node]):
+    def submit(self, nodes: Sequence[Node]) -> None:
         wire = (_Node * len(nodes))()
         for index, node in enumerate(nodes):
             text = node.text.encode()
@@ -333,11 +335,11 @@ class Session:
                                          _unsigned(style.background, 32), style.bold))
         _check(self._lib.termite_submit(self._handle, wire, _unsigned(len(wire), 32)))
 
-    def inject(self, kind: Input, columns=0, rows=0):
+    def inject(self, kind: Input, columns: int = 0, rows: int = 0) -> None:
         _check(self._lib.termite_inject(self._handle, kind,
                                        _unsigned(columns, 16), _unsigned(rows, 16)))
 
-    def poll(self, timeout_ms=0) -> Event:
+    def poll(self, timeout_ms: int = 0) -> Event:
         native = _Event()
         _check(self._lib.termite_poll(self._handle, _unsigned(timeout_ms, 32),
                                       ct.byref(native)))
@@ -356,12 +358,12 @@ class Session:
     @property
     def capabilities(self) -> int:
         query = getattr(self._lib, "termite_capabilities", None)
-        return query() if query is not None else 0
+        return int(query()) if query is not None else 0
 
     @property
     def abi_version(self) -> int:
         """Return the packed major and minor ABI version."""
-        return self._lib.termite_abi_version()
+        return int(self._lib.termite_abi_version())
 
     def runtime(self, request: str) -> str:
         """Execute one dashboard document and return its JSON reply."""
@@ -405,7 +407,7 @@ class Session:
         reply = json.loads(self.runtime('{"op":"poll_posted"}'))
         if reply is None:
             return None
-        return Posted(reply["tag"], reply.get("payload"))
+        return Posted(int(reply["tag"]), reply.get("payload"))
 
     def wait_handle(self) -> int:
         """Return the OS readiness handle: a file descriptor on Unix, a HANDLE on Windows.
@@ -421,7 +423,7 @@ class Session:
             raise RuntimeError("Termite library lacks wait handles")
         output = ct.c_ssize_t()
         _check(query(self._handle, ct.byref(output)))
-        return output.value
+        return int(output.value)
 
     def next_deadline(self) -> Optional[float]:
         """Seconds an external loop may sleep before servicing, or None.
@@ -436,7 +438,7 @@ class Session:
         _check(query(self._handle, ct.byref(output)))
         return None if output.value < 0 else output.value / 1000.0
 
-    def register_syntax_grammar(self, name: str, language) -> None:
+    def register_syntax_grammar(self, name: str, language: Any) -> None:
         """Register a trusted generated grammar entry point by name.
 
         ``language`` is the parser's C entry point, such as
