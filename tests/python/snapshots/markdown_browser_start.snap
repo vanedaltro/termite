@@ -1,0 +1,47 @@
+termite snapshot v1 90x18
+-- text
+|Markdown browser                                                                          |
+|╭  Files  ───────────────╮╭──────────────────────────────────╮╭  Contents  ──────────────╮|
+|│▾ markdown_docs         ││ Select a Markdown file.          ││                          │|
+|│  ▸ guides/             ││                                  ││                          │|
+|│  · README.md           ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|t Contents  f Files  b Back  q Quit                                                       |
+-- styles
+|AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CDDDDDDDDDCCCCCCCCCCCCCCCCEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDDDDDDDDDDDEEEEEEEEEEEEEEE|
+|CFFFFFFFFFFFFFFFBBBBBBBBBCEBGGGGGGGGGGGGGGGGGGGGGGGBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CGGGGGGGGGGGBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CGGGGGGGGGGGGGBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|CBBBBBBBBBBBBBBBBBBBBBBBBCEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEEBBBBBBBBBBBBBBBBBBBBBBBBBBE|
+|GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=white bg=default bold
+B fg=default bg=default
+C fg=#61d6cf bg=default
+D fg=#9aa8b8 bg=default
+E fg=#283547 bg=default
+F fg=cyan bg=default bold
+G fg=white bg=default

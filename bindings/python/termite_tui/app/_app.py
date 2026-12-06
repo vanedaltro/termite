@@ -1458,8 +1458,10 @@ class App(DOMNode, Generic[R]):
         self.switch_screen(screen)
 
     def action_toggle_dark(self) -> None:
+        # Without a THEME the app paints with the dark palette's tokens, so an
+        # unnamed theme counts as dark and the first toggle goes light.
         state = self._call("theme_state")
-        self._call("switch_theme", name="light" if state.get("name") == "dark" else "dark")
+        self._call("switch_theme", name="dark" if state.get("name") == "light" else "light")
 
     def action_notify(self, message: str, title: str = "", severity: str = "information") -> None:
         self.notify(message, title=title or None, severity=severity)

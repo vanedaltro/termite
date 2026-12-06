@@ -18,7 +18,7 @@
   <li><a href="#step-3">Add tasks from a field <span>— editors, widget events and focus</span></a></li>
   <li><a href="#step-4">Style it <span>— stylesheets, ids, classes and borders</span></a></li>
   <li><a href="#step-5">Test it headless <span>— injected input and frame assertions</span></a></li>
-  <li><a href="#python">The same app in Python <span>— the document protocol</span></a></li>
+  <li><a href="#python">The same app in Python <span>— the application layer</span></a></li>
 </ol>
 
 <section class="step" aria-labelledby="step-1">
@@ -122,19 +122,34 @@
 
 <section class="step" aria-labelledby="python">
   <h2 id="python">The same app in Python</h2>
-  <p>Every binding can drive the full runtime through the <a href="{{root}}guides/dashboard-protocol.html">document
-    protocol</a>: you send JSON requests such as <code>submit</code>, <code>stylesheet</code>,
-    <code>poll_interaction</code> and <code>poll_widget</code>, and get JSON replies. Here is the finished to-do list
-    in Python, with the same stylesheet, keys and behavior. Its <code>--headless</code> mode replays the same
-    scripted session and prints the resulting list.</p>
+  <p>Python apps are written with the <code>termite_tui.app</code> application layer. An <code>App</code> subclass
+    yields widgets from <code>compose()</code>, and its <code>CSS</code> is the stylesheet from step 4.
+    Each task is a <code>Task</code> button with a <code>done</code> reactive attribute: assigning it calls
+    <code>watch_done</code>, which changes the label and the <code>done</code> class and posts a custom
+    <code>Task.Toggled</code> message. The app handles messages with <code>on_task_toggled</code> and
+    <code>@on(Input.Submitted, "#new")</code>, and adds and removes tasks with <code>mount()</code> and
+    <code>remove()</code>. The widgets pick their own keys, so there are no node numbers or event loop to write.</p>
   <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cargo build --locked -p termite-tui-ffi
 TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
-    python3 examples/python/todo.py</code></pre></figure>
-  <!-- code: examples/python/todo.py -->
-  <p>Because every binding reads snapshots from the same runtime, the Python app can be tested against the Rust
-    tutorial's snapshot files. <a href="{{gh:tests/python/test_snapshots.py}}">tests/python/test_snapshots.py</a>
-    replays the same script with <code>termite_tui.testing.assert_snapshot</code> and matches
-    <code>tutorial_4_scripted.snap</code> byte for byte.</p>
+    python3 examples/python/app_todo.py</code></pre></figure>
+  <!-- code: examples/python/app_todo.py -->
+  <p>Test it headless with a pilot. <code>App.headless(size)</code> runs the app without a terminal, the pilot
+    pastes, presses keys and clicks, and <code>assert_snapshot</code> stores the frame the same way step 5 does:</p>
+  <figure class="code" data-lang="python"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-python">from app_todo import Todo
+
+app = Todo()
+with app.headless(size=(64, 18)) as pilot:
+    pilot.paste("Book the dentist")
+    pilot.press("enter")
+    assert pilot.screen_text().count("[ ]") == 4
+    pilot.assert_snapshot("todo_added")</code></pre></figure>
+  <p>Every binding reads snapshots from the same runtime, so
+    <a href="{{gh:tests/python/test_app_snapshots.py}}">tests/python/test_app_snapshots.py</a> replays the
+    tutorial's script through the Python app and matches the Rust tutorial's
+    <code>tutorial_4_added.snap</code> and <code>tutorial_4_scripted.snap</code> byte for byte. For async handlers and workers, <code>async with app.run_test() as pilot</code>
+    does the same on the asyncio loop. The <a href="{{root}}guides/python-apps.html">Python applications
+    guide</a> covers the rest of the layer, and three more example apps: a counter, stopwatches and a Markdown
+    browser.</p>
 </section>
 
 <h2 id="next">Where to go next</h2>

@@ -14,6 +14,7 @@ ListView                    ``choice`` (``list``)
 DataTable                   ``table``
 Tree                        ``tree``
 Markdown                    ``markdown``
+MarkdownViewer              ``markdown_viewer``
 Log                         ``log``
 ProgressBar                 ``progress_bar``
 Sparkline                   ``sparkline``
@@ -41,15 +42,15 @@ from ._controls import (
     Switch, TextArea,
 )
 from ._data import (
-    DataTable, Digits, Footer, Header, LoadingIndicator, Log, Markdown, Placeholder,
-    ProgressBar, Rule, Sparkline, Tree, TreeNode,
+    DataTable, Digits, Footer, Header, LoadingIndicator, Log, Markdown, MarkdownViewer,
+    Placeholder, ProgressBar, Rule, Sparkline, Tree, TreeNode,
 )
 
 __all__ = [
     "BarChart", "BigText", "Button", "Center", "Chart", "Checkbox", "Container", "DataTable",
     "Digits", "Editor", "Footer", "Grid", "Header", "Heatmap", "Histogram", "Horizontal",
     "HorizontalScroll", "Input", "Label", "ListItem", "ListView", "LoadingIndicator", "Log",
-    "Markdown", "Middle", "Placeholder", "ProgressBar", "RadioSet", "Rule", "ScrollView",
-    "Select", "Sparkline", "Split", "Static", "Switch", "TabbedContent", "TabPane", "Tabs",
-    "TextArea", "Tree", "TreeNode", "Vertical", "VerticalScroll",
+    "Markdown", "MarkdownViewer", "Middle", "Placeholder", "ProgressBar", "RadioSet", "Rule",
+    "ScrollView", "Select", "Sparkline", "Split", "Static", "Switch", "TabbedContent", "TabPane",
+    "Tabs", "TextArea", "Tree", "TreeNode", "Vertical", "VerticalScroll",
 ]

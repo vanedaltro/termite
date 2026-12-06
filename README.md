@@ -401,7 +401,13 @@ progress, `await push_screen_wait()` returns a modal's result, and
 [`app_weather.py`](examples/python/app_weather.py) cancels stale lookups as
 you type. [`examples/python/app_todo.py`](examples/python/app_todo.py) ports
 the hand-written [`todo.py`](examples/python/todo.py) and draws the same
-frames cell for cell. The low-level `Session` API stays available.
+frames cell for cell, as the counter does with
+[`counter_scene.py`](examples/python/counter_scene.py).
+[`app_stopwatch.py`](examples/python/app_stopwatch.py) and
+[`app_markdown_browser.py`](examples/python/app_markdown_browser.py) are
+fresh takes on Textual's stopwatch tutorial and Markdown browser; the guide
+compares their line counts with Textual's. Run any of them with
+`just python-app app_stopwatch`. The low-level `Session` API stays available.
 
 Go has a lighter idiomatic layer, the [`tui` package](docs/go.md):
 functional options, a declarative node builder with string ids, `Run(ctx)`

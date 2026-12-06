@@ -101,6 +101,29 @@ operations, so clients built against an older 1.x ABI keep working.
   wait_handle/next_deadline`, `Waker`, `Posted`), Go (`Waker`, `PollPosted`,
   `WaitHandle`, `NextDeadline`) and Lua wrap them. See the
   [async and event-loop guide](docs/async.md).
+- Milestone 8 proof apps for the Python application layer:
+  `examples/python/app_stopwatch.py` (stopwatches with a timer-driven
+  `Digits` display, add, remove and dark-mode bindings) and
+  `examples/python/app_markdown_browser.py` (a lazily filled directory tree,
+  a Markdown viewer and a table of contents, with files loaded by an async
+  worker), written fresh in the spirit of Textual's stopwatch tutorial and
+  Markdown browser. `examples/python/counter_scene.py` is the counter written
+  by hand against the scene protocol; it and `todo.py` draw the same frames
+  as their application-layer versions cell for cell. The Python guide
+  compares the apps' line counts with Textual 8.2.8's examples, and
+  `just python-app <name>` runs an example.
+- `termite_tui.widgets.MarkdownViewer`, a scrolling `markdown_viewer` node
+  with link navigation (`MarkdownViewer.LinkClicked`), `headings` and
+  `scroll_to_heading()`.
+- The website's Python quick start and tutorial use the application layer
+  only: the counter on the start page and the to-do list with a headless
+  pilot test in the tutorial.
+
+### Fixed
+
+- The Python layer's `toggle_dark` action switches an app without a `THEME`
+  to the light theme on the first press; it used to select the dark theme,
+  which it was already showing.
 
 ## [0.3.0] - 2026-12-05
 
