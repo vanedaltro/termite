@@ -3,29 +3,41 @@
 from __future__ import annotations
 
 import ast
+import asyncio
+import contextvars
+import inspect
 import itertools
 import os
 import re
 import sys
+import threading
 import time
 from collections import deque
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import (
-    Any, Callable, ClassVar, Deque, Dict, Generic, Iterable, Iterator, List,
-    NamedTuple, Optional, Sequence, Tuple, Type, TypeVar, Union, cast, overload,
+    Any, AsyncIterator, Awaitable, Callable, ClassVar, Deque, Dict, Generic, Iterable,
+    Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple, Type, TypeVar, Union, cast,
+    overload, TYPE_CHECKING,
 )
 
 from ._binding import Binding, key_name, make_bindings, parse_key
 from ._css import rewrite_type_selectors
 from ._driver import EventDriver, HeadlessDriver, ManualDriver, RuntimeSession, TerminalDriver
 from ._message import Message, call_with_optional
+from ._readiness import Readiness, watch
 from ._widget import (
     HIDDEN_CLASS, DOMNode, ModalScreen, MountError, Screen, W, Widget, _transfer_keys, compose,
     widget_type_names,
 )
+from ._worker import WorkerManager
+
+if TYPE_CHECKING:
+    from ._pilot import Pilot
+
 
 R = TypeVar("R")
+AppT = TypeVar("AppT", bound="App[Any]")
 
 #: Colors registered as stylesheet tokens when the app does not switch to a
 #: theme, so ``$accent`` and friends work out of the box (Termite's dark palette).
@@ -39,6 +51,36 @@ BASE_CSS = f".{HIDDEN_CLASS} {{ display: none; }}\n"
 _UPDATABLE = frozenset({"text", "border_title", "border_subtitle", "tooltip"})
 _ACTION = re.compile(r"\s*(?:(\w+)\.)?(\w+)\s*(?:\((.*)\))?\s*\Z", re.S)
 _ACTION_BASE = 1 << 40
+
+#: True inside an ``async def`` handler that the app's message pump awaits;
+#: :meth:`App.push_screen_wait` refuses to run there, as it would deadlock.
+_IN_HANDLER: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "termite_in_handler", default=False)
+
+
+class _Resume(NamedTuple):
+    """A message whose remaining handlers wait for an awaited handler."""
+
+    message: Message
+    handlers: Iterator[Callable[..., Any]]
+
+
+class _ThreadCall:
+    """A callback from another thread, run on the app's thread."""
+
+    def __init__(self, callback: Callable[..., Any], args: Tuple[Any, ...],
+                 kwargs: Dict[str, Any], blocking: bool) -> None:
+        self.callback = callback
+        self.args = args
+        self.kwargs = kwargs
+        self.done: Optional[threading.Event] = threading.Event() if blocking else None
+        self.result: Any = None
+        self.error: Optional[BaseException] = None
+
+    def finish(self, result: Any = None, error: Optional[BaseException] = None) -> None:
+        self.result, self.error = result, error
+        if self.done is not None:
+            self.done.set()
 
 
 class Size(NamedTuple):
@@ -264,6 +306,18 @@ class App(DOMNode, Generic[R]):
         self.return_code = 0
         self._size = Size(80, 24)
         self.operation_log: Optional[List[Dict[str, Any]]] = None
+        #: The app's background workers (see :func:`work` and :meth:`run_worker`).
+        self.workers = WorkerManager()
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._ui_thread: Optional[int] = None
+        self._wakeup: Optional[asyncio.Event] = None
+        self._pending: Deque[Any] = deque()
+        self._handler_task: Optional["asyncio.Future[Any]"] = None
+        self._thread_calls: Deque[_ThreadCall] = deque()
+        self._thread_lock = threading.Lock()
+        self._idle_waiters: List["asyncio.Future[None]"] = []
+        self._error: Optional[BaseException] = None
+        self._handle_watched = False
 
     # Public state -------------------------------------------------------------------
 
@@ -368,24 +422,44 @@ class App(DOMNode, Generic[R]):
             size: Optional[Tuple[int, int]] = None) -> Optional[R]:
         """Run the app until :meth:`exit` and return its result.
 
-        On a terminal the app takes the full screen and restores it on exit.
-        ``headless=True`` runs off-screen at ``size`` (default 80x24) with the
-        session clock following real time, which suits scripted runs.
+        This is ``asyncio.run(self.run_async(...))``: handlers may be
+        ``async def`` and workers run on the loop. On a terminal the app
+        takes the full screen and restores it on exit. ``headless=True``
+        runs off-screen at ``size`` (default 80x24) with the session clock
+        following real time, which suits scripted runs. An exception that a
+        handler or worker raised ends the app and is re-raised here once the
+        terminal is restored.
         """
+        return asyncio.run(self.run_async(headless=headless, size=size))
+
+    def _make_driver(self, headless: bool, size: Optional[Tuple[int, int]]) -> EventDriver:
         from .. import Session
         if headless:
             columns, rows = size or (80, 24)
-            session = Session(headless=True, columns=columns, rows=rows)
-            driver: EventDriver = HeadlessDriver(session)
-        else:
-            session = Session(options={
-                "backend": "crossterm", "viewport": {"kind": "fullscreen"},
-                "input": {"mouse": True, "paste": True}})
-            driver = TerminalDriver(session)
-        return self._run_with(driver)
+            return HeadlessDriver(Session(headless=True, columns=columns, rows=rows))
+        return TerminalDriver(Session(options={
+            "backend": "crossterm", "viewport": {"kind": "fullscreen"},
+            "input": {"mouse": True, "paste": True}}))
+
+    async def run_async(self, *, headless: bool = False,
+                        size: Optional[Tuple[int, int]] = None) -> Optional[R]:
+        """Run the app on the running asyncio loop until :meth:`exit`.
+
+        The loop waits on the session's OS wait handle (``add_reader`` on
+        Unix, a helper thread on Windows) and sleeps until the session's
+        next deadline, so it never polls in slices and other tasks keep
+        running.
+        """
+        return await self._run_async_with(self._make_driver(headless, size))
+
+    def run_sync(self, *, headless: bool = False,
+                 size: Optional[Tuple[int, int]] = None) -> Optional[R]:
+        """Run the app with the synchronous loop (no asyncio, so no async handlers or workers)."""
+        return self._run_with(self._make_driver(headless, size))
 
     def _run_with(self, driver: EventDriver) -> Optional[R]:
         try:
+            driver.enable_wakeups()
             self._start(driver)
             while not self._exiting():
                 self._flush()
@@ -396,6 +470,280 @@ class App(DOMNode, Generic[R]):
         finally:
             self._shutdown()
         return self._return_value
+
+    # The asyncio loop -----------------------------------------------------------------
+
+    async def _run_async_with(self, driver: EventDriver, *,
+                              thread_waiter: Optional[bool] = None) -> Optional[R]:
+        loop = asyncio.get_running_loop()
+        readiness: Optional[Readiness] = None
+        try:
+            self._enter_async(loop, driver)
+            self._start(driver)
+            handle = driver.wait_handle()
+            self._handle_watched = handle is not None
+            readiness = watch(loop, handle, self._on_ready, thread=thread_waiter)
+            await self._settle()
+            while not self._exit:
+                await self._service()
+                if self._exiting():
+                    break
+                driver.draw()
+                assert self._wakeup is not None
+                if not self._wakeup.is_set():
+                    self._resolve_idle()
+                readiness.arm()
+                await self._wait(self._loop_timeout(driver))
+        finally:
+            if readiness is not None:
+                readiness.close()
+            try:
+                await self._shutdown_async(driver)
+            finally:
+                self._leave_async()
+        if self._error is not None:
+            error, self._error = self._error, None
+            raise error
+        return self._return_value
+
+    def _enter_async(self, loop: asyncio.AbstractEventLoop, driver: EventDriver) -> None:
+        if self._running:
+            raise RuntimeError("the app is already running")
+        self._loop = loop
+        self._ui_thread = threading.get_ident()
+        self._wakeup = asyncio.Event()
+        self._pending = deque()
+        self._error = None
+        driver.enable_wakeups()
+
+    def _leave_async(self) -> None:
+        self._resolve_idle()
+        self._loop = None
+        self._wakeup = None
+        self._pending = deque()
+
+    def _loop_timeout(self, driver: EventDriver) -> Optional[float]:
+        timeout = driver.loop_timeout()
+        if self.watch_css and self._css_files:
+            timeout = 0.25 if timeout is None else min(timeout, 0.25)
+        return timeout
+
+    def _on_ready(self) -> None:
+        if self._wakeup is not None:
+            self._wakeup.set()
+
+    def _kick(self) -> None:
+        """Make the asyncio loop run a pass soon (app thread only)."""
+        if self._wakeup is not None:
+            self._wakeup.set()
+
+    async def _wait(self, timeout: Optional[float]) -> None:
+        assert self._wakeup is not None
+        if self._wakeup.is_set():
+            return
+        try:
+            await asyncio.wait_for(self._wakeup.wait(), timeout)
+        except asyncio.TimeoutError:
+            pass
+
+    async def _service(self) -> None:
+        """One pass: posted messages, then every queued input, then runtime events."""
+        assert self._driver is not None and self._wakeup is not None
+        self._wakeup.clear()
+        while self._call("poll_posted") is not None:
+            pass  # the app layer only wakes the session; it posts nothing of its own
+        while not self._exit:
+            routed = self._driver.poll(0.0)
+            self._process(routed)
+            await self._settle()
+            if routed is None:
+                break
+
+    def _resolve_idle(self) -> None:
+        waiters, self._idle_waiters = self._idle_waiters, []
+        for waiter in waiters:
+            if not waiter.done():
+                waiter.set_result(None)
+
+    async def _until_idle(self) -> None:
+        """Wait until the loop has handled everything queued so far (tests)."""
+        loop = self._loop
+        if loop is None or not self._running:
+            return
+        waiter: "asyncio.Future[None]" = loop.create_future()
+        self._idle_waiters.append(waiter)
+        self._kick()
+        await waiter
+
+    def _drain_blocked(self) -> bool:
+        return bool(self._pending) or self._handler_task is not None
+
+    async def _settle(self) -> None:
+        """Await queued ``async def`` handlers in order, then handle what they queued."""
+        while not self._exit:
+            if self._pending:
+                item = self._pending.popleft()
+                rest, self._pending = self._pending, deque()
+                try:
+                    if isinstance(item, _Resume):
+                        self._deliver(item.message, item.handlers)
+                    else:
+                        await self._await_handler(item)
+                finally:
+                    self._pending.extend(rest)
+                continue
+            if self._messages:
+                self._drain_messages()
+                continue
+            if self._call_later and self._running:
+                self._run_call_later()
+                continue
+            if self._running:
+                self._flush()
+            if not (self._pending or self._messages or (self._call_later and self._running)):
+                return
+
+    @staticmethod
+    def _discard_pending(items: Iterable[Any]) -> None:
+        """Close handler coroutines that will never run (the app is exiting)."""
+        for item in items:
+            close = getattr(item, "close", None)
+            if close is not None and not isinstance(item, _Resume):
+                close()
+
+    async def _await_handler(self, awaitable: Awaitable[Any]) -> None:
+        """Await one handler as a task, repainting whenever it changes the interface."""
+        assert self._loop is not None and self._wakeup is not None
+        token = _IN_HANDLER.set(True)
+        try:
+            task = asyncio.ensure_future(awaitable)
+        finally:
+            _IN_HANDLER.reset(token)
+        self._handler_task = task
+        try:
+            while not task.done():
+                if self._exit:
+                    task.cancel()
+                woken = self._loop.create_task(self._wakeup.wait())
+                try:
+                    await asyncio.wait({task, woken}, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    woken.cancel()
+                if not task.done() and self._wakeup.is_set():
+                    self._wakeup.clear()
+                    self._run_thread_calls()
+                    if self._running:
+                        self._flush()
+                        if self._driver is not None:
+                            self._driver.draw()
+        finally:
+            self._handler_task = None
+        try:
+            task.result()
+        except asyncio.CancelledError:
+            if not self._exit:
+                raise
+        except Exception as error:
+            self._fail(error)
+
+    def _fail(self, error: BaseException) -> None:
+        """End the app because a handler or worker raised; :meth:`run` re-raises ``error``."""
+        if self._error is None:
+            self._error = error
+        self._return_value = None
+        self.return_code = 1
+        self._exit = True
+        self._kick()
+
+    async def _shutdown_async(self, driver: EventDriver) -> None:
+        self.workers.cancel_all()
+        if self._driver is None:
+            self._release_thread_calls()
+            driver.close()
+            return
+        try:
+            if self._running:
+                self._discard_pending(self._pending)
+                self._pending = deque()
+                for screen in reversed(self._screen_stack):
+                    self._unmount(screen)
+                self._handle_result(self.on_unmount())
+                pending, self._pending = list(self._pending), deque()
+                for item in pending:
+                    if isinstance(item, _Resume):
+                        continue
+                    try:
+                        await item
+                    except Exception as error:
+                        if self._error is None:
+                            self._error = error
+        finally:
+            self._running = False
+            self._driver = None
+            self._screen_stack = []
+            self._release_thread_calls()
+            driver.close()
+
+    def _event_loop(self) -> Optional[asyncio.AbstractEventLoop]:
+        return self._loop
+
+    def _on_ui_thread(self) -> bool:
+        return self._ui_thread is None or threading.get_ident() == self._ui_thread
+
+    @asynccontextmanager
+    async def run_test(self: AppT, *, size: Tuple[int, int] = (80, 24),
+                       thread_waiter: Optional[bool] = None) -> AsyncIterator["Pilot[AppT]"]:
+        """Run the app headless on the current asyncio loop and yield a :class:`Pilot`.
+
+        ``async with app.run_test(size=(80, 24)) as pilot:`` then ``await
+        pilot.press("+")``, ``await pilot.click("#inc")`` and ``await
+        pilot.pause()``. The app runs its real asyncio loop in a task; the
+        session clock moves only through ``await pilot.advance(seconds)``,
+        so timers are deterministic. Leaving the block exits the app and
+        re-raises any exception a handler or worker raised.
+        ``thread_waiter=True`` waits on the session handle in a helper
+        thread, as Windows does, on any platform.
+        """
+        from .. import Session
+        from ._pilot import Pilot
+        session = Session(headless=True, columns=size[0], rows=size[1])
+        driver = ManualDriver(session)
+        started: "asyncio.Future[None]" = asyncio.get_running_loop().create_future()
+        self._idle_waiters.append(started)
+        task = asyncio.ensure_future(self._run_async_with(driver, thread_waiter=thread_waiter))
+        first: Set["asyncio.Future[Any]"] = {task, started}
+        await asyncio.wait(first, return_when=asyncio.FIRST_COMPLETED)
+        if task.done():
+            task.result()
+        try:
+            yield Pilot(self, session, task)
+        finally:
+            if not task.done():
+                if not self._exit:
+                    self.exit()
+                self._kick()
+            await task
+
+    async def push_screen_wait(self, screen: Union[Screen, str]) -> Any:
+        """Push ``screen``, wait until it is dismissed and return its result.
+
+        Await it from a worker (``@work``) or another task, not from an
+        ``async def`` handler: the message pump waits for that handler, so
+        the screen could never be dismissed.
+        """
+        if _IN_HANDLER.get():
+            raise RuntimeError("push_screen_wait() must be awaited from a worker (@work) or "
+                               "another task: the message pump waits for this handler, so the "
+                               "screen could never be dismissed")
+        loop = asyncio.get_running_loop()
+        future: "asyncio.Future[Any]" = loop.create_future()
+
+        def dismissed(result: Any) -> None:
+            if not future.done():
+                future.set_result(result)
+
+        self.push_screen(screen, dismissed)
+        return await future
 
     @contextmanager
     def headless(self, size: Tuple[int, int] = (80, 24)) -> Iterator["AppPilot"]:
@@ -427,6 +775,7 @@ class App(DOMNode, Generic[R]):
         if self._running:
             raise RuntimeError("the app is already running")
         self._driver = driver
+        self._ui_thread = threading.get_ident()
         self._running = True
         self._exit = False
         inspected = self._call("inspect")
@@ -456,6 +805,7 @@ class App(DOMNode, Generic[R]):
         self._flush()
 
     def _shutdown(self) -> None:
+        self.workers.cancel_all()
         driver = self._driver
         if driver is None:
             return
@@ -468,10 +818,13 @@ class App(DOMNode, Generic[R]):
             self._running = False
             self._driver = None
             self._screen_stack = []
+            self._release_thread_calls()
             driver.close()
 
     def _driver_wake(self) -> None:
-        if self._driver is not None:
+        if self._wakeup is not None and self._on_ui_thread():
+            self._wakeup.set()
+        elif self._driver is not None:
             self._driver.wake()
 
     def _call(self, op: str, **fields: Any) -> Any:
@@ -493,6 +846,7 @@ class App(DOMNode, Generic[R]):
 
     def _process(self, routed: Optional[Dict[str, Any]]) -> None:
         """Dispatch one routed input and drain the runtime's event queues."""
+        self._run_thread_calls()
         if routed is not None:
             self._process_routed(routed)
         self._drain_runtime()
@@ -568,13 +922,21 @@ class App(DOMNode, Generic[R]):
             self._drain_messages()
 
     def _handle_result(self, result: Any) -> None:
-        """Hook for handler return values; the asyncio driver schedules awaitables."""
-        if hasattr(result, "__await__"):
+        """Queue an awaitable handler result for the asyncio loop's message pump.
+
+        The pump awaits queued handlers one at a time, in order, and holds
+        back further messages until they finish.
+        """
+        if not inspect.isawaitable(result):
+            return
+        if self._loop is None:
             close = getattr(result, "close", None)
             if close is not None:
                 close()
-            raise TypeError("async handlers need the asyncio driver; "
-                            "this app runs the synchronous loop")
+            raise TypeError("async handlers need the asyncio loop: start the app with run(), "
+                            "run_async() or run_test(), not run_sync() or headless()")
+        self._pending.append(result)
+        self._kick()
 
     # Messages --------------------------------------------------------------------
 
@@ -582,19 +944,33 @@ class App(DOMNode, Generic[R]):
         if message._sender is None and isinstance(origin, Widget):
             message._sender = origin
         self._messages.append((message, origin))
+        self._kick()
 
     def _drain_messages(self) -> None:
-        while self._messages:
+        while self._messages and not self._drain_blocked():
             message, origin = self._messages.popleft()
-            node: Optional[DOMNode] = origin
-            while node is not None:
-                node._handle_message(message)
-                if message.is_stopped or not message.bubble:
-                    break
-                node = node._message_parent()
-            control = message.control
-            if not message.is_prevented and control is not None:
-                control._message_default(message)
+            self._deliver(message, self._handler_chain(message, origin))
+
+    @staticmethod
+    def _handler_chain(message: Message, origin: DOMNode) -> Iterator[Callable[..., Any]]:
+        """The handlers for ``message`` from ``origin`` up through its ancestors."""
+        node: Optional[DOMNode] = origin
+        while node is not None:
+            yield from node._message_handlers(message)
+            if message.is_stopped or not message.bubble:
+                return
+            node = node._message_parent()
+
+    def _deliver(self, message: Message, handlers: Iterator[Callable[..., Any]]) -> None:
+        """Call ``handlers`` in turn; pause after one that queued an awaitable."""
+        for handler in handlers:
+            self._handle_result(call_with_optional(handler, message))
+            if self._pending:
+                self._pending.append(_Resume(message, handlers))
+                return
+        control = message.control
+        if not message.is_prevented and control is not None:
+            control._message_default(message)
 
     # Rendering -----------------------------------------------------------------
 
@@ -633,6 +1009,7 @@ class App(DOMNode, Generic[R]):
         if widget in self._pending_mounts:
             self._pending_mounts.remove(widget)
         self._refresh_queue.pop(id(widget), None)
+        self.workers.cancel_node(widget)
         for timer in list(self._timers.values()):
             if timer.owner is widget:
                 timer._finish()
@@ -649,9 +1026,11 @@ class App(DOMNode, Generic[R]):
         except MountError:
             return
         screen._dirty = True
+        self._kick()
 
     def _queue_refresh(self, widget: Widget) -> None:
         self._refresh_queue[id(widget)] = widget
+        self._kick()
 
     def _flush(self) -> None:
         """Send pending changes, then complete mounts, until nothing changes."""
@@ -665,7 +1044,7 @@ class App(DOMNode, Generic[R]):
                 for widget in mounts:
                     self._complete_mount(widget)
                 changed = True
-            if self._messages:
+            if self._messages and not self._drain_blocked():
                 self._drain_messages()
                 changed = True
             if not changed:
@@ -1148,10 +1527,88 @@ class App(DOMNode, Generic[R]):
     def call_after_refresh(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool:
         return self.call_later(callback, *args, **kwargs)
 
-    def call_from_thread(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
-        """Run ``callback`` on the app's thread at the next loop step; safe from any thread."""
-        self._call_later.append((callback, args, kwargs))
-        self._driver_wake()
+    def call_from_thread(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        """Run ``callback`` on the app's thread and return its result; call it from another thread.
+
+        It blocks the calling thread until the app has run the callback (and
+        awaited it, if it is a coroutine function), then returns the result
+        or raises its exception. It wakes the session through its
+        thread-safe waker, so the loop runs the callback at once.
+        """
+        if self._on_ui_thread():
+            raise RuntimeError("call_from_thread() must be called from another thread; "
+                               "use call_later() on the app's thread")
+        call = self._enqueue_thread_call(callback, args, kwargs, blocking=True)
+        assert call.done is not None
+        call.done.wait()
+        if call.error is not None:
+            raise call.error
+        return call.result
+
+    def _post_from_thread(self, callback: Callable[..., Any], *args: Any) -> None:
+        """Queue ``callback`` for the app's thread without waiting (any thread)."""
+        if self._on_ui_thread() and self._running:
+            self._handle_result(callback(*args))
+            return
+        self._enqueue_thread_call(callback, args, {}, blocking=False)
+
+    def _enqueue_thread_call(self, callback: Callable[..., Any], args: Tuple[Any, ...],
+                             kwargs: Dict[str, Any], *, blocking: bool) -> _ThreadCall:
+        call = _ThreadCall(callback, args, kwargs, blocking)
+        with self._thread_lock:
+            if not self._running:
+                call.finish(error=RuntimeError("the app is not running"))
+                return call
+            self._thread_calls.append(call)
+        # The session's waker makes its wait handle ready, which wakes an idle
+        # loop. While the loop awaits a handler it is not watching the handle,
+        # so wake it directly too.
+        driver = self._driver
+        if driver is not None:
+            driver.wake()
+        loop = self._loop
+        if loop is not None and (self._handler_task is not None or not self._handle_watched):
+            try:
+                loop.call_soon_threadsafe(self._on_ready)
+            except RuntimeError:  # the loop closed
+                pass
+        return call
+
+    def _run_thread_calls(self) -> None:
+        """Run callbacks queued by other threads (app thread)."""
+        while True:
+            with self._thread_lock:
+                if not self._thread_calls:
+                    return
+                call = self._thread_calls.popleft()
+            try:
+                result = call.callback(*call.args, **call.kwargs)
+            except Exception as error:
+                if call.done is None:
+                    raise
+                call.finish(error=error)
+                continue
+            if inspect.isawaitable(result) and self._loop is not None:
+                self._handle_result(self._finish_thread_call(call, result))
+            else:
+                call.finish(result)
+
+    @staticmethod
+    async def _finish_thread_call(call: _ThreadCall, awaitable: Awaitable[Any]) -> None:
+        try:
+            result = await awaitable
+        except Exception as error:
+            if call.done is None:
+                raise
+            call.finish(error=error)
+        else:
+            call.finish(result)
+
+    def _release_thread_calls(self) -> None:
+        with self._thread_lock:
+            calls, self._thread_calls = list(self._thread_calls), deque()
+        for call in calls:
+            call.finish(error=RuntimeError("the app exited before running the callback"))
 
     def notify(self, message: str, *, title: Optional[str] = None,
                severity: str = "information", timeout: Optional[float] = None) -> None:
