@@ -394,7 +394,12 @@ TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
 
 The [Python application guide](docs/python-apps.md) covers widgets, CSS,
 reactive attributes, messages, bindings, screens, timers and headless
-testing. [`examples/python/app_todo.py`](examples/python/app_todo.py) ports
+testing. `run()` drives the app with asyncio, so handlers can be
+`async def`, `@work` runs async and thread workers with cancellation and
+progress, `await push_screen_wait()` returns a modal's result, and
+`async with app.run_test() as pilot` tests it all;
+[`app_weather.py`](examples/python/app_weather.py) cancels stale lookups as
+you type. [`examples/python/app_todo.py`](examples/python/app_todo.py) ports
 the hand-written [`todo.py`](examples/python/todo.py) and draws the same
 frames cell for cell. The low-level `Session` API stays available.
 

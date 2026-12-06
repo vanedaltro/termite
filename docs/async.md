@@ -137,6 +137,14 @@ async def main():
 On Windows, wait on the `HANDLE` with `WaitForSingleObject` in a thread (or
 `loop.run_in_executor`) instead of `add_reader`.
 
+The Python application layer does exactly this for you: `App.run()` is
+`asyncio.run(app.run_async())`, which watches the handle with `add_reader`
+on Unix and with a `WaitForSingleObject` helper thread on Windows, sleeps
+until `next_deadline`, awaits `async def` handlers in message order, and
+runs `@work` workers as tasks or threads whose `call_from_thread` wakes the
+session through its waker. See
+[async handlers and workers](python-apps.md#async-handlers-and-workers).
+
 ## Rust: `next_event` and streams
 
 `Session::next_event()` is a future that resolves to the next
@@ -269,3 +277,9 @@ from any goroutine while another goroutine blocks in `Poll`;
 - The [event-loop fixture](../tests/fixtures/event-loop.ndjson) through all
   six APIs, plus the C, Python and Go thread tests and the async dashboard
   PTY check.
+- The [Python asyncio app tests](../tests/python/test_app_async.py) on
+  Linux, macOS and Windows (Python 3.9 and 3.13): handler ordering, worker
+  lifecycle, cancellation and exclusivity, thread workers that wake an idle
+  loop through the handle (also with the Windows helper-thread waiter on
+  Unix), `push_screen_wait`, pilots and timers; and the
+  [weather app PTY check](../tests/verify_transport.py) (`--python-weather`).

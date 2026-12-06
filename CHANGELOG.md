@@ -10,6 +10,33 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
+- Asyncio for the Python application layer (Milestone 8, second stage).
+  `App.run()` is now `asyncio.run(app.run_async())`: the loop waits on the
+  session's wait handle (`loop.add_reader` on Unix, a `WaitForSingleObject`
+  helper thread on Windows, so the default `ProactorEventLoop` works) and
+  sleeps until `next_deadline` instead of polling; `run_sync()` keeps the
+  synchronous loop. Handlers, watchers, actions, `on_mount`, `on_unmount`,
+  timer and screen callbacks may be `async def`; the message pump awaits
+  them in order, holds back later messages (and the rest of a bubbling
+  message, so `stop()` after an `await` works) and repaints while they
+  await. Exceptions in handlers and workers end the app and are re-raised
+  from `run()`. `@work` and `run_worker()` start async workers (tasks) and
+  thread workers (`thread=True`) returning a `Worker` with `state`,
+  `result`, `error`, `cancel()`, `wait()` and progress (`update()`,
+  `advance()`); `exclusive=True` cancels the node's workers in the same
+  group, workers are cancelled when their widget unmounts and when the app
+  exits, and `Worker.StateChanged` and `Worker.Progress` messages bubble
+  from the starting node. `call_from_thread()` now blocks until the
+  callback ran on the app's thread and returns its result; it wakes the
+  session through its thread-safe waker. `await push_screen_wait(screen)`
+  returns the modal result. `async with app.run_test(size=(80, 24)) as
+  pilot` runs the real loop headless with `await pilot.press()`,
+  `click()`, `pause()`, `advance()` and `wait_for_workers()`, from plain
+  asyncio or pytest-asyncio. `mypy --strict` now covers the whole
+  `termite_tui` package. New examples: `examples/python/app_weather.py`
+  (an exclusive async worker cancelled as you type, checked in a PTY) and
+  `examples/python/app_progress.py` (a thread worker with progress).
+
 - An idiomatic Python application layer, `termite_tui.app` and
   `termite_tui.widgets` (Milestone 8, first stage). Subclass `App`, yield
   widgets from `compose()` (containers are context managers), address them
