@@ -44,14 +44,24 @@ termite-tui = "0.3"</code></pre></figure>
   the <code>backend-termina</code>, <code>backend-termion</code> and <code>backend-termwiz</code> output adapters.</p>
 
 <h2 id="python">Python</h2>
-<p>The <code>termite_tui</code> package loads the library named by <code>TERMITE_LIBRARY</code>
+<p>Python apps use the <code>termite_tui.app</code> application layer: subclass <code>App</code>, yield
+  widgets from <code>compose()</code>, style them with CSS, react to typed messages and call <code>run()</code>.
+  The <code>termite_tui</code> package loads the library named by <code>TERMITE_LIBRARY</code>
   (<code>libtermite_ffi.so</code> on Linux, <code>libtermite_ffi.dylib</code> on macOS, <code>termite_ffi.dll</code> on Windows):</p>
 <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
-    python3 examples/python/quickstart.py</code></pre></figure>
-<!-- code: examples/python/quickstart.py -->
-<p>Install the released package with <code>pip install termite-tui</code>; its wheels bundle the library,
-  so <code>TERMITE_LIBRARY</code> is not needed. Build the same wheel locally with <code>just wheel</code>, and
+    python3 examples/python/app_counter.py</code></pre></figure>
+<!-- code: examples/python/app_counter.py -->
+<p>Press <kbd>+</kbd> or click the buttons to count and <kbd>q</kbd> to quit. <code>count</code> is a reactive
+  attribute, so assigning it calls <code>watch_count</code>, which updates the label. Install the released
+  package with <code>pip install termite-tui</code>; its wheels bundle the library, so
+  <code>TERMITE_LIBRARY</code> is not needed. Build the same wheel locally with <code>just wheel</code>, and
   check it in a fresh virtual environment with <code>just wheel-check</code>.</p>
+<p>Run the other example apps with <code>just python-app</code>: <code>app_todo</code> (the
+  <a href="{{root}}tutorial.html#python">tutorial's</a> to-do list), <code>app_stopwatch</code> (stopwatches
+  with a timer-driven display) and <code>app_markdown_browser</code> (a directory tree, a Markdown viewer and a
+  table of contents, with files loaded in an async worker). The
+  <a href="{{root}}guides/python-apps.html">Python applications guide</a> covers widgets, CSS, reactive
+  attributes, messages, screens, workers and testing with <code>run_test</code>.</p>
 
 <h2 id="go">Go</h2>
 <p>The Go module, <code>github.com/vanedaltro/termite/bindings/go</code>, uses cgo, so point the compiler at the
@@ -87,6 +97,7 @@ c++ -std=c++20 -I crates/termite-ffi/include -I bindings/cpp examples/cpp/quicks
 <h2 id="just">just recipes</h2>
 <p>The <a href="{{gh:justfile}}">justfile</a> collects the common commands. Run <code>just</code> to list them all.</p>
 <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">just quickstart go    <span class="tok-comment"># the quick start in rust, python, go, c, cpp or lua</span>
+just python-app app_stopwatch  <span class="tok-comment"># a Python application-layer example</span>
 just app monitor      <span class="tok-comment"># an example app: launcher, requests, monitor, calculator</span>
 just showcase editor  <span class="tok-comment"># a showcase scene: notes, signals, controls, editor</span>
 just gallery          <span class="tok-comment"># the widget gallery (F1–F5 switch pages)</span>
@@ -100,6 +111,7 @@ just site-serve       <span class="tok-comment"># build this website and serve i
 <h2 id="next">Next steps</h2>
 <ul>
   <li>Build a real app in the <a href="{{root}}tutorial.html">tutorial</a>.</li>
+  <li>Write Python apps with the <a href="{{root}}guides/python-apps.html">Python applications guide</a>.</li>
   <li>Browse the <a href="{{root}}gallery.html">gallery</a> and run the examples.</li>
   <li>Read the <a href="{{root}}guides/dashboard-protocol.html">document protocol</a> that gives every binding access to widgets, styles and timers.</li>
   <li>Look up types in the <a href="{{root}}api/index.html">API reference</a>.</li>

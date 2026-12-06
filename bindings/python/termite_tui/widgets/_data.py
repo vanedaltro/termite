@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Dict, Generic, Iterable, List, Optional, Sequence, TypeVar
+from typing import (
+    Any, ClassVar, Dict, Generic, Iterable, List, Optional, Sequence, Tuple, TypeVar,
+)
 
 from ..app._message import Message
 from ..app._widget import Widget
@@ -117,6 +119,69 @@ class Markdown(Widget):
 
     def _node_fields(self) -> Dict[str, Any]:
         return {"source": self._markdown}
+
+
+class MarkdownViewer(_Stateful):
+    """A scrolling, focusable Markdown document (a ``markdown_viewer`` node).
+
+    Up, Down, Page Up, Page Down, Home and End scroll; Left and Right select
+    a link and Enter follows it, which posts :class:`MarkdownViewer.LinkClicked`.
+    :attr:`headings` lists the document's headings and
+    :meth:`scroll_to_heading` brings one into view, which is all a table of
+    contents needs.
+    """
+
+    _node_kind: ClassVar[str] = "markdown_viewer"
+    can_focus: ClassVar[bool] = True
+    DEFAULT_CSS = "MarkdownViewer { height: 1fr; }"
+
+    class LinkClicked(Message):
+        """Enter or a click activated the link to ``href``."""
+
+        def __init__(self, viewer: "MarkdownViewer", href: str) -> None:
+            super().__init__()
+            self.markdown_viewer = viewer
+            self.href = href
+
+    def __init__(self, markdown: str = "", *, rows: int = 1000, name: Optional[str] = None,
+                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
+        super().__init__(name=name, id=id, classes=classes)
+        self._markdown = markdown
+        self.rows = rows
+
+    @property
+    def source(self) -> str:
+        return self._markdown
+
+    def update(self, markdown: str) -> None:
+        """Show a new document from its top (the viewer remounts)."""
+        self._markdown = markdown
+        self._remount()
+
+    @property
+    def headings(self) -> List[Tuple[int, str]]:
+        """The ``(level, title)`` of each heading, in document order.
+
+        Needs a running app, because the runtime's Markdown parser finds them.
+        """
+        if self._app is None:
+            return []
+        found = self._call("markdown_headings", source=self._markdown)
+        return [(int(heading["level"]), str(heading["title"])) for heading in found]
+
+    def scroll_to_heading(self, index: int) -> None:
+        """Scroll so the zero-based heading ``index`` is at the top."""
+        if self.is_mounted:
+            self._call("jump_markdown", key=self._key, heading=index)
+
+    def _node_fields(self) -> Dict[str, Any]:
+        return {"source": self._markdown, "rows": self.rows}
+
+    def _on_widget_outcome(self, outcome: Dict[str, Any]) -> None:
+        target = outcome.get("target")
+        if outcome.get("kind") == "text_activated" and isinstance(target, dict) \
+                and isinstance(target.get("link"), str):
+            self._post(MarkdownViewer.LinkClicked(self, target["link"]))
 
 
 class Log(Widget):

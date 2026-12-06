@@ -1,0 +1,47 @@
+termite snapshot v1 90x18
+-- text
+|Markdown browser — guides/setup.md                                                        |
+|╭  Files  ───────────────╮╭──────────────────────────────────╮╭  Contents  ──────────────╮|
+|│▾ markdown_docs         ││ Setup                            ││    Setup                 │|
+|│  ▾ guides/             ││ Go back to the welcome page.     ││      Steps               │|
+|│    · setup.md          ││ Steps                            ││      Troubleshooting     │|
+|│  · README.md           ││ 1. Build the library.            ││                          │|
+|│                        ││ 2. Start the app.                ││                          │|
+|│                        ││ Troubleshooting                  ││                          │|
+|│                        ││ Check TERMITE_LIBRARY.           ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|│                        ││                                  ││                          │|
+|t Contents  f Files  b Back  q Quit                                                       |
+-- styles
+|AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|DEEEEEEEEEDDDDDDDDDDDDDDDDFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFDEEEEEEEEEEEEDDDDDDDDDDDDDDD|
+|DBBBBBBBBBBBBBBBCCCCCCCCCDFCAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCFDBBBBBBBBBCCCCCCCCCCCCCCCCCD|
+|DBBBBBBBBBBBCCCCCCCCCCCCCDFCBBBBBBBBBBBBBBBGGGGGGGGGGGGBCCCCCFDBBBBBBBBBBBCCCCCCCCCCCCCCCD|
+|DBBBBBBBBBBBBBBCCCCCCCCCCDFCAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCFDBBBBBBBBBBBBBBBBBBBBBCCCCCD|
+|DBBBBBBBBBBBBBCCCCCCCCCCCDFCBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCBBBBBBGGGGGGGGGGGGGGGBCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCDFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCFDCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+-- legend
+A fg=white bg=default bold
+B fg=white bg=default
+C fg=default bg=default
+D fg=#283547 bg=default
+E fg=#9aa8b8 bg=default
+F fg=#61d6cf bg=default
+G fg=cyan bg=default

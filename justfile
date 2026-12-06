@@ -275,6 +275,12 @@ async-dashboard *args:
 app name="calculator" *args:
     cargo run --locked -p termite-tui --example {{ name }} -- {{ args }}
 
+# A Python application-layer example: app_counter, app_todo, app_stopwatch, app_markdown_browser, ...
+[group('run')]
+python-app name="app_counter" *args:
+    cargo build --locked -p termite-tui-ffi
+    TERMITE_LIBRARY="{{ ffi_lib }}" PYTHONPATH=bindings/python python3 examples/python/{{ name }}.py {{ args }}
+
 # The same session served to Chromium (prints the URL to open).
 [group('run')]
 web *args:

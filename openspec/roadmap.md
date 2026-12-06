@@ -15,6 +15,10 @@ Milestones 1–6 are complete; the [adoption roadmap](#adoption-roadmap) lists w
 
 - **Feature-parity release.** Termite owns its terminal output, and no release profile resolves a Ratatui package. ABI 1.121 exposes the reconciled Textual 8.2.8 catalog to every binding. Rust, C, C++, Python, Go and Lua pass the same 194 replays with 11,014 replies on hosted Ubuntu and macOS, together with ABI 1.0 clients, live terminal, browser and alloc-only checks. [Support matrix](../docs/support-matrix.md) · [Release audit](changes/archive/2026-12-02-specify-upstream-feature-parity/release-audit.md#milestone-6-release-candidate) · [Release tasks](changes/archive/2026-12-02-specify-upstream-feature-parity/tasks.md)
 
+- **Dashboard plots, Windows and Intel macOS (Milestone 7, 0.3.0).** Histograms, stacked and grouped bars, heatmaps, candlesticks, box plots, pie charts, chart axes and annotations, crosshair, zoom and pan, live series and big text, native Windows and the universal2 macOS wheel. The system-monitor showcase runs in Rust, Python and the WebAssembly playground, and 0.3.0 was published on 2026-12-06 (PRs #28, #30–#35, #37 and #38). [Milestone 7](#milestone-7-dashboard-plots-windows-and-intel-macos-030-delivered)
+
+- **Idiomatic Python and async runtimes (Milestone 8, ships in 0.4.0).** `termite_tui.app` gives Python Textual-style apps with an asyncio loop, workers and `run_test` pilots, checked with `mypy --strict`. The wakeable event loop (ABI 1.136) adds a thread-safe waker, an OS wait handle and a `tokio` feature, and Go has the `tui` layer. The stopwatch, to-do and Markdown browser proof apps and the application-layer website tutorial complete it (PRs #39–#42 and #43). [Milestone 8](#milestone-8-idiomatic-python-and-async-runtimes-040-delivered) · [Python guide](../docs/python-apps.md#example-apps)
+
 ## Development milestones
 
 | Milestone | Depends on | Deliverable and completion evidence | OpenSpec work |
@@ -43,13 +47,13 @@ Each milestone below starts as its own OpenSpec change, with a proposal, design,
 | Milestone | Target release | Depends on | Track |
 | --- | --- | --- | --- |
 | 7. Dashboard plots, Windows and Intel macOS | 0.3.0 | Milestone 6 | Delivered |
-| 8. Idiomatic Python and async runtimes | 0.4.0 | 7 | API |
+| 8. Idiomatic Python and async runtimes | 0.4.0 | 7 | Delivered |
 | 9. Rust immediate mode and third-party widgets | 0.5.0 | 7 | API, can run alongside 8 |
 | H. Hardening and distribution | Every release | 7 | Continuous; starts now |
 | 10. Text handling and accessibility | 0.6.0 | 8 and 9 | Runtime |
 | 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | Release |
 
-Milestone 8 is the current milestone and has the highest priority, because most potential users compare Termite with Textual from Python. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets start at the same time as Milestone 8.
+Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets can proceed alongside it.
 
 ### Milestone 7: dashboard plots, Windows and Intel macOS (0.3.0, delivered)
 
@@ -63,7 +67,7 @@ Milestone 8 is the current milestone and has the highest priority, because most 
 - **Proof:** a system-monitor showcase in Rust and Python, plus a live WebAssembly demo on the website.
 - **Exit (met):** every feature passes CI on Linux, macOS and Windows. 0.3.0 was published to crates.io, PyPI and GitHub Releases on 2026-12-06 (PRs #28, #30–#35, #37 and #38).
 
-### Milestone 8: idiomatic Python and async runtimes (0.4.0)
+### Milestone 8: idiomatic Python and async runtimes (0.4.0, delivered)
 
 - **Python application layer.** A new pure-Python package module, `termite_tui.app`, built on the existing binding:
   - Classes: `App` and `Widget` subclasses with a `compose()` method that yields children, and context managers for containers.
@@ -84,10 +88,13 @@ Milestone 8 is the current milestone and has the highest priority, because most 
   - Port Textual's tutorial stopwatch app and two gallery apps (todo and markdown browser) to the new layer.
   - Compare line counts with the Textual originals in the docs.
   - The same apps' snapshots must match the scene-protocol versions cell for cell.
-- **Exit:**
-  - The Python tutorial on the website uses only the new layer.
-  - Asyncio, cancellation and worker tests pass on Linux, macOS and Windows.
-  - Rust has a tokio example with a network-backed dashboard.
+- **Exit (met):** delivered on 2026-12-06 in PRs #39 (Python application layer), #40 (wakeable event loop and `tokio` feature), #41 (Go layer), #42 (asyncio, workers and `run_test`) and #43 (proof apps and tutorial). Each was merged after CI passed on Linux, macOS and Windows.
+  - Python tutorial: the website's start page and tutorial use only `termite_tui.app`.
+  - Async tests: the asyncio, cancellation and worker tests (`tests/python/test_app_async.py`) run on Linux and macOS. On Windows they run with Python 3.9 and 3.13 on the `ProactorEventLoop`, with a thread waiting on the event `HANDLE`. The Go layer's cancellation and posting tests run under the race detector.
+  - Tokio: `async_dashboard` streams responses from Tokio tasks into a live chart. The services are simulated, with a network-like delay and no real network.
+  - Proof apps: [`app_stopwatch.py`](../examples/python/app_stopwatch.py), [`app_todo.py`](../examples/python/app_todo.py) and [`app_markdown_browser.py`](../examples/python/app_markdown_browser.py) are written fresh. Their line counts are compared with Textual 8.2.8's examples in the [Python guide](../docs/python-apps.md#line-counts). Textual publishes no to-do tutorial, so its theme guide's `todo_app.py` is the closest match.
+  - Equivalence: the counter and the to-do list draw the same frames, cell for cell, as the hand-written scene-protocol versions `counter_scene.py` and `todo.py`. The to-do list also matches the Rust tutorial's snapshots. The stopwatch and the Markdown browser are checked against stored snapshots at fixed sizes ([tests](../tests/python/test_app_snapshots.py)).
+  - OpenSpec: [Python app layer](changes/archive/2026-12-05-add-python-app-layer/tasks.md) · [Event loop](changes/archive/2026-12-06-add-wakeable-event-loop/tasks.md) · [Asyncio](changes/archive/2026-12-06-add-python-asyncio/tasks.md) · [Go layer](changes/archive/2026-12-06-add-go-app-layer/tasks.md) · [Proof apps](changes/archive/2026-12-06-add-python-proof-apps/tasks.md)
 
 ### Milestone 9: Rust immediate mode and third-party widgets (0.5.0)
 

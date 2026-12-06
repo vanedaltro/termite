@@ -121,6 +121,7 @@ Add and remove widgets while the app runs with `mount()`, `remove()` and
 | `DataTable` | `table` | `DataTable.RowHighlighted`, `RowSelected`, `CellSelected`, `HeaderSelected` |
 | `Tree` | `tree` | `Tree.NodeHighlighted`, `NodeSelected`, `NodeExpanded`, `NodeCollapsed` |
 | `Markdown` | `markdown` | |
+| `MarkdownViewer` | `markdown_viewer` | `MarkdownViewer.LinkClicked` |
 | `Log` | `log` | |
 | `ProgressBar` | `progress_bar` | |
 | `Sparkline` | `sparkline` | |
@@ -495,14 +496,80 @@ the asyncio loop, which adds `wait_handle()` and `loop_timeout()`.
 | `call_from_thread`, thread workers | `Session.waker()` and `Waker.wake()` from the thread |
 | Async workers | asyncio tasks; results and `Worker.StateChanged` through the message pump |
 
+## Example apps
+
+Three apps from Textual's tutorial and gallery, written fresh for this layer
+(no Textual code was copied), show how familiar programs read in Termite:
+
+- [`app_stopwatch.py`](../examples/python/app_stopwatch.py) is the tutorial's
+  stopwatch app. Each `Stopwatch` has Start, Stop and Reset buttons and a
+  `TimeDisplay` (a `Digits` subclass) that a paused `set_interval` timer
+  refreshes while it runs. `a` adds a stopwatch, `r` removes the last one,
+  `d` runs the built-in `toggle_dark` action, and the `started` class swaps
+  the buttons with CSS alone.
+- [`app_todo.py`](../examples/python/app_todo.py) is the tutorial's to-do
+  list: a `Task` button with a `done` reactive and a custom `Toggled`
+  message, `@on` handlers, and `mount()` and `remove()`.
+- [`app_markdown_browser.py`](../examples/python/app_markdown_browser.py)
+  combines a lazily filled directory `Tree`, a `MarkdownViewer` and a
+  table of contents in a `ListView`. Files load in an exclusive async worker
+  that reads them in a thread, links to other Markdown files are followed,
+  `b` goes back, and `t` and `f` hide the contents and the files.
+
+`MarkdownViewer` scrolls a document, follows links with Left, Right and
+Enter (posting `MarkdownViewer.LinkClicked`), lists `headings` and jumps to
+one with `scroll_to_heading(index)`. The stopwatches read the time from a
+module-level `clock` (`time.monotonic`), which the tests replace with a fake
+clock that they move together with the session clock.
+
+### Line counts
+
+The table compares each app with the closest Textual example in the
+[Textual 8.2.8 sources](https://github.com/Textualize/textual/tree/v8.2.8),
+the release the [support matrix](support-matrix.md) is pinned to. Lines
+were counted from the files themselves: *total* is `wc -l`, and *code*
+leaves out blank lines, comment-only lines and docstrings, found with
+Python's `ast` module. Termite's files carry inline `CSS` and a usage
+docstring, so the Textual stylesheets are counted next to their apps.
+
+| App | Termite file | Total | Code | Textual file(s) | Total | Code |
+| --- | --- | ---: | ---: | --- | ---: | ---: |
+| Stopwatch | `app_stopwatch.py` | 130 | 88 | `docs/examples/tutorial/stopwatch.py` + `stopwatch.tcss` | 109 + 52 | 70 + 39 |
+| To-do list | `app_todo.py` | 107 | 67 | `docs/examples/themes/todo_app.py` | 96 | 78 |
+| Markdown browser | `app_markdown_browser.py` | 140 | 96 | `examples/markdown.py`; `examples/code_browser.py` + `code_browser.tcss` | 78; 88 + 31 | 51; 56 + 24 |
+
+The apps match in function, not line for line:
+
+- Textual's stopwatch keeps its stylesheet in a `.tcss` file; Termite's
+  inlines it. Both have three stopwatches, add, remove and dark-mode
+  bindings, and a timer-driven display.
+- Textual 8.2.8 publishes no to-do tutorial. `todo_app.py`, an example for
+  its theme guide, is the closest: a `SelectionList` of tasks with overdue
+  and completed counts. Termite's to-do list adds tasks from an input and
+  clears finished ones instead.
+- Textual's `markdown.py` is a `MarkdownViewer` with a table of contents and
+  link history, and `code_browser.py` pairs a `DirectoryTree` with a code
+  view. Termite's browser does both jobs in one app, so it is compared with
+  each.
+
 ## Compared with the scene protocol
 
+The application layer only sends scene-protocol requests, so an app written
+on it can be written by hand as well, and both versions draw the same
+cells.
+[`examples/python/counter_scene.py`](../examples/python/counter_scene.py)
+is the counter above with integer keys, two `register_binding` requests, a
+polling loop and keyed `update` requests.
 [`examples/python/todo.py`](../examples/python/todo.py) builds the
-tutorial's to-do list by hand: integer keys, action numbers, a polling loop
-and full resubmissions. [`examples/python/app_todo.py`](../examples/python/app_todo.py)
-is the same app on the application layer: a `Task` button with a `done`
-reactive and a custom `Toggled` message, `@on` handlers and `mount()` and
-`remove()`. Both draw the same frames cell for cell, and match the Rust
-tutorial's snapshots, which
+tutorial's to-do list the same way, with action numbers and full
+resubmissions, and [`app_todo.py`](../examples/python/app_todo.py) is the
+same app on the application layer.
+
 [`tests/python/test_app_snapshots.py`](../tests/python/test_app_snapshots.py)
-checks.
+replays one script of key presses and clicks through each pair and compares
+every frame, symbols and styles, cell for cell. The to-do list also matches
+the Rust tutorial's snapshot files. The stopwatch and the Markdown browser
+are checked against stored snapshots at fixed sizes (64 by 24 and 90 by 18
+cells): starting and stopping a stopwatch on a controlled clock, adding and
+removing stopwatches and switching to the light theme; expanding a folder,
+opening a file, jumping to a heading, following a link and going back.

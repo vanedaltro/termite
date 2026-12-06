@@ -354,7 +354,7 @@ GUIDES = [
 
 QUICKSTARTS = [
     ("rust", "Rust", "crates/termite/examples/quickstart.rs", "just quickstart rust"),
-    ("python", "Python", "examples/python/quickstart.py", "just quickstart python"),
+    ("python", "Python", "examples/python/app_counter.py", "just python-app app_counter"),
     ("go", "Go", "bindings/go/examples/quickstart/main.go", "just quickstart go"),
     ("cpp", "C++", "examples/cpp/quickstart.cpp", "just quickstart cpp"),
     ("c", "C", "examples/c/quickstart.c", "just quickstart c"),
