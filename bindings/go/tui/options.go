@@ -34,6 +34,8 @@ func defaultConfig() config {
 // DefaultTokens are the stylesheet color tokens ($accent, $primary, ...)
 // registered when no theme is chosen: Termite's dark palette, the same
 // values the Python application layer registers. Colors are 0xRRGGBB.
+// They are fallback tokens, so switching to a theme later (for example
+// with the switch_theme operation) replaces all of them.
 var DefaultTokens = map[string]uint32{
 	"accent": 0x61D6CF, "primary": 0x81B6FF, "secondary": 0x93A7CC,
 	"foreground": 0xE6EDF5, "background": 0x151A22, "surface": 0x202834,

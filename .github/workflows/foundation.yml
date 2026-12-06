@@ -220,6 +220,7 @@ jobs:
           TERM: xterm-256color
         run: |
           cargo test --locked -p termite-tui --features tokio --test tokio_events
+          cargo test --locked -p termite-tui --features tokio --example async_dashboard
           cargo build --locked -p termite-tui --features tokio --example async_dashboard
           python3 tests/verify_transport.py --async-dashboard target/debug/examples/async_dashboard
       - name: Test optional syntax profiles
@@ -307,10 +308,12 @@ jobs:
         run: |
           cargo test --locked -p termite-tui --features syntax --test syntax_profiles
           cargo test --locked -p termite-tui-ffi --features syntax --lib
-      - name: Test the Tokio feature
+      - name: Test the Tokio feature and the async dashboard's loopback HTTP
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
-        run: cargo test --locked -p termite-tui --features tokio --test tokio_events
+        run: |
+          cargo test --locked -p termite-tui --features tokio --test tokio_events
+          cargo test --locked -p termite-tui --features tokio --example async_dashboard
       - name: Check all workspace features
         env:
           RUSTUP_TOOLCHAIN: 1.88.0

@@ -237,6 +237,42 @@ def test_css_path_reloads_when_watched() -> None:
         shutil.rmtree(directory)
 
 
+def test_toggle_dark_without_a_theme_switches_every_token() -> None:
+    from termite_tui.app import DEFAULT_TOKENS
+
+    class Untitled(App[None]):
+        ENABLE_COMMAND_PALETTE = False
+        BINDINGS = [("d", "toggle_dark", "Dark")]
+        CSS = """
+        #panel { background: $panel; color: $boost; }
+        #surface { background: $surface; color: $accent; }
+        """
+
+        def compose(self) -> ComposeResult:
+            yield Label("panel", id="panel")
+            yield Label("surface", id="surface")
+
+    light = {"panel": 0x01E5EBF3, "boost": 0x01DBE5F1, "surface": 0x01FFFFFF,
+             "accent": 0x0100796B, "background": 0x01F5F7FA}
+
+    def colors(pilot: object, row: int) -> tuple:
+        cell = pilot.call("inspect_cell", column=0, row=row)  # type: ignore[attr-defined]
+        return cell["background"], cell["foreground"]
+
+    app = Untitled()
+    with app.headless(size=(12, 2)) as pilot:
+        assert colors(pilot, 0) == (DEFAULT_TOKENS["panel"], DEFAULT_TOKENS["boost"])
+        assert colors(pilot, 1) == (DEFAULT_TOKENS["surface"], DEFAULT_TOKENS["accent"])
+        pilot.press("d")
+        assert pilot.call("theme_state")["name"] == "light"
+        assert colors(pilot, 0) == (light["panel"], light["boost"]), hex(colors(pilot, 0)[0])
+        assert colors(pilot, 1) == (light["surface"], light["accent"])
+        tokens = pilot.call("theme_state")["tokens"]
+        assert {name: tokens[name] for name in light} == light, tokens
+        pilot.press("d")
+        assert colors(pilot, 0) == (DEFAULT_TOKENS["panel"], DEFAULT_TOKENS["boost"])
+
+
 def test_mount_and_remove_change_the_tree() -> None:
     app = Composed()
     with app.headless(size=(40, 8)) as pilot:

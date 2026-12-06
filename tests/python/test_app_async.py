@@ -162,6 +162,130 @@ def test_handler_exceptions_end_the_app_and_are_reraised() -> None:
         raise AssertionError("run() must re-raise the handler's exception")
 
 
+# ─── Per-widget message pumps ────────────────────────────────────────────────
+
+
+class Note(Message, bubble=False):
+    def __init__(self, value: int) -> None:
+        super().__init__()
+        self.value = value
+
+
+class Lane(Widget):
+    """A widget whose async handler awaits ``gate`` (an event the test controls)."""
+
+    def __init__(self, *, log: List[str], gate: Optional[asyncio.Event] = None,
+                 id: Optional[str] = None) -> None:
+        super().__init__(id=id)
+        self.log = log
+        self.gate = gate
+
+    def on_mount(self) -> None:
+        self.set_interval(0.5, self.tick)
+
+    def tick(self) -> None:
+        self.log.append(f"{self.id} tick")
+
+    async def on_note(self, message: Note) -> None:
+        self.log.append(f"{self.id} start {message.value}")
+        try:
+            if self.gate is not None:
+                await self.gate.wait()
+            else:
+                await asyncio.sleep(0)
+        except asyncio.CancelledError:
+            self.log.append(f"{self.id} cancelled {message.value}")
+            raise
+        self.log.append(f"{self.id} end {message.value}")
+        if self.gate is None:
+            self.app.query_one("#status", Label).update(f"fast {message.value}")
+
+
+class Lanes(App[None]):
+    ENABLE_COMMAND_PALETTE = False
+    BINDINGS = [("k", "key", "Key")]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.log: List[str] = []
+        self.gate = asyncio.Event()
+
+    def compose(self) -> ComposeResult:
+        yield Lane(log=self.log, gate=self.gate, id="slow")
+        yield Lane(log=self.log, id="fast")
+        yield Label("idle", id="status")
+
+    def on_mount(self) -> None:
+        self.set_interval(0.5, lambda: self.log.append("app tick"))
+
+    def action_key(self) -> None:
+        self.log.append("key")
+
+
+def _key(pilot: Any, character: str) -> None:
+    pilot.call("inject_interaction", input={
+        "kind": "key", "key": {"character": character}, "phase": "press", "modifiers": {}})
+
+
+def _lane(log: List[str], name: str) -> List[str]:
+    return [entry for entry in log if entry.startswith(name + " ")]
+
+
+def test_an_awaiting_handler_only_holds_back_its_own_widget() -> None:
+    async def scenario() -> None:
+        app = Lanes()
+        async with app.run_test(size=(30, 4)) as pilot:
+            slow, fast = app.query_one("#slow", Lane), app.query_one("#fast", Lane)
+            slow.post_message(Note(1))
+            await pilot.wait_until(lambda: "slow start 1" in app.log)
+            # The slow lane's handler now waits on the gate. Its next note waits
+            # for it; the other lane, key bindings, timers and repaints do not.
+            slow.post_message(Note(2))
+            fast.post_message(Note(1))
+            fast.post_message(Note(2))
+            await pilot.wait_until(lambda: "fast end 2" in app.log)
+            await pilot.wait_until(lambda: pilot.screen_text().find("fast 2") >= 0)
+            _key(pilot, "k")
+            await pilot.wait_until(lambda: "key" in app.log)
+            for _ in range(3):
+                pilot.call("advance_clock", millis=500)
+                ticks = app.log.count("app tick") + 1
+                await pilot.wait_until(lambda: app.log.count("app tick") >= ticks)
+                await pilot.wait_until(lambda: app.log.count("fast tick") >= ticks - 1)
+            assert app.log.count("app tick") == 3 and app.log.count("fast tick") == 3, app.log
+            assert _lane(app.log, "fast") == ["fast start 1", "fast end 1", "fast start 2",
+                                              "fast end 2", "fast tick", "fast tick",
+                                              "fast tick"], app.log
+            assert _lane(app.log, "slow") == ["slow start 1"], app.log
+            # Released, the slow lane handles what it held back, in order; the
+            # timer that fell due three times while it waited runs once.
+            app.gate.set()
+            await pilot.pause()
+            assert _lane(app.log, "slow") == ["slow start 1", "slow end 1", "slow start 2",
+                                              "slow end 2", "slow tick"], app.log
+
+    run(scenario)
+
+
+def test_unmounting_a_widget_cancels_its_awaiting_handler() -> None:
+    async def scenario() -> None:
+        app = Lanes()
+        async with app.run_test(size=(30, 4)) as pilot:
+            slow = app.query_one("#slow", Lane)
+            slow.post_message(Note(1))
+            slow.post_message(Note(2))
+            await pilot.wait_until(lambda: "slow start 1" in app.log)
+            slow.remove()
+            await pilot.wait_until(lambda: "slow cancelled 1" in app.log)
+            await pilot.pause()  # nothing is held back any more
+            assert _lane(app.log, "slow") == ["slow start 1", "slow cancelled 1"], app.log
+            app.query_one("#fast", Lane).post_message(Note(3))
+            await pilot.pause()
+            assert "fast end 3" in app.log and app.is_running
+
+    run(scenario)
+
+
 # ─── run_test, timers and the controlled clock ───────────────────────────────
 
 
@@ -394,8 +518,7 @@ def test_widget_workers_stop_when_the_widget_unmounts() -> None:
         app = Host()
         async with app.run_test(size=(20, 3)) as pilot:
             poller = app.query_one("#poller", Poller)
-            await pilot.pause(0.03)
-            assert poller.worker.is_running
+            await pilot.wait_until(lambda: poller.worker.is_running)
             poller.remove()
             await pilot.pause()
             assert poller.worker.state is WorkerState.CANCELLED
@@ -634,13 +757,9 @@ def test_the_progress_example_reports_and_cancels() -> None:
             await pilot.click("#start")
             # Cancel once the thread has reported at least one step; a fixed
             # pause is too short on a loaded CI runner.
-            for _ in range(200):
-                if bar.progress > 0:
-                    break
-                await pilot.pause(0.02)
+            await pilot.wait_until(lambda: bar.progress > 0, timeout=30)
             await pilot.click("#cancel")
-            await pilot.pause(0.1)
-            assert "Cancelled" in pilot.screen_text()
+            await pilot.wait_until(lambda: "Cancelled" in pilot.screen_text(), timeout=30)
             assert 0 < bar.progress < progress.STEPS, bar.progress
 
     run(scenario)

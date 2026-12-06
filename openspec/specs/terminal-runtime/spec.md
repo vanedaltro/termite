@@ -119,5 +119,23 @@ A session SHALL offer an executor-agnostic future and stream of events that yiel
 
 #### Scenario: Async dashboard in a terminal
 - GIVEN the Tokio dashboard example in a pseudoterminal
-- WHEN its fetch tasks post simulated responses and `q` is typed
+- WHEN its fetch tasks post responses from the loopback HTTP server and `q` is typed
 - THEN the status line SHALL repaint for the posted responses and the example SHALL exit promptly with terminal modes restored
+
+### Requirement: Real-network Tokio dashboard
+The Tokio dashboard example SHALL fetch its samples over real TCP from an HTTP/1.1 server it starts on the loopback interface, or from a plain `http://` URL the user provides, and SHALL refuse `https://` URLs because it has no TLS.
+
+#### Scenario: Loopback HTTP server and client
+- GIVEN the example's server bound to an ephemeral port on 127.0.0.1
+- WHEN the client requests `/service/search?request=7`, eight concurrent requests and an unknown path
+- THEN the first reply is status 200 with the service, request and latency as JSON after at least that latency, the concurrent requests all succeed and the unknown path is status 404
+
+#### Scenario: A refused external URL
+- GIVEN `--url` naming a loopback port where nothing listens
+- WHEN the headless dashboard runs for three samples
+- THEN the hint names the URL and the status line reports the connection error
+
+#### Scenario: Plain HTTP only
+- GIVEN the URL `https://example.com`
+- WHEN the example parses it
+- THEN it refuses the URL with a message that there is no TLS and exits with status 2

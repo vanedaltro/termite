@@ -395,7 +395,8 @@ TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
 The [Python application guide](docs/python-apps.md) covers widgets, CSS,
 reactive attributes, messages, bindings, screens, timers and headless
 testing. `run()` drives the app with asyncio, so handlers can be
-`async def`, `@work` runs async and thread workers with cancellation and
+`async def` (each widget has its own message pump, so one awaiting handler
+holds back only its own widget), `@work` runs async and thread workers with cancellation and
 progress, `await push_screen_wait()` returns a modal's result, and
 `async with app.run_test() as pilot` tests it all;
 [`app_weather.py`](examples/python/app_weather.py) cancels stale lookups as
@@ -736,7 +737,7 @@ the session next to their own sources. Rust gets an executor-agnostic
 `AsyncSession`, whose spawned tasks post their results to the UI loop:
 
 ```sh
-just async-dashboard   # Tokio tasks stream simulated service latency into a live chart
+just async-dashboard   # Tokio tasks time real HTTP requests to a loopback server in a live chart
 ```
 
 C, C++, Python, Go and Lua wrap the same calls.
