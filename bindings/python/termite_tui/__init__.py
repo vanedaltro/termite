@@ -7,7 +7,7 @@ from enum import IntEnum
 from pathlib import Path
 import os
 import sys
-from typing import Sequence
+from typing import Any, Dict, Optional, Sequence
 
 
 CAP_DASHBOARD_DOCUMENT = 1 << 0
@@ -209,7 +209,8 @@ def _unsigned(value, bits):
 class Session:
     """Owner-thread terminal session with explicit or context-managed close."""
 
-    def __init__(self, *, headless=False, columns=0, rows=0, options=None):
+    def __init__(self, *, headless: bool = False, columns: int = 0, rows: int = 0,
+                 options: Optional[Dict[str, Any]] = None) -> None:
         self._lib = _load()
         handle = ct.c_uint64()
         if options is None:
@@ -230,7 +231,7 @@ class Session:
     def __exit__(self, *_):
         self.close()
 
-    def close(self):
+    def close(self) -> None:
         if self._handle:
             status = self._lib.termite_close(self._handle)
             if status != 3:
@@ -260,7 +261,7 @@ class Session:
                                       ct.byref(native)))
         return Event(EventKind(native.kind), native.action, native.columns, native.rows)
 
-    def draw(self):
+    def draw(self) -> None:
         _check(self._lib.termite_draw(self._handle))
 
     def snapshot(self) -> bytes:

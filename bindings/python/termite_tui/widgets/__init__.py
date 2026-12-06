@@ -1,0 +1,55 @@
+"""Widgets for :mod:`termite_tui.app`, each mapped onto a scene-protocol node kind.
+
+==========================  =========================================
+Widget                      Scene node
+==========================  =========================================
+Label, Static               ``label``
+Button                      ``button``
+Input                       ``editor`` (``field`` mode)
+TextArea (Editor)           ``editor`` (``document`` mode)
+Checkbox, Switch            ``choice`` (``checkbox``, ``switch``)
+RadioSet                    ``choice`` (``radio``)
+Select                      ``choice`` (``select``)
+ListView                    ``choice`` (``list``)
+DataTable                   ``table``
+Tree                        ``tree``
+Markdown                    ``markdown``
+Log                         ``log``
+ProgressBar                 ``progress_bar``
+Sparkline                   ``sparkline``
+Chart                       ``chart`` (presentation)
+BarChart, Histogram         ``bar_chart``, ``histogram``
+Heatmap, BigText            ``heatmap``, ``big_text``
+Digits, Rule, Placeholder   ``digits``, ``rule``, ``placeholder``
+LoadingIndicator            ``loading_indicator``
+Header, Footer              ``header``, ``footer``
+TabbedContent, Tabs         ``panes`` (``tabs`` mode)
+Split                       ``split``
+Container, Vertical         ``column``
+Horizontal                  ``row``
+Grid, VerticalScroll, ...   ``column`` / ``row`` with default CSS
+==========================  =========================================
+"""
+
+from ._charts import BarChart, BigText, Chart, Heatmap, Histogram
+from ._containers import (
+    Center, Container, Grid, Horizontal, HorizontalScroll, Middle, ScrollView, Split,
+    TabbedContent, TabPane, Tabs, Vertical, VerticalScroll,
+)
+from ._controls import (
+    Button, Checkbox, Editor, Input, Label, ListItem, ListView, RadioSet, Select, Static,
+    Switch, TextArea,
+)
+from ._data import (
+    DataTable, Digits, Footer, Header, LoadingIndicator, Log, Markdown, Placeholder,
+    ProgressBar, Rule, Sparkline, Tree, TreeNode,
+)
+
+__all__ = [
+    "BarChart", "BigText", "Button", "Center", "Chart", "Checkbox", "Container", "DataTable",
+    "Digits", "Editor", "Footer", "Grid", "Header", "Heatmap", "Histogram", "Horizontal",
+    "HorizontalScroll", "Input", "Label", "ListItem", "ListView", "LoadingIndicator", "Log",
+    "Markdown", "Middle", "Placeholder", "ProgressBar", "RadioSet", "Rule", "ScrollView",
+    "Select", "Sparkline", "Split", "Static", "Switch", "TabbedContent", "TabPane", "Tabs",
+    "TextArea", "Tree", "TreeNode", "Vertical", "VerticalScroll",
+]

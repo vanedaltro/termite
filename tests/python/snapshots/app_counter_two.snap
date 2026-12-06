@@ -1,0 +1,20 @@
+termite snapshot v1 40x6
+-- text
+|2                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|DDDDDDDDDDDDDBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=white bg=default
