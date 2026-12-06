@@ -55,7 +55,7 @@ Enable the `web` feature and build a `cdylib` for `wasm32-unknown-unknown`:
 crate-type = ["cdylib"]
 
 [dependencies]
-termite-tui = { version = "0.3", features = ["web"] }
+termite-tui = { version = "0.4", features = ["web"] }
 ```
 
 Create the session with `Session::headless`, mount your view, and wrap it:

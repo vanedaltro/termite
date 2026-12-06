@@ -8,6 +8,13 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+Adds an idiomatic Python application layer with asyncio support, an
+idiomatic Go layer, and an embeddable event loop with a Tokio integration
+for Rust, at C ABI 1.136. Clients built against earlier 1.x ABIs keep
+working.
+
 ### Added
 
 - An idiomatic Go layer, the `tui` package in `bindings/go` (Milestone 8).
@@ -380,7 +387,8 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/vanedaltro/termite/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/vanedaltro/termite/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vanedaltro/termite/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vanedaltro/termite/releases/tag/v0.1.0
