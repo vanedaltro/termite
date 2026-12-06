@@ -17,7 +17,7 @@ Milestones 1–6 are complete; the [adoption roadmap](#adoption-roadmap) lists w
 
 - **Dashboard plots, Windows and Intel macOS (Milestone 7, 0.3.0).** Histograms, stacked and grouped bars, heatmaps, candlesticks, box plots, pie charts, chart axes and annotations, crosshair, zoom and pan, live series and big text, native Windows and the universal2 macOS wheel. The system-monitor showcase runs in Rust, Python and the WebAssembly playground, and 0.3.0 was published on 2026-12-06 (PRs #28, #30–#35, #37 and #38). [Milestone 7](#milestone-7-dashboard-plots-windows-and-intel-macos-030-delivered)
 
-- **Idiomatic Python and async runtimes (Milestone 8, ships in 0.4.0).** `termite_tui.app` gives Python Textual-style apps with an asyncio loop, workers and `run_test` pilots, checked with `mypy --strict`. The wakeable event loop (ABI 1.136) adds a thread-safe waker, an OS wait handle and a `tokio` feature, and Go has the `tui` layer. The stopwatch, to-do and Markdown browser proof apps and the application-layer website tutorial complete it (PRs #39–#42 and #PRN). [Milestone 8](#milestone-8-idiomatic-python-and-async-runtimes-040-delivered) · [Python guide](../docs/python-apps.md#example-apps)
+- **Idiomatic Python and async runtimes (Milestone 8, ships in 0.4.0).** `termite_tui.app` gives Python Textual-style apps with an asyncio loop, workers and `run_test` pilots, checked with `mypy --strict`. The wakeable event loop (ABI 1.136) adds a thread-safe waker, an OS wait handle and a `tokio` feature, and Go has the `tui` layer. The stopwatch, to-do and Markdown browser proof apps and the application-layer website tutorial complete it (PRs #39–#42 and #43). [Milestone 8](#milestone-8-idiomatic-python-and-async-runtimes-040-delivered) · [Python guide](../docs/python-apps.md#example-apps)
 
 ## Development milestones
 
@@ -88,7 +88,7 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - Port Textual's tutorial stopwatch app and two gallery apps (todo and markdown browser) to the new layer.
   - Compare line counts with the Textual originals in the docs.
   - The same apps' snapshots must match the scene-protocol versions cell for cell.
-- **Exit (met):** delivered on 2026-12-06 in PRs #39 (Python application layer), #40 (wakeable event loop and `tokio` feature), #41 (Go layer), #42 (asyncio, workers and `run_test`) and #PRN (proof apps and tutorial). Each was merged after CI passed on Linux, macOS and Windows.
+- **Exit (met):** delivered on 2026-12-06 in PRs #39 (Python application layer), #40 (wakeable event loop and `tokio` feature), #41 (Go layer), #42 (asyncio, workers and `run_test`) and #43 (proof apps and tutorial). Each was merged after CI passed on Linux, macOS and Windows.
   - Python tutorial: the website's start page and tutorial use only `termite_tui.app`.
   - Async tests: the asyncio, cancellation and worker tests (`tests/python/test_app_async.py`) run on Linux and macOS. On Windows they run with Python 3.9 and 3.13 on the `ProactorEventLoop`, with a thread waiting on the event `HANDLE`. The Go layer's cancellation and posting tests run under the race detector.
   - Tokio: `async_dashboard` streams responses from Tokio tasks into a live chart. The services are simulated, with a network-like delay and no real network.
