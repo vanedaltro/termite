@@ -72,6 +72,62 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `append_sparkline_samples` | `key` of a sparkline presentation, `samples`, optional `capacity` | `length` and `dropped` ([live series](#live-series), ABI 1.132) |
 | `set_big_text` | `key` of a `big_text` node and `text` | `changed` ([big-digit text](#big-digit-text), ABI 1.132) |
 | `set_chart_view` | `key`, optional `view` with any of `x_min`, `x_max`, `y_min` and `y_max`, or `null` | `changed` and the applied `view` of an [interactive chart](#interactive-charts) (ABI 1.133) |
+| `post` | `tag` (unsigned 64-bit) and optional UTF-8 `payload` of at most 1 MiB | `null`. Queues a message as a cross-thread post would ([event loop](#event-loop), ABI 1.136) |
+| `poll_posted` | None | The oldest posted message as `tag` and optional `payload`, or `null` ([event loop](#event-loop), ABI 1.136) |
+| `wake` | None | `null`. The next poll returns at once ([event loop](#event-loop), ABI 1.136) |
+| `next_deadline` | None | `deadline_ms`, the milliseconds (rounded up) until the session needs servicing, or `null` ([event loop](#event-loop), ABI 1.136) |
+
+## Event loop
+
+ABI 1.136 lets other threads and external event loops drive a session.
+The [async and event-loop guide](async.md) covers the model, the Rust
+futures and the language wrappers; this section lists the protocol and C
+surface.
+
+- `post` queues a message with an opaque `tag` and an optional UTF-8
+  `payload`, exactly like `termite_post` from another thread. Messages
+  from one thread arrive in the order that thread posted them. The queue
+  holds 65,536 unread messages; a full queue reports
+  `TERMITE_QUEUE_FULL` from `termite_post` and an invalid argument from
+  the operation.
+- `poll_posted` returns the oldest message once, as
+  `{"tag": 7, "payload": "…"}` (no `payload` key when the post had none),
+  or `null`.
+- `wake` makes the next poll return at once, like `termite_wake`. Wakes
+  coalesce, and a poll that reports idle consumes the pending wake.
+- `next_deadline` replies `{"deadline_ms": n}` or
+  `{"deadline_ms": null}`. Zero means input, a posted message, a wake or a
+  runtime result is pending; otherwise it is the time until the next
+  timer, animation frame (16 ms while motion runs), toast expiry, tooltip
+  reveal or live clock repaint. Headless sessions count on their manual
+  clock, so the value is how far `advance_clock` must move.
+
+After the session receives a post or a wake, or after `termite_waker`,
+a blocking `poll`, `poll_interaction` or `termite_poll` also returns
+early (idle) when another thread wakes or posts, or a worker finishes.
+Without them, polls behave exactly as before.
+
+| C function | Thread | Purpose |
+| --- | --- | --- |
+| `termite_event_loop_features()` | Any | `TERMITE_LOOP_WAKE`, `_POST`, `_WAIT_FD` (Unix), `_WAIT_HANDLE` (Windows) and `_NEXT_DEADLINE` bits |
+| `termite_waker(handle, &waker)` | Owner | Enables wakeups and writes the session's waker id. It is valid until `termite_close` |
+| `termite_wake(waker)` | Any | Interrupts a blocking poll and readies the wait handle. `TERMITE_INVALID_HANDLE` after close |
+| `termite_post(waker, tag, payload, length)` | Any | Queues a message. `payload` is `NULL` with length 0, or UTF-8 copied before the call returns |
+| `termite_wait_handle(handle, &intptr)` | Owner | The OS readiness handle: a file descriptor on Unix, an event `HANDLE` on Windows |
+| `termite_next_deadline_ms(handle, &ms)` | Owner | The `next_deadline` value, or -1 for none |
+
+The wait handle is level-triggered: it stays ready while work is pending.
+After it becomes ready, call the non-blocking polls until each reports
+nothing (`poll_posted` until `null`, `poll` or `poll_interaction` with
+`timeout_ms: 0` until idle, and `poll_runtime` until `null`); the idle
+polls re-arm it. Spurious readiness is allowed. The session owns the
+handle, so never read, reset or close it, and stop waiting on it after
+the session closes. Live sessions start one helper thread that watches
+the terminal input, resize signals and the deadline.
+
+The [event-loop fixture](../tests/fixtures/event-loop.ndjson) replays
+these operations through all six APIs. Its two 20-second polls return at
+once because a post and a wake are pending.
 
 ## Discover document features
 

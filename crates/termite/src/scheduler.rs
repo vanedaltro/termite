@@ -344,6 +344,8 @@ pub(crate) struct Scheduler {
     worker_states: VecDeque<WorkerStatusEvent>,
     submit: mpsc::Sender<Completion>,
     output: mpsc::Receiver<Completion>,
+    /// Wakes the session's event loop when a worker thread finishes.
+    notifier: Option<Arc<crate::event_loop::Shared>>,
 }
 
 const MAX_WORKERS: usize = 32;
@@ -365,7 +367,29 @@ impl Scheduler {
             worker_states: VecDeque::new(),
             submit,
             output,
+            notifier: None,
         }
+    }
+
+    pub(crate) fn set_notifier(&mut self, notifier: Arc<crate::event_loop::Shared>) {
+        self.notifier = Some(notifier);
+    }
+
+    /// Whether a runtime event is ready to poll, collecting finished workers.
+    pub(crate) fn has_ready(&mut self) -> bool {
+        self.collect_workers();
+        !self.ready.is_empty()
+    }
+
+    /// The session-clock time of the earliest scheduled timer.
+    pub(crate) fn next_deadline(&self) -> Option<Duration> {
+        self.timers
+            .values()
+            .filter_map(|timer| match timer.state {
+                TimerState::Scheduled(deadline) => Some(deadline),
+                TimerState::Paused(_) => None,
+            })
+            .min()
     }
 
     fn allocate_id(&mut self) -> Result<TaskId, Error> {
@@ -497,6 +521,7 @@ impl Scheduler {
         let context = WorkerContext::new();
         let worker = context.clone();
         let submit = self.submit.clone();
+        let notifier = self.notifier.clone();
         thread::Builder::new()
             .name("termite-worker".into())
             .spawn(move || {
@@ -506,7 +531,11 @@ impl Scheduler {
                     Err(_) => WorkResult::Failed("worker panicked".into()),
                 };
                 worker.complete();
-                let _ = submit.send(Completion { id, result });
+                if submit.send(Completion { id, result }).is_ok()
+                    && let Some(notifier) = notifier
+                {
+                    notifier.runtime_ready();
+                }
             })?;
 
         self.running.insert(id);

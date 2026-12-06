@@ -1,0 +1,41 @@
+{"request":{"op":"submit","root":{"kind":"label","key":1,"text":"Event loop"}},"expect":{"lifecycle":[{"component":{"generation":1,"key":1,"kind":"label","parent":null},"event":"mounted"}]}}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":null}}
+{"request":{"op":"post","tag":7,"payload":"{\"service\":\"api\",\"latency_ms\":42}"},"expect":null}
+{"request":{"op":"post","tag":8},"expect":null}
+{"request":{"op":"post","tag":9,"payload":"héllo ✓"},"expect":null}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":0}}
+{"request":{"op":"poll_interaction","timeout_ms":20000},"expect":null}
+{"request":{"op":"poll_posted"},"expect":{"payload":"{\"service\":\"api\",\"latency_ms\":42}","tag":7}}
+{"request":{"op":"poll_posted"},"expect":{"tag":8}}
+{"request":{"op":"poll_posted"},"expect":{"payload":"héllo ✓","tag":9}}
+{"request":{"op":"poll_posted"},"expect":null}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":null}}
+{"request":{"op":"timer","owner":1,"delay_ms":250,"action":5},"expect":{"ticket":1}}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":250}}
+{"request":{"op":"advance_clock","millis":100},"expect":null}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":150}}
+{"request":{"op":"wake"},"expect":null}
+{"request":{"op":"wake"},"expect":null}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":0}}
+{"request":{"op":"poll","timeout_ms":20000},"expect":{"kind":"idle"}}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":150}}
+{"request":{"op":"input","input":{"kind":"tab"}},"expect":null}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":0}}
+{"request":{"op":"poll","timeout_ms":0},"expect":{"kind":"updated"}}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":150}}
+{"request":{"op":"advance_clock","millis":150},"expect":null}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":0}}
+{"request":{"op":"poll_runtime"},"expect":{"action":5,"generation":1,"kind":"timer","owner":1,"ticket":1}}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":null}}
+{"request":{"op":"start_transition","id":1,"from":{"number":0},"to":{"number":10},"timing":{"millis":100},"delay_ms":0,"easing":"linear"},"expect":null}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":0}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Event loop"]]}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":16}}
+{"request":{"op":"advance_clock","millis":10},"expect":null}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":6}}
+{"request":{"op":"advance_clock","millis":200},"expect":null}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":0}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"Event loop"]]}
+{"request":{"op":"next_deadline"},"expect":{"deadline_ms":null}}
+{"request":{"op":"post","tag":1,"payload":""},"expect":null}
+{"request":{"op":"poll_posted"},"expect":{"payload":"","tag":1}}

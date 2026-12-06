@@ -233,7 +233,7 @@ def main():
                PYTHONPATH=str(ROOT / "bindings" / "python"))
     verify_counter("Python", [sys.executable, str(ROOT / "examples" / "python" / "counter.py")], env=env)
     if len(sys.argv) == 3:
-        for name in ("startup_rollback_pty", "scoped_suspension_pty"):
+        for name in ("startup_rollback_pty", "scoped_suspension_pty", "wakeable_live_poll_pty"):
             verify_probe(Path(sys.argv[2]).resolve(), name)
 
 

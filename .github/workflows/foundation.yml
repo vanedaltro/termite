@@ -197,6 +197,14 @@ jobs:
         run: |
           cargo build --locked -p termite-tui --example system_monitor
           python3 tests/verify_transport.py --system-monitor target/debug/examples/system_monitor
+      - name: Test the Tokio feature and drive the async dashboard in a pseudo-terminal
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+          TERM: xterm-256color
+        run: |
+          cargo test --locked -p termite-tui --features tokio --test tokio_events
+          cargo build --locked -p termite-tui --features tokio --example async_dashboard
+          python3 tests/verify_transport.py --async-dashboard target/debug/examples/async_dashboard
       - name: Test optional syntax profiles
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
@@ -282,6 +290,10 @@ jobs:
         run: |
           cargo test --locked -p termite-tui --features syntax --test syntax_profiles
           cargo test --locked -p termite-tui-ffi --features syntax --lib
+      - name: Test the Tokio feature
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: cargo test --locked -p termite-tui --features tokio --test tokio_events
       - name: Check all workspace features
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
@@ -315,7 +327,7 @@ jobs:
           for example in counter dashboard; do
               go build -o "$workspace/target/debug/go-$example.exe" "./examples/$example"
           done
-      - name: Run the C, C++ and Go examples headless
+      - name: Run the C, C++ and Go examples headless and the C event-loop test
         run: |
           for language in c cpp go; do
               target/debug/$language-counter.exe --headless | tr -d '\r' > "$RUNNER_TEMP/$language-counter.out"
@@ -325,6 +337,7 @@ jobs:
                   || { echo "$language counter: actions '$actions', last '$last'"; exit 1; }
               echo "$language counter --headless: actions [+] [-], then quit"
           done
+          target/debug/c-wake-poll.exe
       - name: Replay fixtures natively and through C, C++ and Python
         env:
           TERMITE_LIBRARY: target/debug/termite_ffi.dll
