@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import re
 from dataclasses import dataclass
 from typing import (
@@ -15,6 +16,7 @@ from ._reactive import reactive, reactives
 
 if TYPE_CHECKING:
     from ._app import App, Timer
+    from ._worker import Worker, WorkType
 
 W = TypeVar("W", bound="Widget")
 ComposeResult = Iterable["Widget"]
@@ -280,6 +282,16 @@ class DOMNode:
 
     def _handle_message(self, message: Message) -> None:
         """Run this node's handlers for ``message``."""
+        for handler in self._message_handlers(message):
+            self._handle_result(call_with_optional(handler, message))
+
+    def _message_handlers(self, message: Message) -> Iterator[Callable[..., Any]]:
+        """This node's handlers for ``message``, in order.
+
+        The generator checks :meth:`Message.stop` after each handler returns,
+        so the asyncio loop can await an ``async def`` handler before asking
+        for the next one.
+        """
         called = set()
         for method_name, (message_type, selector, attributes) in decorated_handlers(type(self)):
             if not isinstance(message, message_type) or method_name in called:
@@ -294,12 +306,12 @@ class DOMNode:
                     for name, value in attributes.items()):
                 continue
             called.add(method_name)
-            self._handle_result(call_with_optional(getattr(self, method_name), message))
+            yield getattr(self, method_name)
             if message.is_stopped:
                 return
         handler = getattr(self, message.handler_name, None)
         if handler is not None and message.handler_name not in called:
-            self._handle_result(call_with_optional(handler, message))
+            yield handler
 
     def post_message(self, message: Message) -> bool:
         """Queue ``message``; it is handled here, then by each ancestor in turn."""
@@ -308,6 +320,38 @@ class DOMNode:
             return False
         app._queue_message(message, self)
         return True
+
+    # Workers ----------------------------------------------------------------
+
+    def run_worker(self, work: "WorkType", *, name: str = "", group: str = "default",
+                   description: str = "", exit_on_error: bool = True, start: bool = True,
+                   exclusive: bool = False, thread: bool = False) -> "Worker[Any]":
+        """Run ``work`` in the background and return its :class:`Worker`.
+
+        ``work`` is a coroutine, a coroutine function, or (with
+        ``thread=True``) a plain callable that runs in a thread. The worker
+        belongs to this node: it is cancelled when the node unmounts or the
+        app exits, and it posts :class:`Worker.StateChanged` here.
+        ``exclusive=True`` first cancels this node's workers in ``group``.
+        """
+        from ._worker import Worker, WorkerDeclarationError
+        app = self._app_or_none()
+        if app is None:
+            raise MountError("run_worker() needs a running app")
+        if not thread and callable(work) and not inspect.iscoroutinefunction(work) \
+                and not inspect.iscoroutinefunction(getattr(work, "func", None)):
+            raise WorkerDeclarationError(
+                f"{work!r} is not a coroutine function; pass thread=True to run it in a thread")
+        worker: Worker[Any] = Worker(self, work, name=name, group=group,
+                                     description=description, exit_on_error=exit_on_error,
+                                     thread=thread, exclusive=exclusive)
+        worker._app = app
+        if exclusive:
+            app.workers.cancel_group(self, group)
+        app.workers._add(worker)
+        if start:
+            worker.start()
+        return worker
 
     # Actions ----------------------------------------------------------------
 
@@ -739,9 +783,7 @@ class Widget(DOMNode):
         app = self._app
         if app is None:
             return False
-        app._call_later.append((callback, args, kwargs))
-        app._driver_wake()
-        return True
+        return app.call_later(callback, *args, **kwargs)
 
     def call_after_refresh(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool:
         return self.call_later(callback, *args, **kwargs)

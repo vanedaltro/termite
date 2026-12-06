@@ -2561,6 +2561,130 @@ def verify_counter_app(command, environment, name):
         os.close(slave)
 
 
+def render_cursor_addressed(data, rows, columns):
+    """Replay a full-screen renderer's output (cursor moves, erases, text) onto a grid.
+
+    Enough of a terminal for frames that position the cursor before writing:
+    CUP, CR/LF, ED 2, EL and text; colours and other sequences are skipped.
+    Returns the rows joined by newlines.
+    """
+    grid = [[" "] * columns for _ in range(rows)]
+    row = column = 0
+    text = data.decode("utf-8", "replace")
+    index = 0
+    sequence = re.compile(r"\x1b(?:\[([0-9;?]*)([ -/]*[@-~])|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][0-9A-Za-z]|.)")
+    while index < len(text):
+        character = text[index]
+        if character == "\x1b":
+            match = sequence.match(text, index)
+            if match is None:
+                break
+            index = match.end()
+            final = match.group(2)
+            parameters = [int(part) if part.isdigit() else 0
+                          for part in (match.group(1) or "").replace("?", "").split(";")]
+            if final in ("H", "f"):
+                row = max(1, parameters[0] if parameters and parameters[0] else 1) - 1
+                column = max(1, parameters[1] if len(parameters) > 1 and parameters[1] else 1) - 1
+            elif final == "J" and parameters and parameters[0] == 2:
+                grid = [[" "] * columns for _ in range(rows)]
+            elif final == "K" and row < rows:
+                mode = parameters[0] if parameters else 0
+                span = range(column, columns) if mode == 0 else \
+                    range(0, column + 1) if mode == 1 else range(columns)
+                for cell in span:
+                    grid[row][cell] = " "
+            elif final == "G":
+                column = max(1, parameters[0] if parameters and parameters[0] else 1) - 1
+            elif final == "C":
+                column += parameters[0] if parameters and parameters[0] else 1
+            continue
+        index += 1
+        if character == "\r":
+            column = 0
+        elif character == "\n":
+            row = min(rows - 1, row + 1)
+        elif character >= " " and row < rows and column < columns:
+            grid[row][column] = character
+            column += 1
+    return "\n".join("".join(line) for line in grid)
+
+
+def verify_python_weather(library):
+    """`examples/python/app_weather.py` runs on asyncio in a real PTY.
+
+    `App.run()` drives the app with `asyncio.run`: the loop waits on the
+    session's wait handle (`add_reader`), so typed keys arrive without
+    polling. Each keystroke starts an exclusive async worker that sleeps
+    (the simulated request); typing again cancels the request in flight, so
+    only the final city is shown with a count of cancelled requests. Ctrl+Q
+    exits and the terminal modes are restored.
+    """
+    import select
+
+    root = Path(__file__).resolve().parents[1]
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 70, 0, 0))
+        environment = dict(os.environ, TERMITE_LIBRARY=str(library),
+                           PYTHONPATH=str(root / "bindings" / "python"),
+                           TERMITE_WEATHER_DELAY="1.0")
+        process = subprocess.Popen(
+            [sys.executable, str(root / "examples" / "python" / "app_weather.py")],
+            stdin=slave, stdout=slave, stderr=subprocess.PIPE, start_new_session=True,
+            env=environment,
+        )
+        terminal = bytearray()
+        deadline = time.monotonic() + 30
+
+        def screen():
+            return render_cursor_addressed(bytes(terminal), 12, 70)
+
+        def screen_shows(pattern):
+            while not re.search(pattern, screen()):
+                wait = deadline - time.monotonic()
+                assert wait > 0 and process.poll() is None, (
+                    f"missing {pattern!r}:\n{screen()}\n"
+                    f"{process.stderr.read() if process.poll() is not None else b''!r}")
+                if select.select([master], [], [], wait)[0]:
+                    terminal.extend(os.read(master, 65536))
+
+        screen_shows(r"Ctrl\+q Quit")
+        screen_shows(r"Type a city name")
+        started = time.monotonic()
+        for character in b"Lisbon":
+            os.write(master, bytes([character]))
+            time.sleep(0.05)
+        screen_shows(r"Fetching the weather for Lisbon\.\.\.")
+        fetching = time.monotonic() - started
+        screen_shows(r"Updated; [0-9]+ earlier requests cancelled")
+        elapsed = time.monotonic() - started
+        frame = screen()
+        assert re.search(r"Lisbon: [A-Za-z ]+, -?[0-9]+ C, wind [0-9]+ km/h", frame), frame
+        cancelled = int(re.search(r"Updated; ([0-9]+) earlier", frame).group(1))
+        # Six keystrokes start six requests; at most the last one completes.
+        assert 1 <= cancelled <= 5, frame
+        assert elapsed < 10, elapsed
+        os.write(master, b"\x11")  # Ctrl+Q
+        while process.poll() is None and time.monotonic() < deadline:
+            drain(master, terminal)
+        assert process.wait(timeout=10) == 0, process.stderr.read()
+        assert termios.tcgetattr(slave) == before
+        print(f"Python weather app: typed Lisbon in a PTY; the last request started after "
+              f"{fetching * 1000:.0f} ms, {cancelled} stale requests were cancelled, the result "
+              f"arrived after {elapsed * 1000:.0f} ms and Ctrl+Q restored the terminal")
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+        os.close(master)
+        os.close(slave)
+
+
 def verify_async_dashboard(binary):
     """The Tokio dashboard repaints as its tasks post responses and quits on `q`.
 
@@ -2616,6 +2740,9 @@ if __name__ == "__main__" and sys.argv[1] == "--python-app":
 elif __name__ == "__main__" and sys.argv[1] == "--go-app":
     # python3 tests/verify_transport.py --go-app target/debug/go-app-counter
     verify_go_app(Path(sys.argv[2]).resolve())
+elif __name__ == "__main__" and sys.argv[1] == "--python-weather":
+    # python3 tests/verify_transport.py --python-weather target/debug/libtermite_ffi.so
+    verify_python_weather(Path(sys.argv[2]).resolve())
 elif __name__ == "__main__" and sys.argv[1] == "--async-dashboard":
     # python3 tests/verify_transport.py --async-dashboard target/debug/examples/async_dashboard
     verify_async_dashboard(Path(sys.argv[2]).resolve())

@@ -89,3 +89,45 @@ with app.headless(size=(12, 3)) as pilot:
     assert pilot.screen_text().startswith("2"), pilot.screen_text()
 print("termite_tui.app: compose, @on and a keyed update work from the installed wheel")
 EOF
+# The wheel's file list: the typed marker and the asyncio modules are packaged.
+"$venv_python" -m zipfile -l "$wheel" > "$work/wheel-contents.txt"
+for member in termite_tui/py.typed termite_tui/app/_worker.py termite_tui/app/_pilot.py \
+        termite_tui/app/_readiness.py; do
+    grep -q "$member" "$work/wheel-contents.txt" || { echo "the wheel lacks $member" >&2; exit 1; }
+done
+# The asyncio loop, an async handler, a worker and run_test from the installed wheel.
+env -u TERMITE_LIBRARY -u PYTHONPATH ${run[@]+"${run[@]}"} "$venv_python" -I - <<'EOF'
+import asyncio
+
+from termite_tui.app import App, work
+from termite_tui.widgets import Button, Label
+
+
+class Fetch(App):
+    ENABLE_COMMAND_PALETTE = False
+
+    def compose(self):
+        yield Label("idle", id="status")
+        yield Button("Fetch", id="fetch")
+
+    async def on_button_pressed(self):
+        self.query_one("#status", Label).update("fetching")
+        self.fetch()
+
+    @work(exclusive=True)
+    async def fetch(self):
+        await asyncio.sleep(0.01)
+        self.query_one("#status", Label).update("fetched")
+
+
+async def main():
+    app = Fetch()
+    async with app.run_test(size=(12, 3)) as pilot:
+        await pilot.click("#fetch")
+        await pilot.wait_for_workers()
+        assert pilot.screen_text().startswith("fetched"), pilot.screen_text()
+
+
+asyncio.run(main())
+print("termite_tui.app: asyncio handlers, @work and run_test work from the installed wheel")
+EOF

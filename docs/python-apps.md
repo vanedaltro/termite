@@ -8,9 +8,10 @@ messages and call `run()`. The layer is pure Python on top of
 draws exactly what the runtime draws for every other language. The
 low-level `Session` API is unchanged and remains available.
 
-This first stage runs a synchronous event loop. An asyncio loop, `@work`
-workers, `run_test()` and `await push_screen_wait()` are planned for the
-next stage of [Milestone 8](../openspec/roadmap.md).
+`run()` drives the app with asyncio: handlers, watchers, actions and
+`on_mount` may be `async def`, [`@work` workers](#async-handlers-and-workers)
+run tasks and threads in the background, and
+[`async with app.run_test()`](#test-apps-with-run_test) tests the app.
 
 ## A first app
 
@@ -66,6 +67,14 @@ with mouse and paste reporting), runs until `exit(result)` and returns
 `result`. `run(headless=True, size=(80, 24))` runs off-screen with the
 session clock following real time, which suits scripted runs. Ctrl+C
 quits, and Escape quits on the base screen and goes back on a pushed one.
+
+`run()` is `asyncio.run(app.run_async())`. Inside a program that already
+runs an asyncio loop, `await app.run_async()` instead; other tasks keep
+running while the app waits. `run_sync()` keeps the synchronous loop for
+programs that avoid asyncio (async handlers and async workers then raise a
+`TypeError`). If a handler or worker raises, the app exits, restores the
+terminal and `run()` re-raises the exception with its traceback;
+`app.return_code` is 1.
 
 ## Compose widgets
 
@@ -275,20 +284,170 @@ suspended screen, and Escape dismisses it with `None`. Register screens by
 name in `SCREENS = {"settings": Settings}` or with `install_screen()`.
 Screen `BINDINGS` apply while the screen is active.
 
+`await self.push_screen_wait(screen)` pushes a screen and returns the
+result it is dismissed with. Await it from a worker, because the message
+pump waits for the handler that is running, so a handler that awaited the
+screen could never see the click that dismisses it; calling it from a
+handler raises a `RuntimeError` that says so:
+
+```python
+@on(Button.Pressed, "#delete")
+def delete(self) -> None:
+    self.confirm_delete()
+
+@work
+async def confirm_delete(self) -> None:
+    if await self.push_screen_wait(Confirm()):
+        self.notify("Deleted")
+```
+
 ## Timers and notifications
 
 `set_interval(seconds, callback, repeat=0)` and `set_timer(seconds, callback)`
 schedule callbacks on the session clock and return a `Timer` with `stop()`,
 `pause()`, `resume()` and `reset()`. A widget's timers stop when it
-unmounts. `call_later(callback, *args)` runs a callback after the current
-message, and `call_from_thread` does the same from another thread.
+unmounts. The asyncio loop sleeps until the session's next deadline (the
+earliest timer, animation frame or toast expiry) instead of polling, and
+timer callbacks may be `async def`. `call_later(callback, *args)` runs a
+callback after the current message.
 `notify(message, title=None, severity="information", timeout=None)` shows a
 toast; severity is `information`, `warning` or `error`.
 
-## Test apps headless
+## Async handlers and workers
+
+Message handlers, `watch_*` methods, actions, `on_mount`, `on_unmount`,
+timer callbacks and screen callbacks may be `async def`. The message pump
+awaits them one at a time, in order: the next message, and the remaining
+handlers of the same message as it bubbles, wait until an awaited handler
+returns, so `message.stop()` after an `await` still ends the bubbling. The
+interface repaints while a handler awaits, so a handler can show "Loading"
+before it awaits. An async watcher runs right after the handler that
+changed the attribute, as Textual's `call_next` does. Keep long work out of
+handlers: input waits while a handler awaits.
+
+Workers run work in the background. Decorate a method with `@work`;
+calling it starts the work and returns a `Worker`:
+
+```python
+from termite_tui.app import App, Worker, WorkerState, work
+
+
+class Weather(App):
+    @on(Input.Changed, "#city")
+    def city_changed(self, message: Input.Changed) -> None:
+        self.lookup(message.value)            # returns a Worker at once
+
+    @work(exclusive=True, group="weather")
+    async def lookup(self, city: str) -> str:
+        await asyncio.sleep(0.6)              # a request
+        self.query_one("#weather", Label).update(f"{city}: sunny")
+        return city
+
+    def on_worker_state_changed(self, message: Worker.StateChanged) -> None:
+        if message.state is WorkerState.CANCELLED:
+            ...
+```
+
+- `async def` methods run as asyncio tasks on the app's loop and may touch
+  widgets directly. Plain methods need `@work(thread=True)` and run in a
+  thread.
+- `exclusive=True` cancels the node's other workers in the same `group`
+  first, so a new search replaces the one in flight.
+  `workers.cancel_group(node, group)`, `workers.cancel_node(node)` and
+  `worker.cancel()` cancel explicitly. A worker belongs to the node that
+  started it: it is cancelled when that widget unmounts, and every worker
+  is cancelled when the app exits.
+- `Worker.state` moves from `PENDING` to `RUNNING` and ends as `SUCCESS`
+  (`worker.result`), `ERROR` (`worker.error`) or `CANCELLED`; each change
+  posts `Worker.StateChanged` to the node, handled by
+  `on_worker_state_changed`. `await worker.wait()` returns the result or
+  raises `WorkerCancelled` or `WorkerFailed`.
+- `worker.update(completed, total)` and `worker.advance(n)` report progress
+  as `Worker.Progress` messages (`on_worker_progress`), from a task or a
+  thread.
+- A worker that raises ends the app with that exception unless it was
+  started with `exit_on_error=False`.
+- `self.run_worker(coroutine_or_function, thread=..., exclusive=...,
+  group=...)` starts a worker without the decorator, and
+  `get_current_worker()` returns the running worker, for example to check
+  `is_cancelled` in a thread.
+
+A thread must not touch widgets. `app.call_from_thread(callback, *args)`
+runs `callback` on the app's thread and returns its result (awaiting it if
+it is a coroutine), blocking the thread until then. It wakes the session
+through its thread-safe waker, which makes the session's wait handle ready,
+so the loop runs the callback at once:
+
+```python
+@work(thread=True)
+def crunch(self) -> str:
+    worker = get_current_worker()
+    for step in range(40):
+        if worker.is_cancelled:
+            break
+        heavy_step(step)
+        worker.update(completed=step + 1, total=40)
+    self.call_from_thread(self.query_one("#status", Label).update, "done")
+    return "ok"
+```
+
+[`examples/python/app_weather.py`](../examples/python/app_weather.py)
+cancels stale lookups as you type, and
+[`examples/python/app_progress.py`](../examples/python/app_progress.py)
+drives a progress bar from a thread worker with a Cancel button.
+
+### How the asyncio loop waits
+
+`run_async()` asks the session for its OS wait handle (see the
+[event-loop guide](async.md#the-wait-handle)). On Unix it watches the
+descriptor with `loop.add_reader`; on Windows, where the default
+`ProactorEventLoop` cannot watch an event `HANDLE`, a helper thread waits
+with `WaitForSingleObject` and hands readiness to the loop with
+`call_soon_threadsafe`. The loop then reads every queued input with
+non-blocking polls, runs the handlers, repaints, re-arms the handle and
+sleeps until the next wakeup or the session's `next_deadline`, so an idle
+app does not poll. The `EventDriver` that owns the session is the
+same for the synchronous and the asyncio loop, so widgets never see the
+difference.
+
+## Test apps with `run_test`
+
+`async with app.run_test(size=(80, 24)) as pilot` runs the app's real
+asyncio loop headless in a task and yields a `Pilot`. Each pilot input
+waits until the app has handled it and everything it caused, including
+`async def` handlers; the session clock moves only through
+`pilot.advance(seconds)`, so timers are deterministic. Leaving the block
+exits the app and re-raises any exception a handler or worker raised:
+
+```python
+import asyncio
+
+async def test_counter() -> None:
+    app = Counter()
+    async with app.run_test(size=(40, 6)) as pilot:
+        await pilot.press("+", "+")
+        await pilot.click("#inc")
+        await pilot.pause()            # handle what is queued
+        await pilot.advance(1.5)       # seconds on the session clock
+        await pilot.wait_for_workers()
+        assert pilot.app.count == 3
+        pilot.assert_snapshot("counter")
+
+asyncio.run(test_counter())
+```
+
+The pilot also has `type`, `paste`, `hover`, `resize`, `exit(result)`,
+`screen_text`, `snapshot_text` and `call`; `click(selector, offset=(x, y))`
+clicks a cell relative to a widget. It needs no test framework: run the
+coroutine with `asyncio.run`, or mark it `@pytest.mark.asyncio` when
+pytest-asyncio is installed. `run_test(thread_waiter=True)` waits on the
+session handle in a helper thread, as Windows does, on any platform.
+
+## Test apps synchronously
 
 `App.headless(size)` mounts the app on a headless session and yields a
-pilot. Each input runs the app's handlers before returning, and the clock
+synchronous pilot (`with`, no `await`) for apps without async handlers or
+workers. Each input runs the app's handlers before returning, and the clock
 moves only when the test advances it:
 
 ```python
@@ -325,10 +484,16 @@ to record every request the app sends.
 | `notify()` | `notify` |
 
 The loop asks an `EventDriver` for input: `poll(timeout)` returns one routed
-input or `None`, and `wake()` interrupts a wait from any thread.
-`TerminalDriver`, `HeadlessDriver` and `ManualDriver` cover terminals,
-headless runs and tests; the asyncio stage adds a driver without changing
-widgets.
+input or `None`, and `wake()` interrupts a wait and makes the wait handle
+ready from any thread. `TerminalDriver`, `HeadlessDriver` and `ManualDriver`
+cover terminals, headless runs and tests, for both the synchronous loop and
+the asyncio loop, which adds `wait_handle()` and `loop_timeout()`.
+
+| Async layer | Event loop API |
+| --- | --- |
+| `run_async()` waiting | `Session.wait_handle()` with `add_reader` or a `WaitForSingleObject` thread, `Session.next_deadline()` |
+| `call_from_thread`, thread workers | `Session.waker()` and `Waker.wake()` from the thread |
+| Async workers | asyncio tasks; results and `Worker.StateChanged` through the message pump |
 
 ## Compared with the scene protocol
 
