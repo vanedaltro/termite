@@ -161,6 +161,9 @@ func main() {
 ```
 
 The [Go module](bindings/go) uses cgo, so a C compiler is required.
+Its `termite-install` command downloads and verifies the matching prebuilt
+library and prints the cgo settings; Homebrew, vcpkg and LuaRocks packages
+cover C, C++ and Lua ([prebuilt packages](docs/install.md#prebuilt-packages)).
 To install it from a source archive, see the
 [Go installation guide](docs/install.md#go).
 

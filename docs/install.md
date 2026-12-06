@@ -1,10 +1,156 @@
-# Install Termite from a source archive
+# Install Termite
+
+Each release publishes prebuilt C libraries and Python wheels, plus a
+Homebrew formula, a vcpkg port, a LuaRocks rockspec and a Go installer
+that use them, so most languages install with one command. The rest of
+this guide builds everything from a source archive instead. The
+[support matrix](support-matrix.md) lists the verified hosts and
+toolchain versions.
+
+## Prebuilt packages
+
+Replace `VERSION` with a release such as `0.5.0`. The release assets are
+on the [GitHub releases page](https://github.com/vanedaltro/termite/releases).
+Termite 0.4.0 has the x86_64 Linux, arm64 macOS and x86_64 Windows archives
+and wheels; the other platforms, the pkg-config files, the formula, the
+port, the rockspec and the Go installer start with the next release.
+
+| Language | One command | Notes |
+| --- | --- | --- |
+| Rust | `cargo add termite-tui` | The library is imported as `termite`. |
+| Python | `pip install termite-tui` | The wheel bundles the C library. |
+| C and C++ (macOS, Linux) | `brew install --formula ./termite.rb` | Installs the library, headers and `termite.pc`. |
+| C and C++ (vcpkg) | `vcpkg install termite --overlay-ports=vcpkg` | From the unpacked `termite-VERSION-vcpkg-port.tar.gz`. |
+| C and C++ (any) | unpack `termite-VERSION-TARGET.tar.gz` | Then use `pkg-config termite` with `PKG_CONFIG_PATH=<dir>/lib/pkgconfig`. |
+| Go | `eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@vVERSION)"` | Downloads and verifies the library, then sets the cgo flags. |
+| Lua 5.4 | `luarocks install termite TERMITE_DIR=<prefix>` | Builds the module against an installed C library. |
+
+Prebuilt artifacts by platform:
+
+| Platform | C library archive | Python wheel | Tested in the release dry run |
+| --- | --- | --- | --- |
+| Linux x86_64, glibc | `x86_64-unknown-linux-gnu` (built on Ubuntu 24.04, glibc 2.39) | `manylinux_2_28_x86_64` | Archive and wheel on an x86_64 runner |
+| Linux arm64, glibc | `aarch64-unknown-linux-gnu` (built on Ubuntu 24.04, glibc 2.39) | `manylinux_2_28_aarch64` | Archive and wheel on an arm64 runner |
+| Linux x86_64, musl | `x86_64-unknown-linux-musl` (shared and static) | `musllinux_1_2_x86_64` | In fresh Alpine containers |
+| Linux arm64, musl | `aarch64-unknown-linux-musl` (shared and static) | `musllinux_1_2_aarch64` | In fresh Alpine containers on an arm64 runner |
+| macOS arm64 | `aarch64-apple-darwin` | `macosx_11_0_universal2` | Natively |
+| macOS x86_64 | `x86_64-apple-darwin` | `macosx_11_0_universal2` | Under Rosetta 2 |
+| Windows x86_64 | `x86_64-pc-windows-msvc` (zip) | `win_amd64` (CPython 3.9+) | Natively |
+| Windows arm64 | `aarch64-pc-windows-msvc` (zip) | `win_arm64` (CPython 3.11+) | Natively on a Windows 11 Arm runner |
+
+Each archive holds one directory with `include/` (`termite.h`,
+`termite_authoring.h`, `termite.hpp`, `termite_authoring.hpp`), `lib/`
+with the library and `lib/pkgconfig/termite.pc`, and the licenses.
+Windows archives keep `termite_ffi.dll` in `bin/` and its import library
+`termite_ffi.dll.lib` in `lib/`. The musl archives also carry the static
+`libtermite_ffi.a`; link it with `pkg-config --static --libs termite`. The
+pkg-config file locates its directory itself (`prefix=${pcfiledir}/../..`),
+so an archive works wherever it is unpacked. Every archive has a `.sha256`
+file next to it.
+
+### C and C++ from an archive
+
+```sh
+tar -xzf termite-VERSION-aarch64-unknown-linux-gnu.tar.gz
+export PKG_CONFIG_PATH="$PWD/termite-VERSION-aarch64-unknown-linux-gnu/lib/pkgconfig"
+cc -std=c11 counter.c $(pkg-config --cflags --libs termite) \
+    "-Wl,-rpath,$(pkg-config --variable=libdir termite)" -o counter
+```
+
+The macOS library's install name is `@rpath/libtermite_ffi.dylib`, so a
+program needs an rpath to the archive's `lib` directory, as above.
+
+### Homebrew
+
+Download `termite.rb` from the release and install it. It is not in
+homebrew-core or a public tap; recent Homebrew versions only install
+formulae from taps, so put it in a local one if `brew install --formula`
+refuses the file:
+
+```sh
+brew install --formula ./termite.rb
+# or, with a local tap:
+brew tap-new --no-git "$USER/local"
+cp termite.rb "$(brew --repository)/Library/Taps/$USER/homebrew-local/Formula/"
+brew install "$USER/local/termite"
+pkg-config --cflags --libs termite
+```
+
+The formula covers macOS on Apple silicon and Intel and Linux on x86_64
+and arm64 (glibc).
+
+### vcpkg
+
+The release's `termite-VERSION-vcpkg-port.tar.gz` is an overlay port
+that downloads the matching archive and checks its SHA-512. It installs
+the release build of the shared library (the triplet's linkage becomes
+dynamic), the headers and `termite.pc`, on x64 and arm64 Windows, macOS
+and Linux:
+
+```sh
+tar -xzf termite-VERSION-vcpkg-port.tar.gz
+vcpkg install termite --overlay-ports=.
+```
+
+CMake projects use it through `pkg_check_modules(TERMITE REQUIRED
+IMPORTED_TARGET termite)`. The port is not in the vcpkg registry.
+
+### Go module and installer
+
+The Go module is `github.com/vanedaltro/termite/bindings/go`, tagged
+`bindings/go/vVERSION` with each `vVERSION` release, so `go get
+github.com/vanedaltro/termite/bindings/go@vVERSION` resolves it. Its
+packages use cgo and need the C library. The installer command downloads
+the archive for the platform it runs on (`GOOS` and `GOARCH`, and musl on
+Alpine), refuses it unless its SHA-256 matches the release's `.sha256`
+file, unpacks it into the user cache directory and prints the settings:
+
+```sh
+eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@vVERSION)"
+go get github.com/vanedaltro/termite/bindings/go@vVERSION
+go build ./...
+```
+
+It prints `CGO_CFLAGS`, `CGO_LDFLAGS` (with an rpath to the library) and
+`PKG_CONFIG_PATH`. Options: `-sha256` pins the expected checksum,
+`-dir` chooses the directory, `-target` another platform, `-version`
+another release, `-force` reinstalls and `-format json` prints JSON.
+On Windows it prints flags for MinGW-w64 cgo; put the archive's `bin`
+directory on `PATH` or copy `termite_ffi.dll` next to the program.
+
+With a library from Homebrew, vcpkg or an unpacked archive on
+`PKG_CONFIG_PATH`, build with `-tags termite_pkgconfig` instead and cgo
+takes the flags from `termite.pc`.
+
+### LuaRocks
+
+The release's `termite-VERSION-1.rockspec` (and
+`packaging/luarocks/termite-scm-1.rockspec` in a checkout) compiles
+`bindings/lua/termite.c` against an installed C library and installs the
+`termite` and `termite_authoring` modules for Lua 5.4. Point it at the
+library's prefix:
+
+```sh
+luarocks install termite TERMITE_DIR="$(brew --prefix termite)"
+# a release archive, or a library built from a checkout:
+luarocks make termite-VERSION-1.rockspec TERMITE_DIR=/path/to/termite-VERSION-TARGET
+luarocks make packaging/luarocks/termite-scm-1.rockspec \
+    TERMITE_INCDIR="$PWD/crates/termite-ffi/include" TERMITE_LIBDIR="$PWD/target/release"
+```
+
+`luarocks install termite` works once the rock is uploaded to
+luarocks.org; until then use `luarocks make` with the rockspec. On Linux
+LuaRocks adds an rpath to `TERMITE_LIBDIR`. On macOS it does not: with an
+archive or a checkout build, also pass
+`LDFLAGS="-Wl,-rpath,<prefix>/lib"`; the Homebrew library needs nothing
+extra. LuaRocks with MSVC on Windows links `termite_ffi.dll.lib` but is not
+tested; [Lua on Windows](#lua-on-windows) shows the tested MSVC build.
+
+## Install from a source archive
 
 Choose a Termite commit or tag and use the same revision for the
 runtime, headers, and bindings. These instructions target Linux and
-macOS; [Windows](#windows) has its own section. The
-[support matrix](support-matrix.md) lists the verified hosts and
-toolchain versions.
+macOS; [Windows](#windows) has its own section.
 
 ## Prepare the source
 
@@ -85,9 +231,11 @@ Use Python 3.9 or later.
 
 Install the `termite-tui` wheel from PyPI. It bundles
 the native library, so `TERMITE_LIBRARY` is not needed. Wheels are built
-for Linux x86_64 (manylinux, glibc 2.28 or later) and macOS 11 or later on
-Apple silicon and Intel (one universal2 wheel; Intel Macs need Termite 0.3.0
-or later).
+for Linux x86_64 and arm64 with glibc 2.28 or later (manylinux_2_28) or
+musl 1.2 or later (musllinux_1_2; Alpine needs the `libgcc` package), macOS
+11 or later on Apple silicon and Intel (one universal2 wheel; Intel Macs
+need Termite 0.3.0 or later), and Windows on x86_64 and arm64. Linux
+arm64, musl and Windows arm64 wheels start after Termite 0.4.0.
 
 ```sh
 python3 -m pip install termite-tui
@@ -193,6 +341,9 @@ through the installed bindings.
 
 Termite supports Windows 10 and 11 on x86_64 with the MSVC Rust toolchain
 (`x86_64-pc-windows-msvc`) in Windows Terminal and the classic console host.
+Releases after 0.4.0 also ship an `aarch64-pc-windows-msvc` zip and a
+`win_arm64` wheel, built and smoke-tested natively on Windows 11 on Arm;
+the live console checks run on x86_64 only.
 Live sessions need a console that accepts virtual terminal sequences
 (Windows 10 version 1809 or later); MinTTY, the default Git Bash window, is
 not a Windows console, so run live apps in Windows Terminal instead.
@@ -209,7 +360,8 @@ grammars with the same compiler. The `backend-termina`, `backend-termion` and
 Cargo builds the C ABI as `termite_ffi.dll` with its import library
 `termite_ffi.dll.lib`. Each release also has a
 `termite-VERSION-x86_64-pc-windows-msvc.zip` with the DLL in `bin`, the import
-library in `lib` and the headers in `include`. From a Developer Command Prompt
+library in `lib`, the headers in `include` and `lib\pkgconfig\termite.pc`
+(and an `aarch64-pc-windows-msvc` zip for Windows on Arm). From a Developer Command Prompt
 for Visual Studio:
 
 ```bat
@@ -234,7 +386,8 @@ already have; otherwise install the Visual C++ Redistributable.
 ### Python on Windows
 
 `pip install termite-tui` installs the `win_amd64` wheel, which bundles
-`termite_ffi.dll`, for 64-bit CPython 3.9 or later. To use a source build
+`termite_ffi.dll`, for 64-bit CPython 3.9 or later (the `win_arm64` wheel
+for ARM64 CPython 3.11 or later). To use a source build
 instead, point `TERMITE_LIBRARY` at the DLL:
 
 ```powershell
@@ -264,7 +417,27 @@ CGO_LDFLAGS="-L$(cygpath -m "$PWD/../../target/debug")" \
 
 ### Lua on Windows
 
-The Lua module has not been built or tested on Windows yet.
+The Lua module builds with MSVC against Lua 5.4.
+[`tests\build-msvc-lua.cmd`](../tests/build-msvc-lua.cmd) compiles an
+unpacked Lua 5.4 source release into `lua54.dll` and `lua.exe` (the
+standard `LUA_BUILD_AS_DLL` build) and the module `termite.dll`, which
+exports `luaopen_termite` and links `lua54.lib` and `termite_ffi.dll.lib`.
+From a Developer Command Prompt for Visual Studio:
+
+```bat
+cargo build --locked -p termite-tui-ffi
+mkdir termite-include
+copy crates\termite-ffi\include\termite.h termite-include
+call tests\build-msvc-lua.cmd C:\src\lua-5.4.7 termite-include target\debug target\lua
+copy target\debug\termite_ffi.dll target\lua
+set LUA_PATH=bindings\lua\?.lua
+target\lua\lua.exe examples\lua\counter.lua --headless
+```
+
+Lua finds `termite.dll` next to `lua.exe`; with another interpreter, put
+it on `LUA_CPATH` and keep `termite_ffi.dll` on `PATH`. The module must be
+built against the same Lua DLL the interpreter uses. CI runs the counter
+and replays every registered fixture through Lua this way.
 
 ### What differs on Windows
 

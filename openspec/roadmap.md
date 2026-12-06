@@ -125,11 +125,11 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - Scripted checks in tmux, Kitty, WezTerm, Alacritty, iTerm2 and Windows Terminal. Use real terminals where CI runners allow, and otherwise a manual release checklist with recorded results in the support matrix.
   - Real tests for the Kitty and iTerm2 image protocols.
 - **Distribution:**
-  - Prebuilt libraries and wheels for Linux arm64, musl (x86_64 and arm64) and Windows arm64.
-  - A Go module that downloads or bundles the prebuilt library.
-  - A LuaRocks rock.
-  - A Homebrew formula and a vcpkg or Conan recipe for C and C++.
-  - Lua support on Windows.
+  - Prebuilt libraries and wheels for Linux arm64, musl (x86_64 and arm64) and Windows arm64. *Delivered in the release workflow (not yet in a tagged release): archives for `aarch64-unknown-linux-gnu`, both musl targets (shared and static) and `aarch64-pc-windows-msvc`, plus `x86_64-apple-darwin`; `manylinux_2_28_aarch64`, `musllinux_1_2` and `win_arm64` wheels; each smoke-tested on its own architecture, and every archive carries `termite.pc`.*
+  - A Go module that downloads or bundles the prebuilt library. *Delivered: the `termite-install` command downloads the release archive, verifies its SHA-256 and prints the cgo flags; tag releases push `bindings/go/vX.Y.Z`.*
+  - A LuaRocks rock. *Delivered: `packaging/luarocks` rockspec, built against the Homebrew library in the dry run; uploaded only with `LUAROCKS_API_KEY` and `PUBLISH_LUAROCKS=true`.*
+  - A Homebrew formula and a vcpkg or Conan recipe for C and C++. *Delivered: a Homebrew formula and a vcpkg overlay port, installed from freshly built archives in the dry run and attached to releases; not submitted to homebrew-core or the vcpkg registry. No Conan recipe.*
+  - Lua support on Windows. *Delivered: the module builds with MSVC against Lua 5.4 and Windows CI replays every fixture through it; LuaRocks with MSVC is untested.*
 - **Exit per release:** no open fuzz crashes, no benchmark regressions, and every published artifact installs in a clean container or VM as part of the release dry run.
 
 ### Milestone 10: text handling and accessibility (0.6.0)
