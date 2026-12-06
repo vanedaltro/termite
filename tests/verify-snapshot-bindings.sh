@@ -31,6 +31,21 @@ TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \
 TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \
     "${PYTHON:-python3}" tests/python/test_monitor.py
 
+# The idiomatic application layer (termite_tui.app and termite_tui.widgets).
+for test in tests/python/test_app_*.py; do
+    TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \
+        "${PYTHON:-python3}" "$test"
+done
+
+# mypy --strict over the typed application layer; set MYPY to choose the
+# command. CI installs mypy 1.14; locally it is skipped when not installed.
+mypy="${MYPY:-${PYTHON:-python3} -m mypy}"
+if $mypy --version >/dev/null 2>&1; then
+    $mypy --config-file bindings/python/mypy.ini
+else
+    echo "mypy is not installed; skipping the strict type check of termite_tui.app"
+fi
+
 go="${GO:-go}"
 if command -v "$go" >/dev/null 2>&1; then
     (

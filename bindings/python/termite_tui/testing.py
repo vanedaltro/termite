@@ -28,6 +28,7 @@ import json
 import os
 import re
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import Session
 
@@ -90,7 +91,7 @@ def _runtime(source):
     return call
 
 
-def snapshot_text(source):
+def snapshot_text(source: Any) -> str:
     """Return the current frame of a Session or Pilot as snapshot text."""
     reply = _runtime(source)("snapshot_text")
     if reply.get("version") != 1:
@@ -124,7 +125,8 @@ def _write(path, data):
     path.write_bytes(data)
 
 
-def check_snapshot(source, name, *, directory=None, svg=False, update=None, _depth=1):
+def check_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool = False,
+                   update: Optional[str] = None, _depth: int = 1) -> str:
     """Compare the current frame with the snapshot ``name``.
 
     Returns ``"matched"``, ``"created"`` or ``"updated"``, or raises
@@ -223,7 +225,7 @@ class Pilot:
     request.
     """
 
-    def __init__(self, *, columns=80, rows=24, session=None):
+    def __init__(self, *, columns: int = 80, rows: int = 24, session: Any = None) -> None:
         self._owned = session is None
         self.session = session if session is not None else Session(
             headless=True, columns=columns, rows=rows)
@@ -239,11 +241,11 @@ class Pilot:
         if self._owned:
             self.session.close()
 
-    def call(self, op, **fields):
+    def call(self, op: str, **fields: Any) -> Any:
         """Send one document request and decode its reply."""
         return self._call(op, **fields)
 
-    def send(self, interaction):
+    def send(self, interaction: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """Inject one normalized input and route it."""
         if not self.call("inject_interaction", input=interaction)["accepted"]:
             return None
@@ -273,7 +275,7 @@ class Pilot:
                 routed.append(reply)
         return routed
 
-    def click_point(self, key):
+    def click_point(self, key: int) -> Tuple[int, int]:
         """The middle of a node's visible area, as ``(column, row)``."""
         inspected = self.call("inspect")
         for entry in inspected["geometry"]:
@@ -289,7 +291,7 @@ class Pilot:
                     return column, row
         raise LookupError(f"node {key} is not visible")
 
-    def click_key(self, key):
+    def click_key(self, key: int) -> List[Dict[str, Any]]:
         return self.click_at(*self.click_point(key))
 
     def click(self, selector):
@@ -306,10 +308,10 @@ class Pilot:
         """Advance the virtual clock by ``millis`` milliseconds."""
         self.call("advance_clock", millis=millis)
 
-    def snapshot_text(self):
+    def snapshot_text(self) -> str:
         return snapshot_text(self)
 
-    def screen_text(self):
+    def screen_text(self) -> str:
         """The current frame's symbols, one line per row, without styles."""
         lines = snapshot_text(self).split("\n")
         rows = int(lines[0].rsplit("x", 1)[1])

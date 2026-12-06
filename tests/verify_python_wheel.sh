@@ -58,3 +58,34 @@ if [ "$actions" != "event 3 2 event 3 1 " ] || [ "$last" != "event 4 0" ]; then
     exit 1
 fi
 echo "counter.py --headless: actions [+] [-], then quit"
+
+# The pure-Python application layer ships in the wheel, typed (PEP 561).
+env -u TERMITE_LIBRARY -u PYTHONPATH ${run[@]+"${run[@]}"} "$venv_python" -I - <<'EOF'
+from pathlib import Path
+
+import termite_tui
+from termite_tui.app import App, on
+from termite_tui.widgets import Button, Label
+
+assert (Path(termite_tui.__file__).parent / "py.typed").is_file(), "py.typed is not installed"
+
+
+class Clicks(App):
+    ENABLE_COMMAND_PALETTE = False
+
+    def compose(self):
+        yield Label("0", id="count")
+        yield Button("+", id="add")
+
+    @on(Button.Pressed, "#add")
+    def add(self):
+        label = self.query_one("#count", Label)
+        label.update(str(int(label.renderable) + 1))
+
+
+app = Clicks()
+with app.headless(size=(12, 3)) as pilot:
+    pilot.press("enter", "enter")
+    assert pilot.screen_text().startswith("2"), pilot.screen_text()
+print("termite_tui.app: compose, @on and a keyed update work from the installed wheel")
+EOF

@@ -8,6 +8,29 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Added
+
+- An idiomatic Python application layer, `termite_tui.app` and
+  `termite_tui.widgets` (Milestone 8, first stage). Subclass `App`, yield
+  widgets from `compose()` (containers are context managers), address them
+  by string ids and classes, and style them with `CSS`, `CSS_PATH` (reloaded
+  with `watch_css=True`) and per-class `DEFAULT_CSS`, where type selectors
+  may name Python widget classes. `reactive` and `var` attributes run
+  `validate_*`, `watch_*` and `compute_*` methods, and a text change reaches
+  the runtime as one keyed `update` instead of a resubmission. Every widget
+  outcome is a typed message (`Button.Pressed`, `Input.Submitted`,
+  `DataTable.RowSelected`, `Tree.NodeSelected`, `Chart.CursorMoved`, ...)
+  that bubbles to `@on(Type, selector)` and `on_<widget>_<message>`
+  handlers. `BINDINGS` and `action_*` methods fill the footer and a Ctrl+P
+  command palette; screens and modals return results to callbacks; timers
+  run on the session clock; `App.run()` owns the loop and `App.headless()`
+  drives apps from tests. Forty widgets map onto existing scene nodes.
+  The layer is pure Python over `Session.runtime()`, ships `py.typed`, passes
+  `mypy --strict` and runs on Python 3.9 and later; the low-level `Session`
+  API is unchanged. New examples: `examples/python/app_counter.py` and
+  `examples/python/app_todo.py`, a port of `todo.py` that draws the same
+  frames cell for cell. Guide: `docs/python-apps.md`.
+
 ## [0.3.0] - 2026-12-05
 
 Adds dashboard plots (bar charts, histograms, heatmaps, candlesticks, box

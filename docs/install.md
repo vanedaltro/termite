@@ -122,6 +122,19 @@ cp "$termite_prefix/lib/$termite_library" "$termite_site/termite_tui/"
 "$termite_python" "$termite_source/examples/python/counter.py" --headless
 ```
 
+### The application layer
+
+The package includes `termite_tui.app` and `termite_tui.widgets`, a
+pure-Python application layer with widget classes, stylesheets, reactive
+attributes and typed messages. Check an installation with the counter in a
+terminal:
+
+```sh
+"$termite_python" "$termite_source/examples/python/app_counter.py"
+```
+
+The [Python application guide](python-apps.md) describes it.
+
 ## Go
 
 Use Go 1.22 or later and a C compiler for cgo. The example uses a

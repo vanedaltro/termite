@@ -2480,7 +2480,75 @@ def verify_system_monitor(binary):
           "narrow layout and q verified")
 
 
-if __name__ == "__main__" and sys.argv[1] == "--devtools":
+def verify_python_app(library):
+    """`examples/python/app_counter.py` counts with `+` and quits on `q` in a real PTY.
+
+    The app layer owns the loop: it opens a fullscreen crossterm session,
+    draws each change, dispatches the `+` binding to `action_increment`
+    (whose reactive watcher updates the label with one keyed update), and
+    `q` runs `action_quit`, after which the terminal modes are restored.
+    """
+    import select
+
+    root = Path(__file__).resolve().parents[1]
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 40, 0, 0))
+        environment = dict(os.environ, TERMITE_LIBRARY=str(library),
+                           PYTHONPATH=str(root / "bindings" / "python"))
+        process = subprocess.Popen(
+            [sys.executable, str(root / "examples" / "python" / "app_counter.py")],
+            stdin=slave, stdout=slave, stderr=subprocess.PIPE, start_new_session=True,
+            env=environment,
+        )
+        terminal = bytearray()
+        deadline = time.monotonic() + 30
+
+        def screen_shows(pattern):
+            while not re.search(pattern, bytes(terminal)):
+                wait = deadline - time.monotonic()
+                assert wait > 0 and process.poll() is None, (
+                    f"missing {pattern!r}: {bytes(terminal[-400:])!r} "
+                    f"{process.stderr.read() if process.poll() is not None else b''!r}")
+                if select.select([master], [], [], wait)[0]:
+                    terminal.extend(os.read(master, 65536))
+
+        screen_shows(rb"q Quit")
+        screen_shows(rb"\x1b\[1;1H(\x1b\[[0-9;]*m)*0")
+        os.write(master, b"+")
+        screen_shows(rb"(\x1b\[[0-9;]*m)*1")
+        mark = len(terminal)
+        os.write(master, b"+")
+        while b"2" not in terminal[mark:]:
+            wait = deadline - time.monotonic()
+            assert wait > 0, f"the count never reached 2: {bytes(terminal[mark:])!r}"
+            if select.select([master], [], [], wait)[0]:
+                terminal.extend(os.read(master, 65536))
+        second = bytes(terminal[mark:])
+        os.write(master, b"q")
+        while process.poll() is None and time.monotonic() < deadline:
+            drain(master, terminal)
+        assert process.wait(timeout=10) == 0, process.stderr.read()
+        assert termios.tcgetattr(slave) == before
+        # The second press repaints only the changed label cell, not the scene.
+        assert len(second) < 200, second
+        print(f"Python app counter: + + q in a PTY; the second press wrote {len(second)} bytes")
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+        os.close(master)
+        os.close(slave)
+
+
+if __name__ == "__main__" and sys.argv[1] == "--python-app":
+    # python3 tests/verify_transport.py --python-app target/debug/libtermite_ffi.so
+    verify_python_app(Path(sys.argv[2]).resolve())
+elif __name__ == "__main__" and sys.argv[1] == "--devtools":
     dashboard = Path(sys.argv[2]).resolve()
     verify_live_inspect_mode([dashboard], dashboard.parent)
 elif __name__ == "__main__" and sys.argv[1] == "--live-series":

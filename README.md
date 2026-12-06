@@ -345,6 +345,59 @@ full counters add a headless replay mode:
 and [Go](bindings/go/examples/counter/main.go). The
 [installation guide](docs/install.md) builds and runs each of them.
 
+## Python apps with `termite_tui.app`
+
+Milestone 8 adds an idiomatic Python layer on top of the same runtime:
+compose widget classes, style them with stylesheets, react to typed
+messages and let `run()` own the loop. Reactive changes reach the runtime as
+keyed updates, so incrementing this counter repaints one cell.
+
+<!-- snippet: examples/python/app_counter.py -->
+```python
+from termite_tui.app import App, ComposeResult, on, reactive
+from termite_tui.widgets import Button, Label, Horizontal, Vertical, Footer
+
+
+class Counter(App):
+    CSS = "#value { color: $accent; }"          # Termite stylesheet syntax, also CSS_PATH
+    BINDINGS = [("q", "quit", "Quit"), ("+", "increment", "Add")]
+    count = reactive(0)
+
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            yield Label("0", id="value")
+            with Horizontal():
+                yield Button("-", id="dec")
+                yield Button("+", id="inc")
+        yield Footer()
+
+    def watch_count(self, value: int) -> None:
+        self.query_one("#value", Label).update(str(value))
+
+    @on(Button.Pressed, "#inc")
+    def action_increment(self) -> None:
+        self.count += 1
+
+    @on(Button.Pressed, "#dec")
+    def decrement(self) -> None:
+        self.count -= 1
+
+
+if __name__ == "__main__":
+    Counter().run()
+```
+
+```sh
+TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
+    python3 examples/python/app_counter.py
+```
+
+The [Python application guide](docs/python-apps.md) covers widgets, CSS,
+reactive attributes, messages, bindings, screens, timers and headless
+testing. [`examples/python/app_todo.py`](examples/python/app_todo.py) ports
+the hand-written [`todo.py`](examples/python/todo.py) and draws the same
+frames cell for cell. The low-level `Session` API stays available.
+
 ## What's new in Milestone 6
 
 Milestone 6 covers the terminal UI feature catalog of Textual 8.2.8. The

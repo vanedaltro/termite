@@ -176,10 +176,20 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: cargo check --workspace --all-features --all-targets --locked
-      - name: Run the Python and Go snapshot tests
+      - name: Install mypy for the Python application layer
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mypy"
+          "$RUNNER_TEMP/mypy/bin/python" -m pip install --quiet --disable-pip-version-check mypy==1.14.1
+      - name: Run the Python and Go snapshot tests, the Python app tests and mypy --strict
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
-        run: tests/verify-snapshot-bindings.sh
+        run: MYPY="$RUNNER_TEMP/mypy/bin/mypy" tests/verify-snapshot-bindings.sh
+      - name: Drive the Python app counter in a pseudo-terminal
+        env:
+          TERM: xterm-256color
+        run: |
+          case "$(uname -s)" in Darwin) library=libtermite_ffi.dylib ;; *) library=libtermite_ffi.so ;; esac
+          python3 tests/verify_transport.py --python-app "target/debug/$library"
       - name: Drive the system monitor example in a pseudo-terminal
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
