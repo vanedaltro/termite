@@ -932,11 +932,11 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
             assert!(remote.wake());
         });
+        // A pseudoconsole may report its size or focus first; skip those.
         let started = Instant::now();
-        assert_eq!(
-            session.poll(Duration::from_secs(30)).unwrap(),
-            crate::Event::Idle
-        );
+        while session.poll(Duration::from_secs(30)).unwrap() != crate::Event::Idle {
+            assert!(started.elapsed() < Duration::from_secs(10));
+        }
         assert!(started.elapsed() < Duration::from_secs(10));
         wake.join().unwrap();
 
