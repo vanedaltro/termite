@@ -117,6 +117,7 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - Use `cargo fuzz` targets for the scene JSON parser and differ, the stylesheet parser, terminal input decoding (keys, mouse, paste, and Kitty and SGR sequences), Markdown and syntax highlighting, image decoders, and the C ABI entry points via an arbitrary operation sequence.
   - Run nightly in CI with a seed corpus taken from the replay fixtures.
   - Every crash becomes a regression fixture.
+  - Delivered: eight targets in [`fuzz/`](../fuzz) (scene documents, chart values, stylesheets, terminal input, Markdown, syntax highlighting, image decoding and C ABI call sequences), seeded from the fixtures. A [nightly workflow](../.github/workflows/fuzz.yml) runs each for five minutes and pull requests run each for 30 seconds. Terminal input bytes are decoded by a harness decoder, since Crossterm's parser is private. Local runs of two and a half minutes per target found no library crash ([results](../docs/fuzzing.md#results)). [OpenSpec](changes/add-fuzzing-and-real-terminal-checks/tasks.md)
 - **Benchmarks:**
   - `criterion` benchmarks for full redraws, incremental updates, large tables and logs, and live chart pushes.
   - A published comparison with Ratatui and Textual on equivalent apps, measuring frame time, memory and bytes written to the terminal. Include the method so the results can be reproduced.
@@ -124,6 +125,8 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
 - **Real terminals:**
   - Scripted checks in tmux, Kitty, WezTerm, Alacritty, iTerm2 and Windows Terminal. Use real terminals where CI runners allow, and otherwise a manual release checklist with recorded results in the support matrix.
   - Real tests for the Kitty and iTerm2 image protocols.
+  - Delivered: tmux, GNU Screen and xterm.js in Chromium run the quick start, gallery, image fallback and system monitor in CI. Windows Terminal, Kitty, iTerm2, WezTerm and Alacritty have a manual checklist with a results table in [terminal compatibility](../docs/terminal-compatibility.md); no results are recorded yet. The Kitty and iTerm2 image protocols are still checked only on a recording PTY, not in those terminals.
+- **Local preflight:** delivered. `just preflight` runs the strict C and C++ compiles, the Windows and Linux Rust targets, mypy, cross-platform `go vet`, a fixed-sleep lint and OpenSpec before a push ([contributing guide](../CONTRIBUTING.md#catch-ci-only-failures-locally)).
 - **Distribution:**
   - Prebuilt libraries and wheels for Linux arm64, musl (x86_64 and arm64) and Windows arm64.
   - A Go module that downloads or bundles the prebuilt library.

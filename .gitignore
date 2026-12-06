@@ -12,3 +12,8 @@ __pycache__/
 *.snap.new
 *.svg.new
 *.diff.html
+# Fuzzing output (cargo fuzz): generated corpora, crashes and coverage.
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+/fuzz/target/

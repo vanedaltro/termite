@@ -1,0 +1,68 @@
+name: Fuzz
+
+# Nightly fuzzing of every cargo-fuzz target in fuzz/ (see docs/fuzzing.md).
+# Each target runs for FUZZ_SECONDS from the replay-fixture seed corpus plus
+# the corpus earlier runs grew (kept in the Actions cache). A crash, panic,
+# timeout or out-of-memory fails the job and uploads the reproducing input
+# as the `fuzz-<target>-artifacts` artifact. Reproduce it locally with
+# `just fuzz-repro <target> <file>`, fix the library, and add the input as a
+# regression test or fixture.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds per target
+        default: '300'
+
+permissions:
+  contents: read
+
+env:
+  # Pinned so a new nightly cannot break the run unannounced; bump deliberately.
+  FUZZ_TOOLCHAIN: nightly-2026-12-06
+  CARGO_FUZZ_VERSION: 0.13.2
+
+jobs:
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [scene_document, chart_values, stylesheet, input_decode, markdown, syntax, image_decode, ffi_ops]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install nightly Rust and cargo-fuzz
+        run: |
+          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+          cargo install cargo-fuzz --locked --version "$CARGO_FUZZ_VERSION"
+      - name: Restore the grown corpus
+        uses: actions/cache@v5
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-
+      - name: Add the seed corpus from the replay fixtures
+        run: python3 fuzz/seed_corpus.py
+      - name: Fuzz ${{ matrix.target }}
+        env:
+          SECONDS_PER_TARGET: ${{ github.event.inputs.seconds || '300' }}
+        run: |
+          cd fuzz
+          cargo "+$FUZZ_TOOLCHAIN" fuzz run "${{ matrix.target }}" -- \
+              -max_total_time="$SECONDS_PER_TARGET" -timeout=30 -rss_limit_mb=4096 -print_final_stats=1
+      - name: Shrink the corpus before caching it
+        if: success()
+        run: |
+          cd fuzz
+          cargo "+$FUZZ_TOOLCHAIN" fuzz cmin "${{ matrix.target }}" -- -rss_limit_mb=4096
+      - name: Upload the crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-${{ matrix.target }}-artifacts
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore
