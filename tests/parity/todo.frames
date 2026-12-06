@@ -1,0 +1,963 @@
+== start
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 3 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Water the plants                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAFAHHHHHHHHHHHHHHHHHIAAAAAAAAAAAAAAAAAAAAAFAAGAAJJJJJJJJJJAAGAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#ffc978 bg=#0a1020
+G fg=#5b4f99 bg=#0a1020
+H fg=#5d7090 bg=#0a1020
+I fg=#e6eefb bg=idx(4) bold
+J fg=#b7a4ff bg=#0a1020
+== step 1
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 3 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Water the plants                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ Book the dentist                       │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAFAEEEEEEEEEEEEEEEEHAAAAAAAAAAAAAAAAAAAAAAFAAGAAIIIIIIIIIIAAGAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#ffc978 bg=#0a1020
+G fg=#5b4f99 bg=#0a1020
+H fg=#e6eefb bg=idx(4) bold
+I fg=#b7a4ff bg=#0a1020
+== step 2
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 4 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Water the plants                                     │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAFAHHHHHHHHHHHHHHHHHIAAAAAAAAAAAAAAAAAAAAAFAAGAAJJJJJJJJJJAAGAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#ffc978 bg=#0a1020
+G fg=#5b4f99 bg=#0a1020
+H fg=#5d7090 bg=#0a1020
+I fg=#e6eefb bg=idx(4) bold
+J fg=#b7a4ff bg=#0a1020
+== step 3
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 4 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Water the plants                                     │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAAFFFFFFFFFFFFFFFFAA|
+|AADAGGGGGGGGGGGGGGGGGAAAAAAAAAAAAAAAAAAAAAADAAFAAHHHHHHHHHHAAFAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAAFFFFFFFFFFFFFFFFAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#ffc978 bg=#0a1020
+G fg=#5d7090 bg=#0a1020
+H fg=#ffc978 bg=#0a1020 bold
+== step 4
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 4 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Water the plants                                     │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAFFFFFFFFFFFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAIIIIIIIIIIIIIIIIAA|
+|AAHAJJJJJJJJJJJJJJJJJAAAAAAAAAAAAAAAAAAAAAAHAAIAADDDDDDDDDDAAIAA|
+|AAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAIIIIIIIIIIIIIIIIAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#67e8c0 bg=#24406a bold
+G fg=default bg=#24406a
+H fg=#3d5680 bg=#0a1020
+I fg=#5b4f99 bg=#0a1020
+J fg=#5d7090 bg=#0a1020
+== step 5
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  1 of 4 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [x] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Water the plants                                     │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAFFFFFFFFFFFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAIIIIIIIIIIIIIIIIAA|
+|AAHAJJJJJJJJJJJJJJJJJAAAAAAAAAAAAAAAAAAAAAAHAAIAADDDDDDDDDDAAIAA|
+|AAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAIIIIIIIIIIIIIIIIAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#67e8c0 bg=#24406a bold
+G fg=default bg=#24406a
+H fg=#3d5680 bg=#0a1020
+I fg=#5b4f99 bg=#0a1020
+J fg=#5d7090 bg=#0a1020
+== step 6
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  1 of 4 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [x] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Water the plants                                     │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAGGGGGGGGGGGGGGGGGGGGGGGGGGGHHHHHHHHHHHHHHHHHHHHHHHHHHHHHADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAIAFFFFFFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAIAAJAADDDDDDDDDDAAJAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#5d7090 bg=#0a1020
+G fg=#67e8c0 bg=#24406a bold
+H fg=default bg=#24406a
+I fg=#3d5680 bg=#0a1020
+J fg=#5b4f99 bg=#0a1020
+== step 7
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  1 of 4 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [x] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Water the plants                                     │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAGGGGGGGGGGGGGGGGGGGGHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAIAFFFFFFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAIAAJAADDDDDDDDDDAAJAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#5d7090 bg=#0a1020
+G fg=#67e8c0 bg=#24406a bold
+H fg=default bg=#24406a
+I fg=#3d5680 bg=#0a1020
+J fg=#5b4f99 bg=#0a1020
+== step 8
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  2 of 4 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [x] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [x] Water the plants                                     │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAGGGGGGGGGGGGGGGGGGGGHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAIAFFFFFFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAIAAJAADDDDDDDDDDAAJAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#5d7090 bg=#0a1020
+G fg=#67e8c0 bg=#24406a bold
+H fg=default bg=#24406a
+I fg=#3d5680 bg=#0a1020
+J fg=#5b4f99 bg=#0a1020
+== step 9
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  2 of 4 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [x] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [x] Water the plants                                     │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAFFFFFFFFFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAGGGGGGGGGGGGGGGGGGGGHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAIAFFFFFFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAIAAJAADDDDDDDDDDAAJAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#5d7090 bg=#0a1020
+G fg=#67e8c0 bg=#24406a bold
+H fg=default bg=#24406a
+I fg=#3d5680 bg=#0a1020
+J fg=#5b4f99 bg=#0a1020
+== step 10
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  2 of 4 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [x] Buy milk                                             │  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [x] Water the plants                                     │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAFFFFFFFFFFFFFFFFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAFFFFFFFFFFFFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGAAHHHHHHHHHHHHHHHHAA|
+|AAGAEEEEEEEEEEEEEEEEEIAAAAAAAAAAAAAAAAAAAAAGAAHAAJJJJJJJJJJAAHAA|
+|AAGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGAAHHHHHHHHHHHHHHHHAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#5d7090 bg=#0a1020
+F fg=#e6eefb bg=#0a1020
+G fg=#ffc978 bg=#0a1020
+H fg=#5b4f99 bg=#0a1020
+I fg=#e6eefb bg=idx(4) bold
+J fg=#b7a4ff bg=#0a1020
+== step 11
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 2 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAAFFFFFFFFFFFFFFFFAA|
+|AADAGGGGGGGGGGGGGGGGGAAAAAAAAAAAAAAAAAAAAAADAAFAAHHHHHHHHHHAAFAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAAFFFFFFFFFFFFFFFFAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#ffc978 bg=#0a1020
+G fg=#5d7090 bg=#0a1020
+H fg=#ffc978 bg=#0a1020 bold
+== step 12
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 2 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAFAHHHHHHHHHHHHHHHHHIAAAAAAAAAAAAAAAAAAAAAFAAGAAJJJJJJJJJJAAGAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#ffc978 bg=#0a1020
+G fg=#5b4f99 bg=#0a1020
+H fg=#5d7090 bg=#0a1020
+I fg=#e6eefb bg=idx(4) bold
+J fg=#b7a4ff bg=#0a1020
+== step 13
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 2 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ Ship it                                │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAFAEEEEEEEHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAGAAIIIIIIIIIIAAGAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#ffc978 bg=#0a1020
+G fg=#5b4f99 bg=#0a1020
+H fg=#e6eefb bg=idx(4) bold
+I fg=#b7a4ff bg=#0a1020
+== step 14
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 3 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │ [ ] Ship it                                              │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAFAHHHHHHHHHHHHHHHHHIAAAAAAAAAAAAAAAAAAAAAFAAGAAJJJJJJJJJJAAGAA|
+|AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFAAGGGGGGGGGGGGGGGGAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#3d5680 bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#ffc978 bg=#0a1020
+G fg=#5b4f99 bg=#0a1020
+H fg=#5d7090 bg=#0a1020
+I fg=#e6eefb bg=idx(4) bold
+J fg=#b7a4ff bg=#0a1020
+== step 15
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  0 of 3 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │ [ ] Ship it                                              │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAFFFFFFFFFFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAIIIIIIIIIIIIIIIIAA|
+|AAHAJJJJJJJJJJJJJJJJJAAAAAAAAAAAAAAAAAAAAAAHAAIAADDDDDDDDDDAAIAA|
+|AAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAIIIIIIIIIIIIIIIIAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#67e8c0 bg=#24406a bold
+G fg=default bg=#24406a
+H fg=#3d5680 bg=#0a1020
+I fg=#5b4f99 bg=#0a1020
+J fg=#5d7090 bg=#0a1020
+== step 16
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  1 of 3 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [ ] Write the release notes                              │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │ [x] Ship it                                              │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAFFFFFFFFFFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAIIIIIIIIIIIIIIIIAA|
+|AAHAJJJJJJJJJJJJJJJJJAAAAAAAAAAAAAAAAAAAAAAHAAIAADDDDDDDDDDAAIAA|
+|AAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAIIIIIIIIIIIIIIIIAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#67e8c0 bg=#24406a bold
+G fg=default bg=#24406a
+H fg=#3d5680 bg=#0a1020
+I fg=#5b4f99 bg=#0a1020
+J fg=#5d7090 bg=#0a1020
+== step 17
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  2 of 3 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [x] Write the release notes                              │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │ [x] Ship it                                              │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAFFFFFFFFFFFFFFFFFFFFFFFFFFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAHHHHHHHHHHHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAIAHHHHHHHHHHHHHHHHHAAAAAAAAAAAAAAAAAAAAAAIAAJAADDDDDDDDDDAAJAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#67e8c0 bg=#24406a bold
+G fg=default bg=#24406a
+H fg=#5d7090 bg=#0a1020
+I fg=#3d5680 bg=#0a1020
+J fg=#5b4f99 bg=#0a1020
+== step 18
+termite snapshot v1 64x18
+-- text
+|                                                                |
+|  Termite to-do                                                 |
+|  2 of 3 done                                                   |
+|                                                                |
+|  ╭  Tasks  ─────────────────────────────────────────────────╮  |
+|  │ [x] Write the release notes                              │  |
+|  │ [ ] Book the dentist                                     │  |
+|  │ [x] Ship it                                              │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  │                                                          │  |
+|  ╰──────────────────────────────────────────────────────────╯  |
+|                                                                |
+|  ╭────────────────────────────────────────╮  ╭──────────────╮  |
+|  │ What needs doing?                      │  │  Clear done  │  |
+|  ╰────────────────────────────────────────╯  ╰──────────────╯  |
+|                                                                |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AACCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AADEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AADAFFFFFFFFFFFFFFFFFFFFFFFFFFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGADAA|
+|AADAEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAHHHHHHHHHHHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAA|
+|AADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAIAHHHHHHHHHHHHHHHHHAAAAAAAAAAAAAAAAAAAAAAIAAJAADDDDDDDDDDAAJAA|
+|AAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAJJJJJJJJJJJJJJJJAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#0a1020 bold
+C fg=#8298b8 bg=#0a1020
+D fg=#b7a4ff bg=#0a1020
+E fg=#e6eefb bg=#0a1020
+F fg=#67e8c0 bg=#24406a bold
+G fg=default bg=#24406a
+H fg=#5d7090 bg=#0a1020
+I fg=#3d5680 bg=#0a1020
+J fg=#5b4f99 bg=#0a1020

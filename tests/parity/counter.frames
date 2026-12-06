@@ -1,0 +1,256 @@
+== start
+termite snapshot v1 40x6
+-- text
+|0                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|DDDDDDDDDDDDDBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=white bg=default
+== step 1
+termite snapshot v1 40x6
+-- text
+|1                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|DDDDDDDDDDDDDBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=white bg=default
+== step 2
+termite snapshot v1 40x6
+-- text
+|2                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|DDDDDDDDDDDDDBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=white bg=default
+== step 3
+termite snapshot v1 40x6
+-- text
+|1                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|DDDDDDDDDDDDDBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=white bg=default
+== step 4
+termite snapshot v1 40x6
+-- text
+|1                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CCCCCCCCCCCCCBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=white bg=default
+D fg=cyan bg=default bold
+== step 5
+termite snapshot v1 40x6
+-- text
+|2                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CCCCCCCCCCCCCBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=white bg=default
+D fg=cyan bg=default bold
+== step 6
+termite snapshot v1 40x6
+-- text
+|2                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|DDDDDDDDDDDDDBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=white bg=default
+== step 7
+termite snapshot v1 40x6
+-- text
+|1                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|DDDDDDDDDDDDDBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=white bg=default
+== step 8
+termite snapshot v1 40x6
+-- text
+|1                                       |
+|-        Search for commands…           |
+|             Quit                       |
+|             Add                        |
+|                                        |
+|                                        |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBDEEEEEEEEEEEEEEEEEEEEFDDBBBBBBBB|
+|BBBBBBBBDEEEEEEEEDDDDDDDDDDDDDDDBBBBBBBB|
+|BBBBBBBBDEEEEEEEDDDDDDDDDDDDDDDDBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=default bg=#283547
+E fg=white bg=#283547
+F fg=white bg=idx(4) bold
+== step 9
+termite snapshot v1 40x6
+-- text
+|1                                       |
+|-        qu                             |
+|             Quit                       |
+|                                        |
+|                                        |
+|                                        |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBDEEFDDDDDDDDDDDDDDDDDDDDBBBBBBBB|
+|BBBBBBBBDEEEEEEEEDDDDDDDDDDDDDDDBBBBBBBB|
+|BBBBBBBBDDDDDDDDDDDDDDDDDDDDDDDDBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=default bg=#283547
+E fg=white bg=#283547
+F fg=white bg=idx(4) bold
+== step 10
+termite snapshot v1 40x6
+-- text
+|1                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|DDDDDDDDDDDDDBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=white bg=default
+== step 11
+termite snapshot v1 40x6
+-- text
+|1                                       |
+|-                   +                   |
+|                                        |
+|                                        |
+|                                        |
+|q Quit  + Add                           |
+-- styles
+|ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBDBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|DDDDDDDDDDDDDBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#61d6cf bg=default
+B fg=default bg=default
+C fg=cyan bg=default bold
+D fg=white bg=default

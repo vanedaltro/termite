@@ -1,0 +1,1126 @@
+== start
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDHHHHHDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDHHHHHDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#61d6cf bg=#283547 bold
+G fg=#e6edf5 bg=#283547
+H fg=#81d697 bg=#283547
+I fg=#e6edf5 bg=#151a22
+== step 1
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┏━┓ ┏━┓   ┏━┓ ┏━┓   ┏━┓ ┏━┓   ┏━┓ ┏━┓  │ |
+| │                     ┃ ┃ ┃ ┃ • ┃ ┃ ┃ ┃ • ┃ ┃ ┃ ┃   ┃ ┃ ┃ ┃  │ |
+| │   Stop              ┗━┛ ┗━┛ • ┗━┛ ┗━┛ • ┗━┛ ┗━┛ . ┗━┛ ┗━┛  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDIIIIIDDDDDJJJJJDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDIIIIIDDDDDJJJJJDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#81d697 bg=#36465c
+D fg=default bg=#36465c
+E fg=#81d697 bg=#36465c bold
+F fg=#61d6cf bg=#283547 bold
+G fg=#283547 bg=#36465c
+H fg=#e6edf5 bg=#36465c
+I fg=#81d697 bg=#283547
+J fg=#e6edf5 bg=#283547
+K fg=#e6edf5 bg=#151a22
+== step 2
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┏━┓ ┏━┓   ┏━┓ ┏━┓   ┏━┓ ╺━┓   ╺━┓ ┏━╸  │ |
+| │                     ┃ ┃ ┃ ┃ • ┃ ┃ ┃ ┃ • ┃ ┃  ━┫   ┏━┛ ┗━┓  │ |
+| │   Stop              ┗━┛ ┗━┛ • ┗━┛ ┗━┛ • ┗━┛ ╺━┛ . ┗━╸ ╺━┛  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDIIIIIDDDDDJJJJJDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDIIIIIDDDDDJJJJJDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#81d697 bg=#36465c
+D fg=default bg=#36465c
+E fg=#81d697 bg=#36465c bold
+F fg=#61d6cf bg=#283547 bold
+G fg=#283547 bg=#36465c
+H fg=#e6edf5 bg=#36465c
+I fg=#81d697 bg=#283547
+J fg=#e6edf5 bg=#283547
+K fg=#e6edf5 bg=#151a22
+== step 3
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ╶─┐   ╶─┐ ┌─╴  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │  ─┤   ┌─┘ └─┐  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ ╶─┘ . └─╴ ╶─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDHHHHHDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDHHHHHDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#61d6cf bg=#283547 bold
+G fg=#e6edf5 bg=#283547
+H fg=#81d697 bg=#283547
+I fg=#e6edf5 bg=#151a22
+== step 4
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ╶─┐   ╶─┐ ┌─╴  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │  ─┤   ┌─┘ └─┐  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ ╶─┘ . └─╴ ╶─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDHHHHHDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDHHHHHDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#61d6cf bg=#283547 bold
+G fg=#e6edf5 bg=#283547
+H fg=#81d697 bg=#283547
+I fg=#e6edf5 bg=#151a22
+== step 5
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┏━┓ ┏━┓   ┏━┓ ┏━┓   ┏━┓ ╺━┓   ╺━┓ ┏━╸  │ |
+| │                     ┃ ┃ ┃ ┃ • ┃ ┃ ┃ ┃ • ┃ ┃  ━┫   ┏━┛ ┗━┓  │ |
+| │   Stop              ┗━┛ ┗━┛ • ┗━┛ ┗━┛ • ┗━┛ ╺━┛ . ┗━╸ ╺━┛  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDIIIIIDDDDDJJJJJDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDIIIIIDDDDDJJJJJDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#81d697 bg=#36465c
+D fg=default bg=#36465c
+E fg=#81d697 bg=#36465c bold
+F fg=#61d6cf bg=#283547 bold
+G fg=#283547 bg=#36465c
+H fg=#e6edf5 bg=#36465c
+I fg=#81d697 bg=#283547
+J fg=#e6edf5 bg=#283547
+K fg=#e6edf5 bg=#151a22
+== step 6
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┏━┓  ╻    ┏━┓ ╺━┓   ┏━┓ ┏━┓   ╺━┓ ┏━╸  │ |
+| │                     ┃ ┃  ┃  • ┃ ┃ ┏━┛ • ┃ ┃ ┣━┫     ┃ ┗━┓  │ |
+| │   Stop              ┗━┛  ╹  • ┗━┛ ┗━╸ • ┗━┛ ┗━┛ .   ╹ ╺━┛  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDIIIIIDDDDDJJJJJDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDDDDDDDDDDDDDDDDDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGDDDIIIIIDDDDDJJJJJDDDHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHDDGB|
+|BGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#81d697 bg=#36465c
+D fg=default bg=#36465c
+E fg=#81d697 bg=#36465c bold
+F fg=#61d6cf bg=#283547 bold
+G fg=#283547 bg=#36465c
+H fg=#e6edf5 bg=#36465c
+I fg=#81d697 bg=#283547
+J fg=#e6edf5 bg=#283547
+K fg=#e6edf5 bg=#151a22
+== step 7
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐  ╷    ┌─┐ ╶─┐   ┌─┐ ┌─┐   ╶─┐ ┌─╴  │ |
+| │                     │ │  │  • │ │ ┌─┘ • │ │ ├─┤     │ └─┐  │ |
+| │   Start     Reset   └─┘  ╵  • └─┘ └─╴ • └─┘ └─┘ .   ╵ ╶─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDHHHHHDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDHHHHHDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#61d6cf bg=#283547 bold
+G fg=#e6edf5 bg=#283547
+H fg=#81d697 bg=#283547
+I fg=#e6edf5 bg=#151a22
+== step 8
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDHHHHHDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDHHHHHDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#81d697 bg=#283547
+G fg=#61d6cf bg=#283547 bold
+H fg=#e6edf5 bg=#283547
+I fg=#e6edf5 bg=#151a22
+== step 9
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDHHHHHDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#81d697 bg=#283547
+G fg=#e6edf5 bg=#283547
+H fg=#61d6cf bg=#283547 bold
+I fg=#e6edf5 bg=#151a22
+== step 10
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDHHHHHDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#81d697 bg=#283547
+G fg=#e6edf5 bg=#283547
+H fg=#61d6cf bg=#283547 bold
+I fg=#e6edf5 bg=#151a22
+== step 11
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDHHHHHDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#81d697 bg=#283547
+G fg=#e6edf5 bg=#283547
+H fg=#61d6cf bg=#283547 bold
+I fg=#e6edf5 bg=#151a22
+== step 12
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDHHHHHDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#81d697 bg=#283547
+G fg=#e6edf5 bg=#283547
+H fg=#61d6cf bg=#283547 bold
+I fg=#e6edf5 bg=#151a22
+== step 13
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                               █|
+| ╭───────────────────────────────────────────────────────────╮ █|
+| │                    ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ █|
+| │                    │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ █|
+| │   Start     Reset  └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ █|
+| ╰───────────────────────────────────────────────────────────╯ █|
+|                                                               █|
+| ╭───────────────────────────────────────────────────────────╮ █|
+| │                    ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ █|
+| │                    │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ █|
+| │   Start     Reset  └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ █|
+| ╰───────────────────────────────────────────────────────────╯ █|
+|                                                               █|
+| ╭───────────────────────────────────────────────────────────╮ █|
+| │                    ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ █|
+| │                    │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ █|
+| │   Start     Reset  └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ █|
+| ╰───────────────────────────────────────────────────────────╯ █|
+|                                                               █|
+| ╭───────────────────────────────────────────────────────────╮ █|
+| │                    ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ ░|
+| │                    │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ ░|
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBC|
+|BDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDBC|
+|BDEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBC|
+|BDEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBC|
+|BDEEEGGGGGEEEEEHHHHHEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBC|
+|BDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDBC|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBC|
+|BDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDBC|
+|BDEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBC|
+|BDEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBC|
+|BDEEEGGGGGEEEEEIIIIIEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBC|
+|BDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDBC|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBC|
+|BDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDBC|
+|BDEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBC|
+|BDEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBC|
+|BDEEEGGGGGEEEEEHHHHHEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBC|
+|BDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDBC|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBC|
+|BDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDBC|
+|BDEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBJ|
+|BDEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEDBJ|
+|KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=cyan bg=default
+D fg=#283547 bg=#36465c
+E fg=default bg=#36465c
+F fg=#e6edf5 bg=#36465c
+G fg=#81d697 bg=#283547
+H fg=#e6edf5 bg=#283547
+I fg=#61d6cf bg=#283547 bold
+J fg=idx(8) bg=default
+K fg=#e6edf5 bg=#151a22
+== step 14
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDHHHHHDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#81d697 bg=#283547
+G fg=#e6edf5 bg=#283547
+H fg=#61d6cf bg=#283547 bold
+I fg=#e6edf5 bg=#151a22
+== step 15
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDHHHHHDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#e6edf5 bg=#151a22 bold
+B fg=default bg=#151a22
+C fg=#283547 bg=#36465c
+D fg=default bg=#36465c
+E fg=#e6edf5 bg=#36465c
+F fg=#81d697 bg=#283547
+G fg=#e6edf5 bg=#283547
+H fg=#61d6cf bg=#283547 bold
+I fg=#e6edf5 bg=#151a22
+== step 16
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDHHHHHDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#202934 bg=#f5f7fa bold
+B fg=default bg=#f5f7fa
+C fg=#e5ebf3 bg=#dbe5f1
+D fg=default bg=#dbe5f1
+E fg=#202934 bg=#dbe5f1
+F fg=#20713b bg=#e5ebf3
+G fg=#202934 bg=#e5ebf3
+H fg=#00796b bg=#e5ebf3 bold
+I fg=#202934 bg=#f5f7fa
+== step 17
+termite snapshot v1 64x24
+-- text
+|Stopwatches                                                     |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+| ╭────────────────────────────────────────────────────────────╮ |
+| │                     ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐   ┌─┐ ┌─┐  │ |
+| │                     │ │ │ │ • │ │ │ │ • │ │ │ │   │ │ │ │  │ |
+| │   Start     Reset   └─┘ └─┘ • └─┘ └─┘ • └─┘ └─┘ . └─┘ └─┘  │ |
+| ╰────────────────────────────────────────────────────────────╯ |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|d Toggle dark mode  a Add  r Remove  q Quit                     |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDGGGGGDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCDDDFFFFFDDDDDHHHHHDDDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEDDCB|
+|BCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBBBBBBBBBBBBBBBBBBBBB|
+-- legend
+A fg=#202934 bg=#f5f7fa bold
+B fg=default bg=#f5f7fa
+C fg=#e5ebf3 bg=#dbe5f1
+D fg=default bg=#dbe5f1
+E fg=#202934 bg=#dbe5f1
+F fg=#20713b bg=#e5ebf3
+G fg=#202934 bg=#e5ebf3
+H fg=#00796b bg=#e5ebf3 bold
+I fg=#202934 bg=#f5f7fa

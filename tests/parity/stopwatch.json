@@ -1,0 +1,24 @@
+{
+  "app": "stopwatch",
+  "columns": 64,
+  "rows": 24,
+  "steps": [
+    {"click": ".start"},
+    {"advance": 3.25},
+    {"click": ".stop"},
+    {"advance": 10},
+    {"click": ".start"},
+    {"advance": 3725.5},
+    {"click": ".stop"},
+    {"click": ".reset"},
+    {"press": "tab"},
+    {"press": "tab"},
+    {"press": "enter"},
+    {"advance": 0.5},
+    {"press": "a"},
+    {"press": "r"},
+    {"press": "r"},
+    {"press": "d"},
+    {"press": "q"}
+  ]
+}
