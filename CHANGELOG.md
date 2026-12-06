@@ -8,6 +8,35 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Added
+
+- An embeddable event loop (ABI 1.NEXT). `Session::waker()` returns a
+  cloneable, `Send + Sync` `Waker`: `wake()` ends a blocking `poll` or
+  `poll_interaction` from any thread, and `post(tag, payload)` queues a
+  message with a 64-bit tag and optional UTF-8 payload that the owner reads
+  in per-thread order with `poll_posted()`. Finished worker threads also end
+  a blocking poll. `next_deadline()` reports how long a loop may sleep
+  (timers, animation frames, toast expiry, tooltip reveal, live clock
+  repaints; manual clock for headless sessions), and `wait_handle()` returns
+  an opt-in, level-triggered readiness handle, a self-pipe descriptor on
+  Unix or a manual-reset event on Windows, watched by a helper thread for
+  live terminal input, resizes and deadlines. Nothing changes for loops that
+  do not ask for them.
+- `Session::next_event()`, an executor-agnostic future over input, posted
+  messages, runtime events, wakes and due frames, `Session::events()`, a
+  `futures_core::Stream` with the new `futures` feature, and a `tokio`
+  feature with `AsyncSession` (`spawn`, `spawn_blocking`, `waker`). The
+  `async_dashboard` example streams simulated service latency from Tokio
+  tasks into a live chart (`just async-dashboard`).
+- The `post`, `poll_posted`, `wake` and `next_deadline` document operations,
+  and the C functions `termite_waker`, `termite_wake`, `termite_post`
+  (thread-safe), `termite_wait_handle`, `termite_next_deadline_ms` and
+  `termite_event_loop_features`, with the `TERMITE_QUEUE_FULL` status. C++
+  (`termite::Waker`), Python (`Session.waker/wake/post/poll_posted/
+  wait_handle/next_deadline`, `Waker`, `Posted`), Go (`Waker`, `PollPosted`,
+  `WaitHandle`, `NextDeadline`) and Lua wrap them. See the
+  [async and event-loop guide](docs/async.md).
+
 ## [0.3.0] - 2026-12-05
 
 Adds dashboard plots (bar charts, histograms, heatmaps, candlesticks, box
