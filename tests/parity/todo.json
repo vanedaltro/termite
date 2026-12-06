@@ -1,0 +1,25 @@
+{
+  "app": "todo",
+  "columns": 64,
+  "rows": 18,
+  "steps": [
+    {"paste": "Book the dentist"},
+    {"press": "enter"},
+    {"press": "tab"},
+    {"press": "tab"},
+    {"press": "enter"},
+    {"press": "tab"},
+    {"press": "tab"},
+    {"press": "enter"},
+    {"press": "tab"},
+    {"press": "tab"},
+    {"click": "#clear"},
+    {"click": "#new"},
+    {"type": "Ship it"},
+    {"press": "enter"},
+    {"press": "shift+tab"},
+    {"press": "enter"},
+    {"click": ".task"},
+    {"press": "escape"}
+  ]
+}

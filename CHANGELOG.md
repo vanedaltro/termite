@@ -17,6 +17,31 @@ working.
 
 ### Added
 
+- The Go component layer, the `ui` package in `bindings/go/tui/ui`, closes
+  the gap with the Python application layer. Widget types with string ids
+  and classes (`Label`, `Button`, `Input`, `TextArea`, `Checkbox`,
+  `Switch`, `RadioSet`, `Select`, `ListView`, `DataTable`, `Tree`,
+  `Markdown`, `Log`, `ProgressBar`, `Sparkline`, the chart family,
+  `BigText`, `Digits`, `Tabs`, `TabbedContent`, `Split`, `Header`, `Footer`
+  and the containers) are composed by `Compose(*ui.Composer)` methods, and
+  your own widgets embed a built-in one. Generic `Reactive[T]` values have
+  watchers, validation, computed values and recomposition, and a change
+  sends one keyed `update` operation instead of resubmitting the scene.
+  Typed messages bubble from the widget to its containers, the screen and
+  the app, where `ui.On[ButtonPressed]("#save", fn)` handlers with
+  selectors can `Stop` them or `PreventDefault`. Screens and modals return
+  results through callbacks or `PushScreenWait(ctx, screen)`; bindings run
+  action strings with arguments and the built-in actions; Ctrl+P opens the
+  command palette; `SetInterval` and `SetTimer` run on the session clock;
+  `RunWorker` starts goroutines whose context is cancelled with their
+  owner; `App.Do`, `Worker.Post` and `Exit` are safe from any goroutine;
+  and `ui.Run(ctx, app)` waits for every worker before it returns.
+  `tuitest.RunTest(t, app, columns, rows)` adds a pilot like Python's
+  `run_test`. The new `ui_counter`, `ui_todo` and `ui_stopwatch` examples
+  port the Python apps and draw every frame of the shared scripts in
+  `tests/parity/` exactly as they do. The `tui` package is unchanged.
+  Guide: `docs/go.md`.
+
 - An idiomatic Go layer, the `tui` package in `bindings/go` (Milestone 8).
   `tui.Open` takes functional options (`WithHeadless`, `WithSize`,
   `WithStylesheet`, `WithBinding`, `WithToken`, `WithTheme`, ...), a

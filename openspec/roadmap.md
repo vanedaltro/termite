@@ -82,6 +82,7 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - **Python:** an asyncio-native loop. Handlers can be `async def`. `@work` workers support cancellation, thread workers and progress, and `call_later` and `set_interval` are available. This needs a non-blocking poll (a file descriptor or event handle to wait on) exposed through the C ABI.
   - **Rust:** a `tokio` feature (with an executor-agnostic core) that offers an async `Session::next_event`, spawned tasks that post messages back to the UI, and a `Stream` of input.
 - **Go:** a lighter idiomatic layer with functional options, `context.Context` cancellation, channels for events and goroutine-safe message posting.
+  - Follow-up after 0.4.0 (unreleased): the `ui` component layer brings Go to parity with the Python layer, with widget types, `Compose` methods, generic `Reactive[T]` values with keyed updates, bubbling typed messages with selector handlers, screens and modals with `PushScreenWait`, bindings and actions, session-clock timers, goroutine workers and a `tuitest.RunTest` pilot. Its counter, to-do and stopwatch ports draw every frame of shared input scripts exactly as the Python apps do. [Go guide](../docs/go.md) · [OpenSpec](changes/add-go-component-layer/tasks.md)
 - **Testing:** `App.run_test()` returns the existing `Pilot`, so handlers and workers can be tested with `await pilot.click("#save")`.
 - **Typing:** type hints and a `py.typed` marker, checked with `mypy --strict` in CI.
 - **Proof:**
