@@ -28,6 +28,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries",
     "Topic :: Software Development :: User Interfaces",
     "Topic :: Terminals",
+    "Typing :: Typed",
 ]
 
 [project.urls]
@@ -38,8 +39,10 @@ Changelog = "https://github.com/vanedaltro/termite/blob/main/CHANGELOG.md"
 Issues = "https://github.com/vanedaltro/termite/issues"
 
 [tool.setuptools]
-packages = ["termite_tui"]
+# termite_tui.app and termite_tui.widgets are the pure-Python application layer.
+packages = ["termite_tui", "termite_tui.app", "termite_tui.widgets"]
 
 [tool.setuptools.package-data]
 # build-wheel.sh stages the native library here; it is never committed.
-termite_tui = ["libtermite_ffi.so", "libtermite_ffi.dylib", "termite_ffi.dll"]
+# py.typed marks the package as typed (PEP 561).
+termite_tui = ["libtermite_ffi.so", "libtermite_ffi.dylib", "termite_ffi.dll", "py.typed"]
