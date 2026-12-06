@@ -7,9 +7,10 @@ rem HEADER_DIR holds termite.h, termite_authoring.h, termite.hpp and
 rem termite_authoring.hpp (the include directory of a release archive),
 rem LIB_DIR holds the termite_ffi.dll.lib import
 rem library, and OUT_DIR receives c-*.exe and cpp-*.exe for the counter,
-rem quickstart and dashboard examples. Copy termite_ffi.dll next to them (or
-rem onto PATH) to run them. Without cl.exe on PATH, the script loads the
-rem newest Visual Studio x64 build environment it finds.
+rem quickstart and dashboard examples, plus the c-wake-poll.exe event-loop
+rem test. Copy termite_ffi.dll next to them (or onto PATH) to run them.
+rem Without cl.exe on PATH, the script loads the newest Visual Studio x64
+rem build environment it finds.
 setlocal
 if "%~3"=="" (
     echo usage: %~nx0 HEADER_DIR LIB_DIR OUT_DIR 1>&2
@@ -33,6 +34,9 @@ for %%e in (counter quickstart dashboard) do (
     cl -nologo -std:c++20 -EHsc -W4 -WX -utf-8 -I"%HEADERS%" ^
         "%ROOT%\examples\cpp\%%e.cpp" -Fo"%OUT%\cpp-%%e.obj" -Fe"%OUT%\cpp-%%e.exe" -link "%IMPORT%" || exit /b 1
 )
+rem The event-loop test: a Win32 thread wakes a blocking poll and posts.
+cl -nologo -std:c11 -W4 -WX -utf-8 -I"%HEADERS%" "%ROOT%\tests\c\wake_poll.c" ^
+    -Fo"%OUT%\c-wake-poll.obj" -Fe"%OUT%\c-wake-poll.exe" -link "%IMPORT%" || exit /b 1
 exit /b 0
 
 :missing

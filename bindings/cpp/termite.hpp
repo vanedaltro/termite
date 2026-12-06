@@ -3,6 +3,7 @@
 #include "termite.h"
 
 #include <chrono>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -16,6 +17,27 @@ public:
     explicit Error(TermiteStatus value)
         : std::runtime_error("Termite error " + std::to_string(value)), status(value) {}
     TermiteStatus status;
+};
+
+// ABI 1.NEXT. A thread-safe handle that wakes a session and posts messages
+// to it from any thread. Obtain it with Session::waker() on the owner thread.
+class Waker {
+public:
+    void wake() const { check(termite_wake(id_)); }
+    void post(uint64_t tag) const { check(termite_post(id_, tag, nullptr, 0)); }
+    void post(uint64_t tag, std::string_view payload) const {
+        check(termite_post(id_, tag, reinterpret_cast<const uint8_t *>(payload.data()),
+                           payload.size()));
+    }
+    TermiteWaker id() const { return id_; }
+
+private:
+    friend class Session;
+    explicit Waker(TermiteWaker id) : id_(id) {}
+    TermiteWaker id_;
+    static void check(TermiteStatus status) {
+        if (status != TERMITE_OK) throw Error(status);
+    }
 };
 
 class Session {
@@ -87,6 +109,28 @@ public:
         check(termite_runtime_reply(handle_, reinterpret_cast<uint8_t *>(result.data()),
                                     result.size(), &size));
         return result;
+    }
+
+    // ABI 1.NEXT. Owner thread: enable wakeups and return a thread-safe waker.
+    Waker waker() {
+        TermiteWaker id = 0;
+        check(termite_waker(handle_, &id));
+        return Waker(id);
+    }
+
+    // ABI 1.NEXT. Owner thread: the OS readiness handle (fd or HANDLE).
+    intptr_t wait_handle() {
+        intptr_t handle = -1;
+        check(termite_wait_handle(handle_, &handle));
+        return handle;
+    }
+
+    // ABI 1.NEXT. Owner thread: time until the session needs servicing.
+    std::optional<std::chrono::milliseconds> next_deadline() {
+        int64_t milliseconds = -1;
+        check(termite_next_deadline_ms(handle_, &milliseconds));
+        if (milliseconds < 0) return std::nullopt;
+        return std::chrono::milliseconds(milliseconds);
     }
 
     // Register a trusted generated grammar. Keep its module loaded until the

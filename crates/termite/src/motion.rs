@@ -209,7 +209,7 @@ pub(crate) struct Timeline {
 }
 
 impl Timeline {
-    fn settle(&mut self, now: Duration) -> bool {
+    pub(crate) fn settle(&mut self, now: Duration) -> bool {
         let before = self.active.len();
         self.active.retain(|&id, transition| {
             if self.reduced_motion || transition.finished(now) {

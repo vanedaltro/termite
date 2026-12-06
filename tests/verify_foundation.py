@@ -188,6 +188,8 @@ def main():
                               "Rust: injected startup failure restored terminal modes")
         verify_terminal_probe(stage, "scoped_suspension_pty",
                               "Rust: scoped suspension restored modes after a panic and retained terminal ownership")
+        verify_terminal_probe(stage, "wakeable_live_poll_pty",
+                              "Rust: wakes, posts and resizes ended blocking live polls; the wait handle followed posts and timers")
     for name, command in commands.items():
         samples = [verify_live(command, stage, key) for key in (b"\x1b", b"\x03")]
         print(f"{name}: live terminal modes restored after Escape and Ctrl+C"

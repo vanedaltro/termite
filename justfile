@@ -200,6 +200,13 @@ snapshot-bindings:
 snapshots-update:
     TERMITE_UPDATE_SNAPSHOTS=1 cargo test --locked --workspace --all-targets
 
+# Run the Tokio feature tests and drive the async dashboard in a pseudo-terminal.
+[group('test')]
+tokio:
+    cargo test --locked -p termite-tui --features tokio --test tokio_events
+    cargo build --locked -p termite-tui --features tokio --example async_dashboard
+    python3 tests/verify_transport.py --async-dashboard target/debug/examples/async_dashboard
+
 # Build the site with the WebAssembly demos (and without them) and drive them in Chromium.
 [group('test')]
 wasm-check: wasm
@@ -257,6 +264,11 @@ workspace:
 [group('run')]
 showcase scene="notes" *args:
     cargo run --locked -p termite-tui --example showcase -- {{ scene }} {{ args }}
+
+# The Tokio dashboard whose tasks post simulated network responses to a live chart.
+[group('run')]
+async-dashboard *args:
+    cargo run --locked -p termite-tui --features tokio --example async_dashboard -- {{ args }}
 
 # An example app: launcher, requests, monitor, system_monitor, calculator, plots or live.
 [group('run')]

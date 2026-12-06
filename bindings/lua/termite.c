@@ -169,6 +169,62 @@ static int register_syntax_grammar(lua_State *lua) {
     return 0;
 }
 
+/* ABI 1.NEXT event loop. session:waker() enables wakeups and returns an
+ * integer waker id; termite.wake(id) and termite.post(id, tag[, payload])
+ * may run on any thread (for example from another Lua state). */
+static int waker(lua_State *lua) {
+    TermiteWaker id = 0;
+    check(lua, termite_waker(*session(lua), &id));
+    lua_pushinteger(lua, (lua_Integer)id);
+    return 1;
+}
+
+static TermiteWaker session_waker(lua_State *lua) {
+    TermiteWaker id = 0;
+    check(lua, termite_waker(*session(lua), &id));
+    return id;
+}
+
+static int post_message(lua_State *lua, TermiteWaker id, int first) {
+    lua_Integer tag = unsigned_arg(lua, first, LUA_MAXINTEGER);
+    size_t length = 0;
+    const char *payload = luaL_optlstring(lua, first + 1, NULL, &length);
+    return check(lua, termite_post(id, (uint64_t)tag, (const uint8_t *)payload, length));
+}
+
+static int session_wake(lua_State *lua) { return check(lua, termite_wake(session_waker(lua))); }
+
+static int session_post(lua_State *lua) { return post_message(lua, session_waker(lua), 2); }
+
+static int wake_id(lua_State *lua) {
+    return check(lua, termite_wake((TermiteWaker)unsigned_arg(lua, 1, LUA_MAXINTEGER)));
+}
+
+static int post_id(lua_State *lua) {
+    return post_message(lua, (TermiteWaker)unsigned_arg(lua, 1, LUA_MAXINTEGER), 2);
+}
+
+static int wait_handle(lua_State *lua) {
+    intptr_t handle = -1;
+    check(lua, termite_wait_handle(*session(lua), &handle));
+    lua_pushinteger(lua, (lua_Integer)handle);
+    return 1;
+}
+
+/* Milliseconds until the session needs servicing, or nil. */
+static int next_deadline(lua_State *lua) {
+    int64_t milliseconds = -1;
+    check(lua, termite_next_deadline_ms(*session(lua), &milliseconds));
+    if (milliseconds < 0) lua_pushnil(lua);
+    else lua_pushinteger(lua, (lua_Integer)milliseconds);
+    return 1;
+}
+
+static int event_loop_features(lua_State *lua) {
+    lua_pushinteger(lua, (lua_Integer)termite_event_loop_features());
+    return 1;
+}
+
 static int capabilities(lua_State *lua) {
     lua_pushinteger(lua, (lua_Integer)termite_capabilities());
     return 1;
@@ -185,6 +241,8 @@ int luaopen_termite(lua_State *lua) {
         {"close", close_session}, {"submit", submit}, {"inject", inject},
         {"poll", poll}, {"draw", draw}, {"snapshot", snapshot},
         {"runtime", runtime_document}, {"register_syntax_grammar", register_syntax_grammar},
+        {"waker", waker}, {"wake", session_wake}, {"post", session_post},
+        {"wait_handle", wait_handle}, {"next_deadline", next_deadline},
         {NULL, NULL},
     };
     luaL_newmetatable(lua, SESSION);
@@ -197,7 +255,9 @@ int luaopen_termite(lua_State *lua) {
     lua_pop(lua, 1);
     const luaL_Reg module[] = {
         {"open", open_session}, {"open_options", open_options},
-        {"capabilities", capabilities}, {"abi_version", abi_version}, {NULL, NULL},
+        {"capabilities", capabilities}, {"abi_version", abi_version},
+        {"event_loop_features", event_loop_features}, {"wake", wake_id}, {"post", post_id},
+        {NULL, NULL},
     };
     luaL_newlib(lua, module);
     lua_pushinteger(lua, TERMITE_CAP_DASHBOARD_DOCUMENT);

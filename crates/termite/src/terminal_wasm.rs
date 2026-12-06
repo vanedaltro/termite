@@ -83,6 +83,7 @@ impl LiveTerminal {
     pub(crate) fn poll(
         &mut self,
         _timeout: Duration,
+        _wake: Option<&crate::event_loop::Shared>,
     ) -> Result<Option<crate::routing::QueuedInput>, Error> {
         match self.0 {}
     }

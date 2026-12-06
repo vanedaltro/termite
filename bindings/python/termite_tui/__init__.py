@@ -7,7 +7,8 @@ from enum import IntEnum
 from pathlib import Path
 import os
 import sys
-from typing import Sequence
+import threading
+from typing import Optional, Sequence, Union
 
 
 CAP_DASHBOARD_DOCUMENT = 1 << 0
@@ -74,6 +75,18 @@ CAP_LINE_GAUGE = 1 << 60
 CAP_SPARKLINE_PRESENTATION = 1 << 61
 CAP_FOOTER_ACTIONS = 1 << 62
 
+# ABI 1.NEXT event-loop features, reported by ``event_loop_features()``.
+LOOP_WAKE = 1 << 0
+LOOP_POST = 1 << 1
+LOOP_WAIT_FD = 1 << 2
+LOOP_WAIT_HANDLE = 1 << 3
+LOOP_NEXT_DEADLINE = 1 << 4
+
+# Status codes with a meaning callers may want to test.
+STATUS_WRONG_THREAD = 3
+STATUS_CLOSED = 8
+STATUS_QUEUE_FULL = 11
+
 
 class Kind(IntEnum):
     ROW = 1
@@ -125,6 +138,18 @@ class Event:
     action: int
     columns: int
     rows: int
+
+
+@dataclass(frozen=True)
+class Posted:
+    """A message posted from any thread, read on the owner thread."""
+
+    tag: int
+    payload: Optional[str] = None
+
+    def json(self):
+        """Decode the payload as JSON, or return None without one."""
+        return None if self.payload is None else json.loads(self.payload)
 
 
 class TermiteError(RuntimeError):
@@ -192,7 +217,26 @@ def _load():
         lib.termite_open_with_options.argtypes = [
             ct.c_char_p, ct.c_size_t, ct.POINTER(ct.c_uint64)]
         lib.termite_open_with_options.restype = ct.c_int32
+    if hasattr(lib, "termite_event_loop_features"):
+        loop = {
+            "event_loop_features": (ct.c_uint64, []),
+            "waker": (ct.c_int32, [ct.c_uint64, ct.POINTER(ct.c_uint64)]),
+            "wake": (ct.c_int32, [ct.c_uint64]),
+            "post": (ct.c_int32, [ct.c_uint64, ct.c_uint64, ct.c_char_p, ct.c_size_t]),
+            "wait_handle": (ct.c_int32, [ct.c_uint64, ct.POINTER(ct.c_ssize_t)]),
+            "next_deadline_ms": (ct.c_int32, [ct.c_uint64, ct.POINTER(ct.c_int64)]),
+        }
+        for name, (result, args) in loop.items():
+            fn = getattr(lib, f"termite_{name}")
+            fn.restype, fn.argtypes = result, args
     return lib
+
+
+def event_loop_features() -> int:
+    """Return the LOOP_* bits the loaded library supports, or 0 before ABI 1.NEXT."""
+    lib = _load()
+    query = getattr(lib, "termite_event_loop_features", None)
+    return query() if query is not None else 0
 
 
 def _check(status):
@@ -204,6 +248,42 @@ def _unsigned(value, bits):
     if not isinstance(value, int) or not 0 <= value < 2**bits:
         raise ValueError(f"expected an unsigned {bits}-bit integer")
     return value
+
+
+def _payload(payload: Union[str, bytes, None]) -> Optional[bytes]:
+    if payload is None or isinstance(payload, bytes):
+        return payload
+    if isinstance(payload, str):
+        return payload.encode("utf-8")
+    raise TypeError("payload must be str, bytes or None")
+
+
+class Waker:
+    """Thread-safe handle that wakes a session and posts messages to it.
+
+    Obtain it with ``Session.waker()`` on the owner thread. ``wake`` and
+    ``post`` may then run on any thread, including while the owner blocks in
+    ``poll``; ctypes releases the GIL during the call. After the session
+    closes they raise ``TermiteError``.
+    """
+
+    def __init__(self, lib, waker_id: int):
+        self._lib = lib
+        self.id = waker_id
+
+    def wake(self) -> None:
+        """Interrupt a blocking poll and make the wait handle ready."""
+        _check(self._lib.termite_wake(self.id))
+
+    def post(self, tag: int, payload: Union[str, bytes, None] = None) -> None:
+        """Queue a tagged message with an optional UTF-8 payload."""
+        data = _payload(payload)
+        _check(self._lib.termite_post(self.id, _unsigned(tag, 64), data,
+                                      0 if data is None else len(data)))
+
+    def post_json(self, tag: int, value) -> None:
+        """Queue a tagged message whose payload is ``value`` encoded as JSON."""
+        self.post(tag, json.dumps(value))
 
 
 class Session:
@@ -223,6 +303,8 @@ class Session:
             data = json.dumps({"version": 1, "options": options}).encode("utf-8")
             _check(self._lib.termite_open_with_options(data, len(data), ct.byref(handle)))
         self._handle = handle.value
+        self._waker: Optional[Waker] = None
+        self._waker_lock = threading.Lock()
 
     def __enter__(self):
         return self
@@ -291,6 +373,67 @@ class Session:
         reply = (ct.c_uint8 * length.value)()
         _check(self._lib.termite_runtime_reply(self._handle, reply, length, ct.byref(length)))
         return bytes(reply).decode("utf-8")
+
+    def waker(self) -> Waker:
+        """Enable cross-thread wakeups and return the session's thread-safe waker.
+
+        Call it on the owner thread before starting the threads that use it.
+        Once enabled, a blocking ``poll`` returns early (idle) when another
+        thread wakes the session, posts a message or a worker finishes.
+        """
+        with self._waker_lock:
+            if self._waker is None:
+                waker = getattr(self._lib, "termite_waker", None)
+                if waker is None:
+                    raise RuntimeError("Termite library lacks cross-thread wakeups")
+                output = ct.c_uint64()
+                _check(waker(self._handle, ct.byref(output)))
+                self._waker = Waker(self._lib, output.value)
+            return self._waker
+
+    def wake(self) -> None:
+        """Wake the session; thread-safe once ``waker()`` ran on the owner."""
+        self.waker().wake()
+
+    def post(self, tag: int, payload: Union[str, bytes, None] = None) -> None:
+        """Post a message; thread-safe once ``waker()`` ran on the owner."""
+        self.waker().post(tag, payload)
+
+    def poll_posted(self) -> Optional[Posted]:
+        """Read the oldest posted message on the owner thread, or None."""
+        reply = json.loads(self.runtime('{"op":"poll_posted"}'))
+        if reply is None:
+            return None
+        return Posted(reply["tag"], reply.get("payload"))
+
+    def wait_handle(self) -> int:
+        """Return the OS readiness handle: a file descriptor on Unix, a HANDLE on Windows.
+
+        It becomes ready while input, posted messages, a wake, a finished
+        worker or a due deadline need servicing. Then call the non-blocking
+        polls until idle: ``poll_posted()`` until None, ``poll(0)`` (or the
+        ``poll_interaction`` operation) until idle and the ``poll_runtime``
+        operation until null. The session owns the handle; never close it.
+        """
+        query = getattr(self._lib, "termite_wait_handle", None)
+        if query is None:
+            raise RuntimeError("Termite library lacks wait handles")
+        output = ct.c_ssize_t()
+        _check(query(self._handle, ct.byref(output)))
+        return output.value
+
+    def next_deadline(self) -> Optional[float]:
+        """Seconds an external loop may sleep before servicing, or None.
+
+        Zero means work is pending. Headless sessions count on their manual
+        clock, so the value is how far ``advance_clock`` must move.
+        """
+        query = getattr(self._lib, "termite_next_deadline_ms", None)
+        if query is None:
+            raise RuntimeError("Termite library lacks deadlines")
+        output = ct.c_int64()
+        _check(query(self._handle, ct.byref(output)))
+        return None if output.value < 0 else output.value / 1000.0
 
     def register_syntax_grammar(self, name: str, language) -> None:
         """Register a trusted generated grammar entry point by name.

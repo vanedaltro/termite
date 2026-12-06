@@ -31,11 +31,23 @@ const PANIC: Status = 7;
 const CLOSED: Status = 8;
 const INVALID_UTF8: Status = 9;
 const UNSUPPORTED: Status = 10;
+const QUEUE_FULL: Status = 11;
 const MAX_DOCUMENT_BYTES: usize = 1_048_576;
 
 static NEXT_HANDLE: AtomicU64 = AtomicU64::new(1);
 static OWNERS: LazyLock<Mutex<HashMap<Handle, ThreadId>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Cross-thread wakers by waker id, which is the session handle. Any thread
+/// may look one up; closing the session removes it.
+static WAKERS: LazyLock<Mutex<HashMap<Handle, termite::Waker>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// `termite_event_loop_features` bits.
+const LOOP_WAKE: u64 = 1;
+const LOOP_POST: u64 = 1 << 1;
+const LOOP_WAIT_FD: u64 = 1 << 2;
+const LOOP_WAIT_HANDLE: u64 = 1 << 3;
+const LOOP_NEXT_DEADLINE: u64 = 1 << 4;
 
 thread_local! {
     static SESSIONS: RefCell<Registry> = RefCell::new(Registry(HashMap::new()));
@@ -55,10 +67,22 @@ struct Registry(HashMap<Handle, Entry>);
 impl Drop for Registry {
     fn drop(&mut self) {
         let mut owners = owners();
+        let mut wakers = wakers();
         for handle in self.0.keys() {
             owners.remove(handle);
+            wakers.remove(handle);
         }
     }
+}
+
+fn wakers() -> MutexGuard<'static, HashMap<Handle, termite::Waker>> {
+    WAKERS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn lookup_waker(id: Handle) -> Fallible<termite::Waker> {
+    wakers().get(&id).cloned().ok_or(INVALID_HANDLE)
 }
 
 fn owners() -> MutexGuard<'static, HashMap<Handle, ThreadId>> {
@@ -262,6 +286,7 @@ pub extern "C" fn termite_close(handle: Handle) -> Status {
         owner_check(handle)?;
         let entry = SESSIONS.with(|sessions| sessions.borrow_mut().0.remove(&handle));
         owners().remove(&handle);
+        wakers().remove(&handle);
         entry
             .ok_or(INVALID_HANDLE)?
             .session
@@ -319,6 +344,155 @@ pub unsafe extern "C" fn termite_poll(
             Ok(())
         })
     })
+}
+
+/// ABI 1.NEXT. Owner thread: enable cross-thread wakeups and write the
+/// session's waker id, which `termite_wake` and `termite_post` accept from
+/// any thread until the session closes.
+///
+/// # Safety
+/// `output` must point to writable storage for one waker id.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_waker(handle: Handle, output: *mut Handle) -> Status {
+    boundary(|| {
+        if output.is_null() {
+            return Err(INVALID_ARGUMENT);
+        }
+        unsafe { output.write(0) };
+        with_entry(handle, |entry| {
+            let waker = entry.session.waker();
+            wakers().entry(handle).or_insert(waker);
+            unsafe { output.write(handle) };
+            Ok(())
+        })
+    })
+}
+
+/// ABI 1.NEXT. Any thread: interrupt a blocking poll and make the wait
+/// handle ready.
+#[unsafe(no_mangle)]
+pub extern "C" fn termite_wake(waker: Handle) -> Status {
+    boundary(|| {
+        if lookup_waker(waker)?.wake() {
+            Ok(())
+        } else {
+            Err(CLOSED)
+        }
+    })
+}
+
+/// ABI 1.NEXT. Any thread: queue a tagged message with an optional UTF-8
+/// payload of at most 1 MiB for the owner's `poll_posted` operation.
+///
+/// # Safety
+/// A non-null `payload` must be readable for `length` bytes during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_post(
+    waker: Handle,
+    tag: u64,
+    payload: *const u8,
+    length: usize,
+) -> Status {
+    boundary(|| {
+        let text = if payload.is_null() {
+            if length != 0 {
+                return Err(INVALID_ARGUMENT);
+            }
+            None
+        } else {
+            if length > termite::MAX_POSTED_PAYLOAD {
+                return Err(INVALID_ARGUMENT);
+            }
+            let bytes = unsafe { slice::from_raw_parts(payload, length) };
+            Some(str::from_utf8(bytes).map_err(|_| INVALID_UTF8)?.to_owned())
+        };
+        lookup_waker(waker)?
+            .post(tag, text)
+            .map_err(|error| match error {
+                termite::PostError::Closed => CLOSED,
+                termite::PostError::Full => QUEUE_FULL,
+                termite::PostError::TooLarge => INVALID_ARGUMENT,
+            })
+    })
+}
+
+/// ABI 1.NEXT. Owner thread: write the OS readiness handle, a file
+/// descriptor on Unix or an event HANDLE on Windows.
+///
+/// # Safety
+/// `output` must point to writable storage for one `intptr_t`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_wait_handle(handle: Handle, output: *mut isize) -> Status {
+    boundary(|| {
+        if output.is_null() {
+            return Err(INVALID_ARGUMENT);
+        }
+        unsafe { output.write(-1) };
+        with_entry(handle, |entry| {
+            let raw = wait_handle(&mut entry.session)?;
+            unsafe { output.write(raw) };
+            Ok(())
+        })
+    })
+}
+
+#[cfg(unix)]
+fn wait_handle(session: &mut Session) -> Fallible<isize> {
+    session
+        .wait_handle()
+        .map(|fd| fd as isize)
+        .map_err(map_error)
+}
+
+#[cfg(windows)]
+fn wait_handle(session: &mut Session) -> Fallible<isize> {
+    session
+        .wait_handle()
+        .map(|handle| handle as isize)
+        .map_err(map_error)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn wait_handle(_: &mut Session) -> Fallible<isize> {
+    Err(UNSUPPORTED)
+}
+
+/// ABI 1.NEXT. Owner thread: write the milliseconds (rounded up) until the
+/// session needs servicing, or -1 when no deadline is scheduled.
+///
+/// # Safety
+/// `output` must point to writable storage for one `int64_t`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_next_deadline_ms(handle: Handle, output: *mut i64) -> Status {
+    boundary(|| {
+        if output.is_null() {
+            return Err(INVALID_ARGUMENT);
+        }
+        unsafe { output.write(-1) };
+        with_entry(handle, |entry| {
+            let deadline = entry.session.next_deadline().map_err(map_error)?;
+            let millis = deadline.map_or(-1, |deadline| {
+                let rounded = deadline.as_millis()
+                    + u128::from(!deadline.subsec_nanos().is_multiple_of(1_000_000));
+                i64::try_from(rounded).unwrap_or(i64::MAX)
+            });
+            unsafe { output.write(millis) };
+            Ok(())
+        })
+    })
+}
+
+/// ABI 1.NEXT. The event-loop calls this library supports.
+#[unsafe(no_mangle)]
+pub extern "C" fn termite_event_loop_features() -> u64 {
+    let handle = if cfg!(unix) {
+        LOOP_WAIT_FD
+    } else if cfg!(windows) {
+        LOOP_WAIT_HANDLE
+    } else {
+        0
+    };
+    LOOP_WAKE | LOOP_POST | LOOP_NEXT_DEADLINE | handle
 }
 
 #[unsafe(no_mangle)]
@@ -609,6 +783,156 @@ mod tests {
             legacy.len() + termite::document::NAMED_FEATURES.len()
         );
         assert_eq!(termite_close(handle), 0);
+    }
+
+    #[test]
+    fn wakers_interrupt_blocking_polls_and_post_from_other_threads() {
+        let mut handle = 0;
+        assert_eq!(unsafe { termite_open(1, 10, 2, &mut handle) }, 0);
+        assert_eq!(termite_wake(handle), INVALID_HANDLE);
+        assert_eq!(
+            unsafe { termite_waker(handle, ptr::null_mut()) },
+            INVALID_ARGUMENT
+        );
+        let mut waker = 0;
+        assert_eq!(unsafe { termite_waker(handle, &mut waker) }, 0);
+        assert_ne!(waker, 0);
+        let mut again = 0;
+        assert_eq!(unsafe { termite_waker(handle, &mut again) }, 0);
+        assert_eq!(again, waker);
+        // Owner-thread calls stay on the owner; the waker works anywhere.
+        let remote = thread::spawn(move || {
+            let mut other = 0;
+            let wrong = unsafe { termite_waker(handle, &mut other) };
+            thread::sleep(Duration::from_millis(30));
+            (wrong, termite_wake(waker))
+        });
+        let mut event = TermiteEvent {
+            action: 0,
+            kind: 99,
+            columns: 0,
+            rows: 0,
+        };
+        let started = std::time::Instant::now();
+        assert_eq!(unsafe { termite_poll(handle, 30_000, &mut event) }, 0);
+        assert!(started.elapsed() < Duration::from_secs(10));
+        assert_eq!(event.kind, 0);
+        assert_eq!(remote.join().unwrap(), (WRONG_THREAD, 0));
+
+        let posters: Vec<_> = (0..4_u64)
+            .map(|sender| {
+                thread::spawn(move || {
+                    for sequence in 0..250_u64 {
+                        let payload = format!("n{sequence}");
+                        let status = unsafe {
+                            termite_post(
+                                waker,
+                                sender << 32 | sequence,
+                                payload.as_ptr(),
+                                payload.len(),
+                            )
+                        };
+                        assert_eq!(status, 0);
+                    }
+                })
+            })
+            .collect();
+        for poster in posters {
+            poster.join().unwrap();
+        }
+        let mut next = [0_u64; 4];
+        loop {
+            let reply = runtime_reply(handle, r#"{"op":"poll_posted"}"#).unwrap();
+            if reply == "null" {
+                break;
+            }
+            let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+            let tag = value["tag"].as_u64().unwrap();
+            let (sender, sequence) = ((tag >> 32) as usize, tag & 0xFFFF_FFFF);
+            assert_eq!(sequence, next[sender]);
+            assert_eq!(value["payload"], format!("n{sequence}"));
+            next[sender] += 1;
+        }
+        assert_eq!(next, [250; 4]);
+
+        // Payload validation.
+        assert_eq!(
+            unsafe { termite_post(waker, 1, ptr::null(), 3) },
+            INVALID_ARGUMENT
+        );
+        let invalid = [0xFF_u8];
+        assert_eq!(
+            unsafe { termite_post(waker, 1, invalid.as_ptr(), 1) },
+            INVALID_UTF8
+        );
+        assert_eq!(unsafe { termite_post(waker, 1, ptr::null(), 0) }, 0);
+        assert_eq!(
+            runtime_reply(handle, r#"{"op":"poll_posted"}"#).unwrap(),
+            r#"{"tag":1}"#
+        );
+        assert_eq!(termite_close(handle), 0);
+        assert_eq!(termite_wake(waker), INVALID_HANDLE);
+        assert_eq!(
+            unsafe { termite_post(waker, 1, ptr::null(), 0) },
+            INVALID_HANDLE
+        );
+    }
+
+    #[test]
+    fn wait_handles_and_deadlines_follow_the_session() {
+        let mut handle = 0;
+        assert_eq!(unsafe { termite_open(1, 10, 2, &mut handle) }, 0);
+        let core = LOOP_WAKE | LOOP_POST | LOOP_NEXT_DEADLINE;
+        assert_eq!(termite_event_loop_features() & core, core);
+        let mut deadline = 0;
+        assert_eq!(
+            unsafe { termite_next_deadline_ms(handle, &mut deadline) },
+            0
+        );
+        assert_eq!(deadline, -1);
+        runtime_reply(
+            handle,
+            r#"{"op":"submit","root":{"kind":"label","key":1,"text":"x"}}"#,
+        )
+        .unwrap();
+        runtime_reply(
+            handle,
+            r#"{"op":"timer","owner":1,"delay_ms":1500,"action":3}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            unsafe { termite_next_deadline_ms(handle, &mut deadline) },
+            0
+        );
+        assert_eq!(deadline, 1500);
+        let mut raw = 0;
+        assert_eq!(unsafe { termite_wait_handle(handle, &mut raw) }, 0);
+        if cfg!(unix) {
+            assert_eq!(termite_event_loop_features() & LOOP_WAIT_FD, LOOP_WAIT_FD);
+            assert!(raw >= 0);
+        } else if cfg!(windows) {
+            assert_eq!(
+                termite_event_loop_features() & LOOP_WAIT_HANDLE,
+                LOOP_WAIT_HANDLE
+            );
+            assert_ne!(raw, 0);
+        }
+        let other = thread::spawn(move || {
+            let mut raw = 0;
+            let mut deadline = 0;
+            unsafe {
+                (
+                    termite_wait_handle(handle, &mut raw),
+                    termite_next_deadline_ms(handle, &mut deadline),
+                )
+            }
+        });
+        assert_eq!(other.join().unwrap(), (WRONG_THREAD, WRONG_THREAD));
+        assert_eq!(termite_close(handle), 0);
+        assert_eq!(
+            unsafe { termite_wait_handle(handle, &mut raw) },
+            INVALID_HANDLE
+        );
     }
 
     #[test]

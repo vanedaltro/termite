@@ -2480,7 +2480,59 @@ def verify_system_monitor(binary):
           "narrow layout and q verified")
 
 
-if __name__ == "__main__" and sys.argv[1] == "--devtools":
+def verify_async_dashboard(binary):
+    """The Tokio dashboard repaints as its tasks post responses and quits on `q`.
+
+    The UI loop awaits `next_event`: posted responses from the fetch tasks
+    and terminal input (seen through the session's watcher thread) both
+    resume it, so every service reports a latency and `q` exits promptly.
+    """
+    import select
+
+    master, slave = pty.openpty()
+    before = termios.tcgetattr(slave)
+    process = None
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+        process = subprocess.Popen([binary], stdin=slave, stdout=slave, stderr=subprocess.PIPE,
+                                   start_new_session=True)
+        terminal = bytearray()
+        deadline = time.monotonic() + 30
+        # The first response writes the whole status line (row 18); later
+        # responses repaint only the digits that changed on that row.
+        def responded():
+            text = re.sub(rb"\x1b\[[0-9;?]*[A-Za-z]", b"", bytes(terminal))
+            return b"api " in text and b" ms" in text and terminal.count(b"\x1b[18;") >= 20
+        while not responded():
+            wait = deadline - time.monotonic()
+            assert wait > 0, bytes(terminal[-400:])
+            if select.select([master], [], [], wait)[0]:
+                terminal.extend(os.read(master, 65536))
+        started = time.monotonic()
+        os.write(master, b"q")
+        while process.poll() is None and time.monotonic() < started + 10:
+            drain(master, terminal)
+        elapsed = time.monotonic() - started
+        assert process.wait(timeout=10) == 0, process.stderr.read()
+        assert elapsed < 5, elapsed
+        assert termios.tcgetattr(slave) == before
+        repaints = terminal.count(b"\x1b[18;")
+        print(f"Async dashboard: {repaints} status repaints from posted responses; q exited "
+              f"after {elapsed * 1000:.0f} ms with terminal modes restored")
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stderr.close()
+        os.close(master)
+        os.close(slave)
+
+
+if __name__ == "__main__" and sys.argv[1] == "--async-dashboard":
+    # python3 tests/verify_transport.py --async-dashboard target/debug/examples/async_dashboard
+    verify_async_dashboard(Path(sys.argv[2]).resolve())
+elif __name__ == "__main__" and sys.argv[1] == "--devtools":
     dashboard = Path(sys.argv[2]).resolve()
     verify_live_inspect_mode([dashboard], dashboard.parent)
 elif __name__ == "__main__" and sys.argv[1] == "--live-series":

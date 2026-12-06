@@ -20,7 +20,9 @@ enum {
     TERMITE_PANIC = 7,
     TERMITE_CLOSED = 8,
     TERMITE_INVALID_UTF8 = 9,
-    TERMITE_UNSUPPORTED = 10
+    TERMITE_UNSUPPORTED = 10,
+    /* ABI 1.NEXT. termite_post found 65,536 unread messages queued. */
+    TERMITE_QUEUE_FULL = 11
 };
 
 enum {
@@ -199,6 +201,62 @@ typedef const void *(*TermiteSyntaxLanguage)(void);
  * See docs/dashboard-protocol.md. */
 TermiteStatus termite_register_syntax_grammar(TermiteHandle handle, const uint8_t *name,
                                               size_t length, TermiteSyntaxLanguage language);
+
+/* ABI 1.NEXT. Embeddable event loop: cross-thread wakeups, posted messages,
+ * an OS readiness handle and the next deadline. See docs/async.md.
+ *
+ * Thread safety: termite_wake, termite_post and termite_event_loop_features
+ * may run on any thread at any time, concurrently with a blocking
+ * termite_poll. Every other call here runs on the session's owner thread. */
+typedef uint64_t TermiteWaker;
+
+/* termite_event_loop_features bits. */
+#define TERMITE_LOOP_WAKE UINT64_C(1)
+#define TERMITE_LOOP_POST UINT64_C(2)
+#define TERMITE_LOOP_WAIT_FD UINT64_C(4)
+#define TERMITE_LOOP_WAIT_HANDLE UINT64_C(8)
+#define TERMITE_LOOP_NEXT_DEADLINE UINT64_C(16)
+
+uint64_t termite_event_loop_features(void);
+
+/* Owner thread. Enable wakeups for the session and write its waker id. Once
+ * enabled, a blocking termite_poll (and the poll and poll_interaction
+ * operations) also returns early, as idle, when a wake, post or finished
+ * worker arrives. The id stays valid until termite_close; afterwards wake
+ * and post return TERMITE_INVALID_HANDLE. Repeated calls write the same id. */
+TermiteStatus termite_waker(TermiteHandle handle, TermiteWaker *output);
+
+/* Any thread. Interrupt a blocking poll, make the wait handle ready and
+ * resume an awaited next event. Wakes coalesce until an idle poll observes
+ * one. TERMITE_CLOSED once the session is closing. */
+TermiteStatus termite_wake(TermiteWaker waker);
+
+/* Any thread. Queue a tagged message for the owner, who reads it with the
+ * poll_posted document operation. The payload is NULL with length 0, or up
+ * to 1,048,576 immutable UTF-8 bytes copied before the call returns.
+ * Messages from one thread arrive in the order that thread posted them.
+ * TERMITE_QUEUE_FULL when 65,536 messages are unread. */
+TermiteStatus termite_post(TermiteWaker waker, uint64_t tag, const uint8_t *payload,
+                           size_t length);
+
+/* Owner thread. Write the OS readiness handle: a file descriptor on Unix or a
+ * waitable event HANDLE on Windows, cast to intptr_t. It is ready while
+ * terminal input, a posted message, a wake, a finished worker, injected
+ * headless input or a due deadline needs servicing. After it becomes ready,
+ * call the non-blocking polls (poll_posted, termite_poll or poll_interaction
+ * with timeout 0, poll_runtime) until each returns nothing; that re-arms it.
+ * Spurious readiness is allowed. The session owns the handle: never read,
+ * reset or close it, and stop waiting on it after termite_close. Live
+ * sessions start one helper thread that watches the terminal.
+ * TERMITE_UNSUPPORTED on platforms without such handles. */
+TermiteStatus termite_wait_handle(TermiteHandle handle, intptr_t *output);
+
+/* Owner thread. Write how many milliseconds (rounded up) an external loop
+ * may sleep before the session needs servicing: 0 when work is pending,
+ * otherwise the next timer, animation frame, toast expiry, tooltip reveal
+ * or live clock repaint, or -1 when none is scheduled. Headless sessions
+ * count on their manual clock. */
+TermiteStatus termite_next_deadline_ms(TermiteHandle handle, int64_t *output);
 
 #ifdef __cplusplus
 }
