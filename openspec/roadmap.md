@@ -42,16 +42,16 @@ Each milestone below starts as its own OpenSpec change, with a proposal, design,
 
 | Milestone | Target release | Depends on | Track |
 | --- | --- | --- | --- |
-| 7. Dashboard plots, Windows and Intel macOS | 0.3.0 | Milestone 6 | In progress |
+| 7. Dashboard plots, Windows and Intel macOS | 0.3.0 | Milestone 6 | Delivered |
 | 8. Idiomatic Python and async runtimes | 0.4.0 | 7 | API |
 | 9. Rust immediate mode and third-party widgets | 0.5.0 | 7 | API, can run alongside 8 |
 | H. Hardening and distribution | Every release | 7 | Continuous; starts now |
 | 10. Text handling and accessibility | 0.6.0 | 8 and 9 | Runtime |
 | 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | Release |
 
-Milestone 8 has the highest priority, because most potential users compare Termite with Textual from Python. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets start at the same time as Milestone 8.
+Milestone 8 is the current milestone and has the highest priority, because most potential users compare Termite with Textual from Python. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets start at the same time as Milestone 8.
 
-### Milestone 7: dashboard plots, Windows and Intel macOS (0.3.0)
+### Milestone 7: dashboard plots, Windows and Intel macOS (0.3.0, delivered)
 
 - **Scope:**
   - Chart types: histograms, stacked and grouped bars, heatmaps, candlesticks, box plots, pie and donut charts.
@@ -61,7 +61,7 @@ Milestone 8 has the highest priority, because most potential users compare Termi
   - Big-digit text.
   - Native Windows support, and the universal2 macOS wheel.
 - **Proof:** a system-monitor showcase in Rust and Python, plus a live WebAssembly demo on the website.
-- **Exit:** every feature passes CI on Linux, macOS and Windows; 0.3.0 is published to crates.io, PyPI and GitHub Releases.
+- **Exit (met):** every feature passes CI on Linux, macOS and Windows. 0.3.0 was published to crates.io, PyPI and GitHub Releases on 2026-12-06 (PRs #28, #30–#35, #37 and #38).
 
 ### Milestone 8: idiomatic Python and async runtimes (0.4.0)
 
