@@ -130,7 +130,7 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - A LuaRocks rock.
   - A Homebrew formula and a vcpkg or Conan recipe for C and C++.
   - Lua support on Windows.
-- **Runtime gaps found after Milestone 8** ([change](changes/archive/2026-12-06-fix-python-runtime-gaps/tasks.md), not yet merged):
+- **Runtime gaps found after Milestone 8** ([change](changes/archive/2026-12-06-fix-python-runtime-gaps/tasks.md), PR #45):
   - Python handlers: each node now has its own message pump, as in Textual, so an awaiting `async def` handler holds back only its own widget's later messages while input, other widgets, timers and repaints continue. Per-widget order is kept and unmounting a widget cancels its handler. All existing tests and examples pass under the new model, so there is no serial opt-in.
   - Themes: an app without `THEME` no longer keeps dark `$panel`, `$boost` and other default colours after switching to light. The Python and Go layers register their defaults as fallback tokens (a `fallback` field on the `token` operation, ABI 1.137) that a theme switch replaces. The stopwatch keeps `THEME = "dark"` because it wants the full dark theme (background and widget styles); it no longer needs it as a workaround.
   - Flaky tests: fixed sleeps that waited for asynchronous work were replaced with condition waits with generous deadlines in the Python app tests, the Go `tui` tests, the WebAssembly heartbeat check and the PTY style-transition check. CONTRIBUTING.md now has a section on writing reliable tests.
