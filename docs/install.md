@@ -158,6 +158,10 @@ cp "$termite_source/bindings/go/examples/counter/main.go" "$termite_work/go-coun
 )
 ```
 
+The same module contains the idiomatic `tui` package. Copy
+`bindings/go/examples/app_counter/main.go` instead to build its counter
+the same way; the [Go application guide](go.md) describes the package.
+
 ## Lua
 
 Use the Lua 5.4 interpreter, its development headers, a C compiler,

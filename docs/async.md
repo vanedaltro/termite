@@ -248,7 +248,11 @@ with Session(headless=True, columns=40, rows=3) as session:
 
 Go's `Session.Waker()` returns a `*Waker` whose `Wake` and `Post` are safe
 from any goroutine while another goroutine blocks in `Poll`;
-`PollPosted`, `WaitHandle` and `NextDeadline` complete the set. Lua offers
+`PollPosted`, `WaitHandle` and `NextDeadline` complete the set. The
+idiomatic [`tui` package](go.md) builds on them: `App.Run(ctx)` owns the
+loop until its context is cancelled, typed events arrive on a channel,
+`App.Post(value)` delivers any Go value from any goroutine, and other
+goroutines' calls are queued for the loop goroutine and wake it. Lua offers
 `session:waker()` (an integer id), `termite.wake(id)` and
 `termite.post(id, tag[, payload])` for other Lua states, and
 `session:wake()`, `session:post()`, `session:wait_handle()` and
@@ -269,3 +273,6 @@ from any goroutine while another goroutine blocks in `Poll`;
 - The [event-loop fixture](../tests/fixtures/event-loop.ndjson) through all
   six APIs, plus the C, Python and Go thread tests and the async dashboard
   PTY check.
+- The Go [`tui` tests](../bindings/go/tui/app_test.go) under the race
+  detector: context cancellation without goroutine leaks, posts from eight
+  goroutines, and calls from other goroutines that wake a blocking `Run`.
