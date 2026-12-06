@@ -325,7 +325,7 @@ GUIDES = [
     ("testing", "docs/testing.md", "Testing your app",
      "Snapshot assertions with cell diffs and HTML reports, and a pilot that types, clicks and advances the clock.", "Start"),
     ("python-apps", "docs/python-apps.md", "Python applications",
-     "Widget classes, stylesheets, reactive attributes, typed messages, bindings and screens with termite_tui.app.", "Start"),
+     "Widget classes, stylesheets, reactive attributes, typed messages, screens, asyncio workers and run_test pilots with termite_tui.app.", "Start"),
     ("go", "docs/go.md", "Go applications",
      "Functional options, a declarative node builder, context cancellation, typed event channels and goroutine-safe posting.", "Start"),
     ("dashboard-protocol", "docs/dashboard-protocol.md", "Document protocol",

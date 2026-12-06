@@ -1,9 +1,11 @@
 """Event sources for the application loop.
 
 An :class:`EventDriver` owns the session and hands the app one routed input
-at a time. The synchronous drivers here block in ``poll_interaction``; an
-asyncio driver can implement the same two methods by waiting on the
-runtime's wake handle instead, without changing widgets or the app.
+at a time. The synchronous loop (:meth:`App.run_sync`) blocks in
+``poll(timeout)``. The asyncio loop (:meth:`App.run_async`) never blocks in
+the library: it waits on the session's OS wait handle and sleeps until
+:meth:`EventDriver.loop_timeout`, then calls ``poll(0)`` until idle. The
+same drivers serve both loops, so widgets never see the difference.
 """
 
 from __future__ import annotations
@@ -25,6 +27,10 @@ class RuntimeSession(Protocol):
     def close(self) -> None: ...
 
 
+class _Waker(Protocol):
+    def wake(self) -> None: ...
+
+
 class EventDriver(ABC):
     """Source of routed input for an :class:`~termite_tui.app.App`.
 
@@ -37,6 +43,53 @@ class EventDriver(ABC):
 
     def __init__(self, session: RuntimeSession) -> None:
         self.session = session
+        self._waker: Optional[_Waker] = None
+        self._closed = False
+
+    def enable_wakeups(self) -> bool:
+        """Obtain the session's thread-safe waker (owner thread); False without one."""
+        if self._waker is None:
+            factory = getattr(self.session, "waker", None)
+            if factory is None:
+                return False
+            try:
+                self._waker = factory()
+            except RuntimeError:
+                return False
+        return True
+
+    def wait_handle(self) -> Optional[int]:
+        """The session's OS wait handle (fd or ``HANDLE``), or ``None`` without one."""
+        query = getattr(self.session, "wait_handle", None)
+        if query is None:
+            return None
+        try:
+            return int(query())
+        except RuntimeError:
+            return None
+
+    def next_deadline(self) -> Optional[float]:
+        """Seconds until the session needs servicing on its own clock, or ``None``."""
+        query = getattr(self.session, "next_deadline", None)
+        if query is None:
+            return 0.025
+        try:
+            value = query()
+        except RuntimeError:
+            return 0.025
+        return None if value is None else float(value)
+
+    def loop_timeout(self) -> Optional[float]:
+        """How long the asyncio loop may wait before servicing without other wakeups."""
+        return self.next_deadline()
+
+    def _wake_session(self) -> None:
+        waker = self._waker
+        if waker is not None and not self._closed:
+            try:
+                waker.wake()
+            except Exception:  # the session closed meanwhile
+                pass
 
     def call(self, op: str, **fields: Any) -> Any:
         """Send one document request and decode its reply."""
@@ -47,12 +100,14 @@ class EventDriver(ABC):
         """Wait up to ``timeout`` seconds for one routed input."""
 
     def wake(self) -> None:
-        """Interrupt a waiting :meth:`poll`."""
+        """Interrupt a waiting :meth:`poll` and make the wait handle ready; any thread."""
+        self._wake_session()
 
     def draw(self) -> None:
         """Present the current frame (live terminals only)."""
 
     def close(self) -> None:
+        self._closed = True
         self.session.close()
 
 
@@ -81,6 +136,7 @@ class TerminalDriver(EventDriver):
 
     def wake(self) -> None:
         self._woken.set()
+        self._wake_session()
 
     def draw(self) -> None:
         self.session.draw()
@@ -115,6 +171,7 @@ class HeadlessDriver(EventDriver):
 
     def wake(self) -> None:
         self._woken.set()
+        self._wake_session()
 
 
 class ManualDriver(EventDriver):
@@ -124,3 +181,8 @@ class ManualDriver(EventDriver):
 
     def poll(self, timeout: float) -> Optional[Dict[str, Any]]:
         return self.call("poll_interaction", timeout_ms=0)  # type: ignore[no-any-return]
+
+    def loop_timeout(self) -> Optional[float]:
+        # The clock moves only when a test advances it, so its deadlines are
+        # not a reason to wake up.
+        return None

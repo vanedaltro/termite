@@ -23,14 +23,19 @@ records only missing snapshots and ``0`` compares only. When the variable is
 unset, missing snapshots are recorded unless ``CI`` is set.
 """
 
+from __future__ import annotations
+
 import inspect
 import json
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, Union
 
 from . import Session
+
+#: Sends one document request (``op`` plus fields) and returns the decoded reply.
+Runtime = Callable[..., Any]
 
 UPDATE_ENV = "TERMITE_UPDATE_SNAPSHOTS"
 
@@ -44,8 +49,9 @@ _NAME = re.compile(r"[A-Za-z0-9_\-][A-Za-z0-9_.\-]*\Z")
 class SnapshotMismatch(AssertionError):
     """A stored snapshot differs from the current frame."""
 
-    def __init__(self, message, *, name, path, new_path, report_path=None,
-                 differing_cells=0, diff=""):
+    def __init__(self, message: str, *, name: str, path: Path, new_path: Path,
+                 report_path: Optional[Path] = None, differing_cells: int = 0,
+                 diff: str = "") -> None:
         super().__init__(message)
         self.name = name
         self.path = path
@@ -59,7 +65,7 @@ class SnapshotMissing(SnapshotMismatch):
     """No snapshot is stored and the update mode does not allow writing one."""
 
 
-def update_mode(update=None, ci=None):
+def update_mode(update: Optional[str] = None, ci: Optional[str] = None) -> str:
     """Resolve the update mode from ``TERMITE_UPDATE_SNAPSHOTS`` and ``CI`` values.
 
     Without arguments, both are read from the environment. Matches the Rust
@@ -79,13 +85,13 @@ def update_mode(update=None, ci=None):
     return NEVER
 
 
-def _runtime(source):
+def _runtime(source: Any) -> Runtime:
     """Return a function that sends one document request to the source's session."""
     session = getattr(source, "session", source)
     if not hasattr(session, "runtime"):
         raise TypeError("expected a termite_tui Session or Pilot")
 
-    def call(op, **fields):
+    def call(op: str, **fields: Any) -> Any:
         return json.loads(session.runtime(json.dumps({"op": op, **fields})))
 
     return call
@@ -96,31 +102,34 @@ def snapshot_text(source: Any) -> str:
     reply = _runtime(source)("snapshot_text")
     if reply.get("version") != 1:
         raise RuntimeError(f"unsupported snapshot version {reply.get('version')!r}")
-    return reply["text"]
+    return str(reply["text"])
 
 
-def compare_snapshots(source, expected, actual, name="snapshot"):
+def compare_snapshots(source: Any, expected: str, actual: str,
+                      name: str = "snapshot") -> Dict[str, Any]:
     """Compare two snapshot texts with the shared runtime.
 
     Returns a dict with ``equal``, ``differing_cells``, ``diff`` and the HTML
     ``report``.
     """
-    return _runtime(source)("snapshot_diff", expected=expected, actual=actual, name=name)
+    reply: Dict[str, Any] = _runtime(source)("snapshot_diff", expected=expected, actual=actual,
+                                             name=name)
+    return reply
 
 
-def _caller_directory(depth):
+def _caller_directory(depth: int) -> Path:
     frame = inspect.stack()[depth + 1]
     return Path(frame.filename).resolve().parent / "snapshots"
 
 
-def _remove(path):
+def _remove(path: Path) -> None:
     try:
         path.unlink()
     except FileNotFoundError:
         pass
 
 
-def _write(path, data):
+def _write(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
 
@@ -136,7 +145,7 @@ def check_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool =
     if not isinstance(name, str) or not _NAME.match(name):
         raise ValueError(
             f"snapshot name {name!r} must be non-empty ASCII letters, digits, '-', '_' or '.'")
-    directory = Path(directory) if directory is not None else _caller_directory(_depth)
+    folder = Path(directory) if directory is not None else _caller_directory(_depth)
     mode = update or update_mode()
     if mode not in (NEVER, NEW, ALWAYS):
         raise ValueError(f"unknown update mode {mode!r}")
@@ -146,9 +155,9 @@ def check_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool =
     if svg:
         artifacts.append((f"{name}.svg", call("snapshot_svg")["svg"]))
     outcome = "matched"
-    failure = None
+    failure: Optional[SnapshotMismatch] = None
     for file, actual in artifacts:
-        path, new_path = directory / file, directory / f"{file}.new"
+        path, new_path = folder / file, folder / f"{file}.new"
         data = actual.encode("utf-8")
         stored = path.read_bytes() if path.exists() else None
         if stored == data:
@@ -178,19 +187,19 @@ def check_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool =
             else:
                 cells, diff = 0, "the SVG rendering differs\n"
             if failure is None or isinstance(failure, SnapshotMissing):
-                report = directory / f"{name}.diff.html"
+                report = folder / f"{name}.diff.html"
                 failure = SnapshotMismatch(
                     f"snapshot `{name}` does not match {path}\n{diff}"
                     f"actual frame: {new_path}\nside-by-side report: {report}\n"
                     f"run with {UPDATE_ENV}=1 to accept the new frame",
                     name=name, path=path, new_path=new_path, report_path=report,
                     differing_cells=cells, diff=diff)
-    report = directory / f"{name}.diff.html"
+    report = folder / f"{name}.diff.html"
     if failure is None:
         _remove(report)
         return outcome
     if failure.report_path is not None:
-        snap = directory / f"{name}.snap"
+        snap = folder / f"{name}.snap"
         expected = snap.read_bytes().decode("utf-8", "replace") if snap.exists() else ""
         reply = call("snapshot_diff", expected=expected, actual=actual_text, name=name)
         _write(report, reply["report"].encode("utf-8"))
@@ -199,7 +208,8 @@ def check_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool =
     raise failure
 
 
-def assert_snapshot(source, name, *, directory=None, svg=False, update=None):
+def assert_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool = False,
+                    update: Optional[str] = None) -> None:
     """Assert that the current frame matches the stored snapshot ``name``.
 
     ``source`` is a :class:`termite_tui.Session` or a :class:`Pilot`.
@@ -207,7 +217,7 @@ def assert_snapshot(source, name, *, directory=None, svg=False, update=None):
     check_snapshot(source, name, directory=directory, svg=svg, update=update, _depth=2)
 
 
-def _key_symbol(key):
+def _key_symbol(key: Any) -> Any:
     """Map a key name or single character to the protocol's key symbol."""
     if isinstance(key, str) and len(key) == 1:
         return {"character": key}
@@ -231,13 +241,13 @@ class Pilot:
             headless=True, columns=columns, rows=rows)
         self._call = _runtime(self.session)
 
-    def __enter__(self):
+    def __enter__(self) -> "Pilot":
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: object) -> None:
         self.close()
 
-    def close(self):
+    def close(self) -> None:
         if self._owned:
             self.session.close()
 
@@ -249,23 +259,25 @@ class Pilot:
         """Inject one normalized input and route it."""
         if not self.call("inject_interaction", input=interaction)["accepted"]:
             return None
-        return self.call("poll_interaction", timeout_ms=0)
+        routed: Optional[Dict[str, Any]] = self.call("poll_interaction", timeout_ms=0)
+        return routed
 
-    def press(self, key, *, shift=False, control=False, alt=False):
+    def press(self, key: Any, *, shift: bool = False, control: bool = False,
+              alt: bool = False) -> Optional[Dict[str, Any]]:
         """Press one key: a name such as ``"enter"`` or ``"f2"``, or a character."""
         modifiers = {name: True for name, on in
                      (("shift", shift), ("control", control), ("alt", alt)) if on}
         return self.send({"kind": "key", "key": _key_symbol(key), "phase": "press",
                           "modifiers": modifiers})
 
-    def type(self, text):
+    def type(self, text: str) -> List[Dict[str, Any]]:
         """Press each character of ``text`` as its own key."""
         return [routed for routed in (self.press(ch) for ch in text) if routed is not None]
 
-    def paste(self, text):
+    def paste(self, text: str) -> Optional[Dict[str, Any]]:
         return self.send({"kind": "paste", "text": text})
 
-    def click_at(self, column, row):
+    def click_at(self, column: int, row: int) -> List[Dict[str, Any]]:
         """Press and release the left button on a cell."""
         routed = []
         for pointer in ({"down": "left"}, {"up": "left"}):
@@ -294,17 +306,17 @@ class Pilot:
     def click_key(self, key: int) -> List[Dict[str, Any]]:
         return self.click_at(*self.click_point(key))
 
-    def click(self, selector):
+    def click(self, selector: str) -> List[Dict[str, Any]]:
         """Click the first node, in tree order, that matches a stylesheet selector."""
         keys = self.call("query", selector=selector)["keys"]
         if not keys:
             raise LookupError(f"no node matches {selector!r}")
-        return self.click_key(keys[0])
+        return self.click_key(int(keys[0]))
 
-    def resize(self, columns, rows):
+    def resize(self, columns: int, rows: int) -> Optional[Dict[str, Any]]:
         return self.send({"kind": "resize", "columns": columns, "rows": rows})
 
-    def advance(self, millis):
+    def advance(self, millis: int) -> None:
         """Advance the virtual clock by ``millis`` milliseconds."""
         self.call("advance_clock", millis=millis)
 
@@ -317,5 +329,6 @@ class Pilot:
         rows = int(lines[0].rsplit("x", 1)[1])
         return "\n".join(line[1:-1] for line in lines[2:2 + rows])
 
-    def assert_snapshot(self, name, *, directory=None, svg=False, update=None):
+    def assert_snapshot(self, name: str, *, directory: Any = None, svg: bool = False,
+                        update: Optional[str] = None) -> None:
         check_snapshot(self, name, directory=directory, svg=svg, update=update, _depth=2)
