@@ -972,8 +972,9 @@ mod tests {
             });
             let started = Instant::now();
             loop {
-                assert!(started.elapsed() < Duration::from_secs(10));
                 let routed = session.poll_interaction(Duration::from_secs(30)).unwrap();
+                // Without the resize pipe the poll only returns at its timeout.
+                assert!(started.elapsed() < Duration::from_secs(10));
                 if routed
                     .is_some_and(|routed| routed.outcome == crate::Event::Resized(Size::new(30, 9)))
                 {
