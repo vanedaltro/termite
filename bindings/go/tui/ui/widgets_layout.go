@@ -412,7 +412,8 @@ func (d Dataset) encode() map[string]any {
 }
 
 // Chart is a line or scatter chart. Options holds further presentation
-// fields (x, y, legend, annotations, live, ...). Interactive adds the
+// fields (x, y, legend, annotations, live, ...); the runtime needs x and y
+// bounds ({"min": ..., "max": ...}) unless the chart is live. Interactive adds the
 // crosshair, zoom and pan, which post ChartCursorMoved and ChartViewChanged.
 type Chart struct {
 	Widget

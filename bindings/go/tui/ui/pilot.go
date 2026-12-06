@@ -37,7 +37,7 @@ func (p *Pilot) App() *App { return p.app }
 
 // Call sends one protocol request directly, bypassing the app.
 func (p *Pilot) Call(op string, fields map[string]any) (json.RawMessage, error) {
-	if p.app.session == nil {
+	if p.app.closed {
 		return nil, ErrNotRunning
 	}
 	return p.app.session.Call(op, fields)
@@ -46,7 +46,7 @@ func (p *Pilot) Call(op string, fields map[string]any) (json.RawMessage, error) 
 // Send injects one input and lets the app handle it. It reports false when
 // the session refused the input.
 func (p *Pilot) Send(input map[string]any) (bool, error) {
-	if p.app.session == nil {
+	if p.app.closed {
 		return false, ErrNotRunning
 	}
 	if err := p.app.session.Inject(input); err != nil {
@@ -174,7 +174,7 @@ func (p *Pilot) Advance(duration time.Duration) error {
 // Pause handles everything queued without new input: App.Do calls from
 // workers, messages, timers that fell due and repaints.
 func (p *Pilot) Pause() error {
-	if p.app.session == nil {
+	if p.app.closed {
 		return ErrNotRunning
 	}
 	p.app.markUIGoroutine()
@@ -237,7 +237,7 @@ func (p *Pilot) Exited() bool { return p.app.exiting() }
 // Close exits the app, cancels and waits for its workers and closes the
 // session. It returns the Exit result and any failure.
 func (p *Pilot) Close() (any, error) {
-	if p.app.session == nil {
+	if p.app.closed {
 		return p.app.outcome()
 	}
 	p.app.markUIGoroutine()

@@ -63,7 +63,10 @@ type App struct {
 	// CommandPaletteKey replaces the "ctrl+p" palette binding.
 	CommandPaletteKey string
 
+	// session is set once before the app starts and never changes, so
+	// other goroutines may wake it; closed marks it released.
 	session    *tui.App
+	closed     bool
 	headless   bool
 	realClock  bool
 	running    bool
@@ -245,7 +248,7 @@ func (a *App) Session() *tui.App { return a.session }
 
 // Call sends any scene-protocol request and returns its raw reply.
 func (a *App) Call(op string, fields map[string]any) (json.RawMessage, error) {
-	if a.session == nil {
+	if a.session == nil || a.closed {
 		return nil, ErrNotRunning
 	}
 	if a.opLog != nil {
@@ -562,7 +565,7 @@ func (a *App) pollWait() time.Duration {
 // shutdown unmounts everything, cancels and waits for the workers and
 // closes the session.
 func (a *App) shutdown() error {
-	if a.session == nil {
+	if a.session == nil || a.closed {
 		return nil
 	}
 	a.workers.cancelAll()
@@ -578,18 +581,17 @@ func (a *App) shutdown() error {
 	a.stack = nil
 	a.mu.Lock()
 	a.accept = false
-	calls := a.calls
+	// Calls still queued are dropped; DoWait callers see finished and
+	// report ErrNotRunning.
 	a.calls = nil
 	a.mu.Unlock()
 	if a.cancel != nil {
 		a.cancel()
 	}
 	close(a.finished)
-	_ = calls
 	a.workers.wait()
-	err := a.session.Close()
-	a.session = nil
-	return err
+	a.closed = true
+	return a.session.Close()
 }
 
 // ─── The loop ──────────────────────────────────────────────────────────────

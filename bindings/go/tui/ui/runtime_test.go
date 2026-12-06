@@ -208,6 +208,11 @@ func TestRunServesOtherGoroutinesAndReturnsTheExitResult(t *testing.T) {
 	if err := app.Do(func() {}); !errors.Is(err, ui.ErrNotRunning) {
 		t.Fatalf("Do after exit: %v", err)
 	}
+	if err := app.DoWait(func() {}); !errors.Is(err, ui.ErrNotRunning) {
+		t.Fatalf("DoWait after exit: %v", err)
+	}
+	app.Exit(nil) // waking a closed app is harmless
+
 	waitForGoroutines(t, before)
 }
 
