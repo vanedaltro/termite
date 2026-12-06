@@ -2488,19 +2488,35 @@ def verify_python_app(library):
     (whose reactive watcher updates the label with one keyed update), and
     `q` runs `action_quit`, after which the terminal modes are restored.
     """
+    root = Path(__file__).resolve().parents[1]
+    environment = dict(os.environ, TERMITE_LIBRARY=str(library),
+                       PYTHONPATH=str(root / "bindings" / "python"))
+    verify_counter_app([sys.executable, str(root / "examples" / "python" / "app_counter.py")],
+                       environment, "Python app counter")
+
+
+def verify_go_app(binary):
+    """`bindings/go/examples/app_counter` (the idiomatic Go layer) in a real PTY.
+
+    `tui.App.Run` owns the loop on its goroutine and draws each change; the
+    `+` binding arrives on the Events channel as an Action, the handler
+    repaints the label with one keyed update, and the `quit` binding ends
+    Run, after which Close restores the terminal modes.
+    """
+    verify_counter_app([str(binary)], dict(os.environ), "Go app counter")
+
+
+def verify_counter_app(command, environment, name):
+    """A counter app counts with `+`, repaints one cell and quits on `q` in a PTY."""
     import select
 
-    root = Path(__file__).resolve().parents[1]
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
     process = None
     try:
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 40, 0, 0))
-        environment = dict(os.environ, TERMITE_LIBRARY=str(library),
-                           PYTHONPATH=str(root / "bindings" / "python"))
         process = subprocess.Popen(
-            [sys.executable, str(root / "examples" / "python" / "app_counter.py")],
-            stdin=slave, stdout=slave, stderr=subprocess.PIPE, start_new_session=True,
+            command, stdin=slave, stdout=slave, stderr=subprocess.PIPE, start_new_session=True,
             env=environment,
         )
         terminal = bytearray()
@@ -2534,7 +2550,7 @@ def verify_python_app(library):
         assert termios.tcgetattr(slave) == before
         # The second press repaints only the changed label cell, not the scene.
         assert len(second) < 200, second
-        print(f"Python app counter: + + q in a PTY; the second press wrote {len(second)} bytes")
+        print(f"{name}: + + q in a PTY; the second press wrote {len(second)} bytes")
     finally:
         if process is not None:
             if process.poll() is None:
@@ -2597,6 +2613,9 @@ def verify_async_dashboard(binary):
 if __name__ == "__main__" and sys.argv[1] == "--python-app":
     # python3 tests/verify_transport.py --python-app target/debug/libtermite_ffi.so
     verify_python_app(Path(sys.argv[2]).resolve())
+elif __name__ == "__main__" and sys.argv[1] == "--go-app":
+    # python3 tests/verify_transport.py --go-app target/debug/go-app-counter
+    verify_go_app(Path(sys.argv[2]).resolve())
 elif __name__ == "__main__" and sys.argv[1] == "--async-dashboard":
     # python3 tests/verify_transport.py --async-dashboard target/debug/examples/async_dashboard
     verify_async_dashboard(Path(sys.argv[2]).resolve())

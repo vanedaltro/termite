@@ -190,6 +190,17 @@ jobs:
         run: |
           case "$(uname -s)" in Darwin) library=libtermite_ffi.dylib ;; *) library=libtermite_ffi.so ;; esac
           python3 tests/verify_transport.py --python-app "target/debug/$library"
+      - name: Drive the Go tui counter in a pseudo-terminal
+        env:
+          TERM: xterm-256color
+        run: |
+          (
+              cd bindings/go
+              export CGO_CFLAGS="-I$GITHUB_WORKSPACE/crates/termite-ffi/include"
+              export CGO_LDFLAGS="-L$GITHUB_WORKSPACE/target/debug -Wl,-rpath,$GITHUB_WORKSPACE/target/debug"
+              go build -o "$GITHUB_WORKSPACE/target/debug/go-app-counter" ./examples/app_counter
+          )
+          python3 tests/verify_transport.py --go-app target/debug/go-app-counter
       - name: Drive the system monitor example in a pseudo-terminal
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
@@ -324,9 +335,23 @@ jobs:
           workspace="$(cygpath -m "$GITHUB_WORKSPACE")"
           cd bindings/go
           export CGO_ENABLED=1 CGO_CFLAGS="-I$workspace/crates/termite-ffi/include" CGO_LDFLAGS="-L$workspace/target/debug"
-          for example in counter dashboard; do
+          for example in counter dashboard app_counter live_chart; do
               go build -o "$workspace/target/debug/go-$example.exe" "./examples/$example"
           done
+      - name: Test the Go tui layer on Windows
+        # The tui event loop waits on the Windows wake event; the test
+        # binaries find termite_ffi.dll on PATH.
+        run: |
+          workspace="$(cygpath -m "$GITHUB_WORKSPACE")"
+          export PATH="$(cygpath -u "$GITHUB_WORKSPACE")/target/debug:$PATH"
+          cd bindings/go
+          export CGO_ENABLED=1 CGO_CFLAGS="-I$workspace/crates/termite-ffi/include" CGO_LDFLAGS="-L$workspace/target/debug"
+          go vet ./tui/... ./examples/app_counter ./examples/live_chart
+          go test ./tui/... ./examples/app_counter ./examples/live_chart
+          cd "$GITHUB_WORKSPACE"
+          target/debug/go-app_counter.exe --headless | tr -d '\r' | grep -qx 'count 2'
+          target/debug/go-live_chart.exe --headless | tr -d '\r' | grep -q '40 samples, last'
+          echo "Go tui counter and live chart ran headless"
       - name: Run the C, C++ and Go examples headless and the C event-loop test
         run: |
           for language in c cpp go; do

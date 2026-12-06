@@ -10,6 +10,23 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
+- An idiomatic Go layer, the `tui` package in `bindings/go` (Milestone 8).
+  `tui.Open` takes functional options (`WithHeadless`, `WithSize`,
+  `WithStylesheet`, `WithBinding`, `WithToken`, `WithTheme`, ...), a
+  declarative builder (`Label`, `Button`, `Row`, `Column`, `Input`,
+  `Table`, `Chart`, ...) describes the scene with string ids while keys
+  stay internal and stable, and `App.Run(ctx)` owns the event loop until
+  its context is cancelled or the app quits, delivering typed events
+  (`ButtonPressed`, `InputChanged`, `KeyPressed`, `Action`, `Resize`,
+  `Posted`, `Quit`, ...) on `App.Events()`. `Post`, `Wake` and `Quit` are
+  safe from any goroutine through the wakeable event loop, and other calls
+  made while `Run` is active are handed to the loop goroutine. Keyed
+  helpers (`SetText`, `Update`, `AppendPoints`, `SetBigText`) avoid
+  resubmitting the scene, and `tuitest` adds a pilot and snapshot
+  assertions on `termitetest`. New examples: `examples/app_counter`, which
+  draws the Python counter's frames byte for byte, and the goroutine-fed
+  `examples/live_chart`. The low-level `termite` package is unchanged.
+  Guide: `docs/go.md`.
 - An idiomatic Python application layer, `termite_tui.app` and
   `termite_tui.widgets` (Milestone 8, first stage). Subclass `App`, yield
   widgets from `compose()` (containers are context managers), address them

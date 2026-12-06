@@ -6,8 +6,9 @@
 #
 # Both suites compare frames with the snapshot files that the Rust tests
 # store in crates/termite/tests/snapshots, so they also prove that every API
-# writes byte-identical snapshots. Go is skipped when it is not installed;
-# set GO to choose a toolchain.
+# writes byte-identical snapshots. The Go part also vets and tests the
+# idiomatic tui layer and its examples. Go is skipped when it is not
+# installed; set GO to choose a toolchain.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -60,9 +61,13 @@ go="${GO:-go}"
 if command -v "$go" >/dev/null 2>&1; then
     (
         cd bindings/go
-        CGO_CFLAGS="-I$root/crates/termite-ffi/include" \
-            CGO_LDFLAGS="-L$target -Wl,-rpath,$target" \
-            "$go" test ./termitetest/
+        export CGO_CFLAGS="-I$root/crates/termite-ffi/include"
+        export CGO_LDFLAGS="-L$target -Wl,-rpath,$target"
+        # go vet covers the low-level package, the idiomatic tui layer and
+        # every example; the tests include the tui layer's event-loop,
+        # cancellation and posting tests under the race detector.
+        "$go" vet ./...
+        "$go" test -race ./...
     )
 else
     echo "Go is not installed; skipping the Go snapshot tests"
