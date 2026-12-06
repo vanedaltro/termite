@@ -41,7 +41,7 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `define_syntax_theme` | `name`, `styles` mapping capture names to style fields | `null` |
 | `define_syntax_profile` | `name`, `grammar`, `theme`, optional `query` source | `null` |
 | `remove_syntax_profile`, `remove_syntax_theme`, `remove_syntax_grammar` | `name` | `null` |
-| `token` | `name` without leading dashes, `color` | `null` |
+| `token` | `name` without leading dashes, `color`, optional `fallback` (ABI 1.NEXT) | `null`. A fallback token sits below the selected palette ([theme palettes](#theme-palettes)) |
 | `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
 | `color_policy` | Optional `palette` of `native` or `rgb`, `no_color` of `true`, `false`, or `"environment"`, and `ansi_palette` | Applied [color policy](#terminal-color-policies) state |
 | `color_policy_state` | None | Current color policy state |
@@ -607,7 +607,9 @@ Rust exposes `Breakpoints::with_horizontal`, `Breakpoints::with_vertical`,
 
 ABI 1.15 advertises `TERMITE_CAP_THEME_PALETTES`. Use `switch_theme` with `dark` or `light` to apply a built-in palette. Sessions start with the caller-supplied styles and a null palette name and appearance. A selected palette sets the frame background, widget styles, and semantic colors such as `accent`, `surface`, and `foreground`. Stylesheets can use `:dark` or `:light` and reference palette colors through `$accent` or `var(--accent)`. Switching themes updates those references without reloading the stylesheet.
 
-Custom names and token names use ASCII letters, digits, underscores, or hyphens. A custom palette supplies its own token map. The `token` operation defines a session override that takes precedence across palette switches. The `theme` operation still replaces the four widget styles and preserves the selected palette's name, appearance, and tokens. Registering a custom palette again replaces it and refreshes the active frame if selected. The built-in names are reserved.
+Custom names and token names use ASCII letters, digits, underscores, or hyphens. A custom palette supplies its own token map. The `token` operation defines a session override that takes precedence across palette switches.
+
+ABI 1.NEXT adds `"fallback": true` to the `token` operation. A fallback token resolves like an override while no palette defines its name, but it sits below the selected palette: `switch_theme` replaces it with the palette's value, and switching back to a palette without the name shows it again. Explicit overrides still take precedence over both. Application layers that start without a theme register their default colors this way, so a later switch to `light` or `dark` changes every token instead of keeping the defaults (the Python app layer's `DEFAULT_TOKENS` and Go's `tui.DefaultTokens` do). Without the field, `token` behaves exactly as before. Rust exposes `Session::set_fallback_color_token`. The [fallback token replay](../tests/fixtures/theme-fallback-tokens.ndjson) switches between palettes with fallback and explicit tokens. The `theme` operation still replaces the four widget styles and preserves the selected palette's name, appearance, and tokens. Registering a custom palette again replaces it and refreshes the active frame if selected. The built-in names are reserved.
 
 Semantic palette colors generate `-darken-1` through `-darken-3` and
 `-lighten-1` through `-lighten-3` shades. The runtime also derives

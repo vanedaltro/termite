@@ -105,7 +105,7 @@ termwiz = { version = "0.23.3", optional = true }
 
 [dev-dependencies]
 # The async example and Tokio stream tests (with the `tokio` feature).
-tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.54", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 # A caller-provided grammar outside the packaged catalog.
 tree-sitter-powershell = "=0.26.6"
 # The same language as a packaged grammar, built separately for replacement tests.
@@ -128,3 +128,6 @@ required-features = ["syntax"]
 [[example]]
 name = "async_dashboard"
 required-features = ["tokio"]
+# Its loopback HTTP server and client tests run with
+# `cargo test -p termite-tui --features tokio --example async_dashboard`.
+test = true

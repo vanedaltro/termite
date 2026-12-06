@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Generic, Optional, Tuple, TypeVar, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, Optional, Tuple, TypeVar, Union
 
 from ._binding import parse_key
 from ._widget import Widget
@@ -122,6 +122,29 @@ class Pilot(Generic[A]):
         """Move the session clock forward and let the timers that fell due run."""
         self.call("advance_clock", millis=int(round(seconds * 1000)))
         await self._settle()
+
+    async def wait_until(self, predicate: Callable[[], bool], *, timeout: float = 10.0,
+                         interval: float = 0.005) -> None:
+        """Let the app run until ``predicate()`` is true; raise ``TimeoutError`` after ``timeout``.
+
+        Use it instead of fixed sleeps when a test waits for asynchronous
+        work, and where the other methods would wait too long: they wait
+        until every handler has finished, so with a handler that awaits
+        something the test controls, inject input with
+        ``pilot.call("inject_interaction", ...)`` (or move the clock with
+        ``pilot.call("advance_clock", ...)``) and wait for its effect here.
+        """
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while True:
+            if self._task.done():
+                await self._settle()
+            if predicate():
+                return
+            if loop.time() >= deadline:
+                raise TimeoutError(f"the condition was not met within {timeout} seconds")
+            self._app._kick()
+            await asyncio.sleep(interval)
 
     async def wait_for_workers(self) -> None:
         """Wait until every running worker has finished, then let the app handle the results."""

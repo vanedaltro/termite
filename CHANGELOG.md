@@ -118,12 +118,42 @@ operations, so clients built against an older 1.x ABI keep working.
 - The website's Python quick start and tutorial use the application layer
   only: the counter on the start page and the to-do list with a headless
   pilot test in the tutorial.
+- Fallback color tokens (ABI 1.NEXT): `{"op":"token", ..., "fallback": true}`
+  and `Session::set_fallback_color_token` register a token below the
+  selected palette, so a theme switch replaces it while explicit tokens
+  still win. Replay fixture `theme-fallback-tokens`.
+
+### Changed
+
+- Python `async def` handlers no longer hold up the whole app. Each node
+  (the app, every screen and widget) has its own message pump, as in
+  Textual: an awaiting handler delays only its own node's later messages,
+  actions, timer ticks and `call_later` callbacks, while input, other
+  widgets, timers and repaints keep flowing. Per-node order is kept,
+  bubbling still waits for an awaited handler, a timer that falls due
+  while its node is busy runs once, and removing a widget cancels its
+  running handler. `Pilot.wait_until(predicate, timeout=...)` waits for a
+  condition in `run_test`. Guide: `docs/async.md`.
+- The Tokio `async_dashboard` example measures real network requests: it
+  starts a small HTTP/1.1 JSON server on `127.0.0.1` and three tasks time
+  requests to it with a hand-written `tokio::net` client. `--url
+  http://host[:port]/path` fetches an external plain-HTTP endpoint instead
+  (no TLS). `cargo test -p termite-tui --features tokio --example
+  async_dashboard` runs its loopback tests, also in CI.
 
 ### Fixed
 
 - The Python layer's `toggle_dark` action switches an app without a `THEME`
   to the light theme on the first press; it used to select the dark theme,
   which it was already showing.
+- An app without a theme (Python without `THEME`, Go without `WithTheme`)
+  kept dark `$panel`, `$boost` and other default colors after switching to
+  the light theme, because its defaults were registered as explicit tokens
+  that override every palette. They are now fallback tokens.
+- Tests that waited for asynchronous work with fixed sleeps now wait for a
+  condition with a generous timeout: the Python progress and worker tests,
+  the Go `tui` tests that waited for `Run` to start, the WebAssembly
+  heartbeat check and the live style-transition check.
 
 ## [0.3.0] - 2026-12-05
 

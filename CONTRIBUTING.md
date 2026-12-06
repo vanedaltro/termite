@@ -69,6 +69,37 @@ archived into `openspec/specs/` once delivered. Run `just spec` to validate.
 - **README snippets are real files.** Each quick-start snippet in the README
   must match its source file byte for byte; `just snippets` checks this.
 
+## Writing reliable tests
+
+CI runs on loaded Linux, macOS and Windows runners, where a thread, a
+browser or a pseudo-terminal can stall for hundreds of milliseconds.
+
+- **Wait for a condition, not for a time.** Never sleep for a fixed time
+  and then assert that asynchronous work (a worker, a handler, a thread, a
+  timer on a real clock, a child process) has finished. Poll for the
+  condition with a generous deadline (10 to 30 seconds) and fail with a
+  message that shows what was seen. Helpers exist: `pilot.wait_until()`
+  and `pilot.wait_for_workers()` in Python app tests, `settledGoroutines`
+  and `waitRunning` in the Go `tui` tests, `waitForFunction` in Playwright,
+  and the `wait`/deadline loops in `tests/verify_transport.py`.
+- **Prefer the controlled clock.** Headless sessions have a manual clock:
+  move it with `advance_clock` (`pilot.advance()`) instead of waiting for
+  real time, so timers fire deterministically.
+- **Bound only what you mean.** An upper bound on elapsed time is fine to
+  prove that something did not wait for a timeout (a wake ends a 30-second
+  poll), but keep it far from the expected time. Sleeping is fine to make
+  real time pass before checking that a deadline has expired, or to make a
+  producer start after a consumer blocks, when the order does not change
+  the result.
+- **Expect startup events first.** A live terminal or a Windows
+  pseudoconsole can report resizes, focus or device replies before your
+  input, so read until the event you want instead of asserting on the first
+  one.
+- **Prove the test fails without the change.** Revert the fix locally, see
+  the new test fail, then restore it.
+- **Keep C tests portable.** Strict `-std=c11` on glibc hides POSIX calls
+  such as `nanosleep` unless the file defines `_POSIX_C_SOURCE`.
+
 ## Licensing
 
 Termite is licensed under either of the [Apache License, Version

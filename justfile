@@ -204,6 +204,7 @@ snapshots-update:
 [group('test')]
 tokio:
     cargo test --locked -p termite-tui --features tokio --test tokio_events
+    cargo test --locked -p termite-tui --features tokio --example async_dashboard
     cargo build --locked -p termite-tui --features tokio --example async_dashboard
     python3 tests/verify_transport.py --async-dashboard target/debug/examples/async_dashboard
 

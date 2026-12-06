@@ -33,6 +33,26 @@ func running(t *testing.T, app *tui.App, ctx context.Context) <-chan error {
 	return done
 }
 
+// waitRunning waits until Run owns the event loop (Step reports ErrRunning)
+// instead of sleeping for a fixed time, which a loaded runner can outlast.
+func waitRunning(t *testing.T, app *tui.App) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		_, err := app.Step(0)
+		if errors.Is(err, tui.ErrRunning) {
+			return
+		}
+		if err != nil {
+			t.Fatalf("Step before Run started: %v", err)
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("Run did not start within 10 s")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 // next reads one event or fails after a timeout.
 func next(t *testing.T, app *tui.App) tui.Event {
 	t.Helper()
@@ -258,7 +278,7 @@ func TestCancellingTheContextStopsRunWithoutLeaks(t *testing.T) {
 		if err := app.Mount(tui.Label("live")); err != nil { // served by the loop
 			t.Fatal(err)
 		}
-		time.Sleep(20 * time.Millisecond)
+		waitRunning(t, app)
 		started := time.Now()
 		cancel()
 		select {
@@ -299,7 +319,7 @@ func TestCloseStopsARunningLoop(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { done <- app.Run(context.Background()) }()
-	time.Sleep(20 * time.Millisecond)
+	waitRunning(t, app)
 	if err := app.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -386,10 +406,7 @@ func TestCallsFromOtherGoroutinesWakeTheLoop(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := running(t, app, ctx)
-	time.Sleep(20 * time.Millisecond) // let Run block in its poll
-	if _, err := app.Step(0); !errors.Is(err, tui.ErrRunning) {
-		t.Fatalf("Step while running: %v", err)
-	}
+	waitRunning(t, app) // Step reports ErrRunning while Run owns the loop
 	// Run now blocks in a poll of up to one second; the call wakes it.
 	time.Sleep(50 * time.Millisecond)
 	started := time.Now()
@@ -463,5 +480,31 @@ func TestChartsAppendPoints(t *testing.T) {
 	}
 	if err := app.AppendPoints("cpu", 1.5); err == nil {
 		t.Fatal("a float dataset selector must fail")
+	}
+}
+
+func TestSwitchingThemeReplacesEveryDefaultToken(t *testing.T) {
+	app := open(t, tui.WithSize(12, 2),
+		tui.WithStylesheet("#p { color: $panel; }\n#a { color: $accent; }"),
+		tui.WithToken("accent", 0x123456))
+	if err := app.Mount(tui.Column(tui.Label("panel").ID("p"), tui.Label("accent").ID("a"))); err != nil {
+		t.Fatal(err)
+	}
+	pilot := tuitest.New(t, app)
+	pilot.ScreenText()
+	if got := cellForeground(t, app, 0, 0); got != 0x01000000|tui.DefaultTokens["panel"] {
+		t.Fatalf("panel before switching: %#x", got)
+	}
+	if _, err := app.Call("switch_theme", map[string]any{"name": "light"}); err != nil {
+		t.Fatal(err)
+	}
+	pilot.ScreenText()
+	// DefaultTokens are fallbacks, so the light palette replaces them;
+	// a WithToken color is an explicit override and stays.
+	if got := cellForeground(t, app, 0, 0); got != 0x01E5EBF3 {
+		t.Fatalf("panel after switching to light: %#x", got)
+	}
+	if got := cellForeground(t, app, 0, 1); got != 0x01123456 {
+		t.Fatalf("explicit accent after switching: %#x", got)
 	}
 }

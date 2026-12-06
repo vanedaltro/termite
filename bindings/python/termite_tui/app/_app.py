@@ -25,6 +25,7 @@ from ._binding import Binding, key_name, make_bindings, parse_key
 from ._css import rewrite_type_selectors
 from ._driver import EventDriver, HeadlessDriver, ManualDriver, RuntimeSession, TerminalDriver
 from ._message import Message, call_with_optional
+from ._pump import Await, Call, Delivery, Pump
 from ._readiness import Readiness, watch
 from ._widget import (
     HIDDEN_CLASS, DOMNode, ModalScreen, MountError, Screen, W, Widget, _transfer_keys, compose,
@@ -39,8 +40,9 @@ if TYPE_CHECKING:
 R = TypeVar("R")
 AppT = TypeVar("AppT", bound="App[Any]")
 
-#: Colors registered as stylesheet tokens when the app does not switch to a
-#: theme, so ``$accent`` and friends work out of the box (Termite's dark palette).
+#: Colors registered as fallback stylesheet tokens when the app does not switch
+#: to a theme, so ``$accent`` and friends work out of the box (Termite's dark
+#: palette). A theme selected later replaces all of them.
 DEFAULT_TOKENS: Dict[str, int] = {
     "accent": 0x0161D6CF, "primary": 0x0181B6FF, "secondary": 0x0193A7CC,
     "foreground": 0x01E6EDF5, "background": 0x01151A22, "surface": 0x01202834,
@@ -56,13 +58,6 @@ _ACTION_BASE = 1 << 40
 #: :meth:`App.push_screen_wait` refuses to run there, as it would deadlock.
 _IN_HANDLER: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "termite_in_handler", default=False)
-
-
-class _Resume(NamedTuple):
-    """A message whose remaining handlers wait for an awaited handler."""
-
-    message: Message
-    handlers: Iterator[Callable[..., Any]]
 
 
 class _ThreadCall:
@@ -285,7 +280,8 @@ class App(DOMNode, Generic[R]):
         self._actions: Dict[int, Tuple[DOMNode, str]] = {}
         self._action_ids: Dict[Tuple[int, str], int] = {}
         self._messages: Deque[Tuple[Message, DOMNode]] = deque()
-        self._call_later: List[Tuple[Callable[..., Any], Tuple[Any, ...], Dict[str, Any]]] = []
+        self._call_later: List[Tuple[DOMNode, Callable[..., Any], Tuple[Any, ...],
+                                     Dict[str, Any]]] = []
         self._refresh_queue: Dict[int, Widget] = {}
         self._pending_mounts: List[Widget] = []
         self._timers: Dict[int, Timer] = {}
@@ -311,8 +307,14 @@ class App(DOMNode, Generic[R]):
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._ui_thread: Optional[int] = None
         self._wakeup: Optional[asyncio.Event] = None
-        self._pending: Deque[Any] = deque()
-        self._handler_task: Optional["asyncio.Future[Any]"] = None
+        #: Message pumps of nodes with a running or held-back handler (by ``id(node)``).
+        self._pumps: Dict[int, Pump] = {}
+        #: Pumps whose handler task finished; the loop continues them.
+        self._ready: Deque[Pump] = deque()
+        #: Handlers that belong to no pump: ``on_unmount`` and thread-call results.
+        self._detached: Set["asyncio.Future[Any]"] = set()
+        #: ``on_unmount`` handlers collected while the app shuts down.
+        self._final: Optional[List[Awaitable[Any]]] = None
         self._thread_calls: Deque[_ThreadCall] = deque()
         self._thread_lock = threading.Lock()
         self._idle_waiters: List["asyncio.Future[None]"] = []
@@ -490,7 +492,7 @@ class App(DOMNode, Generic[R]):
                     break
                 driver.draw()
                 assert self._wakeup is not None
-                if not self._wakeup.is_set():
+                if not self._wakeup.is_set() and self._is_idle():
                     self._resolve_idle()
                 readiness.arm()
                 await self._wait(self._loop_timeout(driver))
@@ -512,7 +514,8 @@ class App(DOMNode, Generic[R]):
         self._loop = loop
         self._ui_thread = threading.get_ident()
         self._wakeup = asyncio.Event()
-        self._pending = deque()
+        self._pumps = {}
+        self._ready = deque()
         self._error = None
         driver.enable_wakeups()
 
@@ -520,7 +523,8 @@ class App(DOMNode, Generic[R]):
         self._resolve_idle()
         self._loop = None
         self._wakeup = None
-        self._pending = deque()
+        self._pumps = {}
+        self._ready = deque()
 
     def _loop_timeout(self, driver: EventDriver) -> Optional[float]:
         timeout = driver.loop_timeout()
@@ -575,22 +579,20 @@ class App(DOMNode, Generic[R]):
         self._kick()
         await waiter
 
-    def _drain_blocked(self) -> bool:
-        return bool(self._pending) or self._handler_task is not None
+    def _is_idle(self) -> bool:
+        """No handler is running or held back, so tests may look at the result."""
+        return not (self._pumps or self._ready or self._detached or self._messages)
 
     async def _settle(self) -> None:
-        """Await queued ``async def`` handlers in order, then handle what they queued."""
+        """Handle queued messages, finished handlers and ``call_later`` callbacks, then flush.
+
+        Handlers that return an awaitable run as tasks in their node's pump;
+        the loop goes on with other work and continues the pump when the task
+        finishes (see :mod:`._pump`).
+        """
         while not self._exit:
-            if self._pending:
-                item = self._pending.popleft()
-                rest, self._pending = self._pending, deque()
-                try:
-                    if isinstance(item, _Resume):
-                        self._deliver(item.message, item.handlers)
-                    else:
-                        await self._await_handler(item)
-                finally:
-                    self._pending.extend(rest)
+            if self._ready:
+                self._continue_pump(self._ready.popleft())
                 continue
             if self._messages:
                 self._drain_messages()
@@ -600,51 +602,132 @@ class App(DOMNode, Generic[R]):
                 continue
             if self._running:
                 self._flush()
-            if not (self._pending or self._messages or (self._call_later and self._running)):
+            if not (self._ready or self._messages or (self._call_later and self._running)):
                 return
 
-    @staticmethod
-    def _discard_pending(items: Iterable[Any]) -> None:
-        """Close handler coroutines that will never run (the app is exiting)."""
-        for item in items:
-            close = getattr(item, "close", None)
-            if close is not None and not isinstance(item, _Resume):
-                close()
+    # Message pumps --------------------------------------------------------------
 
-    async def _await_handler(self, awaitable: Awaitable[Any]) -> None:
-        """Await one handler as a task, repainting whenever it changes the interface."""
-        assert self._loop is not None and self._wakeup is not None
+    def _pump(self, node: DOMNode) -> Pump:
+        pump = self._pumps.get(id(node))
+        if pump is None:
+            pump = self._pumps[id(node)] = Pump(node)
+        return pump
+
+    def _busy(self, node: DOMNode) -> bool:
+        pump = self._pumps.get(id(node))
+        return pump is not None and pump.busy
+
+    def _own_pump(self, pump: Pump) -> bool:
+        """Whether the running code is ``pump``'s own handler task."""
+        if pump.task is None:
+            return False
+        try:
+            return asyncio.current_task() is pump.task
+        except RuntimeError:  # no running loop
+            return False
+
+    def _hold(self, pump: Pump, item: Any) -> None:
+        """Queue ``item`` behind ``pump``'s work (in front, from the pump's own handler)."""
+        (pump.next if self._own_pump(pump) else pump.queue).append(item)
+
+    def _pump_call(self, node: DOMNode, callback: Callable[..., Any], *args: Any,
+                   key: Any = None, **kwargs: Any) -> None:
+        """Call ``callback`` in ``node``'s pump: now if it is free, else after its queued work."""
+        if self._busy(node):
+            pump = self._pump(node)
+            if key is None or not pump.holds(key):
+                self._hold(pump, Call(callback, args, kwargs, key))
+            return
+        self._handle_result(callback(*args, **kwargs), node)
+
+    def _start_handler(self, pump: Pump, awaitable: Awaitable[Any],
+                       resume: Optional[Delivery]) -> None:
+        assert self._loop is not None
         token = _IN_HANDLER.set(True)
         try:
             task = asyncio.ensure_future(awaitable)
         finally:
             _IN_HANDLER.reset(token)
-        self._handler_task = task
-        try:
-            while not task.done():
-                if self._exit:
-                    task.cancel()
-                woken = self._loop.create_task(self._wakeup.wait())
-                try:
-                    await asyncio.wait({task, woken}, return_when=asyncio.FIRST_COMPLETED)
-                finally:
-                    woken.cancel()
-                if not task.done() and self._wakeup.is_set():
-                    self._wakeup.clear()
-                    self._run_thread_calls()
-                    if self._running:
-                        self._flush()
-                        if self._driver is not None:
-                            self._driver.draw()
-        finally:
-            self._handler_task = None
-        try:
-            task.result()
-        except asyncio.CancelledError:
-            if not self._exit:
-                raise
-        except Exception as error:
-            self._fail(error)
+        pump.task = task
+        pump.resume = resume
+
+        def finished(done: "asyncio.Future[Any]") -> None:
+            if pump.task is done and self._pumps.get(id(pump.node)) is pump:
+                self._ready.append(pump)
+                self._kick()
+
+        task.add_done_callback(finished)
+
+    def _continue_pump(self, pump: Pump) -> None:
+        """A pump's handler finished: continue its message, then its queued work."""
+        task, resume = pump.task, pump.resume
+        pump.task = pump.resume = None
+        if task is not None and task.done():
+            if task.cancelled():
+                resume = None
+            else:
+                error = task.exception()
+                if error is not None:
+                    self._fail(error)
+                    return
+        if resume is not None:
+            self._advance(resume)
+        self._run_pump(pump)
+
+    def _run_pump(self, pump: Pump) -> None:
+        """Run ``pump``'s queued work until a handler awaits or nothing is left."""
+        while pump.task is None and not self._exit:
+            if pump.next:
+                item = pump.next.popleft()
+            elif pump.queue:
+                item = pump.queue.popleft()
+            else:
+                break
+            if isinstance(item, Delivery):
+                self._advance(item)
+            elif isinstance(item, Await):
+                self._start_handler(pump, item.awaitable, item.resume)
+            elif isinstance(item, Call):
+                result = item.callback(*item.args, **item.kwargs)
+                if inspect.isawaitable(result):
+                    self._start_handler(pump, result, None)
+            else:
+                self._start_handler(pump, item, None)
+        if not pump.busy and self._pumps.get(id(pump.node)) is pump:
+            del self._pumps[id(pump.node)]
+
+    def _cancel_pump(self, node: DOMNode) -> None:
+        """Cancel ``node``'s running handler and drop its queued work (it unmounted)."""
+        pump = self._pumps.pop(id(node), None)
+        if pump is not None:
+            pump.discard()
+
+    def _cancel_pumps(self) -> None:
+        pumps, self._pumps = list(self._pumps.values()), {}
+        self._ready.clear()
+        for pump in pumps:
+            pump.discard()
+
+    def _run_detached(self, result: Any) -> None:
+        """Run an awaitable outside every pump (``on_unmount``, thread-call results)."""
+        if not inspect.isawaitable(result):
+            return
+        if self._final is not None:
+            self._final.append(result)
+            return
+        if self._loop is None:
+            self._handle_result(result)  # raises: async handlers need the loop
+            return
+        task = asyncio.ensure_future(result)
+        self._detached.add(task)
+
+        def finished(done: "asyncio.Future[Any]") -> None:
+            self._detached.discard(done)
+            if not done.cancelled() and done.exception() is not None:
+                self._fail(cast(BaseException, done.exception()))
+            self._kick()
+
+        task.add_done_callback(finished)
 
     def _fail(self, error: BaseException) -> None:
         """End the app because a handler or worker raised; :meth:`run` re-raises ``error``."""
@@ -657,27 +740,29 @@ class App(DOMNode, Generic[R]):
 
     async def _shutdown_async(self, driver: EventDriver) -> None:
         self.workers.cancel_all()
+        self._cancel_pumps()
         if self._driver is None:
             self._release_thread_calls()
             driver.close()
             return
         try:
             if self._running:
-                self._discard_pending(self._pending)
-                self._pending = deque()
+                self._final = []
                 for screen in reversed(self._screen_stack):
                     self._unmount(screen)
-                self._handle_result(self.on_unmount())
-                pending, self._pending = list(self._pending), deque()
-                for item in pending:
-                    if isinstance(item, _Resume):
-                        continue
+                self._run_detached(self.on_unmount())
+                final, self._final = self._final, None
+                for item in final:
                     try:
                         await item
                     except Exception as error:
                         if self._error is None:
                             self._error = error
+            detached, self._detached = list(self._detached), set()
+            for task in detached:
+                task.cancel()
         finally:
+            self._final = None
             self._running = False
             self._driver = None
             self._screen_stack = []
@@ -783,8 +868,10 @@ class App(DOMNode, Generic[R]):
         if self.THEME is not None:
             self._call("switch_theme", name=self.THEME)
         else:
+            # Fallback tokens sit below any palette, so a later theme switch
+            # (toggle_dark) replaces every one of them.
             for name, color in DEFAULT_TOKENS.items():
-                self._call("token", name=name, color=color)
+                self._call("token", name=name, color=color, fallback=True)
         self._call("set_title", title=self._title)
         if self._sub_title:
             self._call("set_subtitle", subtitle=self._sub_title)
@@ -911,21 +998,21 @@ class App(DOMNode, Generic[R]):
             if event.get("kind") == "timer":
                 timer = self._timers.get(int(event["action"]))
                 if timer is not None and not timer._stopped:
-                    self._handle_result(timer._fire())
+                    self._pump_call(timer.owner, timer._fire, key=timer)
         self._drain_messages()
 
     def _run_call_later(self) -> None:
         while self._call_later:
             pending, self._call_later = self._call_later, []
-            for callback, args, kwargs in pending:
-                self._handle_result(callback(*args, **kwargs))
+            for owner, callback, args, kwargs in pending:
+                self._pump_call(owner, callback, *args, **kwargs)
             self._drain_messages()
 
-    def _handle_result(self, result: Any) -> None:
-        """Queue an awaitable handler result for the asyncio loop's message pump.
+    def _handle_result(self, result: Any, node: Optional[DOMNode] = None) -> None:
+        """Run an awaitable handler result in ``node``'s message pump (the app's by default).
 
-        The pump awaits queued handlers one at a time, in order, and holds
-        back further messages until they finish.
+        The pump awaits its node's handlers one at a time, in order, and holds
+        back that node's further work until they finish; other nodes go on.
         """
         if not inspect.isawaitable(result):
             return
@@ -935,7 +1022,11 @@ class App(DOMNode, Generic[R]):
                 close()
             raise TypeError("async handlers need the asyncio loop: start the app with run(), "
                             "run_async() or run_test(), not run_sync() or headless()")
-        self._pending.append(result)
+        pump = self._pump(self if node is None else node)
+        if pump.busy:
+            self._hold(pump, result)
+        else:
+            self._start_handler(pump, result, None)
         self._kick()
 
     # Messages --------------------------------------------------------------------
@@ -947,27 +1038,45 @@ class App(DOMNode, Generic[R]):
         self._kick()
 
     def _drain_messages(self) -> None:
-        while self._messages and not self._drain_blocked():
+        while self._messages:
             message, origin = self._messages.popleft()
-            self._deliver(message, self._handler_chain(message, origin))
+            self._advance(Delivery(message, origin))
 
-    @staticmethod
-    def _handler_chain(message: Message, origin: DOMNode) -> Iterator[Callable[..., Any]]:
-        """The handlers for ``message`` from ``origin`` up through its ancestors."""
-        node: Optional[DOMNode] = origin
-        while node is not None:
-            yield from node._message_handlers(message)
+    def _advance(self, delivery: Delivery) -> None:
+        """Deliver a message from its current node upwards until a handler awaits.
+
+        A node whose pump is busy holds the message back until its earlier
+        work is done; an awaited handler parks the rest of the message (its
+        node's remaining handlers, then the ancestors) until it finishes.
+        """
+        message = delivery.message
+        while True:
+            node = delivery.node
+            if node is None:
+                break
+            if delivery.handlers is None:
+                if not delivery.entered and self._busy(node):
+                    delivery.entered = True
+                    self._pump(node).queue.append(delivery)
+                    return
+                delivery.handlers = node._message_handlers(message)
+            for handler in delivery.handlers:
+                result = call_with_optional(handler, message)
+                if inspect.isawaitable(result):
+                    if self._loop is None:
+                        self._handle_result(result)  # raises: async handlers need the loop
+                    pump = self._pump(node)
+                    if pump.task is None:
+                        self._start_handler(pump, result, delivery)
+                    else:  # a handler of this message started another task here
+                        pump.next.appendleft(Await(result, delivery))
+                    self._kick()
+                    return
             if message.is_stopped or not message.bubble:
-                return
-            node = node._message_parent()
-
-    def _deliver(self, message: Message, handlers: Iterator[Callable[..., Any]]) -> None:
-        """Call ``handlers`` in turn; pause after one that queued an awaitable."""
-        for handler in handlers:
-            self._handle_result(call_with_optional(handler, message))
-            if self._pending:
-                self._pending.append(_Resume(message, handlers))
-                return
+                break
+            delivery.node = node._message_parent()
+            delivery.handlers = None
+            delivery.entered = False
         control = message.control
         if not message.is_prevented and control is not None:
             control._message_default(message)
@@ -1010,6 +1119,7 @@ class App(DOMNode, Generic[R]):
             self._pending_mounts.remove(widget)
         self._refresh_queue.pop(id(widget), None)
         self.workers.cancel_node(widget)
+        self._cancel_pump(widget)
         for timer in list(self._timers.values()):
             if timer.owner is widget:
                 timer._finish()
@@ -1018,7 +1128,7 @@ class App(DOMNode, Generic[R]):
         widget._mounted = False
         widget._last_shallow = None
         if was_mounted:
-            self._handle_result(widget.on_unmount())
+            self._run_detached(widget.on_unmount())
 
     def _structure_changed(self, widget: Widget) -> None:
         try:
@@ -1044,7 +1154,7 @@ class App(DOMNode, Generic[R]):
                 for widget in mounts:
                     self._complete_mount(widget)
                 changed = True
-            if self._messages and not self._drain_blocked():
+            if self._messages:
                 self._drain_messages()
                 changed = True
             if not changed:
@@ -1117,7 +1227,7 @@ class App(DOMNode, Generic[R]):
             widget._pending_timers.remove(timer)
             self._start_timer(timer)
         widget._on_mounted()
-        self._handle_result(widget.on_mount())
+        self._handle_result(widget.on_mount(), widget)
         if isinstance(widget, Screen) and widget.AUTO_FOCUS:
             matches = widget.query(widget.AUTO_FOCUS)
             if matches:
@@ -1410,7 +1520,7 @@ class App(DOMNode, Generic[R]):
         while node is not None:
             method = getattr(node, f"action_{name}", None)
             if method is not None:
-                self._handle_result(method(*args))
+                self._pump_call(node, method, *args)
                 self._drain_messages()
                 return
             if namespace is not None:
@@ -1522,7 +1632,12 @@ class App(DOMNode, Generic[R]):
         return self._base_screen.set_timer(delay, callback, pause=pause, name=name)
 
     def call_later(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool:
-        self._call_later.append((callback, args, kwargs))
+        """Run ``callback`` after the app's current work, in the app's message pump."""
+        return self._schedule_call_later(self, callback, args, kwargs)
+
+    def _schedule_call_later(self, owner: DOMNode, callback: Callable[..., Any],
+                             args: Tuple[Any, ...], kwargs: Dict[str, Any]) -> bool:
+        self._call_later.append((owner, callback, args, kwargs))
         self._driver_wake()
         return True
 
@@ -1563,13 +1678,12 @@ class App(DOMNode, Generic[R]):
                 return call
             self._thread_calls.append(call)
         # The session's waker makes its wait handle ready, which wakes an idle
-        # loop. While the loop awaits a handler it is not watching the handle,
-        # so wake it directly too.
+        # loop. Without a watched handle, wake the asyncio loop directly too.
         driver = self._driver
         if driver is not None:
             driver.wake()
         loop = self._loop
-        if loop is not None and (self._handler_task is not None or not self._handle_watched):
+        if loop is not None and not self._handle_watched:
             try:
                 loop.call_soon_threadsafe(self._on_ready)
             except RuntimeError:  # the loop closed
@@ -1591,7 +1705,7 @@ class App(DOMNode, Generic[R]):
                 call.finish(error=error)
                 continue
             if inspect.isawaitable(result) and self._loop is not None:
-                self._handle_result(self._finish_thread_call(call, result))
+                self._run_detached(self._finish_thread_call(call, result))
             else:
                 call.finish(result)
 
