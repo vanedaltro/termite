@@ -632,7 +632,12 @@ def test_the_progress_example_reports_and_cancels() -> None:
             assert "Done: " in pilot.screen_text(), pilot.screen_text()
             progress.STEP = 0.05
             await pilot.click("#start")
-            await pilot.pause(0.12)
+            # Cancel once the thread has reported at least one step; a fixed
+            # pause is too short on a loaded CI runner.
+            for _ in range(200):
+                if bar.progress > 0:
+                    break
+                await pilot.pause(0.02)
             await pilot.click("#cancel")
             await pilot.pause(0.1)
             assert "Cancelled" in pilot.screen_text()
