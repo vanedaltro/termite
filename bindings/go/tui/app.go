@@ -18,7 +18,9 @@
 //		}
 //	}
 //
-// The low-level termite.Session stays available through App.Session.
+// The low-level termite.Session stays available through App.Session. For
+// widget types, reactive state, bubbling messages and screens, use the ui
+// subpackage, which builds on this one.
 package tui
 
 import (

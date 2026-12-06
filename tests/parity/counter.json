@@ -1,0 +1,18 @@
+{
+  "app": "counter",
+  "columns": 40,
+  "rows": 6,
+  "steps": [
+    {"press": "+"},
+    {"press": "+"},
+    {"click": "#dec"},
+    {"press": "tab"},
+    {"click": "#inc"},
+    {"input": {"kind": "pointer", "column": 0, "row": 1, "pointer": {"down": "left"}}},
+    {"input": {"kind": "pointer", "column": 0, "row": 1, "pointer": {"up": "left"}}},
+    {"press": "ctrl+p"},
+    {"type": "qu"},
+    {"press": "escape"},
+    {"press": "q"}
+  ]
+}

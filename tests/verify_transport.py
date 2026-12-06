@@ -2510,6 +2510,16 @@ def verify_go_app(binary):
     verify_counter_app([str(binary)], dict(os.environ), "Go app counter")
 
 
+def verify_go_ui_app(binary):
+    """`bindings/go/examples/ui_counter` (the Go component layer) in a real PTY.
+
+    `ui.Run` owns the loop, the `+` binding runs the increment action, the
+    reactive count repaints the label with one keyed update, and the `quit`
+    action ends Run, which restores the terminal modes.
+    """
+    verify_counter_app([str(binary)], dict(os.environ), "Go ui counter")
+
+
 def verify_counter_app(command, environment, name):
     """A counter app counts with `+`, repaints one cell and quits on `q` in a PTY."""
     import select
@@ -2744,6 +2754,9 @@ if __name__ == "__main__" and sys.argv[1] == "--python-app":
 elif __name__ == "__main__" and sys.argv[1] == "--go-app":
     # python3 tests/verify_transport.py --go-app target/debug/go-app-counter
     verify_go_app(Path(sys.argv[2]).resolve())
+elif __name__ == "__main__" and sys.argv[1] == "--go-ui-app":
+    # python3 tests/verify_transport.py --go-ui-app target/debug/go-ui-counter
+    verify_go_ui_app(Path(sys.argv[2]).resolve())
 elif __name__ == "__main__" and sys.argv[1] == "--python-weather":
     # python3 tests/verify_transport.py --python-weather target/debug/libtermite_ffi.so
     verify_python_weather(Path(sys.argv[2]).resolve())

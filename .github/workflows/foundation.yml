@@ -190,7 +190,7 @@ jobs:
         run: |
           case "$(uname -s)" in Darwin) library=libtermite_ffi.dylib ;; *) library=libtermite_ffi.so ;; esac
           python3 tests/verify_transport.py --python-app "target/debug/$library"
-      - name: Drive the Go tui counter in a pseudo-terminal
+      - name: Drive the Go tui and ui counters in a pseudo-terminal
         env:
           TERM: xterm-256color
         run: |
@@ -199,8 +199,10 @@ jobs:
               export CGO_CFLAGS="-I$GITHUB_WORKSPACE/crates/termite-ffi/include"
               export CGO_LDFLAGS="-L$GITHUB_WORKSPACE/target/debug -Wl,-rpath,$GITHUB_WORKSPACE/target/debug"
               go build -o "$GITHUB_WORKSPACE/target/debug/go-app-counter" ./examples/app_counter
+              go build -o "$GITHUB_WORKSPACE/target/debug/go-ui-counter" ./examples/ui_counter
           )
           python3 tests/verify_transport.py --go-app target/debug/go-app-counter
+          python3 tests/verify_transport.py --go-ui-app target/debug/go-ui-counter
       - name: Drive the asyncio weather app in a pseudo-terminal
         env:
           TERM: xterm-256color
@@ -344,10 +346,10 @@ jobs:
           workspace="$(cygpath -m "$GITHUB_WORKSPACE")"
           cd bindings/go
           export CGO_ENABLED=1 CGO_CFLAGS="-I$workspace/crates/termite-ffi/include" CGO_LDFLAGS="-L$workspace/target/debug"
-          for example in counter dashboard app_counter live_chart; do
+          for example in counter dashboard app_counter live_chart ui_counter ui_todo ui_stopwatch; do
               go build -o "$workspace/target/debug/go-$example.exe" "./examples/$example"
           done
-      - name: Test the Go tui layer on Windows
+      - name: Test the Go tui and ui layers on Windows
         # The tui event loop waits on the Windows wake event; the test
         # binaries find termite_ffi.dll on PATH.
         run: |
@@ -355,12 +357,13 @@ jobs:
           export PATH="$(cygpath -u "$GITHUB_WORKSPACE")/target/debug:$PATH"
           cd bindings/go
           export CGO_ENABLED=1 CGO_CFLAGS="-I$workspace/crates/termite-ffi/include" CGO_LDFLAGS="-L$workspace/target/debug"
-          go vet ./tui/... ./examples/app_counter ./examples/live_chart
-          go test ./tui/... ./examples/app_counter ./examples/live_chart
+          go vet ./tui/... ./examples/app_counter ./examples/live_chart ./examples/ui_counter ./examples/ui_todo ./examples/ui_stopwatch
+          go test ./tui/... ./examples/app_counter ./examples/live_chart ./examples/ui_counter ./examples/ui_todo ./examples/ui_stopwatch
           cd "$GITHUB_WORKSPACE"
           target/debug/go-app_counter.exe --headless | tr -d '\r' | grep -qx 'count 2'
+          target/debug/go-ui_counter.exe --headless | tr -d '\r' | grep -qx 'count 2'
           target/debug/go-live_chart.exe --headless | tr -d '\r' | grep -q '40 samples, last'
-          echo "Go tui counter and live chart ran headless"
+          echo "Go tui and ui counters and the live chart ran headless"
       - name: Run the C, C++ and Go examples headless and the C event-loop test
         run: |
           for language in c cpp go; do
