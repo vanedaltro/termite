@@ -8,6 +8,14 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
+Adds dashboard plots (bar charts, histograms, heatmaps, candlesticks, box
+plots, pie and donut charts, log and secondary axes, annotations, interactive
+crosshair, zoom and pan, live series and big-digit text), a system monitor
+showcase, native Windows support and a working Intel macOS wheel, at C ABI
+1.135. Clients built against earlier 1.x ABIs keep working.
+
 ### Added
 
 - A `system_monitor` showcase example: a btop-style dashboard over a seeded
@@ -128,8 +136,9 @@ operations, so clients built against an older 1.x ABI keep working.
   `getline`, so it builds with MSVC.
 - Text files are checked out with LF line endings on every platform
   (`.gitattributes`).
-
-## [0.2.1] - 2026-12-04
+- Rust: `ChartAxis`, `ChartDataset` and `ChartPresentation` have new public
+  fields, so code that builds them with struct literals must add the new
+  fields.
 
 ### Fixed
 
@@ -254,7 +263,7 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/vanedaltro/termite/compare/v0.2.0...v0.2.1
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/vanedaltro/termite/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vanedaltro/termite/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vanedaltro/termite/releases/tag/v0.1.0
