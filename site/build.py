@@ -346,6 +346,8 @@ GUIDES = [
      "Use the no_std termite-render crate on targets that only provide an allocator.", "Transports"),
     ("support-matrix", "docs/support-matrix.md", "Support matrix",
      "Verified behavior against Textual 8.2.8, and the hosts and toolchains it was checked on.", "Project"),
+    ("benchmarks", "docs/benchmarks.md", "Benchmarks",
+     "Frame time, allocations and terminal bytes per frame, the CI regression gate, and a reproducible comparison with Ratatui and Textual.", "Project"),
     ("graphics-roadmap", "docs/graphics-roadmap.md", "Graphics roadmap",
      "Where terminal graphics support is headed.", "Project"),
     ("changelog", "CHANGELOG.md", "Changelog", "Notable changes in each release.", "Project"),

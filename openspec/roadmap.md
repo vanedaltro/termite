@@ -117,10 +117,10 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - Use `cargo fuzz` targets for the scene JSON parser and differ, the stylesheet parser, terminal input decoding (keys, mouse, paste, and Kitty and SGR sequences), Markdown and syntax highlighting, image decoders, and the C ABI entry points via an arbitrary operation sequence.
   - Run nightly in CI with a seed corpus taken from the replay fixtures.
   - Every crash becomes a regression fixture.
-- **Benchmarks:**
-  - `criterion` benchmarks for full redraws, incremental updates, large tables and logs, and live chart pushes.
-  - A published comparison with Ratatui and Textual on equivalent apps, measuring frame time, memory and bytes written to the terminal. Include the method so the results can be reproduced.
-  - CI fails when a benchmark regresses beyond a set threshold.
+- **Benchmarks** (delivered by the `add-frame-benchmarks` change):
+  - `criterion` benchmarks for full redraws, incremental updates, large tables and logs, and live chart pushes. Delivered in `crates/termite-bench`: eleven scenarios, also covering a 500-rule stylesheet and a scene sent as JSON, with allocations and terminal bytes per frame next to frame time.
+  - A published comparison with Ratatui and Textual on equivalent apps, measuring frame time, memory and bytes written to the terminal. Include the method so the results can be reproduced. Delivered in `benchmarks/compare` and [docs/benchmarks.md](../docs/benchmarks.md): a dashboard, a 10,000-line log and a counter for Ratatui 0.30.2, Termite (Rust and Python) and Textual 8.2.8, driven through a pseudo-terminal. It runs by hand, not on every pull request.
+  - CI fails when a benchmark regresses beyond a set threshold. Delivered in the `Performance` workflow: three interleaved rounds against the base branch on one runner; six stable benchmarks fail the job beyond 15%.
 - **Real terminals:**
   - Scripted checks in tmux, Kitty, WezTerm, Alacritty, iTerm2 and Windows Terminal. Use real terminals where CI runners allow, and otherwise a manual release checklist with recorded results in the support matrix.
   - Real tests for the Kitty and iTerm2 image protocols.

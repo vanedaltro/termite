@@ -1,0 +1,17 @@
+[package]
+name = "compare-ratatui"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "The Ratatui side of Termite's cross-framework benchmark"
+license = "MIT OR Apache-2.0"
+
+# A project of its own, with its own lockfile: Ratatui never enters
+# Termite's dependency graph (tests/verify_dependency_profiles.py).
+[workspace]
+
+[dependencies]
+ratatui = "=0.30.2"
+
+[profile.release]
+debug = false

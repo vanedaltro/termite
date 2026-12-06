@@ -118,6 +118,23 @@ operations, so clients built against an older 1.x ABI keep working.
 - The website's Python quick start and tutorial use the application layer
   only: the counter on the start page and the to-do list with a headless
   pilot test in the tutorial.
+- Frame benchmarks (H track). The unpublished `termite-bench` crate has
+  `criterion` benchmarks for full redraws of the system monitor and gallery
+  at 120x40 and 300x100, a label update, scrolling a 100,000-row table and a
+  100,000-line log, pushing 1 and 1,000 points into a live chart, swapping a
+  500-rule stylesheet and submitting a scene as protocol JSON (`just bench`).
+  A counting allocator and the new `termite::testing::terminal_update`,
+  which returns the bytes the fullscreen adapter writes to replace one frame
+  with the next, add allocations and terminal bytes per frame
+  (`just bench-report`). A `Performance` workflow compares every pull
+  request with its base branch in three interleaved rounds and fails when a
+  gated benchmark is more than 15% slower.
+- A comparison with Ratatui 0.30.2 and Textual 8.2.8 in `benchmarks/compare`:
+  the same dashboard, 10,000-line log and counter for Ratatui, Termite in
+  Rust and Python, and Textual, driven through a pseudo-terminal for time
+  per frame, bytes written and peak memory (`just bench-compare`, or the
+  workflow's manual run). Ratatui builds from its own lockfile outside the
+  workspace. Method and results: `docs/benchmarks.md`.
 
 ### Fixed
 

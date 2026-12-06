@@ -585,6 +585,7 @@ just build            # build the workspace
 just test             # run every Rust test
 just snapshot-bindings # run the Python and Go snapshot tests
 just replay           # replay all shared fixtures natively
+just bench            # run the criterion frame benchmarks
 just verify           # format check, tests, replay, specs and README snippets
 just ci               # everything CI runs, including all six installed APIs
 just gallery          # run the widget gallery
@@ -741,6 +742,25 @@ just async-dashboard   # Tokio tasks stream simulated service latency into a liv
 
 C, C++, Python, Go and Lua wrap the same calls.
 [Async and event-loop guide](docs/async.md)
+
+## Benchmarks
+
+`criterion` benchmarks in [`crates/termite-bench`](crates/termite-bench) measure
+frame time, heap allocations and bytes written to the terminal per frame for
+full redraws, label updates, 100,000-row tables and logs, live chart pushes,
+large stylesheets and scenes sent as JSON. CI compares every pull request with
+its base branch and fails on a regression beyond 15%. A separate harness in
+[`benchmarks/compare`](benchmarks/compare) drives the same small apps written
+for Ratatui, Termite and Textual through a pseudo-terminal:
+
+```sh
+just bench            # the criterion suite
+just bench-report     # frame time, allocations and terminal bytes per scenario
+just bench-compare    # Ratatui, Termite (Rust and Python) and Textual side by side
+```
+
+The [benchmarks page](docs/benchmarks.md) has the method, the machine and
+versions, the results, and where Termite is slower.
 
 ## Verify the language bindings
 

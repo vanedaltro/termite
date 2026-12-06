@@ -1,0 +1,16 @@
+[package]
+name = "compare-termite"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "The Termite (Rust) side of Termite's cross-framework benchmark"
+license = "MIT OR Apache-2.0"
+
+# Outside Termite's workspace, like the Ratatui project next to it.
+[workspace]
+
+[dependencies]
+termite-tui = { path = "../../../crates/termite" }
+
+[profile.release]
+debug = false
