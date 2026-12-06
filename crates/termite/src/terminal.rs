@@ -275,9 +275,12 @@ impl LiveTerminal {
         self.modes.input
     }
 
+    /// Read one input, waiting up to `timeout`. With `wake`, a wake, post or
+    /// worker result on another thread ends the wait early.
     pub(crate) fn poll(
         &mut self,
         timeout: Duration,
+        wake: Option<&crate::event_loop::Shared>,
     ) -> Result<Option<crate::routing::QueuedInput>, Error> {
         use crate::routing::QueuedInput;
 
@@ -289,7 +292,7 @@ impl LiveTerminal {
             event::poll(Duration::ZERO)?;
             resize_handler_on_alternate_stack();
         }
-        let Some(mut input) = self.next_input(timeout)? else {
+        let Some(mut input) = self.next_input(timeout, wake)? else {
             return Ok(None);
         };
         match &mut input {
@@ -320,9 +323,55 @@ impl LiveTerminal {
         Ok(Some(QueuedInput::Interaction(input)))
     }
 
+    /// Wait until Crossterm has an event, or until `wake` reports work for
+    /// the owner thread. Without `wake` this is Crossterm's own poll.
+    ///
+    /// Crossterm may buffer events it read earlier, so its non-blocking poll
+    /// runs before every wait on the terminal input, the wake notifier and
+    /// (on Unix) the resize pipe.
+    fn wait_event(timeout: Duration, wake: Option<&crate::event_loop::Shared>) -> io::Result<bool> {
+        use crate::event_loop::os;
+
+        let Some(wake) = wake else {
+            return event::poll(timeout);
+        };
+        let deadline = std::time::Instant::now().checked_add(timeout);
+        loop {
+            if event::poll(Duration::ZERO)? {
+                return Ok(true);
+            }
+            let remaining = deadline.map_or(timeout, |deadline| {
+                deadline.saturating_duration_since(std::time::Instant::now())
+            });
+            if remaining.is_zero() {
+                return Ok(false);
+            }
+            let interrupt = wake.interrupt_notifier()?;
+            // Drain before checking, so a wake after the check still ends the wait.
+            interrupt.drain();
+            if wake.interrupt_pending() {
+                return Ok(false);
+            }
+            let resize = os::resize_notifier();
+            let mut handles = vec![os::terminal_input(), interrupt.raw()];
+            if let Some(resize) = resize {
+                handles.push(resize.raw());
+            }
+            if let os::Wait::Ready(2) = os::wait(&handles, Some(remaining))?
+                && let Some(resize) = resize
+            {
+                resize.drain();
+            }
+        }
+    }
+
     #[cfg(not(windows))]
-    fn next_input(&self, timeout: Duration) -> io::Result<Option<InteractionInput>> {
-        if !event::poll(timeout)? {
+    fn next_input(
+        &self,
+        timeout: Duration,
+        wake: Option<&crate::event_loop::Shared>,
+    ) -> io::Result<Option<InteractionInput>> {
+        if !Self::wait_event(timeout, wake)? {
             return Ok(None);
         }
         Ok(Some(normalize(event::read()?)))
@@ -333,11 +382,15 @@ impl LiveTerminal {
     /// session did not ask for, so keys act once, and keep waiting for the
     /// rest of the timeout.
     #[cfg(windows)]
-    fn next_input(&self, timeout: Duration) -> io::Result<Option<InteractionInput>> {
+    fn next_input(
+        &self,
+        timeout: Duration,
+        wake: Option<&crate::event_loop::Shared>,
+    ) -> io::Result<Option<InteractionInput>> {
         let deadline = std::time::Instant::now().checked_add(timeout);
         let mut wait = timeout;
         loop {
-            if !event::poll(wait)? {
+            if !Self::wait_event(wait, wake)? {
                 return Ok(None);
             }
             let input = normalize(event::read()?);
@@ -845,6 +898,122 @@ mod tests {
         );
         assert!(!terminal::is_raw_mode_enabled().unwrap());
         assert!(!TERMINAL_OWNED.load(Ordering::Acquire));
+    }
+
+    /// Drain every source until idle, then report whether the readiness
+    /// handle stays quiet. A terminal may send stray reports, so retry.
+    fn settles(session: &mut crate::Session, handle: crate::RawWaitHandle) -> bool {
+        use crate::event_loop::os;
+        (0..20).any(|_| {
+            while session.poll_posted().unwrap().is_some() {}
+            while session.poll_runtime().unwrap().is_some() {}
+            while session.poll(Duration::ZERO).unwrap() != crate::Event::Idle {}
+            matches!(
+                os::wait(&[handle], Some(Duration::from_millis(50))).unwrap(),
+                os::Wait::Timeout
+            )
+        })
+    }
+
+    #[test]
+    #[ignore = "run by verify-consumers.sh on a pseudoterminal"]
+    fn wakeable_live_poll_pty() {
+        use crate::event_loop::os;
+        use std::time::Instant;
+
+        let mut session = crate::Session::live(crate::Theme::default()).unwrap();
+        session.submit(crate::Node::label(1, "Waiting")).unwrap();
+        session.draw().unwrap();
+        let waker = session.waker();
+
+        // A wake from another thread ends a blocking live poll early.
+        let remote = waker.clone();
+        let wake = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            assert!(remote.wake());
+        });
+        // A pseudoconsole may report its size or focus first; skip those.
+        let started = Instant::now();
+        while session.poll(Duration::from_secs(30)).unwrap() != crate::Event::Idle {
+            assert!(started.elapsed() < Duration::from_secs(10));
+        }
+        assert!(started.elapsed() < Duration::from_secs(10));
+        wake.join().unwrap();
+
+        // So does a post, for the routed poll.
+        let remote = waker.clone();
+        let post = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            remote.post(5, Some("live".into())).unwrap();
+        });
+        let started = Instant::now();
+        while session.poll_posted().unwrap().is_none() {
+            assert!(started.elapsed() < Duration::from_secs(10));
+            session.poll_interaction(Duration::from_secs(30)).unwrap();
+        }
+        post.join().unwrap();
+
+        // A resize signal also ends the wait, through the resize pipe.
+        #[cfg(unix)]
+        {
+            let resize = std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_millis(50));
+                let size = libc::winsize {
+                    ws_row: 9,
+                    ws_col: 30,
+                    ws_xpixel: 0,
+                    ws_ypixel: 0,
+                };
+                // SAFETY: plain terminal and signal calls on owned values.
+                unsafe {
+                    libc::ioctl(libc::STDIN_FILENO, libc::TIOCSWINSZ, &size);
+                    libc::kill(libc::getpid(), libc::SIGWINCH);
+                }
+            });
+            let started = Instant::now();
+            loop {
+                let routed = session.poll_interaction(Duration::from_secs(30)).unwrap();
+                // Without the resize pipe the poll only returns at its timeout.
+                assert!(started.elapsed() < Duration::from_secs(10));
+                if routed
+                    .is_some_and(|routed| routed.outcome == crate::Event::Resized(Size::new(30, 9)))
+                {
+                    break;
+                }
+            }
+            resize.join().unwrap();
+        }
+
+        // The readiness handle follows posts and the armed timer deadline.
+        let handle = session.wait_handle().unwrap();
+        assert!(settles(&mut session, handle));
+        waker.post(6, None).unwrap();
+        assert!(matches!(
+            os::wait(&[handle], Some(Duration::from_secs(10))).unwrap(),
+            os::Wait::Ready(0)
+        ));
+        assert!(settles(&mut session, handle));
+        session
+            .schedule_timer(1, Duration::from_millis(100), None, 9)
+            .unwrap();
+        session.poll(Duration::ZERO).unwrap();
+        let started = Instant::now();
+        assert!(matches!(
+            os::wait(&[handle], Some(Duration::from_secs(10))).unwrap(),
+            os::Wait::Ready(0)
+        ));
+        assert!(started.elapsed() < Duration::from_secs(5));
+        let mut fired = false;
+        let started = Instant::now();
+        while !fired && started.elapsed() < Duration::from_secs(5) {
+            fired = matches!(
+                session.poll_runtime().unwrap(),
+                Some(crate::RuntimeEvent::Timer { action: 9, .. })
+            );
+        }
+        assert!(fired);
+        session.close().unwrap();
+        assert!(!terminal::is_raw_mode_enabled().unwrap());
     }
 
     #[test]

@@ -29,6 +29,7 @@ pub mod document;
 mod drawing;
 mod editor;
 mod effects;
+mod event_loop;
 mod field_completion;
 mod field_restriction;
 mod field_suggestion_menu;
@@ -83,6 +84,8 @@ mod terminal;
 mod terminal;
 pub mod testing;
 mod theme;
+#[cfg(all(feature = "tokio", not(target_arch = "wasm32")))]
+mod tokio_session;
 mod tooltip;
 mod tree;
 mod view;
@@ -147,6 +150,12 @@ pub use drawing::{
 };
 pub use editor::{DocumentTabMode, EditEvent, EditMode, Editor, Validation};
 pub use effects::{EffectUnavailable, TransportEffect};
+#[cfg(any(unix, windows))]
+pub use event_loop::RawWaitHandle;
+pub use event_loop::{
+    ANIMATION_FRAME_INTERVAL, Events, MAX_POSTED_MESSAGES, MAX_POSTED_PAYLOAD, NextEvent,
+    PostError, PostedMessage, SessionEvent, Waker,
+};
 pub use field_completion::{
     FieldCompletion, FieldCompletionRequest, FieldCompletionState, FieldCompletionTicket,
     MAX_COMPLETION_CACHE,
@@ -243,6 +252,8 @@ pub use termite_render::{
 };
 pub use termite_render::{BigText, BigTextFont};
 pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
+#[cfg(all(feature = "tokio", not(target_arch = "wasm32")))]
+pub use tokio_session::AsyncSession;
 pub use tooltip::{TooltipOptions, TooltipState};
 pub use tree::{Tree, TreeChildren, TreeEntry};
 pub use view::{ActionId, Key, Node, ViewError};
@@ -453,6 +464,11 @@ pub struct Session {
     /// The image protocol a browser transport reports instead of cells.
     browser_images: bool,
     mode: Mode,
+    /// Cross-thread wakeups, posted messages and the readiness handle.
+    event_loop: event_loop::LoopState,
+    /// Whether the last input poll found its source empty, as opposed to
+    /// reading an input that routing then dropped.
+    input_idle: bool,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
 }
@@ -495,13 +511,18 @@ impl Session {
     }
 
     fn new(size: Size, theme: Theme, mode: Mode) -> Self {
+        let event_loop = event_loop::LoopState::default();
+        let mut scheduler = Scheduler::new(matches!(&mode, Mode::Headless));
+        scheduler.set_notifier(event_loop.shared());
         Self {
             size,
             theme,
             theme_name: None,
             themes: theme::built_in_themes(),
             styles: Styles::default(),
-            scheduler: Scheduler::new(matches!(&mode, Mode::Headless)),
+            scheduler,
+            event_loop,
+            input_idle: true,
             wall_clock: if matches!(&mode, Mode::Headless) {
                 wall_clock::WallClock::headless()
             } else {
@@ -1029,8 +1050,13 @@ impl Session {
     /// Read one ready timer or worker event without blocking terminal input.
     pub fn poll_runtime(&mut self) -> Result<Option<RuntimeEvent>, Error> {
         self.ensure_open()?;
+        self.event_loop.clear_runtime_pending();
         self.advance_scroll_motion(self.scheduler.now(), false);
-        Ok(self.scheduler.poll())
+        let event = self.scheduler.poll();
+        if event.is_none() {
+            self.rearm_idle()?;
+        }
+        Ok(event)
     }
 
     /// Read the next runtime event with timing information for timer ticks.
@@ -1038,8 +1064,13 @@ impl Session {
         &mut self,
     ) -> Result<Option<(RuntimeEvent, Option<TimerTick>)>, Error> {
         self.ensure_open()?;
+        self.event_loop.clear_runtime_pending();
         self.advance_scroll_motion(self.scheduler.now(), false);
-        Ok(self.scheduler.poll_detailed(true))
+        let event = self.scheduler.poll_detailed(true);
+        if event.is_none() {
+            self.rearm_idle()?;
+        }
+        Ok(event)
     }
 
     fn task_owner(&self, key: Key) -> Result<ComponentId, Error> {
@@ -1155,6 +1186,7 @@ impl Session {
             return Err(Error::NotHeadless);
         }
         self.input.push_back(QueuedInput::Legacy(input));
+        self.event_loop.input_queued();
         Ok(())
     }
 
@@ -1199,24 +1231,37 @@ impl Session {
         if self.devtools.is_some() && !matches!(&self.mode, Mode::Closed) {
             self.service_devtools()?;
         }
-        match &mut self.mode {
-            Mode::Closed => Err(Error::Closed),
-            Mode::Suspended(_) => Ok(None),
-            Mode::Live(_) => self.next_live_input(timeout),
+        let input = match &mut self.mode {
+            Mode::Closed => return Err(Error::Closed),
+            Mode::Suspended(_) => None,
+            Mode::Live(_) => self.next_live_input(timeout)?,
             Mode::Headless => {
                 let input = self.input.pop_front();
                 if input.is_none() && !timeout.is_zero() {
                     self.headless_wait(timeout)?;
                 }
-                Ok(input)
+                input
             }
+        };
+        self.input_idle = input.is_none();
+        if input.is_none() {
+            // An idle poll observes a pending wake and re-arms the handle.
+            self.event_loop.take_woken();
+            self.rearm_idle()?;
         }
+        Ok(input)
     }
 
-    /// Sleep for a headless poll, answering inspector requests while it waits.
+    /// Sleep for a headless poll, answering inspector requests while it
+    /// waits. Once a waker exists, a wake or post ends the wait early.
     fn headless_wait(&mut self, timeout: Duration) -> Result<(), Error> {
+        let wakeable = self.event_loop.enabled();
         if !self.devtools_serving() {
-            std::thread::sleep(timeout);
+            if wakeable {
+                self.event_loop.wait_headless(timeout);
+            } else {
+                std::thread::sleep(timeout);
+            }
             return Ok(());
         }
         let deadline = std::time::Instant::now() + timeout;
@@ -1225,7 +1270,14 @@ impl Session {
             if remaining.is_zero() || self.service_devtools()? {
                 return Ok(());
             }
-            std::thread::sleep(remaining.min(devtools::SERVICE_INTERVAL));
+            let slice = remaining.min(devtools::SERVICE_INTERVAL);
+            if wakeable {
+                if self.event_loop.wait_headless(slice) {
+                    return Ok(());
+                }
+            } else {
+                std::thread::sleep(slice);
+            }
         }
     }
 
@@ -1247,10 +1299,11 @@ impl Session {
                 )
                 .min()
                 .filter(|wait| *wait < remaining);
+            let wake = self.event_loop.blocking();
             let Mode::Live(terminal) = &mut self.mode else {
                 return Ok(None);
             };
-            let result = terminal.poll(boundary.unwrap_or(remaining));
+            let result = terminal.poll(boundary.unwrap_or(remaining), wake.as_deref());
             if matches!(result, Err(Error::Io(_))) {
                 let _ = self.close();
             }
@@ -1269,7 +1322,7 @@ impl Session {
             if input.is_none() && self.devtools.is_some() && self.service_devtools()? {
                 return Ok(None);
             }
-            if input.is_some() || boundary.is_none() {
+            if input.is_some() || boundary.is_none() || self.event_loop.interrupt_pending() {
                 return Ok(input);
             }
         }
@@ -1712,6 +1765,7 @@ impl Session {
         self.component_notifications = Default::default();
         self.focus_reveal = false;
         self.buttons.clear();
+        self.event_loop.close();
         if let Mode::Live(mut terminal) | Mode::Suspended(mut terminal) =
             std::mem::replace(&mut self.mode, Mode::Closed)
         {

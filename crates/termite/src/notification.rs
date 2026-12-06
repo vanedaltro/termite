@@ -167,6 +167,11 @@ impl Notifications {
         self.retain(|record| record.owner != Some(id))
     }
 
+    /// The session-clock time at which the next toast expires.
+    pub(crate) fn next_expiry(&self) -> Option<Duration> {
+        self.records.iter().map(|record| record.deadline).min()
+    }
+
     fn retain(&mut self, mut keep: impl FnMut(&Record) -> bool) -> bool {
         let before = self.records.len();
         self.records.retain(|record| keep(record));

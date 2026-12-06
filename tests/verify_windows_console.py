@@ -208,7 +208,13 @@ def verify_probe(binary, name):
                        "--test-threads=1"], 40, 12)
     try:
         status = console.wait_exit(timeout=30)
-        assert status == 0, (name, status, console.text()[-600:])
+        if status != 0:
+            # The pseudoconsole can deliver the panic report after the exit.
+            try:
+                console.wait_text("test result", timeout=5)
+            except AssertionError:
+                pass
+            raise AssertionError((name, status, console.text()[-1500:]))
         console.wait_text("1 passed; 0 failed", timeout=5)
         print(f"terminal probe {name}: passed in a pseudoconsole")
     finally:
@@ -233,7 +239,7 @@ def main():
                PYTHONPATH=str(ROOT / "bindings" / "python"))
     verify_counter("Python", [sys.executable, str(ROOT / "examples" / "python" / "counter.py")], env=env)
     if len(sys.argv) == 3:
-        for name in ("startup_rollback_pty", "scoped_suspension_pty"):
+        for name in ("startup_rollback_pty", "scoped_suspension_pty", "wakeable_live_poll_pty"):
             verify_probe(Path(sys.argv[2]).resolve(), name)
 
 

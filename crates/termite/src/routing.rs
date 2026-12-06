@@ -516,6 +516,7 @@ impl Session {
         } else {
             QueuedInput::Interaction(input)
         });
+        self.event_loop.input_queued();
         Ok(true)
     }
 

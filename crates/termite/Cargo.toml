@@ -25,6 +25,10 @@ browser = ["web", "devtools"]
 # The live inspector's local browser server (devtools). Capture and terminal
 # inspect mode need no feature.
 devtools = ["dep:getrandom", "dep:tiny_http"]
+# `futures_core::Stream` for `Session::events`; the async core needs no feature.
+futures = ["dep:futures-core"]
+# `AsyncSession` and task spawning on a Tokio runtime (not on WebAssembly).
+tokio = ["futures", "dep:tokio"]
 # Grammar-backed TextArea syntax profiles with the packaged Tree-sitter catalog.
 syntax = [
     "dep:streaming-iterator",
@@ -48,6 +52,7 @@ syntax = [
 ]
 
 [dependencies]
+futures-core = { version = "0.3.31", optional = true, default-features = false, features = ["std"] }
 getrandom = { version = "=0.4.3", optional = true }
 tiny_http = { version = "=0.12.0", optional = true }
 streaming-iterator = { version = "=0.1.9", optional = true }
@@ -84,6 +89,7 @@ zune-jpeg = { version = "0.5.15", default-features = false }
 # Terminal I/O; WebAssembly builds paint through the browser protocol instead.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 crossterm = "0.29"
+tokio = { version = "1.54", optional = true, default-features = false, features = ["rt"] }
 
 [target.'cfg(windows)'.dependencies]
 # The C runtime's `localtime_s` for header clocks.
@@ -91,15 +97,25 @@ libc = "0.2.191"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
+# Already in Crossterm's tree; wakes event-loop waits on terminal resize.
+signal-hook-registry = "1.4.8"
 termina = { version = "0.4.0", optional = true }
 termion = { version = "4.0.6", optional = true }
 termwiz = { version = "0.23.3", optional = true }
 
 [dev-dependencies]
+# The async example and Tokio stream tests (with the `tokio` feature).
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "sync", "time"] }
 # A caller-provided grammar outside the packaged catalog.
 tree-sitter-powershell = "=0.26.6"
 # The same language as a packaged grammar, built separately for replacement tests.
 tree-sitter-json = "=0.24.8"
+# The event stream tests poll `Session::events` as a `Stream`.
+futures-core = { version = "0.3.31", default-features = false, features = ["std"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+# The readiness tests wait on the session's file descriptor with poll(2).
+libc = "0.2.191"
 
 [[example]]
 name = "browser"
@@ -108,3 +124,7 @@ required-features = ["browser"]
 [[example]]
 name = "syntax_grammar"
 required-features = ["syntax"]
+
+[[example]]
+name = "async_dashboard"
+required-features = ["tokio"]

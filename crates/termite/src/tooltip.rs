@@ -182,6 +182,15 @@ impl Session {
     }
 
     /// Reveal a pending tooltip whose dwell has elapsed on the session clock.
+    /// The session-clock time at which a pending tooltip appears.
+    pub(crate) fn tooltip_reveal_time(&self) -> Option<Duration> {
+        self.tooltip
+            .request
+            .as_ref()
+            .filter(|request| !request.visible)
+            .map(|request| request.requested.saturating_add(self.tooltip.options.delay))
+    }
+
     pub(crate) fn reveal_due_tooltip(&mut self, now: Duration) {
         let delay = self.tooltip.options.delay;
         if let Some(request) = &mut self.tooltip.request

@@ -139,6 +139,13 @@ enum Request {
     AdvanceClock {
         millis: u64,
     },
+    Post {
+        tag: u64,
+        payload: Option<String>,
+    },
+    PollPosted,
+    Wake,
+    NextDeadline,
     Timer {
         owner: Key,
         delay_ms: u64,
@@ -4075,6 +4082,14 @@ pub fn open(request: &str) -> Result<Session, DocumentError> {
     Ok(Session::open(request.options, Theme::default())?)
 }
 
+/// Whole milliseconds, rounded up so a loop that sleeps this long finds the
+/// deadline due.
+fn deadline_millis(deadline: Duration) -> u64 {
+    let millis = deadline.as_millis();
+    let rounded = millis + u128::from(!deadline.subsec_nanos().is_multiple_of(1_000_000));
+    u64::try_from(rounded).unwrap_or(u64::MAX)
+}
+
 /// Execute one UTF-8 JSON dashboard command on the session owner.
 ///
 /// See the dashboard document protocol for request fields and response shapes.
@@ -4339,6 +4354,24 @@ impl Request {
                 session.advance_clock(Duration::from_millis(millis))?;
                 json!(null)
             }
+            Self::Post { tag, payload } => {
+                session.post(tag, payload)?;
+                json!(null)
+            }
+            Self::PollPosted => session.poll_posted()?.map_or(Value::Null, |message| {
+                let mut reply = json!({ "tag": message.tag });
+                if let Some(payload) = message.payload {
+                    reply["payload"] = json!(payload);
+                }
+                reply
+            }),
+            Self::Wake => {
+                session.wake()?;
+                json!(null)
+            }
+            Self::NextDeadline => json!({
+                "deadline_ms": session.next_deadline()?.map(deadline_millis),
+            }),
             Self::Timer {
                 owner,
                 delay_ms,

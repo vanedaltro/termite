@@ -705,6 +705,24 @@ timings, and edit the stylesheet while the app runs. The inspector listens
 only on 127.0.0.1 behind a random token and stays off unless you turn it on.
 [Live inspector guide](docs/devtools.md)
 
+## Drive it from async code and other threads
+
+A session can wake up for other threads and other event loops. Any thread
+can wake a blocked poll or post a tagged message (with an optional JSON or
+text payload) back to the UI thread, `next_deadline` says how long a loop
+may sleep, and an opt-in wait handle (a file descriptor on Unix, an event
+`HANDLE` on Windows) lets asyncio, epoll or `WaitForMultipleObjects` wait on
+the session next to their own sources. Rust gets an executor-agnostic
+`next_event` future and event stream, and the `tokio` feature adds
+`AsyncSession`, whose spawned tasks post their results to the UI loop:
+
+```sh
+just async-dashboard   # Tokio tasks stream simulated service latency into a live chart
+```
+
+C, C++, Python, Go and Lua wrap the same calls.
+[Async and event-loop guide](docs/async.md)
+
 ## Verify the language bindings
 
 The [source installation guide](docs/install.md) shows how to use a
