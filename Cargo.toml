@@ -1,11 +1,15 @@
 [workspace]
 members = [
     "crates/termite",
+    "crates/termite-bench",
     "crates/termite-ffi",
     "crates/termite-render",
     "crates/termite-web",
     "examples/embedded",
 ]
+# The cross-framework comparison apps are separate projects with their own
+# lockfiles, so Ratatui never enters this workspace's dependency graph.
+exclude = ["benchmarks"]
 resolver = "3"
 
 [workspace.package]

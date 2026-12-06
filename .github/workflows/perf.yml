@@ -1,0 +1,103 @@
+name: Performance
+
+# The criterion frame benchmarks (crates/termite-bench) on every pull
+# request, against the base branch measured on the same runner. The job fails
+# when a gated benchmark is more than 15% slower; tests/verify_benchmarks.py
+# and docs/benchmarks.md describe the noise handling. The cross-framework
+# comparison with Ratatui and Textual (benchmarks/compare) runs only by hand.
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      compare:
+        description: Also run the cross-framework comparison with Ratatui and Textual
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  criterion:
+    runs-on: ubuntu-24.04
+    env:
+      CRITERION_HOME: ${{ github.workspace }}/target/criterion-runs
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the regression gate and the comparison runner
+        run: |
+          python3 tests/verify_benchmarks.py --self-test
+          python3 benchmarks/compare/run.py --self-test
+      - name: Build the benchmarks of the change and of the base branch
+        id: build
+        run: |
+          bench_binary() {
+            cargo bench --locked -p termite-bench --bench frames --no-run --message-format=json \
+              | python3 -c 'import json, sys
+          for line in sys.stdin:
+              message = json.loads(line)
+              if message.get("reason") == "compiler-artifact" and message["target"]["name"] == "frames" and message.get("executable"):
+                  print(message["executable"])'
+          }
+          cp "$(bench_binary | tail -n 1)" "$RUNNER_TEMP/frames-pr"
+          base="origin/${GITHUB_BASE_REF:-main}"
+          git worktree add "$RUNNER_TEMP/base" "$base"
+          if [ -d "$RUNNER_TEMP/base/crates/termite-bench" ]; then
+            # Share the target directory so the base build reuses the dependencies.
+            (cd "$RUNNER_TEMP/base" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" bench_binary | tail -n 1 > "$RUNNER_TEMP/base-binary")
+            cp "$(cat "$RUNNER_TEMP/base-binary")" "$RUNNER_TEMP/frames-main"
+            echo "baseline=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$base has no benchmarks yet; measuring the change without a gate."
+            echo "baseline=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Measure three interleaved rounds
+        run: |
+          for round in 1 2 3; do
+            if [ "${{ steps.build.outputs.baseline }}" = true ]; then
+              "$RUNNER_TEMP/frames-main" --bench --noplot --save-baseline "main-$round"
+            fi
+            "$RUNNER_TEMP/frames-pr" --bench --noplot --save-baseline "pr-$round"
+          done
+      - name: Fail on regressions beyond 15% in the gated benchmarks
+        if: steps.build.outputs.baseline == 'true'
+        run: |
+          python3 tests/verify_benchmarks.py --criterion "$CRITERION_HOME" \
+            --round main-1:pr-1 --round main-2:pr-2 --round main-3:pr-3 | tee "$RUNNER_TEMP/gate.txt"
+          { echo '```'; cat "$RUNNER_TEMP/gate.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: criterion
+          path: target/criterion-runs
+          if-no-files-found: ignore
+
+  compare:
+    # Ratatui, Termite (Rust and Python) and Textual on the same apps, driven
+    # through a pseudo-terminal. Manual only: it downloads Textual and takes
+    # several minutes.
+    if: github.event_name == 'workflow_dispatch' && inputs.compare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Build the apps and the Textual environment
+        run: python3 benchmarks/compare/run.py --build
+      - name: Run the comparison
+        run: |
+          python3 benchmarks/compare/run.py --json "$RUNNER_TEMP/compare.json" --markdown \
+            | tee "$RUNNER_TEMP/compare.md"
+          { echo '```'; cat "$RUNNER_TEMP/compare.md"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compare
+          path: ${{ runner.temp }}/compare.json

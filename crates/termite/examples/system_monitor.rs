@@ -93,7 +93,7 @@ const SORT: u64 = 3;
 const PAUSE: u64 = 4;
 
 const ROOT: u64 = 100;
-const UPTIME: u64 = 104;
+pub(crate) const UPTIME: u64 = 104;
 const STATE: u64 = 105;
 pub(crate) const CLOCK: u64 = 110;
 pub(crate) const CPU_BIG: u64 = 111;
