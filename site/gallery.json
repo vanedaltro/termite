@@ -1,6 +1,13 @@
 [
   {
-    "image": "app-monitor.png", "width": 2400, "height": 1664, "teaser": true,
+    "image": "app-system-monitor.png", "width": 1920, "height": 1408, "teaser": true,
+    "title": "System monitor",
+    "caption": "A btop-style showcase over a seeded simulation: a big-digit clock and headlines, an interactive CPU history with a crosshair tooltip, a 90% alert line and the load average on a second Y axis, a live network chart that new samples are appended to, a per-core heatmap, stacked memory bars, a latency histogram, box plots and a process table. Breakpoints collapse panels on small terminals, and it also runs in the WebAssembly playground.",
+    "alt": "Termite system monitor with a big-digit clock and CPU, memory and network headlines, an interactive CPU chart with a crosshair tooltip and a 90% alert line, a live network chart, a per-core heatmap, stacked memory bars, a latency histogram, box plots and a process table",
+    "command": "just app system_monitor"
+  },
+  {
+    "image": "app-monitor.png", "width": 2400, "height": 1664,
     "title": "Database monitor",
     "caption": "Five bordered stat panels, a one-row sparkline with per-sample colors, tabs with an animated track, four Braille line charts with tick-labelled axes and overlay legends, and a job table with styled cells.",
     "alt": "Termite database monitor with five stat panels, a load strip, four Braille time-series charts and a job table",

@@ -7,7 +7,7 @@
 // SITE_WITH_WASM is `python3 site/build.py --wasm termite_web.wasm --out DIR`
 // output; SITE_WITHOUT_WASM, when given, is a build without --wasm. The check
 // serves each directory over HTTP, opens the playground, clicks and types into
-// the calculator, counter and to-do demos, and reads the result back from the
+// the calculator, counter, to-do and system monitor demos, and reads the result back from the
 // painted DOM cells. Without the module it expects the fallback notes. Needs
 // Playwright with Chromium on NODE_PATH.
 
@@ -138,6 +138,29 @@ async function verifyTodo(page) {
     console.log("WebAssembly to-do list: typing, Enter and clicks add and tick tasks");
 }
 
+async function verifyMonitor(page) {
+    const frame = await demoFrame(page, "monitor");
+    let rows = await waitForText(frame, /termite sysmon/, "monitor start");
+    const uptime = () => (rows.join("\n").match(/up 3d (\d\d:\d\d:\d\d)/) || [])[1];
+    const first = uptime();
+    assert.ok(first, `no uptime:\n${rows.join("\n")}`);
+    assert.ok(rows.some((row) => /CPU · last 3 min/.test(row)), rows.join("\n"));
+    // The heartbeat alone advances the clock, and the monitor samples each new second.
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline && uptime() === first) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        rows = await screenText(frame);
+    }
+    assert.notEqual(uptime(), first, "the monitor did not update while idle");
+    // Give it the keyboard, then open the key help.
+    await clickText(page, frame, "termite sysmon");
+    await page.keyboard.type("?");
+    await waitForText(frame, /close this help/, "monitor help");
+    await page.keyboard.type("?");
+    await waitForText(frame, /Processes · by CPU/, "monitor help closed");
+    console.log(`WebAssembly system monitor: sampled ${first} then ${uptime()} while idle, and ? toggled the help`);
+}
+
 async function verifyHeartbeat(page, origin) {
     // The painter's heartbeat keeps sending refresh packets while idle; each one
     // advances the session clock (crates/termite-web/tests/demos.rs checks the clock).
@@ -164,7 +187,7 @@ async function verifyErrors(page, origin) {
 
 async function verifyMissing(page, origin) {
     await page.goto(`${origin}/playground.html`);
-    assert.equal(await page.locator(".demo-missing").count(), 3);
+    assert.equal(await page.locator(".demo-missing").count(), 4);
     assert.equal(await page.locator(".demo iframe").count(), 0);
     assert.match(await page.textContent(".demo-missing .note"), /just wasm/);
     await page.goto(`${origin}/demo/index.html?app=calculator`);
@@ -196,11 +219,13 @@ async function main() {
         await page.goto(`${origin}/index.html`);
         const landing = await demoFrame(page, "calculator");
         await waitForText(landing, /[C÷]/, "landing calculator");
-        console.log("Landing page: the live calculator paints");
+        assert.equal(await page.locator('.hero img[src$="app-system-monitor.png"]').count(), 1);
+        console.log("Landing page: the system monitor screenshot shows and the live calculator paints");
         await page.goto(`${origin}/playground.html`);
         await verifyCalculator(page);
         await verifyCounter(page);
         await verifyTodo(page);
+        await verifyMonitor(page);
         await verifyHeartbeat(page, origin);
         await verifyErrors(page, origin);
         assert.deepEqual(errors, []);

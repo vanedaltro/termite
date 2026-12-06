@@ -2417,12 +2417,78 @@ def verify_live_series(binary):
         os.close(slave)
 
 
+def verify_system_monitor(binary):
+    """The system monitor samples the live clock, collapses panels and quits on `q`.
+
+    A wide PTY runs `--ticks 3`: the first frame paints every panel, each new
+    second is reported on standard error, and the later frames are much
+    smaller than the first because appends and rebuilds repaint only changed
+    cells. A narrow PTY hides the side panels, and `q` exits cleanly.
+    """
+    import select
+
+    def run(size, arguments, until, keys=b""):
+        master, slave = pty.openpty()
+        before = termios.tcgetattr(slave)
+        process = None
+        try:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", size[1], size[0], 0, 0))
+            process = subprocess.Popen(
+                [binary, *arguments], stdin=slave, stdout=slave,
+                stderr=subprocess.PIPE, start_new_session=True,
+            )
+            terminal, trace, frames = bytearray(), bytearray(), []
+            deadline = time.monotonic() + 30
+            while until not in (trace if until.startswith(b"tick") else terminal):
+                wait = deadline - time.monotonic()
+                assert wait > 0, f"missing {until!r}: {bytes(trace)!r} {bytes(terminal[-300:])!r}"
+                error = process.stderr.fileno()
+                ready = select.select([error, master], [], [], wait)[0]
+                if master in ready:
+                    terminal.extend(os.read(master, 65536))
+                if error in ready:
+                    chunk = os.read(error, 65536)
+                    assert chunk, f"exited before {until!r}: {bytes(trace)!r}"
+                    trace.extend(chunk)
+                    frames.append(len(terminal))
+            drain(master, terminal)
+            if keys:
+                os.write(master, keys)
+            while process.poll() is None and time.monotonic() < deadline:
+                drain(master, terminal)
+            assert process.wait(timeout=10) == 0, process.stderr.read()
+            assert termios.tcgetattr(slave) == before
+            return bytes(terminal), frames
+        finally:
+            if process is not None:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                process.stderr.close()
+            os.close(master)
+            os.close(slave)
+
+    terminal, ticks = run((120, 44), ["--ticks", "3"], b"tick 3\n")
+    for text in ("termite sysmon", "Per-core load", "Processes", "alert 90%", "link 100 MB/s"):
+        assert text.encode() in terminal, (text, terminal[:400])
+    first = ticks[0]
+    later = [b - a for a, b in zip(ticks, ticks[1:] + [len(terminal)])]
+    assert max(later) * 2 < first, (first, later)
+    terminal, _ = run((72, 32), [], b"termite sysmon", keys=b"q")
+    assert b"Per-core load" not in terminal and b"Processes" in terminal, terminal[:400]
+    print(f"System monitor: first frame {first} bytes, later seconds at most {max(later)} bytes; "
+          "narrow layout and q verified")
+
+
 if __name__ == "__main__" and sys.argv[1] == "--devtools":
     dashboard = Path(sys.argv[2]).resolve()
     verify_live_inspect_mode([dashboard], dashboard.parent)
 elif __name__ == "__main__" and sys.argv[1] == "--live-series":
     # python3 tests/verify_transport.py --live-series target/debug/examples/live
     verify_live_series(Path(sys.argv[2]).resolve())
+elif __name__ == "__main__" and sys.argv[1] == "--system-monitor":
+    # python3 tests/verify_transport.py --system-monitor target/debug/examples/system_monitor
+    verify_system_monitor(Path(sys.argv[2]).resolve())
 elif __name__ == "__main__" and sys.argv[1] == "--live":
     # python3 tests/verify_transport.py --live target/debug/examples/dashboard_replay
     dashboard = Path(sys.argv[2]).resolve()

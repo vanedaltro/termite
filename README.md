@@ -366,7 +366,7 @@ These captures show frames rendered by Termite's bundled examples.
 
 ### Example apps
 
-Five standalone examples show complete application layouts built only from public APIs. Each one runs interactively in a terminal and exports a fixed frame with `--svg`, so the captures below are the same on every run. [Run the example apps](#run-the-example-apps)
+These standalone examples show complete application layouts built only from public APIs. Each one runs interactively in a terminal and exports a fixed frame with `--svg`, so the captures below are the same on every run. [Run the example apps](#run-the-example-apps)
 
 #### Tool launcher
 
@@ -379,6 +379,12 @@ A Braille drawing beside styled header text with underlined links, a row of rece
 A floating method select, a URL field, a gradient progress bar and a Send button above a collection tree with colored method prefixes. The request panel holds tabs with an animated tab track, a header table with alternating row colors, and a key field whose completion provider fills both the dimmed inline completion and a suggestion list below it. The response panel shows a read-only, line-numbered JSON document with lexical colors and a highlighted cursor line, a status row with a checkbox and a second select, and a styled border title and subtitle. No request is sent; the response is fixed text.
 
 ![Termite request console with a collection tree, a header table, a key field with suggestions, and a line-numbered JSON response](docs/screenshots/app-requests.png)
+
+#### System monitor
+
+A btop-style showcase that uses the chart features together over a seeded simulation driven by the session clock: a big-digit clock and CPU, memory and network headlines, an interactive CPU history with a crosshair tooltip, zoom and pan, a dashed 90% alert line and the load average on a second Y axis, a live network chart that each second's sample is appended to, a per-core heatmap over time, stacked memory bars, a latency histogram, per-endpoint box plots and a process table. Breakpoint classes collapse panels on narrow or short terminals, `--no-color` shows the pattern fallbacks, and the same code runs in the website's WebAssembly playground. A Python port in [`examples/python/monitor.py`](examples/python/monitor.py) drives the same dashboard through the scene protocol. Run it with `just app system_monitor`.
+
+![Termite system monitor with a big-digit clock and CPU, memory and network headlines, an interactive CPU chart with a crosshair tooltip and a 90% alert line, a live network chart, a per-core heatmap, stacked memory bars, a latency histogram, box plots and a process table](docs/screenshots/app-system-monitor.png)
 
 #### Database monitor
 
@@ -538,6 +544,7 @@ other toolchains; `just consumers` finds Homebrew's `lua@5.4` by itself.
 cargo run --locked -p termite-tui --example launcher
 cargo run --locked -p termite-tui --example requests
 cargo run --locked -p termite-tui --example monitor
+cargo run --locked -p termite-tui --example system_monitor
 cargo run --locked -p termite-tui --example calculator
 ```
 
@@ -546,7 +553,10 @@ calculator. In the request console, Right accepts the key field's completion.
 The collection tree starts with its folders open; Left closes the folder under
 the cursor and Right opens it again. Add `--svg` to export a fixed
 frame to standard output: 120 × 40 for the launcher and request console,
-150 × 52 for the monitor and 78 × 29 for the calculator.
+150 × 52 for the monitor, 120 × 44 for the system monitor and 78 × 29 for
+the calculator. In the system monitor, Tab focuses the CPU chart (arrows move
+its crosshair, `+` and `-` zoom, `h` and `l` pan, `0` resets), `s` sorts the
+processes, Space pauses and `?` lists the keys.
 
 ## Run the Array 07 showcase
 

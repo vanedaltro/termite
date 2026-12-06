@@ -400,7 +400,8 @@ def gallery(root, teaser=False):
 
 
 # Demos the WebAssembly module provides (crates/termite-web DEMOS): fallback screenshot and terminal rows.
-DEMOS = {"calculator": ("app-calculator.png", 29), "counter": (None, 6), "todo": ("tutorial-4.png", 18)}
+DEMOS = {"calculator": ("app-calculator.png", 29), "counter": (None, 6),
+         "monitor": ("app-system-monitor.png", 44), "todo": ("tutorial-4.png", 18)}
 DEMO_FILES = ("index.html", "termite-web.js")
 PAINTER = ("crates/termite/src/browser/app.js", "crates/termite/src/browser/style.css")
 

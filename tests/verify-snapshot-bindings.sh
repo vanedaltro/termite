@@ -28,6 +28,8 @@ TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \
     "${PYTHON:-python3}" tests/python/test_live_series.py
 TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \
     "${PYTHON:-python3}" tests/python/test_chart_axes.py
+TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \
+    "${PYTHON:-python3}" tests/python/test_monitor.py
 
 go="${GO:-go}"
 if command -v "$go" >/dev/null 2>&1; then
