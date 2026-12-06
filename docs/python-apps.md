@@ -163,7 +163,10 @@ a mounted widget, and `widget.display = False` hides it with
 Without a `THEME`, the app registers the dark palette's `$accent`,
 `$primary`, `$secondary`, `$foreground`, `$background`, `$surface`,
 `$panel`, `$boost`, `$success`, `$warning`, `$error` and `$muted` colors as
-stylesheet tokens. Set `THEME = "dark"` or `"light"` to use a full theme.
+fallback stylesheet tokens (`DEFAULT_TOKENS`). A fallback sits below any
+palette, so `action_toggle_dark` (or any later theme switch) replaces
+every one of them. Set `THEME = "dark"` or `"light"` to start with a full
+theme, which also sets the screen background and widget styles.
 
 A stylesheet error raises `StylesheetError` at startup with the source
 (`App.CSS`, a file, or `Widget.DEFAULT_CSS`), line and column. Start the
@@ -317,14 +320,21 @@ toast; severity is `information`, `warning` or `error`.
 ## Async handlers and workers
 
 Message handlers, `watch_*` methods, actions, `on_mount`, `on_unmount`,
-timer callbacks and screen callbacks may be `async def`. The message pump
-awaits them one at a time, in order: the next message, and the remaining
-handlers of the same message as it bubbles, wait until an awaited handler
-returns, so `message.stop()` after an `await` still ends the bubbling. The
-interface repaints while a handler awaits, so a handler can show "Loading"
-before it awaits. An async watcher runs right after the handler that
-changed the attribute, as Textual's `call_next` does. Keep long work out of
-handlers: input waits while a handler awaits.
+timer callbacks and screen callbacks may be `async def`. As in Textual,
+every node (the app, each screen and each widget) has its own message
+pump. A pump awaits its node's handlers one at a time, in order: the
+node's next message, action, timer tick or `call_later` callback waits
+until an awaited handler returns, and so do the remaining handlers of the
+same message as it bubbles, so `message.stop()` after an `await` still
+ends the bubbling. Other nodes do not wait: while one widget's handler
+awaits, input, key bindings, other widgets' handlers, timers and repaints
+keep flowing. An async watcher runs right after the handler that changed
+the attribute, as Textual's `call_next` does. A timer whose node is busy
+runs once when the node is free, however many ticks fell due. Removing a
+widget cancels its running handler and drops its queued messages. The
+[event-loop guide](async.md#concurrent-handlers-in-the-python-app-layer)
+describes the model in detail. Long work still belongs in `@work`: it
+does not hold back the node that started it.
 
 Workers run work in the background. Decorate a method with `@work`;
 calling it starts the work and returns a `Worker`:
@@ -439,7 +449,13 @@ asyncio.run(test_counter())
 
 The pilot also has `type`, `paste`, `hover`, `resize`, `exit(result)`,
 `screen_text`, `snapshot_text` and `call`; `click(selector, offset=(x, y))`
-clicks a cell relative to a widget. It needs no test framework: run the
+clicks a cell relative to a widget. `await pilot.wait_until(predicate,
+timeout=10)` lets the app run until a condition holds, for asynchronous
+work the other methods would wait for too long: they wait until every
+handler has finished, so to test a handler that awaits something the test
+controls, inject input with `pilot.call("inject_interaction", ...)` or
+move the clock with `pilot.call("advance_clock", ...)` and wait for the
+effect with `wait_until`. Use it instead of fixed sleeps. It needs no test framework: run the
 coroutine with `asyncio.run`, or mark it `@pytest.mark.asyncio` when
 pytest-asyncio is installed. `run_test(thread_waiter=True)` waits on the
 session handle in a helper thread, as Windows does, on any platform.

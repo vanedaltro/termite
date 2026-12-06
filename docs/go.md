@@ -107,7 +107,11 @@ go run ./examples/app_counter --headless  # scripted; prints the last frame
 
 Without `WithTheme`, `Open` registers the same color tokens as the Python
 layer (`$accent`, `$primary`, `$surface`, ...; see `tui.DefaultTokens`),
-and `tui.BaseStylesheet` docks headers and footers.
+and `tui.BaseStylesheet` docks headers and footers. The default tokens are
+fallbacks (ABI 1.NEXT): switching to a theme later, for example with
+`app.Call("switch_theme", map[string]any{"name": "light"})`, replaces all
+of them, while `WithToken` colors are explicit overrides that every theme
+keeps.
 
 ## Building scenes
 

@@ -1,0 +1,13 @@
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"label","key":2,"id":"panel","text":"P"},{"kind":"label","key":3,"id":"pinned","text":"A"}]}},"expect":{}}
+{"request":{"op":"token","name":"panel","color":19412295,"fallback":true},"expect":null}
+{"request":{"op":"token","name":"boost","color":20334172,"fallback":true},"expect":null}
+{"request":{"op":"token","name":"accent","color":23189199,"fallback":true},"expect":null}
+{"request":{"op":"token","name":"accent","color":17900084},"expect":null}
+{"request":{"op":"stylesheet","css":"#panel { background: $panel; color: $boost; }\n#pinned { color: $accent; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":20334172,"background":19412295}],[0,1,{"foreground":17900084}]]}
+{"request":{"op":"theme_state"},"expect":{"name":null,"appearance":null,"tokens":{"accent":17900084,"boost":20334172,"panel":19412295}}}
+{"request":{"op":"switch_theme","name":"light"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":31188465,"background":31845363}],[0,1,{"foreground":17900084}]]}
+{"request":{"op":"theme_state"},"expect":{"name":"light","tokens":{"accent":17900084,"boost":31188465,"panel":31845363}}}
+{"request":{"op":"switch_theme","name":"dark"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[0,0,{"foreground":20334172,"background":19412295}],[0,1,{"foreground":17900084}]]}

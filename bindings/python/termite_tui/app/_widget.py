@@ -268,7 +268,7 @@ class DOMNode:
     def _handle_result(self, result: Any) -> None:
         app = self._app_or_none()
         if app is not None:
-            app._handle_result(result)
+            app._handle_result(result, self)
         elif hasattr(result, "__await__"):
             raise TypeError("an async handler needs an asyncio-driven app")
 
@@ -779,11 +779,11 @@ class Widget(DOMNode):
         return timer
 
     def call_later(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool:
-        """Run ``callback`` after the current message has been handled."""
+        """Run ``callback`` after this widget's current work, in its message pump."""
         app = self._app
         if app is None:
             return False
-        return app.call_later(callback, *args, **kwargs)
+        return app._schedule_call_later(self, callback, args, kwargs)
 
     def call_after_refresh(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool:
         return self.call_later(callback, *args, **kwargs)
