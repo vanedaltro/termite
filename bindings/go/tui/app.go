@@ -136,7 +136,7 @@ func (app *App) setup() error {
 			return err
 		}
 	}
-	// DefaultTokens are fallbacks (ABI 1.NEXT): a theme selected later
+	// DefaultTokens are fallbacks (ABI 1.137): a theme selected later
 	// replaces every one of them. WithToken colors are explicit overrides.
 	tokens := map[string]uint32{}
 	fallback := map[string]bool{}

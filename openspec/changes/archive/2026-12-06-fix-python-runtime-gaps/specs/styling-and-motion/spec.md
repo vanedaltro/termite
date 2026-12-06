@@ -2,7 +2,7 @@
 
 ### Requirement: Fallback color tokens
 
-A session SHALL accept fallback color tokens (`token` with `"fallback": true`, ABI 1.NEXT, and `Session::set_fallback_color_token` in Rust) that resolve like explicit tokens while no selected palette defines the name. Tokens SHALL resolve in the order fallback, then selected palette, then explicit session tokens, so a palette switch replaces every fallback the palette defines and explicit tokens keep precedence. A `token` request without the field SHALL behave as before.
+A session SHALL accept fallback color tokens (`token` with `"fallback": true`, ABI 1.137, and `Session::set_fallback_color_token` in Rust) that resolve like explicit tokens while no selected palette defines the name. Tokens SHALL resolve in the order fallback, then selected palette, then explicit session tokens, so a palette switch replaces every fallback the palette defines and explicit tokens keep precedence. A `token` request without the field SHALL behave as before.
 
 #### Scenario: A theme switch replaces every fallback
 

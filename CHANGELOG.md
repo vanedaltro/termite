@@ -118,7 +118,7 @@ operations, so clients built against an older 1.x ABI keep working.
 - The website's Python quick start and tutorial use the application layer
   only: the counter on the start page and the to-do list with a headless
   pilot test in the tutorial.
-- Fallback color tokens (ABI 1.NEXT): `{"op":"token", ..., "fallback": true}`
+- Fallback color tokens (ABI 1.137): `{"op":"token", ..., "fallback": true}`
   and `Session::set_fallback_color_token` register a token below the
   selected palette, so a theme switch replaces it while explicit tokens
   still win. Replay fixture `theme-fallback-tokens`.

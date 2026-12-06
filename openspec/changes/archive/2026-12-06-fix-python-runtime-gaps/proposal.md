@@ -31,7 +31,7 @@ Milestone 8 shipped with four known gaps:
 - The root cause of the theme bug: the Python and Go layers registered
   their default colours as explicit session tokens, which by design
   override every palette. The `token` operation gains `"fallback": true`
-  (ABI 1.NEXT) and Rust gains `Session::set_fallback_color_token`: a
+  (ABI 1.137) and Rust gains `Session::set_fallback_color_token`: a
   fallback token sits below the selected palette, so `switch_theme`
   replaces it. The Python `DEFAULT_TOKENS` and Go `tui.DefaultTokens` are
   registered as fallbacks. Without the field, `token` behaves as before.
@@ -54,7 +54,7 @@ Milestone 8 shipped with four known gaps:
 - Code: `bindings/python/termite_tui/app/_app.py`, `_pump.py`,
   `_widget.py`, `_pilot.py`; `crates/termite/src/{stylesheet,lib,document}.rs`;
   `bindings/go/tui/app.go`; `crates/termite/examples/async_dashboard.rs`.
-- Protocol: one optional field on `token` (ABI 1.NEXT); every existing
+- Protocol: one optional field on `token` (ABI 1.137); every existing
   fixture replays unchanged and every existing snapshot is unchanged.
 - The stopwatch keeps `THEME = "dark"`: it selects the full dark theme
   (screen background and widget styles), which an app without a theme does
