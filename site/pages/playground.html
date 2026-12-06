@@ -1,5 +1,5 @@
 <!-- title: Playground -->
-<!-- description: Termite example apps compiled to WebAssembly and running live in your browser, with no server: the calculator, the quick-start counter and the tutorial to-do list. -->
+<!-- description: Termite example apps compiled to WebAssembly and running live in your browser, with no server: the system monitor, the calculator, the quick-start counter and the tutorial to-do list. -->
 <!-- nav: playground -->
 <div class="page-head">
   <h1>Playground</h1>
@@ -10,6 +10,21 @@
 </div>
 
 <div class="playground">
+  <section aria-labelledby="monitor">
+    <h2 id="monitor">System monitor</h2>
+    <p>A btop-style dashboard over a simulated machine: a big-digit clock and headline numbers, an interactive CPU
+      history with an alert line and the load average on a second axis, a live network chart that each second is
+      appended to, a per-core heatmap, stacked memory bars, a latency histogram and box plots, and a process table.
+      Click it, then press <kbd>Tab</kbd> for the CPU chart: <kbd>←</kbd> <kbd>→</kbd> move the crosshair,
+      <kbd>+</kbd> <kbd>-</kbd> or the wheel zoom, <kbd>h</kbd> <kbd>l</kbd> or a drag pan and <kbd>0</kbd> resets.
+      <kbd>s</kbd> sorts the processes, <kbd>Space</kbd> pauses and <kbd>?</kbd> shows the keys.
+      Source: <a href="{{gh:crates/termite/examples/system_monitor.rs}}">system_monitor.rs</a>.</p>
+    <div class="window">
+      <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>just app system_monitor</span></div>
+      <!-- demo: monitor "the system monitor" -->
+    </div>
+  </section>
+
   <section aria-labelledby="calculator">
     <h2 id="calculator">Calculator</h2>
     <p>Large digits over a grid of styled buttons. Click the keys, or type digits, <kbd>.</kbd>,

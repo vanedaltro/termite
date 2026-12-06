@@ -180,6 +180,13 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: tests/verify-snapshot-bindings.sh
+      - name: Drive the system monitor example in a pseudo-terminal
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+          TERM: xterm-256color
+        run: |
+          cargo build --locked -p termite-tui --example system_monitor
+          python3 tests/verify_transport.py --system-monitor target/debug/examples/system_monitor
       - name: Test optional syntax profiles
         env:
           RUSTUP_TOOLCHAIN: 1.88.0

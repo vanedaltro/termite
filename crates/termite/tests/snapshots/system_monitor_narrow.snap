@@ -1,0 +1,83 @@
+termite snapshot v1 72x32
+-- text
+| ◆ termite sysmon            up 3d 04:12:00      ● LIVE                 |
+|                                                                        |
+| LOCAL TIME                        CPU                                  |
+|  █  ███   ███ ███   ███ ███                                ███  █  █ █ |
+| ██  █ █ █   █   █ █ █ █ █ █                                █ █ ██    █ |
+|  █  █ █   ███ ███   █ █ ███                                ███  █   █  |
+|  █  █ █ █ █   █   █ █ █ █ █                                  █  █  █   |
+| ███ ███   ███ ███   ███ ███                                ███ ███ █ █ |
+| ╭  CPU · last 3 min · load avg (R)  ─────────────────────────────────╮ |
+| │ 100%│┌───────────┐                                             ⣀│8 │ |
+| │     ││⣿ cpu % (L)│╌╌╌╌⢀⣾⣿⣿⣿⣿⣷⡀╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌ alert 90% ⣿│  │ |
+| │     ││⣿ load (R) │    ⣾⣿⣿⣿⣿⣿⣿⣷                               ⣿⣿⣿│  │ |
+| │     │└───────────┘   ⢰⣿⣿⣿⣿⣿⣿⣿⣿⡦⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⢤⣀                 ⢸⣿⣿⣿│  │ |
+| │  50%│⠒⠢⢄⡀           ⢀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿            ⠉⠑⠢⢄⣀            ⣾⣿⣿⣿│4 │ |
+| │     │⣶⣶⣤⣬⣕⣲⣒⣶⣶⣶⣶⣶⣿⣿⣷⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣾⣾⣾⣿⣶⣶⣶⣶⣿⣿⣷⣦⣦⣤⣤⣼⣯⣶⣶⣶⣶⣶⣶⣶⣶⣲⣤⣼⣿⣿⣿⣿│  │ |
+| │     │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│  │ |
+| │     │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│  │ |
+| │   0%│⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿│0 │ |
+| │     └───────────────────────────────────────────────────────────┘  │ |
+| │     -3m                -2m                 -1m                now  │ |
+| ╰────────────────────────────────────────────────────────────────────╯ |
+| ╭  Processes · by CPU (s)  ──────────────────────────────────────────╮ |
+| │ PID     USER      CPU%   MEM    COMMAND                            │ |
+| │ 48211   dev       344.9   1.9G  rustc --crate-name termite         │ |
+| │ 48230   dev       341.8   0.3G  cargo build --workspace            │ |
+| │ 5120    dev        29.3   4.4G  python3 train.py --epochs 40       │ |
+| │ 3302    dev         9.9   3.1G  rust-analyzer                      │ |
+| │ 1187    postgres    8.1   2.4G  postgres: checkpointer             │ |
+| │ 2210    dev         7.8   0.8G  node vite --port 5173              │ |
+| │ 912     www         4.5   0.2G  nginx: worker process              │ |
+| ╰────────────────────────────────────────────────────────────────────╯ |
+| Tab chart · ←→ cursor · +/- zoom · h/l pan · 0 reset · s sort · Space  |
+-- styles
+|ABBBBBBBBBBBBBBBBCCCCCCCCCCCCDDDDDDDDDDDDDDCCCCCCBBBBBBCCCCCCCCCCCCCCCCA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AFGFFGGGFFFGGGFGGGFFFGGGFGGGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHHHFFHFFHFHA|
+|AGGFFGFGFGFFFGFFFGFGFGFGFGFGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHFHFHHFFFFHA|
+|AFGFFGFGFFFGGGFGGGFFFGFGFGGGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHHHFFHFFFHFA|
+|AFGFFGFGFGFGFFFGFFFGFGFGFGFGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFFHFFHFFHFFA|
+|AGGGFGGGFFFGGGFGGGFFFGGGFGGGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHHHFHHHFHFHA|
+|AHIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHA|
+|AHAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEHEEAHA|
+|AHAEEEEEEHEHHHHHHHHHEJJJJHHHHHHHHJJJJJJJJJJJJJJJJJJJJJJKKKKKKKKKKKHEAAHA|
+|AHAEEEEEELELLLLLLLLEEEEEEHHHHHHHHEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEHHHEAAHA|
+|AHAEEEEEEEEEEEEEEEEEEEEEHHHHHHHLLLLLLLLLLLLLLLEEEEEEEEEEEEEEEEEHHHHEAAHA|
+|AHAEEEEELLLLEEEEEEEEEEEHHHHLLLLLHHEEEEEEEEEEEELLLLLEEEEEEEEEEEEHHHLEEAHA|
+|AHAEEEEEHHHLLLLLLLLLLLLLLLLLHHHHHHHHHHHHHHHHHHHHHHLLLLLLLLLLLLLLLLLEAAHA|
+|AHAEEEEEHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHEAAHA|
+|AHAEEEEEHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHEAAHA|
+|AHAEEEEEHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHEEAHA|
+|AHAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAAHA|
+|AHAEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAAHA|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHA|
+|AMIIIIIIIIIIIIIIIIIIIIIIIIIIMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMA|
+|AMANNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNAAAAMA|
+|AMAEEEEEEEEEEEEEEEEEEOOOOOEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGGGGGGEEEEEAAAAMA|
+|AMAEEEEEEEEEEEEEEEEEEOOOOOEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGGGEEEEEEEEAAAAMA|
+|AMAEEEEEEEEEEEEEEEEEELLLLLEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGGGGGGGGEEEAAAAMA|
+|AMAEEEEEEEEEEEEEEEEEEHHHHHEEEEEEEEEGGGGGGGGGGGGGEEEEEEEEEEEEEEEEEEAAAAMA|
+|AMAEEEEEEEEEEEEEEEEEEHHHHHEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGGEEEEEEEEEAAAAMA|
+|AMAEEEEEEEEEEEEEEEEEEHHHHHEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGEEEEEEEEEEAAAAMA|
+|AMAEEEEEEEEEEEEEEEEEEHHHHHEEEEEEEEEGGGGGGGGGGGGGGGGGGGGGEEEEEEEEEEAAAAMA|
+|AMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMA|
+|AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEA|
+-- legend
+A fg=default bg=#0a1020
+B fg=#67e8c0 bg=#101b30 bold
+C fg=default bg=#101b30
+D fg=#adc4e5 bg=#101b30
+E fg=#8298b8 bg=#0a1020
+F fg=white bg=#0a1020
+G fg=#e6eefb bg=#0a1020
+H fg=#67e8c0 bg=#0a1020
+I fg=#e6eefb bg=#0a1020 bold
+J fg=#ff6b6b bg=#0a1020
+K fg=#ffd166 bg=#0a1020
+L fg=#ffc978 bg=#0a1020
+M fg=#32476b bg=#0a1020
+N fg=#8298b8 bg=#0a1020 bold
+O fg=#ff808c bg=#0a1020

@@ -42,15 +42,19 @@ mod calculator;
 #[path = "../../termite/examples/counter.rs"]
 mod counter;
 #[allow(dead_code)]
+#[path = "../../termite/examples/system_monitor.rs"]
+mod system_monitor;
+#[allow(dead_code)]
 #[path = "../../termite/examples/tutorial_4.rs"]
 mod todo;
 
 /// The demos this module can open, by name.
-pub const DEMOS: [&str; 3] = ["calculator", "counter", "todo"];
+pub const DEMOS: [&str; 4] = ["calculator", "counter", "monitor", "todo"];
 
 enum App {
     Calculator(calculator::App),
     Counter(i64),
+    Monitor(system_monitor::App),
     Todo(todo::App),
 }
 
@@ -66,6 +70,11 @@ impl App {
                 session.submit(counter::view(0))?;
                 Self::Counter(0)
             }
+            "monitor" => {
+                let app = system_monitor::App::new(session)?;
+                app.mount(session)?;
+                Self::Monitor(app)
+            }
             "todo" => {
                 session.set_stylesheet(todo::CSS)?;
                 let app = todo::App::new();
@@ -77,6 +86,15 @@ impl App {
         }))
     }
 
+    /// Follow the session clock before a packet is answered. The page's
+    /// heartbeat advances the clock, so the monitor samples while idle.
+    fn tick(&mut self, session: &mut Session) -> Result<(), Error> {
+        match self {
+            Self::Monitor(app) => app.tick(session).map(drop),
+            _ => Ok(()),
+        }
+    }
+
     /// Apply one routed input. A page cannot exit, so quitting is ignored.
     fn dispatch(&mut self, session: &mut Session, routed: &RoutedInput) -> Result<(), Error> {
         match self {
@@ -85,6 +103,10 @@ impl App {
                 _ => Ok(()),
             },
             Self::Counter(count) => counter::update(session, count, routed.outcome).map(drop),
+            Self::Monitor(app) => match routed.outcome {
+                Event::Action(action) => app.act(session, action).map(drop),
+                _ => Ok(()),
+            },
             Self::Todo(app) => todo::update(session, app, Some(routed.outcome)).map(drop),
         }
     }
@@ -121,6 +143,12 @@ impl Demo {
 
     /// Answer one browser packet sent at the page's monotonic time `now`.
     pub fn handle(&mut self, packet: &[u8], now: Duration) -> Reply {
+        if let Err(error) = self.app.tick(self.page.session_mut()) {
+            return Reply {
+                status: 500,
+                body: error.to_string(),
+            };
+        }
         let app = &mut self.app;
         let response = self
             .page

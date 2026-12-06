@@ -1,6 +1,6 @@
 [package]
 name = "termite-web"
-version = "0.2.1"
+version = "0.3.0"
 edition.workspace = true
 rust-version.workspace = true
 description = "Termite example apps compiled to WebAssembly and painted by the browser transport's page"
@@ -14,7 +14,7 @@ name = "termite_web"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-termite-tui = { path = "../termite", version = "0.2.1", features = ["web"] }
+termite-tui = { path = "../termite", version = "0.3.0", features = ["web"] }
 
 [dev-dependencies]
 serde_json = "1"

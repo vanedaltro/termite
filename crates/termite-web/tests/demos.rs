@@ -165,6 +165,33 @@ fn the_todo_list_adds_and_ticks_tasks() {
 }
 
 #[test]
+fn the_monitor_samples_on_the_heartbeat_and_answers_keys() {
+    let mut page = Page::open("monitor", 120, 44);
+    assert!(page.shows("termite sysmon"), "{}", page.dump());
+    assert!(page.shows("up 3d 04:12:00"), "{}", page.dump());
+    assert!(page.shows("Per-core load"), "{}", page.dump());
+    // Idle refreshes advance the clock; the next packet samples the new second.
+    page.now += Duration::from_secs(1);
+    page.send(&packet(json!({"kind": "refresh"})));
+    page.send(&packet(json!({"kind": "refresh"})));
+    assert!(page.shows("up 3d 04:12:01"), "{}", page.dump());
+    page.now += Duration::from_secs(2);
+    page.send(&packet(json!({"kind": "refresh"})));
+    page.send(&packet(json!({"kind": "refresh"})));
+    assert!(page.shows("up 3d 04:12:03"), "{}", page.dump());
+    page.type_text("?");
+    assert!(page.shows("close this help"), "{}", page.dump());
+    page.type_text(" ");
+    assert!(page.shows("PAUSED"), "{}", page.dump());
+    // A narrow page collapses the side panels.
+    page.send(&packet(
+        json!({"kind": "input", "input": {"kind": "resize", "columns": 72, "rows": 32}}),
+    ));
+    assert!(!page.shows("Per-core load"), "{}", page.dump());
+    assert!(page.shows("CPU · last 3 min"), "{}", page.dump());
+}
+
+#[test]
 fn page_time_advances_the_demo_clock() {
     let mut page = Page::open("counter", 20, 4);
     let start = page.demo.session().wall_time().expect("wall time");
