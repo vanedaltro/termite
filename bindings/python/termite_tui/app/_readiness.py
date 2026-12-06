@@ -122,14 +122,15 @@ def watch(loop: asyncio.AbstractEventLoop, handle: Optional[int],
           on_ready: Callable[[], None], *, thread: Optional[bool] = None) -> Readiness:
     """Watch ``handle`` on ``loop``; ``None`` (no handle) gives a watcher that never fires.
 
-    ``thread`` forces (``True``) or forbids (``False``) the helper-thread
-    waiter; by default Windows uses it and Unix uses ``add_reader``.
+    ``thread=True`` uses the helper-thread waiter on Unix too; Windows always
+    uses it, because its event ``HANDLE`` is not a socket that a selector
+    could watch. Unix otherwise uses ``add_reader`` when the loop has it.
     """
     if handle is None:
         return Readiness()
     windows = sys.platform == "win32"
-    if thread is None:
-        thread = windows
+    if windows:
+        thread = True
     if not thread:
         reader = _Reader(loop, handle, on_ready)
         try:

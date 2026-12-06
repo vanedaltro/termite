@@ -11,11 +11,11 @@
 - WHEN a coroutine awaits `run_async(headless=True)`
 - THEN it returns the exit result and the other task kept running
 
-#### Scenario: Stay idle without polling
+#### Scenario: Type into the weather app in a pseudo-terminal
 
-- GIVEN `examples/python/app_weather.py` in a pseudo-terminal
-- WHEN no key is pressed
-- THEN the process waits on the wait handle and uses almost no CPU, and typed keys are handled at once
+- GIVEN `examples/python/app_weather.py` in a 70 by 12 pseudo-terminal with a one second simulated latency
+- WHEN the user types `Lisbon` one key every 50 ms and then presses Ctrl+Q
+- THEN the status shows the request for `Lisbon`, the Lisbon weather appears with between one and five cancelled earlier requests, and the process exits with status 0 and restores the terminal
 
 ### Requirement: Async handlers in message order
 
