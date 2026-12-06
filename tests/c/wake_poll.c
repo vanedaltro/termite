@@ -6,6 +6,11 @@
  *       -L target/debug -ltermite_ffi -lpthread -o wake-poll
  * tests/verify-snapshot-bindings.sh runs it on Linux and macOS, and the
  * Windows job builds it with MSVC (Win32 threads). */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+/* Strict -std=c11 hides nanosleep in glibc without a POSIX feature macro. */
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "termite.h"
 
 #include <stdint.h>
