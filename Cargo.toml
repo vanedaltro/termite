@@ -6,6 +6,9 @@ members = [
     "crates/termite-web",
     "examples/embedded",
 ]
+# The Ratatui adapter is a workspace of its own, so this workspace's lockfile
+# and release profiles stay Ratatui-free (tests/verify_dependency_profiles.py).
+exclude = ["crates/termite-ratatui-compat"]
 resolver = "3"
 
 [workspace.package]

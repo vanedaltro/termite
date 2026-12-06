@@ -2480,6 +2480,102 @@ def verify_system_monitor(binary):
           "narrow layout and q verified")
 
 
+def verify_immediate_demo(binary):
+    """The immediate-mode demo redraws every frame but writes only changed cells.
+
+    A PTY runs `--frames 6`: the demo draws the whole screen each frame with
+    `ImmediateTerminal::draw` and reports each frame on standard error. The
+    first frame paints every panel; the animation frames after it repaint
+    only the scrolling plots. A second run pauses the simulation, moves the
+    list selection (a whole-screen redraw that changes two rows, so it must
+    write a small fraction of the first frame), switches to the Processes
+    tab with the Right arrow (its table is a retained node drawn into the
+    frame), and `q` exits with the terminal modes restored. An inline run
+    draws in a 12-row viewport without the alternate screen.
+    """
+    import select
+
+    def run(arguments, until, keys=()):
+        master, slave = pty.openpty()
+        before = termios.tcgetattr(slave)
+        process = None
+        try:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
+            process = subprocess.Popen(
+                [binary, *arguments], stdin=slave, stdout=slave,
+                stderr=subprocess.PIPE, start_new_session=True,
+            )
+            terminal, trace, frames = bytearray(), bytearray(), []
+            deadline = time.monotonic() + 30
+            answered = 0
+            while until not in (trace if until.startswith(b"frame") else terminal):
+                wait = deadline - time.monotonic()
+                assert wait > 0, f"missing {until!r}: {bytes(trace)!r} {bytes(terminal[-300:])!r}"
+                error = process.stderr.fileno()
+                ready = select.select([error, master], [], [], wait)[0]
+                if master in ready:
+                    terminal.extend(os.read(master, 65536))
+                    # An inline viewport asks where the cursor is: answer
+                    # as a terminal would, with the cursor at the top left.
+                    while terminal.count(b"\x1b[6n") > answered:
+                        os.write(master, b"\x1b[1;1R")
+                        answered += 1
+                if error in ready:
+                    chunk = os.read(error, 65536)
+                    assert chunk, f"exited before {until!r}: {bytes(trace)!r}"
+                    trace.extend(chunk)
+                    frames.append(len(terminal))
+            drain(master, terminal)
+            for key, marker in keys:
+                start = len(terminal)
+                frames.append(start)
+                os.write(master, key)
+                while marker is not None and marker not in terminal[start:]:
+                    wait = deadline - time.monotonic()
+                    assert wait > 0, f"missing {marker!r} after {key!r}: {bytes(terminal[-300:])!r}"
+                    if select.select([master], [], [], wait)[0]:
+                        terminal.extend(os.read(master, 65536))
+                drain(master, terminal, quiet=0.5)
+            while process.poll() is None and time.monotonic() < deadline:
+                drain(master, terminal)
+            assert process.wait(timeout=10) == 0, process.stderr.read()
+            assert termios.tcgetattr(slave) == before
+            return bytes(terminal), frames
+        finally:
+            if process is not None:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                process.stderr.close()
+            os.close(master)
+            os.close(slave)
+
+    terminal, frames = run(["--frames", "6"], b"frame 7\n")
+    for text in ("Dashboard", "Resources", "Throughput", "Services", "Latency (ms)", "q quit"):
+        assert text.encode() in terminal, (text, terminal[:400])
+    # Each stderr report marks where a frame's output ended (the PTY may
+    # deliver a frame's bytes just after its report, so compare loosely).
+    sizes = [b - a for a, b in zip([0] + frames, frames + [len(terminal)])]
+    first, later = max(sizes[:2]), sizes[2:]
+    assert later and max(later) < first, (first, sizes)
+    assert b"\x1b[?1049h" in terminal, "fullscreen uses the alternate screen"
+    # An inline viewport draws the same frames below the prompt, without
+    # the alternate screen.
+    inline, _ = run(["--inline", "12", "--frames", "2"], b"frame 3\n")
+    assert b"\x1b[?1049h" not in inline, inline[:200]
+    assert b"Throughput" in inline and b"q quit" in inline, inline[:400]
+    # Pause, then move the selection from `api` to `search`: only the two
+    # list rows change, so the redraw writes a small fraction of the screen.
+    terminal, marks = run([], b"Resources", keys=[
+        (b" ", None), (b"\x1b[B", "▶ ".encode()), (b"\x1b[C", b"PID"), (b"q", None),
+    ])
+    selection = marks[2] - marks[1]
+    assert 0 < selection * 10 < marks[0], (selection, marks)
+    assert b"Memory" in terminal and b"storage" in terminal, terminal[-400:]
+    print(f"Immediate demo: first frame {first} bytes, animation frames at most {max(later)} "
+          f"bytes, a selection change {selection} bytes; tab switch, retained table and q verified")
+
+
 def verify_python_app(library):
     """`examples/python/app_counter.py` counts with `+` and quits on `q` in a real PTY.
 
@@ -2755,6 +2851,9 @@ elif __name__ == "__main__" and sys.argv[1] == "--live-series":
 elif __name__ == "__main__" and sys.argv[1] == "--system-monitor":
     # python3 tests/verify_transport.py --system-monitor target/debug/examples/system_monitor
     verify_system_monitor(Path(sys.argv[2]).resolve())
+elif __name__ == "__main__" and sys.argv[1] == "--immediate-demo":
+    # python3 tests/verify_transport.py --immediate-demo target/debug/examples/immediate_demo
+    verify_immediate_demo(Path(sys.argv[2]).resolve())
 elif __name__ == "__main__" and sys.argv[1] == "--live":
     # python3 tests/verify_transport.py --live target/debug/examples/dashboard_replay
     dashboard = Path(sys.argv[2]).resolve()

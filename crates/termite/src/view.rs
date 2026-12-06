@@ -88,6 +88,11 @@ pub(crate) enum Kind {
     },
     Canvas(Vec<DrawText>),
     Buffer(CellBuffer),
+    /// An immediate-mode region painted by a callback at its laid-out size.
+    Immediate {
+        canvas: crate::immediate::ImmediateCanvas,
+        size: Size,
+    },
     Drawing(DrawingView),
     Image(Box<crate::ImageView>),
     Button {
@@ -1298,7 +1303,7 @@ impl Node {
             Kind::Canvas(_) => ComponentKind::Canvas,
             Kind::Drawing(_) => ComponentKind::Drawing,
             Kind::Image(_) => ComponentKind::Image,
-            Kind::Buffer(_) => ComponentKind::Buffer,
+            Kind::Buffer(_) | Kind::Immediate { .. } => ComponentKind::Buffer,
         }
     }
 
@@ -1366,6 +1371,7 @@ impl Node {
             Kind::Drawing(drawing) => drawing.rows,
             Kind::Image(image) => image.desired_rows(width),
             Kind::Buffer(buffer) => buffer.size().rows,
+            Kind::Immediate { size, .. } => size.rows,
             Kind::Animated { child, .. } => measure(child, width),
             Kind::Chrome(chrome) => chrome.rows(),
             Kind::Header(header) => header.rows(),
