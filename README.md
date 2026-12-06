@@ -398,6 +398,14 @@ testing. [`examples/python/app_todo.py`](examples/python/app_todo.py) ports
 the hand-written [`todo.py`](examples/python/todo.py) and draws the same
 frames cell for cell. The low-level `Session` API stays available.
 
+Go has a lighter idiomatic layer, the [`tui` package](docs/go.md):
+functional options, a declarative node builder with string ids, `Run(ctx)`
+with `context.Context` cancellation, typed events on a channel and
+goroutine-safe `Post`. Its [counter](bindings/go/examples/app_counter/main.go)
+draws the same frames as the Python one, and
+[`live_chart`](bindings/go/examples/live_chart/main.go) streams samples from
+a producer goroutine.
+
 ## What's new in Milestone 6
 
 Milestone 6 covers the terminal UI feature catalog of Textual 8.2.8. The
