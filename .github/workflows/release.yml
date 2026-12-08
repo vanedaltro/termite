@@ -72,7 +72,15 @@ jobs:
           else
               echo "release=false" >> "$GITHUB_OUTPUT"
           fi
-          grep -q "^## \[$tui\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## [$tui]' section"; exit 1; }
+          # A tag release needs its changelog section. A dry run between
+          # releases (the crates already carry the next version, whose notes
+          # are still under [Unreleased]) only warns.
+          if ! grep -q "^## \[$tui\]" CHANGELOG.md; then
+              if [ "$GITHUB_REF_TYPE" = tag ]; then
+                  echo "::error::CHANGELOG.md has no '## [$tui]' section"; exit 1
+              fi
+              echo "::warning::CHANGELOG.md has no '## [$tui]' section yet; a tag release needs one"
+          fi
           echo "version=$tui" >> "$GITHUB_OUTPUT"
 
   c-library:
