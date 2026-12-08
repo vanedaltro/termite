@@ -622,7 +622,12 @@ jobs:
           if [ "$RELEASE" != true ] || [ -z "$CARGO_REGISTRY_TOKEN" ]; then
               [ "$RELEASE" = true ] && echo "::warning::CARGO_REGISTRY_TOKEN is not set; skipping crates.io publishing"
               cargo publish --locked --dry-run -p termite-render
-              cargo package --locked -p termite-render -p termite-tui
+              # Verify termite-tui against this checkout's termite-render. A
+              # newer compatible termite-render on crates.io (such as a patch
+              # release cut from a release branch) would otherwise be picked
+              # and may lack APIs added here since.
+              cargo package --locked -p termite-render -p termite-tui \
+                  --config 'patch.crates-io.termite-render.path="crates/termite-render"'
               exit 0
           fi
           # `cargo publish` waits until crates.io serves termite-render, so the
