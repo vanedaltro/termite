@@ -208,6 +208,27 @@ tokio:
     cargo build --locked -p termite-tui --features tokio --example async_dashboard
     python3 tests/verify_transport.py --async-dashboard target/debug/examples/async_dashboard
 
+# Run the immediate-mode tests and drive the immediate demo in a pseudo-terminal.
+[group('test')]
+immediate:
+    cargo test --locked -p termite-tui --test immediate_mode
+    cargo test --locked -p termite-tui --lib immediate
+    cargo build --locked -p termite-tui --example immediate_demo
+    python3 tests/verify_transport.py --immediate-demo "$(just _target)/debug/examples/immediate_demo"
+
+# Test, lint and audit the optional Ratatui adapter (a separate workspace, never in a release profile).
+[group('test')]
+ratatui-compat:
+    cargo fmt --manifest-path crates/termite-ratatui-compat/Cargo.toml -- --check
+    cargo test --locked --manifest-path crates/termite-ratatui-compat/Cargo.toml
+    cargo clippy --locked --manifest-path crates/termite-ratatui-compat/Cargo.toml --all-targets -- -D warnings
+    cargo deny --manifest-path crates/termite-ratatui-compat/Cargo.toml check
+
+# The Cargo target directory (honours CARGO_TARGET_DIR).
+[private]
+_target:
+    @cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])'
+
 # Build the site with the WebAssembly demos (and without them) and drive them in Chromium.
 [group('test')]
 wasm-check: wasm
@@ -265,6 +286,11 @@ workspace:
 [group('run')]
 showcase scene="notes" *args:
     cargo run --locked -p termite-tui --example showcase -- {{ scene }} {{ args }}
+
+# The immediate-mode demo (`--retained` runs the same screen built with the retained API).
+[group('run')]
+immediate-demo *args:
+    cargo run --locked -p termite-tui --example immediate_demo -- {{ args }}
 
 # The Tokio dashboard whose tasks post simulated network responses to a live chart.
 [group('run')]

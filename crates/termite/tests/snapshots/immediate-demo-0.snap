@@ -1,0 +1,74 @@
+termite snapshot v1 80x30
+-- text
+| Dashboard │ Processes │ About                                                  |
+|╭ Resources ───────────────────────────────────────────────────────────────────╮|
+|│ CPU     61%  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━───────────────────────── │|
+|│ Memory  72%  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━────────────────── │|
+|╰──────────────────────────────────────────────────────────────────────────────╯|
+|╭ Throughput ──────────────────────────────────────────────────────────────────╮|
+|│                               ▁▃▄▅▄▃▃▂▁ ▁                            ▂ ▃▂▃▅▂ │|
+|│ ▆▇▅▆▆▅▃▄▁▁         ▂▂▄▄▅▅▇▆▇▇▇█████████▇█▇▇▇▄▃▄▃▂▂▁      ▁▁ ▂▄▂▃▅▄▇▆▇███████ │|
+|│ ██████████▇█▆▅▅▇▆▇██████████████████████████████████▇▆▆▆▇███████████████████ │|
+|╰──────────────────────────────────────────────────────────────────────────────╯|
+|╭ Services ────────────────╮╭ Latency (ms) ────────────────────────────────────╮|
+|│ ▶ ▲ api                  ││ 250│                                             │|
+|│   ● search               ││    │            ⣄                                │|
+|│   ▲ billing              ││    │         ⢠⠢⠜ ⠱⡀  ⢀⠔⠒⡄⡠⠢⡀                     │|
+|│   ● auth                 ││    │        ⢠⠃    ⠘⣄⣀⠎  ⠈  ⢱                     │|
+|│   ● mailer               ││    │      ⢀⠤⠃  ⢀⡀ ⢰⠁⠉⢆⠴⡀   ⠈⠖⢆                   │|
+|│   ▲ storage              ││    │   ⡜⠉⠒⠁ ⢀ ⢠⠃⠈⠒⠃    ⠱⠊⢆ ⡀ ⠈⢆⡀                 │|
+|│                          ││    │⠊⠑⠜     ⡎⠉⠃          ⠈⠊⠘⡄  ⠈⠑⠉⠒⡄             │|
+|│                          ││ 125│     ⢀⠎⠲⠁               ⠈⢣ ⣀   ⠘⠉⢆        ⡰⢄ │|
+|│                          ││    │    ⢀⠎                   ⠈⠞ ⠙⡄   ⠈⠉⠑⠢⡄ ⢀⠖⠴⠁  │|
+|│                          ││    │⢀⠔⠉⠒⠁                        ⢣ ⡴⡀   ⢰⠹⡤⠎     │|
+|│                          ││    │⠊                            ⠈⠉ ⢣  ⢠⠃ ⠑⢢   ⡰ │|
+|│                          ││    │                                 ⠑⠊⠁    ⠉⠒⠒⠁ │|
+|│                          ││    │                                             │|
+|│                          ││    │                                             │|
+|│                          ││   0│                                             │|
+|│                          ││    └──────────────────────────────────────────── │|
+|│                          ││    -40                   -20                 now │|
+|╰──────────────────────────╯╰──────────────────────────────────────────────────╯|
+|←/→ tabs  ↑/↓ select  space pause  q quit                                       |
+-- styles
+|AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|DEEEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|DCCCCCCCCCCCCCCFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFDDDDDDDDDDDDDDDDDDDDDDDDDCD|
+|DCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDDDDCD|
+|DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|DEEEEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|DEEEEEEEEEEDDDDDDDDDDDDDDDDDDEEEEEEEEEEEEEEDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|DCHHIIHHHHHHHHHHHHHHHHHHHHCDDCBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCFFCCCCCCCCCCCCCCCCCCCCCDDCCCCBCCCCCCCCCCCCGCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCJJCCCCCCCCCCCCCCCCCCCCCDDCCCCBCCCCCCCCCGGGCGGCCFFFFFFFCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCFFCCCCCCCCCCCCCCCCCCCCCDDCCCCBCCCCCCCCGGCCCCGGFFCCFCCFCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCFFCCCCCCCCCCCCCCCCCCCCCDDCCCCBCCCCCCGGGCCFFCFFGGGGCCCFFFCCCCCCCCCCCCCCCCCCCD|
+|DCCCJJCCCCCCCCCCCCCCCCCCCCCDDCCCCBCCCGGGGCFCFFFFFCCCCGGGCGCFFFCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCCBGGGCCCCCFFFCCCCCCCCCCGGGGCCFFFFFCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCBBBBCCCCCFFFFCCCCCCCCCCCCCCCGGCGCCCFFFCCCCCCCCGGCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCCBCCCCFFCCCCCCCCCCCCCCCCCCCGGCGGCCCFFFFGCGGGGCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCCBFFFFFCCCCCCCCCCCCCCCCCCCCCCCCGCGGCCCGGGGCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCCBFCCCCCCCCCCCCCCCCCCCCCCCCCCCCGGCGCCGGCFFCCCFCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCCBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCGGGCCCCFFFFCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCCBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCCBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCCBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCD|
+|DCCCCCCCCCCCCCCCCCCCCCCCCCCDDCCCCBBBCCCCCCCCCCCCCCCCCCCBBBCCCCCCCCCCCCCCCCCBBBCD|
+|DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD|
+|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+-- legend
+A fg=#67e8c0 bg=default bold
+B fg=#8298b8 bg=default
+C fg=default bg=default
+D fg=#32476b bg=default
+E fg=#e6eefb bg=default
+F fg=#67e8c0 bg=default
+G fg=#81b8ff bg=default
+H fg=#e6eefb bg=default bold
+I fg=#ffc978 bg=default bold
+J fg=#ffc978 bg=default

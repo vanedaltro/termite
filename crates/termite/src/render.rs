@@ -3496,6 +3496,7 @@ impl<'view> Painter<'_, 'view> {
                 .max()
                 .unwrap_or(0),
             Kind::Buffer(buffer) => buffer.size().columns,
+            Kind::Immediate { size, .. } => size.columns,
             Kind::Drawing(drawing) => drawing.columns,
             Kind::Image(image) => image.intrinsic_columns(),
             Kind::Canvas(commands) => commands
@@ -4380,6 +4381,33 @@ impl<'view> Painter<'_, 'view> {
 
     fn color_for(&self, style: impl Into<PaintStyle>) -> PaintStyle {
         style.into().apply(self.animated_style)
+    }
+
+    /// Paint a logical cell buffer from its top-left cell at `bounds`.
+    fn paint_cell_buffer(&mut self, buffer: &crate::CellBuffer, bounds: Rect, clip: Rect) {
+        let size = buffer.size();
+        let visible = clip.intersection(Rect::new(bounds.x, bounds.y, size.columns, size.rows));
+        for y in visible.y..visible.bottom() {
+            for x in visible.x..visible.right() {
+                let column = (x - bounds.x) as u16;
+                let row = (y - bounds.y) as u16;
+                let cell = buffer.cell(column, row).expect("visible buffer cells");
+                if cell.width != 0 {
+                    let attributes = buffer
+                        .text_attributes(column, row)
+                        .expect("visible buffer cells");
+                    self.frame.write_text(
+                        x,
+                        y,
+                        visible,
+                        &cell.symbol,
+                        self.primitive_style(cell.style)
+                            .with_attributes(attributes)
+                            .text_opacity(self.background.text_opacity),
+                    );
+                }
+            }
+        }
     }
 
     fn primitive_style(&self, style: impl Into<PaintStyle>) -> PaintStyle {
@@ -5370,31 +5398,10 @@ impl<'view> Painter<'_, 'view> {
                     );
                 }
             }
-            Kind::Buffer(buffer) => {
-                let size = buffer.size();
-                let visible =
-                    clip.intersection(Rect::new(bounds.x, bounds.y, size.columns, size.rows));
-                for y in visible.y..visible.bottom() {
-                    for x in visible.x..visible.right() {
-                        let column = (x - bounds.x) as u16;
-                        let row = (y - bounds.y) as u16;
-                        let cell = buffer.cell(column, row).expect("visible buffer cells");
-                        if cell.width != 0 {
-                            let attributes = buffer
-                                .text_attributes(column, row)
-                                .expect("visible buffer cells");
-                            self.frame.write_text(
-                                x,
-                                y,
-                                visible,
-                                &cell.symbol,
-                                self.primitive_style(cell.style)
-                                    .with_attributes(attributes)
-                                    .text_opacity(self.background.text_opacity),
-                            );
-                        }
-                    }
-                }
+            Kind::Buffer(buffer) => self.paint_cell_buffer(buffer, bounds, clip),
+            Kind::Immediate { canvas, .. } => {
+                let painted = canvas.paint(Size::new(bounds.width, bounds.height), self.theme);
+                self.paint_cell_buffer(painted.cells(), bounds, clip);
             }
             Kind::Drawing(drawing) => {
                 let area = Rect::new(

@@ -749,6 +749,22 @@ just async-dashboard   # Tokio tasks time real HTTP requests to a loopback serve
 C, C++, Python, Go and Lua wrap the same calls.
 [Async and event-loop guide](docs/async.md)
 
+## Immediate mode in Rust
+
+Rust applications can also own their loop and redraw every frame, as in
+Ratatui: `ImmediateTerminal::draw(|frame| ...)` hands over a `Frame` with a
+cell `Buffer`, `Layout` constraints and immediate widgets, and Termite
+still diffs the cells and writes only what changed. Retained nodes draw
+into a frame region, and `Node::immediate` puts an immediate region in a
+retained view.
+
+```sh
+just immediate-demo   # tabs, gauges, a sparkline, a list and a chart, redrawn every frame
+```
+
+[Immediate-mode guide](docs/immediate-mode.md) ·
+[Porting from Ratatui](docs/porting-from-ratatui.md)
+
 ## Verify the language bindings
 
 The [source installation guide](docs/install.md) shows how to use a
