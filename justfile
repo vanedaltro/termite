@@ -138,10 +138,10 @@ deps:
 audit:
     cargo deny check
 
-# Package the published crates as crates.io would, without uploading.
+# Package the published crates as crates.io would, without uploading, verifying termite-tui against this checkout's termite-render.
 [group('quality')]
 package:
-    cargo package --locked -p termite-render -p termite-tui
+    cargo package --locked -p termite-render -p termite-tui --config 'patch.crates-io.termite-render.path="crates/termite-render"'
 
 # Check the release packaging: archive script, pkg-config file, Homebrew formula, vcpkg port, rockspec, Go installer.
 [group('quality')]

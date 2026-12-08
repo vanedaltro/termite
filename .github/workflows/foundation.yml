@@ -64,9 +64,13 @@ jobs:
         with:
           command: check
       - name: Package the published crates
-        # Stable Cargo packages both crates together, resolving termite-tui's
-        # termite-render dependency against the freshly packaged copy.
-        run: cargo package --locked -p termite-render -p termite-tui
+        # Stable Cargo packages both crates together. The patch makes
+        # termite-tui verify against this checkout's termite-render even when
+        # crates.io has a newer compatible release (such as a patch release
+        # cut from a release branch) that lacks APIs added here since.
+        run: >-
+          cargo package --locked -p termite-render -p termite-tui
+          --config 'patch.crates-io.termite-render.path="crates/termite-render"'
 
   clippy:
     runs-on: ubuntu-24.04
