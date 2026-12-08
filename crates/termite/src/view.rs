@@ -94,6 +94,9 @@ pub(crate) enum Kind {
         size: Size,
     },
     Drawing(DrawingView),
+    /// A third-party widget: a Rust `CustomWidget` or a scene-protocol
+    /// widget painted with drawing commands.
+    Custom(Box<crate::widget_api::CustomNode>),
     Image(Box<crate::ImageView>),
     Button {
         text: String,
@@ -730,6 +733,7 @@ impl Node {
             node.validate_mount()?;
             node.validate_item_grid()?;
             node.validate_container_focus()?;
+            node.validate_custom()?;
             if let Some(crate::LoadingCover::Custom(cover)) = &node.loading {
                 crate::loading::validate_cover(cover)?;
             }
@@ -1302,6 +1306,7 @@ impl Node {
             Kind::Scroll { .. } => ComponentKind::Scroll,
             Kind::Canvas(_) => ComponentKind::Canvas,
             Kind::Drawing(_) => ComponentKind::Drawing,
+            Kind::Custom(_) => ComponentKind::Custom,
             Kind::Image(_) => ComponentKind::Image,
             Kind::Buffer(_) | Kind::Immediate { .. } => ComponentKind::Buffer,
         }
@@ -1372,6 +1377,7 @@ impl Node {
             Kind::Image(image) => image.desired_rows(width),
             Kind::Buffer(buffer) => buffer.size().rows,
             Kind::Immediate { size, .. } => size.rows,
+            Kind::Custom(custom) => custom.desired_rows(width),
             Kind::Animated { child, .. } => measure(child, width),
             Kind::Chrome(chrome) => chrome.rows(),
             Kind::Header(header) => header.rows(),

@@ -26,6 +26,7 @@ LoadingIndicator            ``loading_indicator``
 Header, Footer              ``header``, ``footer``
 TabbedContent, Tabs         ``panes`` (``tabs`` mode)
 Split                       ``split``
+CustomWidget                ``custom`` (drawing commands)
 Container, Vertical         ``column``
 Horizontal                  ``row``
 Grid, VerticalScroll, ...   ``column`` / ``row`` with default CSS
@@ -41,16 +42,18 @@ from ._controls import (
     Button, Checkbox, Editor, Input, Label, ListItem, ListView, RadioSet, Select, Static,
     Switch, TextArea,
 )
+from ._custom import Canvas, CustomEvent, CustomWidget, encode_color
 from ._data import (
     DataTable, Digits, Footer, Header, LoadingIndicator, Log, Markdown, MarkdownViewer,
     Placeholder, ProgressBar, Rule, Sparkline, Tree, TreeNode,
 )
 
 __all__ = [
-    "BarChart", "BigText", "Button", "Center", "Chart", "Checkbox", "Container", "DataTable",
-    "Digits", "Editor", "Footer", "Grid", "Header", "Heatmap", "Histogram", "Horizontal",
-    "HorizontalScroll", "Input", "Label", "ListItem", "ListView", "LoadingIndicator", "Log",
-    "Markdown", "MarkdownViewer", "Middle", "Placeholder", "ProgressBar", "RadioSet", "Rule",
-    "ScrollView", "Select", "Sparkline", "Split", "Static", "Switch", "TabbedContent", "TabPane",
-    "Tabs", "TextArea", "Tree", "TreeNode", "Vertical", "VerticalScroll",
+    "BarChart", "BigText", "Button", "Canvas", "Center", "Chart", "Checkbox", "Container",
+    "CustomEvent", "CustomWidget", "DataTable", "Digits", "Editor", "Footer", "Grid", "Header",
+    "Heatmap", "Histogram", "Horizontal", "HorizontalScroll", "Input", "Label", "ListItem",
+    "ListView", "LoadingIndicator", "Log", "Markdown", "MarkdownViewer", "Middle", "Placeholder",
+    "ProgressBar", "RadioSet", "Rule", "ScrollView", "Select", "Sparkline", "Split", "Static",
+    "Switch", "TabbedContent", "TabPane", "Tabs", "TextArea", "Tree", "TreeNode", "Vertical",
+    "VerticalScroll", "encode_color",
 ]
