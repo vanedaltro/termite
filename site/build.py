@@ -327,7 +327,7 @@ GUIDES = [
     ("python-apps", "docs/python-apps.md", "Python applications",
      "Widget classes, stylesheets, reactive attributes, typed messages, screens, asyncio workers and run_test pilots with termite_tui.app.", "Start"),
     ("go", "docs/go.md", "Go applications",
-     "Functional options, a declarative node builder, context cancellation, typed event channels and goroutine-safe posting.", "Start"),
+     "Widget types, reactive state, bubbling typed messages, screens, goroutine workers and RunTest pilots with the ui package, over a lighter tui layer.", "Start"),
     ("dashboard-protocol", "docs/dashboard-protocol.md", "Document protocol",
      "The JSON document interface every binding uses: views, styles, widgets, timers, workers and motion.", "Protocols"),
     ("workspace-protocol", "docs/workspace-protocol.md", "Workspace protocol",

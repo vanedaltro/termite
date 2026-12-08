@@ -124,6 +124,8 @@ enum Request {
     Token {
         name: String,
         color: u32,
+        #[serde(default)]
+        fallback: bool,
     },
     ColorDepth {
         depth: SceneDepth,
@@ -4308,8 +4310,16 @@ impl Request {
                     "tokens": tokens,
                 })
             }
-            Self::Token { name, color: code } => {
-                session.set_color_token(name, color(code)?)?;
+            Self::Token {
+                name,
+                color: code,
+                fallback,
+            } => {
+                if fallback {
+                    session.set_fallback_color_token(name, color(code)?)?;
+                } else {
+                    session.set_color_token(name, color(code)?)?;
+                }
                 json!(null)
             }
             Self::ColorDepth { depth } => {

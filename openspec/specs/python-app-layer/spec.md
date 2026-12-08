@@ -46,6 +46,17 @@ An app SHALL style its widgets with Termite stylesheet rules from `CSS`, `CSS_PA
 - THEN the app resends the stylesheet and the frame uses the new rules
 - AND a broken edit keeps the previous rules and shows an error notification
 
+### Requirement: Default tokens follow theme switches
+
+An app without `THEME` SHALL register its default colour tokens as fallback tokens, so that a later theme switch replaces every one of them.
+
+#### Scenario: Toggle dark without a theme
+
+- GIVEN an app without `THEME` whose labels use `$panel`, `$boost`, `$surface` and `$accent`
+- WHEN `toggle_dark` runs
+- THEN `inspect_cell` reports the light palette's panel, boost, surface and accent colours and `theme_state` reports the light tokens
+- AND toggling again restores the default dark colours
+
 ### Requirement: Reactive attributes
 
 `reactive` and `var` attributes SHALL run `validate_<name>` before storing a value, then `watch_<name>` with the new value or the old and new values, and SHALL refresh `compute_<name>` values. `init` watchers SHALL run once at mount, and an unchanged value SHALL run no watcher.
@@ -177,7 +188,7 @@ Apps SHALL push and pop screens on the runtime's screen stack, pass the popped r
 
 ### Requirement: Async handlers in message order
 
-Message handlers, watchers, actions, `on_mount`, `on_unmount`, timer callbacks and screen callbacks SHALL be allowed to be `async def`. The app SHALL await them one at a time in the order they were triggered, holding back later messages and the remaining handlers of a bubbling message until an awaited handler returns. An exception raised by a handler SHALL end the app and be re-raised from `run()`.
+Message handlers, watchers, actions, `on_mount`, `on_unmount`, timer callbacks and screen callbacks SHALL be allowed to be `async def`. Each node (the app, every screen and every widget) SHALL have its own message pump that awaits the node's handlers one at a time in trigger order, holding back the node's later work and the remaining handlers of a bubbling message until an awaited handler returns. A handler's exception SHALL end the app and be re-raised from `run()`.
 
 #### Scenario: Two queued clicks with an async container handler
 
@@ -196,6 +207,23 @@ Message handlers, watchers, actions, `on_mount`, `on_unmount`, timer callbacks a
 - GIVEN an async handler that raises `ValueError`
 - WHEN it runs under `run()` or `run_test()`
 - THEN the app exits with return code 1 and the `ValueError` is re-raised
+
+### Requirement: Concurrent message pumps
+
+A node's held-back work SHALL include its later messages, actions, timer ticks and `call_later` callbacks, and an awaiting handler SHALL NOT hold back other nodes, input, timers or repaints. A timer that falls due while its node is busy SHALL run once when the node is free. Removing a widget SHALL cancel its running handler and drop its held-back work.
+
+#### Scenario: One widget's awaiting handler does not hold back another
+
+- GIVEN two widgets whose async message handlers log their start and end, the first awaiting an event the test controls, and interval timers on the app and both widgets
+- WHEN the first widget receives notes 1 and 2, the second widget receives notes 1 and 2, a bound key is pressed and the clock advances by three intervals while the first handler waits
+- THEN the second widget handles both notes in order and repaints a label, the key's action runs, the app's and the second widget's timers fire three times each, and the first widget has only started note 1
+- AND after the event is set the first widget logs note 1 end, note 2 start, note 2 end and then one timer tick
+
+#### Scenario: Unmounting cancels an awaiting handler
+
+- GIVEN a widget whose async handler awaits and a second note queued for it
+- WHEN the widget is removed
+- THEN its handler sees `asyncio.CancelledError`, the queued note never runs, the pilot reaches idle and other widgets keep handling messages
 
 ### Requirement: Workers
 
@@ -294,3 +322,19 @@ The application-layer counter and to-do list SHALL draw the same frames, symbols
 - GIVEN `examples/python/app_stopwatch.py` at 64 by 24 cells with a fake clock
 - WHEN the first stopwatch is started and the clock moves 3.25 seconds
 - THEN its display reads `00:00:03.25` and the frame matches `stopwatch_running.snap`
+
+### Requirement: Pilot condition waits
+
+The async pilot SHALL offer `wait_until(predicate, timeout=...)`, which lets the app run until the predicate is true and raises `TimeoutError` after the timeout, re-raising any exception that ended the app, so tests can wait for asynchronous work without fixed sleeps, also while a handler deliberately waits.
+
+#### Scenario: Wait for a worker without sleeping
+
+- GIVEN a widget that starts a polling worker on mount
+- WHEN the test calls `await pilot.wait_until(lambda: worker.is_running)`
+- THEN it returns as soon as the worker runs, and removing the widget cancels the worker
+
+#### Scenario: Wait for a cancelled thread worker
+
+- GIVEN the progress example cancelling its thread worker
+- WHEN the test waits until the screen shows `Cancelled` with a 30 second timeout
+- THEN the wait returns once the cancellation is painted, with the bar between empty and full

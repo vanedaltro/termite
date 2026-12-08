@@ -18,7 +18,9 @@
 //		}
 //	}
 //
-// The low-level termite.Session stays available through App.Session.
+// The low-level termite.Session stays available through App.Session. For
+// widget types, reactive state, bubbling messages and screens, use the ui
+// subpackage, which builds on this one.
 package tui
 
 import (
@@ -136,14 +138,19 @@ func (app *App) setup() error {
 			return err
 		}
 	}
+	// DefaultTokens are fallbacks (ABI 1.137): a theme selected later
+	// replaces every one of them. WithToken colors are explicit overrides.
 	tokens := map[string]uint32{}
+	fallback := map[string]bool{}
 	if app.cfg.theme == "" {
 		for name, color := range DefaultTokens {
 			tokens[name] = color
+			fallback[name] = true
 		}
 	}
 	for name, color := range app.cfg.tokens {
 		tokens[name] = color
+		fallback[name] = false
 	}
 	names := make([]string, 0, len(tokens))
 	for name := range tokens {
@@ -151,7 +158,11 @@ func (app *App) setup() error {
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if _, err := app.call("token", map[string]any{"name": name, "color": 0x01000000 | tokens[name]}); err != nil {
+		request := map[string]any{"name": name, "color": 0x01000000 | tokens[name]}
+		if fallback[name] {
+			request["fallback"] = true
+		}
+		if _, err := app.call("token", request); err != nil {
 			return err
 		}
 	}

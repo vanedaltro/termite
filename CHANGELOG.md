@@ -8,7 +8,39 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+Adds an idiomatic Python application layer with asyncio support, an
+idiomatic Go layer, and an embeddable event loop with a Tokio integration
+for Rust, at C ABI 1.136. Clients built against earlier 1.x ABIs keep
+working.
+
 ### Added
+
+- The Go component layer, the `ui` package in `bindings/go/tui/ui`, closes
+  the gap with the Python application layer. Widget types with string ids
+  and classes (`Label`, `Button`, `Input`, `TextArea`, `Checkbox`,
+  `Switch`, `RadioSet`, `Select`, `ListView`, `DataTable`, `Tree`,
+  `Markdown`, `Log`, `ProgressBar`, `Sparkline`, the chart family,
+  `BigText`, `Digits`, `Tabs`, `TabbedContent`, `Split`, `Header`, `Footer`
+  and the containers) are composed by `Compose(*ui.Composer)` methods, and
+  your own widgets embed a built-in one. Generic `Reactive[T]` values have
+  watchers, validation, computed values and recomposition, and a change
+  sends one keyed `update` operation instead of resubmitting the scene.
+  Typed messages bubble from the widget to its containers, the screen and
+  the app, where `ui.On[ButtonPressed]("#save", fn)` handlers with
+  selectors can `Stop` them or `PreventDefault`. Screens and modals return
+  results through callbacks or `PushScreenWait(ctx, screen)`; bindings run
+  action strings with arguments and the built-in actions; Ctrl+P opens the
+  command palette; `SetInterval` and `SetTimer` run on the session clock;
+  `RunWorker` starts goroutines whose context is cancelled with their
+  owner; `App.Do`, `Worker.Post` and `Exit` are safe from any goroutine;
+  and `ui.Run(ctx, app)` waits for every worker before it returns.
+  `tuitest.RunTest(t, app, columns, rows)` adds a pilot like Python's
+  `run_test`. The new `ui_counter`, `ui_todo` and `ui_stopwatch` examples
+  port the Python apps and draw every frame of the shared scripts in
+  `tests/parity/` exactly as they do. The `tui` package is unchanged.
+  Guide: `docs/go.md`.
 
 - An idiomatic Go layer, the `tui` package in `bindings/go` (Milestone 8).
   `tui.Open` takes functional options (`WithHeadless`, `WithSize`,
@@ -140,12 +172,42 @@ operations, so clients built against an older 1.x ABI keep working.
   MinGW headers with zig), clippy and check for the Windows MSVC, Windows
   GNU and Linux targets, mypy `--strict`, `go vet` for Windows and Linux, a
   lint against fixed sleeps added to tests, and OpenSpec validation.
+- Fallback color tokens (ABI 1.137): `{"op":"token", ..., "fallback": true}`
+  and `Session::set_fallback_color_token` register a token below the
+  selected palette, so a theme switch replaces it while explicit tokens
+  still win. Replay fixture `theme-fallback-tokens`.
+
+### Changed
+
+- Python `async def` handlers no longer hold up the whole app. Each node
+  (the app, every screen and widget) has its own message pump, as in
+  Textual: an awaiting handler delays only its own node's later messages,
+  actions, timer ticks and `call_later` callbacks, while input, other
+  widgets, timers and repaints keep flowing. Per-node order is kept,
+  bubbling still waits for an awaited handler, a timer that falls due
+  while its node is busy runs once, and removing a widget cancels its
+  running handler. `Pilot.wait_until(predicate, timeout=...)` waits for a
+  condition in `run_test`. Guide: `docs/async.md`.
+- The Tokio `async_dashboard` example measures real network requests: it
+  starts a small HTTP/1.1 JSON server on `127.0.0.1` and three tasks time
+  requests to it with a hand-written `tokio::net` client. `--url
+  http://host[:port]/path` fetches an external plain-HTTP endpoint instead
+  (no TLS). `cargo test -p termite-tui --features tokio --example
+  async_dashboard` runs its loopback tests, also in CI.
 
 ### Fixed
 
 - The Python layer's `toggle_dark` action switches an app without a `THEME`
   to the light theme on the first press; it used to select the dark theme,
   which it was already showing.
+- An app without a theme (Python without `THEME`, Go without `WithTheme`)
+  kept dark `$panel`, `$boost` and other default colors after switching to
+  the light theme, because its defaults were registered as explicit tokens
+  that override every palette. They are now fallback tokens.
+- Tests that waited for asynchronous work with fixed sleeps now wait for a
+  condition with a generous timeout: the Python progress and worker tests,
+  the Go `tui` tests that waited for `Run` to start, the WebAssembly
+  heartbeat check and the live style-transition check.
 
 ## [0.3.0] - 2026-12-05
 
@@ -402,7 +464,8 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/vanedaltro/termite/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/vanedaltro/termite/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vanedaltro/termite/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vanedaltro/termite/releases/tag/v0.1.0

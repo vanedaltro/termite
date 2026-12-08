@@ -77,6 +77,8 @@ pub(crate) struct Styles {
     rules: Vec<Rule>,
     pub(crate) tokens: BTreeMap<String, Color>,
     pub(crate) palette_tokens: BTreeMap<String, Color>,
+    /// Tokens below the palette: a selected palette that defines the name replaces them.
+    pub(crate) fallback_tokens: BTreeMap<String, Color>,
     resolved_tokens: BTreeMap<String, Color>,
     resolved_paint_tokens: BTreeMap<&'static str, PaintColor>,
     pub(crate) appearance: Option<ThemeAppearance>,
@@ -3436,7 +3438,13 @@ impl Styles {
     }
 
     pub(crate) fn refresh_tokens(&mut self) {
-        self.resolved_tokens.clone_from(&self.palette_tokens);
+        // Fallbacks, then the selected palette, then explicit session tokens.
+        self.resolved_tokens.clone_from(&self.fallback_tokens);
+        self.resolved_tokens.extend(
+            self.palette_tokens
+                .iter()
+                .map(|(name, &color)| (name.clone(), color)),
+        );
         self.resolved_tokens.extend(
             self.tokens
                 .iter()

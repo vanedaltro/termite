@@ -1111,6 +1111,25 @@ impl Session {
         Ok(())
     }
 
+    /// Register a fallback color token, used until a palette that defines the name is selected.
+    ///
+    /// Unlike [`Session::set_color_token`], whose explicit tokens override every
+    /// palette, a fallback sits below the selected palette: `switch_theme`
+    /// replaces it with the palette's value. Application layers register their
+    /// default colors this way, so switching between the `dark` and `light`
+    /// palettes changes every token. Explicit tokens still take precedence.
+    pub fn set_fallback_color_token(
+        &mut self,
+        name: impl Into<String>,
+        color: Color,
+    ) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.styles.fallback_tokens.insert(name.into(), color);
+        self.styles.refresh_tokens();
+        self.invalidate(self.styles.state_invalidation());
+        Ok(())
+    }
+
     fn selector_context(&self) -> stylesheet::SelectorContext<'_> {
         stylesheet::SelectorContext {
             focus: self.focus,

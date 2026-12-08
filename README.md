@@ -395,7 +395,8 @@ TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
 The [Python application guide](docs/python-apps.md) covers widgets, CSS,
 reactive attributes, messages, bindings, screens, timers and headless
 testing. `run()` drives the app with asyncio, so handlers can be
-`async def`, `@work` runs async and thread workers with cancellation and
+`async def` (each widget has its own message pump, so one awaiting handler
+holds back only its own widget), `@work` runs async and thread workers with cancellation and
 progress, `await push_screen_wait()` returns a modal's result, and
 `async with app.run_test() as pilot` tests it all;
 [`app_weather.py`](examples/python/app_weather.py) cancels stale lookups as
@@ -409,11 +410,17 @@ fresh takes on Textual's stopwatch tutorial and Markdown browser; the guide
 compares their line counts with Textual's. Run any of them with
 `just python-app app_stopwatch`. The low-level `Session` API stays available.
 
-Go has a lighter idiomatic layer, the [`tui` package](docs/go.md):
-functional options, a declarative node builder with string ids, `Run(ctx)`
-with `context.Context` cancellation, typed events on a channel and
-goroutine-safe `Post`. Its [counter](bindings/go/examples/app_counter/main.go)
-draws the same frames as the Python one, and
+Go has the same model in the [`ui` package](docs/go.md): widget types with
+string ids and classes composed by `Compose` methods, generic
+`Reactive[T]` values that send keyed updates, typed messages that bubble to
+`On[ButtonPressed]("#save", ...)` handlers, screens and modals with
+`PushScreenWait`, bindings and actions, session-clock timers, goroutine
+workers cancelled through their context, and a `tuitest.RunTest` pilot. Its
+ports of the [counter](bindings/go/examples/ui_counter/main.go),
+[to-do list](bindings/go/examples/ui_todo/main.go) and
+[stopwatch](bindings/go/examples/ui_stopwatch/main.go) draw every frame of a
+shared input script exactly as the Python apps do. The lighter `tui` package
+underneath offers a node builder and an event channel, and
 [`live_chart`](bindings/go/examples/live_chart/main.go) streams samples from
 a producer goroutine.
 
@@ -736,7 +743,7 @@ the session next to their own sources. Rust gets an executor-agnostic
 `AsyncSession`, whose spawned tasks post their results to the UI loop:
 
 ```sh
-just async-dashboard   # Tokio tasks stream simulated service latency into a live chart
+just async-dashboard   # Tokio tasks time real HTTP requests to a loopback server in a live chart
 ```
 
 C, C++, Python, Go and Lua wrap the same calls.
