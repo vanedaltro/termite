@@ -18,7 +18,7 @@
 //!
 //! let handle = WidgetHandle::new(Hello);
 //! let text = testing::assert_modes_match(&handle, Size::new(8, 1), Theme::default(), "");
-//! assert!(text.starts_with("hello"));
+//! assert!(text.contains("|hello   |"));
 //! ```
 
 use super::{CustomWidget, PartStyles, RenderContext, WidgetHandle};
