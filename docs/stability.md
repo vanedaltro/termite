@@ -1,0 +1,316 @@
+# Stability and support policy
+
+This page says what Termite promises about compatibility: how versions are
+numbered, what counts as a breaking change in each language layer, how the C
+ABI and the scene protocol evolve, which Rust toolchains and platforms are
+supported, how features are deprecated and how releases are made.
+
+Termite is pre-1.0. The rules below already apply to every release, with the
+pre-1.0 exception for minor versions described in
+[Versions before 1.0](#versions-before-10). The 1.0 release turns them into
+a long-term commitment.
+
+## What is versioned
+
+| Component | Where it is published | Version |
+| --- | --- | --- |
+| `termite-tui` (the runtime crate, imported as `termite`) | crates.io | Package version |
+| `termite-render` (the `no_std` alloc-only renderer) | crates.io | Package version, same as `termite-tui` |
+| `termite-tui` Python package (`termite_tui`, `termite_tui.app`) | PyPI | Package version, same as the crates |
+| Go module `github.com/vanedaltro/termite/bindings/go` | Source tree | Repository tag |
+| C library and headers (`libtermite_ffi`, `termite.h`, `termite.hpp`) | Release archives | Package version and a separate ABI version |
+| Lua module | Source tree | Repository tag and the ABI version |
+| JSON scene protocol | Part of the runtime | ABI minor version |
+
+The published crates and the Python package share one version number, and
+the release workflow refuses a tag that does not match it
+(`just version-check`). The C ABI has its own version, reported by
+`termite_abi_version`, because the binary interface changes much less often
+than the packages. `termite-tui-ffi`, `termite-web`, `termite-bench` and
+`termite-ratatui-compat` are not published to crates.io and carry no
+compatibility promise of their own.
+
+## Semantic versioning
+
+Every published package follows [Semantic Versioning 2.0](https://semver.org/):
+
+- A **patch** release (`0.4.0` to `0.4.1`) contains bug fixes, security
+  fixes and dependency updates only. It never removes or changes public API,
+  never raises the minimum Rust version and never changes the output of an
+  existing document except to fix a documented bug.
+- A **minor** release (`1.2` to `1.3`) adds features in a backward-compatible
+  way. It may deprecate API, raise the minimum supported Rust version
+  under the [MSRV policy](#minimum-supported-rust-version) and drop a
+  platform under the [platform policy](#supported-platforms).
+- A **major** release (`1.x` to `2.0`) may remove deprecated API and make
+  other breaking changes, listed in a "Breaking changes" section of the
+  [changelog](../CHANGELOG.md) with migration notes.
+
+### Versions before 1.0
+
+Cargo and pip treat `0.x` minor versions as incompatible with each other, and
+Termite uses that room: a `0.x` minor release (`0.4` to `0.5`) may contain
+breaking changes. Each one is listed in the changelog under "Changed" with
+the code that has to change. Patch releases of a `0.x` line follow the full
+patch rule above, so `termite-tui = "0.4"` never breaks on `cargo update`.
+
+### Rust: what counts as breaking
+
+The Rust crates follow the [Cargo SemVer
+reference](https://doc.rust-lang.org/cargo/reference/semver.html). In
+practice, these are breaking changes:
+
+- removing, renaming or moving a public item, or making it less visible;
+- changing a public function's signature, including its generic bounds;
+- adding a public field to a struct that can be built with a struct
+  literal, or making a field private;
+- adding a variant to an enum that callers can match exhaustively;
+- adding a trait method without a default, or tightening a trait's bounds;
+- removing a Cargo feature, or removing something from the default
+  features;
+- changing what an existing document, widget or stylesheet renders, except
+  to fix a bug. Existing replay fixtures must replay with identical
+  replies (see [CONTRIBUTING.md](../CONTRIBUTING.md#conventions)).
+
+These are not breaking: adding new items, functions, methods with defaults,
+Cargo features and trait implementations; adding a field to a
+`#[non_exhaustive]` struct or a variant to a `#[non_exhaustive]` enum; fixing
+behavior that contradicts the documentation; and changes to items marked
+`#[doc(hidden)]` or documented as unstable.
+
+**The chart precedent.** In 0.3.0, `ChartAxis`, `ChartDataset` and
+`ChartPresentation` gained public fields, so code that built them with
+struct literals stopped compiling. That was allowed in a `0.x` minor
+release and was recorded in the changelog, but after 1.0 the same change
+would need a major release. To avoid it, the 1.0 API review applies this
+rule to every public type that is likely to grow:
+
+- option and configuration structs get `#[non_exhaustive]` and are built
+  through `Default`, a constructor (`ChartAxis::new(...)`) or builder
+  methods, never a struct literal;
+- enums that may gain variants (events, errors, widget kinds, input
+  modes) get `#[non_exhaustive]`, so callers keep a wildcard arm;
+- fields that only exist for the implementation are private.
+
+New public types should follow this rule from the start, even before 1.0.
+
+### Python: what counts as breaking
+
+The public Python API is every name exported from `termite_tui` and
+`termite_tui.app` that does not start with an underscore, together with its
+type hints. The package is checked with `mypy --strict`, so its annotations
+are part of the contract:
+
+- removing or renaming a public class, function, method, attribute,
+  message type or keyword argument, or reordering positional parameters,
+  is breaking;
+- narrowing a parameter type or widening a return type in a way that makes
+  correct, type-checked code fail is breaking;
+- adding a keyword argument with a default, a new message type, a new
+  widget or a new method is not breaking.
+
+The Python package supports Python 3.9 and later (`requires-python` in
+`bindings/python/pyproject.toml`). Support for a Python version is dropped
+only in a minor release, after it has reached its upstream end of life,
+and the changelog says so.
+
+### Go
+
+The Go module follows the same rules as the Rust crates, applied to the
+exported identifiers of its packages (`termite`, `termitetest`, `tui`,
+`tui/ui` and `tuitest`). The module needs Go 1.22 or later. Today it is
+consumed from the source tree, as the [installation guide](install.md)
+shows; Go module tags for `bindings/go` will be published before 1.0. Until
+then its version is the repository tag of the release it comes from.
+
+### Lua
+
+The Lua module wraps the C ABI one-to-one. It follows the C ABI rules
+below; a new Lua function only appears together with the ABI minor that
+adds the operation.
+
+## The C ABI
+
+`termite_abi_version()` returns the ABI version packed into 32 bits: the
+major version in the high 16 bits and the minor version in the low 16
+bits. The current library reports **ABI 1.137**. C++, Python, Go and Lua
+expose the same value through `Session::abi_version()`,
+`Session.abi_version`, `ABIVersion()` and `termite.abi_version()`.
+
+**ABI major version 1 is frozen.** For as long as the major version is 1:
+
+- no exported function is removed, renamed or given a different
+  signature or calling convention;
+- no status code, capability bit or constant changes its value or meaning;
+- no public struct changes its layout;
+- ownership rules stay the same: buffers returned by the library stay
+  valid for the documented lifetime and are freed the documented way;
+- a client built against ABI 1.0 keeps working with every later ABI 1
+  library. CI checks this with the legacy ABI tests.
+
+**Minor versions are additive.** Each new exported function, capability
+bit, document operation or document field bumps the minor version
+(`termite_abi_version` in `crates/termite-ffi/src/lib.rs` and the minimum in
+`tests/verify_capabilities.py`) and is documented with that version in the
+[document protocol](dashboard-protocol.md). A minor bump can happen in any
+minor package release; it never happens in a patch release.
+
+**Capability detection.** A client that needs a feature checks for it at
+run time instead of assuming a package version:
+
+1. Read `termite_abi_version()`. Refuse to run if the major version is not
+   1, and treat the minor version as the newest feature level the library
+   supports.
+2. For the features that have a bit, test the mask from
+   `termite_capabilities()` (for example `TERMITE_CAP_DASHBOARD_DOCUMENT`).
+   The mask keeps its values for the life of ABI 1.
+3. With ABI 1.100 or later, send the `feature_capabilities` document
+   operation. It lists every supported feature by name, including the ones
+   added without a mask bit, and the
+   [feature table](dashboard-protocol.md#discover-document-features) gives
+   the ABI minor that introduced each of those.
+4. For behavior that depends on the terminal or backend rather than the
+   library, use `transport_capabilities` and `backend_profiles`.
+
+A library that is older than a feature rejects the unknown operation or
+field with an invalid-argument status instead of guessing, so a client can
+always fall back cleanly.
+
+A future ABI 2 would only be introduced with a new major package version,
+and the library would keep exporting the ABI 1 entry points for at least one
+major release so that existing clients have time to move.
+
+## The scene protocol
+
+The JSON scene protocol (the document, workspace and runtime operations in
+`crates/termite/src/document.rs`) is how every binding reaches the shared
+runtime, so it follows the ABI rules:
+
+- operations, fields and enum values are only added, and each addition is
+  tied to the ABI minor that introduced it;
+- requests with unknown operations or extra fields are rejected rather than
+  ignored, so a client checks the ABI version or `feature_capabilities`
+  before it sends something new;
+- every registered replay fixture in `tests/fixtures/` must replay through
+  Rust, C, C++, Go, Lua and Python with identical replies, release after
+  release. That is the regression test for this policy;
+- documents that carry their own format number keep it: the transport
+  options document (`"version": 1`, see [terminal transports](transport-protocol.md)),
+  snapshot text (`version` `1`) and the browser transport's version 1
+  message protocol. An incompatible change to one of these would introduce
+  version 2 alongside version 1, never replace it within ABI 1. The browser
+  host closes a connection whose client speaks a version it does not
+  support.
+
+## Minimum supported Rust version
+
+The minimum supported Rust version (MSRV) is **Rust 1.88**. It is declared as
+`rust-version` in the workspace `Cargo.toml`, and CI builds and tests every
+crate, the bindings and the WebAssembly and embedded targets with the 1.88.0
+toolchain. (Clippy and coverage use a newer pinned toolchain; that does not
+change the MSRV.)
+
+The MSRV is raised only under these rules:
+
+- only in a minor release, never in a patch release;
+- the new MSRV is a stable Rust release that is at least six months old
+  when the Termite release ships;
+- the change is listed in the changelog, and `rust-version`, the CI
+  toolchain and [CONTRIBUTING.md](../CONTRIBUTING.md) move together in the
+  same pull request.
+
+A patch release on a maintenance branch keeps the MSRV of its minor line.
+
+## Deprecation
+
+A public item is deprecated for **at least one minor release** before it
+is removed, and removal waits for a release where breaking changes are
+allowed (a `0.x` minor before 1.0, a major release after it). The
+deprecated item keeps working until then, and the changelog lists it under
+"Deprecated" with its replacement.
+
+- **Rust:** `#[deprecated(since = "X.Y.0", note = "use ... instead")]`, so
+  callers get a compiler warning.
+- **Python:** `warnings.warn(..., DeprecationWarning, stacklevel=2)` and a
+  `.. deprecated::` note in the docstring.
+- **Go:** a `// Deprecated: use ... instead.` paragraph in the doc comment,
+  which `go vet`, staticcheck and gopls report.
+- **C ABI and scene protocol:** a header comment and a note in the protocol
+  document point to the replacement. Because ABI 1 is frozen, a deprecated
+  C function or protocol operation keeps working for the whole life of ABI 1.
+
+## Supported platforms
+
+Platforms are supported at three tiers.
+
+**Tier 1: built and tested in CI on every pull request, with prebuilt
+release artifacts.** A failure blocks the merge.
+
+| Platform | Rust target | What runs | Release artifacts |
+| --- | --- | --- | --- |
+| Linux x86_64 (glibc 2.28 or later) | `x86_64-unknown-linux-gnu` | Rust tests, all six language consumers, fixture replay, live PTY checks, the optional Unix backends, Chromium and WebAssembly checks (Ubuntu 24.04) | C library archive, manylinux_2_28 wheel |
+| macOS arm64 (macOS 11 or later) | `aarch64-apple-darwin` | Rust tests, all six language consumers, fixture replay, live PTY checks, the optional Unix backends (macOS 15) | C library archive, universal2 wheel |
+| Windows x86_64 (Windows 10 1809 or later, 11) | `x86_64-pc-windows-msvc` | Rust tests, clippy, C, C++, Go and Python consumers, fixture replay, the Windows pseudoconsole checks (Windows Server 2025). Lua is not covered | C library archive, `win_amd64` wheel |
+
+**Tier 2: built in CI or in the release workflow, with partial or smoke
+testing.** Problems are fixed, but a failure may not block a release.
+
+| Platform | What is checked |
+| --- | --- |
+| macOS x86_64 (Intel, macOS 11 or later) | Built as the x86_64 slice of the universal2 wheel; the release workflow smoke-tests it under Rosetta. Not run in pull request CI, and there is no separate x86_64 C library archive. |
+| WebAssembly (`wasm32-unknown-unknown`) | Built in CI; headless sessions run in Chromium through the browser painter. No live terminal or worker threads. See [WebAssembly](webassembly.md). |
+| Alloc-only embedded (`thumbv7em-none-eabihf`, `termite-render`) | Built in CI; equivalence tests run on the host. See [alloc-only rendering](alloc-rendering.md). |
+
+**Tier 3: expected to work, not built in CI.** Fixes are welcome, but no
+release is held for them. This includes Linux on other architectures (for
+example aarch64), other Unix systems such as the BSDs, and the Lua module on
+Windows, which has not been built yet.
+
+The [support matrix](support-matrix.md) records exactly which behavior was
+verified on which host and toolchain, and the
+[installation guide](install.md) has per-platform details. A platform moves
+down a tier, or out of the list, only in a minor release, with a changelog
+entry.
+
+## Release process
+
+**Branches.** `main` carries the next minor release; its version is the next
+unreleased version (for example 0.5.0 while 0.4.x is current). Each released
+minor line has a maintenance branch, `release/X.Y` (for example
+`release/0.4`), created from the `vX.Y.0` tag when the first patch is
+needed. Fixes land on `main` first and are cherry-picked to the maintenance
+branch; when that is not possible, the branch gets its own fix and `main`
+gets the equivalent change, as with 0.4.1.
+
+**Which lines get patches.** Before 1.0, only the latest released minor line
+receives patch releases (see the [security policy](../SECURITY.md)). The
+policy for 1.x lines will be set with the 1.0 release.
+
+**Cutting a release.**
+
+1. Bump every published crate and `bindings/python/pyproject.toml` to the new
+   version (`just version-check` fails when they differ), and add a
+   `## [X.Y.Z]` section to `CHANGELOG.md` that credits the contributors.
+2. Run the release workflow by hand on the branch (`workflow_dispatch`).
+   That is a dry run: it builds the C library archives and the wheels,
+   smoke-tests the wheels and runs `cargo publish --dry-run`, but publishes
+   nothing.
+3. Push the `vX.Y.Z` tag on `main` (minor releases) or on `release/X.Y`
+   (patch releases). The tag triggers the
+   [release workflow](../.github/workflows/release.yml), which checks that the
+   tag, the package versions and the changelog agree, builds and tests the
+   artifacts, creates the GitHub release, publishes `termite-render` and
+   `termite-tui` to crates.io and, when enabled, the wheels to PyPI through
+   Trusted Publishing.
+4. After a minor release, move `main` to the next minor version.
+
+Tags are never moved or deleted after they are pushed, and a published
+version is never replaced; a broken release is fixed by the next patch
+release (and yanked from crates.io if it is harmful).
+
+### Toward 1.0
+
+1.0.0 is published after a release candidate that goes one release cycle
+without API changes, once every page on the website and in `docs/` has been
+checked against the released behavior (see the
+[roadmap](../openspec/roadmap.md#milestone-11-documentation-stability-and-10)).

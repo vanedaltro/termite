@@ -354,6 +354,10 @@ GUIDES = [
      "Frame time, allocations and terminal bytes per frame, the CI regression gate, and a reproducible comparison with Ratatui and Textual.", "Project"),
     ("graphics-roadmap", "docs/graphics-roadmap.md", "Graphics roadmap",
      "Where terminal graphics support is headed.", "Project"),
+    ("stability", "docs/stability.md", "Stability and support",
+     "Semantic versioning, the frozen C ABI 1, protocol versions, the MSRV and deprecation rules, platform tiers and the release process.", "Project"),
+    ("showcase", "docs/showcase.md", "Showcase",
+     "Projects built with Termite, and how to add yours.", "Project"),
     ("changelog", "CHANGELOG.md", "Changelog", "Notable changes in each release.", "Project"),
     ("contributing", "CONTRIBUTING.md", "Contributing", "Set up a checkout, run the checks and send a change.", "Project"),
 ]
