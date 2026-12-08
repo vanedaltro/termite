@@ -224,6 +224,12 @@ ratatui-compat:
     cargo clippy --locked --manifest-path crates/termite-ratatui-compat/Cargo.toml --all-targets -- -D warnings
     cargo deny --manifest-path crates/termite-ratatui-compat/Cargo.toml check
 
+# Instantiate the third-party widget template out of tree and run its checks, then test the example widgets.
+[group('test')]
+widgets:
+    python3 tests/verify_widget_template.py
+    cargo test --locked -p termite-widget-knob -p termite-widget-gantt
+
 # The Cargo target directory (honours CARGO_TARGET_DIR).
 [private]
 _target:
@@ -253,7 +259,7 @@ verify: fmt-check test replay spec snippets version-check
 
 # Everything CI runs, plus the browser and all-feature checks.
 [group('test')]
-ci: fmt-check lint test-msrv check deps audit package version-check replay spec snippets wheel-check browser wasm-check consumers
+ci: fmt-check lint test-msrv check deps audit package version-check replay spec snippets wheel-check browser wasm-check widgets consumers
 
 # ─── Run ────────────────────────────────────────────────────────────────────
 

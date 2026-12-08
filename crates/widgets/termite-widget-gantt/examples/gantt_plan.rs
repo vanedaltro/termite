@@ -14,9 +14,7 @@ use std::time::Duration;
 
 use termite::immediate::{Constraint, Frame, ImmediateEvent, ImmediateTerminal, Layout};
 use termite::widget_api::{CustomWidget, RenderContext, WidgetHandle, dispatch};
-use termite::{
-    Event, InteractionInput, Key, KeySymbol, Node, Session, Size, Theme, WidgetOutcome,
-};
+use termite::{Event, InteractionInput, Key, KeySymbol, Node, Session, Size, Theme, WidgetOutcome};
 use termite_widget_gantt::{Gantt, Task};
 
 /// Plain text in the terminal's own colors, as immediate-mode strings draw it.
@@ -74,13 +72,14 @@ impl Plan {
     }
 
     fn status(&self) -> String {
-        self.chart.read(|chart| match chart.tasks().get(chart.selected()) {
-            Some(task) => format!(
-                "{}: days {}–{}, {}% done",
-                task.name, task.start, task.end, task.progress
-            ),
-            None => "no tasks".to_owned(),
-        })
+        self.chart
+            .read(|chart| match chart.tasks().get(chart.selected()) {
+                Some(task) => format!(
+                    "{}: days {}–{}, {}% done",
+                    task.name, task.start, task.end, task.progress
+                ),
+                None => "no tasks".to_owned(),
+            })
     }
 
     /// Advance the selected task by a quarter.

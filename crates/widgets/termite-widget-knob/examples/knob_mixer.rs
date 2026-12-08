@@ -97,8 +97,7 @@ pub fn draw(frame: &mut Frame<'_>, mixer: &Mixer) {
     ])
     .areas(frame.area());
     frame.render_widget("Mixer", title);
-    let slots = Layout::horizontal(mixer.knobs.iter().map(|_| Constraint::Length(SLOT)))
-        .split(row);
+    let slots = Layout::horizontal(mixer.knobs.iter().map(|_| Constraint::Length(SLOT))).split(row);
     for (index, (knob, slot)) in mixer.knobs.iter().zip(slots.iter()).enumerate() {
         let context = RenderContext::new(frame.theme()).with_focus(index == mixer.focus);
         knob.read(|knob| frame.render_custom_with(knob, *slot, &context));

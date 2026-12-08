@@ -16,7 +16,9 @@ use termite_widget_knob::Knob;
 
 fn immediate_frame(mixer: &Mixer, size: Size) -> Frame {
     let mut terminal = ImmediateTerminal::headless(size, THEME).unwrap();
-    terminal.draw(|frame| knob_mixer::draw(frame, mixer)).unwrap()
+    terminal
+        .draw(|frame| knob_mixer::draw(frame, mixer))
+        .unwrap()
 }
 
 fn retained_frame(mixer: &Mixer, size: Size) -> Frame {

@@ -179,12 +179,7 @@ impl CustomWidget for Knob {
             value,
         );
         let label = CellStyle::new().dim().patch(context.part("label"));
-        buffer.set_string(
-            area.x + 1,
-            area.y + 2,
-            &centered(&self.label, 5),
-            label,
-        );
+        buffer.set_string(area.x + 1, area.y + 2, &centered(&self.label, 5), label);
     }
 
     fn measure(&self, _available: Size) -> Measure {
@@ -209,7 +204,9 @@ impl CustomWidget for Knob {
                 KeySymbol::End => self.change(self.max, context),
                 _ => EventResult::Ignored,
             },
-            WidgetInput::Pointer { kind, column, row, .. } => match kind {
+            WidgetInput::Pointer {
+                kind, column, row, ..
+            } => match kind {
                 PointerKind::Wheel { y, .. } if *y < 0 => {
                     self.change(self.value.saturating_add(step), context)
                 }

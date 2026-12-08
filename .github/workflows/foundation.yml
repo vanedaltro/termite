@@ -107,6 +107,21 @@ jobs:
           manifest-path: crates/termite-ratatui-compat/Cargo.toml
           command: check
 
+  widget-template:
+    # The cargo-generate template for third-party widgets passes as an
+    # out-of-tree crate: it is instantiated in a temporary directory with its
+    # termite-tui dependency pointed at this checkout, then formatted, linted
+    # and tested there with CI=true, so it must ship its snapshots.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Instantiate and test the widget template out of tree
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          python3 tests/verify_widget_template.py
+
   coverage:
     runs-on: ubuntu-24.04
     steps:

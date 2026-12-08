@@ -16,7 +16,9 @@ use termite_widget_gantt::{Gantt, Task};
 
 fn immediate_frame(plan: &Plan, size: Size) -> Frame {
     let mut terminal = ImmediateTerminal::headless(size, THEME).unwrap();
-    terminal.draw(|frame| gantt_plan::draw(frame, plan)).unwrap()
+    terminal
+        .draw(|frame| gantt_plan::draw(frame, plan))
+        .unwrap()
 }
 
 fn retained_session(plan: &Plan, size: Size) -> Session {

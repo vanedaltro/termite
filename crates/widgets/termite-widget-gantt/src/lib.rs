@@ -148,7 +148,11 @@ impl CustomWidget for Gantt {
         for (row, task) in self.tasks.iter().enumerate().take(rows) {
             let y = area.y + row as i32;
             let name: String = task.name.chars().take(usize::from(label_width)).collect();
-            let style = if row == self.selected { selected } else { label };
+            let style = if row == self.selected {
+                selected
+            } else {
+                label
+            };
             buffer.set_string(area.x, y, &name, style);
             if bars_width == 0 {
                 continue;
