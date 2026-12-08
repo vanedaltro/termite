@@ -229,6 +229,22 @@ ratatui-compat:
 _target:
     @cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])'
 
+# Run the criterion frame benchmarks; extra arguments go to criterion, e.g. `just bench label_update`.
+[group('test')]
+bench *args:
+    cargo bench --locked -p termite-bench --bench frames -- {{ args }}
+
+# Print frame time, allocations and terminal bytes per frame for every benchmark scenario.
+[group('test')]
+bench-report *args:
+    cargo run --locked --release -p termite-bench --bin frame-report -- {{ args }}
+
+# Compare Ratatui, Termite (Rust and Python) and Textual through a pseudo-terminal (Unix).
+[group('test')]
+bench-compare *args:
+    python3 benchmarks/compare/run.py --build
+    python3 benchmarks/compare/run.py --markdown {{ args }}
+
 # Build the site with the WebAssembly demos (and without them) and drive them in Chromium.
 [group('test')]
 wasm-check: wasm
