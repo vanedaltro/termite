@@ -38,6 +38,13 @@ operations, so clients built against an older 1.x ABI keep working.
   examples draw identical frames in immediate and retained mode.
 - The [writing widgets guide](docs/writing-widgets.md).
 
+### Changed
+
+- The Python app layer types `Widget.render` as a loosely typed callable
+  attribute, so `CustomWidget` subclasses can override it as
+  `render(self, canvas)` under `mypy --strict`. Text widgets still
+  override `render(self) -> str`, and runtime behaviour is unchanged.
+
 ## [0.4.0] - 2026-12-06
 
 Adds an idiomatic Python application layer with asyncio support, an

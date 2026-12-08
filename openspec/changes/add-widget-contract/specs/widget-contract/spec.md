@@ -1,7 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: Versioned widget contract
-The Rust API SHALL provide a widget contract module with a contract version and a documented stability policy. The policy SHALL name the changes that require a new contract version (removed or renamed items, changed signatures, new required trait methods or supertraits, changed defaults, changed coordinate, clipping or delivery rules, changed selector resolution) and those that do not (new defaulted methods, new variants of non-exhaustive enums, new fields of non-exhaustive structs, new helpers). The widget trait SHALL require only a type name and rendering, and SHALL default measuring, focusability, event handling, part names, state classes and accessibility metadata.
+The Rust API SHALL provide a widget contract module with a contract version and a documented stability policy. The policy SHALL list the changes that need a new contract version, such as removed items, changed signatures, new required methods, changed defaults or changed delivery rules, and those that do not, such as new defaulted methods and new variants or fields of non-exhaustive types.
+
+#### Scenario: The policy is published with the module
+- GIVEN the widget contract module's documentation
+- WHEN a widget author reads it
+- THEN it SHALL state the contract version and list breaking and non-breaking changes
+
+### Requirement: Minimal widgets
+The widget trait SHALL require only a type name and rendering, and SHALL default measuring, focusability, event handling, part names, state classes and accessibility metadata.
 
 #### Scenario: A minimal widget
 - GIVEN a type that implements only the type name and rendering
@@ -36,8 +44,8 @@ A widget SHALL draw in an immediate-mode frame into a given area, clipped to tha
 - WHEN the view is laid out
 - THEN the widget SHALL be two rows tall and the label SHALL start on the third row
 
-### Requirement: Retained widget input and state
-In a retained view a focusable widget SHALL join the Tab order and take focus on a left press. It SHALL receive key presses and repeats while focused (never Tab or Shift+Tab), pointer reports over it relative to its top-left cell, pastes while focused, and focus gained and lost notifications. A consumed input SHALL repaint the view and report `updated`; an ignored input SHALL continue as it would without the widget. Messages the widget emits SHALL be queued as `custom_message` widget outcomes. The application SHALL read and change the widget's state through its handle, and a view rebuilt after a change SHALL repaint.
+### Requirement: Retained widget input
+In a retained view a focusable widget SHALL join the Tab order and take focus on a left press. It SHALL receive key presses and repeats while focused (never Tab or Shift+Tab), pointer reports over it relative to its top-left cell, pastes while focused, and focus gained and lost notifications. A consumed input SHALL repaint the view and report `updated`; an ignored input SHALL continue as it would without the widget.
 
 #### Scenario: Focus, keys and messages
 - GIVEN a button followed by a focusable meter in a retained view
@@ -53,6 +61,14 @@ In a retained view a focusable widget SHALL join the Tab order and take focus on
 - GIVEN an unfocused meter
 - WHEN the left button is pressed five columns right of its left edge
 - THEN the meter SHALL take focus and receive the press at column five
+
+### Requirement: Retained widget state and messages
+Messages a mounted widget emits SHALL be queued as `custom_message` widget outcomes. The application SHALL read and change the widget's state through its shared handle, and a view rebuilt after a change SHALL repaint.
+
+#### Scenario: Messages follow consumed keys
+- GIVEN a focused meter in a retained view
+- WHEN a key it consumes changes its value
+- THEN `poll_widget` SHALL report a `custom_message` with the new value, and a key it ignores SHALL report nothing
 
 #### Scenario: Updating a handle repaints
 - GIVEN a mounted meter drawn empty
@@ -73,12 +89,23 @@ A retained view SHALL match a custom widget by its type name and by the type sel
 - THEN `meter` and `custom` SHALL match it throughout and `.-high` SHALL match it only after the press
 
 ### Requirement: Scene-protocol custom widgets
-The scene protocol SHALL provide a `custom` node with a type name, a natural size, drawing commands, an opt-in focus flag and optional accessibility metadata. The runtime SHALL paint the commands clipped to the laid-out area, apply the same focus, routing and selector rules as Rust widgets, and queue each input as a `custom_event` outcome with the event's kind and fields instead of handling it. A focused custom node SHALL take every key press except Tab and Shift+Tab, which move focus unreported, and Escape and Ctrl+C, which are reported and keep their usual meaning. Existing fixtures SHALL replay unchanged.
+The scene protocol SHALL provide a `custom` node with a type name, a natural size, drawing commands, an opt-in focus flag and optional accessibility metadata. The runtime SHALL paint the commands clipped to the laid-out area and apply the same layout, focus and selector rules as Rust widgets. Existing fixtures SHALL replay unchanged.
+
+#### Scenario: Paint and select a scene widget
+- GIVEN a focusable `knob` custom node with a text command and a stylesheet for `knob` and `knob:focus`
+- WHEN the scene is drawn
+- THEN the text SHALL appear with the focused style, and `knob` and `custom:focus` queries SHALL match the node
+
+### Requirement: Scene custom widget input
+The runtime SHALL queue each input for a scene `custom` node as a `custom_event` outcome with the event's kind and fields instead of handling it. A focused custom node SHALL take every key press except Tab and Shift+Tab, which move focus unreported, and Escape and Ctrl+C, which are reported and keep their usual meaning.
 
 #### Scenario: Custom widget replay
 - GIVEN a column with a label, a focusable `knob` custom node and a button, and a stylesheet for `knob` and `knob:focus`
 - WHEN the scene is drawn, Up and Shift+Right are pressed, the node is resubmitted with new commands, Tab is pressed, Up is pressed, and the node is clicked
 - THEN the replay SHALL show the commands, the focused style, `knob` and `custom:focus` queries matching the node, `custom_event` outcomes for focus, both keys, the blur and the click relative to the node, the new commands after resubmission, and no event for the key pressed while the button had focus
+
+### Requirement: Custom widgets in the language layers
+The Python and Go application layers SHALL let a widget be written as a class or painter that draws onto a canvas of drawing commands and receives the node's events, repainting when its handler asks to.
 
 #### Scenario: Python custom widgets
 - GIVEN a Python `CustomWidget` subclass that draws a bar and handles Up, Down and pointer presses

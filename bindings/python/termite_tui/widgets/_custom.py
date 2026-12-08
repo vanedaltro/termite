@@ -209,7 +209,7 @@ class CustomWidget(Widget):
         self._size = (columns, rows)
         self.refresh(layout=True)
 
-    def render(self, canvas: Canvas) -> None:  # type: ignore[override]
+    def render(self, canvas: Canvas) -> None:
         """Draw the widget. The default draws nothing."""
 
     def on_event(self, event: CustomEvent) -> Optional[bool]:

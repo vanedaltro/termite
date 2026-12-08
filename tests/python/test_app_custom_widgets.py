@@ -67,6 +67,11 @@ class DialApp(App[None]):
         dial.refresh()
 
 
+def focused(widget: CustomWidget) -> bool:
+    """Read focus through a call, so each check reads the current state."""
+    return widget.has_focus
+
+
 def test_canvas_commands_and_type_names() -> None:
     assert Dial.widget_type() == "dial"
     assert GanttChart.widget_type() == "gantt-chart"
@@ -103,13 +108,13 @@ def test_custom_widgets_paint_and_handle_events() -> None:
         assert [event.key for event in dial.events[seen:]] == ["up", "up"]
 
         pilot.press("tab")
-        assert not dial.has_focus and dial.events[-1].kind == "focus"
-        assert not dial.events[-1].focused
+        blur = dial.events[-1]
+        assert not focused(dial) and blur.kind == "focus" and not blur.focused, blur
         pilot.press("up")
         assert dial.value == 5, "keys reach the dial only while it has focus"
 
         pilot.click("#reset")
-        assert not dial.has_focus and dial.value == 0 and "value 0" in pilot.screen_text()
+        assert not focused(dial) and dial.value == 0 and "value 0" in pilot.screen_text()
 
         # A press focuses the dial and arrives relative to its top-left cell.
         # The dial stretches to the 20-column screen, so its middle is
@@ -117,7 +122,7 @@ def test_custom_widgets_paint_and_handle_events() -> None:
         x, y = pilot._pilot.click_point(dial._key or 0)
         pilot.send({"kind": "pointer", "column": x - 5, "row": y,
                     "pointer": {"down": "left"}, "modifiers": {}})
-        assert dial.has_focus
+        assert focused(dial)
         assert dial.value == 5, dial.value
         assert "#####-------" in pilot.screen_text()
 
