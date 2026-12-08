@@ -52,7 +52,7 @@ jobs:
           SECONDS_PER_TARGET: ${{ github.event.inputs.seconds || '300' }}
         run: |
           cd fuzz
-          cargo "+$FUZZ_TOOLCHAIN" fuzz run "${{ matrix.target }}" -- \
+          cargo "+$FUZZ_TOOLCHAIN" fuzz run "${{ matrix.target }}" -- $(test -f "corpus/${{ matrix.target }}.dict" && echo "-dict=$PWD/corpus/${{ matrix.target }}.dict") \
               -max_total_time="$SECONDS_PER_TARGET" -timeout=30 -rss_limit_mb=4096 -print_final_stats=1
       - name: Shrink the corpus before caching it
         if: success()

@@ -260,7 +260,7 @@ fuzz-build:
 # Fuzz one target for SECONDS, e.g. `just fuzz scene_document 120`; `just fuzz-list` names them.
 [group('fuzz')]
 fuzz target seconds="120": fuzz-seed
-    cd fuzz && cargo +{{ fuzz_toolchain }} fuzz run {{ target }} -- -max_total_time={{ seconds }} -timeout=30 -rss_limit_mb=4096
+    cd fuzz && cargo +{{ fuzz_toolchain }} fuzz run {{ target }} -- $(test -f corpus/{{ target }}.dict && echo "-dict=$PWD/corpus/{{ target }}.dict") -max_total_time={{ seconds }} -timeout=30 -rss_limit_mb=4096
 
 # Fuzz every target for SECONDS each.
 [group('fuzz')]
@@ -269,7 +269,7 @@ fuzz-all seconds="60": fuzz-seed
     set -euo pipefail
     cd fuzz
     for target in $(cargo +{{ fuzz_toolchain }} fuzz list); do
-        cargo +{{ fuzz_toolchain }} fuzz run "$target" -- -max_total_time={{ seconds }} -timeout=30 -rss_limit_mb=4096
+        cargo +{{ fuzz_toolchain }} fuzz run "$target" -- $(test -f "corpus/$target.dict" && echo "-dict=$PWD/corpus/$target.dict") -max_total_time={{ seconds }} -timeout=30 -rss_limit_mb=4096
     done
 
 # List the fuzz targets.

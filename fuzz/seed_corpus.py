@@ -134,8 +134,24 @@ def main():
         for _ in range(count):
             write(out / target, bytes(rng.randrange(256) for _ in range(rng.randrange(8, size))))
 
-    for target in sorted(p.name for p in out.iterdir()):
+    # A libFuzzer dictionary of every key, operation and kind in the fixtures,
+    # so byte mutations of scene documents produce valid field names.
+    tokens = set()
+    for path in FIXTURES:
+        for request in requests(path):
+            for node in walk(request):
+                if isinstance(node, dict):
+                    tokens.update(f'"{key}"' for key in node)
+                    for key in ("op", "kind"):
+                        if isinstance(node.get(key), str):
+                            tokens.add(f'"{node[key]}"')
+    tokens = {token for token in tokens if token.isascii() and token.isprintable()}
+    dictionary = "".join(f"{json.dumps(token)}\n" for token in sorted(tokens))
+    (out / "scene_document.dict").write_text(dictionary, encoding="utf-8")
+
+    for target in sorted(p.name for p in out.iterdir() if p.is_dir()):
         print(f"{target}: {len(list((out / target).iterdir()))} seeds")
+    print(f"scene_document.dict: {len(tokens)} tokens")
 
 
 if __name__ == "__main__":

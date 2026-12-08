@@ -72,8 +72,11 @@ failure is Termite's.
 `fuzz/corpus/<target>/`: the requests of every replay fixture, their
 stylesheets, Markdown, editor and log text, the inline images and the test
 images, highlight queries for each grammar and synthetic terminal input
-streams. Generated corpora and crash artifacts are not committed
-(`.gitignore`).
+streams. It also writes `fuzz/corpus/scene_document.dict`, a libFuzzer
+dictionary of every field name, operation and node kind in the fixtures,
+which `just fuzz` and CI pass to `scene_document` so byte mutations keep
+producing real field names. Generated corpora and crash artifacts are not
+committed (`.gitignore`).
 
 ## Continuous fuzzing
 

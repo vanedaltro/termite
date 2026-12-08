@@ -135,7 +135,7 @@ jobs:
           cd fuzz
           for target in $(cargo "+$FUZZ_TOOLCHAIN" fuzz list); do
               echo "::group::$target"
-              cargo "+$FUZZ_TOOLCHAIN" fuzz run "$target" -- -max_total_time=30 -timeout=30 -rss_limit_mb=4096
+              cargo "+$FUZZ_TOOLCHAIN" fuzz run "$target" -- $(test -f "corpus/$target.dict" && echo "-dict=$PWD/corpus/$target.dict") -max_total_time=30 -timeout=30 -rss_limit_mb=4096
               echo "::endgroup::"
           done
       - name: Upload the crashing inputs
