@@ -43,7 +43,8 @@ Each archive holds one directory with `include/` (`termite.h`,
 with the library and `lib/pkgconfig/termite.pc`, and the licenses.
 Windows archives keep `termite_ffi.dll` in `bin/` and its import library
 `termite_ffi.dll.lib` in `lib/`. The musl archives also carry the static
-`libtermite_ffi.a`; link it with `pkg-config --static --libs termite`. The
+`libtermite_ffi.a`; link it with `pkg-config --static --libs termite`
+(it adds `-lgcc_eh`, GCC's unwinder, which comes with `gcc`). The
 pkg-config file locates its directory itself (`prefix=${pcfiledir}/../..`),
 so an archive works wherever it is unpacked. Every archive has a `.sha256`
 file next to it.

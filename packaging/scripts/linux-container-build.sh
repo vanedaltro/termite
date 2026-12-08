@@ -12,7 +12,8 @@
 # default, which rules out a shared library, so the shared library is built
 # with `-C target-feature=-crt-static` (it links libc.musl dynamically), and
 # the static library with the default settings; its pkg-config Libs.private
-# lists what `rustc --print native-static-libs` reports.
+# lists what `rustc --print native-static-libs` reports, with LLVM's
+# libunwind replaced by GCC's libgcc_eh.
 #
 # wheel (a manylinux_2_28 or musllinux_1_2 image) builds the termite-tui
 # wheel with build-wheel.sh, repairs and retags it with `auditwheel repair
@@ -46,6 +47,11 @@ case "$mode" in
             --crate-type staticlib -- --print native-static-libs 2> "$staging/rustc.log" \
             || { cat "$staging/rustc.log" >&2; exit 1; }
         libs_private="$(sed -n 's/.*native-static-libs: //p' "$staging/rustc.log" | tail -n 1)"
+        # Rust names LLVM's libunwind, which it does not bundle into the
+        # static library and which a stock musl toolchain lacks. GCC's
+        # libgcc_eh, shipped with every gcc, provides the same _Unwind_* API
+        # (Rust itself uses libgcc_s on musl when crt-static is off).
+        libs_private="$(printf '%s\n' "$libs_private" | sed -E 's/(^| )-lunwind( |$)/\1-lgcc_eh\2/g')"
         cp "target/$target/release/libtermite_ffi.a" "$staging/"
         # The shared library, linked against the musl C library dynamically.
         RUSTFLAGS="-C target-feature=-crt-static" \
