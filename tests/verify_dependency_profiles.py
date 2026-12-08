@@ -52,7 +52,9 @@ def verify_compat_boundary(manifest):
     if COMPAT in members:
         raise SystemExit(f"{COMPAT} must not be a member of the Termite workspace")
     workspace = (ROOT / "Cargo.toml").read_text()
-    if f'exclude = ["crates/{COMPAT}"]' not in workspace:
+    exclude = re.search(r"^exclude\s*=\s*\[([^\]]*)\]", workspace, re.MULTILINE)
+    excluded = re.findall(r'"([^"]+)"', exclude.group(1)) if exclude else []
+    if f"crates/{COMPAT}" not in excluded:
         raise SystemExit(f"Cargo.toml must exclude crates/{COMPAT} from the workspace")
     compat = (COMPAT_DIR / "Cargo.toml").read_text()
     if not re.search(r"^publish = false$", compat, re.MULTILINE):
