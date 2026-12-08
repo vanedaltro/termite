@@ -1355,6 +1355,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "termite-widget-gantt"
+version = "0.1.0"
+dependencies = [
+ "termite-tui",
+]
+
+[[package]]
+name = "termite-widget-knob"
+version = "0.1.0"
+dependencies = [
+ "termite-tui",
+]
+
+[[package]]
 name = "termwiz"
 version = "0.23.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
