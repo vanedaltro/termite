@@ -1,0 +1,25 @@
+[package]
+name = "termite-ratatui-compat"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Render Ratatui widgets through Termite: a Ratatui backend over Termite's immediate-mode buffer"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/vanedaltro/termite"
+# Not published yet, and deliberately outside the main workspace: Termite's
+# own crates, their lockfile and every release profile stay Ratatui-free.
+# tests/verify_dependency_profiles.py checks that boundary.
+publish = false
+
+# A workspace of its own, with its own Cargo.lock.
+[workspace]
+
+[lib]
+name = "termite_ratatui_compat"
+
+[dependencies]
+termite-tui = { path = "../termite", version = "0.3.0" }
+ratatui-core = { version = "0.1.2", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+ratatui-widgets = { version = "0.3.2", default-features = false }

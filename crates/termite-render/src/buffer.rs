@@ -165,6 +165,66 @@ impl CellBuffer {
         )
     }
 
+    /// Write one complete glyph (a single grapheme) with its own display
+    /// width at a column and row, replacing whatever glyphs it overlaps.
+    ///
+    /// Returns the number of columns written: zero when the symbol is not a
+    /// single printable grapheme, has no width, or would cross the right
+    /// edge of the buffer. A wide glyph that is partly overwritten is
+    /// cleared as a whole, so the buffer never holds a broken glyph.
+    pub fn put_glyph(
+        &mut self,
+        column: u16,
+        row: u16,
+        symbol: &str,
+        style: AttributedStyle,
+    ) -> u16 {
+        let Ok(width) = u16::try_from(symbol.width()) else {
+            return 0;
+        };
+        if width == 0 || column >= self.size.columns || row >= self.size.rows {
+            return 0;
+        }
+        let area = Rect::new(0, 0, self.size.columns, self.size.rows);
+        if self.put(
+            i32::from(column),
+            i32::from(row),
+            symbol,
+            width,
+            style,
+            area,
+        ) {
+            width
+        } else {
+            0
+        }
+    }
+
+    /// Replace the colors, bold and attributes of the glyph that occupies a
+    /// column, including every continuation column of a wide glyph. The
+    /// symbol is unchanged. Returns false outside the buffer.
+    pub fn restyle(&mut self, column: u16, row: u16, style: AttributedStyle) -> bool {
+        if column >= self.size.columns || row >= self.size.rows {
+            return false;
+        }
+        let row_start = self.index(0, row);
+        let mut start = self.index(column, row);
+        while self.cells[start].width == 0 && start > row_start {
+            start -= 1;
+        }
+        let width = usize::from(self.cells[start].width.max(1));
+        let end = (start + width).min(row_start + usize::from(self.size.columns));
+        for index in start..end {
+            self.cells[index].style = style.style;
+            if style.attributes == TextAttributes::default() {
+                self.attributes.remove(&index);
+            } else {
+                self.attributes.insert(index, style.attributes);
+            }
+        }
+        true
+    }
+
     fn index(&self, column: u16, row: u16) -> usize {
         usize::from(row) * usize::from(self.size.columns) + usize::from(column)
     }
@@ -185,9 +245,9 @@ impl CellBuffer {
         width: u16,
         style: AttributedStyle,
         clip: Rect,
-    ) {
+    ) -> bool {
         if !clip.contains(x, y) || x.saturating_add(i32::from(width)) > clip.right() {
-            return;
+            return false;
         }
         let start = self.index(x as u16, y as u16);
         let left = self.index(clip.x as u16, y as u16);
@@ -199,7 +259,7 @@ impl CellBuffer {
             style.style,
             left..left + usize::from(clip.width),
         ) else {
-            return;
+            return false;
         };
         if !self.attributes.is_empty() {
             for index in replaced {
@@ -211,6 +271,7 @@ impl CellBuffer {
                 self.attributes.insert(index, style.attributes);
             }
         }
+        true
     }
 }
 

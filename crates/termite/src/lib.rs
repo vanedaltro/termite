@@ -35,6 +35,7 @@ mod field_restriction;
 mod field_suggestion_menu;
 mod field_validation;
 mod image;
+pub mod immediate;
 mod input;
 mod input_template;
 mod item_grid;

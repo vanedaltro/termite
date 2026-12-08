@@ -87,6 +87,26 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo clippy --locked -p termite-tui -p termite-web --features termite-tui/web --lib --target wasm32-unknown-unknown -- -D warnings
 
+  ratatui-compat:
+    # The optional Ratatui adapter is a workspace of its own, outside every
+    # release profile and Termite's lockfile, so it is tested and audited
+    # separately.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test and lint the Ratatui adapter
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt
+          rustup toolchain install 1.99.1 --profile minimal --component clippy
+          cargo +1.88.0 fmt --manifest-path crates/termite-ratatui-compat/Cargo.toml -- --check
+          cargo +1.88.0 test --locked --manifest-path crates/termite-ratatui-compat/Cargo.toml
+          cargo +1.99.1 clippy --locked --manifest-path crates/termite-ratatui-compat/Cargo.toml --all-targets -- -D warnings
+      - name: Audit the adapter's advisories, licenses, bans and sources
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: crates/termite-ratatui-compat/Cargo.toml
+          command: check
+
   coverage:
     runs-on: ubuntu-24.04
     steps:
@@ -216,6 +236,13 @@ jobs:
         run: |
           cargo build --locked -p termite-tui --example system_monitor
           python3 tests/verify_transport.py --system-monitor target/debug/examples/system_monitor
+      - name: Drive the immediate-mode demo in a pseudo-terminal
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+          TERM: xterm-256color
+        run: |
+          cargo build --locked -p termite-tui --example immediate_demo
+          python3 tests/verify_transport.py --immediate-demo target/debug/examples/immediate_demo
       - name: Test the Tokio feature and drive the async dashboard in a pseudo-terminal
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
