@@ -111,3 +111,7 @@ each target seeded from the fixtures:
 | `stylesheet` | 2.5 min | 21,406 | None |
 | `input_decode` | 2.5 min | 12,909 | None (one slow-unit report did not reproduce: 241 ms on re-run) |
 | `markdown` | 2.5 min | 5,247 | None |
+| `syntax` | 2.5 min | 27,061 | None |
+| `image_decode` | 2.5 min | 121,651 | None |
+| `ffi_ops` | 2.5 min | 83,234 | None |
+| `scene_document` with `scene_document.dict` (717 entries) | 2.5 min | 20,801 | None |

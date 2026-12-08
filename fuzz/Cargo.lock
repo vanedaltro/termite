@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "termite-render"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "unicode-segmentation",
@@ -724,7 +724,7 @@ dependencies = [
 
 [[package]]
 name = "termite-tui"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "crossterm",
  "csscolorparser",
@@ -763,7 +763,7 @@ dependencies = [
 
 [[package]]
 name = "termite-tui-ffi"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "termite-tui",
 ]

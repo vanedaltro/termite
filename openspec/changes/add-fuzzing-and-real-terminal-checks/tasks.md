@@ -4,7 +4,7 @@
 - [x] 1.2 Add the `scene_document`, `chart_values`, `stylesheet`, `markdown`, `syntax` and `image_decode` targets. [Targets](../../../fuzz/fuzz_targets)
 - [x] 1.3 Add the `input_decode` target and its terminal input decoder (keys, Kitty keyboard protocol, SGR and X10 mouse, bracketed paste, focus and size reports). [Decoder](../../../fuzz/src/xterm.rs) · [Target](../../../fuzz/fuzz_targets/input_decode.rs)
 - [x] 1.4 Add the `ffi_ops` target over arbitrary C ABI call sequences, failing on `TERMITE_PANIC`. [Target](../../../fuzz/fuzz_targets/ffi_ops.rs)
-- [x] 1.5 Generate deterministic seed corpora from the replay fixtures and test images. [Seeds](../../../fuzz/seed_corpus.py)
+- [x] 1.5 Generate deterministic seed corpora from the replay fixtures and test images, and a libFuzzer dictionary of the scene protocol's field names, operations and node kinds. [Seeds](../../../fuzz/seed_corpus.py)
 - [x] 1.6 Run every target locally for at least two minutes and record the results; no crash, panic or hang was found in the library, so no regression test was needed. [Results](../../../docs/fuzzing.md#results)
 - [x] 1.7 Add the nightly fuzz workflow (cron and dispatch, cached and minimized corpus, crash artifacts) and the pull-request smoke job (build, 30 seconds per target). [Nightly](../../../.github/workflows/fuzz.yml) · [Smoke](../../../.github/workflows/foundation.yml)
 
