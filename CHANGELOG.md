@@ -39,6 +39,17 @@ operations, so clients built against an older 1.x ABI keep working.
 - `docs/install.md` starts with one-command installs per language and a
   platform table.
 
+## [0.4.1] - 2026-12-08
+
+### Security
+
+- Update serde_json to 1.0.157 in the prebuilt C libraries and Python wheels
+  (RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659). The most
+  relevant one for Termite is RUSTSEC-2026-0650: parsing deeply nested JSON
+  from untrusted input could overflow the stack. Rust users of 0.4.0 get the
+  fix with `cargo update -p serde_json`. Released from the `release/0.4`
+  branch; `main` has the same update from #49.
+
 ## [0.4.0] - 2026-12-06
 
 Adds an idiomatic Python application layer with asyncio support, an
@@ -520,7 +531,8 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/vanedaltro/termite/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/vanedaltro/termite/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/vanedaltro/termite/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vanedaltro/termite/compare/v0.1.0...v0.2.0
