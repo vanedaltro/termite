@@ -128,6 +128,9 @@ label update, both 100,000-row scrolls and the scene JSON submit. The
 others are printed but never fail the job. When the gate was tried locally
 with a deliberate slowdown in `label_update`, it failed that benchmark
 (+35% to +49% in every round) and passed all the untouched ones.
+On GitHub's `ubuntu-24.04` runners, two runs that measured the change
+against itself (an A/A check while this gate was added) stayed within 2% for
+every benchmark, gated or not, so 15% leaves a wide margin for runner noise.
 
 Run the same procedure locally with two bench binaries:
 

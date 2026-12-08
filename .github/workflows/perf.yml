@@ -47,7 +47,7 @@ jobs:
                   print(message["executable"])'
           }
           cp "$(bench_binary | tail -n 1)" "$RUNNER_TEMP/frames-pr"
-          base="HEAD"  # TEMPORARY A/A noise check, reverted before merge
+          base="origin/${GITHUB_BASE_REF:-main}"
           git worktree add "$RUNNER_TEMP/base" "$base"
           if [ -d "$RUNNER_TEMP/base/crates/termite-bench" ]; then
             # Share the target directory so the base build reuses the dependencies.
