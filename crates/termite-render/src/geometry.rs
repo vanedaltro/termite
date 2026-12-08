@@ -43,6 +43,76 @@ impl Rect {
     pub fn empty(self) -> bool {
         self.width == 0 || self.height == 0
     }
+
+    /// The number of cells the rectangle covers.
+    pub fn area(self) -> u32 {
+        u32::from(self.width) * u32::from(self.height)
+    }
+
+    /// Shrink the rectangle by `horizontal` columns on the left and right and
+    /// `vertical` rows on the top and bottom. A margin wider than the
+    /// rectangle leaves an empty rectangle at its centre.
+    pub fn inner(self, horizontal: u16, vertical: u16) -> Self {
+        let width = self.width.saturating_sub(horizontal.saturating_mul(2));
+        let height = self.height.saturating_sub(vertical.saturating_mul(2));
+        let x = self.x.saturating_add(i32::from((self.width - width) / 2));
+        let y = self.y.saturating_add(i32::from((self.height - height) / 2));
+        Self::new(x, y, width, height)
+    }
+
+    /// The smallest rectangle containing both rectangles. An empty rectangle
+    /// contributes nothing.
+    pub fn union(self, other: Self) -> Self {
+        if self.empty() {
+            return other;
+        }
+        if other.empty() {
+            return self;
+        }
+        let x = self.x.min(other.x);
+        let y = self.y.min(other.y);
+        let right = self.right().max(other.right());
+        let bottom = self.bottom().max(other.bottom());
+        Self::new(
+            x,
+            y,
+            u16::try_from(right - x).unwrap_or(u16::MAX),
+            u16::try_from(bottom - y).unwrap_or(u16::MAX),
+        )
+    }
+
+    /// Move the rectangle by a column and row offset.
+    pub fn offset(self, dx: i32, dy: i32) -> Self {
+        Self::new(
+            self.x.saturating_add(dx),
+            self.y.saturating_add(dy),
+            self.width,
+            self.height,
+        )
+    }
+
+    /// Whether the rectangles share at least one cell.
+    pub fn intersects(self, other: Self) -> bool {
+        !self.intersection(other).empty()
+    }
+
+    /// The rows of the rectangle, each one row high and as wide as it.
+    pub fn rows(self) -> impl Iterator<Item = Self> {
+        (0..self.height)
+            .map(move |row| Self::new(self.x, self.y.saturating_add(i32::from(row)), self.width, 1))
+    }
+
+    /// The columns of the rectangle, each one column wide and as tall as it.
+    pub fn columns(self) -> impl Iterator<Item = Self> {
+        (0..self.width).map(move |column| {
+            Self::new(
+                self.x.saturating_add(i32::from(column)),
+                self.y,
+                1,
+                self.height,
+            )
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

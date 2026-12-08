@@ -1,0 +1,11 @@
+termite snapshot v1 16x3
+-- text
+|┌ T ───────────┐|
+|│snapshot      │|
+|└──────────────┘|
+-- styles
+|AAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default

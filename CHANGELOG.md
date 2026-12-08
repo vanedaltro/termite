@@ -42,6 +42,36 @@ working.
   `tests/parity/` exactly as they do. The `tui` package is unchanged.
   Guide: `docs/go.md`.
 
+- Rust immediate mode, the `termite::immediate` module (Milestone 9). An
+  `ImmediateTerminal` lets the application own its loop and redraw every
+  frame with `terminal.draw(|frame| ...)`; Termite still diffs the cells,
+  writes only the changes and applies the color policy, capability
+  fallbacks, snapshots and SVG export. `Frame` offers `area`,
+  `buffer_mut`, `render_widget`, `render_stateful_widget`,
+  `set_cursor_position` and `render_node` (any retained node drawn into a
+  rectangle). `Buffer` keeps wide glyphs whole and takes `CellStyle`
+  patches; `Layout` splits areas with `Length`, `Min`, `Max`,
+  `Percentage`, `Ratio` and `Fill` constraints, flex modes, margins and
+  spacing. `ImmediateWidget` and `StatefulImmediateWidget` are
+  implemented by `Block`, `Paragraph`, `Tabs`, `List` (with `ListState`),
+  `Clear` and Termite's data widgets (`LineGauge`, `Sparkline`,
+  `ChartPresentation`, bar charts, histograms, heatmaps, pie charts, big
+  text and rich text). `Node::immediate` embeds an immediate region in a
+  retained view, `ImmediateRenderer` presents frames through a session
+  another transport drives (a `BrowserPage` for WebAssembly), and
+  `next_event`, `next_event_async` and `waker` give immediate apps the
+  event loop, posting, Tokio and resize. `termite-render` gained
+  `CellBuffer::put_glyph` and `restyle` and `Rect::inner`, `union`,
+  `offset`, `intersects`, `area`, `rows` and `columns`. New example
+  `immediate_demo` (tabs, gauges, sparkline, list, chart, a retained
+  table), whose retained version draws identical frames. Guides:
+  `docs/immediate-mode.md` and `docs/porting-from-ratatui.md`. No ABI
+  change.
+- `crates/termite-ratatui-compat`, an unpublished adapter that implements
+  Ratatui's `Backend` over an `ImmediateTerminal` and draws Ratatui
+  widgets into Termite frames. It is a separate workspace with its own
+  lockfile, so Termite's crates and release profiles stay Ratatui-free;
+  `tests/verify_dependency_profiles.py` now checks that boundary too.
 - An idiomatic Go layer, the `tui` package in `bindings/go` (Milestone 8).
   `tui.Open` takes functional options (`WithHeadless`, `WithSize`,
   `WithStylesheet`, `WithBinding`, `WithToken`, `WithTheme`, ...), a

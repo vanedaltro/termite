@@ -8,6 +8,9 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKENDS = ("termina", "termion", "termwiz")
+# The optional Ratatui adapter: a workspace of its own that no profile may reach.
+COMPAT = "termite-ratatui-compat"
+COMPAT_DIR = ROOT / "crates" / COMPAT
 
 
 def cargo(*args):
@@ -16,7 +19,8 @@ def cargo(*args):
 
 def reject_ratatui(names, source):
     forbidden = sorted(
-        name for name in set(names) if name == "ratatui" or name.startswith("ratatui-")
+        name for name in set(names)
+        if name == "ratatui" or name.startswith("ratatui-") or name == COMPAT
     )
     if forbidden:
         raise SystemExit(f"{source} includes {', '.join(forbidden)}")
@@ -42,8 +46,29 @@ def verify_tree(profile, args, required):
     return packages
 
 
+def verify_compat_boundary(manifest):
+    """The Ratatui adapter stays outside the workspace, its lockfile and publishing."""
+    members = {package["name"] for package in manifest["packages"]}
+    if COMPAT in members:
+        raise SystemExit(f"{COMPAT} must not be a member of the Termite workspace")
+    workspace = (ROOT / "Cargo.toml").read_text()
+    if f'exclude = ["crates/{COMPAT}"]' not in workspace:
+        raise SystemExit(f"Cargo.toml must exclude crates/{COMPAT} from the workspace")
+    compat = (COMPAT_DIR / "Cargo.toml").read_text()
+    if not re.search(r"^publish = false$", compat, re.MULTILINE):
+        raise SystemExit(f"{COMPAT} must set publish = false")
+    if not re.search(r"^\[workspace\]$", compat, re.MULTILINE):
+        raise SystemExit(f"{COMPAT} must be a workspace of its own")
+    # The adapter's own lockfile is where Ratatui is allowed, and must be.
+    locked = re.findall(r'^name = "([^"]+)"$', (COMPAT_DIR / "Cargo.lock").read_text(), re.MULTILINE)
+    if "ratatui-core" not in locked or "termite-tui" not in locked:
+        raise SystemExit(f"{COMPAT}/Cargo.lock should resolve ratatui-core and termite-tui")
+    print(f"{COMPAT}: outside the workspace, unpublished, with its own Ratatui lockfile")
+
+
 def main():
     manifest = json.loads(cargo("metadata", "--locked", "--no-deps", "--format-version", "1"))
+    verify_compat_boundary(manifest)
     for package in manifest["packages"]:
         reject_ratatui(
             (dependency["name"] for dependency in package["dependencies"]),
