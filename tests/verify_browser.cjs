@@ -2389,6 +2389,8 @@ async function verifyHeaderClock(page) {
         // Name any other input that reached the host, so a failure shows what arrived.
         const unexpected = await page.evaluate((inputs) => window.termiteFrames.slice(inputs)
             .filter((event) => !(event.input.kind === "pointer" && event.input.pointer === "move"))
+            // Chromium can report the page gaining focus at any time; that is not user input.
+            .filter((event) => event.input.kind !== "terminal_focus")
             .map((event) => JSON.stringify(event.input)), inputs);
         assert.deepEqual(unexpected, [], `input other than the heartbeat reached the host: ${unexpected.join(", ")}`);
         // The clock cells expand the header like the rest of it and dispatch no action.
