@@ -383,3 +383,56 @@ fn scene_custom_widgets_queue_their_inputs() {
         ]
     );
 }
+
+/// A widget that implements only the required methods.
+struct Minimal(&'static str);
+
+impl CustomWidget for Minimal {
+    fn type_name(&self) -> &str {
+        self.0
+    }
+
+    fn render(&self, area: Rect, buffer: &mut Buffer, _: &RenderContext<'_>) {
+        buffer.set_string(area.x, area.y, "m", CellStyle::new());
+    }
+}
+
+#[test]
+fn a_minimal_widget_uses_the_defaults() {
+    let mut minimal = Minimal("minimal");
+    assert_eq!(
+        minimal.measure(Size::new(40, 10)),
+        Measure::fixed(Size::new(1, 1))
+    );
+    assert!(!minimal.focusable());
+    assert!(minimal.parts().is_empty() && minimal.classes().is_empty());
+    assert_eq!(minimal.accessibility(), Accessibility::default());
+    let outcome = widget_api::dispatch(&mut minimal, &press(0, 0), Rect::new(0, 0, 4, 1));
+    assert_eq!(outcome.result, EventResult::Ignored);
+
+    let handle = WidgetHandle::new(Minimal("minimal"));
+    let mut session = Session::headless(Size::new(4, 2), Theme::default()).unwrap();
+    session
+        .submit(Node::column(
+            1,
+            vec![Node::custom_widget(2, &handle), Node::label(3, "x")],
+        ))
+        .unwrap();
+    let frame = session.draw().unwrap();
+    assert_eq!(frame.content_geometry(2).unwrap().bounds.height, 1);
+    assert_eq!(session.focused_key(), None);
+    let mut terminal = ImmediateTerminal::headless(Size::new(4, 1), Theme::default()).unwrap();
+    let immediate = terminal
+        .draw(|frame| frame.render_custom(&Minimal("minimal"), frame.area()))
+        .unwrap();
+    assert!(immediate.snapshot_text().contains("|m   |"));
+
+    for name in ["Minimal", "two words", "9lives"] {
+        let handle = WidgetHandle::new(Minimal(name));
+        let mut session = Session::headless(Size::new(4, 1), Theme::default()).unwrap();
+        assert!(
+            session.submit(Node::custom_widget(1, &handle)).is_err(),
+            "{name}"
+        );
+    }
+}

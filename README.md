@@ -765,6 +765,23 @@ just immediate-demo   # tabs, gauges, a sparkline, a list and a chart, redrawn e
 [Immediate-mode guide](docs/immediate-mode.md) ·
 [Porting from Ratatui](docs/porting-from-ratatui.md)
 
+## Third-party widgets
+
+A widget crate implements one trait, `termite::widget_api::CustomWidget`,
+and the same widget draws in an immediate frame and mounts in a retained
+view, with focus, events, stylesheet parts and state classes. Start from
+the `cargo generate` template in `templates/termite-widget` and name the
+crate `termite-widget-<name>`. Python, Go and C applications publish
+widgets as scene-protocol `custom` nodes painted with drawing commands
+(`termite_tui.widgets.CustomWidget` in Python, `ui.CustomWidget` in Go).
+
+```sh
+cargo run -p termite-widget-knob --example knob_mixer    # a rotary gauge crate
+cargo run -p termite-widget-gantt --example gantt_plan   # a timeline crate
+```
+
+[Writing widgets](docs/writing-widgets.md)
+
 ## Verify the language bindings
 
 The [source installation guide](docs/install.md) shows how to use a

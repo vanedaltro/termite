@@ -8,6 +8,36 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Added
+
+- A semver-stable contract for third-party widgets, `termite::widget_api`
+  (contract version 1). A widget implements `CustomWidget` (`render`,
+  `measure`, `focusable`, `handle_event`, `parts`, `classes` and placeholder
+  `accessibility`) once: `Frame::render_custom` and `widget_api::dispatch`
+  use it in immediate mode, and `Node::custom_widget` with a `WidgetHandle`
+  mounts it in a retained view, which focuses it, routes keys, pointer
+  reports, pastes and focus changes to it, repaints it after a consumed
+  input and queues its messages as `custom_message` outcomes. Type
+  selectors match its type name, `classes()` adds state classes and parts
+  are styled as `.<type>--<part>` children. `widget_api::testing` draws a
+  widget in both modes and compares them. The module documents what
+  counts as a breaking change.
+- Scene-protocol custom widgets (ABI 1.NEXT): a `custom` node with a type
+  name, a natural size, drawing commands, `can_focus` and accessibility
+  metadata, whose inputs are queued as `custom_event` outcomes for the
+  application to handle. Python subclasses
+  `termite_tui.widgets.CustomWidget` (`render(canvas)` and `on_event`), and
+  Go mounts `ui.NewCustomWidget` with a `CustomPainter`. Existing scenes
+  replay unchanged.
+- A `cargo generate` template for widget crates, `templates/termite-widget`,
+  with a sample widget, both-mode snapshot tests, a demo, a README and a CI
+  workflow. CI instantiates it out of tree and runs its checks
+  (`just widgets`).
+- Two example community widgets, `termite-widget-knob` (a rotary gauge) and
+  `termite-widget-gantt` (a timeline), as unpublished crates whose
+  examples draw identical frames in immediate and retained mode.
+- The [writing widgets guide](docs/writing-widgets.md).
+
 ## [0.4.0] - 2026-12-06
 
 Adds an idiomatic Python application layer with asyncio support, an
