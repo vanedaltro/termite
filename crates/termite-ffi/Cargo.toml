@@ -1,6 +1,6 @@
 [package]
 name = "termite-tui-ffi"
-version = "0.4.0"
+version = "0.5.0"
 edition.workspace = true
 rust-version.workspace = true
 description = "C ABI for the Termite terminal UI runtime, used by its C, C++, Python, Go and Lua bindings"
