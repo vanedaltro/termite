@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 name = "termite-tui"
 # Keep in step with the crate versions: `just version-check` and the release
 # workflow fail when they differ.
-version = "0.4.0"
+version = "0.4.1"
 description = "Python binding for Termite, a terminal UI runtime written in Rust"
 readme = "README.md"
 license = "MIT OR Apache-2.0"

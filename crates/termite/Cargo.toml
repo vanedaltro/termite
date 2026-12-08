@@ -1,6 +1,6 @@
 [package]
 name = "termite-tui"
-version = "0.4.0"
+version = "0.4.1"
 edition.workspace = true
 rust-version.workspace = true
 description = "Terminal UI runtime with layout, stylesheets, widgets and motion, shared with C, C++, Python, Go and Lua bindings"
@@ -73,7 +73,7 @@ tree-sitter-sequel = { version = "=0.3.13", optional = true }
 tree-sitter-toml-ng = { version = "=0.7.0", optional = true }
 tree-sitter-xml = { version = "=0.7.0", optional = true }
 tree-sitter-yaml = { version = "=0.7.2", optional = true }
-termite-render = { path = "../termite-render", version = "0.4.0" }
+termite-render = { path = "../termite-render", version = "0.4.1" }
 csscolorparser = "0.9.2"
 unicode-segmentation = "1.12"
 unicode-width = "0.2"
