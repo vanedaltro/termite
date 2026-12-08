@@ -2,7 +2,7 @@
 
 ### Requirement: Ratatui-free terminal rendering
 
-Termite SHALL render terminal sessions using Termite-owned frame, diff and adapter code. Every release profile SHALL exclude Ratatui and its component crates as direct, optional and transitive dependencies. The workspace lockfile SHALL contain no Ratatui packages. An optional Ratatui compatibility crate MAY exist only outside the workspace, unpublished, with its own lockfile, and no workspace package or release profile SHALL depend on it. The replacement SHALL preserve the public Rust and C ABI contracts, the declared backend capabilities, and the existing viewport and restoration behavior.
+Termite SHALL render terminal sessions using Termite-owned frame, diff and adapter code. No release profile, directly, optionally or transitively, and no workspace lockfile SHALL contain Ratatui or its component crates. A Ratatui compatibility crate MAY exist only outside the workspace, unpublished, with its own lockfile. The replacement SHALL preserve the public Rust and C ABI contracts, the declared backend capabilities, and the existing viewport and restoration behavior.
 
 #### Scenario: Build release profiles without Ratatui
 

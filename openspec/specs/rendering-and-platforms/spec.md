@@ -47,13 +47,19 @@ Termite SHALL provide a native Rust alloc-only rendering profile for geometry, s
 
 ### Requirement: Ratatui-free terminal rendering
 
-Termite SHALL render terminal sessions using Termite-owned frame, diff and adapter code. Every release profile SHALL exclude Ratatui and its component crates as direct, optional and transitive dependencies. The workspace lockfile SHALL contain no Ratatui packages. The replacement SHALL preserve the public Rust and C ABI contracts, the declared backend capabilities, and the existing viewport and restoration behavior.
+Termite SHALL render terminal sessions using Termite-owned frame, diff and adapter code. No release profile, directly, optionally or transitively, and no workspace lockfile SHALL contain Ratatui or its component crates. A Ratatui compatibility crate MAY exist only outside the workspace, unpublished, with its own lockfile. The replacement SHALL preserve the public Rust and C ABI contracts, the declared backend capabilities, and the existing viewport and restoration behavior.
 
 #### Scenario: Build release profiles without Ratatui
 
 - GIVEN the release workspace, declared targets and Cargo feature profiles
 - WHEN the default, optional backend, browser, alloc-only and all-feature dependency graphs and the workspace lockfile are inspected
-- THEN no resolved package is Ratatui or a Ratatui component crate
+- THEN no resolved package is Ratatui, a Ratatui component crate or the Ratatui compatibility crate
+
+#### Scenario: Keep the compatibility crate outside
+
+- GIVEN the Ratatui compatibility crate in the repository
+- WHEN the dependency verifier inspects the workspace members, the root manifest, the crate's manifest and the crate's lockfile
+- THEN the crate SHALL be excluded from the workspace, declare a workspace of its own and `publish = false`, and its own lockfile SHALL resolve Ratatui and Termite
 
 #### Scenario: Preserve terminal output and lifecycle
 
