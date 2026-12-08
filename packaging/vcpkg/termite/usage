@@ -1,0 +1,9 @@
+termite provides the C ABI library termite_ffi, its header termite.h and the
+C++ headers termite.hpp and termite_authoring.hpp, with a pkg-config file:
+
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(TERMITE REQUIRED IMPORTED_TARGET termite)
+  target_link_libraries(main PRIVATE PkgConfig::TERMITE)
+
+Without CMake, add the installed include directory and link termite_ffi
+(termite_ffi.dll.lib with MSVC). On Windows, termite_ffi.dll is in bin.

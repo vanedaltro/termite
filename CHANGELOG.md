@@ -8,6 +8,37 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Added
+
+- Wider prebuilt packages (hardening track). The release workflow adds C
+  library archives for `aarch64-unknown-linux-gnu`, `x86_64-` and
+  `aarch64-unknown-linux-musl` (shared and static libraries),
+  `x86_64-apple-darwin` and `aarch64-pc-windows-msvc`, and
+  `manylinux_2_28_aarch64`, `musllinux_1_2_x86_64`,
+  `musllinux_1_2_aarch64` and `win_arm64` wheels, each smoke-tested on
+  its own architecture (fresh Alpine and `python:alpine` containers for
+  musl, Rosetta 2 for x86_64 macOS, a Windows 11 Arm runner).
+- Every C archive ships a relocatable pkg-config file,
+  `lib/pkgconfig/termite.pc`, and the macOS library's install name is now
+  `@rpath/libtermite_ffi.dylib` instead of the build path.
+- `packaging/`: a Homebrew formula, a vcpkg overlay port and a LuaRocks
+  rockspec, rendered with the archive checksums by `packaging/render.py`,
+  installed from freshly built archives in the release dry run and
+  attached to each GitHub release. None is submitted to a registry; the
+  `luarocks` job uploads the rockspec only on a tag release with the
+  `LUAROCKS_API_KEY` secret and `PUBLISH_LUAROCKS=true`.
+- Go: `go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@vX.Y.Z`
+  downloads the matching release archive, verifies its SHA-256 and prints
+  the cgo settings; `-tags termite_pkgconfig` takes them from `termite.pc`.
+  Tag releases push the Go submodule tag `bindings/go/vX.Y.Z`.
+- Lua on Windows: `tests\build-msvc-lua.cmd` builds Lua 5.4 and the Lua
+  module with MSVC, and Windows CI runs the Lua counter and replays every
+  fixture through Lua.
+- `just packaging` and `just archive-check`, and
+  `tests/verify_packaging.py`, which CI runs on Linux and macOS.
+- `docs/install.md` starts with one-command installs per language and a
+  platform table.
+
 ## [0.4.0] - 2026-12-06
 
 Adds an idiomatic Python application layer with asyncio support, an

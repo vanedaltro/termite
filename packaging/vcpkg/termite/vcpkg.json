@@ -1,0 +1,8 @@
+{
+  "name": "termite",
+  "version": "@VERSION@",
+  "description": "Terminal UI runtime with a C ABI and C++ headers (prebuilt release library)",
+  "homepage": "https://github.com/vanedaltro/termite",
+  "license": "MIT OR Apache-2.0",
+  "supports": "!uwp & (x64 | arm64) & (windows | osx | linux)"
+}

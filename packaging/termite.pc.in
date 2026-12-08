@@ -1,0 +1,12 @@
+prefix=${pcfiledir}/../..
+exec_prefix=${prefix}
+libdir=${prefix}/lib
+includedir=${prefix}/include
+
+Name: termite
+Description: Termite terminal UI runtime: the C ABI (termite.h) and the C++ headers
+URL: https://github.com/vanedaltro/termite
+Version: @VERSION@
+Libs: @LIBS@
+Libs.private: @LIBS_PRIVATE@
+Cflags: -I${includedir}
