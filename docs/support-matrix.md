@@ -162,6 +162,14 @@ all-feature workspace across all targets. The same verifier runs in the Ubuntu
 and macOS jobs. [Dependency profile verifier](../tests/verify_dependency_profiles.py)
 · [Consumer workflow](../.github/workflows/foundation.yml)
 
+## Performance
+
+| Area | Verified behavior | Evidence |
+| --- | --- | --- |
+| Frame benchmarks | Eleven `criterion` scenarios (full redraws of the system monitor and gallery at 120x40 and 300x100, a label update, 100,000-row table and log scrolling, 1- and 1,000-point live chart pushes, a 500-rule stylesheet swap, a dashboard scene sent as JSON) report median frame time, allocations per frame through a counting allocator, and terminal bytes per frame through `testing::terminal_update`, which reuses the live adapter's diff and writer | [Benchmark crate](../crates/termite-bench) · [Scenario tests](../crates/termite-bench/tests/scenarios.rs) · [Byte count tests](../crates/termite/src/testing/terminal_bytes.rs) · [Results](benchmarks.md#termite-frame-benchmarks) |
+| Regression gate | Every pull request measures its benchmarks against the base branch in three interleaved rounds on one Ubuntu runner and fails when a gated benchmark is more than 15% slower in the median and more than 7.5% slower in every round | [Performance workflow](../.github/workflows/perf.yml) · [Gate and self-test](../tests/verify_benchmarks.py) · [Method](benchmarks.md#the-regression-gate) |
+| Ratatui and Textual comparison | The same dashboard, 10,000-line log and counter for Ratatui 0.30.2, Termite in Rust and Python, and Textual 8.2.8, driven through a pseudo-terminal for time per frame, bytes per frame and peak memory. The Ratatui app builds from its own lockfile outside the workspace, so the dependency profile check still passes. Unix only; run by hand or through `workflow_dispatch` | [Harness](../benchmarks/compare) · [Runner self-test](../benchmarks/compare/run.py) · [Results and method](benchmarks.md#comparison-with-ratatui-and-textual) |
+
 ## Upstream integration profiles
 
 This table describes which Termite interface implements each outcome

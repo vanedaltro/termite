@@ -255,7 +255,7 @@ fn motion() -> Node {
     )
 }
 
-fn view() -> Node {
+pub(crate) fn view() -> Node {
     Node::column(
         1,
         vec![

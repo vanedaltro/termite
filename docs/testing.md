@@ -202,6 +202,27 @@ assert_snapshot!(app.pilot, "calculator_pending_multiply");
 When the app's own step function polls input, as in the tutorial, call
 `inject_interaction` and let the app poll instead.
 
+## Count the bytes a frame writes
+
+`termite::testing::terminal_update(previous, frame)` returns the bytes the
+default fullscreen adapter writes to the terminal to replace `previous` with
+`frame`: the same cell diff, cursor moves and style changes a live session
+sends. Pass `None` for a freshly erased screen. A test can use it to check
+that an update stays small, for example that changing one label writes a few
+dozen bytes instead of repainting the screen:
+
+```rust
+use termite::testing::terminal_update;
+
+let before = session.draw()?;
+session.update(&[update])?;
+let after = session.draw()?;
+assert!(terminal_update(Some(&before), &after).len() < 100);
+```
+
+The frame benchmarks use it to report bytes per frame; see
+[Benchmarks](benchmarks.md).
+
 ## Run the tests
 
 ```sh

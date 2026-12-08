@@ -12,3 +12,5 @@ __pycache__/
 *.snap.new
 *.svg.new
 *.diff.html
+# Benchmark comparison projects built by hand (run.py builds into /target).
+/benchmarks/compare/*/target/
