@@ -2,7 +2,7 @@
 // announce and the query requests, ABI 1.140 and 1.146) name an icon-only
 // button and read the tree, the text and the announcements back.
 //
-//   c++ -std=c++20 -I crates/termite-ffi/include -I bindings/c -I bindings/cpp \
+//   c++ -std=c++20 -I crates/termite-ffi/include -I bindings/c -I bindings/cpp
 //       tests/c/accessibility.cpp -L target/debug -ltermite_ffi -o accessibility-cpp
 //
 // tests/verify-snapshot-bindings.sh runs it on Linux and macOS.
