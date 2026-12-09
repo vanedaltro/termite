@@ -44,6 +44,24 @@ impl CellBuffer {
         self.paint_attributed(text, bounds, clip, base.into());
     }
 
+    /// Paint rich text in an explicit bidi context: each line in visual
+    /// order, aligned against its paragraph direction (see [`crate::bidi`]).
+    /// [`CellBuffer::paint`] uses the active context, which `no_std` builds
+    /// cannot set.
+    pub fn paint_with_bidi(
+        &mut self,
+        text: &RichText,
+        bounds: Rect,
+        clip: Rect,
+        base: Style,
+        bidi: crate::bidi::Bidi,
+    ) {
+        let clip = self.clip(clip.intersection(bounds));
+        for glyph in text.layout_with_bidi(bounds.width, bounds.height, text.default_flow(), bidi) {
+            self.paint_glyph(&glyph, bounds, clip, base.into());
+        }
+    }
+
     /// Read the attributes for an occupied column, including continuations.
     pub fn text_attributes(&self, column: u16, row: u16) -> Option<TextAttributes> {
         self.cell(column, row)?;

@@ -44,6 +44,9 @@ pub(crate) struct LiveTerminal {
     /// The width probe switched DEC mode 2027 on; it is switched off on
     /// close and suspend and on again on resume.
     grapheme_mode: bool,
+    /// The session reorders bidirectional text: explicit bidi mode (BDSM
+    /// reset) is requested while acquired and restored on close and suspend.
+    explicit_bidi: bool,
     /// Direct terminal reads while Kitty key phases are on.
     #[cfg(unix)]
     raw_input: RawInput,
@@ -81,6 +84,8 @@ struct TerminalModes {
     input: InputModes,
     /// DEC mode 2027 (grapheme cluster widths) is on.
     grapheme_widths: bool,
+    /// ECMA-48 BDSM is reset (explicit mode): the terminal does not reorder.
+    explicit_bidi: bool,
 }
 
 impl LiveTerminal {
@@ -131,6 +136,7 @@ impl LiveTerminal {
             #[cfg(unix)]
             raw_input: RawInput::default(),
             grapheme_mode: false,
+            explicit_bidi: false,
         };
         live.acquire(requested, after_raw)?;
         Ok(live)
@@ -174,6 +180,21 @@ impl LiveTerminal {
             stdout
                 .write_all(b"\x1b[?2027h")
                 .and_then(|()| stdout.flush())?;
+        }
+        if self.explicit_bidi {
+            self.modes.set_explicit_bidi(true)?;
+        }
+        Ok(())
+    }
+
+    /// Ask a terminal that implements the Terminal BiDi proposal (VTE,
+    /// mlterm) not to reorder the text Termite already reorders: `CSI 8 l`
+    /// (BDSM explicit mode), with `CSI 8 h` written back on close, suspend
+    /// and when turned off. Other terminals ignore both sequences.
+    pub(crate) fn set_explicit_bidi(&mut self, explicit: bool) -> io::Result<()> {
+        self.explicit_bidi = explicit;
+        if self.surface.is_some() {
+            self.modes.set_explicit_bidi(explicit)?;
         }
         Ok(())
     }
@@ -805,6 +826,19 @@ impl TerminalModes {
         Ok(())
     }
 
+    fn set_explicit_bidi(&mut self, explicit: bool) -> io::Result<()> {
+        if self.explicit_bidi != explicit {
+            if explicit {
+                self.explicit_bidi = true;
+                write_bidi_mode(false)?;
+            } else {
+                write_bidi_mode(true)?;
+                self.explicit_bidi = false;
+            }
+        }
+        Ok(())
+    }
+
     fn acquire_input(&mut self, requested: InputModes) -> io::Result<()> {
         if !requested.key_phases && self.input.key_phases {
             disable_key_phases()?;
@@ -856,6 +890,7 @@ impl TerminalModes {
             (&mut self.input.mouse, disable_mouse),
             (&mut self.input.key_phases, disable_key_phases),
             (&mut self.grapheme_widths, disable_grapheme_widths),
+            (&mut self.explicit_bidi, restore_implicit_bidi),
             (&mut self.alternate, leave_screen),
             (&mut self.raw, terminal::disable_raw_mode),
         ] {
@@ -912,6 +947,17 @@ fn disable_grapheme_widths() -> io::Result<()> {
     stdout
         .write_all(b"\x1b[?2027l")
         .and_then(|()| stdout.flush())
+}
+
+/// BDSM (ECMA-48 mode 8): set is implicit mode, where the terminal reorders.
+fn write_bidi_mode(implicit: bool) -> io::Result<()> {
+    let mut stdout = io::stdout().lock();
+    stdout
+        .write_all(crate::text_bidi::bdsm(implicit))
+        .and_then(|()| stdout.flush())
+}
+fn restore_implicit_bidi() -> io::Result<()> {
+    write_bidi_mode(true)
 }
 
 pub(crate) fn normalize(input: Event) -> InteractionInput {

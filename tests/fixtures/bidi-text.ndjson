@@ -1,0 +1,25 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":24,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"columns":24,"kind":"resize","rows":4},"outcome":{"columns":24,"kind":"resized","rows":4},"target":null}}
+{"request":{"op":"bidi"},"expect":{"mode":"off","reorders":false,"explicit_mode":false}}
+{"request":{"op":"submit","root":{"key":1,"kind":"column","children":[{"key":2,"kind":"label","text":"גרסה 2.5 שוחררה ב-2026"},{"key":3,"kind":"editor","mode":"field","value":"שלום","rows":1,"id":"field"},{"key":4,"kind":"editor","mode":"field","value":"שלום","rows":1,"options":{"caret_movement":"logical"}},{"key":5,"kind":"label","text":"abc!","id":"latin"}]}},"expect":{}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"גרסה 2.5 שוחררה ב-2026"],[0,1,"שלום"],[0,3,"abc!"]]}
+{"request":{"op":"set_bidi","mode":"on"},"expect":{"mode":"on","reorders":true,"explicit_mode":false}}
+{"request":{"op":"stylesheet","css":"#latin { direction: rtl; }"},"expect":null}
+{"request":{"op":"draw"},"expect":{},"cells":[[2,0,"2026-ב הררחוש 2.5 הסרג"],[20,1,"םולש"],[20,2,"םולש"],[20,3,"!abc"]]}
+{"request":{"op":"focus","key":3},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"home","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":"home","kind":"key","modifiers":{"alt":false,"control":false,"hyper":false,"meta":false,"shift":false,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":3}}
+{"request":{"op":"widget_state","key":3},"expect":{"cursor":0,"kind":"editor","scroll":[0,0],"selection":[0,0],"suggestions":[],"value":"שלום"}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":"left","kind":"key","modifiers":{"alt":false,"control":false,"hyper":false,"meta":false,"shift":false,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":3}}
+{"request":{"op":"widget_state","key":3},"expect":{"cursor":2,"kind":"editor","scroll":[0,0],"selection":[2,2],"suggestions":[],"value":"שלום"}}
+{"request":{"op":"draw"},"expect":{},"cell_styles":[[22,1,{"symbol":"ל","background":260}]]}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press","modifiers":{"shift":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":"left","kind":"key","modifiers":{"alt":false,"control":false,"hyper":false,"meta":false,"shift":true,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":3}}
+{"request":{"op":"widget_state","key":3},"expect":{"cursor":4,"kind":"editor","scroll":[0,0],"selection":[2,4],"suggestions":[],"value":"שלום"}}
+{"request":{"op":"focus","key":4},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":"left","kind":"key","modifiers":{"alt":false,"control":false,"hyper":false,"meta":false,"shift":false,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":4}}
+{"request":{"op":"widget_state","key":4},"expect":{"cursor":6,"kind":"editor","scroll":[0,0],"selection":[6,6],"suggestions":[],"value":"שלום"}}
+{"request":{"op":"set_bidi","mode":"off"},"expect":{"mode":"off","reorders":false,"explicit_mode":false}}
+{"request":{"op":"draw"},"expect":{},"cells":[[0,0,"גרסה 2.5 שוחררה ב-2026"],[0,1,"שלום"],[0,2,"שלום"]]}

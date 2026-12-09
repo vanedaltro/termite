@@ -838,6 +838,78 @@ def verify_live_field_restrictions(request, send, wait, output, master):
     request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
 
 
+def verify_bidi_environment(command, stage):
+    """`TERMITE_BIDI` reorders in a live terminal behind BDSM explicit mode."""
+    hebrew = "\u05e9\u05dc\u05d5\u05dd"
+    cases = (
+        # value, Konsole, reorders
+        ("on", False, True),
+        ("off", False, False),
+        ("auto", True, False),
+        ("auto", False, True),
+    )
+    for value, konsole, reorders in cases:
+        master, slave = pty.openpty()
+        process = None
+        try:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 4, 12, 0, 0))
+            options = {"version": 1, "options": {"backend": "crossterm",
+                                                 "viewport": {"kind": "fullscreen"}}}
+            environment = os.environ.copy()
+            environment["TERMITE_BIDI"] = value
+            environment.pop("KONSOLE_VERSION", None)
+            if konsole:
+                environment["KONSOLE_VERSION"] = "240802"
+            process = subprocess.Popen(
+                [*command, json.dumps(options)], cwd=stage, stdin=slave, stdout=slave,
+                stderr=subprocess.PIPE, start_new_session=True, env=environment,
+            )
+            output = bytearray()
+            deadline = time.monotonic() + 8
+
+            def request(payload, marker):
+                output.clear()
+                os.write(master, json.dumps(payload).encode() + b"\n")
+                wait_for(master, output, marker, deadline)
+
+            wait_for(master, output, b"\x1b[?25l", deadline)
+            # Keep the startup bytes: explicit mode is requested when the
+            # session applies the environment, before the first request.
+            os.write(master, json.dumps({"op": "bidi"}).encode() + b"\n")
+            wait_for(master, output, b'"reorders":' + (b"true" if reorders else b"false"),
+                     deadline)
+            assert (b"\x1b[8l" in output) == reorders, (value, konsole, bytes(output))
+            request({"op": "submit", "root": {"kind": "label", "key": 1, "text": hebrew}},
+                    b'"lifecycle"')
+            request({"op": "draw"}, b'"snapshot"')
+            wait_for(master, output, b"}\n", deadline)
+            # The first cell holds the last letter when reordered (right aligned).
+            first = "\u05dd" if reorders else "\u05e9"
+            column = 8 if reorders else 0
+            request({"op": "inspect_cell", "column": column, "row": 0},
+                    b'"symbol":"' + first.encode() + b'"')
+            # Suspension writes implicit mode back (the restoration on close
+            # shares it); resuming asks for explicit mode again.
+            request({"op": "suspend_terminal"}, b'{"changed":true}')
+            assert (b"\x1b[8h" in output) == reorders, (value, konsole, bytes(output))
+            request({"op": "resume_terminal"}, b'{"changed":true}')
+            assert (b"\x1b[8l" in output) == reorders, (value, konsole, bytes(output))
+            request({"op": "set_bidi", "mode": "off"}, b'"reorders":false')
+            assert (b"\x1b[8h" in output) == reorders, (value, konsole, bytes(output))
+            request({"op": "suspend_terminal"}, b'{"changed":true}')
+            assert b"\x1b[8" not in output, (value, konsole, bytes(output))
+            os.write(master, b"\x04")
+            assert process.wait(timeout=4) == 0, process.stderr.read()
+        finally:
+            if process is not None:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                process.stderr.close()
+            os.close(master)
+            os.close(slave)
+
+
 def verify_live_terminal_caret(request, wait, output):
     """With `terminal_caret` follow, a draw parks the hidden cursor on the focused caret."""
     request({"op": "submit", "root": {"kind": "column", "key": 96, "children": [
@@ -1856,6 +1928,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             request({"op": "inspect_cell", "column": 0, "row": 0}, f'"background":{0x0100ff00},'.encode())
             request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"H"')
             verify_color_policy_environment(command, stage)
+            verify_bidi_environment(command, stage)
             verify_style_transitions(request, wait, output)
             # A live wheel report scrolls an overflowing binding table without moving focus.
             request(reset, b'"lifecycle"')
@@ -2918,6 +2991,11 @@ elif __name__ == "__main__" and sys.argv[1] == "--system-monitor":
 elif __name__ == "__main__" and sys.argv[1] == "--immediate-demo":
     # python3 tests/verify_transport.py --immediate-demo target/debug/examples/immediate_demo
     verify_immediate_demo(Path(sys.argv[2]).resolve())
+elif __name__ == "__main__" and sys.argv[1] == "--bidi":
+    # python3 tests/verify_transport.py --bidi target/debug/examples/dashboard_replay
+    dashboard = Path(sys.argv[2]).resolve()
+    verify_bidi_environment([dashboard], dashboard.parent)
+    print("TERMITE_BIDI, explicit bidi mode and its restoration verified")
 elif __name__ == "__main__" and sys.argv[1] == "--live":
     # python3 tests/verify_transport.py --live target/debug/examples/dashboard_replay
     dashboard = Path(sys.argv[2]).resolve()

@@ -90,6 +90,7 @@ mod terminal;
 #[path = "terminal_wasm.rs"]
 mod terminal;
 pub mod testing;
+mod text_bidi;
 mod text_width;
 mod theme;
 #[cfg(all(feature = "tokio", not(target_arch = "wasm32")))]
@@ -254,6 +255,9 @@ pub use table::{
     TableRow, TableRowHeight, TableRowLabels, TableRowStyles, TableSelection, TableSort,
 };
 use terminal::LiveTerminal;
+/// Bidirectional text: paragraph direction, the bidi layout context and the
+/// visual order of display lines (`termite_render::bidi`).
+pub use termite_render::bidi;
 /// Grapheme clusters, cell widths and width profiles shared by every widget
 /// (`termite_render::text`).
 pub use termite_render::text;
@@ -266,6 +270,7 @@ pub use termite_render::{
     sparkline_buckets,
 };
 pub use termite_render::{BigText, BigTextFont};
+pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement, Direction};
 pub use text_width::{
     DEFAULT_PROBE_TIMEOUT, Mode2027, ProbeReport, TEXT_WIDTH_ENV, TerminalInfo, TextWidth,
     TextWidthBase, TextWidthState,
@@ -493,6 +498,10 @@ pub struct Session {
     input_idle: bool,
     /// The width profile layout and painting use, and how it was chosen.
     text_width: text_width::TextWidthState,
+    /// Whether layout reorders bidirectional text.
+    bidi: BidiMode,
+    /// A live session runs in Konsole, which reorders by itself.
+    konsole: bool,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
 }
@@ -583,6 +592,8 @@ impl Session {
             hyperlinks: false,
             terminal_pointer_shapes: false,
             terminal_caret: TerminalCaret::Off,
+            bidi: BidiMode::Off,
+            konsole: false,
             next_directory_ticket: 1,
             focus: None,
             maximized: None,

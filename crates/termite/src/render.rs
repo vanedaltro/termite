@@ -53,6 +53,8 @@ pub struct Frame {
     pub(crate) markdown_viewports: Arc<HashMap<Key, MarkdownViewport>>,
     pub(crate) wrapped_editors: Arc<HashMap<Key, WrappedEditor>>,
     pub(crate) unwrapped_editor_scrolls: Arc<HashMap<Key, (u16, u16)>>,
+    /// The bidi context each field and editor painted in, for its input.
+    pub(crate) editor_bidi: Arc<HashMap<Key, crate::bidi::Bidi>>,
     selection_glyphs: Arc<HashMap<Key, Vec<SelectionGlyph>>>,
     widget_viewports: Arc<HashMap<Key, Rect>>,
     list_layouts: Arc<HashMap<Key, crate::list::ListLayout>>,
@@ -1622,6 +1624,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         unwrapped_editor_scrolls: Arc::default(),
+        editor_bidi: Arc::default(),
         selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
         list_layouts: Arc::default(),
@@ -1714,6 +1717,7 @@ pub(crate) fn repaint(
         markdown_viewports: Arc::default(),
         wrapped_editors: Arc::default(),
         unwrapped_editor_scrolls: Arc::default(),
+        editor_bidi: Arc::default(),
         selection_glyphs: Arc::default(),
         widget_viewports: Arc::default(),
         list_layouts: Arc::default(),
@@ -4985,6 +4989,15 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
+    /// Resolve an editor's bidi context and keep it for routing its input.
+    fn record_editor_bidi(&mut self, key: Key) -> crate::bidi::Bidi {
+        let bidi = self.node_bidi();
+        if bidi != crate::bidi::Bidi::OFF {
+            Arc::make_mut(&mut self.frame.editor_bidi).insert(key, bidi);
+        }
+        bidi
+    }
+
     fn record_widget_viewport(&mut self, key: Key, bounds: Rect, rows: u16, offset: (u16, u16)) {
         if offset != (0, 0) || rows != bounds.height {
             Arc::make_mut(&mut self.frame.widget_viewports).insert(
@@ -5024,13 +5037,15 @@ impl<'view> Painter<'_, 'view> {
             Some((x, y))
         });
         let parts = self.styles.widget_parts(&self.path, self.details.selectors);
-        let text = table.display_parts(
-            focused,
-            bounds,
-            local_pointer,
-            self.details.selectors.appearance,
-            parts.as_ref(),
-        );
+        let text = crate::bidi::with_bidi(self.node_bidi(), || {
+            table.display_parts(
+                focused,
+                bounds,
+                local_pointer,
+                self.details.selectors.appearance,
+                parts.as_ref(),
+            )
+        });
         let offset = self.paint_attributed_text(key, bounds, clip, &text, None, bounds.height);
         self.record_widget_viewport(key, bounds, bounds.height, offset);
     }
@@ -5279,7 +5294,34 @@ impl<'view> Painter<'_, 'view> {
         }
     }
 
+    /// The bidi context of the node being painted: the session's reordering
+    /// and the node's `direction` style property.
+    fn node_bidi(&self) -> crate::bidi::Bidi {
+        crate::text_bidi::context(
+            self.styles
+                .direction(&self.path, self.details.selectors)
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Labels, buttons and rich text lay out in their node's bidi context.
+    /// Tables and editors lay out their own cells and rows in it (each
+    /// cell or row is its own paragraph), and other widgets stay logical.
     fn paint_leaf_content(&mut self, node: &Node, bounds: Rect, clip: Rect) {
+        let bidi = self.node_bidi();
+        if bidi != crate::bidi::Bidi::OFF
+            && matches!(
+                node.kind,
+                Kind::Label(_) | Kind::Button { .. } | Kind::RichText(_)
+            )
+        {
+            crate::bidi::with_bidi(bidi, || self.paint_leaf_kind(node, bounds, clip));
+        } else {
+            self.paint_leaf_kind(node, bounds, clip);
+        }
+    }
+
+    fn paint_leaf_kind(&mut self, node: &Node, bounds: Rect, clip: Rect) {
         match &node.kind {
             Kind::Header(header) => {
                 let middle = header.tall
@@ -5656,6 +5698,7 @@ impl<'view> Painter<'_, 'view> {
                         widget.editor.soft_wrap,
                     ) =>
             {
+                let bidi = self.record_editor_bidi(node.key);
                 let composed = widget.editor.with_preedit();
                 let editor = composed.as_ref().unwrap_or(&widget.editor);
                 let layout = EditorLayout::new(editor, bounds.width);
@@ -5664,15 +5707,19 @@ impl<'view> Painter<'_, 'view> {
                 Arc::make_mut(&mut self.frame.wrapped_editors)
                     .insert(node.key, WrappedEditor { scroll, rows });
                 let parts = self.styles.widget_parts(&self.path, self.details.selectors);
-                let text = editor.display_wrapped(
-                    crate::widget::EDITOR_SELECTION,
-                    parts.as_ref(),
-                    scroll,
-                    rows,
-                    self.editor_caret(node.key, &widget.editor),
-                    &layout,
-                    self.editor_syntax(node.key, editor),
-                );
+                let caret = self.editor_caret(node.key, &widget.editor);
+                let syntax = self.editor_syntax(node.key, editor);
+                let text = crate::bidi::with_bidi(bidi, || {
+                    editor.display_wrapped(
+                        crate::widget::EDITOR_SELECTION,
+                        parts.as_ref(),
+                        scroll,
+                        rows,
+                        caret,
+                        &layout,
+                        syntax,
+                    )
+                });
                 let columns = if self.content_alignment()[0] != AxisAlignment::Start {
                     layout.aligned_width(editor, scroll, rows)
                 } else {
@@ -5684,7 +5731,8 @@ impl<'view> Painter<'_, 'view> {
                 let offset =
                     self.paint_part_text(node.key, bounds, clip, &text, (rows, columns), line);
                 if self.details.selectors.focus == Some(node.key) {
-                    let (column, row, width) = layout.caret_cell(editor);
+                    let (column, row, width) =
+                        crate::bidi::with_bidi(bidi, || layout.caret_cell(editor));
                     let row = row.checked_sub(scroll).filter(|row| *row < rows);
                     self.record_caret(bounds, clip, offset, row.map(|row| (column, row, width)));
                 }
@@ -5702,9 +5750,12 @@ impl<'view> Painter<'_, 'view> {
                         }),
                     });
                 }
+                let bidi = self.record_editor_bidi(node.key);
                 let caret = self.editor_caret(node.key, &editor.editor);
                 let syntax = self.editor_syntax(node.key, &editor.editor);
-                let (text, scroll) = editor.display(caret, bounds, parts.as_ref(), syntax);
+                let (text, scroll) = crate::bidi::with_bidi(bidi, || {
+                    editor.display(caret, bounds, parts.as_ref(), syntax)
+                });
                 let composed = editor.editor.with_preedit();
                 let shown = composed.as_ref().unwrap_or(&editor.editor);
                 if scroll != (editor.scroll_x, editor.scroll_y) {
@@ -5727,7 +5778,8 @@ impl<'view> Painter<'_, 'view> {
                 });
                 let offset = self.paint_part_text(node.key, bounds, clip, &text, metrics, line);
                 if caret.focused {
-                    let (column, row, width) = shown.caret_cells();
+                    let (column, row, width) =
+                        crate::bidi::with_bidi(bidi, || shown.caret_cells_in(bounds.width));
                     let cell = column
                         .checked_sub(scroll.0)
                         .zip(row.checked_sub(scroll.1).filter(|row| *row < rows))
@@ -5856,7 +5908,14 @@ impl<'view> Painter<'_, 'view> {
             Kind::Label(text) | Kind::Button { text, .. } => {
                 let base = self.widget_style(node);
                 let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
-                if flow.is_some() || self.content_alignment() != [AxisAlignment::Start; 2] {
+                let bidi = crate::bidi::active_bidi().affects(text);
+                if flow.is_some() || self.content_alignment() != [AxisAlignment::Start; 2] || bidi {
+                    // Like the plain path, a reordered label paints its first line.
+                    let text = if bidi && flow.is_none() {
+                        first_line(text)
+                    } else {
+                        text
+                    };
                     let text = crate::RichText {
                         overflow: crate::TextOverflow::Clip,
                         ..crate::RichText::plain(text)
@@ -6091,6 +6150,15 @@ fn constrain_placement(
 
 /// The widest line of `text` in cells under the active width profile. LF,
 /// CR LF, NEL, U+2028 and U+2029 end lines.
+/// The text before the first hard break, as the plain label path paints.
+fn first_line(text: &str) -> &str {
+    crate::text_width::rendered(text)
+        .find(|&(offset, symbol, width)| {
+            text[offset..].starts_with(['\r', '\n']) || (symbol == "\n" && width == 0)
+        })
+        .map_or(text, |(offset, _, _)| &text[..offset])
+}
+
 pub(crate) fn text_columns(text: &str) -> u16 {
     crate::text::max_line_width(text, crate::text::active_profile()).min(usize::from(u16::MAX))
         as u16

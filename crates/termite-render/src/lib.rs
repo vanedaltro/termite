@@ -5,6 +5,8 @@ extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
 
+pub mod bidi;
+mod bidi_mirroring;
 mod big_text;
 mod buffer;
 mod clock;

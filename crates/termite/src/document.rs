@@ -578,6 +578,12 @@ enum Request {
     SetTerminalCaret {
         mode: crate::TerminalCaret,
     },
+    /// Read the bidi setting (ABI 1.NEXT).
+    Bidi,
+    /// Choose whether layout reorders bidirectional text (ABI 1.NEXT).
+    SetBidi {
+        mode: crate::BidiMode,
+    },
     SuspendTerminal,
     ResumeTerminal,
     TerminalSuspended,
@@ -2940,6 +2946,7 @@ struct SceneEditorOptions {
     caret_blink: bool,
     restrict: Option<crate::FieldRestriction>,
     suggestion_menu: Option<SceneSuggestionMenu>,
+    caret_movement: crate::CaretMovement,
 }
 
 /// `true` enables a field's suggestion menu with default options; an object
@@ -2990,6 +2997,7 @@ impl SceneEditorOptions {
         };
         editor.set_cursor_decorations(style(self.cursor_line)?, style(self.matching_bracket)?)?;
         editor.caret_blink = self.caret_blink;
+        editor.caret_movement = self.caret_movement;
         editor.set_restriction(self.restrict)?;
         editor.set_suggestion_menu(match self.suggestion_menu {
             None | Some(SceneSuggestionMenu::Enabled(false)) => None,
@@ -4313,13 +4321,18 @@ pub const LEGACY_FEATURES: [&str; 63] = [
 ///
 /// A consumer that loads a library older than the `feature_capabilities`
 /// operation can compare the loaded ABI minor with these versions instead.
-pub const NAMED_FEATURES: [(&str, u16); 5] = [
+pub const NAMED_FEATURES: [(&str, u16); 6] = [
     ("radio_modes", 93),
     ("text_input", 141),
     ("input_composition", 141),
     ("text_width_probe", 142),
     ("text_width_profiles", 142),
+    ("bidi_text", ABI_NEXT),
 ];
+
+/// The ABI minor version of features added since the last release
+/// (ABI 1.NEXT). The release that assigns the version replaces it.
+const ABI_NEXT: u16 = 143;
 
 /// Return the sorted, stable, lowercase names of the document features the
 /// shared runtime supports.
@@ -5194,6 +5207,8 @@ impl Request {
                 session.set_terminal_caret(mode)?;
                 Value::Null
             }
+            Self::Bidi => json!(session.bidi_state()?),
+            Self::SetBidi { mode } => json!(session.set_bidi(mode)?),
             Self::Clipboard => json!(session.clipboard()?),
             Self::TextSelection => json!({ "selection": session.text_selection()? }),
             Self::CopyTextSelection => json!({ "text": session.copy_text_selection()? }),

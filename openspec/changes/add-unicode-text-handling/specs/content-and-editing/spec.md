@@ -30,12 +30,20 @@ For every corpus line, fields and editors SHALL move the caret with Right exactl
 - THEN the visited offsets SHALL equal the manifest's cluster start offsets followed by the text length
 
 ### Requirement: Bidirectional caret and selection
-In fields and editors with right-to-left text, Left and Right SHALL move the caret visually on lines that contain right-to-left text unless the `caret_movement` option is `logical`, Backspace and Delete SHALL remove the logically previous and next cluster, a caret at a direction boundary SHALL be drawn in the run whose level matches the paragraph direction, a selection SHALL be one logical range painted as one or more visual segments, and pointer hits SHALL map visual cells to logical offsets.
+In fields and editors with right-to-left text, Left and Right SHALL move the caret visually on lines that contain right-to-left text unless the `caret_movement` option is `logical`, and Backspace and Delete SHALL remove the logically previous and next cluster. The caret at an offset SHALL be drawn on the cell of the cluster that starts there or on the end-of-line cell, so each offset has one cell.
 
 #### Scenario: Visual movement in Hebrew
 - GIVEN a field with `direction: rtl` containing `שלום` and the caret at the logical start
 - WHEN Left is pressed
 - THEN the caret SHALL move one cluster further in logical order and one cell to the left on screen
+
+### Requirement: Bidirectional selection and hits
+In fields and editors with right-to-left text, a selection SHALL be one logical range painted as one or more visual segments, and pointer hits SHALL map visual cells to logical offsets.
+
+#### Scenario: Selection across a direction boundary
+- GIVEN a field containing `ab שלום` with the logical range from `b` to `ש` selected
+- WHEN it is painted
+- THEN `b`, the space and `ש` SHALL be highlighted in two separate segments
 
 ### Requirement: Input-method preedit
 Fields and document editors SHALL show input-method preedit text inline at the caret, underlined and styled by a `preedit` widget part, with the caret at the preedit's caret, without changing the value, undo history, validation state or change events until the composition commits. A commit SHALL replace the selection as one undo step and one change; a cancel, Escape, focus loss or unmount SHALL discard the preedit. Masked fields SHALL show the preedit as mask characters.
