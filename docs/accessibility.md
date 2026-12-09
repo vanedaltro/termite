@@ -1,0 +1,167 @@
+# Accessibility
+
+> **Status: planned.** Most of this page describes work planned for 0.6.0
+> (roadmap Milestone 10). None of the semantic tree, the screen-reader
+> mode, the browser ARIA mirror, the new palettes or the contrast checker is
+> in a release yet. The [current state](#current-state) section lists what
+> works today. The full design is the active OpenSpec change
+> [`add-accessibility`](../openspec/changes/add-accessibility/proposal.md)
+> ([design](../openspec/changes/add-accessibility/design.md),
+> [tasks](../openspec/changes/add-accessibility/tasks.md)).
+
+## Current state
+
+What you can rely on in 0.4.1 and on `main`:
+
+- **Reduced motion.** `Session::set_reduced_motion(true)`, or the
+  `reduced_motion` scene operation, makes transitions, stylesheet
+  transitions, animated scrolling, table and log motion, footer and tab
+  motion jump to their end state. Loading indicators show a static label and
+  the editor caret stops blinking. The [document
+  protocol](dashboard-protocol.md) describes each case.
+- **No colour.** `ColorPolicy` honours `NO_COLOR` when you ask it to sample
+  the environment, and monochrome depth turns on the `:nocolor` selector so
+  stylesheets can add non-colour cues.
+- **Themes.** The built-in `dark` and `light` palettes and any palette you
+  register. Semantic paint roles pick a contrasting foreground automatically.
+- **Browser blink.** The browser painter stops blinking text when the
+  operating system asks for reduced motion.
+
+Known gaps, which the planned work closes:
+
+- A screen reader in a terminal reads the cell grid as it is drawn,
+  including borders and chart glyphs, and nothing announces notifications or
+  changed values.
+- In the browser and WebAssembly demos a screen reader reads one cell at a
+  time. The screen element has a label but no roles, names or focus inside
+  it.
+- The session's reduced-motion flag does not stop SGR blink in terminal
+  output, cannot be read back, and is not exposed by the Python and Go
+  application layers.
+- In the built-in `light` palette, `accent` and `muted` text on the `panel`
+  colour is about 4.4:1, just under the WCAG AA ratio of 4.5:1. This
+  includes the focused button's label. The `dark` palette meets AA for every
+  text token on `background`, `surface` and `panel`.
+
+## The planned model
+
+### A semantic tree
+
+After each layout the session can derive an accessibility tree from the
+component tree. Each node has a role (named as in WAI-ARIA 1.2: `button`,
+`checkbox`, `combobox`, `tab`, `treeitem`, `grid` and so on), a name, an
+optional description and value, and states such as focused, selected,
+expanded, disabled and checked. It also carries its position in a set, its
+level, its live-region setting and its relations to other nodes. Layout
+containers without a name fold away. Large tables, trees and logs expose only
+their visible rows plus the total count.
+
+Every widget gets a built-in mapping. A checkbox choice becomes a
+`checkbox`, panes in tab mode become a `tablist`, a chart becomes a `figure`
+described in words, and a progress bar becomes a `progressbar` with its
+value. Names come from the label or prompt, then the border title, the
+tooltip and the help text. You can override any of it:
+
+```rust
+// Planned API
+Node::drawing(7, map)
+    .with_accessible(Accessible::new().role(Role::Img).name("Network map"));
+```
+
+```json
+{"kind": "drawing", "key": 7, "accessible": {"role": "img", "name": "Network map"}}
+```
+
+The Python and Go application layers get matching widget options
+(`accessible_name=`, `ui.AccessibleName(...)`) and `announce` helpers.
+
+### Announcements
+
+`announce` queues a polite or assertive message. Notifications are
+announced with their severity, validation errors are announced assertively,
+and nodes marked live announce their changes, at most once per 500 ms each.
+Charts and clocks are not live by default, so they do not flood the reader.
+
+### Terminal screen-reader mode
+
+An opt-in mode, enabled through session options, the open option
+`"accessibility": {"screen_reader": true}`, or `TERMITE_SCREEN_READER=1`
+for apps that sample the environment. In this mode the session stops painting
+the grid and writes plain lines instead:
+
+```text
+Screen: Settings
+heading level 2: Appearance
+combobox Theme, dark, collapsed
+checkbox Reduce motion, not checked
+button Save
+Focus: combobox Theme, dark, collapsed, 1 of 3 controls
+```
+
+Screen readers that read terminals (Orca, NVDA and JAWS, VoiceOver, Speakup
+and BRLTTY) all handle appended lines with the cursor at the end well, and
+full-screen redraws badly. The mode writes no borders, block or braille
+glyphs, colour or blink, and forces reduced motion. Review keys reread the
+focused item, read the whole screen and replay recent announcements.
+
+### Browser and WebAssembly
+
+The painter hides the painted cells from assistive technology and keeps a
+hidden DOM mirror of the semantic tree, with ARIA roles, names and states,
+positioned over the painted widgets so the reader's focus outline lands in
+the right place. The focused node is exposed with `aria-activedescendant`,
+and announcements go to polite and assertive live regions. Assistive
+technology can focus or activate a node directly. The website's WebAssembly
+demos use the same painter, so they get the same mirror.
+
+### Themes and contrast
+
+Four new built-in palettes:
+
+| Palette | Target | Lowest text contrast |
+| --- | --- | --- |
+| `high-contrast-dark` | WCAG AAA, 7:1 | 9.46:1 |
+| `high-contrast-light` | WCAG AAA, 7:1 | 7.47:1 |
+| `colorblind-dark` | WCAG AA, 4.5:1, with severity colours kept apart for protanopia, deuteranopia and tritanopia | 5.57:1 |
+| `colorblind-light` | Same as `colorblind-dark` | 5.05:1 |
+
+A contrast checker uses the WCAG 2.x relative-luminance formula. It checks a
+palette (`theme_contrast`) and audits a rendered frame for low-contrast text
+(`contrast_audit`), so you can test your own stylesheets. CI checks every
+built-in palette.
+
+### Tools and tests
+
+The `accessibility_tree` and `accessibility_text` operations return the tree
+and the screen-reader text as JSON. Test pilots can assert both against
+snapshots, and the live inspector gets an accessibility view.
+
+## Manual audit checklist
+
+Each release that changes accessibility records a run of this checklist
+here, with the date, versions and results.
+
+| Reader and host | Target |
+| --- | --- |
+| VoiceOver with Safari and Chrome (macOS) | Web demos and the gallery over the browser transport |
+| NVDA with Firefox and Chrome (Windows) | Web demos and the gallery over the browser transport |
+| Orca with GNOME Terminal (Linux) | The gallery in screen-reader mode |
+| NVDA with Windows Terminal | The gallery in screen-reader mode |
+| VoiceOver with Terminal.app | The gallery in screen-reader mode |
+
+For each one:
+
+1. Open the app and hear the screen title and outline.
+2. Move through every control with Tab and Shift+Tab. Each control's role,
+   name, value and state is read once.
+3. Operate a button, a checkbox, a switch, a select, a radio group, a tab
+   list, a tree, a table and a text input, and hear each change.
+4. Trigger an information, a warning and an error notification and a
+   validation error, and hear each one.
+5. Use the review keys (terminal) or browse mode (web) to read the whole
+   screen.
+6. Switch to each high-contrast and colourblind palette and check that the
+   text stays readable and that no state is shown by colour alone.
+7. Turn on reduced motion and check that nothing moves or blinks.
+
+No run has been recorded yet.
