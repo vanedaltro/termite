@@ -139,6 +139,74 @@ jobs:
           name: coverage-lcov
           path: lcov.info
 
+  fuzz-smoke:
+    # Every cargo-fuzz target builds and runs for 30 seconds from the seed
+    # corpus. The nightly Fuzz workflow runs them for longer.
+    runs-on: ubuntu-24.04
+    env:
+      FUZZ_TOOLCHAIN: nightly-2026-12-06
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install nightly Rust and cargo-fuzz
+        run: |
+          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+          cargo install cargo-fuzz --locked --version 0.13.2
+      - name: Build every fuzz target
+        run: cd fuzz && cargo "+$FUZZ_TOOLCHAIN" fuzz build
+      - name: Run each target for 30 seconds
+        run: |
+          python3 fuzz/seed_corpus.py
+          cd fuzz
+          for target in $(cargo "+$FUZZ_TOOLCHAIN" fuzz list); do
+              echo "::group::$target"
+              cargo "+$FUZZ_TOOLCHAIN" fuzz run "$target" -- $(test -f "corpus/$target.dict" && echo "-dict=$PWD/corpus/$target.dict") -max_total_time=30 -timeout=30 -rss_limit_mb=4096
+              echo "::endgroup::"
+          done
+      - name: Upload the crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-smoke-artifacts
+          path: fuzz/artifacts
+          if-no-files-found: ignore
+
+  real-terminals:
+    # The examples in real terminal software: tmux and GNU Screen driven
+    # headlessly, and xterm.js (a VT emulator) in Chromium fed by a PTY.
+    # docs/terminal-compatibility.md has the manual checklist for the GUI
+    # terminals CI cannot run.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install tmux and GNU Screen
+        run: sudo apt-get update && sudo apt-get install -y tmux screen
+      - name: Build the examples
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal
+          cargo build --locked -p termite-tui --example quickstart --example gallery \
+              --example image_viewer --example system_monitor
+      - name: Drive the examples in tmux
+        run: python3 tests/verify_real_terminals.py tmux target/debug/examples
+      - name: Drive the examples in GNU Screen
+        run: python3 tests/verify_real_terminals.py screen target/debug/examples
+      - name: Drive the examples in xterm.js in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 @xterm/xterm@5.5.0 --no-audit --no-fund
+          "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_xterm_js.cjs target/debug/examples \
+              --screenshots "$RUNNER_TEMP/xterm-js"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: xterm-js-screenshots
+          path: ${{ runner.temp }}/xterm-js
+          if-no-files-found: ignore
+
   python-wheel:
     # The release builds manylinux wheels in a container; this keeps the
     # packaging itself from rotting between releases.
