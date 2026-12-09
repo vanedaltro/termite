@@ -34,6 +34,7 @@ pub struct TooltipState {
     pub target: Key,
     /// The nearest component, the target or an ancestor, that supplies the content.
     pub source: Key,
+    /// Whether the tooltip is shown; otherwise it is waiting for its delay.
     pub visible: bool,
     /// Viewport-local surface bounds while visible.
     pub bounds: Option<Rect>,
@@ -89,6 +90,7 @@ impl Session {
         Ok(())
     }
 
+    /// The tooltip timing and size limits.
     pub fn tooltip_options(&self) -> Result<TooltipOptions, Error> {
         self.ensure_open()?;
         Ok(self.tooltip.options)

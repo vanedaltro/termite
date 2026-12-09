@@ -1,64 +1,102 @@
 use crate::{Key, Node, Rect, Size, Style};
 
+/// The size of a grid row or column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Track {
+    /// A fixed number of cells.
     Cells(u16),
+    /// A share of the remaining space, weighted against the other fractional tracks.
     Fraction(u16),
 }
 
+/// A grid of tracks with children placed on cells and spans.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grid {
+    /// The column tracks, left to right.
     pub columns: Vec<Track>,
+    /// The row tracks, top to bottom.
     pub rows: Vec<Track>,
+    /// The gap between columns in cells.
     pub column_gap: u16,
+    /// The gap between rows in cells.
     pub row_gap: u16,
+    /// The children and their cells.
     pub children: Vec<GridItem>,
 }
 
+/// A child placed on a [`Grid`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridItem {
+    /// The first column, from zero.
     pub column: u16,
+    /// The first row, from zero.
     pub row: u16,
+    /// The number of columns it spans; at least 1.
     pub column_span: u16,
+    /// The number of rows it spans; at least 1.
     pub row_span: u16,
+    /// The child.
     pub node: Node,
 }
 
+/// A side of a rectangle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edge {
+    /// The top.
     Top,
+    /// The right.
     Right,
+    /// The bottom.
     Bottom,
+    /// The left.
     Left,
 }
 
+/// A node docked to an edge of a [`Node::dock`] container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dock {
+    /// The edge it is docked to.
     pub edge: Edge,
+    /// Its size across that edge in cells: rows for top and bottom, columns for left and right.
     pub length: u16,
+    /// The docked node.
     pub node: Node,
 }
 
+/// A node drawn over the base of a [`Node::layers`] container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layer {
+    /// The column offset from the container's left edge.
     pub x: i16,
+    /// The row offset from the container's top edge.
     pub y: i16,
+    /// The layer's size.
     pub size: Size,
+    /// The layer's node.
     pub node: Node,
 }
 
+/// A text command of a [`Node::canvas`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DrawText {
+    /// The column offset from the canvas's left edge.
     pub x: i16,
+    /// The row offset from the canvas's top edge.
     pub y: i16,
+    /// The text.
     pub text: String,
+    /// The text's style.
     pub style: Style,
 }
 
+/// Where a laid-out node landed in a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Geometry {
+    /// The node's key.
     pub key: Key,
+    /// The node's bounds in cells.
     pub bounds: Rect,
+    /// The visible part of the bounds after clipping by its ancestors.
     pub clip: Rect,
 }
 

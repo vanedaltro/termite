@@ -91,6 +91,14 @@ _wasm-module:
 doc:
     cargo doc --locked -p termite-tui --no-deps --open
 
+# Check the API documentation as CI does: no warnings or broken links, with
+# and without the optional features, and every documentation example passes.
+[group('quality')]
+doc-check:
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --all-features
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked -p termite-tui -p termite-render --no-deps
+    cargo test --locked --doc --workspace --all-features
+
 # Remove build output.
 [group('build')]
 clean:

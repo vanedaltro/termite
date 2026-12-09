@@ -76,6 +76,7 @@ impl Bidi {
         direction: Direction::Auto,
     };
 
+    /// A context that reorders when `reorder` is set, with paragraph direction `direction`.
     pub const fn new(reorder: bool, direction: Direction) -> Self {
         Self { reorder, direction }
     }
@@ -111,6 +112,7 @@ pub fn active_bidi() -> Bidi {
 /// Run `scope` with `bidi` active on this thread, restoring the previous
 /// context afterwards (also when `scope` panics).
 #[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub fn with_bidi<T>(bidi: Bidi, scope: impl FnOnce() -> T) -> T {
     struct Restore(Bidi);
     impl Drop for Restore {

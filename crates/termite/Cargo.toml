@@ -14,6 +14,11 @@ categories = ["command-line-interface", "gui", "api-bindings"]
 [lib]
 name = "termite"
 
+# docs.rs documents every optional API, marked with the feature it needs.
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
 [features]
 backend-termina = ["dep:termina"]
 backend-termion = ["dep:termion"]

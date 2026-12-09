@@ -10,11 +10,14 @@ use crate::{
     TextSpan, TextStyle,
 };
 
+/// Which end of a sparkline the first sample is drawn at.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SparklineDirection {
+    /// First sample at the left.
     #[default]
     LeftToRight,
+    /// First sample at the right.
     RightToLeft,
 }
 
@@ -22,8 +25,11 @@ pub enum SparklineDirection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SparklineSummary {
+    /// The largest sample in each bucket.
     Maximum,
+    /// The smallest sample in each bucket.
     Minimum,
+    /// The mean of each bucket.
     Mean,
 }
 
@@ -40,10 +46,14 @@ pub fn sparkline_buckets(samples: usize, columns: u16) -> impl Iterator<Item = R
     (0..count).map(move |index| edge(index)..edge(index + 1))
 }
 
+/// One sparkline sample.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SparklineSample {
+    /// The value, or `None` for a missing sample.
     pub value: Option<i64>,
+    /// Colors and weight of its column.
     pub style: TextStyle,
+    /// Inline attributes of its column.
     pub attributes: TextAttributeOverrides,
 }
 
@@ -56,17 +66,36 @@ impl From<i64> for SparklineSample {
     }
 }
 
+/// A small chart of samples drawn with fill-level glyphs.
+///
+/// ```
+/// use termite_render::{Sparkline, SparklineSample};
+///
+/// let samples = [1, 4, 8].map(SparklineSample::from).to_vec();
+/// let sparkline = Sparkline { samples, columns: 3, ..Sparkline::default() };
+/// assert!(sparkline.valid());
+/// let text = sparkline.display(3, 1);
+/// assert_eq!(text.as_text().spans.iter().map(|span| span.text.as_str()).collect::<String>(), "▁▄█");
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sparkline {
+    /// The samples, in order.
     pub samples: Vec<SparklineSample>,
+    /// The widest the sparkline may be, in cells.
     pub columns: u16,
+    /// The tallest the sparkline may be, in rows; at least 1.
     pub rows: u16,
+    /// The values at the bottom and top, or `None` to span the samples.
     pub bounds: Option<(i64, i64)>,
+    /// Which end the first sample is drawn at.
     pub direction: SparklineDirection,
     /// Symbols for the nine fill levels, from empty to full.
     pub symbols: [char; 9],
+    /// The glyph of a missing sample.
     pub absent_symbol: char,
+    /// Colors and weight of a missing sample.
     pub absent_style: TextStyle,
+    /// Inline attributes of a missing sample.
     pub absent_attributes: TextAttributeOverrides,
     /// Summarizes the full series into one bucket per visible column instead
     /// of showing the first individual samples.
@@ -91,6 +120,7 @@ impl Default for Sparkline {
 }
 
 impl Sparkline {
+    /// Whether the sparkline is valid: at least one row and ordered bounds.
     pub fn valid(&self) -> bool {
         self.rows != 0
             && self.bounds.is_none_or(|(min, max)| min <= max)
@@ -129,6 +159,7 @@ impl Sparkline {
         self
     }
 
+    /// Draw the sparkline in at most `columns` by `rows` cells.
     pub fn display(&self, columns: u16, rows: u16) -> AttributedRichText {
         let columns = columns.min(self.columns);
         let rows = rows.min(self.rows);

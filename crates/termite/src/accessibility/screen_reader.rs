@@ -46,7 +46,9 @@ pub const REVIEW_ANNOUNCEMENTS_ACTION: ActionId = u64::MAX;
 /// The keymap identifiers of the three review bindings, so a
 /// [`Keymap`](crate::Keymap) can move them to other chords.
 pub const REVIEW_FOCUS_BINDING: &str = "screen-reader.reread-focus";
+/// The keymap identifier of the review binding that writes the screen outline again.
 pub const REVIEW_SCREEN_BINDING: &str = "screen-reader.read-screen";
+/// The keymap identifier of the review binding that replays the recent announcements.
 pub const REVIEW_ANNOUNCEMENTS_BINDING: &str = "screen-reader.replay-announcements";
 
 /// How many announcements the replay review key reads.
@@ -176,6 +178,7 @@ pub enum TranscriptKind {
 /// One line of the screen-reader transcript.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TranscriptLine {
+    /// What kind of line it is.
     pub kind: TranscriptKind,
     /// Plain text without control characters, box-drawing, block or
     /// braille glyphs.

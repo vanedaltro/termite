@@ -14,7 +14,9 @@ pub(crate) const TEXT_SELECTION: crate::TextStyle = crate::widget::EDITOR_SELECT
 /// One end of a text selection: a mounted component and a grapheme offset in its source text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct TextSelectionPoint {
+    /// The component.
     pub component: ComponentId,
+    /// The grapheme offset in its source text.
     pub offset: usize,
 }
 
@@ -23,8 +25,11 @@ pub struct TextSelectionPoint {
 /// nodes are joined by one newline.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct TextSelection {
+    /// Where the selection starts.
     pub start: TextSelectionPoint,
+    /// Where the selection ends.
     pub end: TextSelectionPoint,
+    /// The selected plain text.
     pub text: String,
 }
 

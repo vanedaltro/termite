@@ -37,10 +37,12 @@ impl ListItem {
         self
     }
 
+    /// The item's key.
     pub fn key(&self) -> Key {
         self.node.key
     }
 
+    /// Whether the item is skipped during navigation.
     pub fn is_disabled(&self) -> bool {
         self.disabled
     }
@@ -104,6 +106,17 @@ impl ListLayout {
 }
 
 impl StructuredList {
+    /// A list of `items`, `rows` tall, with the cursor on the first enabled item and nothing selected.
+    ///
+    /// ```
+    /// use termite::{ListItem, Node, StructuredList};
+    ///
+    /// let list = StructuredList::new(vec![ListItem::label(1, "Inbox"), ListItem::label(2, "Sent")], 4);
+    /// assert_eq!(list.cursor(), Some(1));
+    /// assert_eq!(list.selected(), None);
+    /// let node = Node::structured_list(10, list);
+    /// # let _ = node;
+    /// ```
     pub fn new(items: Vec<ListItem>, rows: u16) -> Self {
         let cursor = items.iter().find(|item| !item.disabled).map(ListItem::key);
         Self {
@@ -125,18 +138,22 @@ impl StructuredList {
         self
     }
 
+    /// The items.
     pub fn items(&self) -> &[ListItem] {
         &self.items
     }
 
+    /// The height in rows.
     pub fn rows(&self) -> u16 {
         self.rows
     }
 
+    /// The item under the cursor, if any.
     pub fn cursor(&self) -> Option<Key> {
         self.cursor
     }
 
+    /// The selected item, if any.
     pub fn selected(&self) -> Option<Key> {
         self.selected
     }

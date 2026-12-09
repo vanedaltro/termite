@@ -26,10 +26,12 @@ pub enum TransportEffect {
     /// The command was written to the active transport. The terminal or browser decides
     /// whether the write is honored, shown or heard.
     Emitted,
+    /// The request could not be written; the reason says why.
     Unavailable(EffectUnavailable),
 }
 
 impl TransportEffect {
+    /// Whether the request was written to the transport.
     pub const fn emitted(self) -> bool {
         matches!(self, Self::Emitted)
     }
@@ -51,6 +53,7 @@ impl Session {
         Ok(())
     }
 
+    /// Whether copies are exported to the host clipboard.
     pub fn clipboard_export(&self) -> Result<bool, Error> {
         self.ensure_open()?;
         Ok(self.clipboard_export)

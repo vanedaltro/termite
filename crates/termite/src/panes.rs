@@ -14,17 +14,24 @@ use crate::{
     view::Kind,
 };
 
+/// How a panes node shows its panes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PaneMode {
+    /// A tab strip above the active pane.
     Tabs,
+    /// Only the active pane, with no strip.
     Switcher,
+    /// Sections that expand and collapse.
     Collapsible,
 }
 
+/// One pane of a panes node.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pane {
+    /// The pane's label.
     pub label: String,
+    /// The pane's content.
     pub node: Node,
 }
 
@@ -32,7 +39,9 @@ pub struct Pane {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TabStrip {
+    /// Text drawn between tabs.
     pub divider: Option<String>,
+    /// The underline of the active tab.
     pub active_underline: Underline,
 }
 
@@ -48,6 +57,7 @@ const MAX_TRACK_DURATION_MS: u32 = 60_000;
 pub struct TabTrack {
     /// Length of the indicator transition on the session clock. Zero moves it immediately.
     pub duration_ms: u32,
+    /// The indicator's easing curve.
     pub easing: crate::Easing,
 }
 
@@ -67,6 +77,7 @@ impl TabTrack {
         self
     }
 
+    /// Set the indicator's easing curve.
     pub fn with_easing(mut self, easing: crate::Easing) -> Self {
         self.easing = easing;
         self
@@ -97,7 +108,9 @@ struct TabRange {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct CollapsibleSymbols {
+    /// The symbol before a collapsed pane's title.
     pub collapsed: String,
+    /// The symbol before an expanded pane's title.
     pub expanded: String,
 }
 
@@ -598,11 +611,13 @@ fn title(pane: &Pane) -> String {
 }
 
 impl Session {
+    /// The active pane of the panes node `key`.
     pub fn active_pane(&self, key: Key) -> Result<Option<Key>, Error> {
         self.ensure_open()?;
         Ok(self.panes_at(key)?.active)
     }
 
+    /// Make `active` the active pane of the panes node `key`. Returns whether it changed.
     pub fn set_active_pane(&mut self, key: Key, active: Option<Key>) -> Result<bool, Error> {
         self.ensure_open()?;
         let Some(node) = self.root.as_mut().and_then(|root| root.find_mut(key)) else {

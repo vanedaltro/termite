@@ -24,7 +24,10 @@ pub enum MountMode {
     Deferred,
     /// Mount with the parent, but reveal this row's or column's children one
     /// at a time. The interval must be nonzero.
-    Staged { interval: Duration },
+    Staged {
+        /// The session time between successive reveals.
+        interval: Duration,
+    },
 }
 
 struct Pending {
@@ -76,6 +79,7 @@ impl Node {
         self.with_mount(MountMode::Staged { interval })
     }
 
+    /// Set how the node mounts.
     pub fn with_mount(mut self, mode: MountMode) -> Self {
         self.mount = mode;
         self

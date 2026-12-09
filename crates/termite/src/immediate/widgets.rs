@@ -62,11 +62,13 @@ impl Block {
         Self::new().border(BorderType::Plain)
     }
 
+    /// Draw a border of this type.
     pub fn border(mut self, border: BorderType) -> Self {
         self.border = Some(border);
         self
     }
 
+    /// Set the border's style.
     pub fn border_style(mut self, style: impl Into<CellStyle>) -> Self {
         self.border_style = style.into();
         self
@@ -178,6 +180,7 @@ pub struct Paragraph {
 }
 
 impl Paragraph {
+    /// A paragraph of `text` with no style or block.
     pub fn new(text: impl Into<AttributedRichText>) -> Self {
         Self {
             text: text.into(),
@@ -196,6 +199,7 @@ impl Paragraph {
         self
     }
 
+    /// Draw the paragraph inside `block`.
     pub fn block(mut self, block: Block) -> Self {
         self.block = Some(block);
         self
@@ -235,6 +239,7 @@ pub struct Tabs {
 }
 
 impl Tabs {
+    /// A tab bar of `titles` with none selected, a reversed highlight and `│` dividers.
     pub fn new<T: Into<String>>(titles: impl IntoIterator<Item = T>) -> Self {
         Self {
             titles: titles.into_iter().map(Into::into).collect(),
@@ -245,21 +250,25 @@ impl Tabs {
         }
     }
 
+    /// Highlight the tab at `index`, or none.
     pub fn select(mut self, index: Option<usize>) -> Self {
         self.selected = index;
         self
     }
 
+    /// Set the style of the tab bar.
     pub fn style(mut self, style: impl Into<CellStyle>) -> Self {
         self.style = style.into();
         self
     }
 
+    /// Set the selected tab's style.
     pub fn highlight_style(mut self, style: impl Into<CellStyle>) -> Self {
         self.highlight_style = style.into();
         self
     }
 
+    /// Set the text between tabs.
     pub fn divider(mut self, divider: impl Into<String>) -> Self {
         self.divider = divider.into();
         self
@@ -312,15 +321,18 @@ pub struct ListState {
 }
 
 impl ListState {
+    /// Select the item at `selected`, or none.
     pub fn with_selected(mut self, selected: Option<usize>) -> Self {
         self.selected = selected;
         self
     }
 
+    /// The selected item's index, if any.
     pub fn selected(&self) -> Option<usize> {
         self.selected
     }
 
+    /// Select the item at `selected`, or none.
     pub fn select(&mut self, selected: Option<usize>) {
         self.selected = selected;
     }
@@ -356,6 +368,7 @@ pub struct List {
 }
 
 impl List {
+    /// A list of attributed items.
     pub fn new<T: Into<AttributedRichText>>(items: impl IntoIterator<Item = T>) -> Self {
         Self {
             items: items.into_iter().map(Into::into).collect(),
@@ -368,14 +381,17 @@ impl List {
         Self::new(items.into_iter().map(|item| RichText::plain(item)))
     }
 
+    /// The number of items.
     pub fn len(&self) -> usize {
         self.items.len()
     }
 
+    /// Whether the list has no items.
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
 
+    /// Set the style of the list.
     pub fn style(mut self, style: impl Into<CellStyle>) -> Self {
         self.style = style.into();
         self
@@ -394,6 +410,7 @@ impl List {
         self
     }
 
+    /// Draw the list inside `block`.
     pub fn block(mut self, block: Block) -> Self {
         self.block = Some(block);
         self

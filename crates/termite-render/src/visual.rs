@@ -13,27 +13,48 @@ use crate::{
     TextOverflow, TextSpan, TextStyle,
 };
 
+/// How a [`Progress`] is drawn.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProgressKind {
+    /// A `█░` bar followed by the percentage.
     #[default]
     Bar,
+    /// A `▰▱` gauge followed by the percentage.
     Gauge,
+    /// Only the percentage, or a spinner while the total is unknown.
     Inline,
+    /// A spinner while the total is unknown, otherwise the percentage.
     Busy,
 }
 
+/// A one-row progress indicator after an optional label.
+///
+/// ```
+/// use termite_render::{Progress, ProgressKind};
+///
+/// let progress = Progress { position: 1, total: Some(4), kind: ProgressKind::Inline, ..Progress::default() };
+/// let text = progress.display();
+/// assert_eq!(text.spans.last().map(|span| span.text.as_str()), Some("25%"));
+/// ```
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Progress {
+    /// Text before the indicator.
     pub label: String,
+    /// The completed amount.
     pub position: u64,
+    /// The amount that completes it; `None` or zero shows indeterminate progress.
     pub total: Option<u64>,
+    /// The animation step of a spinner or an indeterminate bar.
     pub phase: u64,
+    /// The bar's width in cells.
     pub columns: u16,
+    /// How it is drawn.
     pub kind: ProgressKind,
 }
 
 impl Progress {
+    /// Draw the indicator on one row.
     pub fn display(&self) -> RichText {
         let cols = usize::from(self.columns);
         let fraction = self
@@ -88,8 +109,11 @@ impl Progress {
 /// One segment of a thin, single-row gauge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LineGaugeSegment {
+    /// The glyph the segment repeats; it must be one cell wide.
     pub symbol: char,
+    /// Colors and weight.
     pub style: TextStyle,
+    /// Inline attributes.
     pub attributes: TextAttributeOverrides,
 }
 
@@ -109,12 +133,27 @@ impl LineGaugeSegment {
 }
 
 /// A left-aligned label followed by a thin bar sized to the available columns.
+///
+/// ```
+/// use termite_render::LineGauge;
+///
+/// let gauge = LineGauge { position: 50, total: 100, ..LineGauge::default() };
+/// let text = gauge.display(10);
+/// let row: String = text.as_text().spans.iter().map(|span| span.text.as_str()).collect();
+/// // Without a label the gauge shows its percentage, then one space and the bar.
+/// assert_eq!(row, " 50% ━━───");
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LineGauge {
+    /// The completed amount.
     pub position: u64,
+    /// The amount that fills the gauge.
     pub total: u64,
+    /// Text before the bar; `None` shows the rounded percentage.
     pub label: Option<AttributedRichText>,
+    /// The filled part.
     pub filled: LineGaugeSegment,
+    /// The unfilled part.
     pub unfilled: LineGaugeSegment,
 }
 
@@ -142,10 +181,12 @@ impl Default for LineGauge {
 }
 
 impl LineGauge {
+    /// Whether both segment glyphs are one cell wide.
     pub fn valid(&self) -> bool {
         self.filled.valid() && self.unfilled.valid()
     }
 
+    /// Draw the label and the bar in `columns` cells.
     pub fn display(&self, columns: u16) -> AttributedRichText {
         if !self.valid() || columns == 0 {
             return AttributedRichText::default();

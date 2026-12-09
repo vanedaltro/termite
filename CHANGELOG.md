@@ -37,6 +37,19 @@ operations, so clients built against an older 1.x ABI keep working.
   site-check`, run by the `site` CI job) check the index, the anchors, that
   every public Python, Go, C and C++ item has a doc comment, and the search
   in Chromium.
+- A complete Rust API reference (Milestone 11). Every public item of
+  `termite-tui`, `termite-render`, `termite-web` and `termite-tui-ffi` has
+  a doc comment, and the crates deny `missing_docs` so it stays that way.
+  The `termite-tui` and `termite-render` crate pages have an overview, a
+  runnable quick start, a module map and the Cargo features. Every `Node`
+  and `Widget` constructor, the widget and chart types and the major APIs
+  (`Session` and its event loop, stylesheets, accessibility, text width
+  profiles, immediate-mode `Frame` and `Layout`, `widget_api`) carry an
+  example that runs as a documentation test. docs.rs builds every feature
+  and marks feature- and platform-gated items with the feature they need.
+- A `rustdoc` CI job and `just doc-check`: the documentation builds with
+  warnings as errors, with every feature and with the default features of
+  the published crates, and the documentation examples run.
 
 ### Changed
 
@@ -44,6 +57,14 @@ operations, so clients built against an older 1.x ABI keep working.
   including the C status codes, node, input and event kinds, `termite_close`,
   `termite_inject`, `termite_poll` and `termite_draw`. Go's capability
   constants are grouped in one documented block. No behaviour or ABI change.
+
+### Fixed
+
+- The `ImmediateRenderer` documentation linked to `BrowserPage`, which does
+  not exist without the `web` feature, so `cargo doc` without features
+  reported a broken link.
+- The documentation of `Node::with_tooltip` had attached to
+  `Node::with_accessible`, which showed both descriptions.
 
 ## [0.5.0] - 2026-12-09
 

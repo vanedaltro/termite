@@ -1,4 +1,16 @@
-//! Termite's foreign API. Pointer contracts and layout are documented in termite.h.
+//! Termite's C ABI, which the C, C++, Python, Go and Lua bindings load.
+//!
+//! Every function is `extern "C"`, and most return a status code; pointer
+//! contracts, layouts and the ABI version history are documented in
+//! `include/termite.h`. The ABI version is
+//! [`termite_abi_version`]: the major version in the high 16 bits and the
+//! minor version in the low 16 bits.
+//!
+//! A session is a handle that belongs to the thread that opened it. The flat
+//! [`TermiteNode`] array of `termite_submit` describes a basic view, and the
+//! JSON dashboard protocol (`termite_runtime`, see
+//! `docs/dashboard-protocol.md`) reaches the rest of the runtime.
+#![deny(missing_docs)]
 mod wire;
 
 use std::{
@@ -149,11 +161,13 @@ fn map_error(error: Error) -> Status {
     }
 }
 
+/// The C ABI version: the major version in the high 16 bits and the minor version in the low 16 bits.
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
     (1 << 16) | 147
 }
 
+/// The capability bits this library supports (`TERMITE_CAP_*` in `termite.h`).
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_capabilities() -> u64 {
     (1 << 63) - 1
@@ -280,6 +294,7 @@ fn register_session(session: Session) -> Fallible<Handle> {
     Ok(handle)
 }
 
+/// Close the session `handle` and restore its terminal. Call it on the thread that opened the session.
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_close(handle: Handle) -> Status {
     boundary(|| {
@@ -311,6 +326,7 @@ pub unsafe extern "C" fn termite_submit(
     })
 }
 
+/// Queue a basic input (`TERMITE_TAB` through `TERMITE_POINTER`) on a headless session; `columns` and `rows` carry a resize size or a pointer cell.
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_inject(handle: Handle, kind: u32, columns: u16, rows: u16) -> Status {
     boundary(|| {
@@ -495,6 +511,7 @@ pub extern "C" fn termite_event_loop_features() -> u64 {
     LOOP_WAKE | LOOP_POST | LOOP_NEXT_DEADLINE | handle
 }
 
+/// Lay out and paint the view, writing it to a live terminal.
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_draw(handle: Handle) -> Status {
     boundary(|| {

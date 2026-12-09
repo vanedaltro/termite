@@ -25,7 +25,9 @@ const HALF_LEFT: char = '╺';
 /// One color stop of a progress gradient. Positions run from 0 to 1.
 #[derive(Debug, Clone, Copy)]
 pub struct GradientStop {
+    /// Where the stop sits, from 0 to 1.
     pub position: f64,
+    /// The color at that position.
     pub color: Color,
 }
 
@@ -38,6 +40,7 @@ impl PartialEq for GradientStop {
 impl Eq for GradientStop {}
 
 impl GradientStop {
+    /// A stop of `color` at `position`.
     pub const fn new(position: f64, color: Color) -> Self {
         Self { position, color }
     }
@@ -56,11 +59,14 @@ impl GradientStop {
 /// The glyph style for the filled or unfilled part of a progress track.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ProgressBarSegment {
+    /// Colors and weight.
     pub style: TextStyle,
+    /// Inline attributes.
     pub attributes: TextAttributeOverrides,
 }
 
 impl ProgressBarSegment {
+    /// A segment with `style` and no attribute overrides.
     pub const fn new(style: TextStyle) -> Self {
         Self {
             style,
@@ -194,15 +200,23 @@ impl ProgressEta {
 /// filled cells, while unfilled cells keep the track segment.
 #[derive(Debug, Clone)]
 pub struct ProgressBar {
+    /// The completed amount.
     pub progress: f64,
+    /// The amount that completes the bar; `None` is indeterminate.
     pub total: Option<f64>,
     /// Caller-supplied offset of the indeterminate highlight.
     pub phase: u64,
+    /// Color stops for the filled cells; empty uses the bar segment.
     pub gradient: Vec<GradientStop>,
+    /// The filled part's style.
     pub bar: ProgressBarSegment,
+    /// The unfilled track's style.
     pub track: ProgressBarSegment,
+    /// Show the bar. On by default.
     pub show_bar: bool,
+    /// Show the percentage. On by default.
     pub show_percentage: bool,
+    /// Show the estimated time remaining. On by default.
     pub show_eta: bool,
     eta: ProgressEta,
 }

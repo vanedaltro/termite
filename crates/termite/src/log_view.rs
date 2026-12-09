@@ -13,8 +13,11 @@ use crate::{
 /// Width controls for formatting a wrapped or rendered log entry.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LogWidth {
+    /// A fixed width for the entry, or `None` for the viewport width.
     pub width: Option<NonZeroU16>,
+    /// Widen the entry to the viewport.
     pub expand: Option<bool>,
+    /// Narrow the entry to the viewport; on unless set to `false`.
     pub shrink: Option<bool>,
 }
 
@@ -54,7 +57,9 @@ pub(crate) enum LogWrite {
 /// Vertical scroll behavior for an individual log write.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LogScroll {
+    /// `Some(true)` scrolls to the end after the write, `Some(false)` keeps the offset, and `None` follows the end only while the log is at it.
     pub scroll_end: Option<bool>,
+    /// Animate the scroll to the end.
     pub animate: bool,
 }
 
@@ -116,6 +121,20 @@ impl Entry {
     }
 }
 
+/// An append-only log of styled entries with a scroll position.
+///
+/// Mount it with [`Widget::log`](crate::Widget::log).
+///
+/// ```
+/// use termite::{LogView, Node, Widget};
+///
+/// let mut log = LogView::new(100, true);
+/// log.append_plain("started");
+/// log.append_plain("ready");
+/// assert_eq!(log.len(), 2);
+/// let node = Node::widget(1, Widget::log(log, 5));
+/// # let _ = node;
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogView {
     entries: VecDeque<Entry>,
@@ -136,6 +155,7 @@ pub struct LogView {
 }
 
 impl LogView {
+    /// A log that keeps at most `limit` entries (at least 1) and, with `follow_tail`, follows new entries at the end.
     pub fn new(limit: usize, follow_tail: bool) -> Self {
         Self {
             entries: VecDeque::new(),
@@ -253,6 +273,7 @@ impl LogView {
         self.trim_history();
     }
 
+    /// Append one entry of styled spans.
     pub fn append(&mut self, spans: Vec<TextSpan>) {
         self.append_entries([spans], None, 0);
     }
@@ -389,6 +410,7 @@ impl LogView {
             .unwrap_or(0)
     }
 
+    /// Append one entry of plain text.
     pub fn append_plain(&mut self, text: impl Into<String>) {
         self.append(vec![TextSpan::plain(text)]);
     }
@@ -442,10 +464,12 @@ impl LogView {
         Some(text.trim_end_matches('\n').to_owned())
     }
 
+    /// The number of entries.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
+    /// Whether the log has no entries.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -488,6 +512,7 @@ impl LogView {
         }
     }
 
+    /// The scroll offset in a viewport `viewport_rows` tall: the column and the first visible row.
     pub fn offset(&self, viewport_rows: u16) -> (u16, usize) {
         let tail = self.rows.saturating_sub(usize::from(viewport_rows));
         let row = if self.pinned_to_tail && !self.hold_tail {
@@ -498,14 +523,17 @@ impl LogView {
         (self.scroll_x, row)
     }
 
+    /// Whether the log is following new entries at its end.
     pub fn following(&self) -> bool {
         self.pinned_to_tail
     }
 
+    /// Draw the visible rows of a viewport `viewport_rows` tall as plain styled text.
     pub fn display(&self, viewport_rows: u16) -> RichText {
         self.display_attributed(viewport_rows).into_text()
     }
 
+    /// Draw the visible rows of a viewport `viewport_rows` tall as attributed text.
     pub fn display_attributed(&self, viewport_rows: u16) -> AttributedRichText {
         let mut spans = Vec::new();
         let (column, mut skip) = self.offset(viewport_rows);

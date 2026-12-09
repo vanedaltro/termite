@@ -11,13 +11,16 @@ use crate::{AttributedStyle, Error, Node, Rect, Session, Size, Theme};
 /// `impl ImmediateWidget for &Gauge` lets a caller keep the gauge after
 /// drawing it. Closures taking `(Rect, &mut Buffer)` are widgets too.
 pub trait ImmediateWidget {
+    /// Draw into `area` of `buffer`.
     fn render(self, area: Rect, buffer: &mut Buffer);
 }
 
 /// A widget whose drawing reads and updates state the application keeps
 /// between frames, such as a list's selection and scroll offset.
 pub trait StatefulImmediateWidget {
+    /// The state the widget reads and updates.
     type State: ?Sized;
+    /// Draw into `area` of `buffer`, reading and updating `state`.
     fn render(self, area: Rect, buffer: &mut Buffer, state: &mut Self::State);
 }
 
@@ -147,6 +150,23 @@ impl RetainedRenderer {
 /// fresh frame to the drawing closure; everything drawn replaces the
 /// previous frame. Termite then diffs the cells against what the terminal
 /// shows and writes only the changes.
+///
+/// ```
+/// use termite::immediate::{ImmediateTerminal, List, ListState};
+/// use termite::{Node, Rect, Size, Theme};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let mut terminal = ImmediateTerminal::headless(Size::new(20, 4), Theme::default())?;
+/// let mut state = ListState::default().with_selected(Some(1));
+/// let frame = terminal.draw(|frame| {
+///     assert_eq!(frame.count(), 0);
+///     frame.render_stateful_widget(List::plain(["one", "two"]), Rect::new(0, 0, 20, 2), &mut state);
+///     frame.render_node(Node::label(1, "retained"), Rect::new(0, 3, 20, 1));
+/// })?;
+/// assert!(frame.snapshot_text().contains("retained"));
+/// # Ok(())
+/// # }
+/// ```
 pub struct Frame<'a> {
     pub(crate) buffer: &'a mut Buffer,
     pub(crate) retained: &'a mut RetainedRenderer,
@@ -293,6 +313,21 @@ impl Node {
     ///
     /// Like any painter, the callback must draw the same cells for the same
     /// state; a view rebuilt with a new closure always repaints.
+    ///
+    /// ```
+    /// use termite::{Node, Size};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::immediate(1, Size::new(10, 1), |frame| {
+    ///     let area = frame.area();
+    ///     frame.render_widget("immediate", area);
+    /// });
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn immediate(
         key: crate::Key,
         size: Size,

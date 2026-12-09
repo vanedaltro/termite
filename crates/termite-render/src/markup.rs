@@ -19,8 +19,10 @@ pub fn escape_markup(text: &str) -> String {
     escaped
 }
 
+/// Markup that could not be parsed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MarkupError {
+    /// The byte offset of the error.
     pub offset: usize,
 }
 

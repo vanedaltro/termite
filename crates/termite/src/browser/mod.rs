@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 #[cfg(feature = "browser")]
+#[cfg_attr(docsrs, doc(cfg(feature = "browser")))]
 pub use host::BrowserHost;
 
 use crate::{
@@ -30,8 +31,11 @@ pub(crate) const MAX_MESSAGE: usize = 131_072;
 /// Why a browser session ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrowserExit {
+    /// The client stopped receiving responses.
     ClientDisconnected,
+    /// No packet arrived within the connection timeout.
     ConnectionExpired,
+    /// The client sent a packet the protocol does not allow.
     ProtocolError,
 }
 
@@ -227,7 +231,12 @@ pub enum PageResponse {
     Frame(String),
     /// A refused packet with the HTTP status and message the host would send.
     /// The session continues.
-    Rejected { status: u16, message: &'static str },
+    Rejected {
+        /// The HTTP status.
+        status: u16,
+        /// The error message.
+        message: &'static str,
+    },
     /// The session ended; later packets get the same answer.
     Closed(BrowserExit),
 }
@@ -258,10 +267,12 @@ impl BrowserPage {
         })
     }
 
+    /// The wrapped session.
     pub const fn session(&self) -> &Session {
         &self.session
     }
 
+    /// The wrapped session, for changes between packets.
     pub const fn session_mut(&mut self) -> &mut Session {
         &mut self.session
     }

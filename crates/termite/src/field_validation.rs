@@ -6,8 +6,11 @@ use unicode_segmentation::UnicodeSegmentation;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ValidationTrigger {
+    /// Every change to the text.
     Changed,
+    /// The field losing focus.
     Blur,
+    /// Enter submitting the field.
     Submitted,
 }
 
@@ -28,6 +31,7 @@ impl TryFrom<f64> for NumberBound {
 }
 
 impl NumberBound {
+    /// The bound's value.
     pub fn get(self) -> f64 {
         f64::from_bits(self.0)
     }
@@ -39,6 +43,7 @@ impl NumberBound {
 pub struct FieldPattern(regex::Regex);
 
 impl FieldPattern {
+    /// Compile `pattern`, which must match the whole field value.
     pub fn new(pattern: &str) -> Result<Self, regex::Error> {
         // Verify the supplied expression before adding the surrounding group.
         regex::Regex::new(pattern)?;
@@ -70,25 +75,41 @@ impl Eq for FieldPattern {}
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FieldValidator {
+    /// The value must not be blank.
     Required,
+    /// The value must be one or more ASCII digits.
     Digits,
+    /// The value's length in grapheme clusters must lie within the bounds.
     Length {
+        /// The fewest clusters allowed.
         min: Option<usize>,
+        /// The most clusters allowed.
         max: Option<usize>,
     },
+    /// The value must parse as a signed 64-bit integer within the bounds.
     Integer {
+        /// The smallest value allowed.
         min: Option<i64>,
+        /// The largest value allowed.
         max: Option<i64>,
     },
+    /// The value must parse as a finite number within the bounds.
     Number {
+        /// The smallest value allowed.
         min: Option<NumberBound>,
+        /// The largest value allowed.
         max: Option<NumberBound>,
     },
+    /// The whole value must match a regular expression.
     Regex {
+        /// The expression.
         pattern: FieldPattern,
     },
+    /// The value must be an absolute URL with a host.
     Url,
+    /// The application checks the value; see [`FieldValidationRequest`].
     Host {
+        /// Identifies this validator in requests and results.
         id: u64,
     },
 }
@@ -96,10 +117,14 @@ pub enum FieldValidator {
 /// A diagnostic with a stable code and human-readable reason.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ValidationFailure {
+    /// A stable code, such as `"required"` or `"integer_range"`.
     pub code: &'static str,
+    /// A readable reason.
     pub message: &'static str,
+    /// The host validator that failed, if it was one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub validator: Option<u64>,
+    /// The host's explanation, if it gave one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
 }
@@ -119,15 +144,20 @@ impl ValidationFailure {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FieldValidationTicket {
+    /// The mount generation of the field.
     pub generation: u64,
+    /// The validation revision of the field's value.
     pub revision: u64,
 }
 
 /// The value and validator IDs for a host to check.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FieldValidationRequest {
+    /// The ticket to answer with.
     pub ticket: FieldValidationTicket,
+    /// The value to check.
     pub value: String,
+    /// The host validators to run, by id.
     pub validators: Vec<u64>,
 }
 
@@ -135,6 +165,7 @@ pub struct FieldValidationRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FieldValidationResult {
+    /// The validator this result is for.
     pub validator: u64,
     /// An optional explanation. A missing error indicates acceptance.
     pub error: Option<String>,
@@ -210,6 +241,16 @@ impl FieldValidator {
         }
     }
 
+    /// Check `value`, returning the failure. A host validator always reports `host_pending`.
+    ///
+    /// ```
+    /// use termite::FieldValidator;
+    ///
+    /// let rule = FieldValidator::Integer { min: Some(1), max: Some(10) };
+    /// assert!(rule.check("7").is_ok());
+    /// assert_eq!(rule.check("12").unwrap_err().code, "integer_range");
+    /// assert_eq!(FieldValidator::Required.check("  ").unwrap_err().code, "required");
+    /// ```
     pub fn check(&self, value: &str) -> Result<(), ValidationFailure> {
         let (code, message) = match *self {
             Self::Required if value.trim().is_empty() => ("required", "a value is required"),

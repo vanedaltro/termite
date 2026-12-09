@@ -133,6 +133,7 @@ pub enum SnapshotOutcome {
 /// A snapshot that differs from the current frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnapshotMismatch {
+    /// The snapshot's name.
     pub name: String,
     /// The stored snapshot.
     pub path: PathBuf,
@@ -153,8 +154,11 @@ pub enum SnapshotError {
     Mismatch(Box<SnapshotMismatch>),
     /// No snapshot is stored and the update mode does not allow writing one.
     Missing {
+        /// The snapshot's name.
         name: String,
+        /// Where the snapshot is expected.
         path: PathBuf,
+        /// Where the current frame was written for review.
         new_path: PathBuf,
     },
     /// The name is empty or contains characters other than ASCII letters,
@@ -163,7 +167,12 @@ pub enum SnapshotError {
     /// The session could not paint.
     Session(Error),
     /// A snapshot file could not be read or written.
-    Io { path: PathBuf, error: io::Error },
+    Io {
+        /// The file.
+        path: PathBuf,
+        /// The I/O error.
+        error: io::Error,
+    },
 }
 
 impl fmt::Display for SnapshotError {
@@ -233,6 +242,7 @@ impl Snapshots {
         self
     }
 
+    /// The directory snapshots are stored in.
     pub fn dir(&self) -> &Path {
         &self.dir
     }

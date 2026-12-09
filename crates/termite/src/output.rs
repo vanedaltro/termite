@@ -15,7 +15,9 @@ const MAX_RECORD_BYTES: usize = 16 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OutputStream {
+    /// Standard output.
     Stdout,
+    /// Standard error.
     Stderr,
 }
 
@@ -67,6 +69,7 @@ impl OutputSubscription {
         }
     }
 
+    /// How the subscribed component receives each record.
     pub fn delivery_mode(&self) -> OutputDelivery {
         self.delivery
     }
@@ -201,6 +204,7 @@ pub struct OutputWriter {
 }
 
 impl OutputWriter {
+    /// The stream this writer captures.
     pub fn stream(&self) -> OutputStream {
         self.stream
     }

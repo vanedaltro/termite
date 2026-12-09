@@ -11,21 +11,29 @@ use crate::{
     widget::ScrollMovement,
 };
 
+/// One item of a [`Tree`].
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TreeEntry {
+    /// The item's key, unique in the tree.
     pub key: Key,
+    /// The label.
     pub label: String,
+    /// The item's children.
     #[serde(default)]
     pub children: TreeChildren,
 }
 
+/// The children of a [`TreeEntry`].
 #[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TreeChildren {
+    /// No children.
     #[default]
     Leaf,
+    /// These children.
     Branch(Vec<TreeEntry>),
+    /// A directory whose entries are read when the item expands; see [`WidgetOutcome::DirectoryRequested`](crate::WidgetOutcome::DirectoryRequested).
     Directory(String),
 }
 
@@ -100,6 +108,27 @@ impl NodeChildren {
     }
 }
 
+/// A tree of expandable items with a cursor.
+///
+/// Mount it with [`Widget::tree`](crate::Widget::tree).
+///
+/// ```
+/// use termite::{Node, Tree, TreeChildren, TreeEntry, Widget};
+///
+/// let entries = vec![TreeEntry {
+///     key: 1,
+///     label: "src".into(),
+///     children: TreeChildren::Branch(vec![TreeEntry {
+///         key: 2,
+///         label: "main.rs".into(),
+///         children: TreeChildren::Leaf,
+///     }]),
+/// }];
+/// let tree = Tree::new(entries, 5);
+/// assert_eq!(tree.cursor(), Some(1));
+/// let node = Node::widget(1, Widget::tree(tree));
+/// # let _ = node;
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tree {
     entries: Vec<TreeNode>,
@@ -107,6 +136,7 @@ pub struct Tree {
     cursor: Option<Key>,
     scroll: usize,
     follow_cursor: bool,
+    /// The visible height in rows.
     pub rows: u16,
     styled_labels: BTreeMap<Key, AttributedRichText>,
     /// Configured branches declared open on first mount.
@@ -126,6 +156,7 @@ struct Visible<'a> {
 }
 
 impl Tree {
+    /// A tree of `entries`, `rows` tall, with the cursor on the first item.
     pub fn new(entries: Vec<TreeEntry>, rows: u16) -> Self {
         let entries = nodes(entries);
         let cursor = entries.first().map(|entry| entry.key);
@@ -161,10 +192,12 @@ impl Tree {
         self
     }
 
+    /// The item under the cursor, if any.
     pub fn cursor(&self) -> Option<Key> {
         self.cursor
     }
 
+    /// The expanded items.
     pub fn expanded(&self) -> impl Iterator<Item = Key> + '_ {
         self.expanded.iter().copied()
     }
