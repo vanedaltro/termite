@@ -2928,6 +2928,7 @@ struct SceneEditorOptions {
     template: Option<String>,
     line_numbers: bool,
     soft_wrap: bool,
+    word_movement: bool,
     tab_width: Option<std::num::NonZeroU16>,
     tab_mode: Option<crate::DocumentTabMode>,
     syntax: Option<EditorSyntax>,
@@ -2965,6 +2966,7 @@ impl SceneEditorOptions {
         }
         editor.line_numbers = self.line_numbers;
         editor.soft_wrap = self.soft_wrap;
+        editor.word_movement = self.word_movement;
         if self.tab_width.is_some() || self.tab_mode.is_some() {
             editor.set_document_tabs(
                 self.tab_width
@@ -5428,9 +5430,13 @@ impl Request {
                 match session.widget(key) {
                 Some(Widget::Editor(widget)) => {
                     let editor = &widget.editor;
+                    let graphemes = editor.selection_graphemes();
                     let mut state = json!({
                         "kind": "editor", "value": editor.value(), "cursor": editor.cursor(),
                         "selection": [editor.selection().start, editor.selection().end],
+                        "cursor_grapheme": editor.cursor_grapheme(),
+                        "selection_graphemes": [graphemes.start, graphemes.end],
+                        "cursor_column": editor.cursor_column(),
                         "scroll": [widget.scroll_x, widget.scroll_y],
                         "suggestions": editor.suggestions().collect::<Vec<_>>(),
                     });

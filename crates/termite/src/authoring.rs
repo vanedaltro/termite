@@ -186,10 +186,12 @@ fn read_stylesheet(path: &Path) -> Result<String, String> {
     Ok(source)
 }
 
+/// The 1-based line and column of a byte offset; the column counts grapheme
+/// clusters, so a letter with combining marks or an emoji sequence is one.
 fn location(text: &str, offset: usize) -> (usize, usize) {
     let (mut line, mut column) = (1, 1);
-    for (_, ch) in text.char_indices().take_while(|(index, _)| *index < offset) {
-        if ch == '\n' {
+    for (_, cluster) in crate::text::clusters(text).take_while(|(index, _)| *index < offset) {
+        if matches!(cluster, "\n" | "\r\n") {
             line += 1;
             column = 1;
         } else {

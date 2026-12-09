@@ -9,6 +9,7 @@ Rust tutorial's tests store in crates/termite/tests/snapshots, which proves
 that both produce byte-identical snapshot files for the same scene.
 """
 
+import json
 import shutil
 import sys
 import tempfile
@@ -21,7 +22,7 @@ import todo  # noqa: E402
 from termite_tui import Session  # noqa: E402
 from termite_tui.testing import (  # noqa: E402
     ALWAYS, NEVER, NEW, Pilot, SnapshotMismatch, SnapshotMissing, assert_snapshot,
-    check_snapshot, snapshot_text, update_mode,
+    check_snapshot, clusters, snapshot_text, update_mode,
 )
 
 RUST_SNAPSHOTS = ROOT / "crates" / "termite" / "tests" / "snapshots"
@@ -255,6 +256,26 @@ def test_the_pilot_types_presses_and_clicks():
             pass
         else:
             raise AssertionError("a selector without matches must fail")
+
+
+def test_the_pilot_types_multi_character_clusters_as_text_inputs():
+    # The standard-library segmenter agrees with every corpus line.
+    manifest = json.loads((ROOT / "tests" / "fixtures" / "text-corpus" / "manifest.json")
+                          .read_text(encoding="utf-8"))
+    for entry in manifest["entries"]:
+        expected = [grapheme["text"] for grapheme in entry["graphemes"]]
+        assert clusters(entry["text"]) == expected, entry["id"]
+    typed = "a\U0001F44D\U0001F3FDé\U0001F1EF\U0001F1F5b"
+    with Pilot(columns=20, rows=2) as pilot:
+        pilot.call("submit", root={"kind": "editor", "mode": "field", "key": 2})
+        pilot.call("focus", key=2)
+        routed = pilot.type(typed)
+        kinds = [entry["input"]["kind"] for entry in routed]
+        assert kinds == ["key", "text", "text", "text", "key"], kinds
+        assert routed[1]["input"]["text"] == "\U0001F44D\U0001F3FD"
+        state = pilot.call("widget_state", key=2)
+        assert state["value"] == typed
+        assert state["cursor_grapheme"] == 5
 
 
 def test_the_pilot_pastes_and_resizes():

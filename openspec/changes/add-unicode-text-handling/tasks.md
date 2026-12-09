@@ -44,11 +44,11 @@ Depends on: nothing. Blocks: B, C, D.5 and later, E.1.
 
 Depends on: A.2 (A.4 for paint). Blocks: E.5.
 
-- [ ] B.1 Word movement and deletion in fields and editors: Ctrl+Left/Right (Alt on macOS terminals that send it), Ctrl+Backspace/Delete, with Shift extending; UAX #29 word boundaries; templates keep their group rules.
-- [ ] B.2 Count clusters for the reactive `Text` length rule (`reactive.rs`), choice type-ahead ranking and palette fuzzy matching; cluster columns in authoring diagnostics.
-- [ ] B.3 Use the active width profile for `caret_cells`, scroll limits, soft-wrap rows, `hit_unwrapped`, `offset_at_column` and the template caret.
-- [ ] B.4 Corpus editing tests: Right visits exactly the manifest boundaries, Backspace removes one cluster, each column hit lands on a boundary, Up/Down keep the preferred column across wide and combining lines, word movement on Latin and CJK lines.
-- [ ] B.5 Pilot helpers: Rust and Python `type` send a multi-scalar cluster as one `text` input once E.2 lands (until then, one key per scalar as today).
+- [x] B.1 Word movement and deletion in fields and editors: Ctrl+Left/Right (Alt on macOS terminals that send it), Ctrl+Backspace/Delete, with Shift extending; UAX #29 word boundaries; templates keep their group rules. Opt-in per editor (`Editor::word_movement`, scene `options.word_movement`), because the `input-template-groups` replay pins Ctrl+Left and Alt+Backspace as unclaimed in plain fields; Alt+B/F/D are accepted too. [Tests](../../../crates/termite/tests/text_editing.rs)
+- [x] B.2 Count clusters for the reactive `Text` length rule (`reactive.rs`), choice type-ahead ranking and palette fuzzy matching; cluster columns in authoring diagnostics. `fuzzy_match` offsets stay character positions and cover every character of a matched cluster.
+- [x] B.3 Use the active width profile for `caret_cells`, scroll limits, soft-wrap rows, `hit_unwrapped`, `offset_at_column` and the template caret. The preedit paint copy (D.2) measures through the same functions, so its widths follow the profile too.
+- [x] B.4 Corpus editing tests: Right visits exactly the manifest boundaries, Backspace removes one cluster, each column hit lands on a boundary, Up/Down keep the preferred column across wide and combining lines, word movement on Latin and CJK lines. Column hits run in both ambiguous widths; Thai word movement is checked too.
+- [x] B.5 Pilot helpers: Rust and Python `type` send a multi-scalar cluster as one `text` input once E.2 lands (until then, one key per scalar as today). Python segments with `termite_tui.testing.clusters` (standard library only, checked against every corpus line); clusters with control characters are still pressed as keys.
 
 ## C. Bidirectional text
 
@@ -81,7 +81,7 @@ E.1 to E.3 start with A; E.4 to E.7 follow the package they expose.
 - [x] E.2 Protocol: `text` and `compose` interaction inputs in `InjectInteraction`, workspace input and the browser/WebAssembly packets; feature names `text_input` and `input_composition`; replay fixture. ABI 1.141; [fixture](../../../tests/fixtures/input-composition.ndjson). The `preedit` part also landed here because D.2 paints with it; E.7 keeps `preedit` in `widget_state` and the binding helpers.
 - [x] E.3 Corpus replay fixture: every corpus line in a label and a field, checking cells and `widget_state`; register it in `tests/verify_workspace.py` so C, C++, Python, Go and Lua replay it (the roadmap exit criterion).
 - [ ] E.4 Frame `caret` field in browser/WebAssembly frames and `frame_state`; binary snapshot layout unchanged.
-- [ ] E.5 Editor `widget_state`: `cursor_grapheme`, `selection_graphemes`, `cursor_column` (after B).
+- [x] E.5 Editor `widget_state`: `cursor_grapheme`, `selection_graphemes`, `cursor_column` (after B). ABI 1.143 (no new feature name: the fields are additive); [fixture](../../../tests/fixtures/text-editing.ndjson).
 - [ ] E.6 `direction` property, `bidi` setting and `caret_movement` option in the protocol (after C).
 - [ ] E.7 `preedit` in `widget_state` and the `preedit` part (after D); Python (`Pilot.compose`, `Input`/`TextArea` docs), Go (`tui.Text`, `tui.Compose`), C++ helpers, Lua wrappers, typed stubs.
 - [ ] E.8 Documentation: a text-handling guide (profiles, probe, fallback table, bidi, IME per transport), registered in `site/build.py`; support-matrix rows; protocol pages; changelog and roadmap when delivered.

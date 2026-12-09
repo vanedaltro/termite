@@ -3,7 +3,8 @@
 use std::{collections::VecDeque, num::NonZeroU16, ops::Range};
 
 use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
+
+use termite_render::text;
 
 use crate::{
     AttributedRichText, AttributedTextSpan, EditorSyntax, InteractionInput, KeyPhase, KeySymbol,
@@ -128,6 +129,10 @@ pub struct Editor {
     pub indent: String,
     pub line_numbers: bool,
     pub soft_wrap: bool,
+    /// Claim Ctrl/Alt+Left/Right, Ctrl/Alt+Backspace/Delete and the readline
+    /// Alt+B/F/D for word movement and deletion. Off by default, so these
+    /// keys stay free for application bindings as before.
+    pub word_movement: bool,
     tab_width: NonZeroU16,
     tab_mode: DocumentTabMode,
     pub syntax: Option<EditorSyntax>,
@@ -216,6 +221,7 @@ impl Editor {
             indent: "    ".into(),
             line_numbers: false,
             soft_wrap: false,
+            word_movement: false,
             tab_width: DEFAULT_DOCUMENT_TAB_WIDTH,
             tab_mode: DocumentTabMode::Indent,
             syntax: None,
@@ -326,6 +332,30 @@ impl Editor {
     }
     pub fn selection(&self) -> Range<usize> {
         self.state.anchor.min(self.state.cursor)..self.state.anchor.max(self.state.cursor)
+    }
+
+    /// The cursor as a cluster index: the number of grapheme clusters before it.
+    pub fn cursor_grapheme(&self) -> usize {
+        text::clusters(&self.value()[..self.cursor()]).count()
+    }
+
+    /// The selection as a range of cluster indices.
+    pub fn selection_graphemes(&self) -> Range<usize> {
+        let selection = self.selection();
+        let start = text::clusters(&self.value()[..selection.start]).count();
+        start..start + text::clusters(&self.value()[selection]).count()
+    }
+
+    /// The caret's display column on its source line, in cells under the
+    /// active width profile: document tabs expand to their tab stop, a masked
+    /// field counts mask glyphs and a template field counts its formatted
+    /// display. The line-number gutter and soft-wrapped rows are not counted.
+    pub fn cursor_column(&self) -> usize {
+        if self.template.is_some() && self.mask.is_none() {
+            return usize::from(self.caret_cells().0);
+        }
+        let prefix = &self.value()[..self.cursor()];
+        self.display_columns(prefix.rsplit('\n').next().unwrap_or_default())
     }
 
     /// Install a compiled field mask and format the current value with it.
@@ -919,6 +949,7 @@ impl Editor {
             indent: self.indent.clone(),
             line_numbers: self.line_numbers,
             soft_wrap: self.soft_wrap,
+            word_movement: self.word_movement,
             tab_width: self.tab_width,
             tab_mode: self.tab_mode,
             syntax: self.syntax,
@@ -931,8 +962,8 @@ impl Editor {
             preedit: None,
             preedit_paint: None,
         };
-        // D.5 replaces these widths with the active width profile; the copy
-        // keeps paint on the editor's own measurement until then.
+        // The copy is measured like the editor itself, under the active
+        // width profile (B.3), so the preedit cells follow the profile too.
         if let Some(template) = &self.template {
             // A template shows the slots the preedit would fill, if it fits.
             let pending = normalize(self.mode, &preedit.text);
@@ -962,6 +993,9 @@ impl Editor {
 
     fn key(&mut self, key: &KeySymbol, modifiers: Modifiers) -> EditEvent {
         if let Some(event) = self.template_group_key(key, modifiers) {
+            return event;
+        }
+        if let Some(event) = self.word_key(key, modifiers) {
             return event;
         }
         if modifiers.control || modifiers.super_key {
@@ -1043,6 +1077,73 @@ impl Editor {
             }
             _ => return None,
         })
+    }
+
+    /// Word movement and deletion (UAX #29 word boundaries), when
+    /// [`Self::word_movement`] is on.
+    ///
+    /// Ctrl or Alt (not both) with Left/Right moves by word, Shift extends the
+    /// selection; with Backspace/Delete it deletes to the previous word start
+    /// or the next word end. Alt+B, Alt+F and Alt+D are the readline forms
+    /// that macOS terminals send for Option+Left, Option+Right and
+    /// Option+Delete. Templates keep their group rules instead.
+    fn word_key(&mut self, key: &KeySymbol, modifiers: Modifiers) -> Option<EditEvent> {
+        if !self.word_movement
+            || self.template.is_some()
+            || modifiers.super_key
+            || modifiers.meta
+            || modifiers.hyper
+            || modifiers.control == modifiers.alt
+        {
+            return None;
+        }
+        let alt = modifiers.alt;
+        Some(match key {
+            KeySymbol::Left => self.move_word(false, modifiers.shift),
+            KeySymbol::Right => self.move_word(true, modifiers.shift),
+            KeySymbol::Character('b' | 'B') if alt => self.move_word(false, modifiers.shift),
+            KeySymbol::Character('f' | 'F') if alt => self.move_word(true, modifiers.shift),
+            KeySymbol::Backspace => self.delete_word(false),
+            KeySymbol::Delete => self.delete_word(true),
+            KeySymbol::Character('d') if alt && !modifiers.shift => self.delete_word(true),
+            _ => return None,
+        })
+    }
+
+    /// The previous word start (`forward` false) or the next word end from the
+    /// cursor. A masked field reveals no word structure, so it moves to the
+    /// start or end of the line.
+    fn word_target(&self, forward: bool) -> usize {
+        let text = self.value();
+        let cursor = self.cursor();
+        if self.mask.is_some() {
+            let (start, end) = line_bounds(text, cursor);
+            return if forward { end } else { start };
+        }
+        if forward {
+            word_end_after(text, cursor)
+        } else {
+            word_start_before(text, cursor)
+        }
+    }
+
+    fn move_word(&mut self, forward: bool, extend: bool) -> EditEvent {
+        let position = self.word_target(forward);
+        self.move_to(position, extend);
+        EditEvent::Selection
+    }
+
+    fn delete_word(&mut self, forward: bool) -> EditEvent {
+        let mut range = self.selection();
+        if range.is_empty() {
+            let cursor = self.cursor();
+            let target = self.word_target(forward);
+            range = cursor.min(target)..cursor.max(target);
+        }
+        if range.is_empty() {
+            return EditEvent::Ignored;
+        }
+        self.replace(range, "")
     }
 
     /// Byte offsets of the start, each editable group start, and the end.
@@ -1233,9 +1334,9 @@ impl Editor {
             let width = display[offset..]
                 .graphemes(true)
                 .next()
-                .map_or(1, |glyph| termite_render::display_symbol(glyph).width());
+                .map_or(1, cluster_cells);
             return (
-                u16::try_from(display[..offset].width()).unwrap_or(u16::MAX),
+                u16::try_from(text_cells(&display[..offset])).unwrap_or(u16::MAX),
                 0,
                 u16::try_from(width.max(1)).unwrap_or(u16::MAX),
             );
@@ -1291,7 +1392,7 @@ impl Editor {
 
     pub(crate) fn scroll_limits(&self, columns: u16, rows: u16) -> (u16, u16) {
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let width = self.template_display(template).width().saturating_add(1);
+            let width = text_cells(&self.template_display(template)).saturating_add(1);
             return (
                 u16::try_from(width.saturating_sub(usize::from(columns))).unwrap_or(u16::MAX),
                 1u16.saturating_sub(rows),
@@ -1546,7 +1647,7 @@ impl Editor {
                 };
                 if let Some(layout) = layout
                     && grapheme != "\n"
-                    && termite_render::display_symbol(&value).width() > layout.width
+                    && cluster_cells(&value) > layout.width
                 {
                     value = "�".into();
                 }
@@ -1571,7 +1672,7 @@ impl Editor {
                 let value: String = self
                     .mask
                     .map_or_else(|| editor_display_glyph(grapheme).into(), String::from);
-                if at_end && index == 0 && termite_render::display_symbol(&value).width() != 1 {
+                if at_end && index == 0 && cluster_cells(&value) != 1 {
                     spans.push(caret.span(" "));
                     at_end = false;
                 }
@@ -2248,7 +2349,7 @@ impl Editor {
                 .template_display(template)
                 .graphemes(true)
                 .position(|glyph| {
-                    start += termite_render::display_symbol(glyph).width();
+                    start += cluster_cells(glyph);
                     start > column
                 });
             let offset = index
@@ -2276,14 +2377,24 @@ impl Editor {
         self.mode == EditMode::Document && self.mask.is_none() && grapheme == "\t"
     }
 
+    /// Cells of one cluster at a display column: tabs in documents expand to
+    /// the next tab stop, and every other cluster (or the mask glyph) is as
+    /// wide as the active width profile says.
     fn glyph_width(&self, grapheme: &str, column: usize) -> usize {
+        self.glyph_width_in(&text::active_profile(), grapheme, column)
+    }
+
+    fn glyph_width_in(&self, profile: &text::WidthProfile, grapheme: &str, column: usize) -> usize {
         if self.expands_tab(grapheme) {
             return self.tab_padding(column);
         }
-        self.mask.map_or_else(
-            || termite_render::display_symbol(grapheme).width(),
-            |mask| termite_render::display_symbol(&mask.to_string()).width(),
-        )
+        match self.mask {
+            Some(mask) => {
+                let mut buffer = [0; 4];
+                text::cluster_width(mask.encode_utf8(&mut buffer), profile)
+            }
+            None => text::cluster_width(grapheme, profile),
+        }
     }
 
     fn line_cells<'a>(
@@ -2291,9 +2402,10 @@ impl Editor {
         text: &'a str,
         mut column: usize,
     ) -> impl Iterator<Item = (usize, &'a str, usize, usize)> {
+        let profile = text::active_profile();
         text.grapheme_indices(true).map(move |(offset, grapheme)| {
             let start = column;
-            let width = self.glyph_width(grapheme, start);
+            let width = self.glyph_width_in(&profile, grapheme, start);
             column += width;
             (offset, grapheme, start, width)
         })
@@ -2359,6 +2471,17 @@ fn editor_gutter(gutter: usize, number: Option<usize>) -> String {
     )
 }
 
+/// Cells of one cluster under the active width profile (a cluster with a
+/// control character is drawn as one U+FFFD cell).
+fn cluster_cells(cluster: &str) -> usize {
+    text::cluster_width(cluster, &text::active_profile())
+}
+
+/// Cells of a string as the sum of its clusters under the active profile.
+fn text_cells(value: &str) -> usize {
+    text::str_width(value, &text::active_profile())
+}
+
 fn normalize(mode: EditMode, text: &str) -> String {
     let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
     match mode {
@@ -2404,6 +2527,80 @@ fn boundary_at_or_after(text: &str, offset: usize) -> usize {
         .map(|(index, _)| index)
         .find(|&index| index >= offset)
         .unwrap_or(text.len())
+}
+
+/// Whether a UAX #29 word segment is a word rather than spaces,
+/// punctuation or invisible format characters. Letters, digits, ideographs
+/// and symbols such as emoji are words. Scripts without spaces between words
+/// (Thai, Chinese, Japanese) segment into single clusters, so word movement
+/// steps cluster by cluster there.
+fn is_word(segment: &str) -> bool {
+    segment.chars().any(|character| {
+        !(character.is_whitespace()
+            || character.is_control()
+            || character.is_ascii_punctuation()
+            || matches!(
+                character,
+                // Latin-1 punctuation, the soft hyphen and the guillemets
+                '\u{a1}' | '\u{a7}' | '\u{ab}' | '\u{ad}' | '\u{b6}' | '\u{b7}' | '\u{bb}' | '\u{bf}'
+                // Zero-width and directional format characters, general punctuation
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2010}'..='\u{2027}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2030}'..='\u{205e}'
+                | '\u{2060}'..='\u{206f}'
+                // CJK and fullwidth punctuation, the byte order mark
+                | '\u{3001}'..='\u{3003}'
+                | '\u{3008}'..='\u{3011}'
+                | '\u{3014}'..='\u{301f}'
+                | '\u{fe10}'..='\u{fe19}'
+                | '\u{fe30}'..='\u{fe6b}'
+                | '\u{feff}'
+                | '\u{ff01}'..='\u{ff0f}'
+                | '\u{ff1a}'..='\u{ff20}'
+                | '\u{ff3b}'..='\u{ff40}'
+                | '\u{ff5b}'..='\u{ff65}'
+            ))
+    })
+}
+
+/// The start of the word before `offset`, crossing line breaks; the start of
+/// the line when no word precedes the offset on it.
+fn word_start_before(text: &str, offset: usize) -> usize {
+    let mut offset = offset;
+    loop {
+        let (start, end) = line_bounds(text, offset);
+        let line = &text[start..end];
+        let found = text::word_bounds(line)
+            .filter(|&(index, segment)| start + index < offset && is_word(segment))
+            .last()
+            .map(|(index, _)| index);
+        match found {
+            Some(index) => return start + boundary_at_or_before(line, index),
+            None if offset > start || start == 0 => return start,
+            // At a line start: continue at the end of the previous line.
+            None => offset = start - 1,
+        }
+    }
+}
+
+/// The end of the word after `offset`, crossing line breaks; the end of the
+/// line when no word follows the offset on it.
+fn word_end_after(text: &str, offset: usize) -> usize {
+    let mut offset = offset;
+    loop {
+        let (start, end) = line_bounds(text, offset);
+        let line = &text[start..end];
+        let found = text::word_bounds(line)
+            .find(|&(index, segment)| start + index + segment.len() > offset && is_word(segment))
+            .map(|(index, segment)| index + segment.len());
+        match found {
+            Some(index) => return start + boundary_at_or_after(line, index),
+            None if offset < end || end == text.len() => return end,
+            // At a line end: continue at the start of the next line.
+            None => offset = end + 1,
+        }
+    }
 }
 
 fn line_bounds(text: &str, offset: usize) -> (usize, usize) {
