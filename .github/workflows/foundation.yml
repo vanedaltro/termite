@@ -64,9 +64,13 @@ jobs:
         with:
           command: check
       - name: Package the published crates
-        # Stable Cargo packages both crates together, resolving termite-tui's
-        # termite-render dependency against the freshly packaged copy.
-        run: cargo package --locked -p termite-render -p termite-tui
+        # Stable Cargo packages both crates together. The patch makes
+        # termite-tui verify against this checkout's termite-render even when
+        # crates.io has a newer compatible release (such as a patch release
+        # cut from a release branch) that lacks APIs added here since.
+        run: >-
+          cargo package --locked -p termite-render -p termite-tui
+          --config 'patch.crates-io.termite-render.path="crates/termite-render"'
 
   clippy:
     runs-on: ubuntu-24.04
@@ -107,6 +111,21 @@ jobs:
           manifest-path: crates/termite-ratatui-compat/Cargo.toml
           command: check
 
+  widget-template:
+    # The cargo-generate template for third-party widgets passes as an
+    # out-of-tree crate: it is instantiated in a temporary directory with its
+    # termite-tui dependency pointed at this checkout, then formatted, linted
+    # and tested there with CI=true, so it must ship its snapshots.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Instantiate and test the widget template out of tree
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          python3 tests/verify_widget_template.py
+
   coverage:
     runs-on: ubuntu-24.04
     steps:
@@ -134,6 +153,74 @@ jobs:
         with:
           name: coverage-lcov
           path: lcov.info
+
+  fuzz-smoke:
+    # Every cargo-fuzz target builds and runs for 30 seconds from the seed
+    # corpus. The nightly Fuzz workflow runs them for longer.
+    runs-on: ubuntu-24.04
+    env:
+      FUZZ_TOOLCHAIN: nightly-2026-12-06
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install nightly Rust and cargo-fuzz
+        run: |
+          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+          cargo install cargo-fuzz --locked --version 0.13.2
+      - name: Build every fuzz target
+        run: cd fuzz && cargo "+$FUZZ_TOOLCHAIN" fuzz build
+      - name: Run each target for 30 seconds
+        run: |
+          python3 fuzz/seed_corpus.py
+          cd fuzz
+          for target in $(cargo "+$FUZZ_TOOLCHAIN" fuzz list); do
+              echo "::group::$target"
+              cargo "+$FUZZ_TOOLCHAIN" fuzz run "$target" -- $(test -f "corpus/$target.dict" && echo "-dict=$PWD/corpus/$target.dict") -max_total_time=30 -timeout=30 -rss_limit_mb=4096
+              echo "::endgroup::"
+          done
+      - name: Upload the crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-smoke-artifacts
+          path: fuzz/artifacts
+          if-no-files-found: ignore
+
+  real-terminals:
+    # The examples in real terminal software: tmux and GNU Screen driven
+    # headlessly, and xterm.js (a VT emulator) in Chromium fed by a PTY.
+    # docs/terminal-compatibility.md has the manual checklist for the GUI
+    # terminals CI cannot run.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install tmux and GNU Screen
+        run: sudo apt-get update && sudo apt-get install -y tmux screen
+      - name: Build the examples
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal
+          cargo build --locked -p termite-tui --example quickstart --example gallery \
+              --example image_viewer --example system_monitor
+      - name: Drive the examples in tmux
+        run: python3 tests/verify_real_terminals.py tmux target/debug/examples
+      - name: Drive the examples in GNU Screen
+        run: python3 tests/verify_real_terminals.py screen target/debug/examples
+      - name: Drive the examples in xterm.js in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 @xterm/xterm@5.5.0 --no-audit --no-fund
+          "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_xterm_js.cjs target/debug/examples \
+              --screenshots "$RUNNER_TEMP/xterm-js"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: xterm-js-screenshots
+          path: ${{ runner.temp }}/xterm-js
+          if-no-files-found: ignore
 
   python-wheel:
     # The release builds manylinux wheels in a container; this keeps the
@@ -196,6 +283,8 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: cargo check --workspace --all-features --all-targets --locked
+      - name: Check the release packaging scripts, formula, port and rockspec
+        run: python3 tests/verify_packaging.py
       - name: Install mypy for the Python application layer
         run: |
           python3 -m venv "$RUNNER_TEMP/mypy"
@@ -402,6 +491,30 @@ jobs:
               echo "$language counter --headless: actions [+] [-], then quit"
           done
           target/debug/c-wake-poll.exe
+      - name: Download Lua 5.4
+        run: |
+          temp="$(cygpath -u "$RUNNER_TEMP")"
+          curl -sSfL -o "$temp/lua.tar.gz" https://www.lua.org/ftp/lua-5.4.7.tar.gz
+          echo "9fbf5e28ef86c69858f6d3d34eccc32e911c1a28b4120ff3e84aaa70cfbf1e30  $temp/lua.tar.gz" | sha256sum -c -
+          tar -xzf "$temp/lua.tar.gz" -C "$temp"
+          echo "LUA_SOURCE=$RUNNER_TEMP\\lua-5.4.7" >> "$GITHUB_ENV"
+      - name: Build Lua 5.4 and the Lua module with MSVC
+        shell: cmd
+        run: |
+          call tests\build-msvc-lua.cmd "%LUA_SOURCE%" target\msvc-include target\debug target\lua || exit /b 1
+          copy target\debug\termite_ffi.dll target\lua\ || exit /b 1
+      - name: Run the Lua counter and replay the fixtures through Lua
+        env:
+          LUA_PATH: bindings/lua/?.lua
+        run: |
+          target/lua/lua.exe examples/lua/counter.lua --headless | tr -d '\r' > "$RUNNER_TEMP/lua-counter.out"
+          actions="$(grep '^event 3 ' "$RUNNER_TEMP/lua-counter.out" | tr '\n' ' ')"
+          last="$(tail -n 1 "$RUNNER_TEMP/lua-counter.out")"
+          [ "$actions" = "event 3 2 event 3 1 " ] && [ "$last" = "event 4 0" ] \
+              || { echo "lua counter: actions '$actions', last '$last'"; exit 1; }
+          echo "lua counter --headless: actions [+] [-], then quit"
+          python tests/replay_fixtures.py target/debug/examples/dashboard_replay.exe \
+              --consumer "Lua=target/lua/lua.exe examples/lua/dashboard.lua"
       - name: Replay fixtures natively and through C, C++ and Python
         env:
           TERMITE_LIBRARY: target/debug/termite_ffi.dll

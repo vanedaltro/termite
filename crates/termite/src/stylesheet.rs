@@ -2209,6 +2209,35 @@ impl Styles {
         (parts != crate::parts::WidgetParts::default()).then_some(parts)
     }
 
+    /// The cell style patch the stylesheet declares for the last node of
+    /// `path`, with only declared fields set. Custom widget parts resolve
+    /// through it with a virtual child node.
+    pub(crate) fn declared_patch(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> crate::immediate::CellStyle {
+        let winners = self.winners(path, context);
+        let value = |property: Property| {
+            winners[property as usize]
+                .map(|(_, value)| value)
+                .filter(|value| !matches!(value, Value::Initial))
+        };
+        let color =
+            |property| value(property).map(|value| self.color(value, Color::Default.into()).color);
+        let flags = value(Property::TextFlags).map(|value| flags_from(Some(value)));
+        let legacy_bold = value(Property::Bold).and_then(|value| match value {
+            Value::Bold(bold) => Some(*bold),
+            _ => None,
+        });
+        crate::immediate::CellStyle {
+            foreground: color(Property::Foreground),
+            background: color(Property::Background),
+            bold: flags.and_then(|flags| flags.bold).or(legacy_bold),
+            attributes: flags.map(|flags| flags.attributes).unwrap_or_default(),
+        }
+    }
+
     pub(crate) fn sibling_positions(
         &self,
         root: &Node,
@@ -3745,15 +3774,20 @@ fn quoted_end(source: &str, opening: usize) -> Option<usize> {
 
 impl Compound {
     fn matches(&self, node: &Node, context: SelectorContext<'_>) -> bool {
-        self.kind
+        self.kind.as_deref().is_none_or(|kind| {
+            kind == node.component_kind().as_str()
+                || node
+                    .custom_node()
+                    .is_some_and(|custom| custom.type_name == kind)
+        }) && self
+            .id
             .as_deref()
-            .is_none_or(|kind| kind == node.component_kind().as_str())
-            && self
-                .id
-                .as_deref()
-                .is_none_or(|id| node.selector_id.as_deref() == Some(id))
+            .is_none_or(|id| node.selector_id.as_deref() == Some(id))
             && self.classes.iter().all(|class| {
                 node.classes.iter().any(|value| value == class)
+                    || node.custom_node().is_some_and(|custom| {
+                        custom.state_classes.iter().any(|value| value == class)
+                    })
                     || context.screen.matches(node.key, class)
             })
             && self.states.iter().all(|state| match state {

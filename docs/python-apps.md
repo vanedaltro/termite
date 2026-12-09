@@ -173,6 +173,34 @@ A stylesheet error raises `StylesheetError` at startup with the source
 app with `App(watch_css=True)` to reload `CSS_PATH` files when they change;
 a broken edit keeps the previous rules and shows an error notification.
 
+## Custom widgets
+
+Subclass `termite_tui.widgets.CustomWidget` to draw a widget of your own
+with drawing commands and handle its input, for example to publish it as
+a package. `render(canvas)` paints a `Canvas` of the widget's `SIZE`, and
+`on_event(event)` receives keys while it has focus, pointer reports over
+it (relative to its top-left cell), pastes and focus changes; return
+`True` to repaint. `can_focus = True` puts it in the Tab order.
+
+```python
+class Dial(CustomWidget):
+    can_focus = True
+    SIZE = (12, 2)
+
+    def render(self, canvas: Canvas) -> None:
+        canvas.text(0, 0, f"value {self.value}", fg="#50c878", bold=True)
+
+    def on_event(self, event: CustomEvent) -> bool:
+        if event.kind == "key" and event.key == "up":
+            self.value += 1
+            return True
+        return False
+```
+
+The widget is a scene-protocol `custom` node. The
+[writing widgets guide](writing-widgets.md) covers the node, the Rust
+contract and the cargo-generate template.
+
 ## Reactive attributes
 
 `reactive(default)` declares an attribute that updates the interface.

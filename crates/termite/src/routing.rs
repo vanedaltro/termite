@@ -685,7 +685,8 @@ impl Session {
                 || label_handled
                 || match target {
                     Some(key) => {
-                        self.route_widget(key, &input)?
+                        self.route_custom(key, &input)?
+                            || self.route_widget(key, &input)?
                             || self.route_pane(key, &input)?
                             || self.route_split(key, &input)?
                             || self.route_text_target(key, &input)?
@@ -887,7 +888,8 @@ impl Session {
                 }
             }
             InteractionInput::Paste { .. } => self.focused_key().filter(|key| {
-                self.widget(*key).is_some_and(crate::Widget::accepts_text)
+                self.custom_focusable(*key).is_some()
+                    || self.widget(*key).is_some_and(crate::Widget::accepts_text)
                     || self
                         .component(*key)
                         .is_some_and(|node| self.routing.accepts_text(node.id))
@@ -910,6 +912,9 @@ impl Session {
         }
         if let Some(widget) = self.widget(key) {
             return widget.focusable();
+        }
+        if let Some(focusable) = self.custom_focusable(key) {
+            return focusable;
         }
         if let Some(list) = self.structured_list(key) {
             return list.enabled();
@@ -1034,10 +1039,11 @@ impl Session {
             {
                 self.routing.editor_capture = None;
             }
-            self.focus = key;
+            let previous = std::mem::replace(&mut self.focus, key);
             self.restart_caret_blink();
             self.focus_reveal = key.is_some();
             self.invalidate(self.styles.state_invalidation());
+            self.custom_focus_changed(previous, key);
         }
         let path = self
             .components

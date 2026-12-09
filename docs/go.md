@@ -17,7 +17,13 @@ The Go module `github.com/vanedaltro/termite/bindings/go` has three layers:
 Both upper layers are pure Go over `termite.Session.Runtime`. They need the
 same cgo setup as the low-level binding (see the
 [installation guide](install.md#go)), Go 1.22 or later and ABI 1.136, which
-added the wakeable event loop.
+added the wakeable event loop. With a release, the installer
+command fetches the matching prebuilt library and prints that setup
+([prebuilt packages](install.md#go-module-and-installer)):
+
+```sh
+eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@vVERSION)"
+```
 
 ## A counter
 
@@ -153,6 +159,17 @@ returns the first match or wraps `ErrNoMatches` or `ErrWrongType`, and
 `A B`, `A > B` and comma lists. `Mount`, `MountAt`, `Remove` and
 `RemoveChildren` change the tree; `AddClass`, `RemoveClass`, `ToggleClass`,
 `SetDisplay`, `SetDisabled`, `SetBorderTitle` and `Focus` change a widget.
+
+### Custom widgets
+
+`ui.NewCustomWidget(typeName, columns, rows, painter)` mounts a widget you
+draw yourself: `painter` implements `Paint(*ui.Canvas)` with `Text`,
+`Point`, `Line`, `Fill` and raw `Command` drawing calls, and
+`HandleEvent(ui.CustomEvent) bool`, which gets keys while the widget has
+focus, pointer reports relative to it, pastes and focus changes, and
+returns whether to repaint. Set `CanFocus` to put it in the Tab order.
+Every input also posts a bubbling `ui.CustomInput` message. See
+[writing widgets](writing-widgets.md).
 
 ## Styling
 

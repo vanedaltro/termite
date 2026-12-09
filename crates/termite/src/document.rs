@@ -2545,6 +2545,18 @@ enum SceneLayout {
         rows: u16,
         commands: Vec<SceneDrawingStep>,
     },
+    /// A third-party widget painted by the application with drawing
+    /// commands; its inputs are queued as `custom_event` outcomes (ABI 1.138).
+    Custom {
+        widget: String,
+        columns: u16,
+        rows: u16,
+        #[serde(default)]
+        commands: Vec<SceneDrawingStep>,
+        #[serde(default)]
+        can_focus: bool,
+        accessibility: Option<crate::widget_api::Accessibility>,
+    },
     /// A pie or donut chart (ABI 1.135).
     Pie(Box<ScenePieChart>),
     Image {
@@ -3519,6 +3531,24 @@ impl SceneLayout {
                     .map(SceneDrawingStep::build)
                     .collect::<Result<_, _>>()?,
             ),
+            Self::Custom {
+                widget,
+                columns,
+                rows,
+                commands,
+                can_focus,
+                accessibility,
+            } => Node::custom_drawing(
+                key,
+                widget,
+                Size::new(columns, rows),
+                commands
+                    .into_iter()
+                    .map(SceneDrawingStep::build)
+                    .collect::<Result<_, _>>()?,
+                can_focus,
+            )
+            .with_accessibility(accessibility.unwrap_or_default()),
             Self::Table {
                 columns,
                 rows,

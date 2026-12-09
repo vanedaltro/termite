@@ -161,6 +161,9 @@ func main() {
 ```
 
 The [Go module](bindings/go) uses cgo, so a C compiler is required.
+Its `termite-install` command downloads and verifies the matching prebuilt
+library and prints the cgo settings; Homebrew, vcpkg and LuaRocks packages
+cover C, C++ and Lua ([prebuilt packages](docs/install.md#prebuilt-packages)).
 To install it from a source archive, see the
 [Go installation guide](docs/install.md#go).
 
@@ -410,7 +413,10 @@ fresh takes on Textual's stopwatch tutorial and Markdown browser; the guide
 compares their line counts with Textual's. Run any of them with
 `just python-app app_stopwatch`. The low-level `Session` API stays available.
 
-Go has the same model in the [`ui` package](docs/go.md): widget types with
+## Go apps with `tui/ui`
+
+Go has the same model in the [`ui` package](docs/go.md)
+(`github.com/vanedaltro/termite/bindings/go/tui/ui`): widget types with
 string ids and classes composed by `Compose` methods, generic
 `Reactive[T]` values that send keyed updates, typed messages that bubble to
 `On[ButtonPressed]("#save", ...)` handlers, screens and modals with
@@ -424,20 +430,36 @@ underneath offers a node builder and an event channel, and
 [`live_chart`](bindings/go/examples/live_chart/main.go) streams samples from
 a producer goroutine.
 
-## What's new in Milestone 6
+## What's new
 
-Milestone 6 covers the terminal UI feature catalog of Textual 8.2.8. The
+**Milestone 9 (on `main`, ships in 0.5.0): immediate mode and third-party widgets.**
+
+- [Immediate mode in Rust](#immediate-mode-in-rust): `ImmediateTerminal::draw(|frame| ...)` with a cell `Buffer`, `Layout` constraints and immediate widgets, plus a [Ratatui porting guide](docs/porting-from-ratatui.md).
+- A semver-stable [widget contract](#third-party-widgets), a `cargo generate` template and two example widget crates; Python, Go and C publish widgets as scene-protocol `custom` nodes (ABI 1.138).
+- [Benchmarks](#benchmarks) against Ratatui and Textual, with a 15% regression gate on every pull request.
+
+**Hardening and distribution (on `main`, ships in 0.5.0).**
+
+- Prebuilt C libraries and wheels for Linux Arm64 and musl, Intel macOS and Windows on Arm, each with a pkg-config file.
+- A Homebrew formula, a vcpkg overlay port and a LuaRocks rockspec attached to each release, and `termite-install` for Go ([prebuilt packages](docs/install.md#prebuilt-packages)).
+- Eight cargo-fuzz targets ([fuzzing guide](docs/fuzzing.md)), checks in tmux, GNU Screen and xterm.js on every push ([terminal compatibility](docs/terminal-compatibility.md)), and `just preflight`.
+
+**Milestone 8 (0.4.0): idiomatic Python, Go and async runtimes.**
+
+- [`termite_tui.app`](#python-apps-with-termite_tuiapp): Textual-style Python apps with widgets, stylesheets, reactive attributes, workers and `run_test` pilots.
+- The [Go `ui` package](#go-apps-with-tuiui) with the same model.
+- A [wakeable event loop](#drive-it-from-async-code-and-other-threads) with an OS wait handle and a `tokio` feature.
+
+**Milestone 7 (0.3.0): dashboard plots, Windows and Intel macOS.**
+
+- Histograms, stacked and grouped bars, heatmaps, candlesticks, box plots, pie charts, axes, annotations, crosshair, zoom and pan, and big text.
+- Native Windows support and a universal2 macOS wheel.
+
+Milestone 6 covered the terminal UI feature catalog of Textual 8.2.8; the
 [support matrix](docs/support-matrix.md) links each feature to its checks.
-
-- Floating select menus with type-to-search, optional borders and a clearable value.
-- Tooltips, timed notification toasts, and loading covers over any component.
-- A progress bar with color gradients and separate percentage and ETA slots.
-- Large digits, horizontal and vertical rules, and a header clock.
-- Field completion from your own provider, accepted with the Right arrow.
-- Field restrictions for integers, numbers, patterns and maximum length.
-- Cursor-line and matching-bracket highlighting in the editor, plus grammar-based syntax profiles with the optional `syntax` feature.
-- Stylesheet transitions, breakpoints, keymaps, fuzzy command search and color policies such as `NO_COLOR`.
-- All six APIs pass the same shared replays, and the dependency graph contains no Ratatui.
+The [roadmap](openspec/roadmap.md) lists what comes next: Unicode text,
+right-to-left text, input methods and [accessibility](docs/accessibility.md)
+in Milestone 10, then the 1.0 stability work in Milestone 11.
 
 ## Screenshot gallery
 
@@ -785,6 +807,23 @@ just bench-compare    # Ratatui, Termite (Rust and Python) and Textual side by s
 The [benchmarks page](docs/benchmarks.md) has the method, the machine and
 versions, the results, and where Termite is slower.
 
+## Third-party widgets
+
+A widget crate implements one trait, `termite::widget_api::CustomWidget`,
+and the same widget draws in an immediate frame and mounts in a retained
+view, with focus, events, stylesheet parts and state classes. Start from
+the `cargo generate` template in `templates/termite-widget` and name the
+crate `termite-widget-<name>`. Python, Go and C applications publish
+widgets as scene-protocol `custom` nodes painted with drawing commands
+(`termite_tui.widgets.CustomWidget` in Python, `ui.CustomWidget` in Go).
+
+```sh
+cargo run -p termite-widget-knob --example knob_mixer    # a rotary gauge crate
+cargo run -p termite-widget-gantt --example gantt_plan   # a timeline crate
+```
+
+[Writing widgets](docs/writing-widgets.md)
+
 ## Verify the language bindings
 
 The [source installation guide](docs/install.md) shows how to use a
@@ -819,6 +858,14 @@ Set `GO`, `LUA`, `LUA_PKG_CONFIG`, `CC`, `CXX`, or `PYTHON` to select tools.
 On macOS with Homebrew Lua 5.4, set `LUA` to the interpreter in that formula's
 `bin` directory, `LUA_PKG_CONFIG=lua`, and `PKG_CONFIG_PATH` to its
 `lib/pkgconfig` directory.
+
+The examples also run in real terminal software on every push: tmux, GNU
+Screen and xterm.js in Chromium (`just real-terminals`). Graphical terminals
+follow a [manual release checklist](docs/terminal-compatibility.md). Eight
+[fuzz targets](docs/fuzzing.md) cover the scene protocol, stylesheets,
+terminal input, Markdown, syntax highlighting, images, chart values and the
+C ABI, and `just preflight` runs locally the checks that used to fail only in
+CI.
 
 The native API is in `crates/termite`. The foreign ABI and snapshot format are documented in [termite.h](crates/termite-ffi/include/termite.h). All bindings use the same ABI and require explicit or scoped session close. The C++, Python and Lua session APIs must run on their opening OS thread. The Go binding owns a dedicated thread.
 

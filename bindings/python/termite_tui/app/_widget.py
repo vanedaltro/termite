@@ -22,6 +22,13 @@ W = TypeVar("W", bound="Widget")
 ComposeResult = Iterable["Widget"]
 
 _REGISTRY: Dict[str, Type["Widget"]] = {}
+
+
+def _no_text(self: "Widget") -> str:
+    """Text for a widget without children. Override to draw a custom widget."""
+    return ""
+
+
 _IDENTIFIER = re.compile(r"-?[A-Za-z_][\w-]*\Z")
 HIDDEN_CLASS = "-display-none"
 
@@ -620,9 +627,11 @@ class Widget(DOMNode):
 
     # Rendering --------------------------------------------------------------
 
-    def render(self) -> str:
-        """Text for a widget without children. Override to draw a custom widget."""
-        return ""
+    #: Text for a widget without children: override ``render(self) -> str``
+    #: to show a line of text. It is typed loosely so that
+    #: :class:`~termite_tui.widgets.CustomWidget` subclasses can override it
+    #: as ``render(self, canvas)`` under ``mypy --strict``.
+    render: Callable[..., Any] = _no_text
 
     def _renders_text(self) -> bool:
         return type(self).render is not Widget.render

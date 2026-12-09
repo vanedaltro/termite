@@ -400,6 +400,61 @@ reach focusable containers through this scene protocol. In Rust, use
 `Node::focusable(true)` and `Node::with_activation(action)`, and call
 `Node::disabled()` after them to disable the container.
 
+### Custom widgets
+
+ABI 1.138 adds the `custom` node kind: a third-party widget that the
+application paints with [drawing commands](#content-choice-controls-and-motion)
+and whose input it handles itself, so widgets can be published from Python,
+Go, C, C++ and Lua as well as Rust. The [writing widgets guide](writing-widgets.md)
+covers the Rust contract and the language layers.
+
+```json
+{"kind": "custom", "key": 3, "widget": "knob", "columns": 5, "rows": 1,
+ "can_focus": true,
+ "accessibility": {"role": "slider", "label": "Volume", "value": "3"},
+ "commands": [{"geometry": {"shape": "text", "at": {"x": 0, "y": 0}, "text": "(o) 3"}}]}
+```
+
+- `widget` is the widget's type name: lowercase ASCII letters, digits, `-`
+  and `_`, starting with a letter, at most 64 bytes. Type selectors match
+  it (`knob { color: red; }`), and the type selector `custom` and the
+  component kind `custom` match every custom widget. An invalid name, or a
+  zero `columns` or `rows`, rejects the update.
+- `columns` and `rows` are the natural size, which layout uses when the
+  stylesheet sizes nothing. `commands` takes the same steps as a `drawing`
+  node, including `marker_batch`, and paints clipped to the laid-out area.
+- `can_focus` (default `false`) puts the widget in the Tab order and makes a
+  left press focus it. It then matches `:focus` like other components.
+- `accessibility` is optional placeholder metadata with `role` (`generic`,
+  `button`, `slider`, `progress_bar`, `meter`, `chart`, `list`, `table`,
+  `image` or `text`), `label` and `value`. It is stored and reported to Rust
+  (`Session::custom_accessibility`); nothing reads it aloud yet.
+
+The runtime routes input to the widget and queues each input as a
+`custom_event` outcome for `poll_widget`:
+
+| `event.kind` | Fields | When |
+| --- | --- | --- |
+| `key` | `key`, `modifiers`, `repeat` | A key press or repeat while the widget has focus. |
+| `pointer` | `column`, `row` (relative to the widget's top-left cell), `pointer`, `modifiers` | A pointer report over the widget. |
+| `paste` | `text` | A paste while the widget has focus. |
+| `focus` | `focused` | The widget gained or lost focus. |
+
+A focused custom widget takes every key press, so `poll_interaction`
+reports `updated` and the key does nothing else, except Tab and Shift+Tab
+(which move focus and are not reported), and Escape and Ctrl+C (which are
+reported and keep their usual meaning). Key bindings run first. The
+application updates its state and submits new commands at the same key;
+the widget keeps its focus. The
+[custom widget replay](../tests/fixtures/custom-widgets.ndjson) checks
+painting, type selectors, focus, keys, pointer presses and blur across the
+bindings.
+
+Rust builds the same node with `Node::custom_drawing`. A Rust
+`CustomWidget` mounted with `Node::custom_widget` handles its own input
+instead; its messages arrive as `custom_message` outcomes with a `message`
+string.
+
 ### Split panes
 
 In ABI 1.130, a `split` node arranges two or more panes along one axis

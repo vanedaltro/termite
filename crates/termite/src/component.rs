@@ -41,6 +41,7 @@ pub enum ComponentKind {
     Layers,
     Scroll,
     Canvas,
+    Custom,
 }
 
 impl ComponentKind {
@@ -81,6 +82,7 @@ impl ComponentKind {
             Self::Layers => "layers",
             Self::Scroll => "scroll",
             Self::Canvas => "canvas",
+            Self::Custom => "custom",
         }
     }
 }

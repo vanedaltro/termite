@@ -1,0 +1,27 @@
+termite snapshot v1 48x9
+-- text
+|Release plan                                    |
+|Contract     █████████                          |
+|Scene node        ████████▒▒                    |
+|Template                 ███▒▒▒▒▒▒              |
+|Knob & Gantt                ███▒▒▒▒▒▒▒▒▒        |
+|Docs                                ▒▒▒▒▒▒▒▒▒   |
+|Release                                      ▒▒▒|
+|             0         6         13        19   |
+|Contract: days 0–6, 100% done                   |
+-- styles
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|BBBBBBBBAAAAACCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAACCCCCCCCDDAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAACCCDDDDDDAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAACCCDDDDDDDDDAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDDDDDDDAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDD|
+|AAAAAAAAAAAAAEAAAAAAAAAEAAAAAAAAAEEAAAAAAAAEEAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default
+B fg=default bg=default bold reverse
+C fg=#98c379 bg=default
+D fg=#61afef bg=default
+E fg=default bg=default dim

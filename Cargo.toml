@@ -5,12 +5,14 @@ members = [
     "crates/termite-ffi",
     "crates/termite-render",
     "crates/termite-web",
+    "crates/widgets/termite-widget-gantt",
+    "crates/widgets/termite-widget-knob",
     "examples/embedded",
 ]
 # The Ratatui adapter and the cross-framework comparison apps are separate
 # projects with their own lockfiles, so this workspace's lockfile and release
 # profiles stay Ratatui-free (tests/verify_dependency_profiles.py).
-exclude = ["benchmarks", "crates/termite-ratatui-compat"]
+exclude = ["benchmarks", "crates/termite-ratatui-compat", "fuzz"]
 resolver = "3"
 
 [workspace.package]

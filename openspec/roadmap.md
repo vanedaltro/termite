@@ -48,12 +48,12 @@ Each milestone below starts as its own OpenSpec change, with a proposal, design,
 | --- | --- | --- | --- |
 | 7. Dashboard plots, Windows and Intel macOS | 0.3.0 | Milestone 6 | Delivered |
 | 8. Idiomatic Python and async runtimes | 0.4.0 | 7 | Delivered |
-| 9. Rust immediate mode and third-party widgets | 0.5.0 | 7 | API, can run alongside 8 |
+| 9. Rust immediate mode and third-party widgets | 0.5.0 | 7 | Delivered (not yet released) |
 | H. Hardening and distribution | Every release | 7 | Continuous; starts now |
 | 10. Text handling and accessibility | 0.6.0 | 8 and 9 | Runtime |
 | 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | Release |
 
-Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets can proceed alongside it.
+Milestone 8 is delivered and will ship in 0.4.0. Every item in Milestone 9's scope is delivered on the main branch and will ship in 0.5.0. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets can proceed alongside it.
 
 ### Milestone 7: dashboard plots, Windows and Intel macOS (0.3.0, delivered)
 
@@ -97,7 +97,7 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - Equivalence: the counter and the to-do list draw the same frames, cell for cell, as the hand-written scene-protocol versions `counter_scene.py` and `todo.py`. The to-do list also matches the Rust tutorial's snapshots. The stopwatch and the Markdown browser are checked against stored snapshots at fixed sizes ([tests](../tests/python/test_app_snapshots.py)).
   - OpenSpec: [Python app layer](changes/archive/2026-12-05-add-python-app-layer/tasks.md) · [Event loop](changes/archive/2026-12-06-add-wakeable-event-loop/tasks.md) · [Asyncio](changes/archive/2026-12-06-add-python-asyncio/tasks.md) · [Go layer](changes/archive/2026-12-06-add-go-app-layer/tasks.md) · [Proof apps](changes/archive/2026-12-06-add-python-proof-apps/tasks.md)
 
-### Milestone 9: Rust immediate mode and third-party widgets (0.5.0)
+### Milestone 9: Rust immediate mode and third-party widgets (0.5.0, delivered, not yet released)
 
 - **Immediate mode.** An `ImmediateTerminal` lets the application own its loop: `terminal.draw(|frame| { ... })` each frame.
   - `Frame` provides `area()`, `render_widget(widget, rect)`, `render_stateful_widget` and `set_cursor`, plus layout helpers (constraints and flex) on a `Buffer` of cells.
@@ -105,14 +105,15 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - Any retained Termite widget can be rendered into a `Frame`, and an immediate-mode region can be embedded in the retained tree.
   - **Delivered (not yet released):** the `termite::immediate` module. `ImmediateTerminal` draws to a live terminal (fullscreen, inline or fixed, any backend) or headless, and `ImmediateRenderer` presents frames through a session a `BrowserPage` or browser host drives. `Frame` has `area()`, `buffer_mut()`, `render_widget`, `render_stateful_widget`, `set_cursor_position` and `render_node`; `Buffer` keeps wide glyphs whole; `Layout` takes `Length`, `Min`, `Max`, `Percentage`, `Ratio` and `Fill` with flex modes, margins and spacing. Termite's data widgets are immediate widgets, any retained node draws into a frame region through a private headless session, and `Node::immediate` embeds an immediate region in a retained view. Events reuse the session's input decoding, waker, posting and async `next_event`. Retained nodes drawn into a frame use cell rendering, so graphics-protocol images still need a retained view. No ABI change; Rust only. [Guide](../docs/immediate-mode.md) · [OpenSpec](changes/archive/2026-12-08-add-rust-immediate-mode/tasks.md)
 - **Widget contract.** A documented, semver-stable `termite_widget` API (traits for rendering, measuring, handling events, state, and stylesheet parts) plus a `cargo generate` template and a naming convention (`termite-widget-*`). Scene-protocol custom widgets let foreign languages publish widgets drawn with the existing drawing commands.
+  - **Delivered (not yet released):** the `termite::widget_api` module (contract version 1, with a stability policy that lists what counts as breaking). `CustomWidget` covers rendering into a `Buffer`, measuring (minimum and preferred size), keys, pointer reports, pastes and focus, state through a shared `WidgetHandle`, state classes, stylesheet parts (`.<type>--<part>` children, or `PartStyles` in immediate mode) and placeholder accessibility metadata. One widget draws in an immediate `Frame` (`render_custom`, `dispatch`) and mounts in the retained tree (`Node::custom_widget`), where the session focuses it, routes its input and repaints it. Scene-protocol `custom` nodes (ABI 1.138) paint with drawing commands and report `custom_event` outcomes; Python subclasses `termite_tui.widgets.CustomWidget` and Go uses `ui.NewCustomWidget`. The template is `templates/termite-widget`. [Guide](../docs/writing-widgets.md) · [OpenSpec](changes/archive/2026-12-08-add-widget-contract/tasks.md)
 - **Migration from Ratatui:** a porting guide that maps Ratatui concepts (Buffer, Layout, Widget, StatefulWidget) to Termite, and an optional `ratatui-compat` adapter crate, kept outside the default dependency profile so the Ratatui-free guarantee holds.
   - **Delivered (not yet released):** the [porting guide](../docs/porting-from-ratatui.md) and `crates/termite-ratatui-compat` (`publish = false`), a separate Cargo workspace with its own lockfile. `TermiteBackend` implements Ratatui's `Backend` over an `ImmediateTerminal`, and `RatatuiWidget` draws Ratatui widgets into Termite frames. `tests/verify_dependency_profiles.py` checks that the crate stays outside the workspace, Termite's lockfile and every release profile; a CI job tests, lints and audits it with `cargo deny`.
 - **Proof:**
   - Port a well-known Ratatui demo app, written fresh in the same spirit. **Delivered:** [`immediate_demo`](../crates/termite/examples/immediate_demo.rs) (tabs, gauges, a sparkline, a list, a chart and a retained table), checked in a PTY.
-  - Publish two example community widgets from separate crates in the repository.
+  - Publish two example community widgets from separate crates in the repository. **Delivered:** [`termite-widget-knob`](../crates/widgets/termite-widget-knob) (a rotary gauge) and [`termite-widget-gantt`](../crates/widgets/termite-widget-gantt) (a timeline), unpublished workspace crates whose `knob_mixer` and `gantt_plan` examples draw identical frames in immediate and retained mode at several sizes and states, with snapshots.
 - **Exit:**
   - The immediate-mode and retained-mode examples render identical snapshots for the same scene. **Met:** `immediate_demo` and its retained version draw identical frames for every tab at three sizes ([tests](../crates/termite/tests/immediate_mode.rs)).
-  - The widget template passes CI as an out-of-tree crate.
+  - The widget template passes CI as an out-of-tree crate. **Met locally:** [`tests/verify_widget_template.py`](../tests/verify_widget_template.py) (`just widgets`) instantiates the template in a temporary directory outside the repository with its `termite-tui` dependency pointed at the checkout, and runs `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` with `CI=true` against its shipped snapshots; the `widget-template` job in the conformance workflow runs it on every push.
 
 ### H track: hardening and distribution (continuous)
 
@@ -120,6 +121,7 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - Use `cargo fuzz` targets for the scene JSON parser and differ, the stylesheet parser, terminal input decoding (keys, mouse, paste, and Kitty and SGR sequences), Markdown and syntax highlighting, image decoders, and the C ABI entry points via an arbitrary operation sequence.
   - Run nightly in CI with a seed corpus taken from the replay fixtures.
   - Every crash becomes a regression fixture.
+  - Delivered: eight targets in [`fuzz/`](../fuzz) (scene documents, chart values, stylesheets, terminal input, Markdown, syntax highlighting, image decoding and C ABI call sequences), seeded from the fixtures. A [nightly workflow](../.github/workflows/fuzz.yml) runs each for five minutes and pull requests run each for 30 seconds. Terminal input bytes are decoded by a harness decoder, since Crossterm's parser is private. Local runs of two and a half minutes per target found no library crash ([results](../docs/fuzzing.md#results)). [OpenSpec](changes/archive/2026-12-08-add-fuzzing-and-real-terminal-checks/tasks.md)
 - **Benchmarks** (delivered by the `add-frame-benchmarks` change):
   - `criterion` benchmarks for full redraws, incremental updates, large tables and logs, and live chart pushes. Delivered in `crates/termite-bench`: eleven scenarios, also covering a 500-rule stylesheet and a scene sent as JSON, with allocations and terminal bytes per frame next to frame time.
   - A published comparison with Ratatui and Textual on equivalent apps, measuring frame time, memory and bytes written to the terminal. Include the method so the results can be reproduced. Delivered in `benchmarks/compare` and [docs/benchmarks.md](../docs/benchmarks.md): a dashboard, a 10,000-line log and a counter for Ratatui 0.30.2, Termite (Rust and Python) and Textual 8.2.8, driven through a pseudo-terminal. It runs by hand, not on every pull request.
@@ -127,12 +129,14 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
 - **Real terminals:**
   - Scripted checks in tmux, Kitty, WezTerm, Alacritty, iTerm2 and Windows Terminal. Use real terminals where CI runners allow, and otherwise a manual release checklist with recorded results in the support matrix.
   - Real tests for the Kitty and iTerm2 image protocols.
+  - Delivered: tmux, GNU Screen and xterm.js in Chromium run the quick start, gallery, image fallback and system monitor in CI. Windows Terminal, Kitty, iTerm2, WezTerm and Alacritty have a manual checklist with a results table in [terminal compatibility](../docs/terminal-compatibility.md); no results are recorded yet. The Kitty and iTerm2 image protocols are still checked only on a recording PTY, not in those terminals.
+- **Local preflight:** delivered. `just preflight` runs the strict C and C++ compiles, the Windows and Linux Rust targets, mypy, cross-platform `go vet`, a fixed-sleep lint and OpenSpec before a push ([contributing guide](../CONTRIBUTING.md#catch-ci-only-failures-locally)).
 - **Distribution:**
-  - Prebuilt libraries and wheels for Linux arm64, musl (x86_64 and arm64) and Windows arm64.
-  - A Go module that downloads or bundles the prebuilt library.
-  - A LuaRocks rock.
-  - A Homebrew formula and a vcpkg or Conan recipe for C and C++.
-  - Lua support on Windows.
+  - Prebuilt libraries and wheels for Linux arm64, musl (x86_64 and arm64) and Windows arm64. *Delivered in the release workflow (not yet in a tagged release): archives for `aarch64-unknown-linux-gnu`, both musl targets (shared and static) and `aarch64-pc-windows-msvc`, plus `x86_64-apple-darwin`; `manylinux_2_28_aarch64`, `musllinux_1_2` and `win_arm64` wheels; each smoke-tested on its own architecture, and every archive carries `termite.pc`.*
+  - A Go module that downloads or bundles the prebuilt library. *Delivered: the `termite-install` command downloads the release archive, verifies its SHA-256 and prints the cgo flags; tag releases push `bindings/go/vX.Y.Z`.*
+  - A LuaRocks rock. *Delivered: `packaging/luarocks` rockspec, built against the Homebrew library in the dry run; uploaded only with `LUAROCKS_API_KEY` and `PUBLISH_LUAROCKS=true`.*
+  - A Homebrew formula and a vcpkg or Conan recipe for C and C++. *Delivered: a Homebrew formula and a vcpkg overlay port, installed from freshly built archives in the dry run and attached to releases; not submitted to homebrew-core or the vcpkg registry. No Conan recipe.*
+  - Lua support on Windows. *Delivered: the module builds with MSVC against Lua 5.4 and Windows CI replays every fixture through it; LuaRocks with MSVC is untested.*
 - **Runtime gaps found after Milestone 8** ([change](changes/archive/2026-12-06-fix-python-runtime-gaps/tasks.md), PR #45):
   - Python handlers: each node now has its own message pump, as in Textual, so an awaiting `async def` handler holds back only its own widget's later messages while input, other widgets, timers and repaints continue. Per-widget order is kept and unmounting a widget cancels its handler. All existing tests and examples pass under the new model, so there is no serial opt-in.
   - Themes: an app without `THEME` no longer keeps dark `$panel`, `$boost` and other default colours after switching to light. The Python and Go layers register their defaults as fallback tokens (a `fallback` field on the `token` operation, ABI 1.137) that a theme switch replaces. The stopwatch keeps `THEME = "dark"` because it wants the full dark theme (background and widget styles); it no longer needs it as a workaround.

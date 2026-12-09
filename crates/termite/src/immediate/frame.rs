@@ -180,6 +180,11 @@ impl<'a> Frame<'a> {
         self.buffer
     }
 
+    /// The theme of the terminal this frame draws to.
+    pub fn theme(&self) -> Theme {
+        self.retained.theme
+    }
+
     /// The number of frames drawn before this one by the same terminal.
     pub fn count(&self) -> u64 {
         self.count
