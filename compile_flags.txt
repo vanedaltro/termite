@@ -1,0 +1,5 @@
+-Icrates/termite-ffi/include
+-Ibindings/c
+-Ibindings/cpp
+-Wall
+-Wextra

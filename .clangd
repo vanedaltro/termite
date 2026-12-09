@@ -1,0 +1,12 @@
+# Editor support for the C and C++ bindings, tests and examples.
+# compile_flags.txt gives clangd the include paths; this picks the language
+# standard CI compiles each file with (the oldest one supported).
+If:
+  PathMatch: .*\.(c|h)
+CompileFlags:
+  Add: [-xc, -std=c11, -D_POSIX_C_SOURCE=200809L]
+---
+If:
+  PathMatch: .*\.(cpp|hpp|cc)
+CompileFlags:
+  Add: [-xc++, -std=c++20]
