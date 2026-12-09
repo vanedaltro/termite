@@ -11,9 +11,9 @@ toolchain versions.
 
 Replace `VERSION` with a release such as `0.5.0`. The release assets are
 on the [GitHub releases page](https://github.com/vanedaltro/termite/releases).
-Termite 0.4.0 has the x86_64 Linux, arm64 macOS and x86_64 Windows archives
-and wheels; the other platforms, the pkg-config files, the formula, the
-port, the rockspec and the Go installer start with the next release.
+Termite 0.4.0 and 0.4.1 have the x86_64 Linux, arm64 macOS and x86_64 Windows
+archives and wheels; the other platforms, the pkg-config files, the formula,
+the port, the rockspec and the Go installer start with 0.5.0.
 
 | Language | One command | Notes |
 | --- | --- | --- |
@@ -236,7 +236,7 @@ for Linux x86_64 and arm64 with glibc 2.28 or later (manylinux_2_28) or
 musl 1.2 or later (musllinux_1_2; Alpine needs the `libgcc` package), macOS
 11 or later on Apple silicon and Intel (one universal2 wheel; Intel Macs
 need Termite 0.3.0 or later), and Windows on x86_64 and arm64. Linux
-arm64, musl and Windows arm64 wheels start after Termite 0.4.0.
+arm64, musl and Windows arm64 wheels start with Termite 0.5.0.
 
 ```sh
 python3 -m pip install termite-tui
@@ -342,7 +342,7 @@ through the installed bindings.
 
 Termite supports Windows 10 and 11 on x86_64 with the MSVC Rust toolchain
 (`x86_64-pc-windows-msvc`) in Windows Terminal and the classic console host.
-Releases after 0.4.0 also ship an `aarch64-pc-windows-msvc` zip and a
+Releases from 0.5.0 also ship an `aarch64-pc-windows-msvc` zip and a
 `win_arm64` wheel, built and smoke-tested natively on Windows 11 on Arm;
 the live console checks run on x86_64 only.
 Live sessions need a console that accepts virtual terminal sequences
