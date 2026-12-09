@@ -118,6 +118,11 @@ lint:
 spec:
     openspec validate --all --strict
 
+# Check the mixed-script text corpus against its manifest and ICU grapheme clusters.
+[group('quality')]
+corpus:
+    node tests/verify_text_corpus.cjs
+
 # Check that the README quick-start snippets match their source files.
 [group('quality')]
 snippets:
@@ -263,13 +268,13 @@ browser:
     NODE_PATH={{ node_path }} node tests/verify_browser.cjs \
         target/debug/examples/browser target/debug/examples/dashboard_replay --chromium-single-process
 
-# Fast local gate: format, Rust tests, native replay, specs and README snippets.
+# Fast local gate: format, Rust tests, native replay, specs, text corpus and README snippets.
 [group('test')]
-verify: fmt-check test replay spec snippets version-check
+verify: fmt-check test replay spec corpus snippets version-check
 
 # Everything CI runs, plus the browser and all-feature checks.
 [group('test')]
-ci: fmt-check lint test-msrv check deps audit package version-check replay spec snippets wheel-check browser wasm-check consumers
+ci: fmt-check lint test-msrv check deps audit package version-check replay spec corpus snippets wheel-check browser wasm-check consumers
 
 # ─── Run ────────────────────────────────────────────────────────────────────
 

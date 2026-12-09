@@ -1,0 +1,3398 @@
+{
+  "description": "Mixed-script text corpus for grapheme segmentation and terminal width. See README.md.",
+  "unicode": {
+    "segmentation": "UAX #29 extended grapheme clusters; generated with ICU 77.1 (Unicode 16.0) and checked against the Python regex module's \\X",
+    "width": "unicode-width 0.2.3 (Cargo.lock) per grapheme, with control clusters shown as U+FFFD and tabs expanded to 8-column stops, as termite_render::rendered_graphemes does",
+    "wcwidth_sum": "sum of per-code-point wcwidth (python wcwidth 0.2.5); null when the text contains a C0/C1 control"
+  },
+  "fields": {
+    "file/line": "1-based line of the UTF-8 corpus file (split on U+000A only); absent for manifest-only entries",
+    "graphemes[].bytes": "UTF-8 byte range [start, end) of the cluster in text",
+    "graphemes[].width": "terminal cells of the cluster in Termite's default (ambiguous = narrow) profile",
+    "width_ambiguous_wide": "the same with East Asian ambiguous characters as wide (unicode-width width_cjk)",
+    "whole_string_width": "unicode-width of the whole string when it differs from the per-cluster sum (ligature rules that span clusters)",
+    "wcwidth_sum": "cells used by a terminal that adds per-code-point wcwidth without segmenting clusters",
+    "terminals_disagree": "true when real terminals are known to draw the line with other widths; terminal_notes explains"
+  },
+  "entries": [
+    {
+      "id": "latin-decomposed",
+      "file": "latin.txt",
+      "line": 1,
+      "script": "Latin (French, NFD)",
+      "text": "café naïve",
+      "codepoints": "U+0063 U+0061 U+0066 U+0065 U+0301 U+0020 U+006E U+0061 U+0069 U+0308 U+0076 U+0065",
+      "graphemes": [
+        {
+          "text": "c",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1
+        },
+        {
+          "text": "a",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "f",
+          "bytes": [
+            2,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "é",
+          "bytes": [
+            3,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            6,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": "n",
+          "bytes": [
+            7,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "a",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "ï",
+          "bytes": [
+            9,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "v",
+          "bytes": [
+            12,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            13,
+            14
+          ],
+          "width": 1
+        }
+      ],
+      "width": 10,
+      "width_ambiguous_wide": 10,
+      "wcwidth_sum": 10,
+      "terminals_disagree": false,
+      "note": "e + U+0301 and i + U+0308 are single clusters; combining marks are Mn (Grapheme_Extend) and have width 0.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); General_Category=Mn in UnicodeData.txt"
+    },
+    {
+      "id": "latin-precomposed",
+      "file": "latin.txt",
+      "line": 2,
+      "script": "Latin (French, NFC)",
+      "text": "café naïve",
+      "codepoints": "U+0063 U+0061 U+0066 U+00E9 U+0020 U+006E U+0061 U+00EF U+0076 U+0065",
+      "graphemes": [
+        {
+          "text": "c",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1
+        },
+        {
+          "text": "a",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "f",
+          "bytes": [
+            2,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "é",
+          "bytes": [
+            3,
+            5
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            5,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "n",
+          "bytes": [
+            6,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": "a",
+          "bytes": [
+            7,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "ï",
+          "bytes": [
+            8,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "v",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            11,
+            12
+          ],
+          "width": 1
+        }
+      ],
+      "width": 10,
+      "width_ambiguous_wide": 10,
+      "wcwidth_sum": 10,
+      "terminals_disagree": false,
+      "note": "Same text in NFC: same clusters and widths as the decomposed line, fewer bytes.",
+      "source": "UnicodeData.txt canonical decompositions"
+    },
+    {
+      "id": "latin-stacked-marks",
+      "file": "latin.txt",
+      "line": 3,
+      "script": "Latin (stacked marks)",
+      "text": "Z͑ͫ̓ͪ̂o̗͇",
+      "codepoints": "U+005A U+0351 U+036B U+0343 U+036A U+0302 U+006F U+0317 U+0347",
+      "graphemes": [
+        {
+          "text": "Z͑ͫ̓ͪ̂",
+          "bytes": [
+            0,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "o̗͇",
+          "bytes": [
+            11,
+            16
+          ],
+          "width": 1
+        }
+      ],
+      "width": 2,
+      "width_ambiguous_wide": 2,
+      "wcwidth_sum": 2,
+      "terminals_disagree": true,
+      "terminal_notes": "Rendering varies (marks may overflow into the row above); the column count is stable in every tested terminal.",
+      "note": "Five and two marks stack on one base each; two clusters of width 1.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13)"
+    },
+    {
+      "id": "latin-ligature-and-nbsp",
+      "file": "latin.txt",
+      "line": 4,
+      "script": "Latin (compatibility)",
+      "text": "ﬁle 10 %",
+      "codepoints": "U+FB01 U+006C U+0065 U+00A0 U+0031 U+0030 U+202F U+0025",
+      "graphemes": [
+        {
+          "text": "ﬁ",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "l",
+          "bytes": [
+            3,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            4,
+            5
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            5,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": "1",
+          "bytes": [
+            7,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "0",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            9,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "%",
+          "bytes": [
+            12,
+            13
+          ],
+          "width": 1
+        }
+      ],
+      "width": 8,
+      "width_ambiguous_wide": 8,
+      "wcwidth_sum": 8,
+      "terminals_disagree": false,
+      "note": "U+FB01 is one cluster of width 1; U+00A0 and U+202F are narrow non-breaking spaces (width 1) that word wrapping must not break at.",
+      "source": "EastAsianWidth.txt (UAX #11); LineBreak.txt (GL)"
+    },
+    {
+      "id": "vietnamese-nfc",
+      "file": "vietnamese.txt",
+      "line": 1,
+      "script": "Vietnamese (NFC)",
+      "text": "Tiếng Việt có dấu",
+      "codepoints": "U+0054 U+0069 U+1EBF U+006E U+0067 U+0020 U+0056 U+0069 U+1EC7 U+0074 U+0020 U+0063 U+00F3 U+0020 U+0064 U+1EA5 U+0075",
+      "graphemes": [
+        {
+          "text": "T",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1
+        },
+        {
+          "text": "i",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "ế",
+          "bytes": [
+            2,
+            5
+          ],
+          "width": 1
+        },
+        {
+          "text": "n",
+          "bytes": [
+            5,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "g",
+          "bytes": [
+            6,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            7,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "V",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "i",
+          "bytes": [
+            9,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "ệ",
+          "bytes": [
+            10,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "t",
+          "bytes": [
+            13,
+            14
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            14,
+            15
+          ],
+          "width": 1
+        },
+        {
+          "text": "c",
+          "bytes": [
+            15,
+            16
+          ],
+          "width": 1
+        },
+        {
+          "text": "ó",
+          "bytes": [
+            16,
+            18
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            18,
+            19
+          ],
+          "width": 1
+        },
+        {
+          "text": "d",
+          "bytes": [
+            19,
+            20
+          ],
+          "width": 1
+        },
+        {
+          "text": "ấ",
+          "bytes": [
+            20,
+            23
+          ],
+          "width": 1
+        },
+        {
+          "text": "u",
+          "bytes": [
+            23,
+            24
+          ],
+          "width": 1
+        }
+      ],
+      "width": 17,
+      "width_ambiguous_wide": 17,
+      "wcwidth_sum": 17,
+      "terminals_disagree": false,
+      "note": "Precomposed letters with two diacritics (U+1EBF, U+1EC7) are single code points of width 1.",
+      "source": "UnicodeData.txt"
+    },
+    {
+      "id": "vietnamese-nfd",
+      "file": "vietnamese.txt",
+      "line": 2,
+      "script": "Vietnamese (NFD)",
+      "text": "Tiếng Việt",
+      "codepoints": "U+0054 U+0069 U+0065 U+0302 U+0301 U+006E U+0067 U+0020 U+0056 U+0069 U+0065 U+0323 U+0302 U+0074",
+      "graphemes": [
+        {
+          "text": "T",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1
+        },
+        {
+          "text": "i",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "ế",
+          "bytes": [
+            2,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": "n",
+          "bytes": [
+            7,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "g",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            9,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "V",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "i",
+          "bytes": [
+            11,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "ệ",
+          "bytes": [
+            12,
+            17
+          ],
+          "width": 1
+        },
+        {
+          "text": "t",
+          "bytes": [
+            17,
+            18
+          ],
+          "width": 1
+        }
+      ],
+      "width": 10,
+      "width_ambiguous_wide": 10,
+      "wcwidth_sum": 10,
+      "terminals_disagree": false,
+      "note": "NFD form: base + U+0302 + U+0301 (and U+0323 + U+0302) form one cluster each; widths equal the NFC line.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13)"
+    },
+    {
+      "id": "hindi-namaste",
+      "file": "hindi.txt",
+      "line": 1,
+      "script": "Hindi (Devanagari)",
+      "text": "नमस्ते",
+      "codepoints": "U+0928 U+092E U+0938 U+094D U+0924 U+0947",
+      "graphemes": [
+        {
+          "text": "न",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "म",
+          "bytes": [
+            3,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "स्ते",
+          "bytes": [
+            6,
+            18
+          ],
+          "width": 2
+        }
+      ],
+      "width": 4,
+      "width_ambiguous_wide": 4,
+      "wcwidth_sum": 4,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals without shaping draw each consonant in its own cell (width 2 for स्ते); shaping terminals (Kitty with ligatures, WezTerm with HarfBuzz) may draw the conjunct narrower or overflow. Treat Indic conjunct widths as uncertain.",
+      "note": "स्ते is one cluster under the Unicode 15.1 conjunct rule GB9c (consonant + virama + consonant). unicode-width sums code points: स(1) ्(0) त(1) े(0) = 2.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); DerivedCoreProperties.txt InCB=Linker/Consonant (GB9c)"
+    },
+    {
+      "id": "hindi-hindi",
+      "file": "hindi.txt",
+      "line": 2,
+      "script": "Hindi (Devanagari)",
+      "text": "हिन्दी",
+      "codepoints": "U+0939 U+093F U+0928 U+094D U+0926 U+0940",
+      "graphemes": [
+        {
+          "text": "हि",
+          "bytes": [
+            0,
+            6
+          ],
+          "width": 2
+        },
+        {
+          "text": "न्दी",
+          "bytes": [
+            6,
+            18
+          ],
+          "width": 3
+        }
+      ],
+      "width": 5,
+      "width_ambiguous_wide": 5,
+      "wcwidth_sum": 5,
+      "terminals_disagree": true,
+      "terminal_notes": "Spacing marks are width 1 in wcwidth and unicode-width, but some terminals give them 0 and overlap the base. GB9c is Unicode 15.1+; older segmenters (wcwidth-era terminals, ICU < 74) split न्दी into न् and दी.",
+      "note": "Two clusters: हि (ह 1 + ि 1 = 2) and न्दी (न 1 + ् 0 + द 1 + ी 1 = 3); GB9c joins न्द. The spacing vowel signs ि and ी are Mc (SpacingMark), width 1 each in unicode-width.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); UnicodeData.txt General_Category=Mc"
+    },
+    {
+      "id": "thai-greeting",
+      "file": "thai.txt",
+      "line": 1,
+      "script": "Thai",
+      "text": "สวัสดีครับ",
+      "codepoints": "U+0E2A U+0E27 U+0E31 U+0E2A U+0E14 U+0E35 U+0E04 U+0E23 U+0E31 U+0E1A",
+      "graphemes": [
+        {
+          "text": "ส",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "วั",
+          "bytes": [
+            3,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "ส",
+          "bytes": [
+            9,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "ดี",
+          "bytes": [
+            12,
+            18
+          ],
+          "width": 1
+        },
+        {
+          "text": "ค",
+          "bytes": [
+            18,
+            21
+          ],
+          "width": 1
+        },
+        {
+          "text": "รั",
+          "bytes": [
+            21,
+            27
+          ],
+          "width": 1
+        },
+        {
+          "text": "บ",
+          "bytes": [
+            27,
+            30
+          ],
+          "width": 1
+        }
+      ],
+      "width": 7,
+      "width_ambiguous_wide": 7,
+      "wcwidth_sum": 7,
+      "terminals_disagree": false,
+      "note": "Above-base vowels and tone marks (U+0E31, U+0E35) are Mn and join their consonant: 7 clusters, width 7. There are no spaces, so word wrapping needs dictionary line breaking (UAX #14 + a Thai dictionary) to break between words.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13)"
+    },
+    {
+      "id": "thai-sara-am",
+      "file": "thai.txt",
+      "line": 2,
+      "script": "Thai",
+      "text": "น้ำ",
+      "codepoints": "U+0E19 U+0E49 U+0E33",
+      "graphemes": [
+        {
+          "text": "น้ำ",
+          "bytes": [
+            0,
+            9
+          ],
+          "width": 2
+        }
+      ],
+      "width": 2,
+      "width_ambiguous_wide": 2,
+      "wcwidth_sum": 2,
+      "terminals_disagree": true,
+      "terminal_notes": "SARA AM is drawn as a ring on the previous cell plus a spacing part; VTE and xterm use 2 cells, some fonts and terminals draw it in 1 and leave a gap.",
+      "note": "One cluster: น + U+0E49 (Mn, width 0) + U+0E33 SARA AM (GCB=SpacingMark, East_Asian_Width=N, width 1) = width 2.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); EastAsianWidth.txt (UAX #11)"
+    },
+    {
+      "id": "arabic-greeting",
+      "file": "arabic.txt",
+      "line": 1,
+      "script": "Arabic (RTL)",
+      "text": "السلام عليكم",
+      "codepoints": "U+0627 U+0644 U+0633 U+0644 U+0627 U+0645 U+0020 U+0639 U+0644 U+064A U+0643 U+0645",
+      "graphemes": [
+        {
+          "text": "ا",
+          "bytes": [
+            0,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "ل",
+          "bytes": [
+            2,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "س",
+          "bytes": [
+            4,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "ل",
+          "bytes": [
+            6,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "ا",
+          "bytes": [
+            8,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "م",
+          "bytes": [
+            10,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            12,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "ع",
+          "bytes": [
+            13,
+            15
+          ],
+          "width": 1
+        },
+        {
+          "text": "ل",
+          "bytes": [
+            15,
+            17
+          ],
+          "width": 1
+        },
+        {
+          "text": "ي",
+          "bytes": [
+            17,
+            19
+          ],
+          "width": 1
+        },
+        {
+          "text": "ك",
+          "bytes": [
+            19,
+            21
+          ],
+          "width": 1
+        },
+        {
+          "text": "م",
+          "bytes": [
+            21,
+            23
+          ],
+          "width": 1
+        }
+      ],
+      "width": 12,
+      "width_ambiguous_wide": 12,
+      "whole_string_width": 11,
+      "wcwidth_sum": 12,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals that do not shape draw لا as two cells (logical order, often left to right). mlterm and Konsole with bidi enabled shape it into one ligature column and reorder the line. Never rely on the ligature width.",
+      "note": "Contains the lam-alef pair لا. Each letter is its own cluster of width 1 (12 clusters). unicode-width gives the whole string 11 because it treats lam + alef as one ligature column, but Termite measures per cluster.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); ArabicShaping.txt Joining_Group=Lam/Alef (unicode-width ligature rule)"
+    },
+    {
+      "id": "arabic-harakat",
+      "file": "arabic.txt",
+      "line": 2,
+      "script": "Arabic (RTL, vocalised)",
+      "text": "مَرْحَبًا",
+      "codepoints": "U+0645 U+064E U+0631 U+0652 U+062D U+064E U+0628 U+064B U+0627",
+      "graphemes": [
+        {
+          "text": "مَ",
+          "bytes": [
+            0,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "رْ",
+          "bytes": [
+            4,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "حَ",
+          "bytes": [
+            8,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "بً",
+          "bytes": [
+            12,
+            16
+          ],
+          "width": 1
+        },
+        {
+          "text": "ا",
+          "bytes": [
+            16,
+            18
+          ],
+          "width": 1
+        }
+      ],
+      "width": 5,
+      "width_ambiguous_wide": 5,
+      "wcwidth_sum": 5,
+      "terminals_disagree": false,
+      "note": "Harakat (U+064E, U+0652, U+064B) are Mn and join the preceding letter: 5 clusters, width 5.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13)"
+    },
+    {
+      "id": "arabic-digits",
+      "file": "arabic.txt",
+      "line": 3,
+      "script": "Arabic (RTL) with Arabic-Indic digits",
+      "text": "العدد ٤٢ من ١٠٠",
+      "codepoints": "U+0627 U+0644 U+0639 U+062F U+062F U+0020 U+0664 U+0662 U+0020 U+0645 U+0646 U+0020 U+0661 U+0660 U+0660",
+      "graphemes": [
+        {
+          "text": "ا",
+          "bytes": [
+            0,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "ل",
+          "bytes": [
+            2,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "ع",
+          "bytes": [
+            4,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "د",
+          "bytes": [
+            6,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "د",
+          "bytes": [
+            8,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "٤",
+          "bytes": [
+            11,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "٢",
+          "bytes": [
+            13,
+            15
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            15,
+            16
+          ],
+          "width": 1
+        },
+        {
+          "text": "م",
+          "bytes": [
+            16,
+            18
+          ],
+          "width": 1
+        },
+        {
+          "text": "ن",
+          "bytes": [
+            18,
+            20
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            20,
+            21
+          ],
+          "width": 1
+        },
+        {
+          "text": "١",
+          "bytes": [
+            21,
+            23
+          ],
+          "width": 1
+        },
+        {
+          "text": "٠",
+          "bytes": [
+            23,
+            25
+          ],
+          "width": 1
+        },
+        {
+          "text": "٠",
+          "bytes": [
+            25,
+            27
+          ],
+          "width": 1
+        }
+      ],
+      "width": 15,
+      "width_ambiguous_wide": 15,
+      "wcwidth_sum": 15,
+      "terminals_disagree": false,
+      "note": "Arabic-Indic digits U+0660..U+0669 have bidi class AN; the bidi algorithm keeps them left to right inside the right-to-left run.",
+      "source": "UnicodeData.txt Bidi_Class=AN (UAX #9)"
+    },
+    {
+      "id": "hebrew-numbers",
+      "file": "hebrew.txt",
+      "line": 1,
+      "script": "Hebrew (RTL) with numbers",
+      "text": "גרסה 2.5 שוחררה ב-2026",
+      "codepoints": "U+05D2 U+05E8 U+05E1 U+05D4 U+0020 U+0032 U+002E U+0035 U+0020 U+05E9 U+05D5 U+05D7 U+05E8 U+05E8 U+05D4 U+0020 U+05D1 U+002D U+0032 U+0030 U+0032 U+0036",
+      "graphemes": [
+        {
+          "text": "ג",
+          "bytes": [
+            0,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "ר",
+          "bytes": [
+            2,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "ס",
+          "bytes": [
+            4,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "ה",
+          "bytes": [
+            6,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "2",
+          "bytes": [
+            9,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": ".",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "5",
+          "bytes": [
+            11,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            12,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "ש",
+          "bytes": [
+            13,
+            15
+          ],
+          "width": 1
+        },
+        {
+          "text": "ו",
+          "bytes": [
+            15,
+            17
+          ],
+          "width": 1
+        },
+        {
+          "text": "ח",
+          "bytes": [
+            17,
+            19
+          ],
+          "width": 1
+        },
+        {
+          "text": "ר",
+          "bytes": [
+            19,
+            21
+          ],
+          "width": 1
+        },
+        {
+          "text": "ר",
+          "bytes": [
+            21,
+            23
+          ],
+          "width": 1
+        },
+        {
+          "text": "ה",
+          "bytes": [
+            23,
+            25
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            25,
+            26
+          ],
+          "width": 1
+        },
+        {
+          "text": "ב",
+          "bytes": [
+            26,
+            28
+          ],
+          "width": 1
+        },
+        {
+          "text": "-",
+          "bytes": [
+            28,
+            29
+          ],
+          "width": 1
+        },
+        {
+          "text": "2",
+          "bytes": [
+            29,
+            30
+          ],
+          "width": 1
+        },
+        {
+          "text": "0",
+          "bytes": [
+            30,
+            31
+          ],
+          "width": 1
+        },
+        {
+          "text": "2",
+          "bytes": [
+            31,
+            32
+          ],
+          "width": 1
+        },
+        {
+          "text": "6",
+          "bytes": [
+            32,
+            33
+          ],
+          "width": 1
+        }
+      ],
+      "width": 22,
+      "width_ambiguous_wide": 22,
+      "wcwidth_sum": 22,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals that apply bidi themselves (mlterm, Konsole, GNOME Terminal/VTE 0.76+ with BiDi enabled) reorder this line on display; terminals without bidi show logical order. See design.md 'Terminals that do their own bidi'.",
+      "note": "European digits (Bidi_Class=EN) and the separators . and - stay left to right inside the right-to-left paragraph. Every cluster is width 1.",
+      "source": "UnicodeData.txt Bidi_Class (UAX #9 rules W1-W7, N1-N2)"
+    },
+    {
+      "id": "hebrew-niqqud",
+      "file": "hebrew.txt",
+      "line": 2,
+      "script": "Hebrew (RTL, pointed)",
+      "text": "שָׁלוֹם",
+      "codepoints": "U+05E9 U+05B8 U+05C1 U+05DC U+05D5 U+05B9 U+05DD",
+      "graphemes": [
+        {
+          "text": "שָׁ",
+          "bytes": [
+            0,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "ל",
+          "bytes": [
+            6,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "וֹ",
+          "bytes": [
+            8,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "ם",
+          "bytes": [
+            12,
+            14
+          ],
+          "width": 1
+        }
+      ],
+      "width": 4,
+      "width_ambiguous_wide": 4,
+      "wcwidth_sum": 4,
+      "terminals_disagree": false,
+      "note": "Points (U+05B8, U+05C1, U+05B9) are Mn and join their letter: 4 clusters, width 4.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13)"
+    },
+    {
+      "id": "hebrew-mixed-latin",
+      "file": "hebrew.txt",
+      "line": 3,
+      "script": "Hebrew + Latin",
+      "text": "קובץ README.md נשמר",
+      "codepoints": "U+05E7 U+05D5 U+05D1 U+05E5 U+0020 U+0052 U+0045 U+0041 U+0044 U+004D U+0045 U+002E U+006D U+0064 U+0020 U+05E0 U+05E9 U+05DE U+05E8",
+      "graphemes": [
+        {
+          "text": "ק",
+          "bytes": [
+            0,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "ו",
+          "bytes": [
+            2,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "ב",
+          "bytes": [
+            4,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "ץ",
+          "bytes": [
+            6,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "R",
+          "bytes": [
+            9,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "E",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "A",
+          "bytes": [
+            11,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "D",
+          "bytes": [
+            12,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "M",
+          "bytes": [
+            13,
+            14
+          ],
+          "width": 1
+        },
+        {
+          "text": "E",
+          "bytes": [
+            14,
+            15
+          ],
+          "width": 1
+        },
+        {
+          "text": ".",
+          "bytes": [
+            15,
+            16
+          ],
+          "width": 1
+        },
+        {
+          "text": "m",
+          "bytes": [
+            16,
+            17
+          ],
+          "width": 1
+        },
+        {
+          "text": "d",
+          "bytes": [
+            17,
+            18
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            18,
+            19
+          ],
+          "width": 1
+        },
+        {
+          "text": "נ",
+          "bytes": [
+            19,
+            21
+          ],
+          "width": 1
+        },
+        {
+          "text": "ש",
+          "bytes": [
+            21,
+            23
+          ],
+          "width": 1
+        },
+        {
+          "text": "מ",
+          "bytes": [
+            23,
+            25
+          ],
+          "width": 1
+        },
+        {
+          "text": "ר",
+          "bytes": [
+            25,
+            27
+          ],
+          "width": 1
+        }
+      ],
+      "width": 19,
+      "width_ambiguous_wide": 19,
+      "wcwidth_sum": 19,
+      "terminals_disagree": false,
+      "note": "A left-to-right Latin run inside a right-to-left paragraph; the visual order puts the Hebrew words at the ends.",
+      "source": "UAX #9"
+    },
+    {
+      "id": "chinese-fullwidth-punct",
+      "file": "chinese.txt",
+      "line": 1,
+      "script": "Chinese (Simplified)",
+      "text": "中文测试，你好！",
+      "codepoints": "U+4E2D U+6587 U+6D4B U+8BD5 U+FF0C U+4F60 U+597D U+FF01",
+      "graphemes": [
+        {
+          "text": "中",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 2
+        },
+        {
+          "text": "文",
+          "bytes": [
+            3,
+            6
+          ],
+          "width": 2
+        },
+        {
+          "text": "测",
+          "bytes": [
+            6,
+            9
+          ],
+          "width": 2
+        },
+        {
+          "text": "试",
+          "bytes": [
+            9,
+            12
+          ],
+          "width": 2
+        },
+        {
+          "text": "，",
+          "bytes": [
+            12,
+            15
+          ],
+          "width": 2
+        },
+        {
+          "text": "你",
+          "bytes": [
+            15,
+            18
+          ],
+          "width": 2
+        },
+        {
+          "text": "好",
+          "bytes": [
+            18,
+            21
+          ],
+          "width": 2
+        },
+        {
+          "text": "！",
+          "bytes": [
+            21,
+            24
+          ],
+          "width": 2
+        }
+      ],
+      "width": 16,
+      "width_ambiguous_wide": 16,
+      "wcwidth_sum": 16,
+      "terminals_disagree": false,
+      "note": "Han ideographs and the fullwidth comma/exclamation (U+FF0C, U+FF01) are East_Asian_Width W/F: width 2 each.",
+      "source": "EastAsianWidth.txt (UAX #11)"
+    },
+    {
+      "id": "chinese-mixed-ascii",
+      "file": "chinese.txt",
+      "line": 2,
+      "script": "Chinese + ASCII",
+      "text": "混合 ASCII 与中文 2026",
+      "codepoints": "U+6DF7 U+5408 U+0020 U+0041 U+0053 U+0043 U+0049 U+0049 U+0020 U+4E0E U+4E2D U+6587 U+0020 U+0032 U+0030 U+0032 U+0036",
+      "graphemes": [
+        {
+          "text": "混",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 2
+        },
+        {
+          "text": "合",
+          "bytes": [
+            3,
+            6
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            6,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": "A",
+          "bytes": [
+            7,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "S",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "C",
+          "bytes": [
+            9,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "I",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "I",
+          "bytes": [
+            11,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            12,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "与",
+          "bytes": [
+            13,
+            16
+          ],
+          "width": 2
+        },
+        {
+          "text": "中",
+          "bytes": [
+            16,
+            19
+          ],
+          "width": 2
+        },
+        {
+          "text": "文",
+          "bytes": [
+            19,
+            22
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            22,
+            23
+          ],
+          "width": 1
+        },
+        {
+          "text": "2",
+          "bytes": [
+            23,
+            24
+          ],
+          "width": 1
+        },
+        {
+          "text": "0",
+          "bytes": [
+            24,
+            25
+          ],
+          "width": 1
+        },
+        {
+          "text": "2",
+          "bytes": [
+            25,
+            26
+          ],
+          "width": 1
+        },
+        {
+          "text": "6",
+          "bytes": [
+            26,
+            27
+          ],
+          "width": 1
+        }
+      ],
+      "width": 22,
+      "width_ambiguous_wide": 22,
+      "wcwidth_sum": 22,
+      "terminals_disagree": false,
+      "note": "Wide and narrow clusters mix on one line; a wrap or truncation must never split a wide cell.",
+      "source": "EastAsianWidth.txt (UAX #11)"
+    },
+    {
+      "id": "chinese-ambiguous",
+      "file": "chinese.txt",
+      "line": 3,
+      "script": "Chinese with ambiguous-width symbols",
+      "text": "温度 ±3°C · 第①章 “引号”",
+      "codepoints": "U+6E29 U+5EA6 U+0020 U+00B1 U+0033 U+00B0 U+0043 U+0020 U+00B7 U+0020 U+7B2C U+2460 U+7AE0 U+0020 U+201C U+5F15 U+53F7 U+201D",
+      "graphemes": [
+        {
+          "text": "温",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 2
+        },
+        {
+          "text": "度",
+          "bytes": [
+            3,
+            6
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            6,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": "±",
+          "bytes": [
+            7,
+            9
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        },
+        {
+          "text": "3",
+          "bytes": [
+            9,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "°",
+          "bytes": [
+            10,
+            12
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        },
+        {
+          "text": "C",
+          "bytes": [
+            12,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            13,
+            14
+          ],
+          "width": 1
+        },
+        {
+          "text": "·",
+          "bytes": [
+            14,
+            16
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            16,
+            17
+          ],
+          "width": 1
+        },
+        {
+          "text": "第",
+          "bytes": [
+            17,
+            20
+          ],
+          "width": 2
+        },
+        {
+          "text": "①",
+          "bytes": [
+            20,
+            23
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        },
+        {
+          "text": "章",
+          "bytes": [
+            23,
+            26
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            26,
+            27
+          ],
+          "width": 1
+        },
+        {
+          "text": "“",
+          "bytes": [
+            27,
+            30
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        },
+        {
+          "text": "引",
+          "bytes": [
+            30,
+            33
+          ],
+          "width": 2
+        },
+        {
+          "text": "号",
+          "bytes": [
+            33,
+            36
+          ],
+          "width": 2
+        },
+        {
+          "text": "”",
+          "bytes": [
+            36,
+            39
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        }
+      ],
+      "width": 24,
+      "width_ambiguous_wide": 30,
+      "wcwidth_sum": 24,
+      "terminals_disagree": true,
+      "terminal_notes": "Ambiguous width depends on the terminal setting (iTerm2 'ambiguous characters are double-width', VTE cjk-ambiguous-width, Windows Terminal always 1, CJK locales of xterm 2). This is the reason for the ambiguous_width option.",
+      "note": "±, °, ·, ① and curly quotes are East_Asian_Width=A: width 1 by default, 2 with the East Asian ambiguous option (width_cjk).",
+      "source": "EastAsianWidth.txt (UAX #11) (A)"
+    },
+    {
+      "id": "japanese-kana-kanji",
+      "file": "japanese.txt",
+      "line": 1,
+      "script": "Japanese (hiragana, katakana, kanji)",
+      "text": "ひらがなとカタカナと漢字ー",
+      "codepoints": "U+3072 U+3089 U+304C U+306A U+3068 U+30AB U+30BF U+30AB U+30CA U+3068 U+6F22 U+5B57 U+30FC",
+      "graphemes": [
+        {
+          "text": "ひ",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 2
+        },
+        {
+          "text": "ら",
+          "bytes": [
+            3,
+            6
+          ],
+          "width": 2
+        },
+        {
+          "text": "が",
+          "bytes": [
+            6,
+            9
+          ],
+          "width": 2
+        },
+        {
+          "text": "な",
+          "bytes": [
+            9,
+            12
+          ],
+          "width": 2
+        },
+        {
+          "text": "と",
+          "bytes": [
+            12,
+            15
+          ],
+          "width": 2
+        },
+        {
+          "text": "カ",
+          "bytes": [
+            15,
+            18
+          ],
+          "width": 2
+        },
+        {
+          "text": "タ",
+          "bytes": [
+            18,
+            21
+          ],
+          "width": 2
+        },
+        {
+          "text": "カ",
+          "bytes": [
+            21,
+            24
+          ],
+          "width": 2
+        },
+        {
+          "text": "ナ",
+          "bytes": [
+            24,
+            27
+          ],
+          "width": 2
+        },
+        {
+          "text": "と",
+          "bytes": [
+            27,
+            30
+          ],
+          "width": 2
+        },
+        {
+          "text": "漢",
+          "bytes": [
+            30,
+            33
+          ],
+          "width": 2
+        },
+        {
+          "text": "字",
+          "bytes": [
+            33,
+            36
+          ],
+          "width": 2
+        },
+        {
+          "text": "ー",
+          "bytes": [
+            36,
+            39
+          ],
+          "width": 2
+        }
+      ],
+      "width": 26,
+      "width_ambiguous_wide": 26,
+      "wcwidth_sum": 26,
+      "terminals_disagree": false,
+      "note": "Kana, kanji and the prolonged sound mark U+30FC are all width 2.",
+      "source": "EastAsianWidth.txt (UAX #11)"
+    },
+    {
+      "id": "japanese-halfwidth-voiced",
+      "file": "japanese.txt",
+      "line": 2,
+      "script": "Japanese (halfwidth katakana)",
+      "text": "ﾊﾝｶｸｶﾞ",
+      "codepoints": "U+FF8A U+FF9D U+FF76 U+FF78 U+FF76 U+FF9E",
+      "graphemes": [
+        {
+          "text": "ﾊ",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "ﾝ",
+          "bytes": [
+            3,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "ｶ",
+          "bytes": [
+            6,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "ｸ",
+          "bytes": [
+            9,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "ｶﾞ",
+          "bytes": [
+            12,
+            18
+          ],
+          "width": 2
+        }
+      ],
+      "width": 6,
+      "width_ambiguous_wide": 6,
+      "wcwidth_sum": 6,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals draw U+FF9E in its own cell (2 cells for ｶﾞ), which matches; segmenters older than Unicode 6.1 split the cluster.",
+      "note": "Halfwidth katakana are width 1. U+FF9E (halfwidth voiced mark) is Grapheme_Extend, so ｶﾞ is one cluster, but it is a spacing character of width 1, so that cluster is width 2.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); EastAsianWidth.txt (UAX #11) (H); unicode-width rule for U+FF9E/U+FF9F"
+    },
+    {
+      "id": "korean-syllables",
+      "file": "korean.txt",
+      "line": 1,
+      "script": "Korean (precomposed syllables)",
+      "text": "한국어 키보드",
+      "codepoints": "U+D55C U+AD6D U+C5B4 U+0020 U+D0A4 U+BCF4 U+B4DC",
+      "graphemes": [
+        {
+          "text": "한",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 2
+        },
+        {
+          "text": "국",
+          "bytes": [
+            3,
+            6
+          ],
+          "width": 2
+        },
+        {
+          "text": "어",
+          "bytes": [
+            6,
+            9
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            9,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "키",
+          "bytes": [
+            10,
+            13
+          ],
+          "width": 2
+        },
+        {
+          "text": "보",
+          "bytes": [
+            13,
+            16
+          ],
+          "width": 2
+        },
+        {
+          "text": "드",
+          "bytes": [
+            16,
+            19
+          ],
+          "width": 2
+        }
+      ],
+      "width": 13,
+      "width_ambiguous_wide": 13,
+      "wcwidth_sum": 13,
+      "terminals_disagree": false,
+      "note": "Precomposed Hangul syllables (U+AC00..U+D7A3) are width 2.",
+      "source": "EastAsianWidth.txt (UAX #11)"
+    },
+    {
+      "id": "korean-conjoining-jamo",
+      "file": "korean.txt",
+      "line": 2,
+      "script": "Korean (conjoining jamo)",
+      "text": "한글",
+      "codepoints": "U+1112 U+1161 U+11AB U+1100 U+1173 U+11AF",
+      "graphemes": [
+        {
+          "text": "한",
+          "bytes": [
+            0,
+            9
+          ],
+          "width": 2
+        },
+        {
+          "text": "글",
+          "bytes": [
+            9,
+            18
+          ],
+          "width": 2
+        }
+      ],
+      "width": 4,
+      "width_ambiguous_wide": 4,
+      "wcwidth_sum": 8,
+      "terminals_disagree": true,
+      "terminal_notes": "Many terminals (xterm, older VTE, Windows Terminal) draw each jamo in its own cells (width 4 per syllable or worse); Kitty, WezTerm and foot compose them. Conjoining jamo should be probed.",
+      "note": "L+V+T jamo sequences form one cluster each (GB6-GB8): 한 and 글 written with conjoining jamo. The leading jamo is W (2); vowel and trailing jamo (Hangul_Syllable_Type V/T) are width 0.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13) (L/V/T); HangulSyllableType.txt"
+    },
+    {
+      "id": "korean-nfd",
+      "file": "korean.txt",
+      "line": 3,
+      "script": "Korean (NFD of precomposed)",
+      "text": "한글",
+      "codepoints": "U+1112 U+1161 U+11AB U+1100 U+1173 U+11AF",
+      "graphemes": [
+        {
+          "text": "한",
+          "bytes": [
+            0,
+            9
+          ],
+          "width": 2
+        },
+        {
+          "text": "글",
+          "bytes": [
+            9,
+            18
+          ],
+          "width": 2
+        }
+      ],
+      "width": 4,
+      "width_ambiguous_wide": 4,
+      "wcwidth_sum": 8,
+      "terminals_disagree": true,
+      "terminal_notes": "As for conjoining jamo.",
+      "note": "NFD decomposes syllables into conjoining jamo; same clusters and widths as the previous line. Input from macOS file names often arrives in this form.",
+      "source": "UnicodeData.txt Hangul decomposition (Unicode chapter 3.12)"
+    },
+    {
+      "id": "emoji-zwj-family",
+      "file": "emoji.txt",
+      "line": 1,
+      "script": "Emoji ZWJ sequence",
+      "text": "👨‍👩‍👧‍👦",
+      "codepoints": "U+1F468 U+200D U+1F469 U+200D U+1F467 U+200D U+1F466",
+      "graphemes": [
+        {
+          "text": "👨‍👩‍👧‍👦",
+          "bytes": [
+            0,
+            25
+          ],
+          "width": 2
+        }
+      ],
+      "width": 2,
+      "width_ambiguous_wide": 2,
+      "wcwidth_sum": 8,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals without ZWJ support (xterm, older VTE, tmux < 3.4 in many setups, Windows conhost) draw 4 emoji = 8 cells; Kitty, WezTerm, foot, Ghostty, iTerm2 and Windows Terminal draw 2.",
+      "note": "Man ZWJ woman ZWJ girl ZWJ boy: one cluster (GB11), width 2 (fully-qualified RGI ZWJ sequence).",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); emoji-zwj-sequences.txt (UTS #51)"
+    },
+    {
+      "id": "emoji-zwj-profession",
+      "file": "emoji.txt",
+      "line": 2,
+      "script": "Emoji ZWJ sequence",
+      "text": "🧑‍💻 🏳️‍🌈",
+      "codepoints": "U+1F9D1 U+200D U+1F4BB U+0020 U+1F3F3 U+FE0F U+200D U+1F308",
+      "graphemes": [
+        {
+          "text": "🧑‍💻",
+          "bytes": [
+            0,
+            11
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            11,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "🏳️‍🌈",
+          "bytes": [
+            12,
+            26
+          ],
+          "width": 2
+        }
+      ],
+      "width": 5,
+      "width_ambiguous_wide": 5,
+      "wcwidth_sum": 8,
+      "terminals_disagree": true,
+      "terminal_notes": "As for the family: 4 cells each without ZWJ support (the white flag U+1F3F3 is text-default, so some terminals draw it 1 cell).",
+      "note": "Technologist (person ZWJ laptop) and rainbow flag (white flag VS16 ZWJ rainbow): one cluster each, width 2.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); emoji-zwj-sequences.txt"
+    },
+    {
+      "id": "emoji-skin-tones",
+      "file": "emoji.txt",
+      "line": 3,
+      "script": "Emoji modifier sequences",
+      "text": "👍🏽 👋🏿 🏽",
+      "codepoints": "U+1F44D U+1F3FD U+0020 U+1F44B U+1F3FF U+0020 U+1F3FD",
+      "graphemes": [
+        {
+          "text": "👍🏽",
+          "bytes": [
+            0,
+            8
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "👋🏿",
+          "bytes": [
+            9,
+            17
+          ],
+          "width": 2
+        },
+        {
+          "text": " 🏽",
+          "bytes": [
+            17,
+            22
+          ],
+          "width": 3
+        }
+      ],
+      "width": 8,
+      "width_ambiguous_wide": 8,
+      "wcwidth_sum": 12,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals that do not merge modifiers draw base + swatch = 4 cells.",
+      "note": "Base + Fitzpatrick modifier is one cluster (modifiers have Grapheme_Cluster_Break=Extend since Unicode 11), width 2. Because a modifier is Extend, the last modifier joins the preceding space: the cluster ' 🏽' is width 3 (space 1 + a modifier without a base, 2).",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); emoji-data.txt Emoji_Modifier/Emoji_Modifier_Base"
+    },
+    {
+      "id": "emoji-skin-tone-couple",
+      "file": "emoji.txt",
+      "line": 4,
+      "script": "Emoji ZWJ + modifiers",
+      "text": "🧑🏻‍🤝‍🧑🏿",
+      "codepoints": "U+1F9D1 U+1F3FB U+200D U+1F91D U+200D U+1F9D1 U+1F3FF",
+      "graphemes": [
+        {
+          "text": "🧑🏻‍🤝‍🧑🏿",
+          "bytes": [
+            0,
+            26
+          ],
+          "width": 2
+        }
+      ],
+      "width": 2,
+      "width_ambiguous_wide": 2,
+      "wcwidth_sum": 10,
+      "terminals_disagree": true,
+      "terminal_notes": "Up to 8 cells without ZWJ and modifier support.",
+      "note": "People holding hands with two skin tones: one cluster, width 2.",
+      "source": "emoji-zwj-sequences.txt"
+    },
+    {
+      "id": "emoji-flags",
+      "file": "emoji.txt",
+      "line": 5,
+      "script": "Regional indicator flags",
+      "text": "🇧🇷🇯🇵🇺🇦",
+      "codepoints": "U+1F1E7 U+1F1F7 U+1F1EF U+1F1F5 U+1F1FA U+1F1E6",
+      "graphemes": [
+        {
+          "text": "🇧🇷",
+          "bytes": [
+            0,
+            8
+          ],
+          "width": 2
+        },
+        {
+          "text": "🇯🇵",
+          "bytes": [
+            8,
+            16
+          ],
+          "width": 2
+        },
+        {
+          "text": "🇺🇦",
+          "bytes": [
+            16,
+            24
+          ],
+          "width": 2
+        }
+      ],
+      "width": 6,
+      "width_ambiguous_wide": 6,
+      "wcwidth_sum": 6,
+      "terminals_disagree": true,
+      "terminal_notes": "Most terminals draw a flag in 2 cells; some (older VTE, conhost) draw two letter boxes of 1 or 2 cells each.",
+      "note": "Regional indicators pair up (GB12/GB13): three clusters, each width 2 (two RIs of width 1).",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13) (Regional_Indicator)"
+    },
+    {
+      "id": "emoji-flag-odd",
+      "file": "emoji.txt",
+      "line": 6,
+      "script": "Regional indicators (odd count)",
+      "text": "🇦🇧🇨",
+      "codepoints": "U+1F1E6 U+1F1E7 U+1F1E8",
+      "graphemes": [
+        {
+          "text": "🇦🇧",
+          "bytes": [
+            0,
+            8
+          ],
+          "width": 2
+        },
+        {
+          "text": "🇨",
+          "bytes": [
+            8,
+            12
+          ],
+          "width": 1
+        }
+      ],
+      "width": 3,
+      "width_ambiguous_wide": 3,
+      "wcwidth_sum": 3,
+      "terminals_disagree": true,
+      "terminal_notes": "A lone regional indicator is drawn 1 or 2 cells wide depending on the terminal and font.",
+      "note": "Three RIs: the first two pair into one cluster (width 2), the third stands alone (width 1).",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13) (GB12/GB13)"
+    },
+    {
+      "id": "emoji-tag-flag",
+      "file": "emoji.txt",
+      "line": 7,
+      "script": "Emoji tag sequence",
+      "text": "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+      "codepoints": "U+1F3F4 U+E0067 U+E0062 U+E0073 U+E0063 U+E0074 U+E007F",
+      "graphemes": [
+        {
+          "text": "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+          "bytes": [
+            0,
+            28
+          ],
+          "width": 2
+        }
+      ],
+      "width": 2,
+      "width_ambiguous_wide": 2,
+      "wcwidth_sum": 8,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals without tag support draw a black flag (2 cells) and nothing for the tags, which matches; a few draw tag boxes.",
+      "note": "Black flag + tag characters g b s c t + cancel tag (Scotland): one cluster, width 2; tags are default-ignorable (width 0).",
+      "source": "emoji-sequences.txt RGI_Emoji_Tag_Sequence; DerivedCoreProperties.txt Default_Ignorable_Code_Point"
+    },
+    {
+      "id": "emoji-keycaps",
+      "file": "emoji.txt",
+      "line": 8,
+      "script": "Emoji keycap sequences",
+      "text": "1️⃣ #️⃣ *️⃣ 1⃣",
+      "codepoints": "U+0031 U+FE0F U+20E3 U+0020 U+0023 U+FE0F U+20E3 U+0020 U+002A U+FE0F U+20E3 U+0020 U+0031 U+20E3",
+      "graphemes": [
+        {
+          "text": "1️⃣",
+          "bytes": [
+            0,
+            7
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            7,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "#️⃣",
+          "bytes": [
+            8,
+            15
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            15,
+            16
+          ],
+          "width": 1
+        },
+        {
+          "text": "*️⃣",
+          "bytes": [
+            16,
+            23
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            23,
+            24
+          ],
+          "width": 1
+        },
+        {
+          "text": "1⃣",
+          "bytes": [
+            24,
+            28
+          ],
+          "width": 1
+        }
+      ],
+      "width": 10,
+      "width_ambiguous_wide": 10,
+      "wcwidth_sum": 7,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals that ignore VS16 draw keycaps in 1 cell, and emoji fonts may still draw a wide glyph that overlaps the next cell.",
+      "note": "Digit/#/* + VS16 + U+20E3 is an emoji keycap: width 2. Without VS16 (last one) it is a text keycap of width 1.",
+      "source": "emoji-sequences.txt Emoji_Keycap_Sequence; emoji-variation-sequences.txt"
+    },
+    {
+      "id": "emoji-vs16-vs15",
+      "file": "emoji.txt",
+      "line": 9,
+      "script": "Variation selectors",
+      "text": "❤ ❤️ ✈ ✈️ ⌚ ⌚︎ ↔️",
+      "codepoints": "U+2764 U+0020 U+2764 U+FE0F U+0020 U+2708 U+0020 U+2708 U+FE0F U+0020 U+231A U+0020 U+231A U+FE0E U+0020 U+2194 U+FE0F",
+      "graphemes": [
+        {
+          "text": "❤",
+          "bytes": [
+            0,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            3,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "❤️",
+          "bytes": [
+            4,
+            10
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "✈",
+          "bytes": [
+            11,
+            14
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            14,
+            15
+          ],
+          "width": 1
+        },
+        {
+          "text": "✈️",
+          "bytes": [
+            15,
+            21
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            21,
+            22
+          ],
+          "width": 1
+        },
+        {
+          "text": "⌚",
+          "bytes": [
+            22,
+            25
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            25,
+            26
+          ],
+          "width": 1
+        },
+        {
+          "text": "⌚︎",
+          "bytes": [
+            26,
+            32
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            32,
+            33
+          ],
+          "width": 1
+        },
+        {
+          "text": "↔️",
+          "bytes": [
+            33,
+            39
+          ],
+          "width": 2
+        }
+      ],
+      "width": 17,
+      "width_ambiguous_wide": 18,
+      "wcwidth_sum": 15,
+      "terminals_disagree": true,
+      "terminal_notes": "The most inconsistent case: many terminals ignore VS16/VS15 and keep the base width (❤️ in 1 cell), others honour it. This is what the width probe measures first.",
+      "note": "Text-default symbols (U+2764, U+2708, U+2194) are width 1 alone and width 2 with VS16. U+231A has Emoji_Presentation (width 2) and becomes width 1 with VS15.",
+      "source": "emoji-variation-sequences.txt; emoji-data.txt Emoji_Presentation; unicode-width presentation-sequence rules"
+    },
+    {
+      "id": "emoji-in-text",
+      "file": "emoji.txt",
+      "line": 10,
+      "script": "Emoji in Latin text",
+      "text": "Done ✅ in 3s 🚀",
+      "codepoints": "U+0044 U+006F U+006E U+0065 U+0020 U+2705 U+0020 U+0069 U+006E U+0020 U+0033 U+0073 U+0020 U+1F680",
+      "graphemes": [
+        {
+          "text": "D",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1
+        },
+        {
+          "text": "o",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "n",
+          "bytes": [
+            2,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            3,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            4,
+            5
+          ],
+          "width": 1
+        },
+        {
+          "text": "✅",
+          "bytes": [
+            5,
+            8
+          ],
+          "width": 2
+        },
+        {
+          "text": " ",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "i",
+          "bytes": [
+            9,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "n",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            11,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "3",
+          "bytes": [
+            12,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "s",
+          "bytes": [
+            13,
+            14
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            14,
+            15
+          ],
+          "width": 1
+        },
+        {
+          "text": "🚀",
+          "bytes": [
+            15,
+            19
+          ],
+          "width": 2
+        }
+      ],
+      "width": 16,
+      "width_ambiguous_wide": 16,
+      "wcwidth_sum": 16,
+      "terminals_disagree": false,
+      "note": "U+2705 and U+1F680 have Emoji_Presentation and are East_Asian_Width W: width 2.",
+      "source": "EastAsianWidth.txt (UAX #11)"
+    },
+    {
+      "id": "zwj-in-latin",
+      "file": "joiners.txt",
+      "line": 1,
+      "script": "Latin with ZWJ",
+      "text": "a‍b c‌d",
+      "codepoints": "U+0061 U+200D U+0062 U+0020 U+0063 U+200C U+0064",
+      "graphemes": [
+        {
+          "text": "a‍",
+          "bytes": [
+            0,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "b",
+          "bytes": [
+            4,
+            5
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            5,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "c‌",
+          "bytes": [
+            6,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "d",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        }
+      ],
+      "width": 5,
+      "width_ambiguous_wide": 5,
+      "wcwidth_sum": 5,
+      "terminals_disagree": true,
+      "terminal_notes": "Some terminals print a visible box or a space for ZWJ/ZWNJ.",
+      "note": "ZWJ and ZWNJ are Extend (ZWNJ) / ZWJ in UAX #29 and join the preceding cluster; both are default-ignorable, width 0. b and d start their own clusters because GB11 applies only between pictographs.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); DerivedCoreProperties.txt Default_Ignorable_Code_Point"
+    },
+    {
+      "id": "zwnj-persian",
+      "file": "joiners.txt",
+      "line": 2,
+      "script": "Persian with ZWNJ",
+      "text": "می‌خواهم",
+      "codepoints": "U+0645 U+06CC U+200C U+062E U+0648 U+0627 U+0647 U+0645",
+      "graphemes": [
+        {
+          "text": "م",
+          "bytes": [
+            0,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "ی‌",
+          "bytes": [
+            2,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": "خ",
+          "bytes": [
+            7,
+            9
+          ],
+          "width": 1
+        },
+        {
+          "text": "و",
+          "bytes": [
+            9,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "ا",
+          "bytes": [
+            11,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "ه",
+          "bytes": [
+            13,
+            15
+          ],
+          "width": 1
+        },
+        {
+          "text": "م",
+          "bytes": [
+            15,
+            17
+          ],
+          "width": 1
+        }
+      ],
+      "width": 7,
+      "width_ambiguous_wide": 7,
+      "wcwidth_sum": 7,
+      "terminals_disagree": false,
+      "note": "The ZWNJ (U+200C) between می and خواهم prevents joining; it attaches to ی as Extend and has width 0.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13)"
+    },
+    {
+      "id": "soft-hyphen-and-wj",
+      "file": "joiners.txt",
+      "line": 3,
+      "script": "Default-ignorable format characters",
+      "text": "co­op⁠era​te",
+      "codepoints": "U+0063 U+006F U+00AD U+006F U+0070 U+2060 U+0065 U+0072 U+0061 U+200B U+0074 U+0065",
+      "graphemes": [
+        {
+          "text": "c",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1
+        },
+        {
+          "text": "o",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "­",
+          "bytes": [
+            2,
+            4
+          ],
+          "width": 0
+        },
+        {
+          "text": "o",
+          "bytes": [
+            4,
+            5
+          ],
+          "width": 1
+        },
+        {
+          "text": "p",
+          "bytes": [
+            5,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "⁠",
+          "bytes": [
+            6,
+            9
+          ],
+          "width": 0
+        },
+        {
+          "text": "e",
+          "bytes": [
+            9,
+            10
+          ],
+          "width": 1
+        },
+        {
+          "text": "r",
+          "bytes": [
+            10,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "a",
+          "bytes": [
+            11,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "​",
+          "bytes": [
+            12,
+            15
+          ],
+          "width": 0
+        },
+        {
+          "text": "t",
+          "bytes": [
+            15,
+            16
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            16,
+            17
+          ],
+          "width": 1
+        }
+      ],
+      "width": 9,
+      "width_ambiguous_wide": 9,
+      "wcwidth_sum": 10,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals often draw U+00AD as a hyphen (1 cell) and some draw U+200B as a space.",
+      "note": "U+00AD SOFT HYPHEN and U+200B ZERO WIDTH SPACE are their own clusters (GCB=Control) and U+2060 WORD JOINER too; all three are default-ignorable, width 0. U+200B is a break opportunity, U+2060 forbids one.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13) (Control); DerivedCoreProperties.txt; LineBreak.txt (ZW, WJ)"
+    },
+    {
+      "id": "tab-expansion",
+      "file": "controls.txt",
+      "line": 1,
+      "script": "Tabs",
+      "text": "a\tbc\td",
+      "codepoints": "U+0061 U+0009 U+0062 U+0063 U+0009 U+0064",
+      "graphemes": [
+        {
+          "text": "a",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1
+        },
+        {
+          "text": "\t",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 7
+        },
+        {
+          "text": "b",
+          "bytes": [
+            2,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "c",
+          "bytes": [
+            3,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "\t",
+          "bytes": [
+            4,
+            5
+          ],
+          "width": 6
+        },
+        {
+          "text": "d",
+          "bytes": [
+            5,
+            6
+          ],
+          "width": 1
+        }
+      ],
+      "width": 17,
+      "width_ambiguous_wide": 17,
+      "wcwidth_sum": null,
+      "terminals_disagree": true,
+      "terminal_notes": "Context dependent: width depends on the starting column and the tab stop. unicode-width alone counts a tab as 1.",
+      "note": "Tabs are rendered as spaces to the next 8-column stop (rendered_graphemes): a(1) + tab(7) + bc(2) + tab(6) + d(1) = 17. The editor uses its own tab_width (default 4): 1+3+2+2+1 = 9.",
+      "source": "termite_render::rendered_graphemes (TAB_STOP = 8); editor tab_width"
+    },
+    {
+      "id": "control-escape",
+      "file": "controls.txt",
+      "line": 2,
+      "script": "C0 controls",
+      "text": "\u001b[31mred\u0007",
+      "codepoints": "U+001B U+005B U+0033 U+0031 U+006D U+0072 U+0065 U+0064 U+0007",
+      "graphemes": [
+        {
+          "text": "\u001b",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        },
+        {
+          "text": "[",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "3",
+          "bytes": [
+            2,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "1",
+          "bytes": [
+            3,
+            4
+          ],
+          "width": 1
+        },
+        {
+          "text": "m",
+          "bytes": [
+            4,
+            5
+          ],
+          "width": 1
+        },
+        {
+          "text": "r",
+          "bytes": [
+            5,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            6,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": "d",
+          "bytes": [
+            7,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": "\u0007",
+          "bytes": [
+            8,
+            9
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        }
+      ],
+      "width": 9,
+      "width_ambiguous_wide": 11,
+      "wcwidth_sum": null,
+      "terminals_disagree": true,
+      "terminal_notes": "Never written raw: a terminal would interpret them.",
+      "note": "ESC and BEL are their own clusters (GCB=Control) and are displayed as U+FFFD (width 1) so they can never reach the terminal.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13) (Control); termite_render::display_symbol"
+    },
+    {
+      "id": "control-c1-del",
+      "file": "controls.txt",
+      "line": 3,
+      "script": "C1 controls and DEL",
+      "text": "xyz",
+      "codepoints": "U+0078 U+007F U+0079 U+0085 U+007A U+009B",
+      "graphemes": [
+        {
+          "text": "x",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1
+        },
+        {
+          "text": "",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        },
+        {
+          "text": "y",
+          "bytes": [
+            2,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "",
+          "bytes": [
+            3,
+            5
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        },
+        {
+          "text": "z",
+          "bytes": [
+            5,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "",
+          "bytes": [
+            6,
+            8
+          ],
+          "width": 1,
+          "width_ambiguous_wide": 2
+        }
+      ],
+      "width": 6,
+      "width_ambiguous_wide": 9,
+      "wcwidth_sum": null,
+      "terminals_disagree": false,
+      "note": "DEL, NEL and CSI (C1) are General_Category Cc: shown as U+FFFD, width 1 each.",
+      "source": "UnicodeData.txt General_Category=Cc; termite_render::display_symbol"
+    },
+    {
+      "id": "crlf-and-line-separators",
+      "script": "Line breaks",
+      "text": "one\r\ntwo three four\nfive",
+      "codepoints": "U+006F U+006E U+0065 U+000D U+000A U+0074 U+0077 U+006F U+2028 U+0074 U+0068 U+0072 U+0065 U+0065 U+2029 U+0066 U+006F U+0075 U+0072 U+000A U+0066 U+0069 U+0076 U+0065",
+      "graphemes": [
+        {
+          "text": "o",
+          "bytes": [
+            0,
+            1
+          ],
+          "width": 1
+        },
+        {
+          "text": "n",
+          "bytes": [
+            1,
+            2
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            2,
+            3
+          ],
+          "width": 1
+        },
+        {
+          "text": "\r\n",
+          "bytes": [
+            3,
+            5
+          ],
+          "width": 0
+        },
+        {
+          "text": "t",
+          "bytes": [
+            5,
+            6
+          ],
+          "width": 1
+        },
+        {
+          "text": "w",
+          "bytes": [
+            6,
+            7
+          ],
+          "width": 1
+        },
+        {
+          "text": "o",
+          "bytes": [
+            7,
+            8
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            8,
+            11
+          ],
+          "width": 1
+        },
+        {
+          "text": "t",
+          "bytes": [
+            11,
+            12
+          ],
+          "width": 1
+        },
+        {
+          "text": "h",
+          "bytes": [
+            12,
+            13
+          ],
+          "width": 1
+        },
+        {
+          "text": "r",
+          "bytes": [
+            13,
+            14
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            14,
+            15
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            15,
+            16
+          ],
+          "width": 1
+        },
+        {
+          "text": " ",
+          "bytes": [
+            16,
+            19
+          ],
+          "width": 1
+        },
+        {
+          "text": "f",
+          "bytes": [
+            19,
+            20
+          ],
+          "width": 1
+        },
+        {
+          "text": "o",
+          "bytes": [
+            20,
+            21
+          ],
+          "width": 1
+        },
+        {
+          "text": "u",
+          "bytes": [
+            21,
+            22
+          ],
+          "width": 1
+        },
+        {
+          "text": "r",
+          "bytes": [
+            22,
+            23
+          ],
+          "width": 1
+        },
+        {
+          "text": "\n",
+          "bytes": [
+            23,
+            24
+          ],
+          "width": 0
+        },
+        {
+          "text": "f",
+          "bytes": [
+            24,
+            25
+          ],
+          "width": 1
+        },
+        {
+          "text": "i",
+          "bytes": [
+            25,
+            26
+          ],
+          "width": 1
+        },
+        {
+          "text": "v",
+          "bytes": [
+            26,
+            27
+          ],
+          "width": 1
+        },
+        {
+          "text": "e",
+          "bytes": [
+            27,
+            28
+          ],
+          "width": 1
+        }
+      ],
+      "width": 21,
+      "width_ambiguous_wide": 21,
+      "wcwidth_sum": null,
+      "terminals_disagree": true,
+      "terminal_notes": "Terminals print U+2028/U+2029 as a box, a space or nothing. Today Termite measures them as width-1 glyphs; package A treats them as hard breaks.",
+      "note": "CR LF is one cluster (GB3) and a hard break of width 0. U+2028 and U+2029 are separate clusters (GCB=Control, General_Category Zl/Zp, not Cc), so display_symbol keeps them and unicode-width gives them width 1; the layout must treat them as hard breaks (UAX #14 class BK). Manifest-only entry because the line-oriented corpus files split on LF.",
+      "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); LineBreak.txt (BK)"
+    }
+  ]
+}

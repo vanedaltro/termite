@@ -17,7 +17,7 @@ The [`justfile`](justfile) wraps the common commands. Install
 Run the fast local gate:
 
 ```sh
-just verify   # formatting, Rust tests, native fixture replay, specs, README snippets
+just verify   # formatting, Rust tests, native fixture replay, specs, text corpus, README snippets
 ```
 
 If your change touches the scene protocol, the C ABI or a binding, also run

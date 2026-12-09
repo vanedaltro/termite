@@ -1,0 +1,3 @@
+a	bc	d
+[31mred
+xyz
