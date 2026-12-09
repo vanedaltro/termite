@@ -19,6 +19,17 @@
       <span>Termite</span>
     </a>
     <nav class="site-nav" aria-label="Main">{{nav}}<a class="gh" href="https://github.com/vanedaltro/termite">GitHub</a></nav>
+    <form class="site-search" role="search" action="{{root}}search.html" data-root="{{root}}" aria-label="Site">
+      <label class="visually-hidden" for="site-search-input">Search the documentation</label>
+      <input id="site-search-input" type="search" name="q" placeholder="Search" autocomplete="off" spellcheck="false"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="site-search-results"
+        aria-describedby="site-search-hint">
+      <kbd class="site-search-key" aria-hidden="true">/</kbd>
+      <span id="site-search-hint" class="visually-hidden">Results appear as you type. Use the up and down arrow keys
+        to choose one and Enter to open it, or press Enter to see every result. Press slash to come back here.</span>
+      <ul id="site-search-results" class="site-search-results" role="listbox" aria-label="Search results" hidden></ul>
+      <span id="site-search-status" class="visually-hidden" role="status" aria-live="polite"></span>
+    </form>
   </div>
 </header>
 <main id="main" class="{{main_class}}">

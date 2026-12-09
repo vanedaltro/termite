@@ -13,6 +13,7 @@ import (
 	"github.com/vanedaltro/termite/bindings/go/tui"
 )
 
+// Errors that queries and app calls return.
 var (
 	// ErrNoMatches reports a query that found no widget.
 	ErrNoMatches = errors.New("ui: no widget matches")
@@ -215,6 +216,7 @@ type childAdder interface {
 	wrapChild(child *Widget) *Widget
 }
 
+// String describes the widget for debugging, such as <Button id="ok">.
 func (w *Widget) String() string {
 	var details strings.Builder
 	if w.id != "" {

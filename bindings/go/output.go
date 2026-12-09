@@ -26,6 +26,8 @@ func NewOutputWriter(session *Session, stream string) *OutputWriter {
 	return &OutputWriter{session: session, stream: stream}
 }
 
+// Write submits data as write_output records and reports how many bytes
+// were submitted. Data that is not valid UTF-8 returns [ErrInvalidOutput].
 func (writer *OutputWriter) Write(data []byte) (int, error) {
 	if !utf8.Valid(data) {
 		return 0, ErrInvalidOutput

@@ -45,6 +45,8 @@ class Chart(_Plot):
             self.cursor = cursor
 
     class ViewChanged(Message):
+        """The visible range changed by zooming or panning; ``view`` holds the new range."""
+
         def __init__(self, chart: "Chart", view: Dict[str, Any], zoomed: bool) -> None:
             super().__init__()
             self.chart = chart
@@ -80,6 +82,7 @@ class Chart(_Plot):
         return dataset
 
     def set_datasets(self, datasets: Iterable[Mapping[str, Any]]) -> None:
+        """Replace every dataset and redraw the chart."""
         self.datasets = [self._dataset(entry) for entry in datasets]
         self.refresh()
 
@@ -188,9 +191,11 @@ class BigText(_Plot):
 
     @property
     def text(self) -> str:
+        """The text drawn in large glyphs."""
         return self._text
 
     def update(self, text: str) -> None:
+        """Show new text; a mounted widget changes with one ``set_big_text`` operation."""
         self._text = text
         if self.is_mounted:
             self._call("set_big_text", key=self._key, text=text)

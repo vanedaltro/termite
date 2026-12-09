@@ -45,6 +45,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24.x'
+          cache: false
       - name: Build the Rust API documentation
         run: cargo doc --locked -p termite-tui -p termite-render --no-deps
       - name: Build the WebAssembly demos
@@ -53,6 +57,8 @@ jobs:
           cargo build --locked -p termite-web --target wasm32-unknown-unknown --profile wasm
       - name: Build the site and check its internal links
         run: python3 site/build.py --api target/doc --wasm target/wasm32-unknown-unknown/wasm/termite_web.wasm --out _site
+      - name: Check the API references and the search index
+        run: python3 tests/verify_site.py _site
       - name: Upload the Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5

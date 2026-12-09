@@ -20,11 +20,14 @@ from typing import Any, Dict, Optional, Protocol
 class RuntimeSession(Protocol):
     """The part of :class:`termite_tui.Session` the app layer uses."""
 
-    def runtime(self, request: str) -> str: ...
+    def runtime(self, request: str) -> str:
+        """Run one document request (JSON) and return its JSON reply."""
 
-    def draw(self) -> None: ...
+    def draw(self) -> None:
+        """Paint the current frame."""
 
-    def close(self) -> None: ...
+    def close(self) -> None:
+        """Close the session."""
 
 
 class _Waker(Protocol):
@@ -107,6 +110,7 @@ class EventDriver(ABC):
         """Present the current frame (live terminals only)."""
 
     def close(self) -> None:
+        """Close the session; the driver stops waiting for input."""
         self._closed = True
         self.session.close()
 

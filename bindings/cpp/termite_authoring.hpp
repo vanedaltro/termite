@@ -28,11 +28,13 @@ std::string write(Compose compose) {
 }
 }
 
+/// A label node document, styled when `style` is not null.
 inline std::string label(uint64_t key, const std::string &text,
                          const TermiteStyle *style = nullptr) {
     return detail::write([&](auto writer) { termite_document_label(writer, key, text.c_str(), style); });
 }
 
+/// A column (`vertical`) or row node document holding finished node documents.
 inline std::string group(uint64_t key, bool vertical, std::span<const std::string> nodes) {
     std::vector<const char *> children;
     for (const auto &node : nodes) children.push_back(node.c_str());
@@ -41,12 +43,14 @@ inline std::string group(uint64_t key, bool vertical, std::span<const std::strin
     });
 }
 
+/// A table row document whose cells are keyed by column.
 inline std::string table_row(uint64_t key, std::span<const TermiteTableCell> cells) {
     return detail::write([&](auto writer) {
         termite_document_table_row(writer, key, cells.data(), cells.size());
     });
 }
 
+/// A `submit` request for a finished root node document.
 inline std::string submit(const std::string &root) {
     return detail::write([&](auto writer) { termite_document_submit(writer, root.c_str()); });
 }
@@ -92,18 +96,28 @@ struct Accessible {
     uint64_t controls = 0;
     bool hidden = false;
 
+    /// Set `name` and return this object, for chaining.
     Accessible &with_name(std::string value) { name = std::move(value); return *this; }
+    /// Set `description` and return this object, for chaining.
     Accessible &with_description(std::string value) { description = std::move(value); return *this; }
+    /// Set `role` and return this object, for chaining.
     Accessible &with_role(std::string value) { role = std::move(value); return *this; }
+    /// Set `live` and return this object, for chaining.
     Accessible &with_live(std::string value) { live = std::move(value); return *this; }
+    /// Set `value_text` and return this object, for chaining.
     Accessible &with_value_text(std::string value) { value_text = std::move(value); return *this; }
+    /// Set `role_description` and return this object, for chaining.
     Accessible &with_role_description(std::string value) {
         role_description = std::move(value);
         return *this;
     }
+    /// Set `labelled_by` and return this object, for chaining.
     Accessible &with_labelled_by(uint64_t key) { labelled_by = key; return *this; }
+    /// Set `described_by` and return this object, for chaining.
     Accessible &with_described_by(uint64_t key) { described_by = key; return *this; }
+    /// Set `controls` and return this object, for chaining.
     Accessible &with_controls(uint64_t key) { controls = key; return *this; }
+    /// Set `hidden` and return this object, for chaining.
     Accessible &with_hidden(bool value = true) { hidden = value; return *this; }
 };
 
@@ -180,8 +194,10 @@ inline std::string screen_reader_transcript() {
 /// calls Session::runtime. Text is buffered until the stream flushes.
 class OutputBuffer : public std::streambuf {
 public:
+    /// A buffer for `stream` ("stdout" or "stderr") that hands each request to `sink`.
     OutputBuffer(std::string stream, std::function<void(const std::string &)> sink)
         : stream_(std::move(stream)), sink_(std::move(sink)) {}
+    /// Flushes pending text; a throwing sink is ignored here.
     ~OutputBuffer() override { try { sync(); } catch (...) {} }
 
 protected:

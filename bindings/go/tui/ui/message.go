@@ -322,4 +322,5 @@ type WorkerStateChanged struct {
 	State  WorkerState
 }
 
+// String describes the message for debugging, such as KeyPressed(ctrl+s).
 func (m *KeyPressed) String() string { return fmt.Sprintf("KeyPressed(%s)", m.Key) }

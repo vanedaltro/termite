@@ -427,24 +427,29 @@ class Widget(DOMNode):
 
     @property
     def id(self) -> Optional[str]:
+        """The id given to the constructor (``#id`` in selectors), or ``None``."""
         return self._id
 
     @property
     def parent(self) -> Optional["Widget"]:
+        """The widget this one is mounted in, or ``None``."""
         return self._parent
 
     @property
     def children(self) -> Tuple["Widget", ...]:
+        """The mounted child widgets, in order."""
         return tuple(self._children)
 
     @property
     def app(self) -> "App[Any]":
+        """The app the widget is mounted in; raises :class:`MountError` before it is mounted."""
         if self._app is None:
             raise MountError(f"{self!r} is not mounted in an app")
         return self._app
 
     @property
     def screen(self) -> "Screen":
+        """The screen the widget is on; raises :class:`MountError` when it is on none."""
         node: Optional[Widget] = self
         while node is not None and not isinstance(node, Screen):
             node = node._parent
@@ -454,6 +459,7 @@ class Widget(DOMNode):
 
     @property
     def is_mounted(self) -> bool:
+        """Whether the widget's node is in the runtime's tree."""
         return self._mounted
 
     def _app_or_none(self) -> Optional["App[Any]"]:
@@ -494,6 +500,7 @@ class Widget(DOMNode):
             yield from child.walk_children()
 
     def ancestors(self) -> Iterator["Widget"]:
+        """The widget's parent, then its parent, up to the screen."""
         node = self._parent
         while node is not None:
             yield node
@@ -546,6 +553,7 @@ class Widget(DOMNode):
 
     @property
     def classes(self) -> FrozenSet[str]:
+        """The widget's CSS classes."""
         return frozenset(self._classes)
 
     def _add_class_name(self, value: str) -> bool:
@@ -556,14 +564,17 @@ class Widget(DOMNode):
         return True
 
     def has_class(self, *names: str) -> bool:
+        """Whether the widget has every class in ``names``."""
         return all(name in self._classes for name in names)
 
     def add_class(self: W, *names: str) -> W:
+        """Add CSS classes and restyle the widget if any was new; returns the widget."""
         if any([self._add_class_name(name) for name in names]):
             self.refresh()
         return self
 
     def remove_class(self: W, *names: str) -> W:
+        """Remove CSS classes and restyle the widget if any was present; returns the widget."""
         before = len(self._classes)
         self._classes = [value for value in self._classes if value not in names]
         if len(self._classes) != before:
@@ -571,6 +582,7 @@ class Widget(DOMNode):
         return self
 
     def toggle_class(self: W, *names: str) -> W:
+        """Add each class the widget lacks and remove each it has; returns the widget."""
         for name in names:
             if name in self._classes:
                 self._classes.remove(name)
@@ -581,6 +593,7 @@ class Widget(DOMNode):
         return self
 
     def set_class(self: W, add: bool, *names: str) -> W:
+        """Add the classes when ``add`` is true, remove them otherwise; returns the widget."""
         return self.add_class(*names) if add else self.remove_class(*names)
 
     @property
@@ -594,6 +607,7 @@ class Widget(DOMNode):
 
     @property
     def disabled(self) -> bool:
+        """Whether the widget was disabled; setting it refreshes the widget."""
         return self._disabled
 
     @disabled.setter
@@ -604,6 +618,7 @@ class Widget(DOMNode):
 
     @property
     def border_title(self) -> Optional[str]:
+        """Text in the top border, or ``None``; setting it updates the widget."""
         return self._border_title
 
     @border_title.setter
@@ -613,6 +628,7 @@ class Widget(DOMNode):
 
     @property
     def border_subtitle(self) -> Optional[str]:
+        """Text in the bottom border, or ``None``; setting it updates the widget."""
         return self._border_subtitle
 
     @border_subtitle.setter
@@ -622,6 +638,7 @@ class Widget(DOMNode):
 
     @property
     def tooltip(self) -> Optional[str]:
+        """Text shown in a tooltip when the pointer rests on the widget, or ``None``."""
         return self._tooltip
 
     @tooltip.setter
@@ -807,6 +824,7 @@ class Widget(DOMNode):
         self._parent = None
 
     def remove_children(self, selector: Optional[str] = None) -> None:
+        """Remove the child widgets, or only those matching ``selector``."""
         for child in list(self._children):
             if selector is None or match_selector(selector, child):
                 child.remove()
@@ -824,9 +842,11 @@ class Widget(DOMNode):
 
     @property
     def has_focus(self) -> bool:
+        """Whether the widget has keyboard focus."""
         return self._app is not None and self._app.focused is self
 
     def blur(self) -> None:
+        """Give up keyboard focus if the widget has it."""
         if self._app is not None and self.has_focus:
             self._app._focus(None)
 
@@ -862,10 +882,12 @@ class Widget(DOMNode):
         return app._schedule_call_later(self, callback, args, kwargs)
 
     def call_after_refresh(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool:
+        """Run ``callback`` after the current work; the same as :meth:`call_later`."""
         return self.call_later(callback, *args, **kwargs)
 
     def notify(self, message: str, *, title: Optional[str] = None,
                severity: str = "information", timeout: Optional[float] = None) -> None:
+        """Show a toast from the app (see :meth:`App.notify`)."""
         self.app.notify(message, title=title, severity=severity, timeout=timeout)
 
     # Protocol events ------------------------------------------------------------
@@ -924,6 +946,7 @@ class Screen(Widget):
 
     @property
     def is_modal(self) -> bool:
+        """Whether the screen is drawn over the previous one; ``False`` for a plain screen."""
         return False
 
     def dismiss(self, result: Any = None) -> None:
@@ -934,6 +957,7 @@ class Screen(Widget):
         app.pop_screen(result)
 
     def action_dismiss(self, result: Any = None) -> None:
+        """The ``dismiss`` action: dismiss this screen with ``result``."""
         self.dismiss(result)
 
 
@@ -949,9 +973,12 @@ class ModalScreen(Screen):
 
     @property
     def is_modal(self) -> bool:
+        """Always ``True``: a modal screen is drawn over the previous one."""
         return True
 
     def modal_bounds(self, columns: int, rows: int) -> Dict[str, int]:
+        """The dialog's cell rectangle (``x``, ``y``, ``width``, ``height``) for a terminal of the given size.
+        """
         def size(value: Union[int, float], total: int) -> int:
             cells = int(value * total) if isinstance(value, float) else int(value)
             return max(1, min(cells, total))

@@ -68,17 +68,20 @@ class Canvas:
 
     def text(self, x: int, y: int, text: str, *, fg: Optional[Color] = None,
              bg: Optional[Color] = None, bold: Optional[bool] = None) -> "Canvas":
+        """Write ``text`` starting at cell (``x``, ``y``); returns the canvas for chaining."""
         return self.command({"shape": "text", "at": {"x": x, "y": y}, "text": text},
                             fg=fg, bg=bg, bold=bold)
 
     def point(self, x: int, y: int, marker: str = "•", *, fg: Optional[Color] = None,
               bg: Optional[Color] = None, bold: Optional[bool] = None) -> "Canvas":
+        """Mark one cell with ``marker``; returns the canvas for chaining."""
         return self.command({"shape": "point", "at": {"x": x, "y": y}}, marker=marker,
                             fg=fg, bg=bg, bold=bold)
 
     def line(self, x0: int, y0: int, x1: int, y1: int, marker: str = "•", *,
              fg: Optional[Color] = None, bg: Optional[Color] = None,
              bold: Optional[bool] = None) -> "Canvas":
+        """Draw a line of ``marker`` from (``x0``, ``y0``) to (``x1``, ``y1``); returns the canvas."""
         return self.command({"shape": "line", "from": {"x": x0, "y": y0},
                              "to": {"x": x1, "y": y1}}, marker=marker, fg=fg, bg=bg, bold=bold)
 
@@ -92,16 +95,19 @@ class Canvas:
     def fill(self, x: int, y: int, width: int, height: int, marker: str = " ", *,
              fg: Optional[Color] = None, bg: Optional[Color] = None,
              bold: Optional[bool] = None) -> "Canvas":
+        """Fill a rectangle with ``marker``; returns the canvas for chaining."""
         return self.command({"shape": "fill", "at": {"x": x, "y": y}, "width": width,
                              "height": height}, marker=marker, fg=fg, bg=bg, bold=bold)
 
     def clear(self, x: int, y: int, width: int, height: int) -> "Canvas":
+        """Blank the cells of a rectangle; returns the canvas for chaining."""
         return self.command({"shape": "clear", "at": {"x": x, "y": y}, "width": width,
                              "height": height})
 
     def circle(self, x: int, y: int, radius: int, marker: str = "•", *,
                fg: Optional[Color] = None, bg: Optional[Color] = None,
                bold: Optional[bool] = None) -> "Canvas":
+        """Draw a circle of ``marker`` around (``x``, ``y``); returns the canvas for chaining."""
         return self.command({"shape": "circle", "center": {"x": x, "y": y}, "radius": radius},
                             marker=marker, fg=fg, bg=bg, bold=bold)
 
@@ -141,6 +147,7 @@ class CustomEvent:
 
     @classmethod
     def from_outcome(cls, event: Dict[str, Any]) -> "CustomEvent":
+        """Build an event from a ``custom_event`` outcome of the document protocol."""
         return cls(kind=str(event.get("kind")), key=event.get("key"),
                    modifiers={name: bool(value) for name, value
                               in (event.get("modifiers") or {}).items() if value},
@@ -201,6 +208,7 @@ class CustomWidget(Widget):
 
     @classmethod
     def widget_type(cls) -> str:
+        """The runtime type name: ``WIDGET_TYPE``, or the class name in kebab case."""
         name = cls.WIDGET_TYPE or _type_name(cls)
         if not _TYPE_NAME.match(name):
             raise ValueError(f"widget type {name!r} must be lowercase letters, digits, '-' "
@@ -209,9 +217,11 @@ class CustomWidget(Widget):
 
     @property
     def canvas_size(self) -> Tuple[int, int]:
+        """The canvas size in cells as ``(columns, rows)``; starts at ``SIZE``."""
         return self._size
 
     def resize(self, columns: int, rows: int) -> None:
+        """Change the canvas size and lay the widget out again."""
         self._size = (columns, rows)
         self.refresh(layout=True)
 
@@ -223,6 +233,7 @@ class CustomWidget(Widget):
         return False
 
     def accessibility(self) -> Optional[Dict[str, str]]:
+        """Accessibility metadata (``role``, ``label``, ``value``); returns ``ACCESSIBILITY`` by default."""
         return self.ACCESSIBILITY
 
     def paint(self) -> List[Dict[str, Any]]:

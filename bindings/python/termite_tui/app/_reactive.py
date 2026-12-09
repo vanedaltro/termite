@@ -47,6 +47,7 @@ class reactive(Generic[T]):
         self._attribute = f"_reactive_{name}"
 
     def default_value(self) -> T:
+        """The default value; a callable default is called for a fresh value."""
         if callable(self._default):
             return self._default()
         return self._default

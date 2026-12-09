@@ -299,8 +299,8 @@ wasm-check: wasm
     set -euo pipefail
     out=$(mktemp -d)
     trap 'rm -rf "$out"' EXIT
-    python3 site/build.py --wasm "$(just _wasm-module)" --out "$out/live"
-    python3 site/build.py --out "$out/plain"
+    GO={{ go }} python3 site/build.py --wasm "$(just _wasm-module)" --out "$out/live"
+    GO={{ go }} python3 site/build.py --out "$out/plain"
     NODE_PATH={{ node_path }} node tests/verify_wasm.cjs "$out/live" "$out/plain" --chromium-single-process
 
 # Run the browser transport checks in Chromium.
@@ -538,7 +538,18 @@ site *args:
     cargo doc --locked -p termite-tui -p termite-render --no-deps
     target="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')"
     wasm="$target/wasm32-unknown-unknown/wasm/termite_web.wasm"
-    python3 site/build.py --api "$target/doc" $([ -f "$wasm" ] && echo --wasm "$wasm") {{ args }}
+    GO={{ go }} python3 site/build.py --api "$target/doc" $([ -f "$wasm" ] && echo --wasm "$wasm") {{ args }}
+
+# Build the website without the Rust docs, then check the API references and drive the search in Chromium.
+[group('docs')]
+site-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(mktemp -d)
+    trap 'rm -rf "$out"' EXIT
+    GO={{ go }} python3 site/build.py --out "$out"
+    GO={{ go }} python3 tests/verify_site.py "$out"
+    NODE_PATH={{ node_path }} node tests/verify_site_search.cjs "$out" --chromium-single-process
 
 # Build the website and serve it at http://localhost:8000/termite/, with the live demos once built.
 [group('docs')]
