@@ -22,6 +22,7 @@ mod color_policy;
 mod component;
 mod component_notifications;
 mod container_focus;
+pub mod contrast;
 mod decoration;
 mod deferred_mount;
 pub mod devtools;
@@ -253,7 +254,7 @@ pub use termite_render::{
     sparkline_buckets,
 };
 pub use termite_render::{BigText, BigTextFont};
-pub use theme::{Theme, ThemeAppearance, ThemePalette, ThemeState};
+pub use theme::{BUILT_IN_THEMES, Theme, ThemeAppearance, ThemePalette, ThemeState};
 #[cfg(all(feature = "tokio", not(target_arch = "wasm32")))]
 pub use tokio_session::AsyncSession;
 pub use tooltip::{TooltipOptions, TooltipState};
@@ -1727,9 +1728,16 @@ impl Session {
             None
         };
         let flushing = self.devtools_clock();
+        // Reduced motion keeps SGR blink out of every terminal backend; the
+        // frame itself keeps the attribute for inspection and snapshots.
+        let still = if self.timeline.reduced_motion && matches!(&self.mode, Mode::Live(_)) {
+            frame.without_blink()
+        } else {
+            None
+        };
         if let Mode::Live(terminal) = &mut self.mode
             && let Err(error) = terminal.draw(
-                &frame,
+                still.as_ref().unwrap_or(&frame),
                 self.hyperlinks,
                 self.cursor,
                 pointer,
