@@ -48,7 +48,7 @@ D  themes, contrast, reduced motion ┴─────────────�
 - [x] C.3 Route `accessibility_action` to focus, activation, increment and decrement, expand and collapse, and selection; ignore unknown keys.
 - [x] C.4 Make the painter's blink follow the session's reduced-motion flag as well as the media query, and report media-query changes.
 - [x] C.5 Add Playwright tests in `tests/verify_browser.cjs`: `getByRole` lookups, `ariaSnapshot()` and the Chromium accessibility tree through `Accessibility.getFullAXTree`, `aria-activedescendant` after Tab, live-region text after a notification, an accessibility action, no cell glyphs in the tree; and a playground check in `tests/verify_wasm.cjs`.
-- [ ] C.6 Check the web demos and the gallery by hand with VoiceOver (Safari, Chrome) and NVDA (Firefox, Chrome), and record the findings for E.4. *Open: a manual check with real screen readers; not done by the package C implementation, which verified Chromium's computed accessibility tree only.*
+- [ ] C.6 Check the web demos and the gallery by hand with VoiceOver (Safari, Chrome) and NVDA (Firefox, Chrome), and record the findings for E.4. *Open: a manual check with real screen readers; not done by the package C implementation, which verified Chromium's computed accessibility tree only. Include text fields: while one is focused, keyboard focus is on the browser painter's hidden input-method textarea, not on the screen that carries aria-activedescendant.*
 
 ## D. Themes, contrast checker and reduced-motion coverage (no dependency)
 

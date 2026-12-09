@@ -95,6 +95,11 @@ Known gaps, which the planned work closes:
   `accessibility_events` but nothing speaks them yet.
 - The browser mirror has not been checked by hand with VoiceOver or NVDA
   yet; the manual audit below is still open.
+- While a text field or editor is focused in the browser painter, keyboard
+  focus sits on the hidden input-method textarea rather than on the screen,
+  so `aria-activedescendant` on the screen is not what the reader follows
+  there. Exposing the focused field through that textarea is part of the
+  manual audit.
 - The reduced-motion flag is not yet exposed by the Python and Go
   application layers.
 - In the built-in `light` palette, `accent` and `muted` text on the `panel`
