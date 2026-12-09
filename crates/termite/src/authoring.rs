@@ -17,22 +17,34 @@ const STYLESHEET_LIMIT: u64 = 1_048_576;
 const CELL_WIDTH: u32 = 8;
 const CELL_HEIGHT: u32 = 16;
 
+/// How serious a [`Diagnostic`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiagnosticLevel {
+    /// Information.
     Info,
+    /// A warning.
     Warning,
+    /// An error.
     Error,
 }
 
+/// A message for the application author, such as a stylesheet error.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Diagnostic {
+    /// How serious it is.
     pub level: DiagnosticLevel,
+    /// The message.
     pub message: String,
+    /// The component it concerns, if any.
     pub key: Option<Key>,
+    /// The mount generation of that component.
     pub generation: Option<u64>,
+    /// The file it concerns, such as a watched stylesheet.
     pub source: Option<PathBuf>,
+    /// The line in that file, from 1.
     pub line: Option<usize>,
+    /// The column in that file, from 1.
     pub column: Option<usize>,
 }
 
@@ -84,12 +96,14 @@ impl Session {
         Ok(())
     }
 
+    /// Stop watching the stylesheet file.
     pub fn unwatch_stylesheet(&mut self) -> Result<(), Error> {
         self.ensure_open()?;
         self.authoring.watch = None;
         Ok(())
     }
 
+    /// Report a diagnostic, optionally about the mounted component `key`.
     pub fn report_diagnostic(
         &mut self,
         level: DiagnosticLevel,
@@ -110,6 +124,7 @@ impl Session {
         Ok(())
     }
 
+    /// Read the next diagnostic, oldest first. Reloads a watched stylesheet first.
     pub fn poll_diagnostic(&mut self) -> Result<Option<Diagnostic>, Error> {
         self.ensure_open()?;
         self.refresh_stylesheet();

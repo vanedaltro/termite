@@ -8,6 +8,20 @@ use crate::{Error, Key, NotificationSeverity, Session};
 impl Session {
     /// The semantic tree of the active screen, derived from the current
     /// frame. Deriving it does not keep it: only an events consumer does.
+    ///
+    /// ```
+    /// use termite::{Node, Session, Size, Theme, accessibility::{Accessible, Role}};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(20, 1), Theme::default())?;
+    /// session.submit(Node::button(1, "X", 2).with_accessible(Accessible::new().name("Close")))?;
+    /// let tree = session.accessibility_tree()?;
+    /// let button = tree.component(1).expect("the button's node");
+    /// assert_eq!(button.role, Role::Button);
+    /// assert_eq!(button.name.as_deref(), Some("Close"));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn accessibility_tree(&mut self) -> Result<AccessibilityTree, Error> {
         self.inspect_frame()?;
         let frame = self.frame.as_ref().expect("frame refreshed");

@@ -190,6 +190,7 @@ Milestones 8 to 10 are delivered: Milestone 8 shipped in 0.4.0, and Milestones 9
 
 - **Reference:**
   - The docs.rs pages are complete, with every public item documented and an example on each widget.
+    - **Delivered (Rust):** `termite-tui`, `termite-render`, `termite-web` and `termite-tui-ffi` document every public item and deny `missing_docs`; the `termite-tui` and `termite-render` crate pages have an overview, a runnable quick start, a module map and the Cargo features; every `Node` and `Widget` constructor, the widget and chart types and the major APIs (`Session`, the event loop, stylesheets, accessibility, text width profiles, immediate-mode `Frame` and `Layout`, `widget_api`) have examples that run as documentation tests; `[package.metadata.docs.rs]` builds every feature with `doc(cfg)` badges on feature- and platform-gated items; and the `rustdoc` CI job (`just doc-check`) builds the documentation with warnings as errors, with and without the optional features, and runs the examples. [OpenSpec](changes/complete-rust-api-docs/tasks.md)
   - Generated API references for Python (with type hints), Go, C and C++ on the website.
   - A searchable docs site.
 - **Cookbook:** starter templates (`cargo generate`, `pipx run` and `go run` starters) for common apps such as a log viewer, a form wizard, a file manager, a chat client, a monitoring dashboard and a git client.

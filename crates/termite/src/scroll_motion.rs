@@ -23,7 +23,9 @@ pub enum RevealPlacement {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct RevealAlignment {
+    /// The horizontal placement.
     pub x: RevealPlacement,
+    /// The vertical placement.
     pub y: RevealPlacement,
 }
 
@@ -31,19 +33,23 @@ impl RevealAlignment {
     /// The placement used by `Session::reveal_component` and focus reveal.
     pub const NEAREST: Self = Self::uniform(RevealPlacement::Nearest);
 
+    /// A placement of `x` horizontally and `y` vertically.
     pub const fn new(x: RevealPlacement, y: RevealPlacement) -> Self {
         Self { x, y }
     }
 
+    /// The same placement on both axes.
     pub const fn uniform(placement: RevealPlacement) -> Self {
         Self::new(placement, placement)
     }
 
+    /// Set the horizontal placement.
     pub const fn with_x(mut self, placement: RevealPlacement) -> Self {
         self.x = placement;
         self
     }
 
+    /// Set the vertical placement.
     pub const fn with_y(mut self, placement: RevealPlacement) -> Self {
         self.y = placement;
         self
@@ -78,12 +84,14 @@ impl RevealPlacement {
 pub struct ScrollMotion {
     /// A fixed duration, or cells per second over the largest axis change.
     pub timing: MotionTiming,
+    /// The easing curve.
     pub easing: Easing,
     /// Delivered once through `Session::poll_runtime` after every requested axis arrives.
     pub action: Option<ActionId>,
 }
 
 impl ScrollMotion {
+    /// A scroll with `timing` and linear easing.
     pub fn new(timing: MotionTiming) -> Self {
         Self {
             timing,
@@ -92,19 +100,23 @@ impl ScrollMotion {
         }
     }
 
+    /// A scroll that takes `duration`.
     pub fn duration(duration: Duration) -> Self {
         Self::new(MotionTiming::Duration(duration))
     }
 
+    /// A scroll at `cells_per_second` over the largest axis change.
     pub fn speed(cells_per_second: f64) -> Self {
         Self::new(MotionTiming::Speed(cells_per_second))
     }
 
+    /// Set the easing curve.
     pub fn with_easing(mut self, easing: Easing) -> Self {
         self.easing = easing;
         self
     }
 
+    /// Report `action` when the scroll arrives.
     pub fn with_action(mut self, action: ActionId) -> Self {
         self.action = Some(action);
         self
@@ -132,11 +144,13 @@ pub struct ScrollOptions {
 }
 
 impl ScrollOptions {
+    /// Scroll even when the target is already visible.
     pub fn forced(mut self) -> Self {
         self.force = true;
         self
     }
 
+    /// Animate the scroll.
     pub fn with_motion(mut self, motion: ScrollMotion) -> Self {
         self.motion = Some(motion);
         self

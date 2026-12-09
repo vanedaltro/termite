@@ -7,10 +7,13 @@ use serde::Deserialize;
 
 use crate::{Color, TextSpan, TextStyle};
 
+/// A built-in editor syntax highlighter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EditorSyntax {
+    /// Rust.
     Rust,
+    /// JSON.
     Json,
 }
 
@@ -18,8 +21,11 @@ pub enum EditorSyntax {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LogHighlight {
+    /// Repr-style values: strings, numbers, literals, URLs, addresses, paths, attributes and brackets.
     Repr,
+    /// Rust.
     Rust,
+    /// JSON.
     Json,
 }
 
@@ -50,6 +56,7 @@ pub struct LogHighlightRule {
 }
 
 impl LogHighlightRule {
+    /// Style matches of the regular expression `pattern` with `style`.
     pub fn new(pattern: &str, style: TextStyle) -> Result<Self, regex::Error> {
         Ok(Self {
             pattern: Regex::new(pattern)?,

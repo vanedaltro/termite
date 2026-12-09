@@ -22,7 +22,9 @@ const EVENT_LIMIT: usize = 1024;
 /// A message for assistive technology.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Announcement {
+    /// The text to read.
     pub text: String,
+    /// How urgently it interrupts.
     pub politeness: Politeness,
     /// The session clock in milliseconds when it was queued.
     pub time_ms: u64,
@@ -36,29 +38,41 @@ pub enum AccessibilityEvent {
     /// Focus moved to the node `id`, the focused component's node or its
     /// active descendant.
     Focus {
+        /// The focused node's id.
         id: String,
+        /// Its role.
         role: Role,
+        /// Its accessible name.
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<String>,
     },
     /// The name of a node changed.
     Name {
+        /// The node's id.
         id: String,
+        /// The previous name.
         from: Option<String>,
+        /// The new name.
         to: Option<String>,
     },
     /// The value of a node changed. Progress bars report every tenth of
     /// their range and completion.
     Value {
+        /// The node's id.
         id: String,
+        /// The previous value text.
         from: Option<String>,
+        /// The new value text.
         to: Option<String>,
     },
     /// One state of a node changed. `value` is the new state, `null` when
     /// it no longer applies.
     State {
+        /// The node's id.
         id: String,
+        /// The state's name, such as `"checked"`.
         state: &'static str,
+        /// The new state.
         value: serde_json::Value,
     },
     /// A message to read.

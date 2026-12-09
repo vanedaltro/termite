@@ -29,6 +29,7 @@ pub struct SystemCommands {
 }
 
 impl SystemCommands {
+    /// Both options off.
     pub fn new() -> Self {
         Self::default()
     }
@@ -100,6 +101,7 @@ impl Session {
         Ok(())
     }
 
+    /// The system command options.
     pub fn system_commands(&self) -> Result<SystemCommands, Error> {
         self.ensure_open()?;
         Ok(self.palette.system)

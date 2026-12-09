@@ -24,6 +24,9 @@ enum Case {
 }
 
 impl InputTemplate {
+    /// Compile a template such as `(999) 999-9999`.
+    ///
+    /// `A`, `N`, `X`, `9`, `0`, `D`, `#`, `H` and `B` (or lowercase) are editable slots, `>` and `<` upper- or lowercase the slots after them and `!` stops that, `\` makes the next character literal, `;` followed by one character sets the blank shown in empty slots, and every other character is a literal separator.
     pub fn parse(source: &str) -> Result<Self, &'static str> {
         let mut characters = source.chars();
         let mut cells = Vec::new();

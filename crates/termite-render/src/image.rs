@@ -29,14 +29,17 @@ impl RgbaImage {
         })
     }
 
+    /// The width in pixels.
     pub const fn width(&self) -> u32 {
         self.width
     }
 
+    /// The height in pixels.
     pub const fn height(&self) -> u32 {
         self.height
     }
 
+    /// The RGBA bytes, row by row.
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
     }
@@ -71,18 +74,25 @@ pub enum ImageFit {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ImageAlign {
+    /// At the start: left or top.
     Start,
+    /// Centered.
     #[default]
     Center,
+    /// At the end: right or bottom.
     End,
 }
 
 /// A fitted image rectangle in area units. It may extend past the area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FitRect {
+    /// The left edge.
     pub x: i64,
+    /// The top edge.
     pub y: i64,
+    /// The width.
     pub width: i64,
+    /// The height.
     pub height: i64,
 }
 
@@ -281,12 +291,16 @@ impl ImageCellMode {
 /// transparent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ImageCell {
+    /// The subcells drawn in the foreground color.
     pub bits: u8,
+    /// The foreground color, if any subcell uses it.
     pub foreground: Option<[u8; 3]>,
+    /// The background color, or `None` where the existing background shows.
     pub background: Option<[u8; 3]>,
 }
 
 impl ImageCell {
+    /// Whether the cell draws nothing.
     pub const fn transparent(&self) -> bool {
         self.bits == 0 && self.background.is_none()
     }
@@ -320,8 +334,11 @@ fn distance(a: [u8; 3], b: [u8; 3]) -> u32 {
 /// Options that place an image in cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ImageLayout {
+    /// How the image fills its area.
     pub fit: ImageFit,
+    /// Where it sits horizontally.
     pub horizontal: ImageAlign,
+    /// Where it sits vertically.
     pub vertical: ImageAlign,
 }
 

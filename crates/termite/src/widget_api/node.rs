@@ -183,6 +183,19 @@ impl Node {
     /// While focused it takes every key press and repeat except Tab,
     /// Shift+Tab, Escape and Ctrl+C. With `can_focus` it joins the Tab
     /// order and takes focus on a left press.
+    ///
+    /// ```
+    /// use termite::{DrawingCommand, DrawingShape, DrawingStep, Node, Point, Size};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let dot = DrawingCommand::new(DrawingShape::Point { at: Point { x: 1, y: 1 } });
+    /// let node = Node::custom_drawing(1, "dial", Size::new(4, 3), vec![DrawingStep::Command(dot)], true);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn custom_drawing(
         key: Key,
         type_name: impl Into<String>,
@@ -237,25 +250,39 @@ impl Node {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CustomEvent {
+    /// A key press or repeat.
     Key {
+        /// The key.
         key: KeySymbol,
+        /// The modifiers held with it.
         modifiers: Modifiers,
+        /// Whether this is an auto-repeat.
         repeat: bool,
     },
+    /// A pointer input over the widget.
     Pointer {
+        /// The column relative to the widget's left edge.
         column: u16,
+        /// The row relative to the widget's top edge.
         row: u16,
+        /// What the pointer did.
         pointer: PointerKind,
+        /// The modifiers held with it.
         modifiers: Modifiers,
     },
+    /// Pasted text.
     Paste {
+        /// The pasted text.
         text: String,
     },
     /// Committed text not tied to one key (ABI 1.141).
     Text {
+        /// The committed text.
         text: String,
     },
+    /// The widget gained or lost focus.
     Focus {
+        /// Whether the widget now has focus.
         focused: bool,
     },
 }

@@ -41,10 +41,13 @@ pub enum DocumentTabMode {
     Focus,
 }
 
+/// Whether an [`Editor`] holds one line or a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EditMode {
+    /// One line: line breaks become spaces and Enter submits.
     Field,
+    /// Multiple lines: Enter inserts a line break.
     Document,
 }
 
@@ -55,37 +58,56 @@ struct Snapshot {
     cursor: usize,
 }
 
+/// What an edit did.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EditEvent {
+    /// Nothing changed.
     Ignored,
+    /// Only the caret or selection moved.
     Selection,
+    /// The text changed.
     Changed,
+    /// The selection was copied; it holds the copied text.
     Copied(String),
+    /// The selection was cut; it holds the removed text.
     Cut(String),
+    /// Copy and cut are refused in a masked field.
     ClipboardUnavailable,
+    /// Enter submitted a valid field; it holds the value.
     Submitted(String),
+    /// The editor is read-only.
     ReadOnly,
+    /// The edit would exceed the size limit.
     LimitExceeded,
     /// The field's input restriction rejected the edit and kept the previous state.
     Restricted,
+    /// The edit or submission failed validation, with this message.
     ValidationError(&'static str),
 }
 
+/// A built-in validation rule for a field.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Validation {
+    /// No rule.
     #[default]
     None,
+    /// The value must not be empty.
     Required,
+    /// The value must be digits only.
     Digits,
+    /// The value's length must lie within a range.
     Length {
+        /// The fewest grapheme clusters allowed.
         min: usize,
+        /// The most grapheme clusters allowed.
         max: usize,
     },
 }
 
 impl Validation {
+    /// Check `value` against the rule, returning the failure message.
     pub fn check(self, value: &str) -> Result<(), &'static str> {
         self.rule().map_or(Ok(()), |rule| {
             rule.check(value).map_err(|failure| failure.message)
@@ -106,6 +128,20 @@ impl Validation {
     }
 }
 
+/// A text editor's value, caret, selection, history and options.
+///
+/// Mount it with [`Widget::editor`](crate::Widget::editor) or edit it directly.
+///
+/// ```
+/// use termite::{EditEvent, EditMode, Editor};
+///
+/// let mut editor = Editor::new(EditMode::Field, "Hello");
+/// assert_eq!(editor.cursor(), 5);
+/// assert_eq!(editor.insert(", world"), EditEvent::Changed);
+/// assert_eq!(editor.value(), "Hello, world");
+/// assert_eq!(editor.undo(), EditEvent::Changed);
+/// assert_eq!(editor.value(), "Hello");
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Editor {
     mode: EditMode,
@@ -118,7 +154,9 @@ pub struct Editor {
     /// so a re-added provider never reuses a revision an old ticket carries.
     completion_revision: u64,
     suggestion_menu: Option<crate::field_suggestion_menu::MenuState>,
+    /// Refuse edits while still allowing selection and copying.
     pub read_only: bool,
+    /// A built-in validation rule.
     pub validation: Validation,
     validators: Vec<crate::FieldValidator>,
     host_validation: crate::field_validation::HostValidation,
@@ -126,10 +164,15 @@ pub struct Editor {
     validate_on: Vec<crate::ValidationTrigger>,
     template: Option<crate::InputTemplate>,
     restriction: Option<crate::FieldRestriction>,
+    /// Text shown while the value is empty.
     pub placeholder: String,
+    /// Draw every character as this mask, as in a password field.
     pub mask: Option<char>,
+    /// The text Tab inserts in a document in the indent tab mode; four spaces by default.
     pub indent: String,
+    /// Show line numbers in a document.
     pub line_numbers: bool,
+    /// Wrap long lines at the editor's width.
     pub soft_wrap: bool,
     /// Claim Ctrl/Alt+Left/Right, Ctrl/Alt+Backspace/Delete and the readline
     /// Alt+B/F/D for word movement and deletion. Off by default, so these
@@ -137,6 +180,7 @@ pub struct Editor {
     pub word_movement: bool,
     tab_width: NonZeroU16,
     tab_mode: DocumentTabMode,
+    /// A built-in syntax highlighter.
     pub syntax: Option<EditorSyntax>,
     /// Optional style for every cell of the caret's source line, painted to
     /// the editor's right edge. Selection and the visible caret take priority.
@@ -198,6 +242,7 @@ pub(crate) enum ScrollAnchor {
 }
 
 impl Editor {
+    /// An editor in `mode` holding `value`, with the caret at the end.
     pub fn new(mode: EditMode, value: impl Into<String>) -> Self {
         let text = normalize(mode, &value.into());
         Self {
@@ -242,6 +287,7 @@ impl Editor {
         }
     }
 
+    /// Whether the editor holds one line or a document.
     pub fn mode(&self) -> EditMode {
         self.mode
     }
@@ -329,6 +375,7 @@ impl Editor {
             .expect("completion revisions exhausted")
     }
 
+    /// The text.
     pub fn value(&self) -> &str {
         &self.state.text
     }
@@ -336,6 +383,7 @@ impl Editor {
     pub fn cursor(&self) -> usize {
         self.state.cursor
     }
+    /// The selected byte range; empty when nothing is selected.
     pub fn selection(&self) -> Range<usize> {
         self.state.anchor.min(self.state.cursor)..self.state.anchor.max(self.state.cursor)
     }
@@ -630,6 +678,7 @@ impl Editor {
         self.completion.as_ref()?.visible()
     }
 
+    /// Replace the suggestions the editor offers.
     pub fn set_suggestions(&mut self, suggestions: Vec<String>) {
         self.suggestions = suggestions;
     }
@@ -731,6 +780,7 @@ impl Editor {
         event
     }
 
+    /// Replace the whole value with the suggestion at `index`. Ignored when there is none.
     pub fn apply_suggestion(&mut self, index: usize) -> EditEvent {
         let replacement = self.suggestions().nth(index).map(str::to_owned);
         if let Some(replacement) = replacement {
@@ -740,6 +790,7 @@ impl Editor {
         }
     }
 
+    /// Replace the selection with `value` as one edit.
     pub fn insert(&mut self, value: &str) -> EditEvent {
         self.replace(self.selection(), value)
     }
@@ -809,6 +860,7 @@ impl Editor {
         self.undo.push_back(state);
     }
 
+    /// Undo the last edit.
     pub fn undo(&mut self) -> EditEvent {
         if self.read_only {
             return EditEvent::ReadOnly;
@@ -823,6 +875,7 @@ impl Editor {
         }
     }
 
+    /// Redo the last undone edit.
     pub fn redo(&mut self) -> EditEvent {
         if self.read_only {
             return EditEvent::ReadOnly;
@@ -838,6 +891,7 @@ impl Editor {
         }
     }
 
+    /// Apply one input as an edit, caret movement or clipboard action.
     pub fn handle_input(&mut self, input: &InteractionInput) -> EditEvent {
         match input {
             InteractionInput::Paste { text } | InteractionInput::Text { text } => self.insert(text),

@@ -126,6 +126,14 @@ archived into `openspec/specs/` once delivered. Run `just spec` to validate.
   working.
 - **Docs track features.** Update `docs/support-matrix.md` and the relevant
   protocol document with each feature.
+- **Every public Rust item is documented.** The published crates deny
+  `missing_docs`, so a new public type, field, variant or function needs a
+  doc comment, and a new widget or node constructor needs a runnable
+  example. Mark an item behind a Cargo feature with
+  `#[cfg_attr(docsrs, doc(cfg(feature = "...")))]` so docs.rs shows the
+  feature it needs. `just doc-check` builds the documentation with warnings
+  as errors, with and without the optional features, and runs every
+  example, as CI does.
 - **README snippets are real files.** Each quick-start snippet in the README
   must match its source file byte for byte; `just snippets` checks this.
 

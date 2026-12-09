@@ -13,9 +13,33 @@ use crate::{
     panes::{Panes, pane_header_column},
 };
 
+/// Identifies a node in a view. Keys are unique within one view, and a component keeps its state across submissions while its key stays mounted.
 pub type Key = u64;
+/// Identifies an application action, such as the one a button reports in [`Event::Action`](crate::Event::Action).
 pub type ActionId = u64;
 
+/// One node of a declarative view: a layout container, text, a widget or chrome.
+///
+/// Build a view from the constructors below, refine nodes with the `with_*`,
+/// [`styled`](Node::styled), [`class`](Node::class) and
+/// [`identified`](Node::identified) builders, and hand the root to
+/// [`Session::submit`](crate::Session::submit).
+///
+/// ```
+/// use termite::{Node, Session, Size, Theme};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let view = Node::column(1, vec![
+///     Node::label(2, "Counter").class("title"),
+///     Node::row(3, vec![Node::button(4, "[-]", 1), Node::button(5, "[+]", 2)]),
+/// ]);
+/// let mut session = Session::headless(Size::new(20, 2), Theme::default())?;
+/// session.submit(view)?;
+/// let frame = session.draw()?;
+/// assert_eq!(frame.cell(0, 0).unwrap().symbol, "C");
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Node {
     pub(crate) key: Key,
@@ -109,21 +133,35 @@ pub(crate) enum Kind {
     List(Box<crate::StructuredList>),
 }
 
+/// Why a view, query or property change was rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ViewError {
+    /// Two nodes in the view share this key.
     DuplicateKey(Key),
+    /// The view is nested deeper than the supported depth.
     TooDeep,
+    /// The session ran out of component generation identifiers.
     TooManyMounts,
+    /// A grid has no rows or columns, or a child does not fit its tracks.
     InvalidGrid,
+    /// A text navigation target or viewport is not valid.
     InvalidTextTarget,
+    /// The widget at this key is not configured validly.
     InvalidWidget(Key),
+    /// No mounted component has this key.
     UnknownComponent(Key),
+    /// No mounted component matches the selector.
     QueryNoMatch,
+    /// A query matched a component of another kind.
     QueryKind {
+        /// The matched component.
         key: Key,
+        /// The kind the query asked for.
         expected: ComponentKind,
+        /// The kind the component has.
         actual: ComponentKind,
     },
+    /// The component with this key does not support the property or operation.
     UnsupportedProperty(Key),
 }
 
@@ -175,39 +213,166 @@ pub(crate) struct ValidatedView {
 }
 
 impl Node {
+    /// Lay out `children` left to right.
+    ///
+    /// ```
+    /// use termite::{Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::row(1, vec![Node::label(2, "left"), Node::label(3, "right")]);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn row(key: Key, children: Vec<Node>) -> Self {
         Self::new(key, Kind::Row(children))
     }
 
+    /// Lay out `children` top to bottom.
+    ///
+    /// ```
+    /// use termite::{Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::column(1, vec![Node::label(2, "top"), Node::label(3, "bottom")]);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn column(key: Key, children: Vec<Node>) -> Self {
         Self::new(key, Kind::Column(children))
     }
 
+    /// Plain text.
+    ///
+    /// ```
+    /// use termite::{Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::label(1, "Ready");
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn label(key: Key, text: impl Into<String>) -> Self {
         Self::new(key, Kind::Label(text.into()))
     }
 
+    /// Styled text spans.
+    ///
+    /// ```
+    /// use termite::{Node, RichText, TextSpan, TextStyle};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let bold = TextStyle { bold: Some(true), ..TextStyle::default() };
+    /// let text = RichText::new(vec![TextSpan::plain("Status: "), TextSpan::plain("ok").styled(bold)]);
+    /// let node = Node::rich_text(1, text);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn rich_text(key: Key, text: RichText) -> Self {
         Self::attributed_text(key, text.into())
     }
 
+    /// Styled text spans with links, inline actions and per-span attributes.
+    ///
+    /// ```
+    /// use termite::{AttributedRichText, AttributedTextSpan, Node, TextAttributeOverrides, TextSpan};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let italic = TextAttributeOverrides { italic: Some(true), ..TextAttributeOverrides::default() };
+    /// let text = AttributedRichText::new(vec![AttributedTextSpan {
+    ///     span: TextSpan::plain("emphasis"),
+    ///     attributes: italic,
+    /// }]);
+    /// let node = Node::attributed_text(1, text);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn attributed_text(key: Key, text: AttributedRichText) -> Self {
         Self::new(key, Kind::RichText(text))
     }
 
+    /// A one-row label followed by a thin bar for `position` out of `total`.
+    ///
+    /// ```
+    /// use termite::{LineGauge, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let gauge = LineGauge { position: 40, total: 100, ..LineGauge::default() };
+    /// let node = Node::line_gauge(1, gauge);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn line_gauge(key: Key, gauge: crate::LineGauge) -> Self {
         Self::new(key, Kind::LineGauge(Box::new(gauge)))
     }
 
     /// A one-row progress presentation with optional gradient and status slots.
+    ///
+    /// ```
+    /// use termite::{Node, ProgressBar};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::progress_bar(1, ProgressBar::new(30.0, Some(100.0)));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn progress_bar(key: Key, bar: crate::ProgressBar) -> Self {
         Self::new(key, Kind::ProgressBar(Box::new(bar)))
     }
 
+    /// A sparkline of samples.
+    ///
+    /// ```
+    /// use termite::{Node, Sparkline, SparklineSample};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let samples = [3, 5, 2, 8].map(SparklineSample::from).to_vec();
+    /// let node = Node::sparkline(1, Sparkline { samples, ..Sparkline::default() });
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn sparkline(key: Key, plot: crate::Sparkline) -> Self {
         Self::new(key, Kind::Sparkline(Box::new(plot)))
     }
 
+    /// Wrap `child` so the transition `id` drives its `property`: its position, size or colors.
+    ///
+    /// ```
+    /// use termite::{MotionProperty, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// // Transition 7 moves the label horizontally once it is started with
+    /// // `Session::start_transition`.
+    /// let node = Node::animated(1, 7, MotionProperty::X, Node::label(2, "sliding"));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn animated(key: Key, id: TransitionId, property: MotionProperty, child: Node) -> Self {
         Self::new(
             key,
@@ -221,6 +386,18 @@ impl Node {
 
     /// An oriented rule. Horizontal rules use one row and the allocated
     /// width; vertical rules use one column and the allocated height.
+    ///
+    /// ```
+    /// use termite::{Node, Rule, RuleStroke};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::rule(1, Rule::horizontal(RuleStroke::Double));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn rule(key: Key, rule: crate::Rule) -> Self {
         Self::new(key, Kind::Chrome(Chrome::Rule(rule)))
     }
@@ -228,6 +405,18 @@ impl Node {
     /// Large digits that display and retain a formatted string, such as
     /// `0012.5%`. Unsupported graphemes are painted literally on the bottom
     /// row. Strings with control characters are rejected when submitted.
+    ///
+    /// ```
+    /// use termite::{Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::formatted_digits(1, "12.5%");
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn formatted_digits(key: Key, text: impl Into<String>) -> Self {
         Self::new(key, Kind::Chrome(Chrome::FormattedDigits(text.into())))
     }
@@ -235,10 +424,35 @@ impl Node {
     /// A standalone loading indicator. Five dots animate on the session clock
     /// at the center of the clipped content box; reduced motion shows a static
     /// `Loading...` label instead.
+    ///
+    /// ```
+    /// use termite::{Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::loading_indicator(1);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn loading_indicator(key: Key) -> Self {
         Self::new(key, Kind::Chrome(Chrome::LoadingIndicator))
     }
 
+    /// Built-in chrome, such as the header, the footer or a key panel.
+    ///
+    /// ```
+    /// use termite::{Chrome, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::column(1, vec![Node::chrome(2, Chrome::Header), Node::chrome(3, Chrome::Separator)]);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn chrome(key: Key, chrome: Chrome) -> Self {
         match chrome {
             Chrome::Header => Self::header(key, crate::HeaderOptions::default()),
@@ -247,10 +461,37 @@ impl Node {
         }
     }
 
+    /// The application header, which shows the session title and subtitle.
+    ///
+    /// ```
+    /// use termite::{HeaderOptions, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::header(1, HeaderOptions { tall: true, ..HeaderOptions::default() });
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn header(key: Key, options: crate::HeaderOptions) -> Self {
         Self::header_with_action(key, options, None)
     }
 
+    /// The application header with an optional action, such as a menu button in its corner.
+    ///
+    /// ```
+    /// use termite::{HeaderAction, HeaderOptions, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let menu = HeaderAction { label: "Menu".into(), action: 9 };
+    /// let node = Node::header_with_action(1, HeaderOptions::default(), menu);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn header_with_action(
         key: Key,
         options: crate::HeaderOptions,
@@ -270,6 +511,20 @@ impl Node {
     }
 
     /// Opt in to styled header title and subtitle runs. The text keeps its inheritance.
+    ///
+    /// ```
+    /// use termite::{ChromeTextStyle, HeaderOptions, HeaderTitleStyles, Node, TextStyle};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let bold = ChromeTextStyle::new(TextStyle { bold: Some(true), ..TextStyle::default() });
+    /// let styles = HeaderTitleStyles { title: bold, ..HeaderTitleStyles::default() };
+    /// let node = Node::header(1, HeaderOptions::default()).with_header_title_styles(styles);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn with_header_title_styles(
         mut self,
         styles: impl Into<Option<crate::HeaderTitleStyles>>,
@@ -289,10 +544,37 @@ impl Node {
         self
     }
 
+    /// The application footer, which shows the key bindings of the focused context.
+    ///
+    /// ```
+    /// use termite::{FooterOptions, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::footer(1, FooterOptions::default());
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn footer(key: Key, options: crate::FooterOptions) -> Self {
         Self::footer_with_presentation(key, options, crate::FooterPresentation::default())
     }
 
+    /// The application footer with a presentation for its key hints.
+    ///
+    /// ```
+    /// use termite::{FooterOptions, FooterPresentation, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let compact = FooterPresentation { compact: true, ..FooterPresentation::default() };
+    /// let node = Node::footer_with_presentation(1, FooterOptions::default(), compact);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn footer_with_presentation(
         key: Key,
         options: crate::FooterOptions,
@@ -301,6 +583,20 @@ impl Node {
         Self::footer_with_groups(key, options, presentation, Vec::new())
     }
 
+    /// The application footer with explicit groups of key hints.
+    ///
+    /// ```
+    /// use termite::{FooterGroup, FooterOptions, FooterPresentation, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let arrows = FooterGroup { label: "Move".into(), actions: vec![1, 2], compact: true };
+    /// let node = Node::footer_with_groups(1, FooterOptions::default(), FooterPresentation::default(), vec![arrows]);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn footer_with_groups(
         key: Key,
         options: crate::FooterOptions,
@@ -320,6 +616,7 @@ impl Node {
         )
     }
 
+    /// Set or clear a footer's colors. Has no effect on other nodes.
     pub fn with_footer_palette(mut self, palette: impl Into<Option<crate::FooterPalette>>) -> Self {
         if let Kind::Footer(footer) = &mut self.kind {
             footer.palette = palette.into();
@@ -328,6 +625,18 @@ impl Node {
     }
 
     /// Opt in to independent shortcut and description styles and padding.
+    ///
+    /// ```
+    /// use termite::{FooterHintStyles, FooterOptions, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::footer(1, FooterOptions::default()).with_footer_hint_styles(FooterHintStyles::default());
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn with_footer_hint_styles(
         mut self,
         styles: impl Into<Option<crate::FooterHintStyles>>,
@@ -338,11 +647,41 @@ impl Node {
         self
     }
 
+    /// Panes in `mode`: tabs, a content switcher or collapsible sections. `active` names the pane shown first.
+    ///
+    /// ```
+    /// use termite::{Node, Pane, PaneMode};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let panes = vec![
+    ///     Pane { label: "One".into(), node: Node::label(2, "first") },
+    ///     Pane { label: "Two".into(), node: Node::label(3, "second") },
+    /// ];
+    /// let node = Node::panes(1, PaneMode::Tabs, panes, Some(2));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn panes(key: Key, mode: PaneMode, items: Vec<Pane>, active: Option<Key>) -> Self {
         Self::new(key, Kind::Panes(Panes::new(mode, items, active)))
     }
 
     /// Build a content switcher that can display no child.
+    ///
+    /// ```
+    /// use termite::{Node, Pane};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let panes = vec![Pane { label: "Log".into(), node: Node::label(2, "entries") }];
+    /// let node = Node::switcher_allowing_empty(1, panes, None);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn switcher_allowing_empty(key: Key, items: Vec<Pane>, active: Option<Key>) -> Self {
         let mut panes = Panes::new(PaneMode::Switcher, items, active);
         panes.allow_empty_selection = true;
@@ -367,6 +706,24 @@ impl Node {
         self
     }
 
+    /// Tabs with a configured tab strip.
+    ///
+    /// ```
+    /// use termite::{Node, Pane, TabStrip};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let panes = vec![
+    ///     Pane { label: "One".into(), node: Node::label(2, "first") },
+    ///     Pane { label: "Two".into(), node: Node::label(3, "second") },
+    /// ];
+    /// let strip = TabStrip { divider: Some("|".into()), ..TabStrip::default() };
+    /// let node = Node::tabs_with_strip(1, panes, Some(2), strip);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn tabs_with_strip(
         key: Key,
         items: Vec<Pane>,
@@ -379,14 +736,54 @@ impl Node {
     }
 
     /// Mount a list whose keyed items own measured content.
+    ///
+    /// ```
+    /// use termite::{ListItem, Node, StructuredList};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let list = StructuredList::new(vec![ListItem::label(2, "Inbox"), ListItem::label(3, "Sent")], 4);
+    /// let node = Node::structured_list(1, list);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn structured_list(key: Key, list: crate::StructuredList) -> Self {
         Self::new(key, Kind::List(Box::new(list)))
     }
 
+    /// Mount a stateful [`Widget`].
+    ///
+    /// ```
+    /// use termite::{EditMode, Editor, Node, Widget};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::widget(1, Widget::editor(Editor::new(EditMode::Field, "hello"), 1));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn widget(key: Key, widget: Widget) -> Self {
         Self::new(key, Kind::Widget(widget))
     }
 
+    /// A focusable button that reports `action` when Enter or a click presses it.
+    ///
+    /// ```
+    /// use termite::{Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// // Pressing it reports `Event::Action(3)`.
+    /// let node = Node::button(1, "Save", 3);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn button(key: Key, text: impl Into<String>, action: ActionId) -> Self {
         Self::new(
             key,
@@ -399,10 +796,45 @@ impl Node {
         )
     }
 
+    /// Place children on a grid of tracks.
+    ///
+    /// ```
+    /// use termite::{Grid, GridItem, Node, Track};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let cell = |key, column, row| GridItem { column, row, column_span: 1, row_span: 1, node: Node::label(key, "cell") };
+    /// let grid = Grid {
+    ///     columns: vec![Track::Cells(10), Track::Fraction(1)],
+    ///     rows: vec![Track::Cells(1), Track::Cells(1)],
+    ///     column_gap: 1,
+    ///     row_gap: 0,
+    ///     children: vec![cell(2, 0, 0), cell(3, 1, 1)],
+    /// };
+    /// let node = Node::grid(1, grid);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn grid(key: Key, grid: Grid) -> Self {
         Self::new(key, Kind::Grid(grid))
     }
 
+    /// Dock nodes to the edges around `content`.
+    ///
+    /// ```
+    /// use termite::{Dock, Edge, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let header = Dock { edge: Edge::Top, length: 1, node: Node::label(2, "Title") };
+    /// let node = Node::dock(1, vec![header], Node::label(3, "content"));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn dock(key: Key, docks: Vec<Dock>, content: Node) -> Self {
         Self::new(
             key,
@@ -413,6 +845,20 @@ impl Node {
         )
     }
 
+    /// Draw `overlays` over `base`, each at its offset from the node's top-left corner.
+    ///
+    /// ```
+    /// use termite::{Layer, Node, Size};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let badge = Layer { x: 2, y: 1, size: Size::new(5, 1), node: Node::label(3, "NEW") };
+    /// let node = Node::layers(1, Node::label(2, "base"), vec![badge]);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn layers(key: Key, base: Node, overlays: Vec<Layer>) -> Self {
         Self::new(
             key,
@@ -423,10 +869,42 @@ impl Node {
         )
     }
 
+    /// A scroll container showing `content`, which is `size` cells large, scrolled to `x` and `y`.
+    ///
+    /// ```
+    /// use termite::{Node, Size};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let lines: Vec<Node> = (0..20).map(|row| Node::label(10 + row, format!("line {row}"))).collect();
+    /// // Twenty rows of content, scrolled down by five.
+    /// let node = Node::scroll(1, Size::new(20, 20), 0, 5, Node::column(2, lines));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn scroll(key: Key, size: Size, x: u16, y: u16, content: Node) -> Self {
         Self::scroll_with_scrollbars(key, size, x, y, content, crate::Scrollbars::default())
     }
 
+    /// A scroll container with explicit scroll bar settings.
+    ///
+    /// ```
+    /// use termite::{Node, ScrollbarAxis, ScrollbarVisibility, Scrollbars, Size};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let bars = Scrollbars {
+    ///     vertical: ScrollbarAxis { visibility: ScrollbarVisibility::Always, thickness: 1 },
+    ///     ..Scrollbars::default()
+    /// };
+    /// let node = Node::scroll_with_scrollbars(1, Size::new(20, 40), 0, 0, Node::label(2, "tall"), bars);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn scroll_with_scrollbars(
         key: Key,
         size: Size,
@@ -448,11 +926,41 @@ impl Node {
     }
 
     /// Mount a logical buffer as a custom drawable node.
+    ///
+    /// ```
+    /// use termite::{CellBuffer, Node, Rect, RichText, Size, Style};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut buffer = CellBuffer::new(Size::new(6, 1)).expect("a small buffer");
+    /// let area = Rect::new(0, 0, 6, 1);
+    /// buffer.paint(&RichText::plain("cells"), area, area, Style::default());
+    /// let node = Node::cell_buffer(1, buffer);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn cell_buffer(key: Key, buffer: CellBuffer) -> Self {
         Self::new(key, Kind::Buffer(buffer))
     }
 
     /// Build a custom drawable node using a stateless painter or captured application state.
+    ///
+    /// ```
+    /// use termite::{Node, Rect, RichText, Size, Style};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::custom(1, Size::new(6, 1), |buffer| {
+    ///     let area = Rect::new(0, 0, 6, 1);
+    ///     buffer.paint(&RichText::plain("drawn"), area, area, Style::default());
+    /// })?;
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn custom(
         key: Key,
         size: Size,
@@ -463,16 +971,62 @@ impl Node {
         Ok(Self::cell_buffer(key, buffer))
     }
 
+    /// A drawing of shapes.
+    ///
+    /// ```
+    /// use termite::{Drawing, DrawingCommand, DrawingShape, Node, Point};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let line = DrawingShape::Line { from: Point { x: 0, y: 0 }, to: Point { x: 9, y: 4 } };
+    /// let drawing = Drawing { columns: 10, rows: 5, commands: vec![DrawingCommand::new(line)] };
+    /// let node = Node::drawing(1, drawing);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn drawing(key: Key, drawing: Drawing) -> Self {
         Self::new(key, Kind::Drawing(drawing.into()))
     }
 
     /// Show a raster image that fits the node's laid-out area.
+    ///
+    /// ```
+    /// use termite::{Image, ImageView, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// // A 2 by 2 image of opaque red pixels.
+    /// let image = Image::from_rgba(2, 2, [255, 0, 0, 255].repeat(4)).expect("valid pixels");
+    /// let node = Node::image(1, ImageView::new(image).with_alt("red square"));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn image(key: Key, image: crate::ImageView) -> Self {
         Self::new(key, Kind::Image(Box::new(image)))
     }
 
     /// Draw cell commands and marker batches in their supplied order.
+    ///
+    /// ```
+    /// use termite::{DrawingShape, DrawingStep, MarkerBatch, MarkerMode, MarkerShape, Node, Point, Size, TextStyle};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let circle = MarkerShape {
+    ///     geometry: DrawingShape::Circle { center: Point { x: 10, y: 10 }, radius: 8 },
+    ///     style: TextStyle::default(),
+    /// };
+    /// let batch = MarkerBatch { mode: MarkerMode::Braille, shapes: vec![circle] };
+    /// let node = Node::drawing_with_steps(1, Size::new(12, 6), vec![DrawingStep::Markers(batch)]);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn drawing_with_steps(key: Key, size: Size, steps: Vec<DrawingStep>) -> Self {
         Self::new(
             key,
@@ -485,6 +1039,32 @@ impl Node {
     }
 
     /// Apply the given named markers to chart series in dataset order.
+    ///
+    /// ```
+    /// use termite::{Chart, ChartPoint, ChartRange, ChartSeries, MarkerMode, Node, SeriesKind};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let chart = Chart {
+    ///     x: ChartRange { min: 0, max: 10 },
+    ///     y: ChartRange { min: 0, max: 10 },
+    ///     rows: 6,
+    ///     legend: false,
+    ///     x_label: None,
+    ///     y_label: None,
+    ///     series: vec![ChartSeries {
+    ///         name: "load".into(),
+    ///         kind: SeriesKind::Line,
+    ///         points: vec![ChartPoint { x: 0, y: 2 }, ChartPoint { x: 10, y: 8 }],
+    ///         marker: None,
+    ///     }],
+    /// };
+    /// let node = Node::chart_with_markers(1, chart, vec![Some(MarkerMode::Braille)]);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn chart_with_markers(key: Key, chart: Chart, modes: Vec<Option<MarkerMode>>) -> Self {
         Self::new(
             key,
@@ -496,11 +1076,38 @@ impl Node {
     }
 
     /// Draw a chart with measured ticks, an overlay legend and fractional datasets.
+    ///
+    /// ```
+    /// use termite::{ChartAxis, ChartDataset, ChartDatasetKind, ChartPresentation, Node, RichText};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let chart = ChartPresentation::new(8, ChartAxis::new(0.0, 10.0), ChartAxis::new(0.0, 1.0))
+    ///     .with_dataset(ChartDataset::new(ChartDatasetKind::Line, [(0.0, 0.2), (5.0, 0.9), (10.0, 0.4)]).with_name(RichText::plain("cpu")));
+    /// let node = Node::chart_presentation(1, chart);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn chart_presentation(key: Key, chart: crate::ChartPresentation) -> Self {
         Self::new(key, Kind::ChartPresentation(Box::new(chart)))
     }
 
     /// Draw grouped, stacked or 100% stacked bars by category.
+    ///
+    /// ```
+    /// use termite::{BarChart, BarSeries, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let chart = BarChart::new(6).with_categories(["a", "b"]).with_series(BarSeries::new([2.0, 4.0]));
+    /// let node = Node::bar_chart(1, chart);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn bar_chart(key: Key, chart: crate::BarChart) -> Self {
         Self::new(
             key,
@@ -509,6 +1116,18 @@ impl Node {
     }
 
     /// Bin raw samples and draw them as adjacent bars.
+    ///
+    /// ```
+    /// use termite::{Histogram, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::histogram(1, Histogram::new(6, [1.0, 1.5, 2.0, 4.0, 4.5]));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn histogram(key: Key, histogram: crate::Histogram) -> Self {
         Self::new(
             key,
@@ -517,6 +1136,18 @@ impl Node {
     }
 
     /// Draw a grid of values through a sequential color scale.
+    ///
+    /// ```
+    /// use termite::{Heatmap, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::heatmap(1, Heatmap::new([[Some(0.0), Some(1.0)], [Some(0.5), None]]));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn heatmap(key: Key, heatmap: crate::Heatmap) -> Self {
         Self::new(
             key,
@@ -526,12 +1157,38 @@ impl Node {
 
     /// Draw short text, such as a clock or a headline number, as large
     /// block-character glyphs that fall back to plain text when too small.
+    ///
+    /// ```
+    /// use termite::{BigText, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::big_text(1, BigText::new("12:30"));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn big_text(key: Key, text: crate::BigText) -> Self {
         Self::new(key, Kind::BigText(Box::new(text)))
     }
 
     /// Draw a focusable chart presentation with a crosshair, tooltip, zoom
     /// and pan. See [`crate::ChartInteraction`].
+    ///
+    /// ```
+    /// use termite::{ChartAxis, ChartDataset, ChartDatasetKind, ChartInteraction, ChartPresentation, Node};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let chart = ChartPresentation::new(8, ChartAxis::new(0.0, 10.0), ChartAxis::new(0.0, 1.0))
+    ///     .with_dataset(ChartDataset::new(ChartDatasetKind::Line, [(0.0, 0.2), (10.0, 0.4)]));
+    /// let node = Node::interactive_chart(1, chart, ChartInteraction::new());
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn interactive_chart(
         key: Key,
         chart: crate::ChartPresentation,
@@ -541,10 +1198,36 @@ impl Node {
     }
 
     /// Draw a pie or donut chart with a legend of percentages.
+    ///
+    /// ```
+    /// use termite::{Node, PieChart, PieSlice};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let node = Node::pie_chart(1, PieChart::new(8, [PieSlice::new("used", 3.0), PieSlice::new("free", 1.0)]));
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn pie_chart(key: Key, chart: crate::PieChart) -> Self {
         Self::new(key, Kind::PieChart(Box::new(chart)))
     }
 
+    /// Draw text commands at offsets from the node's top-left corner.
+    ///
+    /// ```
+    /// use termite::{DrawText, Node, Style};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let text = |x, y, text: &str| DrawText { x, y, text: text.into(), style: Style::default() };
+    /// let node = Node::canvas(1, vec![text(0, 0, "top left"), text(4, 2, "below")]);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn canvas(key: Key, commands: Vec<DrawText>) -> Self {
         Self::new(key, Kind::Canvas(commands))
     }
@@ -580,16 +1263,19 @@ impl Node {
         self
     }
 
+    /// Set the node's inline style, which overrides stylesheet rules.
     pub fn styled(mut self, style: Style) -> Self {
         self.style = Some(style);
         self
     }
 
+    /// Set the node's stylesheet id, matched by `#id` selectors.
     pub fn identified(mut self, id: impl Into<String>) -> Self {
         self.selector_id = Some(id.into());
         self
     }
 
+    /// Add a stylesheet class, matched by `.class` selectors.
     pub fn class(mut self, class: impl Into<String>) -> Self {
         self.classes.push(class.into());
         self
@@ -654,6 +1340,7 @@ impl Node {
         self.with_attributed_border_title(title.into())
     }
 
+    /// Draw a single line of attributed rich text on the top border edge.
     pub fn with_attributed_border_title(mut self, title: AttributedRichText) -> Self {
         self.border_title = Some(title);
         self
@@ -664,13 +1351,12 @@ impl Node {
         self.with_attributed_border_subtitle(subtitle.into())
     }
 
+    /// Draw a single line of attributed rich text on the bottom border edge.
     pub fn with_attributed_border_subtitle(mut self, subtitle: AttributedRichText) -> Self {
         self.border_subtitle = Some(subtitle);
         self
     }
 
-    /// Show styled content in an automatic tooltip after the pointer dwells over this
-    /// component or a descendant without content of its own.
     /// Override the node's accessibility semantics: its role, name,
     /// description, value text, live politeness and relationships, or hide
     /// a decorative node and its subtree. Rendering is unchanged.
@@ -684,6 +1370,8 @@ impl Node {
         self.accessible.as_deref()
     }
 
+    /// Show styled content in an automatic tooltip after the pointer dwells over this
+    /// component or a descendant without content of its own.
     pub fn with_tooltip(mut self, tooltip: impl Into<AttributedRichText>) -> Self {
         self.tooltip = Some(tooltip.into());
         self

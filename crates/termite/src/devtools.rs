@@ -69,15 +69,19 @@ impl Default for DevtoolsOptions {
 /// The state of the live inspector.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DevtoolsStatus {
+    /// Whether the inspector is running.
     pub active: bool,
     /// Whether this session serves the browser inspector.
     pub server: bool,
     /// The inspector URL with its access token, while the server runs.
     pub url: Option<String>,
+    /// Whether terminal inspect mode is on.
     pub inspect_mode: bool,
+    /// The component selected in the inspector.
     pub selected: Option<Key>,
     /// The level whose contrast findings the terminal overlay marks.
     pub contrast_overlay: Option<crate::contrast::Level>,
+    /// The most events the log keeps.
     pub event_limit: usize,
     /// Events currently retained in the log.
     pub events: usize,
@@ -112,8 +116,11 @@ pub struct DevtoolsEvent {
     pub sequence: u64,
     /// The session clock in milliseconds when the event was recorded.
     pub time_ms: u64,
+    /// What happened.
     pub kind: DevtoolsEventKind,
+    /// The component involved, if any.
     pub key: Option<Key>,
+    /// Details of the event as JSON.
     pub detail: Value,
 }
 
@@ -134,6 +141,7 @@ pub enum FramePass {
 pub struct FrameTiming {
     /// The frame's number since the inspector started.
     pub sequence: u64,
+    /// How the frame was produced.
     pub pass: FramePass,
     /// Microseconds spent arranging and painting the frame.
     pub render_us: u64,
@@ -144,12 +152,19 @@ pub struct FrameTiming {
 /// A mounted component in the inspector tree, in depth-first order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DevtoolsNode {
+    /// The component's key.
     pub key: Key,
+    /// The component's mount generation.
     pub generation: u64,
+    /// The component's kind, as a lowercase name.
     pub kind: &'static str,
+    /// The component's stylesheet id.
     pub id: Option<String>,
+    /// The component's stylesheet classes.
     pub classes: Vec<String>,
+    /// The parent's key, or `None` for the root.
     pub parent: Option<Key>,
+    /// The depth in the tree; the root is 0.
     pub depth: usize,
     /// The arranged bounds as `[x, y, width, height]`, while displayed.
     pub bounds: Option<[i64; 4]>,
@@ -158,8 +173,11 @@ pub struct DevtoolsNode {
 /// One declaration of a matched stylesheet rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StyleDeclaration {
+    /// The property name.
     pub property: String,
+    /// The declared value.
     pub value: String,
+    /// Whether the declaration is `!important`.
     pub important: bool,
     /// Whether this declaration supplies the final value of its property.
     pub applied: bool,
@@ -174,25 +192,35 @@ pub struct StyleRule {
     pub selector: String,
     /// Selector specificity as `[ids, classes and states, kinds]`.
     pub specificity: [usize; 3],
+    /// The rule's declarations.
     pub declarations: Vec<StyleDeclaration>,
 }
 
 /// The final value of one authored property.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StyleValue {
+    /// The property name.
     pub property: String,
+    /// The winning value.
     pub value: String,
+    /// Whether the winning declaration is `!important`.
     pub important: bool,
+    /// The selector of the rule that supplied it.
     pub selector: String,
+    /// The rule's position in the stylesheet.
     pub rule: usize,
 }
 
 /// How the stylesheet styles one component.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ComputedStyle {
+    /// The component's key.
     pub key: Key,
+    /// The component's kind, as a lowercase name.
     pub kind: &'static str,
+    /// The component's stylesheet id.
     pub id: Option<String>,
+    /// The component's stylesheet classes.
     pub classes: Vec<String>,
     /// Whether the component carries an inline style, which only
     /// `!important` declarations override.
@@ -208,15 +236,21 @@ pub struct ComputedStyle {
 /// The colors and weight of a painted cell.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PaintedCell {
+    /// The cell's column.
     pub column: u16,
+    /// The cell's row.
     pub row: u16,
+    /// The cell's text.
     pub symbol: String,
     /// The encoded color, as `inspect_cell` reports it.
     pub foreground: u32,
+    /// The encoded background color.
     pub background: u32,
     /// The color as a CSS hex value for display.
     pub foreground_css: String,
+    /// The background color as a CSS hex value.
     pub background_css: String,
+    /// Whether the cell is bold.
     pub bold: bool,
 }
 
@@ -387,6 +421,7 @@ impl Session {
         Ok(self.devtools.take().is_some())
     }
 
+    /// The inspector's state.
     pub fn devtools_status(&self) -> DevtoolsStatus {
         let servers = running_servers();
         match self.devtools.as_deref() {

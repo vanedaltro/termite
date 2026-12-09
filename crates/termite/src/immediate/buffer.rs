@@ -19,9 +19,13 @@ use crate::{
 /// ```
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct CellStyle {
+    /// The text color; `None` keeps the current one.
     pub foreground: Option<Color>,
+    /// The background color; `None` keeps the current one.
     pub background: Option<Color>,
+    /// Bold or not; `None` keeps the current weight.
     pub bold: Option<bool>,
+    /// Inline attributes to set or clear.
     pub attributes: TextAttributeOverrides,
 }
 
@@ -56,46 +60,55 @@ impl CellStyle {
         }
     }
 
+    /// Set the text color.
     pub const fn fg(mut self, color: Color) -> Self {
         self.foreground = Some(color);
         self
     }
 
+    /// Set the background color.
     pub const fn bg(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
+    /// Make the text bold.
     pub const fn bold(mut self) -> Self {
         self.bold = Some(true);
         self
     }
 
+    /// Make the text not bold.
     pub const fn not_bold(mut self) -> Self {
         self.bold = Some(false);
         self
     }
 
+    /// Make the text dim.
     pub const fn dim(mut self) -> Self {
         self.attributes.dim = Some(true);
         self
     }
 
+    /// Make the text italic.
     pub const fn italic(mut self) -> Self {
         self.attributes.italic = Some(true);
         self
     }
 
+    /// Underline the text with a single line.
     pub const fn underlined(mut self) -> Self {
         self.attributes.underline = Some(Underline::Single);
         self
     }
 
+    /// Swap the foreground and background.
     pub const fn reversed(mut self) -> Self {
         self.attributes.reverse = Some(true);
         self
     }
 
+    /// Strike the text through.
     pub const fn crossed_out(mut self) -> Self {
         self.attributes.strike = Some(true);
         self
@@ -241,6 +254,7 @@ impl Buffer {
         buffer
     }
 
+    /// The area the buffer covers.
     pub const fn area(&self) -> Rect {
         self.area
     }
@@ -487,10 +501,12 @@ impl CellMut<'_> {
         self
     }
 
+    /// Set the cell's text color.
     pub fn set_fg(&mut self, color: Color) -> &mut Self {
         self.set_style(CellStyle::new().fg(color))
     }
 
+    /// Set the cell's background.
     pub fn set_bg(&mut self, color: Color) -> &mut Self {
         self.set_style(CellStyle::new().bg(color))
     }

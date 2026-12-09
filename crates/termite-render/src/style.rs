@@ -1,65 +1,101 @@
 use alloc::string::String;
 
+/// A terminal color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Color {
+    /// The terminal's default color.
     #[default]
     Default,
+    /// The named white.
     White,
+    /// The named cyan.
     Cyan,
+    /// An entry of the 256-color palette.
     Indexed(u8),
+    /// A 24-bit color: red, green and blue.
     Rgb(u8, u8, u8),
 }
 
+/// The resolved colors and weight of a cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Style {
+    /// The text color.
     pub foreground: Color,
+    /// The background color.
     pub background: Color,
+    /// Whether the text is bold.
     pub bold: bool,
 }
 
+/// An underline style.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Underline {
+    /// No underline.
     #[default]
     None,
+    /// A single line.
     Single,
+    /// A double line.
     Double,
 }
 
+/// A blink rate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Blink {
+    /// No blinking.
     #[default]
     None,
+    /// Slow blinking.
     Slow,
+    /// Rapid blinking.
     Rapid,
 }
 
 /// Resolved attributes for a complete terminal glyph. Bold remains in `Style`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TextAttributes {
+    /// Dim.
     pub dim: bool,
+    /// Italic.
     pub italic: bool,
+    /// A line above the text.
     pub overline: bool,
+    /// The underline style.
     pub underline: Underline,
+    /// The underline color.
     pub underline_color: Color,
+    /// The blink rate.
     pub blink: Blink,
+    /// Swapped foreground and background.
     pub reverse: bool,
+    /// Invisible text.
     pub hidden: bool,
+    /// A line through the text.
     pub strike: bool,
 }
 
 /// Inline overrides. `None` inherits the corresponding surrounding value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TextAttributeOverrides {
+    /// Dim.
     pub dim: Option<bool>,
+    /// Italic.
     pub italic: Option<bool>,
+    /// A line above the text.
     pub overline: Option<bool>,
+    /// The underline style.
     pub underline: Option<Underline>,
+    /// The underline color.
     pub underline_color: Option<Color>,
+    /// The blink rate.
     pub blink: Option<Blink>,
+    /// Swapped foreground and background.
     pub reverse: Option<bool>,
+    /// Invisible text.
     pub hidden: Option<bool>,
+    /// A line through the text.
     pub strike: Option<bool>,
 }
 
@@ -80,6 +116,7 @@ impl From<TextAttributes> for TextAttributeOverrides {
 }
 
 impl TextAttributeOverrides {
+    /// Overrides that clear every attribute.
     pub const CLEAR: Self = Self {
         dim: Some(false),
         italic: Some(false),
@@ -92,6 +129,7 @@ impl TextAttributeOverrides {
         strike: Some(false),
     };
 
+    /// Lay the overrides over `inherited`.
     pub fn apply(self, inherited: TextAttributes) -> TextAttributes {
         TextAttributes {
             dim: self.dim.unwrap_or(inherited.dim),
@@ -140,7 +178,9 @@ impl TextAttributeOverrides {
 /// Colors, bold, and additional attributes for logical cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AttributedStyle {
+    /// The colors and weight.
     pub style: Style,
+    /// The other attributes.
     pub attributes: TextAttributes,
 }
 
@@ -153,10 +193,12 @@ impl From<Style> for AttributedStyle {
     }
 }
 
+/// One terminal cell: a grapheme, its style and its width.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cell {
     /// Empty for a continuation column of a wide glyph.
     pub symbol: String,
+    /// The colors and weight.
     pub style: Style,
     /// Zero for a continuation. Otherwise the number of occupied columns.
     pub width: u16,

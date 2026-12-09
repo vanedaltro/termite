@@ -18,13 +18,20 @@ pub enum RuleOrientation {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RuleStroke {
+    /// `-` and `|`.
     Ascii,
+    /// Dashed lines: `╍` and `╏`.
     Dashed,
+    /// Double lines: `═` and `║`.
     Double,
+    /// Heavy lines: `━` and `┃`.
     Heavy,
+    /// Light lines: `─` and `│`.
     #[default]
     Solid,
+    /// Full blocks: `█`.
     Thick,
+    /// No glyph; only the background is painted.
     #[serde(alias = "hidden", alias = "none")]
     Blank,
 }
@@ -32,11 +39,14 @@ pub enum RuleStroke {
 /// An oriented line used to separate content.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Rule {
+    /// Whether the rule runs across or down.
     pub orientation: RuleOrientation,
+    /// The glyph the rule repeats.
     pub stroke: RuleStroke,
 }
 
 impl Rule {
+    /// A horizontal rule.
     pub const fn horizontal(stroke: RuleStroke) -> Self {
         Self {
             orientation: RuleOrientation::Horizontal,
@@ -44,6 +54,7 @@ impl Rule {
         }
     }
 
+    /// A vertical rule.
     pub const fn vertical(stroke: RuleStroke) -> Self {
         Self {
             orientation: RuleOrientation::Vertical,

@@ -53,6 +53,7 @@ impl Level {
         ratio >= self.ratio()
     }
 
+    /// The level's lowercase name.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Aa => "aa",
@@ -116,12 +117,16 @@ pub fn known_rgb(color: Color) -> Option<[u8; 3]> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Deficiency {
+    /// Red-blind: no long-wavelength cones.
     Protanopia,
+    /// Green-blind: no medium-wavelength cones.
     Deuteranopia,
+    /// Blue-blind: no short-wavelength cones.
     Tritanopia,
 }
 
 impl Deficiency {
+    /// Every simulated deficiency.
     pub const ALL: [Self; 3] = [Self::Protanopia, Self::Deuteranopia, Self::Tritanopia];
 
     /// Machado, Oliveira and Fernandes (2009), severity 1.0, applied to
@@ -146,6 +151,7 @@ impl Deficiency {
         }
     }
 
+    /// The deficiency's lowercase name.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Protanopia => "protanopia",
@@ -191,7 +197,9 @@ pub const SEVERITY_SEPARATION: f64 = 0.09;
 pub struct Separation {
     /// The OKLab distance.
     pub distance: f64,
+    /// The simulated deficiency.
     pub deficiency: Deficiency,
+    /// The two severity tokens that are closest.
     pub pair: [&'static str; 2],
 }
 
@@ -217,6 +225,7 @@ pub struct ContrastPair {
     pub background: String,
     /// The measured colours, after the session's colour conversion.
     pub foreground_color: Color,
+    /// The measured background colour.
     pub background_color: Color,
     /// The ratio, or `None` when a colour comes from the terminal's palette.
     pub ratio: Option<f64>,
@@ -229,9 +238,11 @@ pub struct ContrastPair {
 /// The result of a palette check.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ContrastReport {
+    /// The level checked against.
     pub level: Level,
     /// Whether every pair that is not exempt is known and meets the level.
     pub pass: bool,
+    /// Every measured pair.
     pub pairs: Vec<ContrastPair>,
     /// The closest severity colours under simulated colour-vision
     /// deficiencies, when all three are known.
@@ -340,15 +351,18 @@ pub struct ContrastFinding {
     /// The painted colours, after the session's colour conversion and with
     /// reverse video applied.
     pub foreground: Color,
+    /// The painted background colour.
     pub background: Color,
     /// The ratio, or `None` when a colour comes from the terminal's palette.
     pub ratio: Option<f64>,
+    /// The run's text.
     pub text: String,
 }
 
 /// The result of a frame audit.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ContrastAudit {
+    /// The level audited against.
     pub level: Level,
     /// Runs whose known ratio is below the level.
     pub findings: Vec<ContrastFinding>,

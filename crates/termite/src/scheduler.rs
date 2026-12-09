@@ -8,6 +8,7 @@ use std::{
 
 use crate::{ComponentId, Error};
 
+/// Identifies a timer or worker within its session.
 pub type TaskId = u64;
 
 /// Scheduling options for a one-shot or repeating owner-scoped timer.
@@ -39,25 +40,40 @@ pub enum TimerMissedTicks {
 /// State of a pending timer on the session clock.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct TimerInfo {
+    /// The timer's id.
     pub ticket: TaskId,
+    /// The component that owns the timer.
     pub owner: ComponentId,
+    /// The name the timer was scheduled with, if any.
     pub name: Option<String>,
+    /// Whether the timer is paused.
     pub paused: bool,
+    /// When the next tick is due on the session clock, if it is scheduled.
     pub deadline: Option<Duration>,
+    /// Ticks left before the timer stops, or `None` for no limit.
     pub remaining: Option<u64>,
+    /// Ticks delivered so far.
     pub delivered: u64,
+    /// Overdue ticks discarded so far.
     pub skipped: u64,
+    /// How the timer handles deadlines that have already passed.
     pub missed_ticks: TimerMissedTicks,
 }
 
 /// Timing details captured when a timer event is delivered.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct TimerTick {
+    /// The name the timer was scheduled with, if any.
     pub name: Option<String>,
+    /// When the tick was due on the session clock.
     pub deadline: Duration,
+    /// When the session observed the tick on its clock.
     pub observed: Duration,
+    /// Ticks delivered so far, including this one.
     pub delivered: u64,
+    /// Overdue ticks discarded so far.
     pub skipped: u64,
+    /// Ticks left before the timer stops, or `None` for no limit.
     pub remaining: Option<u64>,
 }
 
@@ -73,27 +89,45 @@ pub enum TimerControl {
     Reset,
 }
 
+/// How a worker finished.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkResult {
+    /// The worker succeeded with this value.
     Completed(u64),
+    /// The worker failed with this message.
     Failed(String),
+    /// The worker was cancelled before it finished.
     Cancelled,
 }
 
+/// A timer tick, worker result or scroll completion for the application.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeEvent {
+    /// A timer is due.
     Timer {
+        /// The timer's id.
         id: TaskId,
+        /// The component that owns the timer.
         owner: ComponentId,
+        /// The action the timer was scheduled with.
         action: u64,
     },
+    /// A worker finished, failed or was cancelled.
     Worker {
+        /// The worker's id.
         id: TaskId,
+        /// The component that owns the worker.
         owner: ComponentId,
+        /// How it finished.
         result: WorkResult,
     },
     /// Every axis of an animated scroll or reveal reached its destination.
-    ScrollComplete { owner: ComponentId, action: u64 },
+    ScrollComplete {
+        /// The scrolled component.
+        owner: ComponentId,
+        /// The action the scroll was started with.
+        action: u64,
+    },
 }
 
 /// Worker grouping and replacement policy.
@@ -108,40 +142,55 @@ pub struct WorkerOptions {
 /// A worker awaiting completion or cancellation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct WorkerInfo {
+    /// The worker's id.
     pub ticket: TaskId,
+    /// The component that owns the worker.
     pub owner: ComponentId,
+    /// The worker's group within its owner, or `None` for the unnamed group.
     pub group: Option<u64>,
 }
 
 /// Worker launch and state notification controls for host work.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct WorkerLaunch {
+    /// Start the worker as pending; it runs once the application starts it.
     pub deferred: bool,
+    /// Report the worker's state changes as [`WorkerStatusEvent`]s.
     pub notify: bool,
 }
 
+/// A worker's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkerStatus {
+    /// Waiting to start.
     Pending,
+    /// Running.
     Running,
+    /// Finished with a value.
     Success,
+    /// Finished with a failure.
     Error,
+    /// Cancelled.
     Cancelled,
 }
 
 /// A worker state snapshot or a state transition in ticket and mount scope.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct WorkerStatusEvent {
+    /// The worker.
     #[serde(flatten)]
     pub worker: WorkerInfo,
+    /// Its state.
     pub state: WorkerStatus,
 }
 
 /// A worker's progress in application-defined units.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WorkerProgress {
+    /// Steps completed so far.
     pub completed_steps: u64,
+    /// The total number of steps, or `None` when it is not known.
     pub total_steps: Option<u64>,
 }
 
@@ -166,7 +215,9 @@ impl WorkerProgress {
     deny_unknown_fields
 )]
 pub enum WorkerTotal {
+    /// The worker has this many steps in total.
     Known(u64),
+    /// The total is not known.
     Indeterminate,
 }
 
@@ -176,12 +227,14 @@ enum WorkerState {
     Cancelled,
 }
 
+/// A cloneable, thread-safe flag that reports whether a worker was cancelled.
 #[derive(Clone)]
 pub struct Cancellation {
     state: Arc<Mutex<WorkerState>>,
 }
 
 impl Cancellation {
+    /// Whether the worker was cancelled.
     pub fn is_cancelled(&self) -> bool {
         matches!(
             *self.state.lock().expect("worker state"),
@@ -205,6 +258,7 @@ impl WorkerContext {
         }
     }
 
+    /// A cancellation flag for this worker that can move to other threads.
     pub fn cancellation(&self) -> Cancellation {
         self.cancellation.clone()
     }

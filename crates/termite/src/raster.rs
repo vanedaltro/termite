@@ -68,14 +68,23 @@ impl Raster {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MarkerMode {
+    /// `•` in each cell.
     Dot,
+    /// `█` in each cell.
     Block,
+    /// `▄` in each cell.
     Bar,
+    /// This glyph in each cell.
     Custom(char),
+    /// Half blocks: one column and two rows per cell.
     HalfBlock,
+    /// Quadrant blocks: two columns and two rows per cell.
     Quadrant,
+    /// Sextant blocks: two columns and three rows per cell.
     Sextant,
+    /// Braille dots: two columns and four rows per cell.
     Braille,
+    /// Octant blocks: two columns and four rows per cell.
     Octant,
 }
 

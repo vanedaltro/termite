@@ -17,24 +17,33 @@ use crate::{
     widget::ScrollMovement,
 };
 
+/// A column of a [`Table`].
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TableColumn {
+    /// The column's key, unique in the table.
     pub key: Key,
+    /// The header text.
     pub header: String,
+    /// The width in cells; at least 1. [`Table::with_auto_columns`] measures it instead.
     pub width: u16,
+    /// The footer text, shown when the table has a footer.
     pub footer: Option<String>,
 }
 
+/// A row of a [`Table`].
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TableRow {
+    /// The row's key, unique in the table.
     pub key: Key,
+    /// The cell text, keyed by column.
     #[serde(deserialize_with = "deserialize_cells")]
     pub cells: BTreeMap<Key, String>,
 }
 
 impl TableRow {
+    /// A row with `key` and cell text keyed by column.
     pub fn new(key: Key, cells: impl IntoIterator<Item = (Key, String)>) -> Self {
         Self {
             key,
@@ -59,12 +68,16 @@ where
     Ok(cells)
 }
 
+/// What a table's cursor selects.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TableSelection {
+    /// One cell.
     #[default]
     Cell,
+    /// A whole row.
     Row,
+    /// A whole column.
     Column,
 }
 
@@ -72,7 +85,9 @@ pub enum TableSelection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TableCursorPriority {
+    /// The cursor's color wins.
     Cursor,
+    /// The cell span's color wins.
     Cell,
 }
 
@@ -88,8 +103,11 @@ impl TableCursorPriority {
 /// Selection styling and independent foreground and background color priorities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TableCursorStyle {
+    /// The selection's style.
     pub style: TextStyle,
+    /// Which foreground wins.
     pub foreground_priority: TableCursorPriority,
+    /// Which background wins.
     pub background_priority: TableCursorPriority,
 }
 
@@ -107,24 +125,32 @@ impl Default for TableCursorStyle {
     }
 }
 
+/// The selected row and column; `None` on an axis the selection spans.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct TablePosition {
+    /// The selected row's key.
     pub row: Option<Key>,
+    /// The selected column's key.
     pub column: Option<Key>,
 }
 
 /// A row can reserve terminal lines or measure wrapped cell content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TableRowHeight {
+    /// This many lines.
     Fixed(u16),
+    /// As many lines as the tallest wrapped cell needs.
     Auto,
 }
 
 /// Optional alternation for body rows and a separate style for pinned rows.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TableRowStyles {
+    /// The style of even body rows.
     pub even: TextStyle,
+    /// The style of odd body rows.
     pub odd: TextStyle,
+    /// The style of pinned rows.
     pub pinned: TextStyle,
 }
 
@@ -132,9 +158,12 @@ pub struct TableRowStyles {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TableSort {
+    /// The column to sort by.
     pub column: Key,
+    /// Sort from largest to smallest.
     #[serde(default)]
     pub descending: bool,
+    /// Compare the cells as numbers instead of text.
     #[serde(default)]
     pub numeric: bool,
 }
@@ -247,10 +276,12 @@ const WRAPPED_CELL: TextFlow = TextFlow {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TableRowLabels {
+    /// The labels, keyed by row.
     #[serde(deserialize_with = "deserialize_cells")]
     pub labels: BTreeMap<Key, String>,
     /// A fixed content width, or `None` to fit the longest label.
     pub width: Option<u16>,
+    /// Whether the label band is shown.
     pub visible: bool,
 }
 
@@ -264,14 +295,21 @@ impl Default for TableRowLabels {
     }
 }
 
+/// How a [`Table`] is laid out and what it selects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TableOptions {
+    /// The height in rows, including the header and footer; at least 1. Defaults to 6.
     pub height: u16,
+    /// Body rows pinned at the top while the rest scroll.
     pub pinned_rows: usize,
+    /// Columns pinned at the left while the rest scroll.
     pub pinned_columns: usize,
+    /// Show the header row. On by default.
     pub header: bool,
+    /// Show the footer row.
     pub footer: bool,
+    /// What the cursor selects.
     pub selection: TableSelection,
 }
 
@@ -323,6 +361,25 @@ impl TableReveal {
     }
 }
 
+/// A scrollable table with pinned rows and columns, a cursor and sorting.
+///
+/// Mount it with [`Widget::table`](crate::Widget::table).
+///
+/// ```
+/// use termite::{Node, Session, Size, Table, TableColumn, TableOptions, TableRow, Theme, Widget};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let columns = vec![TableColumn { key: 1, header: "Name".into(), width: 6, footer: None }];
+/// let rows = vec![TableRow::new(10, [(1, "Ada".to_string())])];
+/// let table = Table::new(columns, rows, TableOptions::default());
+/// assert_eq!(table.selection().row, Some(10));
+///
+/// let mut session = Session::headless(Size::new(10, 6), Theme::default())?;
+/// session.submit(Node::widget(1, Widget::table(table)))?;
+/// session.draw()?;
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Table {
     columns: Vec<TableColumn>,
@@ -347,6 +404,7 @@ pub struct Table {
 }
 
 impl Table {
+    /// A table of `columns` and `rows`, with the cursor on the first cell.
     pub fn new(columns: Vec<TableColumn>, rows: Vec<TableRow>, options: TableOptions) -> Self {
         let cursor = TablePosition {
             row: rows.first().map(|item| item.key),
@@ -549,6 +607,7 @@ impl Table {
         self
     }
 
+    /// The selected position. Both keys are `None` while the cursor is hidden.
     pub fn selection(&self) -> TablePosition {
         if !self.show_cursor {
             return TablePosition {
@@ -569,6 +628,7 @@ impl Table {
         }
     }
 
+    /// The scroll offsets: the first visible column index and row index.
     pub fn offsets(&self) -> (usize, usize) {
         (self.left, self.top)
     }

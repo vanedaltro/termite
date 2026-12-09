@@ -4,13 +4,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ActionId, Error, Event, Session};
 
+/// An entry a command provider publishes to the palette.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CommandEntry {
+    /// The entry's id, unique within its provider.
     pub id: String,
+    /// The label the palette shows and matches.
     pub label: String,
+    /// A description shown after the label.
     pub description: String,
+    /// Whether the entry can run now.
     pub available: bool,
+    /// The action reported when the entry runs.
     pub action: ActionId,
 }
 
@@ -34,18 +40,26 @@ impl CommandMatchMode {
     }
 }
 
+/// A palette search for the application's providers to answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CommandQuery {
+    /// Identifies the search; stale tickets are ignored.
     pub ticket: u64,
+    /// The search text.
     pub text: String,
+    /// The providers to ask, by name.
     pub providers: Vec<String>,
+    /// How entries are matched.
     #[serde(skip_serializing_if = "CommandMatchMode::is_terms")]
     pub mode: CommandMatchMode,
 }
 
+/// An entry that matched a search.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CommandMatch {
+    /// The provider that published it.
     pub provider: String,
+    /// The entry.
     pub entry: CommandEntry,
     /// Matched character offsets in the lowercase label, present for fuzzy queries.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -299,6 +313,7 @@ impl Session {
         }
     }
 
+    /// Cancel the running search. Returns whether one was running.
     pub fn cancel_command_query(&mut self) -> Result<bool, Error> {
         self.ensure_open()?;
         Ok(self.palette.cancel())

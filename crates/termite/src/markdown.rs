@@ -80,13 +80,17 @@ pub(crate) fn layer_regions(
     )
 }
 
+/// A heading in a Markdown document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
+    /// The level, from 1 for `#`.
     pub level: u8,
+    /// The heading text.
     pub title: String,
     first_span: usize,
 }
 
+/// Markdown rendered to styled text, with its headings and links.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkdownDocument {
     text: AttributedRichText,
@@ -260,6 +264,7 @@ impl MarkdownDocument {
         !std::mem::replace(&mut self.stream.finished, true)
     }
 
+    /// Whether the stream was marked complete.
     pub fn is_finished(&self) -> bool {
         self.stream.finished
     }
@@ -269,18 +274,22 @@ impl MarkdownDocument {
         self.stream.source.len() > self.stream.authored
     }
 
+    /// The rendered text.
     pub fn text(&self) -> &RichText {
         self.text.as_text()
     }
 
+    /// The rendered text, consuming the document.
     pub fn into_text(self) -> RichText {
         self.text.into_text()
     }
 
+    /// The rendered attributed text.
     pub fn attributed_text(&self) -> &AttributedRichText {
         &self.text
     }
 
+    /// The rendered attributed text, consuming the document.
     pub fn into_attributed_text(self) -> AttributedRichText {
         self.text
     }
@@ -290,6 +299,7 @@ impl MarkdownDocument {
         (self.text, self.regions)
     }
 
+    /// The headings, in document order.
     pub fn headings(&self) -> &[Heading] {
         &self.headings
     }
@@ -508,6 +518,7 @@ pub(crate) struct MarkdownViewport {
 }
 
 impl MarkdownView {
+    /// A view of `document` `rows` tall, scrolled to the top.
     pub fn new(document: MarkdownDocument, rows: u16) -> Self {
         Self {
             document,
@@ -532,6 +543,7 @@ impl MarkdownView {
         self.tail
     }
 
+    /// The document.
     pub fn document(&self) -> &MarkdownDocument {
         &self.document
     }
@@ -563,14 +575,17 @@ impl MarkdownView {
         self.document.finish()
     }
 
+    /// The document's headings, in document order.
     pub fn headings(&self) -> &[Heading] {
         self.document.headings()
     }
 
+    /// The vertical scroll offset in rows.
     pub fn scroll(&self) -> u16 {
         self.document.text.as_text().scroll_y
     }
 
+    /// The height in rows.
     pub fn rows(&self) -> u16 {
         self.rows
     }

@@ -35,6 +35,23 @@ const LIST_DISABLED: Color = Color::Indexed(8);
 
 type TextTargets = HashMap<usize, (Key, TextTarget)>;
 
+/// The painted cells of one drawn view, with the geometry and targets of its nodes.
+///
+/// [`Session::draw`](crate::Session::draw) returns one.
+///
+/// ```
+/// use termite::{Node, Session, Size, Theme};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let mut session = Session::headless(Size::new(8, 1), Theme::default())?;
+/// session.submit(Node::label(1, "Hi"))?;
+/// let frame = session.draw()?;
+/// assert_eq!(frame.size(), Size::new(8, 1));
+/// assert_eq!(frame.cell(1, 0).unwrap().symbol, "i");
+/// assert_eq!(frame.hit_test(0, 0), Some(1));
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     size: Size,
@@ -330,6 +347,7 @@ impl Frame {
             }
         }
     }
+    /// The frame's size.
     pub fn size(&self) -> Size {
         self.size
     }
@@ -399,10 +417,12 @@ impl Frame {
         output
     }
 
+    /// Every cell, row by row.
     pub fn cells(&self) -> &[Cell] {
         &self.cells
     }
 
+    /// The cell at `column` and `row`, or `None` outside the frame.
     pub fn cell(&self, column: u16, row: u16) -> Option<&Cell> {
         if column >= self.size.columns || row >= self.size.rows {
             return None;

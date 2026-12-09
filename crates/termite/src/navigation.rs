@@ -7,33 +7,49 @@ use crate::{
     overlay::Overlays, render, routing::Routing,
 };
 
+/// A screen stack change, read with [`Session::poll_navigation`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NavigationEvent {
+    /// A screen stopped being active, because another screen covered it or it was closed.
     Suspended {
+        /// The screen's name.
         screen: String,
     },
+    /// A screen became active.
     Resumed {
+        /// The screen's name.
         screen: String,
     },
+    /// A modal closed with a result.
     ModalResult {
+        /// The modal's name.
         screen: String,
+        /// The result it closed with.
         result: Option<String>,
     },
 }
 
+/// How a pushed screen is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScreenKind {
+    /// A full screen that replaces the view.
     Screen,
-    Modal { bounds: Rect },
+    /// A modal drawn over the previous screen.
+    Modal {
+        /// Where the modal is drawn, in screen cells.
+        bounds: Rect,
+    },
 }
 
 /// Optional overrides for headers on one screen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ScreenTitles {
+    /// The header title on this screen.
     pub title: Option<String>,
+    /// The header subtitle on this screen.
     pub subtitle: Option<String>,
 }
 
@@ -283,6 +299,7 @@ impl Session {
         Ok(())
     }
 
+    /// Name the active screen. Fails with [`Error::InvalidScreen`] for an empty name or one already on the stack.
     pub fn name_screen(&mut self, name: impl Into<String>) -> Result<(), Error> {
         self.ensure_open()?;
         let name = name.into();
@@ -299,11 +316,13 @@ impl Session {
         Ok(())
     }
 
+    /// The active screen's name.
     pub fn active_screen(&self) -> Result<&str, Error> {
         self.ensure_open()?;
         Ok(&self.navigation.active)
     }
 
+    /// Every screen name, bottom of the stack first and the active screen last.
     pub fn screen_stack(&self) -> Result<Vec<&str>, Error> {
         self.ensure_open()?;
         Ok(self
@@ -315,6 +334,7 @@ impl Session {
             .collect())
     }
 
+    /// Push `view` as a new active screen named `name`.
     pub fn push_screen(
         &mut self,
         name: impl Into<String>,
@@ -459,6 +479,7 @@ impl Session {
         Ok(())
     }
 
+    /// Read the next screen stack change, if any.
     pub fn poll_navigation(&mut self) -> Result<Option<NavigationEvent>, Error> {
         self.ensure_open()?;
         Ok(self.navigation.ready.pop_front())

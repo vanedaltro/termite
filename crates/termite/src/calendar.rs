@@ -9,23 +9,40 @@ use crate::{
     TextAttributeOverrides, TextOverflow, TextSpan, TextStyle,
 };
 
+/// The rows a calendar needs: a month header, a weekday header and six weeks.
 pub const CALENDAR_ROWS: u16 = 8;
 pub(crate) const CALENDAR_COLUMNS: u16 = 7 * 3;
 
+/// A date in the proleptic Gregorian calendar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CalendarDate {
+    /// The year, from 1 to 9999.
     pub year: u16,
+    /// The month, from 1 to 12.
     pub month: u8,
+    /// The day of the month, from 1.
     pub day: u8,
 }
 
 impl CalendarDate {
+    /// Whether the date exists.
     pub fn valid(self) -> bool {
         (1..=9999).contains(&self.year) && (1..=days(self.year, self.month)).contains(&self.day)
     }
 }
 
+/// A month calendar with a selected date and featured dates.
+///
+/// ```
+/// use termite::{Calendar, CalendarDate, Node, Widget};
+///
+/// let today = CalendarDate { year: 2026, month: 3, day: 14 };
+/// let calendar = Calendar::new(today, []).expect("valid date");
+/// assert_eq!(calendar.date(), today);
+/// let node = Node::widget(1, Widget::Calendar(calendar));
+/// # let _ = node;
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Calendar {
     date: CalendarDate,
@@ -37,7 +54,9 @@ pub struct Calendar {
 /// Presentation overrides for a date in a calendar.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CalendarEventStyle {
+    /// Colors and weight.
     pub style: TextStyle,
+    /// Inline attributes.
     pub attributes: TextAttributeOverrides,
 }
 
@@ -76,9 +95,13 @@ impl CalendarEventStyle {
 /// Optional headings, adjacent-month dates, and styles for a month view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CalendarPresentation {
+    /// The month header's style, or `None` to hide the header.
     pub month_header: Option<CalendarEventStyle>,
+    /// The weekday header's style, or `None` to hide the header.
     pub weekday_header: Option<CalendarEventStyle>,
+    /// The style of adjacent-month dates, or `None` to hide them.
     pub surrounding: Option<CalendarEventStyle>,
+    /// The style of the month's dates.
     pub day_style: CalendarEventStyle,
     /// Size the month grid to the weeks intersecting the displayed month.
     pub compact: bool,
@@ -104,6 +127,7 @@ impl Default for CalendarPresentation {
 }
 
 impl Calendar {
+    /// A calendar on `date` that features `featured`, or `None` when a date does not exist.
     pub fn new(
         date: CalendarDate,
         featured: impl IntoIterator<Item = CalendarDate>,
@@ -117,10 +141,12 @@ impl Calendar {
         })
     }
 
+    /// The selected date.
     pub fn date(&self) -> CalendarDate {
         self.date
     }
 
+    /// Set the headings, adjacent-month dates and styles.
     pub fn with_presentation(mut self, presentation: CalendarPresentation) -> Self {
         self.presentation = presentation;
         self
@@ -236,10 +262,12 @@ impl Calendar {
         }
     }
 
+    /// Draw the month as plain styled text.
     pub fn display(&self, focused: bool) -> RichText {
         self.display_attributed(focused).into_text()
     }
 
+    /// Draw the month as attributed text.
     pub fn display_attributed(&self, focused: bool) -> AttributedRichText {
         self.display_with_color(focused, false)
     }
