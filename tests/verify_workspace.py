@@ -252,10 +252,18 @@ def verify_terminal(stage, enhanced):
             assert f"\x1b[?{mode}h".encode() in terminal
 
         if enhanced:
+            # Flags 1, 2 and 8 plus 16 (report associated text).
+            assert b"\x1b[>27u" in terminal, bytes(terminal)
             os.write(master, b"\x1b[120;1:1u\x1b[120;1:2u\x1b[120;1:3u")
             report_contains(b"Character('x'), phase: Press")
             report_contains(b"Character('x'), phase: Repeat")
             report_contains(b"Character('x'), phase: Release")
+            # Kitty flag 16: associated text replaces the base-layout key
+            # (AltGr+q types "@"), and multi-scalar text arrives as one input.
+            os.write(master, b"\x1b[113;1;64u")
+            report_contains(b"Character('@'), phase: Press")
+            os.write(master, b"\x1b[128075;1;128075:127997u")
+            report_contains('Text { text: "\U0001f44b\U0001f3fd" }'.encode())
             os.write(master, b"\x1b[103;5:1u")
             report_contains(b"outcome: Action(13)")
             os.write(master, b"\x1b[<32;2;1M\x1b[<67;2;1M\x1b[<64;2;1M")
@@ -503,6 +511,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "field-completion-lifecycle")
     verify_replay(stage, sys.argv[2], "field-restrictions")
     verify_replay(stage, sys.argv[2], "field-suggestion-menu")
+    verify_replay(stage, sys.argv[2], "input-composition")
     verify_replay(stage, sys.argv[2], "log-operations")
     verify_replay(stage, sys.argv[2], "log-wrap")
     verify_replay(stage, sys.argv[2], "log-line-limit")

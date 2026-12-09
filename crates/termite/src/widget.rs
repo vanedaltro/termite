@@ -68,8 +68,10 @@ impl EditorWidget {
         syntax: Option<crate::syntax_profile::SyntaxPaint>,
     ) -> (AttributedRichText, (u16, u16)) {
         let rows = bounds.height.min(self.rows);
-        let scroll = self.unwrapped_scroll(bounds.width, rows);
-        let text = self.editor.display_for_widget(
+        let composed = self.editor.with_preedit();
+        let editor = composed.as_ref().unwrap_or(&self.editor);
+        let scroll = self.scroll_for(editor, bounds.width, rows);
+        let text = editor.display_for_widget(
             EDITOR_SELECTION,
             parts,
             scroll,
@@ -87,23 +89,34 @@ impl EditorWidget {
     }
 
     pub(crate) fn wrapped_scroll(&self, layout: &EditorLayout, rows: u16) -> u16 {
+        self.wrapped_scroll_at(layout, self.editor.cursor(), rows)
+    }
+
+    /// The wrapped scroll that keeps `cursor` of a layout visible.
+    pub(crate) fn wrapped_scroll_at(&self, layout: &EditorLayout, cursor: usize, rows: u16) -> u16 {
         if self.editor.scroll_anchor != ScrollAnchor::Manual {
-            reveal_axis(layout.caret_row(self.editor.cursor()), self.scroll_y, rows)
+            reveal_axis(layout.caret_row(cursor), self.scroll_y, rows)
         } else {
             self.scroll_y.min(layout.row_count().saturating_sub(rows))
         }
     }
 
     pub(crate) fn unwrapped_scroll(&self, columns: u16, rows: u16) -> (u16, u16) {
+        self.scroll_for(&self.editor, columns, rows)
+    }
+
+    /// The unwrapped scroll for `editor`, this widget's editor or its
+    /// composition paint copy.
+    pub(crate) fn scroll_for(&self, editor: &Editor, columns: u16, rows: u16) -> (u16, u16) {
         let (mut x, mut y) = (self.scroll_x, self.scroll_y);
-        if self.editor.scroll_anchor == ScrollAnchor::Caret {
-            let (column, row, width) = self.editor.caret_cells();
+        if editor.scroll_anchor == ScrollAnchor::Caret {
+            let (column, row, width) = editor.caret_cells();
             let first = column.saturating_sub(columns.saturating_sub(width));
             x = x.clamp(first, column);
             y = reveal_axis(row, y, rows);
         }
         if (x, y) != (0, 0) {
-            let (max_x, max_y) = self.editor.scroll_limits(columns, rows);
+            let (max_x, max_y) = editor.scroll_limits(columns, rows);
             x = x.min(max_x);
             y = y.min(max_y);
         }
@@ -1687,6 +1700,35 @@ impl Session {
         Ok(true)
     }
 
+    /// Apply a composition step to the editor at `key`. Start, update and
+    /// cancel change only the preedit paint and report no outcome; a commit
+    /// drops the preedit and inserts its text like committed text, as one
+    /// undo step and one `changed` outcome.
+    fn route_compose(
+        &mut self,
+        key: Key,
+        phase: crate::ComposePhase,
+        text: &str,
+        caret: Option<usize>,
+    ) -> Result<bool, Error> {
+        let Some(Widget::Editor(widget)) = self.widget_mut(key) else {
+            return Ok(false);
+        };
+        if phase == crate::ComposePhase::Commit {
+            self.cancel_preedit(key);
+            if text.is_empty() {
+                return Ok(true);
+            }
+            return self.route_widget(key, &InteractionInput::Text { text: text.into() });
+        }
+        if widget.editor.compose(phase, text, caret) == EditEvent::Selection {
+            widget.editor.scroll_anchor = ScrollAnchor::Caret;
+            self.restart_caret_blink();
+            self.invalidate(Invalidation::Paint);
+        }
+        Ok(true)
+    }
+
     pub(crate) fn route_widget(
         &mut self,
         key: Key,
@@ -1709,6 +1751,9 @@ impl Session {
         ) {
             return Ok(false);
         }
+        if let InteractionInput::Compose { phase, text, caret } = input {
+            return Ok(is_editor && self.route_compose(key, *phase, text, *caret)?);
+        }
         // Like Textual, typing, pasting and pressing or releasing a pointer
         // button over an editor restart the caret blink in its visible phase.
         if is_editor
@@ -1716,6 +1761,7 @@ impl Session {
                 input,
                 InteractionInput::Key { .. }
                     | InteractionInput::Paste { .. }
+                    | InteractionInput::Text { .. }
                     | InteractionInput::Pointer {
                         pointer: PointerKind::Down(_) | PointerKind::Up(_),
                         ..

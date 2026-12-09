@@ -144,6 +144,40 @@ pub struct Editor {
     pub syntax_profile: Option<String>,
     pub(crate) scroll_anchor: ScrollAnchor,
     preferred_column: Option<usize>,
+    /// Uncommitted input-method text shown at the caret.
+    preedit: Option<Preedit>,
+    /// The preedit cells of a paint copy made by [`Editor::with_preedit`].
+    preedit_paint: Option<Range<usize>>,
+}
+
+/// Uncommitted input-method composition text of a field or editor.
+///
+/// The preedit is shown at the caret, replacing the selection on screen,
+/// but it is not part of the value: undo history, validation and `changed`
+/// events never see it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Preedit {
+    /// The composition text.
+    pub text: String,
+    /// The composition caret, a UTF-8 byte offset into `text` at a
+    /// grapheme boundary.
+    pub caret: usize,
+}
+
+impl Preedit {
+    /// A preedit with its caret clamped to a grapheme boundary of `text`;
+    /// `None` puts the caret at the end.
+    pub fn new(text: impl Into<String>, caret: Option<usize>) -> Self {
+        let text = text.into();
+        let caret = caret.map_or(text.len(), |caret| {
+            if caret >= text.len() {
+                text.len()
+            } else {
+                boundary_at_or_before(&text, caret)
+            }
+        });
+        Self { text, caret }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,6 +225,8 @@ impl Editor {
             syntax_profile: None,
             scroll_anchor: ScrollAnchor::Initial,
             preferred_column: None,
+            preedit: None,
+            preedit_paint: None,
         }
     }
 
@@ -234,6 +270,9 @@ impl Editor {
             } else {
                 None
             };
+            if !self.read_only {
+                self.preedit.clone_from(&previous.preedit);
+            }
         }
         self.retain_completion(previous);
         if let (Some(menu), Some(old)) = (&mut self.suggestion_menu, previous.suggestion_menu)
@@ -758,7 +797,22 @@ impl Editor {
 
     pub fn handle_input(&mut self, input: &InteractionInput) -> EditEvent {
         match input {
-            InteractionInput::Paste { text } => self.insert(text),
+            InteractionInput::Paste { text } | InteractionInput::Text { text } => self.insert(text),
+            InteractionInput::Compose { phase, text, caret } => self.compose(*phase, text, *caret),
+            // While a composition is open, keys belong to the input method:
+            // Escape cancels it and every other key is ignored.
+            InteractionInput::Key {
+                key,
+                phase: KeyPhase::Press | KeyPhase::Repeat,
+                ..
+            } if self.preedit.is_some() => {
+                if *key == KeySymbol::Escape {
+                    self.cancel_preedit();
+                    EditEvent::Selection
+                } else {
+                    EditEvent::Ignored
+                }
+            }
             InteractionInput::Key {
                 key,
                 phase: KeyPhase::Press | KeyPhase::Repeat,
@@ -766,6 +820,137 @@ impl Editor {
             } => self.key(key, *modifiers),
             _ => EditEvent::Ignored,
         }
+    }
+
+    /// The open input-method composition, if any.
+    pub fn preedit(&self) -> Option<&Preedit> {
+        self.preedit.as_ref()
+    }
+
+    /// Apply one input-method composition step.
+    ///
+    /// `Start` and `Update` set the preedit (`caret` is a byte offset into
+    /// `text`, the end when `None`) and return [`EditEvent::Selection`]
+    /// when the shown preedit changed. `Commit` drops the preedit and
+    /// inserts `text` over the selection as one undo step, returning the
+    /// insertion's event (an empty commit only ends the composition).
+    /// `Cancel` drops the preedit. A read-only editor never composes.
+    pub fn compose(
+        &mut self,
+        phase: crate::ComposePhase,
+        text: &str,
+        caret: Option<usize>,
+    ) -> EditEvent {
+        use crate::ComposePhase;
+        match phase {
+            ComposePhase::Start | ComposePhase::Update => {
+                if self.read_only {
+                    return EditEvent::ReadOnly;
+                }
+                let preedit = Some(Preedit::new(text, caret));
+                if self.preedit == preedit {
+                    return EditEvent::Ignored;
+                }
+                self.preedit = preedit;
+                EditEvent::Selection
+            }
+            ComposePhase::Commit => {
+                let had = self.preedit.take().is_some();
+                if text.is_empty() {
+                    return if had {
+                        EditEvent::Selection
+                    } else {
+                        EditEvent::Ignored
+                    };
+                }
+                match self.insert(text) {
+                    EditEvent::Ignored if had => EditEvent::Selection,
+                    event => event,
+                }
+            }
+            ComposePhase::Cancel => {
+                if self.cancel_preedit() {
+                    EditEvent::Selection
+                } else {
+                    EditEvent::Ignored
+                }
+            }
+        }
+    }
+
+    /// Drop the open composition. Returns whether one was open.
+    pub fn cancel_preedit(&mut self) -> bool {
+        self.preedit.take().is_some()
+    }
+
+    /// A paint copy with the preedit shown at the caret in place of the
+    /// selection, or `None` without a composition. The copy carries no
+    /// undo history; its caret sits at the preedit caret and its
+    /// [`Self::preedit_paint`] range marks the preedit cells.
+    pub(crate) fn with_preedit(&self) -> Option<Self> {
+        let preedit = self.preedit.as_ref()?;
+        let selection = self.selection();
+        let mut copy = Self {
+            mode: self.mode,
+            state: self.state.clone(),
+            undo: VecDeque::new(),
+            redo: Vec::new(),
+            suggestions: Vec::new(),
+            completion: None,
+            completion_revision: self.completion_revision,
+            suggestion_menu: None,
+            read_only: self.read_only,
+            validation: self.validation,
+            validators: Vec::new(),
+            host_validation: crate::field_validation::HostValidation::default(),
+            allow_empty: self.allow_empty,
+            validate_on: Vec::new(),
+            template: self.template.clone(),
+            restriction: None,
+            placeholder: self.placeholder.clone(),
+            mask: self.mask,
+            indent: self.indent.clone(),
+            line_numbers: self.line_numbers,
+            soft_wrap: self.soft_wrap,
+            tab_width: self.tab_width,
+            tab_mode: self.tab_mode,
+            syntax: self.syntax,
+            cursor_line: self.cursor_line,
+            matching_bracket: self.matching_bracket,
+            caret_blink: self.caret_blink,
+            syntax_profile: self.syntax_profile.clone(),
+            scroll_anchor: self.scroll_anchor,
+            preferred_column: None,
+            preedit: None,
+            preedit_paint: None,
+        };
+        // D.5 replaces these widths with the active width profile; the copy
+        // keeps paint on the editor's own measurement until then.
+        if let Some(template) = &self.template {
+            // A template shows the slots the preedit would fill, if it fits.
+            let pending = normalize(self.mode, &preedit.text);
+            if let Ok((text, position)) = template.edit(self.value(), selection.clone(), &pending)
+                && text.len() <= DOCUMENT_LIMIT
+            {
+                let start = selection.start.min(position);
+                copy.state = Snapshot {
+                    text,
+                    cursor: position,
+                    anchor: position,
+                };
+                copy.preedit_paint = Some(start..position);
+            }
+            return Some(copy);
+        }
+        let text = normalize(self.mode, &preedit.text);
+        let caret = normalize(self.mode, &preedit.text[..preedit.caret]).len();
+        copy.state.text.replace_range(selection.clone(), &text);
+        let start = selection.start;
+        let caret = boundary_at_or_after(&copy.state.text, start + caret);
+        copy.state.cursor = caret;
+        copy.state.anchor = caret;
+        copy.preedit_paint = Some(start..start + text.len());
+        Some(copy)
     }
 
     fn key(&mut self, key: &KeySymbol, modifiers: Modifiers) -> EditEvent {
@@ -1290,13 +1475,20 @@ impl Editor {
             let caret = self.template_caret(template, &display);
             let mut source = self.value().grapheme_indices(true);
             let mut spans = Vec::new();
+            let preedit = self.preedit_paint.clone().unwrap_or_default();
             for (index, (offset, grapheme)) in display.grapheme_indices(true).enumerate() {
                 let stored = source.next();
                 let selected = stored.is_some_and(|(offset, _)| selection.contains(&offset));
+                let composing = template.editable(index)
+                    && stored.is_some_and(|(offset, _)| preedit.contains(&offset));
                 let empty = template.editable(index) && stored.is_none_or(|(_, text)| text == " ");
                 let glyph = editor_display_glyph(grapheme);
-                spans.push(if caret_state.shown() && offset == caret {
+                spans.push(if caret_state.shown() && offset == caret && composing {
+                    paint.caret.over(paint.preedit).span(glyph)
+                } else if caret_state.shown() && offset == caret {
                     paint.caret.span(glyph)
+                } else if composing {
+                    paint.preedit.span(glyph)
                 } else if selected {
                     paint.selection.span(glyph)
                 } else if empty && !self.placeholder.is_empty() {
@@ -1530,6 +1722,8 @@ pub(crate) struct EditorPaint {
     gutter: Option<PartStyle>,
     cursor_line: Option<PartStyle>,
     bracket_match: Option<PartStyle>,
+    /// Uncommitted input-method text: the `preedit` part over an underline.
+    preedit: PartStyle,
     /// Lexical token parts, indexed by [`SyntaxToken`].
     tokens: [Option<PartStyle>; SyntaxToken::ALL.len()],
 }
@@ -1559,6 +1753,7 @@ impl EditorPaint {
             gutter: part(Part::Gutter),
             cursor_line: decoration(part(Part::CursorLine), editor.cursor_line),
             bracket_match: decoration(part(Part::BracketMatch), editor.matching_bracket),
+            preedit: PartStyle::layer(part(Part::Preedit), PREEDIT),
             tokens: SyntaxToken::ALL.map(|token| part(token.part())),
         }
     }
@@ -1608,6 +1803,8 @@ struct EditorStyles {
     cursor: usize,
     active_line: Option<std::ops::RangeInclusive<usize>>,
     brackets: [Option<usize>; 2],
+    /// Preedit cells of a composition paint copy.
+    preedit: Range<usize>,
 }
 
 impl EditorStyles {
@@ -1648,6 +1845,7 @@ impl EditorStyles {
                     .map_or([None; 2], |pair| pair.map(Some)),
                 None => [None; 2],
             },
+            preedit: editor.preedit_paint.clone().unwrap_or_default(),
         }
     }
 
@@ -1695,6 +1893,16 @@ impl EditorStyles {
     }
 
     fn at(&mut self, offset: usize) -> PartStyle {
+        let style = self.source_at(offset);
+        match (self.preedit.contains(&offset), self.caret == Some(offset)) {
+            // The caret keeps the preedit underline unless its part sets one.
+            (true, true) => style.over(self.paint.preedit),
+            (true, false) => self.paint.preedit.over(style),
+            (false, _) => style,
+        }
+    }
+
+    fn source_at(&mut self, offset: usize) -> PartStyle {
         let line = self.line(offset);
         let selected = self.caret == Some(offset) || self.selection.contains(&offset);
         if let Some(mut run) = self.syntax_run(offset) {
@@ -1750,6 +1958,26 @@ struct EditorViewport {
     scroll_x: u16,
     scroll_y: u16,
 }
+
+/// The default paint of preedit cells: a single underline.
+const PREEDIT: PartStyle = PartStyle {
+    style: TextStyle {
+        foreground: None,
+        background: None,
+        bold: None,
+    },
+    attributes: crate::TextAttributeOverrides {
+        dim: None,
+        italic: None,
+        overline: None,
+        underline: Some(crate::Underline::Single),
+        underline_color: None,
+        blink: None,
+        reverse: None,
+        hidden: None,
+        strike: None,
+    },
+};
 
 // The editor uses its own document and caret geometry.
 /// Subdued style for empty template slots when a field has a placeholder.
@@ -1903,6 +2131,28 @@ impl EditorLayout {
             .line_cells(&editor.value()[row.start..end], row.source_column)
             .map(|(_, _, _, width)| width.min(self.width))
             .sum()
+    }
+
+    /// The caret's display column (after the gutter), row and cell width.
+    pub(crate) fn caret_cell(&self, editor: &Editor) -> (u16, u16, u16) {
+        let cursor = editor.cursor();
+        let index = self.row_at(cursor);
+        let Some(row) = self.rows.get(index) else {
+            return (0, 0, 1);
+        };
+        let end = cursor.clamp(row.start, row.end);
+        let column = self.gutter + self.row_columns(editor, *row, end);
+        let width = editor.value()[cursor..]
+            .graphemes(true)
+            .next()
+            .filter(|glyph| *glyph != "\n")
+            .map_or(1, |glyph| {
+                editor
+                    .glyph_width(glyph, row.source_column + column - self.gutter)
+                    .min(self.width)
+            });
+        let clamp = |value: usize| u16::try_from(value).unwrap_or(u16::MAX);
+        (clamp(column), clamp(index), clamp(width.max(1)))
     }
 
     pub(crate) fn caret_row(&self, cursor: usize) -> u16 {
@@ -2129,6 +2379,17 @@ fn next_boundary(text: &str, offset: usize) -> usize {
         .graphemes(true)
         .next()
         .map_or(offset, |value| offset + value.len())
+}
+
+fn boundary_at_or_before(text: &str, offset: usize) -> usize {
+    let mut boundary = 0;
+    for (index, _) in text.grapheme_indices(true) {
+        if index > offset {
+            break;
+        }
+        boundary = index;
+    }
+    boundary
 }
 
 fn boundary_at_or_after(text: &str, offset: usize) -> usize {

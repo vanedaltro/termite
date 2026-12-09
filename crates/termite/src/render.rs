@@ -67,6 +67,16 @@ pub struct Frame {
     covers: Arc<Vec<CoverRegion>>,
     /// Image nodes painted into the frame, in paint order.
     images: Arc<Vec<crate::image::ImagePlacement>>,
+    /// The screen cell of the focused field or editor caret, inside its clip.
+    pub(crate) caret: Option<FrameCaret>,
+}
+
+/// The screen cell under the caret of the focused field or editor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FrameCaret {
+    pub(crate) column: u16,
+    pub(crate) row: u16,
+    pub(crate) width: u16,
 }
 
 /// A painted loading cover. It consumes pointer input over the geometry
@@ -1605,6 +1615,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
         notifications: Arc::default(),
         covers: Arc::default(),
         images: Arc::default(),
+        caret: None,
     }
 }
 
@@ -1703,6 +1714,7 @@ pub(crate) fn repaint(
         // Incremental repaints run only without covers.
         covers: Arc::default(),
         images: Arc::default(),
+        caret: None,
     };
     if let Some(root) = root {
         let positions: HashMap<_, _> = previous.geometry.iter().map(|g| (g.key, *g)).collect();
@@ -4864,6 +4876,29 @@ impl<'view> Painter<'_, 'view> {
     /// Paint widget text with part attributes and extend an editor's
     /// cursor-line style from the end of each cursor-line row to the right
     /// edge of the widget.
+    /// Record the focused editor's caret cell, given relative to its
+    /// painted text at `offset` inside `bounds`, when it lies in the clip.
+    fn record_caret(
+        &mut self,
+        bounds: Rect,
+        clip: Rect,
+        offset: (u16, u16),
+        cell: Option<(u16, u16, u16)>,
+    ) {
+        self.frame.caret = cell.and_then(|(column, row, width)| {
+            let x = bounds.x + i32::from(offset.0) + i32::from(column);
+            let y = bounds.y + i32::from(offset.1) + i32::from(row);
+            let visible = clip.intersection(bounds).contains(x, y);
+            (visible && self.visible).then(|| FrameCaret {
+                column: u16::try_from(x).unwrap_or(u16::MAX),
+                row: u16::try_from(y).unwrap_or(u16::MAX),
+                width,
+            })
+        });
+    }
+
+    /// Paint attributed widget text and return the alignment offset of its
+    /// first cell inside `bounds`.
     fn paint_part_text(
         &mut self,
         key: Key,
@@ -4872,7 +4907,7 @@ impl<'view> Painter<'_, 'view> {
         text: &crate::AttributedRichText,
         (rows, min_columns): (u16, u16),
         line: Option<(std::ops::Range<u16>, crate::parts::PartStyle)>,
-    ) {
+    ) -> (u16, u16) {
         let (glyphs, attributes, offset) =
             self.aligned_attributed_glyphs(text, bounds, None, rows, min_columns);
         self.record_widget_viewport(key, bounds, rows, offset);
@@ -4893,7 +4928,7 @@ impl<'view> Painter<'_, 'view> {
             .collect();
         self.paint_glyphs_with_attributes(key, bounds, clip, self.theme.text, glyphs, &attributes);
         let Some((_, part)) = line else {
-            return;
+            return offset;
         };
         let paint = self
             .color_for(
@@ -4915,6 +4950,7 @@ impl<'view> Painter<'_, 'view> {
                 );
             }
         }
+        offset
     }
 
     /// The caret of a painted editor, hidden during the off phase of a blink.
@@ -5601,30 +5637,38 @@ impl<'view> Painter<'_, 'view> {
                         widget.editor.soft_wrap,
                     ) =>
             {
-                let layout = EditorLayout::new(&widget.editor, bounds.width);
+                let composed = widget.editor.with_preedit();
+                let editor = composed.as_ref().unwrap_or(&widget.editor);
+                let layout = EditorLayout::new(editor, bounds.width);
                 let rows = bounds.height.min(widget.rows);
-                let scroll = widget.wrapped_scroll(&layout, rows);
+                let scroll = widget.wrapped_scroll_at(&layout, editor.cursor(), rows);
                 Arc::make_mut(&mut self.frame.wrapped_editors)
                     .insert(node.key, WrappedEditor { scroll, rows });
                 let parts = self.styles.widget_parts(&self.path, self.details.selectors);
-                let text = widget.editor.display_wrapped(
+                let text = editor.display_wrapped(
                     crate::widget::EDITOR_SELECTION,
                     parts.as_ref(),
                     scroll,
                     rows,
                     self.editor_caret(node.key, &widget.editor),
                     &layout,
-                    self.editor_syntax(node.key, &widget.editor),
+                    self.editor_syntax(node.key, editor),
                 );
                 let columns = if self.content_alignment()[0] != AxisAlignment::Start {
-                    layout.aligned_width(&widget.editor, scroll, rows)
+                    layout.aligned_width(editor, scroll, rows)
                 } else {
                     0
                 };
-                let line = Self::editor_line(parts.as_ref(), &widget.editor, || {
-                    widget.editor.cursor_line_rows(Some(&layout), scroll, rows)
+                let line = Self::editor_line(parts.as_ref(), editor, || {
+                    editor.cursor_line_rows(Some(&layout), scroll, rows)
                 });
-                self.paint_part_text(node.key, bounds, clip, &text, (rows, columns), line);
+                let offset =
+                    self.paint_part_text(node.key, bounds, clip, &text, (rows, columns), line);
+                if self.details.selectors.focus == Some(node.key) {
+                    let (column, row, width) = layout.caret_cell(editor);
+                    let row = row.checked_sub(scroll).filter(|row| *row < rows);
+                    self.record_caret(bounds, clip, offset, row.map(|row| (column, row, width)));
+                }
             }
             Kind::Widget(crate::Widget::Editor(editor)) => {
                 let parts = self.styles.widget_parts(&self.path, self.details.selectors);
@@ -5642,6 +5686,8 @@ impl<'view> Painter<'_, 'view> {
                 let caret = self.editor_caret(node.key, &editor.editor);
                 let syntax = self.editor_syntax(node.key, &editor.editor);
                 let (text, scroll) = editor.display(caret, bounds, parts.as_ref(), syntax);
+                let composed = editor.editor.with_preedit();
+                let shown = composed.as_ref().unwrap_or(&editor.editor);
                 if scroll != (editor.scroll_x, editor.scroll_y) {
                     Arc::make_mut(&mut self.frame.unwrapped_editor_scrolls)
                         .insert(node.key, scroll);
@@ -5660,7 +5706,15 @@ impl<'view> Painter<'_, 'view> {
                 let line = Self::editor_line(parts.as_ref(), &editor.editor, || {
                     editor.editor.cursor_line_rows(None, scroll.1, rows)
                 });
-                self.paint_part_text(node.key, bounds, clip, &text, metrics, line);
+                let offset = self.paint_part_text(node.key, bounds, clip, &text, metrics, line);
+                if caret.focused {
+                    let (column, row, width) = shown.caret_cells();
+                    let cell = column
+                        .checked_sub(scroll.0)
+                        .zip(row.checked_sub(scroll.1).filter(|row| *row < rows))
+                        .map(|(column, row)| (column, row, width));
+                    self.record_caret(bounds, clip, offset, cell);
+                }
             }
             Kind::Widget(widget @ (crate::Widget::Choice(_) | crate::Widget::Tree(_))) => {
                 let focused = self.details.selectors.focus == Some(node.key);

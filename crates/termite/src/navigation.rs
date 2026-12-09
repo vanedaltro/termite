@@ -453,6 +453,7 @@ impl Session {
         // A suspended screen keeps its committed choice but not an open menu.
         if let Some(key) = self.focus {
             self.dismiss_select(key);
+            self.cancel_preedit(key);
         }
         self.stream_cache.get_mut().clear();
         self.tooltip_screen_changed();

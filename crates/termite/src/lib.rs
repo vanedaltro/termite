@@ -39,6 +39,8 @@ pub mod immediate;
 mod input;
 mod input_template;
 mod item_grid;
+#[cfg(not(target_arch = "wasm32"))]
+mod kitty_input;
 mod label;
 mod layout;
 mod list;
@@ -150,7 +152,7 @@ pub use devtools::{
 pub use drawing::{
     Drawing, DrawingCommand, DrawingShape, DrawingStep, MarkerBatch, MarkerShape, Point,
 };
-pub use editor::{DocumentTabMode, EditEvent, EditMode, Editor, Validation};
+pub use editor::{DocumentTabMode, EditEvent, EditMode, Editor, Preedit, Validation};
 pub use effects::{EffectUnavailable, TransportEffect};
 #[cfg(any(unix, windows))]
 pub use event_loop::RawWaitHandle;
@@ -177,8 +179,8 @@ pub use image::{
     MAX_IMAGE_SIDE, RgbaImage, iterm2_sequence, kitty_delete, kitty_sequence, sixel_sequence,
 };
 pub use input::{
-    InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerBoundary, PointerButton,
-    PointerClick, PointerKind, RoutedInput,
+    ComposePhase, InputModes, InteractionInput, KeyPhase, KeySymbol, Modifiers, PointerBoundary,
+    PointerButton, PointerClick, PointerKind, RoutedInput, TerminalCaret,
 };
 pub use input_template::InputTemplate;
 pub use item_grid::ItemGrid;
@@ -423,6 +425,7 @@ pub struct Session {
     browser_effects: Option<effects::BrowserEffects>,
     hyperlinks: bool,
     terminal_pointer_shapes: bool,
+    terminal_caret: TerminalCaret,
     next_directory_ticket: u64,
     focus: Option<Key>,
     maximized: Option<ComponentId>,
@@ -558,6 +561,7 @@ impl Session {
             browser_effects: None,
             hyperlinks: false,
             terminal_pointer_shapes: false,
+            terminal_caret: TerminalCaret::Off,
             next_directory_ticket: 1,
             focus: None,
             maximized: None,
@@ -1649,6 +1653,24 @@ impl Session {
         Ok(())
     }
 
+    /// Choose whether a live terminal's cursor follows the focused field or
+    /// editor caret (ABI 1.NEXT). With [`TerminalCaret::Follow`], every
+    /// draw moves the hidden terminal cursor to the caret cell, so terminal
+    /// input methods draw their preedit and candidate window there. A
+    /// cursor set with [`Session::set_cursor`] keeps priority. The default,
+    /// [`TerminalCaret::Off`], leaves terminal output unchanged.
+    pub fn set_terminal_caret(&mut self, mode: TerminalCaret) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.terminal_caret = mode;
+        Ok(())
+    }
+
+    /// Whether the terminal cursor follows the focused caret.
+    pub fn terminal_caret(&self) -> Result<TerminalCaret, Error> {
+        self.ensure_open()?;
+        Ok(self.terminal_caret)
+    }
+
     /// The resolved mouse pointer name, or no override for the transport's default.
     pub fn pointer_shape(&mut self) -> Result<Option<&'static str>, Error> {
         self.ensure_open()?;
@@ -1727,11 +1749,19 @@ impl Session {
             None
         };
         let flushing = self.devtools_clock();
+        let caret = frame
+            .caret
+            .filter(|_| self.terminal_caret == TerminalCaret::Follow)
+            .map(|caret| Cursor {
+                column: caret.column,
+                row: caret.row,
+            });
         if let Mode::Live(terminal) = &mut self.mode
             && let Err(error) = terminal.draw(
                 &frame,
                 self.hyperlinks,
                 self.cursor,
+                caret,
                 pointer,
                 self.image_protocol_override
                     .unwrap_or_else(|| terminal.image_protocol()),

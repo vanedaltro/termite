@@ -577,6 +577,9 @@ enum Property {
     PartPieOtherColor,
     PartPieOtherBackground,
     PartPieOtherStyle,
+    PartPreeditColor,
+    PartPreeditBackground,
+    PartPreeditStyle,
     Pointer,
     OffsetX,
     OffsetY,
@@ -998,6 +1001,11 @@ impl Property {
             Self::PartPieOtherColor,
             Self::PartPieOtherBackground,
             Self::PartPieOtherStyle,
+        ],
+        [
+            Self::PartPreeditColor,
+            Self::PartPreeditBackground,
+            Self::PartPreeditStyle,
         ],
     ];
     const OUTLINE: [Self; 4] = [

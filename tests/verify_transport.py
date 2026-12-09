@@ -822,6 +822,36 @@ def verify_live_field_restrictions(request, send, wait, output, master):
     request({"op": "inspect_cell", "column": 2, "row": 1}, b'"symbol":" "')
 
 
+def verify_live_terminal_caret(request, wait, output):
+    """With `terminal_caret` follow, a draw parks the hidden cursor on the focused caret."""
+    request({"op": "submit", "root": {"kind": "column", "key": 96, "children": [
+        {"kind": "editor", "key": 97, "mode": "field", "value": "abc", "rows": 1},
+        {"kind": "editor", "key": 98, "mode": "field", "value": "z", "rows": 1},
+    ]}}, b'"lifecycle"')
+    request({"op": "focus", "key": 97}, b"null")
+    cursor_move = re.compile(rb"\x1b\[\d+;\d+H")
+
+    def settled_draw():
+        # The second draw of an unchanged frame writes no cells, so its
+        # terminal bytes hold only the cursor placement.
+        for _ in range(2):
+            request({"op": "draw"}, b'"snapshot"')
+            wait(b'}\n')
+        return bytes(output[:output.index(b'{"')])
+
+    assert not cursor_move.search(settled_draw()), output
+    request({"op": "set_terminal_caret", "mode": "follow"}, b"null")
+    request({"op": "terminal_caret"}, b'{"mode":"follow"}')
+    terminal = settled_draw()
+    assert terminal == b"\x1b[1;4H", terminal
+    request({"op": "focus", "key": 98}, b"null")
+    terminal = settled_draw()
+    assert terminal == b"\x1b[2;2H", terminal
+    assert b"\x1b[?25h" not in output, output
+    request({"op": "set_terminal_caret", "mode": "off"}, b"null")
+    assert not cursor_move.search(settled_draw()), output
+
+
 def verify_live_deferred_mount(request, wait, output):
     """A live frame leaves deferred and staged nodes out, then the next frames add them."""
     request({"op": "submit", "root": {"kind": "column", "key": 70, "children": [
@@ -1442,6 +1472,7 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             verify_live_scroll_anchor(request, send, wait, output, master)
             verify_live_syntax(request, send, wait, output, master)
             verify_live_field_restrictions(request, send, wait, output, master)
+            verify_live_terminal_caret(request, wait, output)
             request({"op": "stylesheet", "css":
                      "#clip { width: 4; height: auto; }"
                      "#raised { overlay: screen; position: absolute; width: 6; height: 1; offset: 7 1; }"}, b"null")
