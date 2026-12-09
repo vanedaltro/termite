@@ -147,6 +147,19 @@ enum Request {
         ansi_palette: Option<[u32; 16]>,
     },
     ColorPolicyState {},
+    TextWidth {
+        #[serde(default)]
+        profile: SceneTextWidthBase,
+        #[serde(default)]
+        ambiguous: crate::text::AmbiguousWidth,
+        #[serde(default)]
+        overrides: BTreeMap<SceneClusterClass, SceneClassWidth>,
+        #[serde(default)]
+        probe: bool,
+        probe_timeout_ms: Option<u64>,
+        resync: Option<bool>,
+    },
+    TextWidthState {},
     AdvanceClock {
         millis: u64,
     },
@@ -937,6 +950,137 @@ impl Default for SceneNoColor {
 #[serde(rename_all = "snake_case")]
 enum SceneNoColorSource {
     Environment,
+}
+
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum SceneTextWidthBase {
+    #[default]
+    Unicode,
+    Grapheme,
+    Codepoints,
+    Fallback,
+}
+
+/// The cluster classes that take a width override (every class but `other`).
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+enum SceneClusterClass {
+    EmojiVs16,
+    EmojiVs15,
+    EmojiZwj,
+    EmojiModifier,
+    Flag,
+    LoneRegional,
+    Keycap,
+    EmojiTag,
+    HangulJamo,
+    IndicSpacing,
+    IndicConjunct,
+    Ambiguous,
+}
+
+impl SceneClusterClass {
+    fn class(self) -> crate::text::ClusterClass {
+        use crate::text::ClusterClass;
+        match self {
+            Self::EmojiVs16 => ClusterClass::EmojiVs16,
+            Self::EmojiVs15 => ClusterClass::EmojiVs15,
+            Self::EmojiZwj => ClusterClass::EmojiZwj,
+            Self::EmojiModifier => ClusterClass::EmojiModifier,
+            Self::Flag => ClusterClass::Flag,
+            Self::LoneRegional => ClusterClass::LoneRegional,
+            Self::Keycap => ClusterClass::Keycap,
+            Self::EmojiTag => ClusterClass::EmojiTag,
+            Self::HangulJamo => ClusterClass::HangulJamo,
+            Self::IndicSpacing => ClusterClass::IndicSpacing,
+            Self::IndicConjunct => ClusterClass::IndicConjunct,
+            Self::Ambiguous => ClusterClass::Ambiguous,
+        }
+    }
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(untagged)]
+enum SceneClassWidth {
+    Cells(u8),
+    Rule(SceneCodepoints),
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum SceneCodepoints {
+    Codepoints,
+}
+
+fn class_width_value(width: crate::text::ClassWidth) -> Value {
+    match width {
+        crate::text::ClassWidth::Cells(cells) => json!(cells),
+        crate::text::ClassWidth::Codepoints => json!("codepoints"),
+    }
+}
+
+fn ambiguous_name(ambiguous: crate::text::AmbiguousWidth) -> &'static str {
+    match ambiguous {
+        crate::text::AmbiguousWidth::Narrow => "narrow",
+        crate::text::AmbiguousWidth::Wide => "wide",
+    }
+}
+
+/// The `text_width` and `text_width_state` reply.
+fn text_width_state(state: &crate::TextWidthState) -> Value {
+    let profile = state.profile;
+    let overrides: serde_json::Map<String, Value> = profile
+        .overrides()
+        .map(|(class, width)| (class.name().to_owned(), class_width_value(width)))
+        .collect();
+    let setting = &state.setting;
+    let requested: serde_json::Map<String, Value> = setting
+        .overrides
+        .iter()
+        .map(|&(class, width)| (class.name().to_owned(), class_width_value(width)))
+        .collect();
+    json!({
+        "base": match profile.base {
+            crate::text::WidthBase::Unicode => "unicode",
+            crate::text::WidthBase::Grapheme => "grapheme",
+            crate::text::WidthBase::Codepoints => "codepoints",
+        },
+        "ambiguous": ambiguous_name(profile.ambiguous),
+        "overrides": overrides,
+        "default": profile.is_default(),
+        "resync": state.resync,
+        "fallback": state.fallback,
+        "setting": {
+            "profile": setting.base.name(),
+            "ambiguous": ambiguous_name(setting.ambiguous),
+            "overrides": requested,
+            "probe": setting.probe,
+            "probe_timeout_ms": u64::try_from(setting.probe_timeout.as_millis()).unwrap_or(u64::MAX),
+            "resync": setting.resync,
+        },
+        "terminal": state.terminal.as_ref().map(|terminal| json!({
+            "term_program": terminal.term_program,
+            "term": terminal.term,
+            "vte": terminal.vte,
+            "windows_terminal": terminal.windows_terminal,
+            "xtversion": terminal.xtversion,
+        })),
+        "probe": state.probe.as_ref().map(|probe| json!({
+            "ran": probe.ran,
+            "skipped": probe.skipped,
+            "widths": probe
+                .widths
+                .iter()
+                .map(|(class, width)| (class.name().to_owned(), json!(width)))
+                .collect::<serde_json::Map<String, Value>>(),
+            "missing": probe.missing.iter().map(|class| class.name()).collect::<Vec<_>>(),
+            "mode_2027_before": probe.mode_2027_before.name(),
+            "mode_2027": probe.mode_2027.name(),
+            "mode_2027_enabled": probe.mode_2027_enabled,
+            "timed_out": probe.timed_out,
+        })),
+    })
 }
 
 fn color_policy_state(state: crate::ColorPolicyState) -> Value {
@@ -4101,7 +4245,15 @@ pub const LEGACY_FEATURES: [&str; 63] = [
 ///
 /// A consumer that loads a library older than the `feature_capabilities`
 /// operation can compare the loaded ABI minor with these versions instead.
-pub const NAMED_FEATURES: [(&str, u16); 1] = [("radio_modes", 93)];
+pub const NAMED_FEATURES: [(&str, u16); 3] = [
+    ("radio_modes", 93),
+    ("text_width_probe", ABI_NEXT),
+    ("text_width_profiles", ABI_NEXT),
+];
+
+/// The ABI minor version of the next release (ABI 1.NEXT); the release
+/// integration assigns the final number.
+const ABI_NEXT: u16 = 139;
 
 /// Return the sorted, stable, lowercase names of the document features the
 /// shared runtime supports.
@@ -4471,6 +4623,52 @@ impl Request {
                 color_policy_state(session.set_color_policy(policy)?)
             }
             Self::ColorPolicyState {} => color_policy_state(session.color_policy()?),
+            Self::TextWidth {
+                profile,
+                ambiguous,
+                overrides,
+                probe,
+                probe_timeout_ms,
+                resync,
+            } => {
+                let probe_timeout = match probe_timeout_ms {
+                    None => crate::DEFAULT_PROBE_TIMEOUT,
+                    Some(millis @ 1..=5000) => Duration::from_millis(millis),
+                    Some(_) => {
+                        return Err(Error::UnsupportedOperation("text width probe timeout").into());
+                    }
+                };
+                let setting = crate::TextWidth {
+                    base: match profile {
+                        SceneTextWidthBase::Unicode => crate::TextWidthBase::Unicode,
+                        SceneTextWidthBase::Grapheme => crate::TextWidthBase::Grapheme,
+                        SceneTextWidthBase::Codepoints => crate::TextWidthBase::Codepoints,
+                        SceneTextWidthBase::Fallback => crate::TextWidthBase::Fallback,
+                    },
+                    ambiguous,
+                    overrides: overrides
+                        .into_iter()
+                        .map(|(class, width)| {
+                            (
+                                class.class(),
+                                match width {
+                                    SceneClassWidth::Cells(cells) => {
+                                        crate::text::ClassWidth::Cells(cells)
+                                    }
+                                    SceneClassWidth::Rule(SceneCodepoints::Codepoints) => {
+                                        crate::text::ClassWidth::Codepoints
+                                    }
+                                },
+                            )
+                        })
+                        .collect(),
+                    probe,
+                    probe_timeout,
+                    resync,
+                };
+                text_width_state(&session.set_text_width(setting)?)
+            }
+            Self::TextWidthState {} => text_width_state(&session.text_width_state()?),
             Self::AdvanceClock { millis } => {
                 session.advance_clock(Duration::from_millis(millis))?;
                 json!(null)

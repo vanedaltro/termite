@@ -61,7 +61,11 @@ fn named_features_have_no_legacy_bit() {
         assert!(minor > 63, "{name}");
         assert!(document::feature_capabilities().contains(&name));
     }
-    assert_eq!(document::NAMED_FEATURES, [("radio_modes", 93)]);
+    assert_eq!(
+        document::NAMED_FEATURES.map(|(name, _)| name),
+        ["radio_modes", "text_width_probe", "text_width_profiles"]
+    );
+    assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
 }
 
 #[test]

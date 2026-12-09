@@ -477,6 +477,62 @@ mod tests {
         session.draw().unwrap()
     }
 
+    fn ansi(frame: &Frame, resync: bool) -> Vec<u8> {
+        let size = frame.size();
+        let mut bytes = Vec::new();
+        draw_ansi(
+            &mut bytes,
+            Rect::new(0, 0, size.columns, size.rows),
+            changed_cells(None, frame, size, false),
+            resync,
+        )
+        .unwrap();
+        bytes
+    }
+
+    fn wide_frame(text: &str) -> Frame {
+        let mut session = Session::headless(Size::new(24, 1), Theme::default()).unwrap();
+        session.submit(Node::label(1, text)).unwrap();
+        session.draw().unwrap()
+    }
+
+    #[test]
+    fn resynchronising_leaves_ascii_and_ordinary_clusters_byte_identical() {
+        for text in ["plain ASCII text", "中文 café naïve", "한국어 ﾊﾝｶｸ"] {
+            let frame = wide_frame(text);
+            assert_eq!(ansi(&frame, true), ansi(&frame, false), "{text}");
+        }
+    }
+
+    #[test]
+    fn uncertain_clusters_are_erased_written_and_followed_by_an_absolute_column() {
+        let frame = wide_frame("a\u{2764}\u{fe0f}b\u{1f1ef}\u{1f1f5}c\u{b1}d");
+        let plain = String::from_utf8(ansi(&frame, false)).unwrap();
+        let resynced = String::from_utf8(ansi(&frame, true)).unwrap();
+        assert!(!plain.contains("X\u{2764}"));
+        // ❤️ covers columns 1-2, the flag 4-5 and ± column 7 (1-based CHA targets 4, 7 and 9).
+        assert!(
+            resynced.contains("a\x1b[2X\u{2764}\u{fe0f}\x1b[4Gb"),
+            "{resynced:?}"
+        );
+        assert!(
+            resynced.contains("b\x1b[2X\u{1f1ef}\u{1f1f5}\x1b[7Gc"),
+            "{resynced:?}"
+        );
+        assert!(resynced.contains("c\x1b[1X\u{b1}\x1b[9Gd"), "{resynced:?}");
+        // At most 12 extra bytes per uncertain cluster.
+        assert!(resynced.len() - plain.len() <= 3 * 12);
+        assert_eq!(
+            resynced
+                .replace("\x1b[2X", "")
+                .replace("\x1b[1X", "")
+                .replace("\x1b[4G", "")
+                .replace("\x1b[7G", "")
+                .replace("\x1b[9G", ""),
+            plain
+        );
+    }
+
     #[test]
     fn replacing_wide_glyphs_repaints_the_released_cells() {
         let wide = frame("界a");

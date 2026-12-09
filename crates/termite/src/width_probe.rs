@@ -353,3 +353,138 @@ mod tests {
         assert!(!report.mode_2027_enabled);
     }
 }
+
+/// The probe against a real pseudo-terminal: a thread plays the terminal on
+/// the master side, reading the probe and writing scripted replies.
+#[cfg(all(test, unix))]
+mod pty_tests {
+    use std::{
+        fs::File,
+        io::{Read, Write},
+        os::fd::{AsRawFd, FromRawFd, OwnedFd},
+        thread,
+        time::{Duration, Instant},
+    };
+
+    use super::*;
+
+    /// A raw-mode pseudo-terminal: (master, slave).
+    fn pty() -> (File, File) {
+        let mut master = -1;
+        let mut slave = -1;
+        // SAFETY: openpty writes two descriptors; the null pointers request defaults.
+        let status = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, 0, "openpty: {}", io::Error::last_os_error());
+        // SAFETY: both descriptors were just opened and are owned here.
+        let (master, slave) =
+            unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+        // SAFETY: a zeroed termios is filled by tcgetattr before use.
+        unsafe {
+            let mut attributes: libc::termios = std::mem::zeroed();
+            assert_eq!(libc::tcgetattr(slave.as_raw_fd(), &mut attributes), 0);
+            libc::cfmakeraw(&mut attributes);
+            assert_eq!(
+                libc::tcsetattr(slave.as_raw_fd(), libc::TCSANOW, &attributes),
+                0
+            );
+        }
+        (File::from(master), File::from(slave))
+    }
+
+    /// Read from the master until `marker` arrives (or 10 s pass).
+    fn read_until(master: &mut File, marker: &[u8]) -> Vec<u8> {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut received = Vec::new();
+        let mut buffer = [0u8; 1024];
+        while !received
+            .windows(marker.len())
+            .any(|window| window == marker)
+        {
+            assert!(Instant::now() < deadline, "no {marker:?} in {received:?}");
+            let read = master.read(&mut buffer).unwrap();
+            received.extend_from_slice(&buffer[..read]);
+        }
+        received
+    }
+
+    fn probe_with_terminal(
+        timeout: Duration,
+        terminal: impl FnOnce(&mut File, Vec<u8>) + Send + 'static,
+    ) -> (ProbeReport, Option<String>, Duration) {
+        let (mut master, mut slave) = pty();
+        let input = slave.as_raw_fd();
+        let player = thread::spawn(move || {
+            let request = read_until(&mut master, b"\x1b[5n");
+            terminal(&mut master, request);
+            master
+        });
+        let started = Instant::now();
+        let (report, version) = run(&mut slave, input, 4, timeout).unwrap();
+        let elapsed = started.elapsed();
+        drop(player.join().unwrap());
+        (report, version, elapsed)
+    }
+
+    #[test]
+    fn scripted_replies_become_class_widths() {
+        let (report, version, _) =
+            probe_with_terminal(Duration::from_secs(10), |master, request| {
+                // The probe was written to the scratch row, one cluster per class.
+                let request = String::from_utf8(request).unwrap();
+                assert!(request.contains("\x1b[4;1H\u{2764}\u{fe0f}\x1b[6n"));
+                let mut replies = b"\x1b[?2027;0$y\x1b[?2027;0$y".to_vec();
+                for (index, _) in PROBED.iter().enumerate() {
+                    // emoji_vs16 one cell, everything else two.
+                    write!(replies, "\x1b[4;{}R", if index == 0 { 2 } else { 3 }).unwrap();
+                }
+                replies.extend_from_slice(b"\x1bP>|XTerm(390)\x1b\\\x1b[0n");
+                master.write_all(&replies).unwrap();
+            });
+        assert!(report.ran && !report.timed_out);
+        assert_eq!(version.as_deref(), Some("XTerm(390)"));
+        assert_eq!(report.widths.len(), PROBED.len());
+        assert_eq!(report.widths[0], (ClusterClass::EmojiVs16, 1));
+        assert!(report.widths[1..].iter().all(|&(_, width)| width == 2));
+        assert_eq!(report.mode_2027, Mode2027::NotRecognized);
+        assert!(!report.mode_2027_enabled);
+    }
+
+    #[test]
+    fn a_silent_terminal_times_out_once() {
+        let timeout = Duration::from_millis(200);
+        let (report, version, elapsed) = probe_with_terminal(timeout, |_, _| {});
+        assert!(report.ran && report.timed_out);
+        assert_eq!(version, None);
+        assert!(report.widths.is_empty());
+        assert_eq!(report.missing.len(), PROBED.len());
+        // One deadline for all classes, not one per class.
+        assert!(elapsed >= timeout, "{elapsed:?}");
+        assert!(elapsed < timeout * 10, "{elapsed:?}");
+    }
+
+    #[test]
+    fn garbage_and_partial_replies_keep_what_parsed() {
+        let (report, _, _) = probe_with_terminal(Duration::from_secs(10), |master, _| {
+            master
+                .write_all(b"\xff\x1b[4;3R\x1b[?2027;2$y\x1b[?2027;1$yjunk\x1b[4;;R\x1b[4;5")
+                .unwrap();
+            master.write_all(b"R\x1b[0n").unwrap();
+        });
+        assert!(!report.timed_out);
+        // The empty-column reply is skipped, so the second class gets column 5.
+        assert_eq!(
+            report.widths,
+            [(ClusterClass::EmojiVs16, 2), (ClusterClass::EmojiVs15, 4)]
+        );
+        assert_eq!(report.missing.len(), PROBED.len() - 2);
+        assert!(report.mode_2027_enabled);
+    }
+}

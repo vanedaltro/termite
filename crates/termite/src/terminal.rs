@@ -186,11 +186,20 @@ impl LiveTerminal {
                 row,
                 timeout,
             )?;
-            drop(stdout);
+            use crate::Mode2027;
             if report.mode_2027_enabled {
                 self.grapheme_mode = true;
                 self.modes.grapheme_widths = true;
+            } else if !matches!(
+                report.mode_2027_before,
+                Mode2027::Set | Mode2027::PermanentlySet | Mode2027::PermanentlyReset
+            ) {
+                // The probe asked for mode 2027 without knowing whether the
+                // terminal had it off; without a confirmed switch, undo it.
+                stdout.write_all(b"\x1b[?2027l")?;
+                stdout.flush()?;
             }
+            drop(stdout);
             // The scratch row was erased: repaint everything next frame.
             self.needs_clear = true;
             Ok((report, version))
