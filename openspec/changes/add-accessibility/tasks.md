@@ -74,8 +74,7 @@ Package A notes: the tree lives in `crates/termite/src/accessibility/`
 announcements, `text.rs` linear rendering, `session.rs` methods); tests in
 `crates/termite/tests/accessibility.rs` with gallery snapshots under
 `crates/termite/tests/snapshots/accessibility-gallery.*`; the replay fixture
-is `tests/fixtures/accessibility.ndjson`; the protocol is documented as ABI
-1.NEXT pending the integrator's number. Logs expose their newest line as the
+is `tests/fixtures/accessibility.ndjson`; the protocol is ABI 1.140. Logs expose their newest line as the
 value rather than visible rows, and Markdown viewers map to `document`
 without heading children; both are left for E.
 

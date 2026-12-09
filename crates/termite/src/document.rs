@@ -778,18 +778,18 @@ enum Request {
     DevtoolsStop,
     DevtoolsStatus,
     DevtoolsTree,
-    /// ABI 1.NEXT: the semantic accessibility tree of the active screen.
+    /// ABI 1.140: the semantic accessibility tree of the active screen.
     AccessibilityTree {
         root: Option<Key>,
         bounds: Option<bool>,
     },
-    /// ABI 1.NEXT: the linear screen-reader rendering of the active screen.
+    /// ABI 1.140: the linear screen-reader rendering of the active screen.
     AccessibilityText {
         width: Option<u16>,
     },
-    /// ABI 1.NEXT: tree changes and announcements since the previous call.
+    /// ABI 1.140: tree changes and announcements since the previous call.
     AccessibilityEvents,
-    /// ABI 1.NEXT: queue a message for assistive technology.
+    /// ABI 1.140: queue a message for assistive technology.
     Announce {
         text: String,
         #[serde(default)]
@@ -2300,13 +2300,13 @@ struct SceneNode {
     item_grid: Option<SceneItemGrid>,
     loading: Option<SceneLoading>,
     focusable: Option<SceneFocusable>,
-    /// ABI 1.NEXT: accessibility overrides.
+    /// ABI 1.140: accessibility overrides.
     accessible: Option<SceneAccessible>,
     #[serde(flatten)]
     layout: SceneLayout,
 }
 
-/// Overrides of a node's accessibility semantics (ABI 1.NEXT).
+/// Overrides of a node's accessibility semantics (ABI 1.140).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SceneAccessible {

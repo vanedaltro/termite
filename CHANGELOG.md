@@ -114,7 +114,7 @@ operations, so clients built against an older 1.x ABI keep working.
   `Session::reduced_motion` or `{"op":"reduced_motion"}` without `enabled`.
   `termite::testing::without_blink` returns the frame a live session writes.
 - A semantic accessibility tree (Milestone 10, accessibility package A,
-  ABI 1.NEXT). `termite::accessibility` derives WAI-ARIA 1.2 roles, names,
+  ABI 1.140). `termite::accessibility` derives WAI-ARIA 1.2 roles, names,
   descriptions, values, states, levels, set positions, live regions,
   relationships and cell bounds from the arranged frame of the active
   screen, with a built-in mapping for every component, choice kind and pane

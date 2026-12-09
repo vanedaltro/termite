@@ -430,7 +430,7 @@ covers the Rust contract and the language layers.
 - `accessibility` is optional placeholder metadata with `role` (`generic`,
   `button`, `slider`, `progress_bar`, `meter`, `chart`, `list`, `table`,
   `image` or `text`), `label` and `value`. It is reported to Rust
-  (`Session::custom_accessibility`) and, since ABI 1.NEXT, joins the
+  (`Session::custom_accessibility`) and, since ABI 1.140, joins the
   [accessibility tree](#accessibility-tree).
 
 The runtime routes input to the widget and queues each input as a
@@ -3140,7 +3140,7 @@ each reply and the security model.
 
 ## Accessibility tree
 
-ABI 1.NEXT adds a semantic accessibility tree that a session derives from
+ABI 1.140 adds a semantic accessibility tree that a session derives from
 the arranged frame of its active screen, an optional `accessible` object on
 every scene node, and four operations. The tree is derived only when asked:
 a session that never sends these operations derives and keeps nothing, and
