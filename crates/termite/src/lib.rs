@@ -85,6 +85,7 @@ mod terminal;
 #[path = "terminal_wasm.rs"]
 mod terminal;
 pub mod testing;
+mod text_width;
 mod theme;
 #[cfg(all(feature = "tokio", not(target_arch = "wasm32")))]
 mod tokio_session;
@@ -95,6 +96,7 @@ mod viewport;
 mod wall_clock;
 mod widget;
 pub mod widget_api;
+mod width_probe;
 
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
@@ -245,6 +247,9 @@ pub use table::{
     TableRow, TableRowHeight, TableRowLabels, TableRowStyles, TableSelection, TableSort,
 };
 use terminal::LiveTerminal;
+/// Grapheme clusters, cell widths and width profiles shared by every widget
+/// (`termite_render::text`).
+pub use termite_render::text;
 pub use termite_render::{
     AttributedRichText, AttributedStyle, AttributedTextSpan, Blink, Cell, CellBuffer, ClockFormat,
     ClockFormatError, Color, LineGauge, LineGaugeSegment, MarkupError, Progress, ProgressKind,
@@ -254,6 +259,10 @@ pub use termite_render::{
     sparkline_buckets,
 };
 pub use termite_render::{BigText, BigTextFont};
+pub use text_width::{
+    DEFAULT_PROBE_TIMEOUT, Mode2027, ProbeReport, TEXT_WIDTH_ENV, TerminalInfo, TextWidth,
+    TextWidthBase, TextWidthState,
+};
 pub use theme::{BUILT_IN_THEMES, Theme, ThemeAppearance, ThemePalette, ThemeState};
 #[cfg(all(feature = "tokio", not(target_arch = "wasm32")))]
 pub use tokio_session::AsyncSession;
@@ -472,6 +481,8 @@ pub struct Session {
     /// Whether the last input poll found its source empty, as opposed to
     /// reading an input that routing then dropped.
     input_idle: bool,
+    /// The width profile layout and painting use, and how it was chosen.
+    text_width: text_width::TextWidthState,
     // In particular, live input and restoration must stay on the owner thread.
     owner_thread: std::marker::PhantomData<std::rc::Rc<()>>,
 }
@@ -526,6 +537,7 @@ impl Session {
             scheduler,
             event_loop,
             input_idle: true,
+            text_width: Default::default(),
             wall_clock: if matches!(&mode, Mode::Headless) {
                 wall_clock::WallClock::headless()
             } else {
@@ -1084,6 +1096,10 @@ impl Session {
     }
 
     pub fn set_stylesheet(&mut self, css: &str) -> Result<(), Error> {
+        self.with_text_width(|session| session.apply_stylesheet(css))
+    }
+
+    fn apply_stylesheet(&mut self, css: &str) -> Result<(), Error> {
         self.ensure_open()?;
         let filtered_presentation = self.styles.filters_presentation();
         let had_overflow = self.styles.uses_overflow;
@@ -1213,6 +1229,10 @@ impl Session {
     }
 
     pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
+        self.with_text_width(|session| session.poll_with_profile(timeout))
+    }
+
+    fn poll_with_profile(&mut self, timeout: Duration) -> Result<Event, Error> {
         if !matches!(&self.mode, Mode::Closed) {
             self.expire_notifications();
         }
@@ -1467,6 +1487,10 @@ impl Session {
     }
 
     fn paint_frame_at(&mut self, now: Duration) -> Result<bool, Error> {
+        self.with_text_width(|session| session.paint_frame_with_profile(now))
+    }
+
+    fn paint_frame_with_profile(&mut self, now: Duration) -> Result<bool, Error> {
         self.expire_notifications();
         self.advance_scroll_motion(now, false);
         self.reconcile_maximized();
@@ -1743,6 +1767,7 @@ impl Session {
                 pointer,
                 self.image_protocol_override
                     .unwrap_or_else(|| terminal.image_protocol()),
+                self.text_width.resync,
             )
         {
             let _ = self.close();

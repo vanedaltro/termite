@@ -1012,8 +1012,8 @@ impl Frame {
             return;
         }
         let mut column = x;
-        for (offset, symbol, width) in termite_render::rendered_graphemes(text) {
-            if text[offset..].starts_with(['\r', '\n']) {
+        for (offset, symbol, width) in crate::text_width::rendered(text) {
+            if text[offset..].starts_with(['\r', '\n']) || (symbol == "\n" && width == 0) {
                 break;
             }
             let Ok(width) = u16::try_from(width) else {
@@ -5105,8 +5105,8 @@ impl<'view> Painter<'_, 'view> {
             return;
         }
         let mut column = bounds.x;
-        for (offset, symbol, width) in termite_render::rendered_graphemes(text) {
-            if text[offset..].starts_with(['\r', '\n']) {
+        for (offset, symbol, width) in crate::text_width::rendered(text) {
+            if text[offset..].starts_with(['\r', '\n']) || (symbol == "\n" && width == 0) {
                 break;
             }
             let Ok(width) = u16::try_from(width) else {
@@ -6035,16 +6035,11 @@ fn constrain_placement(
     }
 }
 
+/// The widest line of `text` in cells under the active width profile. LF,
+/// CR LF, NEL, U+2028 and U+2029 end lines.
 pub(crate) fn text_columns(text: &str) -> u16 {
-    text.lines()
-        .map(|line| {
-            termite_render::rendered_graphemes(line)
-                .map(|(_, _, width)| width)
-                .sum::<usize>()
-        })
-        .max()
-        .unwrap_or(0)
-        .min(usize::from(u16::MAX)) as u16
+    crate::text::max_line_width(text, crate::text::active_profile()).min(usize::from(u16::MAX))
+        as u16
 }
 
 /// Blank cells, in viewport columns, for the visible part of each wide glyph that a

@@ -1368,7 +1368,7 @@ const SEPARATOR: TextStyle = TextStyle {
 pub(crate) fn fit_columns(text: &str, columns: usize) -> String {
     let mut used = 0;
     let mut fitted = String::new();
-    for (_, glyph, width) in termite_render::rendered_graphemes(text) {
+    for (_, glyph, width) in crate::text_width::rendered(text) {
         if used + width > columns {
             break;
         }

@@ -7,8 +7,6 @@ use crossterm::{
     queue,
     style::{Attribute, Print, SetAttribute},
 };
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 
 use crate::{
     Cursor, Frame, Rect, Size, Viewport,
@@ -82,13 +80,13 @@ impl Panel {
         Ok(())
     }
 
-    pub fn draw(&mut self, frame: &Frame) -> io::Result<()> {
+    pub fn draw(&mut self, frame: &Frame, resync: bool) -> io::Result<()> {
         if self.area.empty() {
             return Ok(());
         }
         let size = Size::new(self.area.width, self.area.height);
         let updates = changed_cells(self.previous.as_ref(), frame, size, self.previous.is_none());
-        draw_ansi(&mut self.output, self.area, updates)?;
+        draw_ansi(&mut self.output, self.area, updates, resync)?;
         self.previous = Some(frame.clone());
         Ok(())
     }
@@ -187,9 +185,12 @@ impl Panel {
 fn printable_line(text: &str, columns: u16) -> String {
     let mut output = String::new();
     let mut remaining = usize::from(columns);
-    for grapheme in text.trim_end_matches('\r').graphemes(true) {
-        let symbol = termite_render::display_symbol(grapheme);
-        let width = symbol.width();
+    for (_, grapheme) in crate::text::clusters(text.trim_end_matches('\r')) {
+        if crate::text::is_hard_break(grapheme) {
+            break;
+        }
+        let symbol = crate::text::display_symbol(grapheme);
+        let width = crate::text_width::cluster_cells(grapheme);
         if width > remaining {
             break;
         }

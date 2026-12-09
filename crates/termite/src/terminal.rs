@@ -41,6 +41,9 @@ pub(crate) struct LiveTerminal {
     images: crate::image::ProtocolImages,
     /// The graphics protocol detected for this terminal.
     image_protocol: crate::ImageProtocol,
+    /// The width probe switched DEC mode 2027 on; it is switched off on
+    /// close and suspend and on again on resume.
+    grapheme_mode: bool,
 }
 
 // One surface exists per live session, so boxing the panel saves nothing.
@@ -56,6 +59,8 @@ struct TerminalModes {
     alternate: bool,
     hidden: bool,
     input: InputModes,
+    /// DEC mode 2027 (grapheme cluster widths) is on.
+    grapheme_widths: bool,
 }
 
 impl LiveTerminal {
@@ -103,6 +108,7 @@ impl LiveTerminal {
             needs_clear: false,
             images: Default::default(),
             image_protocol: crate::ImageProtocol::detect(),
+            grapheme_mode: false,
         };
         live.acquire(requested, after_raw)?;
         Ok(live)
@@ -140,7 +146,57 @@ impl LiveTerminal {
         self.area = area;
         self.needs_clear = false;
         self.modes.set_hidden(true)?;
+        if self.grapheme_mode && !self.modes.grapheme_widths {
+            self.modes.grapheme_widths = true;
+            let mut stdout = io::stdout().lock();
+            stdout
+                .write_all(b"\x1b[?2027h")
+                .and_then(|()| stdout.flush())?;
+        }
         Ok(())
+    }
+
+    /// Run the width probe on the first row of the session's area. Only the
+    /// Crossterm backend on Unix reads the replies (before its own event
+    /// reader); other backends and platforms report why the probe did not run.
+    pub(crate) fn probe_text_width(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<(crate::ProbeReport, Option<String>), Error> {
+        if self.backend != Backend::Crossterm || !cfg!(unix) {
+            return Ok((
+                crate::ProbeReport::skipped(
+                    "the width probe needs the crossterm backend on a Unix terminal",
+                ),
+                None,
+            ));
+        }
+        if self.area.empty() {
+            return Ok((crate::ProbeReport::skipped("the session has no rows"), None));
+        }
+        #[cfg(unix)]
+        {
+            let row = u16::try_from(self.area.y.max(0))
+                .unwrap_or(0)
+                .saturating_add(1);
+            let mut stdout = io::stdout().lock();
+            let (report, version) = crate::width_probe::run(
+                &mut stdout,
+                crate::event_loop::os::terminal_input(),
+                row,
+                timeout,
+            )?;
+            drop(stdout);
+            if report.mode_2027_enabled {
+                self.grapheme_mode = true;
+                self.modes.grapheme_widths = true;
+            }
+            // The scratch row was erased: repaint everything next frame.
+            self.needs_clear = true;
+            Ok((report, version))
+        }
+        #[cfg(not(unix))]
+        unreachable!("checked above")
     }
 
     pub(crate) fn resume(&mut self, requested: InputModes) -> Result<Size, Error> {
@@ -418,6 +474,7 @@ impl LiveTerminal {
         cursor: Option<Cursor>,
         pointer_shape: Option<&'static str>,
         images: crate::ImageProtocol,
+        resync: bool,
     ) -> Result<(), Error> {
         let screen = match self.surface.as_ref().expect("terminal is open") {
             Surface::Fullscreen(renderer) => renderer.dimensions()?,
@@ -446,8 +503,8 @@ impl LiveTerminal {
             self.clear()?;
         }
         match self.surface.as_mut().expect("terminal is open") {
-            Surface::Fullscreen(renderer) => self.area = renderer.paint(frame)?,
-            Surface::Panel(panel) => panel.draw(frame)?,
+            Surface::Fullscreen(renderer) => self.area = renderer.paint(frame, resync)?,
+            Surface::Panel(panel) => panel.draw(frame, resync)?,
         }
         let shown = self.images.show(plan);
         if !shown.is_empty() {
@@ -456,7 +513,7 @@ impl LiveTerminal {
         let visible_cursor =
             cursor.filter(|point| point.column < self.area.width && point.row < self.area.height);
         if hyperlinks || !self.linked_cells.is_empty() {
-            self.draw_hyperlinks(frame, self.area, hyperlinks)?;
+            self.draw_hyperlinks(frame, self.area, hyperlinks, resync)?;
         }
         if let Some(point) = visible_cursor {
             match self.surface.as_mut().expect("terminal is open") {
@@ -484,7 +541,13 @@ impl LiveTerminal {
         stdout.flush()
     }
 
-    fn draw_hyperlinks(&mut self, frame: &Frame, area: Rect, enabled: bool) -> io::Result<()> {
+    fn draw_hyperlinks(
+        &mut self,
+        frame: &Frame,
+        area: Rect,
+        enabled: bool,
+        resync: bool,
+    ) -> io::Result<()> {
         let mut cells: BTreeMap<_, _> = self
             .linked_cells
             .iter()
@@ -525,7 +588,16 @@ impl LiveTerminal {
             if target.is_some() {
                 linked_cells.push((column, row));
             }
-            output.extend_from_slice(cell.symbol.as_bytes());
+            if resync && crate::backend_output::uncertain_width(&cell.symbol) {
+                crate::backend_output::write_resynchronised(
+                    &mut output,
+                    &cell.symbol,
+                    area.x as u16 + column,
+                    cell.width,
+                )?;
+            } else {
+                output.extend_from_slice(cell.symbol.as_bytes());
+            }
             run = Some((row, column + cell.width, style, target));
         }
         if !output.is_empty() {
@@ -651,6 +723,7 @@ impl TerminalModes {
             (&mut self.input.paste, disable_paste),
             (&mut self.input.mouse, disable_mouse),
             (&mut self.input.key_phases, disable_key_phases),
+            (&mut self.grapheme_widths, disable_grapheme_widths),
             (&mut self.alternate, leave_screen),
             (&mut self.raw, terminal::disable_raw_mode),
         ] {
@@ -684,6 +757,12 @@ fn disable_mouse() -> io::Result<()> {
 }
 fn disable_key_phases() -> io::Result<()> {
     execute!(io::stdout(), PopKeyboardEnhancementFlags)
+}
+fn disable_grapheme_widths() -> io::Result<()> {
+    let mut stdout = io::stdout().lock();
+    stdout
+        .write_all(b"\x1b[?2027l")
+        .and_then(|()| stdout.flush())
 }
 
 fn normalize(input: Event) -> InteractionInput {

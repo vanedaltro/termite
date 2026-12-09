@@ -2,6 +2,8 @@
 #![no_std]
 
 extern crate alloc;
+#[cfg(feature = "std")]
+extern crate std;
 
 mod big_text;
 mod buffer;
@@ -12,6 +14,7 @@ mod markup;
 mod rich_text;
 mod sparkline;
 mod style;
+pub mod text;
 mod visual;
 
 pub use big_text::{BigText, BigTextFont};

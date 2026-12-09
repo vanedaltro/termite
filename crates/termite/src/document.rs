@@ -4141,7 +4141,9 @@ fn deadline_millis(deadline: Duration) -> u64 {
 pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentError> {
     let command: Request = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
     let file_root = session.image_file_root().map(std::path::Path::to_path_buf);
-    crate::image::with_file_root(file_root.as_deref(), || command.execute(session))
+    crate::image::with_file_root(file_root.as_deref(), || {
+        session.with_text_width(|session| command.execute(session))
+    })
 }
 
 /// The document operations the browser inspector may run.

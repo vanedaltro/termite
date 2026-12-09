@@ -9,7 +9,6 @@
 
 use serde::Deserialize;
 use serde_json::json;
-use unicode_width::UnicodeWidthChar;
 
 use crate::{
     AttributedRichText, TextStyle,
@@ -783,7 +782,7 @@ pub(crate) fn valid_range((low, high): (f64, f64)) -> bool {
 }
 
 pub(crate) fn valid_glyph(glyph: char) -> bool {
-    !glyph.is_control() && glyph.width() == Some(1)
+    crate::cell_plot::marker_glyph(glyph)
 }
 
 /// How a [`Histogram`] divides its range into bins.

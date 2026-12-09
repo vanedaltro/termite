@@ -1,7 +1,5 @@
 //! The cell grid an immediate-mode frame draws into.
 
-use termite_render::rendered_graphemes;
-
 use crate::{
     AttributedRichText, AttributedStyle, Cell, CellBuffer, Color, Rect, RichText, Size, Style,
     TextAttributeOverrides, TextAttributes, TextStyle, Underline,
@@ -228,7 +226,7 @@ impl Buffer {
         let width = lines
             .iter()
             .map(|line| {
-                rendered_graphemes(line)
+                crate::text_width::rendered(line)
                     .map(|(_, _, width)| width)
                     .sum::<usize>()
             })
@@ -343,7 +341,7 @@ impl Buffer {
         let right = self.area.right().min(limit);
         let mut column = x;
         let line = text.split(['\n', '\r']).next().unwrap_or_default();
-        for (_, symbol, width) in rendered_graphemes(line) {
+        for (_, symbol, width) in crate::text_width::rendered(line) {
             let Ok(width) = i32::try_from(width) else {
                 break;
             };

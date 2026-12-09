@@ -72,10 +72,38 @@ fn visible_cell(
     }
 }
 
+/// Whether the terminal may draw a cluster with another width than the frame
+/// gives it: emoji sequences, regional indicators, conjoining jamo, Indic
+/// clusters and East Asian ambiguous characters. ASCII never is.
+pub(crate) fn uncertain_width(symbol: &str) -> bool {
+    !symbol.is_ascii() && crate::text::classify(symbol) != crate::text::ClusterClass::Other
+}
+
+/// Write a cluster whose drawn width is uncertain so the rest of the row
+/// stays aligned whatever the terminal does: erase its cells (ECH, which
+/// does not move the cursor), write it, then move to the column after its
+/// cells (CHA). `column` is the zero-based screen column of its first cell.
+pub(crate) fn write_resynchronised(
+    output: &mut impl Write,
+    symbol: &str,
+    column: u16,
+    width: u16,
+) -> io::Result<()> {
+    write!(
+        output,
+        "\x1b[{width}X{symbol}\x1b[{}G",
+        u32::from(column) + u32::from(width) + 1
+    )
+}
+
+/// Write changed cells. With `resync`, clusters of uncertain width
+/// ([`uncertain_width`]) are written with [`write_resynchronised`]; every
+/// other cell is written exactly as without it.
 pub(crate) fn draw_ansi<'a>(
     output: &mut impl Write,
     area: Rect,
     updates: impl Iterator<Item = (u16, u16, &'a Cell, TextAttributes)>,
+    resync: bool,
 ) -> io::Result<()> {
     let mut commands = io::BufWriter::new(output);
     let mut position = None;
@@ -94,7 +122,11 @@ pub(crate) fn draw_ansi<'a>(
             write_ansi_style(&mut commands, next_style, false)?;
             style = Some(next_style);
         }
-        queue!(commands, Print(&cell.symbol))?;
+        if resync && uncertain_width(&cell.symbol) {
+            write_resynchronised(&mut commands, &cell.symbol, x, cell.width)?;
+        } else {
+            queue!(commands, Print(&cell.symbol))?;
+        }
         position = Some((x + cell.width, y));
     }
     if style.is_some() {
@@ -223,7 +255,7 @@ impl Fullscreen {
         })
     }
 
-    pub(crate) fn paint(&mut self, frame: &Frame) -> io::Result<Rect> {
+    pub(crate) fn paint(&mut self, frame: &Frame, resync: bool) -> io::Result<Rect> {
         let size = self.dimensions()?;
         if size != self.size {
             self.erase()?;
@@ -232,13 +264,13 @@ impl Fullscreen {
         let area = Rect::new(0, 0, size.columns, size.rows);
         let updates = changed_cells(self.previous.as_ref(), frame, size, false);
         match &mut self.device {
-            Device::Crossterm(output) => draw_ansi(output, area, updates)?,
+            Device::Crossterm(output) => draw_ansi(output, area, updates, resync)?,
             #[cfg(all(unix, feature = "backend-termion"))]
-            Device::Termion(output) => draw_ansi(output, area, updates)?,
+            Device::Termion(output) => draw_ansi(output, area, updates, resync)?,
             #[cfg(all(unix, feature = "backend-termina"))]
-            Device::Termina(output) => draw_ansi(output, area, updates)?,
+            Device::Termina(output) => draw_ansi(output, area, updates, resync)?,
             #[cfg(all(unix, feature = "backend-termwiz"))]
-            Device::Termwiz(output) => draw_termwiz(output, updates)?,
+            Device::Termwiz(output) => draw_termwiz(output, updates, resync)?,
         }
         self.previous = Some(frame.clone());
         Ok(area)
@@ -333,6 +365,7 @@ impl Fullscreen {
 fn draw_termwiz<'a>(
     output: &mut termwiz::terminal::SystemTerminal,
     updates: impl Iterator<Item = (u16, u16, &'a Cell, TextAttributes)>,
+    resync: bool,
 ) -> io::Result<()> {
     use termwiz::{
         cell::{Blink as TermwizBlink, CellAttributes, Intensity, Underline as TermwizUnderline},
@@ -384,9 +417,28 @@ fn draw_termwiz<'a>(
             changes.push(Change::AllAttributes(attributes));
             style = Some(next);
         }
-        match changes.last_mut() {
-            Some(Change::Text(text)) => text.push_str(&cell.symbol),
-            _ => changes.push(Change::Text(cell.symbol.clone())),
+        if resync && uncertain_width(&cell.symbol) {
+            // Blank the cells, write the cluster from its first column and
+            // continue after its cells, whatever width the terminal drew.
+            let spaces = " ".repeat(usize::from(cell.width));
+            match changes.last_mut() {
+                Some(Change::Text(text)) => text.push_str(&spaces),
+                _ => changes.push(Change::Text(spaces)),
+            }
+            changes.push(Change::CursorPosition {
+                x: Position::Absolute(usize::from(column)),
+                y: Position::Absolute(usize::from(row)),
+            });
+            changes.push(Change::Text(cell.symbol.clone()));
+            changes.push(Change::CursorPosition {
+                x: Position::Absolute(usize::from(column + cell.width)),
+                y: Position::Absolute(usize::from(row)),
+            });
+        } else {
+            match changes.last_mut() {
+                Some(Change::Text(text)) => text.push_str(&cell.symbol),
+                _ => changes.push(Change::Text(cell.symbol.clone())),
+            }
         }
         position = Some((column + cell.width, row));
     }
@@ -485,7 +537,7 @@ mod tests {
             assert_eq!(updates[0].2.symbol, "界");
             assert_eq!(updates[0].3.italic, expected_italic);
             let mut bytes = Vec::new();
-            draw_ansi(&mut bytes, area, updates.into_iter()).unwrap();
+            draw_ansi(&mut bytes, area, updates.into_iter(), false).unwrap();
             let commands = String::from_utf8(bytes).unwrap();
             assert!(commands.contains("\x1b[0m"));
             assert_eq!(commands.contains("\x1b[3m"), expected_italic);

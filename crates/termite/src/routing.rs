@@ -533,7 +533,7 @@ impl Session {
         &mut self,
         timeout: Duration,
     ) -> Result<Option<(RoutedInput, Vec<PointerBoundary>)>, Error> {
-        let polled = self.route_next_interaction(timeout);
+        let polled = self.with_text_width(|session| session.route_next_interaction(timeout));
         self.sync_capture_notifications();
         if self.devtools.is_some()
             && let Ok(Some((routed, _))) = &polled
