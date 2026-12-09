@@ -362,6 +362,10 @@ GUIDES = [
      "The cargo-fuzz targets for every input surface, how to run them and what to do with a crash.", "Project"),
     ("graphics-roadmap", "docs/graphics-roadmap.md", "Graphics roadmap",
      "Where terminal graphics support is headed.", "Project"),
+    ("stability", "docs/stability.md", "Stability and support",
+     "Semantic versioning, the frozen C ABI 1, protocol versions, the MSRV and deprecation rules, platform tiers and the release process.", "Project"),
+    ("showcase", "docs/showcase.md", "Showcase",
+     "Projects built with Termite, and how to add yours.", "Project"),
     ("changelog", "CHANGELOG.md", "Changelog", "Notable changes in each release.", "Project"),
     ("contributing", "CONTRIBUTING.md", "Contributing", "Set up a checkout, run the checks and send a change.", "Project"),
 ]

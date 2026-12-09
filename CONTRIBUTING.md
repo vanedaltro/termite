@@ -3,6 +3,22 @@
 Thanks for helping. This guide covers the checks a change needs and the
 conventions the code base follows.
 
+Related documents:
+
+- [Code of conduct](CODE_OF_CONDUCT.md), which applies in every project space.
+- [Governance](GOVERNANCE.md): roles, how decisions are made and how to
+  become a maintainer.
+- [Stability policy](docs/stability.md): what counts as a breaking change,
+  the C ABI and MSRV rules, platform tiers and the release process.
+- [Security policy](SECURITY.md): report vulnerabilities privately, never in
+  a public issue.
+- [Showcase](docs/showcase.md): add a project you built with Termite.
+
+Questions are welcome in
+[GitHub Discussions](https://github.com/vanedaltro/termite/discussions). Bug
+reports and feature requests use the issue templates, and pull requests
+start from a checklist that mirrors this guide.
+
 ## Getting set up
 
 You need Rust 1.88 or newer. The language bindings also need a C and C++
@@ -84,6 +100,8 @@ A tag release also pushes the Go module tag `bindings/go/vX.Y.Z`. Running the
 workflow by hand is a dry run that builds, installs and tests every package
 but publishes and tags nothing. `just packaging` checks the packaging files
 locally and `just archive-check` builds and installs this host's archive.
+Patch releases come from the `release/X.Y` maintenance branches; the
+[stability policy](docs/stability.md#release-process) has the details.
 
 ## How changes are specified
 

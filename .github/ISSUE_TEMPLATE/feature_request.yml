@@ -1,0 +1,58 @@
+name: Feature request
+description: Suggest a new widget, behavior, binding API or platform.
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Check the
+        [roadmap](https://github.com/vanedaltro/termite/blob/main/openspec/roadmap.md)
+        first; it may already be planned.
+
+        Behavior in Termite is specified with OpenSpec. Once a feature is agreed,
+        it is written up as a change proposal under `openspec/changes/` (proposal,
+        spec deltas, design and tasks) before it is implemented. See
+        [how decisions are made](https://github.com/vanedaltro/termite/blob/main/GOVERNANCE.md#how-decisions-are-made).
+        For open-ended ideas, a
+        [discussion](https://github.com/vanedaltro/termite/discussions/categories/ideas)
+        may be a better place to start.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to build, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What should Termite do? Sketch the API or scene document you would like to write, if you can.
+    validations:
+      required: true
+  - type: dropdown
+    id: bindings
+    attributes:
+      label: Languages affected
+      description: Shared behavior reaches every language through the scene protocol, so most features apply to all of them.
+      multiple: true
+      options:
+        - All (shared runtime and scene protocol)
+        - Rust
+        - Python
+        - Go
+        - C
+        - C++
+        - Lua
+        - WebAssembly or browser transport
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and prior art
+      description: Workarounds you use now, and how Textual, Ratatui or other libraries handle it.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to help write the OpenSpec proposal or the implementation.

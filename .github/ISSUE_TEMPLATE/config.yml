@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help
+    url: https://github.com/vanedaltro/termite/discussions/categories/q-a
+    about: Ask how to do something with Termite in GitHub Discussions.
+  - name: Show what you built
+    url: https://github.com/vanedaltro/termite/blob/main/docs/showcase.md
+    about: Add your app or library to the showcase.
+  - name: Report a security vulnerability
+    url: https://github.com/vanedaltro/termite/security/advisories/new
+    about: Report it privately, never in a public issue. See SECURITY.md.
