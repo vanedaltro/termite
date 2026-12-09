@@ -204,6 +204,35 @@ assert_snapshot!(app.pilot, "calculator_pending_multiply");
 When the app's own step function polls input, as in the tutorial, call
 `inject_interaction` and let the app poll instead.
 
+## Accessibility snapshots
+
+What a screen reader hears is worth a test of its own: an icon-only button
+without a name passes every frame snapshot. Python and Go pilots compare the
+linear screen-reader text and the accessibility tree with stored files:
+
+```python
+async with app.run_test(size=(40, 6)) as pilot:
+    pilot.assert_accessibility_snapshot("player")   # snapshots/player.a11y.txt and .a11y.json
+    assert pilot.accessible("#play")["name"] == "Play"
+```
+
+```go
+pilot := tuitest.RunTest(t, NewPlayer(), 40, 6)
+pilot.AssertAccessibilitySnapshot("player")         // testdata/snapshots/player.a11y.*
+if pilot.Accessible("#play").Name != "Play" { t.Fatal("unnamed") }
+```
+
+`NAME.a11y.txt` holds the `accessibility_text` rendering and `NAME.a11y.json`
+the `accessibility_tree` reply without cell bounds, indented with sorted
+keys. Trees are compared as JSON values, so a file written by either
+language matches the other. The update rules are those of frame snapshots
+(`TERMITE_UPDATE_SNAPSHOTS`, `CI`); a mismatch writes `.new` files and shows
+a line diff. `termite_tui.testing.assert_accessibility_snapshot(source,
+name)` and `termitetest.AssertAccessibilitySnapshot(t, session, name)` work on
+any session. Pilots also return `accessibility_tree`, `accessibility_text`,
+`accessibility_events` and, for apps started with `screen_reader=True`
+(Go: `ui.WithScreenReader()`), the `screen_reader_transcript` lines.
+
 ## Count the bytes a frame writes
 
 `termite::testing::terminal_update(previous, frame)` returns the bytes the

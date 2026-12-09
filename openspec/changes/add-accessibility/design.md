@@ -387,8 +387,10 @@ shortcut system. Which defaults to choose is an open question (section 9).
   struct-literal users add `..Default::default()`, acceptable in 0.6.0).
 - Scene protocol open options: `"accessibility": {"screen_reader": true}`.
 - Environment: `TERMITE_SCREEN_READER=1`, honoured only when the app passes
-  `AccessibilityOptions::from_environment()` (the default in the Python and
-  Go application layers' `run`), mirroring `NoColorPreference::Environment`.
+  `AccessibilityOptions::from_environment()`, mirroring
+  `NoColorPreference::Environment`. (Proposed as the default in the Python
+  and Go layers' `run`; decision 4 keeps it opt-in there too:
+  `run(host_preferences=True)` and `tui.WithHostPreferences()`.)
 - Python: `App.run(screen_reader=True)`; Go: `tui.WithScreenReader()`.
 
 The mode applies to live terminal sessions with the fullscreen, fixed or
@@ -574,8 +576,9 @@ reverse, bold, underline or a marker).
   palette follow them. The painter's own blink animation follows the session
   flag (it gets `reduced_motion` in the frame response) as well as the
   operating-system media query.
-- Following host preferences is opt-in in Rust and on by default in the
-  Python and Go application layers' `run`, which already sample `NO_COLOR`.
+- Following host preferences is opt-in in Rust and, by decision 4 (section
+  9), in the Python and Go application layers too: `run(host_preferences=True)`
+  in Python, `tui.WithHostPreferences()` and `ui.WithHostPreferences()` in Go.
   Existing sessions and fixtures are unchanged.
 
 ## 7. Compatibility
@@ -663,7 +666,11 @@ reverse, bold, underline or a marker).
    **Decision:** no direct speech-server sink now.
 4. Should the Python and Go layers follow host preferences by default (as
    proposed), or keep everything opt-in like Rust?
-   **Decision:** Python and Go stay opt-in like Rust.
+   **Decision:** Python and Go stay opt-in like Rust. Applied in E.1 and
+   E.2: neither layer reads `TERMITE_SCREEN_READER` or
+   `TERMITE_ACCESSIBILITY` unless the application passes
+   `host_preferences=True` or `WithHostPreferences()`, and tests check that
+   the variables are ignored otherwise.
 5. Is `role="application"` on `#screen` the right default for the web demos,
    given that it disables browse mode until the user toggles it?
    **Decision:** use `role="application"` on the browser screen as designed.
@@ -805,3 +812,49 @@ reverse, bold, underline or a marker).
   notification, actions, element identity across updates, the blink under
   the session flag, preference reports and an identical screenshot with
   and without the mirror) and the WebAssembly counter by role and name.
+
+### Package E, language layers (E.1 to E.3)
+
+- No protocol was added: the layers send the scene `accessible` field and
+  the existing operations, so there is no ABI bump and no new fixture. The
+  six languages already replay `accessibility.ndjson` and
+  `screen-reader.ndjson`; the new `accessibility` example (C, C++, Lua,
+  Python, Go) is compared across languages by
+  `tests/verify_accessibility.py` in the consumer checks.
+- Python: widget constructors take `accessible_name`,
+  `accessible_description`, `role`, `live` and `accessible_hidden` (typed
+  with `Unpack[AccessibleOptions]`, so mypy --strict catches a misspelt
+  keyword; the chart widgets take them from their free-form options), with
+  matching properties and `Widget.accessible` holding the whole
+  `Accessible` override, whose relationships name widgets and resolve to
+  keys only while the related widget is mounted on the same screen. Unknown
+  roles and live values raise `ValueError` before reaching the runtime.
+  Widgets without overrides submit exactly the nodes they did before.
+- Go: `tui.Accessibility` on declarative nodes (relationships by id,
+  resolved after every key is allocated) and the `ui` options and setters
+  (`ui.Accessible` for the whole override); unknown roles and live values
+  panic, as invalid ids already do. `App.Announce` takes `ui.Assertive()`.
+- Opening: `screen_reader`, `reduced_motion` and host preferences become
+  the `accessibility` open option. Without them the layers open exactly as
+  before. With them a headless session opens through the in-memory backend
+  with every input report, which is what the plain headless constructor
+  does; a live one keeps the layers' usual terminal options. Go merges the
+  object into a document given with `WithTransportOptions`.
+- Reduced motion: `App.reduced_motion` (Python, settable before `run`) and
+  `App.ReducedMotion`/`SetReducedMotion` (Go, plus `WithReducedMotion`)
+  read and write the session flag, so the screen-reader mode's forced
+  value shows.
+- Pilots: `accessibility_tree` (without bounds by default),
+  `accessibility_text`, `accessibility_events`, `accessible` (one
+  widget's node), `screen_reader_transcript` and
+  `assert_accessibility_snapshot`, which stores `NAME.a11y.txt` and
+  `NAME.a11y.json` and compares trees as JSON values, so Python and Go
+  files are interchangeable. Go has the same on `tuitest` pilots and
+  `termitetest.CheckAccessibility`.
+- Found while testing: both layers ask for the screen size (`inspect`)
+  before they mount, which painted an empty frame, and the screen-reader
+  mode spent its first outline on it ("Screen: Termite" with no
+  controls); the mounted screen then reached the reader only as focus
+  lines. The first outline now waits until the tree holds more than the
+  screen root. Later screen changes, the replay fixtures and sessions that
+  submit before their first frame are unchanged.
