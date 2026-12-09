@@ -3,10 +3,10 @@
 use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
 use core::num::NonZeroU16;
 
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
-
-use crate::{Color, Style, TextAttributeOverrides};
+use crate::{
+    Color, Style, TextAttributeOverrides,
+    text::{self, TAB_STOP, WidthProfile},
+};
 
 /// Optional overrides applied over the surrounding widget style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -331,8 +331,10 @@ impl RichText {
             let text: String = self.spans.iter().map(|span| span.text.as_str()).collect();
             let mut rows = 1u16;
             let mut columns = 0;
-            for (_, glyph, columns_needed) in rendered_graphemes(&text) {
-                let hard = matches!(glyph, "\n" | "\r\n");
+            for (_, glyph, columns_needed) in
+                text::rendered_clusters(&text, text::active_profile(), TAB_STOP)
+            {
+                let hard = glyph == "\n" && columns_needed == 0;
                 let wrap = flow.overflow == TextOverflow::Wrap && width > 0;
                 if hard
                     || (wrap
@@ -474,11 +476,13 @@ impl RichText {
 
         let mut line = Vec::new();
         let mut span_index = 0;
-        for (offset, symbol, size) in rendered_graphemes(&text) {
+        for (offset, symbol, size) in
+            text::rendered_clusters(&text, text::active_profile(), TAB_STOP)
+        {
             while offset >= ranges[span_index].0 {
                 span_index += 1;
             }
-            if matches!(symbol, "\n" | "\r\n") {
+            if symbol == "\n" && size == 0 {
                 flow_lines(&line, width, flow, trim_wrap, &mut emit);
                 line.clear();
                 continue;
@@ -554,7 +558,7 @@ impl RichText {
                 TextGlyph {
                     column: (limit - start) as u16,
                     row,
-                    text: "…".to_owned(),
+                    text: ellipsis_symbol(&text::active_profile()).to_owned(),
                     width: 1,
                     style: TextStyle::default(),
                     target: None,
@@ -668,39 +672,26 @@ fn trim_line_start<'slice, 'text, 'target>(
     &line[length..]
 }
 
-/// Iterate rendered glyphs as (source byte offset, symbol, cell width).
-/// Each tab expands to spaces sharing its source offset. Hard breaks have zero width.
+/// Iterate rendered glyphs as (source byte offset, symbol, cell width) in
+/// the default width profile.
+///
+/// Each tab expands to spaces sharing its source offset, up to the next
+/// multiple of 8 columns. Hard breaks (LF, CR LF, NEL, U+2028, U+2029) yield
+/// `"\n"` with zero width. [`text::rendered_clusters`] takes a profile and a
+/// tab stop.
 pub fn rendered_graphemes(text: &str) -> impl Iterator<Item = (usize, &str, usize)> {
-    const TAB_STOP: usize = 8;
-    let mut column = 0usize;
-    text.grapheme_indices(true)
-        .flat_map(move |(offset, glyph)| {
-            let (symbol, width, count) = match glyph {
-                "\n" | "\r\n" => {
-                    column = 0;
-                    (glyph, 0, 1)
-                }
-                "\t" => {
-                    let spaces = TAB_STOP - column % TAB_STOP;
-                    column += spaces;
-                    (" ", 1, spaces)
-                }
-                _ => {
-                    let symbol = display_symbol(glyph);
-                    let width = symbol.width();
-                    column += width;
-                    (symbol, width, 1)
-                }
-            };
-            core::iter::repeat_n((offset, symbol, width), count)
-        })
+    text::rendered_clusters(text, WidthProfile::DEFAULT, TAB_STOP)
 }
 
-pub fn display_symbol(grapheme: &str) -> &str {
-    if grapheme.chars().any(char::is_control) {
-        "�"
+pub use text::display_symbol;
+
+/// The overflow marker: `…` where it is one cell, `.` where the profile
+/// draws East Asian ambiguous characters wide.
+fn ellipsis_symbol(profile: &WidthProfile) -> &'static str {
+    if text::cluster_width("…", profile) == 1 {
+        "…"
     } else {
-        grapheme
+        "."
     }
 }
 

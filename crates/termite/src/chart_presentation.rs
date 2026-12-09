@@ -9,8 +9,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, MarkerMode, TextAlign, TextAttributeOverrides,
@@ -997,8 +995,8 @@ fn placed_width(placed: &PlacedTicks) -> u16 {
 }
 
 pub(crate) fn str_width(text: &str) -> u16 {
-    text.graphemes(true)
-        .map(grapheme_width)
+    crate::text::clusters(text)
+        .map(|(_, cluster)| grapheme_width(cluster))
         .fold(0, u16::saturating_add)
 }
 
@@ -1190,16 +1188,17 @@ pub(crate) fn printable(text: &AttributedRichText) -> bool {
         .all(|span| !span.text.chars().any(char::is_control))
 }
 
+/// The cells of one cluster under the active width profile.
 fn grapheme_width(grapheme: &str) -> u16 {
-    grapheme.width().min(2) as u16
+    crate::cell_plot::cluster_cells(grapheme)
 }
 
 pub(crate) fn text_width(text: &AttributedRichText) -> u16 {
     text.as_text()
         .spans
         .iter()
-        .flat_map(|span| span.text.graphemes(true))
-        .map(grapheme_width)
+        .flat_map(|span| crate::text::clusters(&span.text))
+        .map(|(_, cluster)| grapheme_width(cluster))
         .fold(0, u16::saturating_add)
 }
 
@@ -1328,11 +1327,29 @@ impl Grid {
         if row >= self.height || u32::from(column) + u32::from(width) > u32::from(self.width) {
             return;
         }
-        for covered in column..column + width {
-            match self.cells.get(&(row, covered)) {
-                Some(Cell::Continuation) if covered > 0 => self.blank(covered - 1, row),
-                Some(Cell::Glyph { width: 2, .. }) => self.blank(covered + 1, row),
-                _ => {}
+        let covered = column..column + width;
+        for cell in covered.clone() {
+            let glyph = match self.cells.get(&(row, cell)) {
+                Some(Cell::Continuation) => true,
+                Some(Cell::Glyph { width, .. }) => *width > 1,
+                _ => false,
+            };
+            if glyph {
+                // Blank the parts of the glyph this write does not cover.
+                let mut start = cell;
+                while start > 0 && matches!(self.cells.get(&(row, start)), Some(Cell::Continuation))
+                {
+                    start -= 1;
+                }
+                let span = match self.cells.get(&(row, start)) {
+                    Some(Cell::Glyph { width, .. }) => (*width).max(1),
+                    _ => 1,
+                };
+                for part in start..start.saturating_add(span).max(cell + 1) {
+                    if !covered.contains(&part) {
+                        self.blank(part, row);
+                    }
+                }
             }
         }
         self.cells.insert(
@@ -1344,8 +1361,9 @@ impl Grid {
                 attributes,
             },
         );
-        if width == 2 {
-            self.cells.insert((row, column + 1), Cell::Continuation);
+        for continuation in 1..width {
+            self.cells
+                .insert((row, column + continuation), Cell::Continuation);
         }
     }
 
@@ -1375,7 +1393,7 @@ impl Grid {
             if let Some(top) = top {
                 style = overlay(style, top);
             }
-            for grapheme in span.span.text.graphemes(true) {
+            for (_, grapheme) in crate::text::clusters(&span.span.text) {
                 let width = grapheme_width(grapheme);
                 if width == 0 {
                     continue;
@@ -1401,7 +1419,7 @@ impl Grid {
                 attributes: span.attributes,
             }
             .over(paint);
-            for grapheme in span.span.text.graphemes(true) {
+            for (_, grapheme) in crate::text::clusters(&span.span.text) {
                 let width = grapheme_width(grapheme);
                 if width == 0 {
                     continue;

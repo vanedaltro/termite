@@ -1,7 +1,6 @@
 //! Clipped, multi-series terminal charts.
 
 use serde::Deserialize;
-use unicode_width::UnicodeWidthChar;
 
 use crate::{
     Color, MarkerMode, RichText, TextStyle,
@@ -165,7 +164,7 @@ impl Chart {
             && self
                 .series
                 .iter()
-                .all(|s| s.marker.is_none_or(|glyph| glyph.width() == Some(1)))
+                .all(|s| s.marker.is_none_or(crate::cell_plot::marker_glyph))
     }
 
     pub fn display(&self, columns: u16, height: u16) -> RichText {
@@ -405,7 +404,11 @@ fn label_into(surface: &mut Raster, mut x: i32, y: i32, label: &str, style: Text
         surface.point(
             x,
             y,
-            if glyph.width() == Some(1) { glyph } else { '?' },
+            if crate::text::is_narrow_char(glyph, &crate::text::active_profile()) {
+                glyph
+            } else {
+                '?'
+            },
             style,
         );
         x += 1;

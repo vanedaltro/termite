@@ -1,12 +1,11 @@
 use alloc::{collections::BTreeMap, string::String, vec, vec::Vec};
 use core::ops::Range;
 
-use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
     AttributedRichText, AttributedStyle, Cell, Rect, RichText, Size, Style, TextAttributes,
-    TextGlyph,
+    TextGlyph, text,
 };
 
 /// A row-major logical buffer suitable for caller-provided output adapters.
@@ -167,6 +166,8 @@ impl CellBuffer {
 
     /// Write one complete glyph (a single grapheme) with its own display
     /// width at a column and row, replacing whatever glyphs it overlaps.
+    /// The width comes from the active width profile
+    /// ([`text::active_profile`]).
     ///
     /// Returns the number of columns written: zero when the symbol is not a
     /// single printable grapheme, has no width, or would cross the right
@@ -179,7 +180,12 @@ impl CellBuffer {
         symbol: &str,
         style: AttributedStyle,
     ) -> u16 {
-        let Ok(width) = u16::try_from(symbol.width()) else {
+        let width = if symbol.chars().any(char::is_control) {
+            0
+        } else {
+            text::cluster_width(symbol, &text::active_profile())
+        };
+        let Ok(width) = u16::try_from(width) else {
             return 0;
         };
         if width == 0 || column >= self.size.columns || row >= self.size.rows {
@@ -277,6 +283,12 @@ impl CellBuffer {
 
 /// Write one complete glyph through a clip range within a single row. Returns
 /// the occupied range that was replaced, allowing callers to discard metadata.
+///
+/// The symbol must be one printable grapheme cluster whose width is `width`
+/// in the active width profile ([`text::active_profile`]) or in the default
+/// profile. Termite's own single-cell glyphs (borders, markers) stay one cell
+/// under a profile that draws East Asian ambiguous characters wide; the
+/// terminal writer re-synchronises the cursor after them.
 pub fn replace_cells(
     cells: &mut [Cell],
     start: usize,
@@ -289,10 +301,7 @@ pub fn replace_cells(
     if width == 0 || start < clip.start || end > clip.end || clip.end > cells.len() {
         return None;
     }
-    if symbol.width() != usize::from(width)
-        || symbol.graphemes(true).count() != 1
-        || symbol.chars().any(char::is_control)
-    {
+    if !valid_glyph(symbol, width) {
         return None;
     }
     let occupied_start = |mut index: usize| -> Option<usize> {
@@ -326,6 +335,24 @@ pub fn replace_cells(
         };
     }
     Some(old_start..old_end)
+}
+
+/// Whether a symbol is one printable cluster drawn `width` cells wide.
+fn valid_glyph(symbol: &str, width: u16) -> bool {
+    if let [byte] = symbol.as_bytes() {
+        return width == 1 && !byte.is_ascii_control();
+    }
+    let mut clusters = text::clusters(symbol);
+    if clusters.next().is_none()
+        || clusters.next().is_some()
+        || symbol.chars().any(char::is_control)
+    {
+        return false;
+    }
+    let width = usize::from(width);
+    let profile = text::active_profile();
+    symbol.width() == width
+        || (!profile.is_default() && text::cluster_width(symbol, &profile) == width)
 }
 
 #[cfg(test)]

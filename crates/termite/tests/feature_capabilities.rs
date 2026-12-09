@@ -65,13 +65,28 @@ fn named_features_have_no_legacy_bit() {
         .iter()
         .map(|(name, _)| *name)
         .collect();
-    assert_eq!(names, ["radio_modes", "text_input", "input_composition"]);
+    assert_eq!(
+        names,
+        [
+            "radio_modes",
+            "text_input",
+            "input_composition",
+            "text_width_probe",
+            "text_width_profiles",
+        ]
+    );
     assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
     // Text and composition inputs arrived in ABI 1.141.
     assert!(
-        document::NAMED_FEATURES[1..]
+        document::NAMED_FEATURES[1..3]
             .iter()
             .all(|(_, minor)| *minor == 141)
+    );
+    // Text width profiles and the width probe arrived in ABI 1.142.
+    assert!(
+        document::NAMED_FEATURES[3..]
+            .iter()
+            .all(|(_, minor)| *minor == 142)
     );
 }
 

@@ -10,6 +10,15 @@ use crate::{Backend, Cursor, Error, Frame, InputModes, Rect, SessionOptions, Siz
 
 pub(crate) struct LiveTerminal(Infallible);
 
+/// The cursor positions one draw writes (see the native terminal). The
+/// stand-in never draws, so the fields are only written.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Default)]
+pub(crate) struct DrawCursors {
+    pub(crate) cursor: Option<Cursor>,
+    pub(crate) caret: Option<Cursor>,
+}
+
 impl LiveTerminal {
     pub(crate) fn open(_options: SessionOptions) -> Result<Self, Error> {
         Err(Error::UnsupportedOperation("live terminal on WebAssembly"))
@@ -92,11 +101,18 @@ impl LiveTerminal {
         &mut self,
         _frame: &Frame,
         _hyperlinks: bool,
-        _cursor: Option<Cursor>,
-        _caret: Option<Cursor>,
+        _cursors: DrawCursors,
         _pointer_shape: Option<&'static str>,
         _images: crate::ImageProtocol,
+        _resync: bool,
     ) -> Result<(), Error> {
+        match self.0 {}
+    }
+
+    pub(crate) fn probe_text_width(
+        &mut self,
+        _timeout: Duration,
+    ) -> Result<(crate::ProbeReport, Option<String>), Error> {
         match self.0 {}
     }
 

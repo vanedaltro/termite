@@ -1,7 +1,6 @@
 //! Ordered cell drawing with clipping and Braille subcells.
 
 use serde::Deserialize;
-use unicode_width::UnicodeWidthChar;
 
 use crate::{
     Color, TextStyle,
@@ -142,7 +141,7 @@ impl DrawingView {
         self.columns > 0
             && self.rows > 0
             && self.steps.iter().all(|step| match step {
-                DrawingStep::Command(command) => command.marker.width() == Some(1),
+                DrawingStep::Command(command) => crate::cell_plot::marker_glyph(command.marker),
                 DrawingStep::Markers(batch) => {
                     batch.mode.valid()
                         && batch.shapes.iter().all(|shape| {

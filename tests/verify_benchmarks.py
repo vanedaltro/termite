@@ -39,6 +39,7 @@ GATED = (
     "table_scroll_100k/120x40",
     "log_scroll_100k/120x40",
     "scene_json_submit/120x40",
+    "text_ascii_wrap/80x24",
 )
 DEFAULT_THRESHOLD = 0.15
 

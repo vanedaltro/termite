@@ -472,7 +472,7 @@ impl StatefulImmediateWidget for List {
 }
 
 fn buffer_width(text: &str) -> usize {
-    termite_render::rendered_graphemes(text)
+    crate::text_width::rendered(text)
         .map(|(_, _, width)| width)
         .sum()
 }

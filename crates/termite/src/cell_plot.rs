@@ -5,9 +5,6 @@
 //! through the marker raster, so a bar top can use an eighth block and a
 //! heatmap cell can carry its own background color.
 
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
-
 use crate::{
     AttributedRichText, AttributedTextSpan, TextAlign, TextAttributeOverrides, TextOverflow,
     TextSpan, TextStyle,
@@ -137,18 +134,30 @@ pub(crate) fn printable(text: &str) -> bool {
     !text.chars().any(char::is_control)
 }
 
+/// The cells of `text` under the active width profile.
 pub(crate) fn text_width(text: &str) -> u16 {
-    text.graphemes(true)
-        .map(|grapheme| grapheme.width().min(2) as u16)
+    crate::text::clusters(text)
+        .map(|(_, cluster)| cluster_cells(cluster))
         .fold(0, u16::saturating_add)
+}
+
+/// Whether a marker glyph is printable and one cell wide. Markers are
+/// single-cell in every width profile, so this uses the default one.
+pub(crate) fn marker_glyph(glyph: char) -> bool {
+    crate::text::is_narrow_char(glyph, &crate::text::WidthProfile::DEFAULT)
+}
+
+/// The cells of one cluster under the active width profile.
+pub(crate) fn cluster_cells(cluster: &str) -> u16 {
+    u16::try_from(crate::text_width::cluster_cells(cluster)).unwrap_or(u16::MAX)
 }
 
 /// The longest prefix of `text` that fits `width` cells.
 pub(crate) fn truncate(text: &str, width: u16) -> &str {
     let mut used = 0u16;
-    for (index, grapheme) in text.grapheme_indices(true) {
-        let cells = grapheme.width().min(2) as u16;
-        if used + cells > width {
+    for (index, grapheme) in crate::text::clusters(text) {
+        let cells = cluster_cells(grapheme);
+        if used.saturating_add(cells) > width {
             return &text[..index];
         }
         used += cells;
@@ -238,16 +247,10 @@ impl PlotGrid {
         }
         for covered in column..column + width {
             let index = self.index(covered, row);
-            match self.cells[index] {
-                Cell::Continuation if covered > 0 => {
-                    let left = self.index(covered - 1, row);
-                    self.cells[left] = Cell::Empty;
-                }
-                Cell::Glyph { width: 2, .. } if covered + 1 < self.width => {
-                    let right = self.index(covered + 1, row);
-                    self.cells[right] = Cell::Empty;
-                }
-                _ => {}
+            if matches!(self.cells[index], Cell::Continuation)
+                || matches!(self.cells[index], Cell::Glyph { width, .. } if width > 1)
+            {
+                self.clear_glyph(covered, row);
             }
         }
         let index = self.index(column, row);
@@ -256,15 +259,33 @@ impl PlotGrid {
             width,
             paint,
         };
-        if width == 2 {
-            self.cells[index + 1] = Cell::Continuation;
+        for continuation in 1..usize::from(width) {
+            self.cells[index + continuation] = Cell::Continuation;
+        }
+    }
+
+    /// Empty every cell of the glyph that covers a column.
+    fn clear_glyph(&mut self, column: u16, row: u16) {
+        let mut start = column;
+        while start > 0 && matches!(self.cells[self.index(start, row)], Cell::Continuation) {
+            start -= 1;
+        }
+        let index = self.index(start, row);
+        let width = match self.cells[index] {
+            Cell::Glyph { width, .. } => width.max(1),
+            _ => 1,
+        };
+        let end = (start + width).min(self.width).max(column + 1);
+        for covered in start..end {
+            let index = self.index(covered, row);
+            self.cells[index] = Cell::Empty;
         }
     }
 
     /// Write text from `column` and return the column after it.
     pub(crate) fn text(&mut self, mut column: i32, row: u16, text: &str, paint: PartStyle) -> i32 {
-        for grapheme in text.graphemes(true) {
-            let width = grapheme.width().min(2) as u16;
+        for (_, grapheme) in crate::text::clusters(text) {
+            let width = cluster_cells(grapheme);
             if width == 0 {
                 continue;
             }

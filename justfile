@@ -240,6 +240,12 @@ immediate:
     cargo build --locked -p termite-tui --example immediate_demo
     python3 tests/verify_transport.py --immediate-demo "$(just _target)/debug/examples/immediate_demo"
 
+# Answer the text width probe of the text_probe example in a pseudo-terminal (Unix).
+[group('test')]
+text-probe:
+    cargo build --locked -p termite-tui --example text_probe
+    python3 tests/verify_text_probe.py "$(just _target)/debug/examples/text_probe"
+
 # Test, lint and audit the optional Ratatui adapter (a separate workspace, never in a release profile).
 [group('test')]
 ratatui-compat:

@@ -153,6 +153,7 @@ impl Session {
                 let mut session = Self::new(size, theme, crate::Mode::Live(terminal));
                 session.requested_input = options.input;
                 session.start_devtools_from_environment();
+                session.apply_text_width_environment()?;
                 Ok(session)
             }
         }

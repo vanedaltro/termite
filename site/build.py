@@ -340,6 +340,8 @@ GUIDES = [
      "Input reporting, scoped shortcuts, screens, the command palette and help panels.", "Protocols"),
     ("transport-protocol", "docs/transport-protocol.md", "Terminal transports",
      "Backends, fullscreen, fixed and inline viewports, and input modes.", "Transports"),
+    ("text-handling", "docs/text-handling.md", "Text handling",
+     "Grapheme clusters, width profiles, the terminal width probe, the fallback table and cursor re-synchronisation.", "Transports"),
     ("browser-transport", "docs/browser-transport.md", "Browser transport",
      "Serve the same session to Chromium over a small JSON protocol.", "Transports"),
     ("webassembly", "docs/webassembly.md", "WebAssembly",

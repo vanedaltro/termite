@@ -8,8 +8,6 @@
 //! is drawn over it.
 
 use serde::{Deserialize, Serialize};
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 
 use crate::{
     AttributedRichText, ChartAxis, ChartPresentation, Error, InteractionInput, Invalidation, Key,
@@ -1086,8 +1084,8 @@ fn trim_decimals(text: &str) -> &str {
 }
 
 fn text_width(text: &str) -> u32 {
-    text.graphemes(true)
-        .map(|grapheme| grapheme.width().min(2) as u32)
+    crate::text::clusters(text)
+        .map(|(_, cluster)| u32::from(crate::cell_plot::cluster_cells(cluster)))
         .sum()
 }
 

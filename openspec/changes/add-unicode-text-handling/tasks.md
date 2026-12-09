@@ -27,18 +27,18 @@ E.7 follow the package whose feature they expose.
 
 Depends on: nothing. Blocks: B, C, D.5 and later, E.1.
 
-- [ ] A.1 Add benchmarks first, so the baseline exists: `text_ascii_wrap` (64 KiB ASCII prose through `rendered_graphemes` and label wrap at 80 columns, gated in `tests/verify_benchmarks.py`), `text_mixed_wrap` (corpus lines repeated), `editor_type_ascii`, `editor_type_cjk`, and a `terminal_update` scenario with emoji, in `crates/termite-bench`.
-- [ ] A.2 Add `termite_render::text` (alloc-only): `clusters`, `cluster_width`, `rendered_clusters` with a tab stop, word boundaries, the ASCII fast path, U+2028/U+2029/U+0085 as hard breaks, and `WidthProfile` (`unicode`/`grapheme`/`codepoints` base, `ambiguous`, per-class overrides, cluster classifier). Keep `rendered_graphemes` and `display_symbol` as default-profile wrappers.
-- [ ] A.3 Add the Rust corpus test: parse `manifest.json`, check clusters, widths in both ambiguous modes, the `codepoints` base against `wcwidth_sum`, label painting width, and wrapping at every width without splitting a cluster or a wide cell.
-- [ ] A.4 Thread the profile through `CellBuffer` (`put_glyph`, `replace_cells`), `RichText` layout and the retained painter; move every site in inventory §1, §2 and §6 to the shared module.
-- [ ] A.5 Replace the chart `min(2)` clamps and single-`char` label checks (inventory §3) with shared widths; keep marker glyphs single-cell.
-- [ ] A.6 Make the stylesheet glyph checks (`hatch`, fills) profile-aware; keep the default profile's results identical.
-- [ ] A.7 Re-synchronise the terminal cursor after uncertain clusters in `draw_ansi`, `draw_termwiz` and the hyperlink writer (blank, write, CHA), with byte-level tests that ASCII output is unchanged.
-- [ ] A.8 Add the width probe (crossterm backend): batched CUP + cluster + DSR 6, one deadline, DECRQM 2027 and enabling mode 2027, XTVERSION identity, raw-input reading before the event reader, restore on close; pseudo-terminal tests with scripted replies, a timeout and garbage replies.
-- [ ] A.9 Add a `text-probe` example that prints the measured class widths and the fallback row in use; run it in the terminals of the support matrix and fill the fallback table and `docs/support-matrix.md`.
-- [ ] A.10 Add the fallback table keyed by terminal identity, the `TERMITE_TEXT_WIDTH` environment setting and the Rust session option; document both.
+- [x] A.1 Add benchmarks first, so the baseline exists: `text_ascii_wrap` (64 KiB ASCII prose through `rendered_graphemes` and label wrap at 80 columns, gated in `tests/verify_benchmarks.py`), `text_mixed_wrap` (corpus lines repeated), `editor_type_ascii`, `editor_type_cjk`, and a `terminal_update` scenario with emoji, in `crates/termite-bench`.
+- [x] A.2 Add `termite_render::text` (alloc-only): `clusters`, `cluster_width`, `rendered_clusters` with a tab stop, word boundaries, the ASCII fast path, U+2028/U+2029/U+0085 as hard breaks, and `WidthProfile` (`unicode`/`grapheme`/`codepoints` base, `ambiguous`, per-class overrides, cluster classifier). Keep `rendered_graphemes` and `display_symbol` as default-profile wrappers.
+- [x] A.3 Add the Rust corpus test: parse `manifest.json`, check clusters, widths in both ambiguous modes, the `codepoints` base against `wcwidth_sum`, label painting width, and wrapping at every width without splitting a cluster or a wide cell.
+- [x] A.4 Thread the profile through `CellBuffer` (`put_glyph`, `replace_cells`), `RichText` layout and the retained painter; move every site in inventory §1, §2 and §6 to the shared module.
+- [x] A.5 Replace the chart `min(2)` clamps and single-`char` label checks (inventory §3) with shared widths; keep marker glyphs single-cell.
+- [x] A.6 Make the stylesheet glyph checks (`hatch`, fills) profile-aware; keep the default profile's results identical.
+- [x] A.7 Re-synchronise the terminal cursor after uncertain clusters in `draw_ansi`, `draw_termwiz` and the hyperlink writer (blank, write, CHA), with byte-level tests that ASCII output is unchanged.
+- [x] A.8 Add the width probe (crossterm backend): batched CUP + cluster + DSR 6, one deadline, DECRQM 2027 and enabling mode 2027, XTVERSION identity, raw-input reading before the event reader, restore on close; pseudo-terminal tests with scripted replies, a timeout and garbage replies.
+- [ ] A.9 Add a `text-probe` example that prints the measured class widths and the fallback row in use; run it in the terminals of the support matrix and fill the fallback table and `docs/support-matrix.md`. (Partly done: the example exists and measured tmux 3.8, GNU Screen 4.00.03 and xterm.js 5.5.0, whose rows are in the table; Kitty, WezTerm, Ghostty, foot, Contour, iTerm2, Windows Terminal and VTE still need a run on a desktop.)
+- [x] A.10 Add the fallback table keyed by terminal identity, the `TERMITE_TEXT_WIDTH` environment setting and the Rust session option; document both.
 - [ ] A.11 Optional (open question 4): UAX #14 wrap mode with `unicode-linebreak`, behind a `text-wrap` value; corpus checks for CJK and ZWSP lines.
-- [ ] A.12 Confirm with the Performance workflow that the gated benchmarks are within the gate and record the text benchmarks in `docs/benchmarks.md`.
+- [x] A.12 Confirm with the Performance workflow that the gated benchmarks are within the gate and record the text benchmarks in `docs/benchmarks.md`. (Confirmed locally with the workflow's procedure: three interleaved rounds against a baseline binary with the text benchmarks, `tests/verify_benchmarks.py`; the Performance workflow repeats it on the pull request.)
 
 ## B. Editing, selection and cursor
 
@@ -77,9 +77,9 @@ D.1 to D.4 depend on nothing; D.5 and later depend on A.2. Blocks: E.7.
 
 E.1 to E.3 start with A; E.4 to E.7 follow the package they expose.
 
-- [ ] E.1 Protocol: `text_width` setting and `text_width_state` reply; feature names `text_width_profiles` and `text_width_probe`; bump the ABI minor version (`termite_abi_version`, `tests/verify_capabilities.py` minimum) and document it in `docs/dashboard-protocol.md`.
+- [x] E.1 Protocol: `text_width` setting and `text_width_state` reply; feature names `text_width_profiles` and `text_width_probe`; bump the ABI minor version (`termite_abi_version`, `tests/verify_capabilities.py` minimum) and document it in `docs/dashboard-protocol.md`. ABI 1.142.
 - [x] E.2 Protocol: `text` and `compose` interaction inputs in `InjectInteraction`, workspace input and the browser/WebAssembly packets; feature names `text_input` and `input_composition`; replay fixture. ABI 1.141; [fixture](../../../tests/fixtures/input-composition.ndjson). The `preedit` part also landed here because D.2 paints with it; E.7 keeps `preedit` in `widget_state` and the binding helpers.
-- [ ] E.3 Corpus replay fixture: every corpus line in a label and a field, checking cells and `widget_state`; register it in `tests/verify_workspace.py` so C, C++, Python, Go and Lua replay it (the roadmap exit criterion).
+- [x] E.3 Corpus replay fixture: every corpus line in a label and a field, checking cells and `widget_state`; register it in `tests/verify_workspace.py` so C, C++, Python, Go and Lua replay it (the roadmap exit criterion).
 - [ ] E.4 Frame `caret` field in browser/WebAssembly frames and `frame_state`; binary snapshot layout unchanged.
 - [ ] E.5 Editor `widget_state`: `cursor_grapheme`, `selection_graphemes`, `cursor_column` (after B).
 - [ ] E.6 `direction` property, `bidi` setting and `caret_movement` option in the protocol (after C).

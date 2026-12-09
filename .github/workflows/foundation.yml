@@ -334,6 +334,13 @@ jobs:
         run: |
           cargo build --locked -p termite-tui --example immediate_demo
           python3 tests/verify_transport.py --immediate-demo target/debug/examples/immediate_demo
+      - name: Answer the text width probe in a pseudo-terminal
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+          TERM: xterm-256color
+        run: |
+          cargo build --locked -p termite-tui --example text_probe
+          python3 tests/verify_text_probe.py target/debug/examples/text_probe
       - name: Test the Tokio feature and drive the async dashboard in a pseudo-terminal
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
