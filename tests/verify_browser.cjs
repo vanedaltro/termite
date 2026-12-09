@@ -2549,7 +2549,7 @@ async function verifyAccessibilityMirror(page) {
         const deadline = Date.now() + 10_000;
         while (!pattern.test(trace) && Date.now() < deadline) {
             await nudge();
-            await new Promise((resolve) => setTimeout(resolve, 25));
+            await new Promise((resolve) => setTimeout(resolve, 25)); // allow-sleep: poll interval inside a 10 s trace deadline
         }
         assert.match(trace, pattern);
     };

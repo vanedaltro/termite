@@ -263,7 +263,7 @@ fn activate_presses_a_button_through_the_applications_dispatch() -> Result<(), E
     let mut actions = Vec::new();
     let payload = frame(
         page.handle(&action(json!("13"), "activate"), NOW, |_, routed| {
-            actions.push(routed.outcome.clone());
+            actions.push(routed.outcome);
             Ok(())
         })?,
     );
@@ -273,7 +273,7 @@ fn activate_presses_a_button_through_the_applications_dispatch() -> Result<(), E
     // A component key works as well as a node id.
     let mut actions = Vec::new();
     page.handle(&action(json!(SAVE), "activate"), NOW, |_, routed| {
-        actions.push(routed.outcome.clone());
+        actions.push(routed.outcome);
         Ok(())
     })?;
     assert_eq!(actions, vec![Event::Action(SAVE_ACTION)]);
