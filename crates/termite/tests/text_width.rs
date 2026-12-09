@@ -216,3 +216,40 @@ fn immediate_frames_measure_with_the_session_profile() {
     // ± now covers two cells, so x moves to column 2.
     assert_eq!(draw(&mut terminal), "");
 }
+
+#[test]
+fn rich_text_wraps_and_paints_with_the_session_profile() {
+    let text = termite::RichText {
+        align: termite::TextAlign::Justify,
+        ..termite::RichText::plain(format!("ab {FAMILY} cd"))
+    };
+    let mut session = session(5);
+    session.submit(Node::rich_text(1, text)).unwrap();
+    let rows = |session: &mut Session| -> Vec<String> {
+        let frame = session.draw().unwrap();
+        (0..3)
+            .map(|row| {
+                (0..5)
+                    .filter_map(|column| frame.cell(column, row))
+                    .map(|cell| cell.symbol.clone())
+                    .collect::<String>()
+                    .trim_end()
+                    .to_owned()
+            })
+            .collect()
+    };
+    // The two-cell family fits the first five-column row after "ab ".
+    assert_eq!(
+        rows(&mut session),
+        [format!("ab {FAMILY}").as_str(), "cd", ""]
+    );
+    session
+        .set_text_width(TextWidth {
+            base: TextWidthBase::Codepoints,
+            ..TextWidth::default()
+        })
+        .unwrap();
+    // Six cells per code point do not fit five columns: the cluster is
+    // dropped whole instead of split, and the words wrap around it.
+    assert_eq!(rows(&mut session), ["ab", "cd", ""]);
+}
