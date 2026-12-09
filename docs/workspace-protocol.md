@@ -73,6 +73,39 @@ rejects them as unknown input kinds.
   template field shows the slots it would fill. Read-only editors ignore
   composition, and other widgets are never its target.
 
+The preedit is measured with the session's
+[text width](dashboard-protocol.md#text-width) profile, like the rest of the field:
+under `ambiguous: wide`, for example, `①` takes two cells in the preedit
+as it does in the value. A field scrolls to keep the caret inside the
+preedit visible, and a soft-wrapped document wraps the preedit onto the
+following rows. ABI 1.144 (feature name `frame_caret`) reports the open
+composition and the caret:
+
+- `widget_state` of a field or editor adds
+  `"preedit":{"text":"かん","caret":3}` while a composition is open
+  (`caret` is a UTF-8 byte offset into `text`) and leaves the key out
+  otherwise.
+- `frame_state` replies with the frame's `columns` and `rows`, the
+  application `cursor` (or null) and the `caret`: the screen cell of the
+  focused field or editor caret as `{"column":4,"row":1,"width":2}`, or
+  null when no field or editor has focus or its caret is clipped. Inside a
+  preedit it is the preedit caret, and `width` is the cells of the
+  cluster under it (1 at the end of the text). Browser and WebAssembly
+  frames carry the same `caret` object, and the binary `termite_snapshot`
+  layout is unchanged. Rust reads it with `Frame::caret`. The
+  [input-preedit replay](../tests/fixtures/input-preedit.ndjson) checks
+  both in all six languages.
+
+The binding helpers build these inputs: Python `Pilot.compose(phase,
+text, caret)` and `Pilot.text(text)` (in `termite_tui.testing` and the
+`App.run_test` pilot, with `caret` as a character index) and the
+`preedit` property of `Input` and `TextArea`; Go `tui.Compose`,
+`tui.Text`, `App.Preedit` and the tuitest `Pilot.Compose` and
+`Pilot.Text`; C `termite_document_compose` and
+`termite_document_text_input` in `termite_authoring.h`; C++
+`termite::authoring::compose` and `text_input`; Lua
+`termite_authoring.compose` and `text_input`.
+
 Live terminals deliver committed text themselves: the emulator runs the
 input method, draws its preedit and sends the committed text. On Unix,
 when key phases are enabled, Termite requests Kitty progressive

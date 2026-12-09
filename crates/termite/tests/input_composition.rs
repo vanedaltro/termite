@@ -1,12 +1,13 @@
-//! Committed text and input-method composition (text package D.1, D.2, E.2).
+//! Committed text and input-method composition (text package D.1, D.2, D.5,
+//! E.2, E.4 and E.7).
 
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use termite::{
     BindingScope, ComposePhase, EditEvent, EditMode, Editor, InputTemplate, InteractionInput,
-    KeyBinding, KeyPhase, KeySymbol, Modifiers, Node, Session, Shortcut, Size, Theme, Underline,
-    Widget, WidgetOutcome, document,
+    KeyBinding, KeyPhase, KeySymbol, Modifiers, Node, Session, Shortcut, Size, TextWidth, Theme,
+    Underline, Widget, WidgetOutcome, document, text::AmbiguousWidth,
 };
 
 fn press(key: KeySymbol) -> InteractionInput {
@@ -432,4 +433,148 @@ fn soft_wrapped_documents_paint_the_preedit_on_the_caret_row() {
     assert_eq!(row(&mut session, 1, 5), "efxy ");
     assert_eq!(underlined(&mut session, 1, 5), [2, 3]);
     assert_eq!(value(&session), "abcdef");
+}
+
+/// A session whose width profile counts East Asian ambiguous characters
+/// (circled digits here) as two cells.
+fn ambiguous_wide(session: &mut Session) {
+    session
+        .set_text_width(TextWidth {
+            ambiguous: AmbiguousWidth::Wide,
+            ..TextWidth::default()
+        })
+        .unwrap();
+}
+
+fn caret(session: &mut Session) -> Option<(u16, u16, u16)> {
+    let frame = session.draw().unwrap();
+    frame
+        .caret()
+        .map(|caret| (caret.column, caret.row, caret.width))
+}
+
+#[test]
+fn preedit_widths_follow_the_active_width_profile() {
+    let mut session = session_with(Editor::new(EditMode::Field, "ab"), Size::new(12, 2));
+    ambiguous_wide(&mut session);
+    send(&mut session, press(KeySymbol::Left));
+    // Circled digits are ambiguous: two cells each under `ambiguous: wide`.
+    send(&mut session, compose(ComposePhase::Update, "①②", Some(3)));
+    assert_eq!(row(&mut session, 0, 12), "a①②b      ");
+    assert_eq!(underlined(&mut session, 0, 12), [1, 2, 3, 4]);
+    // The caret sits on "②", the preedit caret's cluster, two cells wide.
+    assert_eq!(caret(&mut session), Some((3, 0, 2)));
+    send(&mut session, compose(ComposePhase::Update, "①②", None));
+    assert_eq!(caret(&mut session), Some((5, 0, 1)));
+    // The default profile measures the same preedit one cell per digit.
+    session.set_text_width(TextWidth::default()).unwrap();
+    assert_eq!(row(&mut session, 0, 12), "a①②b        ");
+    assert_eq!(caret(&mut session), Some((3, 0, 1)));
+    assert_eq!(value(&session), "ab");
+}
+
+#[test]
+fn a_long_preedit_scrolls_to_keep_its_caret_visible() {
+    let mut session = session_with(Editor::new(EditMode::Field, "abcd"), Size::new(6, 2));
+    ambiguous_wide(&mut session);
+    // Eight cells of preedit after four cells of text in a six-column field.
+    send(&mut session, compose(ComposePhase::Update, "①②③④", None));
+    assert_eq!(caret(&mut session), Some((5, 0, 1)));
+    // The cut half of "②" shows as a blank cell.
+    assert_eq!(row(&mut session, 0, 6), " ③④ ");
+    // Moving the preedit caret back to "②" scrolls left to show it.
+    send(&mut session, compose(ComposePhase::Update, "①②③④", Some(3)));
+    let (column, _, width) = caret(&mut session).expect("the caret stays visible");
+    assert_eq!(width, 2);
+    let frame = session.draw().unwrap();
+    assert_eq!(frame.cell(column, 0).unwrap().symbol, "②");
+    // Cancelling scrolls back to the committed text.
+    send(&mut session, compose(ComposePhase::Cancel, "", None));
+    assert_eq!(row(&mut session, 0, 6), "abcd  ");
+}
+
+#[test]
+fn soft_wrapped_preedits_wrap_by_their_profile_widths() {
+    let mut editor = Editor::new(EditMode::Document, "a");
+    editor.soft_wrap = true;
+    let mut session = Session::headless(Size::new(5, 3), Theme::default()).unwrap();
+    session
+        .submit(Node::widget(1, Widget::editor(editor, 3)))
+        .unwrap();
+    session.focus(1).unwrap();
+    ambiguous_wide(&mut session);
+    session.draw().unwrap();
+    // Rows hold four cells (one is kept for the caret): "a①" then "②③".
+    send(&mut session, compose(ComposePhase::Update, "①②③", None));
+    assert_eq!(row(&mut session, 0, 5), "a①  ");
+    assert_eq!(row(&mut session, 1, 5), "②③ ");
+    assert_eq!(underlined(&mut session, 0, 5), [1, 2]);
+    assert_eq!(underlined(&mut session, 1, 5), [0, 1, 2, 3]);
+    assert_eq!(caret(&mut session), Some((4, 1, 1)));
+    // A preedit caret on the wrapped row's first cluster.
+    send(&mut session, compose(ComposePhase::Update, "①②③", Some(3)));
+    assert_eq!(caret(&mut session), Some((0, 1, 2)));
+    assert_eq!(value(&session), "a");
+}
+
+#[test]
+fn widget_state_and_frame_state_report_the_preedit_and_the_caret() {
+    let mut session = Session::headless(Size::new(10, 2), Theme::default()).unwrap();
+    execute(
+        &mut session,
+        json!({"op":"submit","root":{"kind":"column","key":3,"children":[
+            {"kind":"button","key":2,"text":"Go","action":7},
+            {"kind":"editor","key":1,"mode":"field","value":"ab"}]}}),
+    );
+    assert_eq!(
+        execute(&mut session, json!({"op":"frame_state"})),
+        json!({"columns": 10, "rows": 2, "cursor": null, "caret": null})
+    );
+    execute(&mut session, json!({"op":"focus","key":1}));
+    let state = execute(&mut session, json!({"op":"widget_state","key":1}));
+    assert!(state.get("preedit").is_none(), "{state}");
+    assert_eq!(
+        execute(&mut session, json!({"op":"frame_state"}))["caret"],
+        json!({"column": 2, "row": 1, "width": 1})
+    );
+    for input in [
+        json!({"kind":"compose","phase":"start"}),
+        json!({"kind":"compose","phase":"update","text":"かん","caret":3}),
+    ] {
+        execute(
+            &mut session,
+            json!({"op":"inject_interaction","input":input}),
+        );
+        execute(
+            &mut session,
+            json!({"op":"poll_interaction","timeout_ms":0}),
+        );
+    }
+    let state = execute(&mut session, json!({"op":"widget_state","key":1}));
+    assert_eq!(state["preedit"], json!({"text": "かん", "caret": 3}));
+    assert_eq!(state["value"], json!("ab"));
+    assert_eq!(
+        execute(&mut session, json!({"op":"frame_state"}))["caret"],
+        json!({"column": 4, "row": 1, "width": 2})
+    );
+    execute(
+        &mut session,
+        json!({"op":"inject_interaction","input":{"kind":"compose","phase":"commit","text":"漢"}}),
+    );
+    execute(
+        &mut session,
+        json!({"op":"poll_interaction","timeout_ms":0}),
+    );
+    let state = execute(&mut session, json!({"op":"widget_state","key":1}));
+    assert!(state.get("preedit").is_none(), "{state}");
+    assert_eq!(state["value"], json!("ab漢"));
+    // An application cursor is reported beside the caret.
+    session
+        .set_cursor(Some(termite::Cursor { column: 1, row: 1 }))
+        .unwrap();
+    assert_eq!(
+        execute(&mut session, json!({"op":"frame_state"})),
+        json!({"columns": 10, "rows": 2, "cursor": {"column": 1, "row": 1},
+               "caret": {"column": 4, "row": 1, "width": 1}})
+    );
 }

@@ -37,9 +37,27 @@ input modes, the routed result, the current frame if it changed, and the resolve
 An `input` message carries any interaction input of the
 [workspace protocol](workspace-protocol.md), including, from ABI 1.141,
 committed `text` and input-method `compose` steps, which a page or a
-WebAssembly host can send for the focused field. The bundled page does
-not attach a browser input method yet: it still forwards only
-single-scalar keys and paste.
+WebAssembly host can send for the focused field.
+
+From ABI 1.144 a frame also carries `caret`, the screen cell of the
+focused field or editor caret, as `{"column":4,"row":1,"width":2}`; the
+key is absent when no field or editor has focus or its caret is clipped.
+Inside an input-method composition it is the caret inside the preedit.
+The bundled page (and so the WebAssembly demos) keeps a visually hidden,
+`aria-hidden` `textarea` on that cell and moves the keyboard focus to it
+while a field or editor is focused, because browsers attach an input
+method only to an element that accepts text. Keys still bubble to the
+screen's handlers. `compositionstart`, `compositionupdate` and
+`compositionend` become `compose` inputs (`start`, `update` with the
+preedit, `commit` with the result; the textarea's selection inside the
+composition is sent as the preedit caret), and `beforeinput` text outside
+a composition (`insertText`, `insertReplacementText`, such as a dead key's
+result, the emoji picker or dictation) becomes a `text` input, as does a
+key whose `key` value is several scalars. Keys with `isComposing`,
+`Process` or `Dead` stay with the input method. A virtual keyboard's
+`insertLineBreak` or `insertParagraph`, `deleteContentBackward` and
+`deleteContentForward` arrive as Enter, Backspace and Delete. Focus moving between the screen and the textarea does not
+report a terminal blur. Paste keeps its own path and limit.
 
 The browser marks motion, drag, and release reports outside the
 logical screen with `outside_viewport: true` on the input message.

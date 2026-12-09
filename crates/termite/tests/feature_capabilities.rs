@@ -73,6 +73,7 @@ fn named_features_have_no_legacy_bit() {
             "input_composition",
             "text_width_probe",
             "text_width_profiles",
+            "frame_caret",
         ]
     );
     assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
@@ -84,10 +85,12 @@ fn named_features_have_no_legacy_bit() {
     );
     // Text width profiles and the width probe arrived in ABI 1.142.
     assert!(
-        document::NAMED_FEATURES[3..]
+        document::NAMED_FEATURES[3..5]
             .iter()
             .all(|(_, minor)| *minor == 142)
     );
+    // The frame caret, `frame_state` and the editor preedit arrived in ABI 1.144.
+    assert_eq!(document::NAMED_FEATURES[5], ("frame_caret", 144));
 }
 
 #[test]

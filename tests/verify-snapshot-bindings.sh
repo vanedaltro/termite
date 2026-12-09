@@ -42,6 +42,24 @@ wake_poll="$(mktemp -d)/wake-poll"
 "$wake_poll"
 rm -rf "$(dirname "$wake_poll")"
 
+# The C and C++ input-method composition helpers drive a headless field, and
+# the Lua wrappers build the same requests (ABI 1.141).
+composition="$(mktemp -d)"
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -I crates/termite-ffi/include -I bindings/c \
+    tests/c/composition.c -L "$target" -ltermite_ffi -Wl,-rpath,"$target" -o "$composition/c"
+"$composition/c"
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -I crates/termite-ffi/include -I bindings/c \
+    -I bindings/cpp tests/c/composition.cpp -L "$target" -ltermite_ffi -Wl,-rpath,"$target" \
+    -o "$composition/cpp"
+"$composition/cpp"
+rm -rf "$composition"
+lua="${LUA:-lua5.4}"
+if command -v "$lua" >/dev/null 2>&1; then
+    LUA_PATH="$root/bindings/lua/?.lua" "$lua" tests/lua/composition.lua
+else
+    echo "Lua 5.4 is not installed; skipping the Lua composition wrapper check"
+fi
+
 # The idiomatic application layer (termite_tui.app and termite_tui.widgets).
 for test in tests/python/test_app_*.py; do
     TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \

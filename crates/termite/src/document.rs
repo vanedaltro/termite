@@ -844,6 +844,7 @@ enum Request {
     SnapshotAttributed,
     SnapshotSvg,
     SnapshotText,
+    FrameState,
     SnapshotDiff {
         expected: String,
         actual: Option<String>,
@@ -4315,12 +4316,13 @@ pub const LEGACY_FEATURES: [&str; 63] = [
 ///
 /// A consumer that loads a library older than the `feature_capabilities`
 /// operation can compare the loaded ABI minor with these versions instead.
-pub const NAMED_FEATURES: [(&str, u16); 5] = [
+pub const NAMED_FEATURES: [(&str, u16); 6] = [
     ("radio_modes", 93),
     ("text_input", 141),
     ("input_composition", 141),
     ("text_width_probe", 142),
     ("text_width_profiles", 142),
+    ("frame_caret", 144),
 ];
 
 /// Return the sorted, stable, lowercase names of the document features the
@@ -5440,6 +5442,9 @@ impl Request {
                         "scroll": [widget.scroll_x, widget.scroll_y],
                         "suggestions": editor.suggestions().collect::<Vec<_>>(),
                     });
+                    if let Some(preedit) = editor.preedit() {
+                        state["preedit"] = json!({"text": preedit.text, "caret": preedit.caret});
+                    }
                     if let Some(completion) = editor.completion_state() {
                         state["completion"] = json!(completion);
                     }
@@ -5692,6 +5697,16 @@ impl Request {
             Self::SnapshotSvg => json!({"svg": session.inspect_frame()?.snapshot_svg()}),
             Self::SnapshotText => {
                 json!({"version": 1, "text": session.inspect_frame()?.snapshot_text()})
+            }
+            Self::FrameState => {
+                let frame = session.inspect_frame()?;
+                let (size, caret) = (frame.size(), frame.caret());
+                json!({
+                    "columns": size.columns, "rows": size.rows, "cursor": session.cursor()?,
+                    "caret": caret.map(|caret| {
+                        json!({"column": caret.column, "row": caret.row, "width": caret.width})
+                    }),
+                })
             }
             Self::SnapshotDiff { expected, actual, name } => {
                 let actual = match actual {

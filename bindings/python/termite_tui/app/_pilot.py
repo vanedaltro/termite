@@ -75,6 +75,23 @@ class Pilot(Generic[A]):
     async def paste(self, text: str) -> None:
         await self.send({"kind": "paste", "text": text})
 
+    async def text(self, text: str) -> bool:
+        """Send committed text that no single key carries (an emoji, an input-method commit)."""
+        return await self.send({"kind": "text", "text": text})
+
+    async def compose(self, phase: str, text: str = "", caret: Optional[int] = None) -> bool:
+        """Send one input-method composition step, as a browser or GUI host would.
+
+        ``phase`` is ``"start"``, ``"update"`` (``text`` is the preedit),
+        ``"commit"`` (``text`` is inserted as one edit) or ``"cancel"``.
+        ``caret`` is a character index into ``text`` (the end when omitted);
+        it is sent as the protocol's UTF-8 byte offset. The focused ``Input``
+        or ``TextArea`` shows the preedit without changing its value until
+        the commit. Needs ABI 1.141 (feature ``input_composition``).
+        """
+        from ..testing import compose_input
+        return await self.send(compose_input(phase, text, caret))
+
     def _point(self, target: Union[str, Widget, None],
                offset: Tuple[int, int]) -> Tuple[int, int]:
         if target is None:

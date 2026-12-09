@@ -600,3 +600,38 @@ What the first implementation settled where the design above left room:
   conjuncts, CR LF) and is checked against every corpus line. Where it
   differs from the runtime, the editor still merges what it receives into
   the same value.
+
+## Implementation notes (package D.5, D.6, E.4, E.7)
+
+- **One measurement for the editor.** Rather than measuring the preedit
+  separately, the editor's cell width helpers (`glyph_width` for clusters
+  and masks, the template display width, the soft-wrap layout) read the
+  active width profile. The preedit paint copy, the caret cell, scroll
+  limits, soft-wrap rows and column hits then all agree with the painter
+  under every profile. Package B landed the same helpers first
+  (`cluster_cells`, `text_cells`, summing cluster widths), so the
+  integration kept B's versions; existing frames and replays are
+  unchanged.
+- **`frame_state`.** No frame-level operation existed, so E.4 adds
+  `frame_state` (`columns`, `rows`, the application `cursor`, the focused
+  `caret`), read from the inspected frame like `snapshot_text`. The
+  browser frame adds `caret` only when present, so frames of sessions
+  without a focused field keep their exact JSON. ABI 1.144 adds the
+  feature name `frame_caret` for `frame_state`, the frame `caret` and the
+  editor `preedit`, as the language-bindings requirement asks every
+  addition to be discoverable by name; the `feature-capabilities` replay
+  lists it.
+- **Browser focus hand-over.** The textarea lives inside `#screen`, after
+  the cells (the painter replaces the cells with a range and keeps the
+  textarea, so a composition survives repaints), so keys typed into it
+  bubble to the screen's existing handlers. The page moves the focus to it
+  after a frame with a `caret` when the screen has the focus, and back when
+  the caret goes away, never during a composition. Terminal focus reports
+  use `focusin`/`focusout` and ignore moves within the screen.
+- **Preedit caret in the browser.** `compositionupdate` sends the preedit
+  with the caret at its end; when the textarea's selection inside the
+  composition is earlier, the following `input` event sends a second
+  update with that caret as a UTF-8 byte offset.
+- **Bindings.** Python takes the caret as a character index (converted to
+  bytes); Go, C, C++ and Lua take the protocol's byte offset. The Python
+  `Input.preedit` and `TextArea.preedit` properties read `widget_state`.

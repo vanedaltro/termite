@@ -246,7 +246,54 @@ fn text_and_composition_packets_reach_the_focused_field() -> Result<(), Error> {
         routed.as_slice(),
         [termite::InteractionInput::Compose { .. }]
     ));
-    frame(page.handle(&input(json!({"kind": "text", "text": "🇧🇷"})), NOW, ignore)?);
+    let payload = frame(page.handle(&input(json!({"kind": "text", "text": "🇧🇷"})), NOW, ignore)?);
     assert_eq!(value(&page), "a二🇧🇷");
+    // The frame reports the caret cell after "a二🇧🇷" (1 + 2 + 2 columns).
+    assert_eq!(
+        payload["frame"]["caret"],
+        json!({"column": 5, "row": 0, "width": 1})
+    );
+    page.close()
+}
+
+#[test]
+fn frames_report_the_focused_caret_and_the_preedit_caret() -> Result<(), Error> {
+    let mut session = Session::headless(Size::new(12, 3), Theme::default())?;
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::button(2, "Go", 7),
+            Node::widget(
+                3,
+                termite::Widget::editor(termite::Editor::new(termite::EditMode::Field, "ab"), 1),
+            ),
+        ],
+    ))?;
+    session.focus(2)?;
+    let mut page = BrowserPage::new(session).expect("a headless session paints into memory");
+    // A focused button has no caret, so the frame leaves the field out.
+    let payload = frame(page.handle(&connect(12, 3), NOW, ignore)?);
+    assert!(payload["frame"].get("caret").is_none(), "{payload}");
+    page.session_mut().focus(3)?;
+    let refresh = packet(json!({"kind": "refresh"}));
+    let payload = frame(page.handle(&refresh, NOW, ignore)?);
+    assert_eq!(
+        payload["frame"]["caret"],
+        json!({"column": 2, "row": 1, "width": 1})
+    );
+    let input = |input: Value| packet(json!({"kind": "input", "input": input}));
+    // Inside a preedit the caret sits on the preedit caret's cluster.
+    let payload = frame(page.handle(
+        &input(json!({"kind": "compose", "phase": "update", "text": "漢字", "caret": 3})),
+        NOW,
+        ignore,
+    )?);
+    assert_eq!(
+        payload["frame"]["caret"],
+        json!({"column": 4, "row": 1, "width": 2})
+    );
+    // An unchanged frame is not sent again; the page keeps the last caret.
+    let payload = frame(page.handle(&refresh, NOW, ignore)?);
+    assert_eq!(payload["frame"], Value::Null);
     page.close()
 }

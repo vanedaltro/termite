@@ -286,6 +286,16 @@ Bindings with a description appear in the `Footer` unless `show=False`.
 While an `Input` or `TextArea` has focus, printable app and screen bindings
 such as `q` let the field receive the character.
 
+`Input` and `TextArea` accept input-method composition: the uncommitted
+preedit shows at the caret, underlined and styled by the `preedit` part,
+and `value` (or `text`) changes only when it is committed, with one
+`Changed` message. Their `preedit` property returns the open composition
+as `(text, caret)` with a character-index caret, or None. In tests,
+`await pilot.compose("update", "かん")` and `await pilot.compose("commit",
+"漢")` drive a composition and `await pilot.text("👍🏽")` sends committed
+text; the [text-handling guide](text-handling.md#input-methods) covers
+input methods per transport.
+
 Ctrl+P opens the command palette. It searches the shown bindings and the
 commands your app returns from `get_commands()` with the runtime's fuzzy
 matcher and runs the chosen command. Set `ENABLE_COMMAND_PALETTE = False` to
@@ -475,7 +485,7 @@ async def test_counter() -> None:
 asyncio.run(test_counter())
 ```
 
-The pilot also has `type`, `paste`, `hover`, `resize`, `exit(result)`,
+The pilot also has `type`, `paste`, `text`, `compose`, `hover`, `resize`, `exit(result)`,
 `screen_text`, `snapshot_text` and `call`; `click(selector, offset=(x, y))`
 clicks a cell relative to a widget. `await pilot.wait_until(predicate,
 timeout=10)` lets the app run until a condition holds, for asynchronous
@@ -508,7 +518,7 @@ def test_counter():
         assert_snapshot(pilot, "counter")
 ```
 
-The pilot also has `type`, `paste`, `resize`, `pause` (handle queued work),
+The pilot also has `type`, `paste`, `text`, `compose`, `resize`, `pause` (handle queued work),
 `screen_text`, `snapshot_text` and `call` for raw document requests.
 `assert_snapshot` stores the same `.snap` files as Rust and Go; see the
 [testing guide](testing.md). Set `app.operation_log = []` before starting

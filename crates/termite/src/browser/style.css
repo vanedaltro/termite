@@ -4,6 +4,12 @@ body { margin: 0; background: #000; color: #fff; font: 14px monospace; }
 #screen span { position: absolute; box-sizing: border-box; white-space: pre; overflow: hidden; line-height: 16px; }
 #status { position: fixed; inset: auto 12px 12px; padding: 8px; background: #222; }
 .cursor { border-bottom: 1px solid #fff; pointer-events: none; }
+/* The input-method textarea: on the caret cell, invisible, and never in the way of the pointer. */
+.composer {
+    position: absolute; left: 0; top: 0; width: 8px; height: 16px; margin: 0; padding: 0; border: 0;
+    outline: none; resize: none; overflow: hidden; opacity: 0; pointer-events: none; white-space: pre;
+    color: transparent; background: transparent; caret-color: transparent; font: inherit; line-height: 16px;
+}
 .image-layer { position: absolute; overflow: hidden; pointer-events: none; }
 .image-layer img { position: absolute; max-width: none; image-rendering: auto; }
 .cell-glyph { display: inline-block; width: 100%; height: 16px; box-sizing: border-box; vertical-align: top; }
