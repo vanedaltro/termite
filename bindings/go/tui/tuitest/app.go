@@ -27,10 +27,10 @@ type AppPilot struct {
 }
 
 // RunTest mounts root on a headless session of columns x rows and returns a
-// pilot for it.
-func RunTest(t testing.TB, root ui.AppElement, columns, rows int) *AppPilot {
+// pilot for it. Options such as ui.WithScreenReader apply to the session.
+func RunTest(t testing.TB, root ui.AppElement, columns, rows int, options ...ui.RunOption) *AppPilot {
 	t.Helper()
-	pilot, err := ui.StartHeadless(root, columns, rows)
+	pilot, err := ui.StartHeadless(root, columns, rows, options...)
 	if err != nil {
 		t.Fatal(err)
 	}

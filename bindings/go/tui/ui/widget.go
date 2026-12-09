@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/vanedaltro/termite/bindings/go/tui"
 )
 
 var (
@@ -56,6 +58,7 @@ type Widget struct {
 	borderTitle    *string
 	borderSubtitle *string
 	tooltip        *string
+	accessible     tui.Accessibility
 }
 
 func (w *Widget) widget() *Widget { return w }
@@ -475,6 +478,9 @@ func (w *Widget) shallowNode() map[string]any {
 	} else if r, ok := w.self.(Renderer); ok && len(w.children) == 0 {
 		node["kind"] = "label"
 		node["text"] = r.Render()
+	}
+	if accessible := w.accessibleField(); accessible != nil {
+		node["accessible"] = accessible
 	}
 	return node
 }

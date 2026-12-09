@@ -1,0 +1,4 @@
+Screen: Player
+button Play
+button Add to favourites
+Focus: button Play, 1 of 2 controls

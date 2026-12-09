@@ -19,9 +19,10 @@ type Pilot struct {
 }
 
 // StartHeadless mounts root on a headless session of columns x rows with a
-// manual clock and returns a Pilot. Close it to exit the app.
-func StartHeadless(root AppElement, columns, rows int) (*Pilot, error) {
-	app, err := open(root, []RunOption{WithHeadless(columns, rows), WithManualClock()})
+// manual clock and returns a Pilot. Close it to exit the app. Extra
+// options such as WithScreenReader apply too.
+func StartHeadless(root AppElement, columns, rows int, options ...RunOption) (*Pilot, error) {
+	app, err := open(root, append([]RunOption{WithHeadless(columns, rows), WithManualClock()}, options...))
 	if err != nil {
 		return nil, err
 	}

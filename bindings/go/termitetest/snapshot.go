@@ -62,6 +62,10 @@ func (m *Mismatch) Error() string {
 		return fmt.Sprintf("snapshot `%s` is missing: %s\nactual frame: %s\nrun with TERMITE_UPDATE_SNAPSHOTS=1 to record it",
 			m.Name, m.Path, m.NewPath)
 	}
+	if m.ReportPath == "" {
+		return fmt.Sprintf("snapshot `%s` does not match %s\n%sactual: %s\nrun with TERMITE_UPDATE_SNAPSHOTS=1 to accept it",
+			m.Name, m.Path, m.Diff, m.NewPath)
+	}
 	return fmt.Sprintf("snapshot `%s` does not match %s\n%sactual frame: %s\nside-by-side report: %s\nrun with TERMITE_UPDATE_SNAPSHOTS=1 to accept the new frame",
 		m.Name, m.Path, m.Diff, m.NewPath, m.ReportPath)
 }

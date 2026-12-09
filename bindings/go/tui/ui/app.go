@@ -141,6 +141,8 @@ type runConfig struct {
 	columns, rows int
 	transport     []byte
 	manualClock   bool
+	// tui holds options passed through to tui.Open (accessibility).
+	tui []tui.Option
 }
 
 // WithHeadless runs the app without a terminal at the given size; the
@@ -205,6 +207,7 @@ func open(root AppElement, options []RunOption) (*App, error) {
 	if a.Theme != "" {
 		tuiOptions = append(tuiOptions, tui.WithTheme(a.Theme))
 	}
+	tuiOptions = append(tuiOptions, config.tui...)
 	session, err := tui.Open(tuiOptions...)
 	if err != nil {
 		return nil, err
