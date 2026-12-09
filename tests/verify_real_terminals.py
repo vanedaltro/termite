@@ -121,8 +121,16 @@ class Tmux:
     def wait_exit(self):
         wait_until(lambda: self.field("pane_dead") == "1",
                    lambda: f"the example to exit:\n{self.text()}")
-        status = self.field("pane_dead_status")
-        assert status == "0", f"exit status {status}:\n{self.text()}"
+
+        # tmux marks a pane dead when its terminal closes, which can come
+        # before the child is reaped; the status fields stay empty until then
+        # (seen with tmux 3.4 on Ubuntu). Wait for the status or the signal.
+        def outcome():
+            status, signal = self.field("pane_dead_status"), self.field("pane_dead_signal")
+            return (status, signal) if status or signal else None
+
+        status, signal = wait_until(outcome, lambda: f"the exit status:\n{self.text()}")
+        assert status == "0", f"exit status {status!r}, signal {signal!r}:\n{self.text()}"
 
     def close(self):
         self.run("kill-server", check=False)
