@@ -34,6 +34,13 @@ input, or refresh reply includes an ordered sequence number, effective
 input modes, the routed result, the current frame if it changed, and the resolved
 `pointer` cursor name or null. A pointer change can arrive without a new frame.
 
+An `input` message carries any interaction input of the
+[workspace protocol](workspace-protocol.md), including, from ABI 1.NEXT,
+committed `text` and input-method `compose` steps, which a page or a
+WebAssembly host can send for the focused field. The bundled page does
+not attach a browser input method yet: it still forwards only
+single-scalar keys and paste.
+
 The browser marks motion, drag, and release reports outside the
 logical screen with `outside_viewport: true` on the input message.
 An outside event can clear hover or complete a captured gesture

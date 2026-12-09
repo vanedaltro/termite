@@ -39,7 +39,9 @@ pub mod immediate;
 mod input;
 mod input_template;
 mod item_grid;
+// Only Unix live terminals read through the decoder; its tests run everywhere.
 #[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(not(unix), allow(dead_code))]
 mod kitty_input;
 mod label;
 mod layout;

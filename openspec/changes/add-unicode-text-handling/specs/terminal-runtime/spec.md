@@ -17,9 +17,14 @@ When Kitty key reporting with all keys as escape codes is active, the session SH
 - THEN the focused field SHALL insert `é`
 
 ### Requirement: Terminal cursor follows the caret
-When a field or editor has focus in a live terminal session and the application has not set a cursor position, the session SHALL move the terminal cursor to the caret's cell after each frame, keeping it hidden unless requested, so terminal input methods place their preedit and candidate window at the caret. A `terminal_caret` setting SHALL turn this off.
+When the `terminal_caret` setting is `follow`, a field or editor has focus in a live terminal session and the application has not set a cursor position, the session SHALL move the terminal cursor to the caret's cell after each frame, keeping it hidden unless requested, so terminal input methods place their preedit and candidate window at the caret. The setting SHALL default to `off`, which SHALL leave terminal output unchanged.
 
 #### Scenario: Cursor at the caret
-- GIVEN a focused editor whose caret is at column 12, row 3
+- GIVEN `terminal_caret` set to `follow` and a focused editor whose caret is at column 12, row 3
 - WHEN a frame is drawn in a pseudo-terminal
 - THEN the last cursor position written SHALL be column 12, row 3
+
+#### Scenario: Caret following off by default
+- GIVEN a focused editor and the default `terminal_caret` setting
+- WHEN an unchanged frame is drawn again in a pseudo-terminal
+- THEN no cursor position SHALL be written

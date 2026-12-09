@@ -672,6 +672,25 @@ mod tests {
     }
 
     #[test]
+    fn decoded_terminal_text_reaches_a_field_as_whole_clusters() {
+        let mut field = crate::Editor::new(crate::EditMode::Field, "");
+        // A terminal input-method commit of a ZWJ family, sent as UTF-8,
+        // then a Kitty key with base `e` and associated text `é`.
+        let bytes = ["👨‍👩‍👧".as_bytes(), b"\x1b[101;1;233u"].concat();
+        for input in decode(&[&bytes]) {
+            field.handle_input(&input);
+        }
+        assert_eq!(field.value(), "👨‍👩‍👧é");
+        assert_eq!(field.cursor(), field.value().len());
+        // Backspace removes the accented letter, then the whole family.
+        let backspace = press(KeySymbol::Backspace, Modifiers::default());
+        field.handle_input(&backspace);
+        assert_eq!(field.value(), "👨‍👩‍👧");
+        field.handle_input(&backspace);
+        assert_eq!(field.value(), "");
+    }
+
+    #[test]
     fn a_lone_escape_waits_for_a_following_byte() {
         let mut decoder = Decoder::default();
         let mut out = VecDeque::new();
