@@ -90,6 +90,17 @@ regions depend on the selected profile and terminal support. Use
 `backend_profiles` and `transport_capabilities` to discover support.
 [Transport options](transport-protocol.md) · [Text attributes by profile](transport-protocol.md#text-attributes-by-profile)
 
+## Real terminals and fuzzing
+
+The quick start, gallery, image fallback and system monitor run in tmux,
+GNU Screen and xterm.js (in Chromium) on every push. Windows Terminal, Kitty,
+iTerm2, WezTerm and Alacritty follow a manual release checklist; the results
+table records each run. Eight cargo-fuzz targets cover the scene protocol,
+chart values, stylesheets, terminal input, Markdown, syntax highlighting,
+image decoding and the C ABI: briefly on every pull request and for five
+minutes each night.
+[Terminal compatibility](terminal-compatibility.md) · [Fuzzing](fuzzing.md)
+
 ## Capability evidence
 
 “Six APIs” refers to the shared document or counter checks from the

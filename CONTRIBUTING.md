@@ -31,6 +31,44 @@ CI runs the same checks on Ubuntu and macOS, plus Chromium, the optional
 terminal backends, the embedded build and a dependency and license audit
 (`cargo deny check`).
 
+### Catch CI-only failures locally
+
+Some failures used to show up only in CI: a C test that strict `-std=c11`
+rejects on glibc, code that does not compile for Windows, and tests that
+sleep a fixed time and flake on a loaded runner. Run the preflight before
+pushing:
+
+```sh
+just preflight            # every step, then a summary
+just preflight c sleeps   # chosen steps
+```
+
+| Step | What it runs |
+| --- | --- |
+| `c` | The C examples and tests with `-std=c11 -Wall -Wextra -Werror -pedantic`, the C headers as C++17, the C++ wrapper and examples as C++20, and the Lua module. With [zig](https://ziglang.org) installed, the C sources are also compiled against glibc and MinGW-w64 headers, which catches a missing `_POSIX_C_SOURCE` on macOS. |
+| `rust` | `cargo clippy -D warnings` (the CI pin, 1.99.1) and `cargo check` (Rust 1.88) for `x86_64-pc-windows-msvc`, `x86_64-pc-windows-gnu` and `x86_64-unknown-linux-gnu`, type-checking only. Tests and examples compile C dev-dependencies, so they are included when a C compiler for the target exists (MinGW-w64 or zig) and the step reports when they are skipped. The `syntax` feature is checked natively and in CI. |
+| `mypy` | `mypy --strict` over `termite_tui` (`bindings/python/mypy.ini`). |
+| `go-vet` | `go vet` for `GOOS=windows` and `GOOS=linux`, compiling cgo through zig. |
+| `sleeps` | [`tests/lint_fixed_sleeps.py`](tests/lint_fixed_sleeps.py): fails on a fixed sleep added to a test since `origin/main`. |
+| `openspec` | `openspec validate --all --strict`. |
+
+**Never wait a fixed time for asynchronous work in a test.** Poll the
+condition with a generous deadline instead (see `wait_until` in
+[`tests/verify_real_terminals.py`](tests/verify_real_terminals.py)). A
+deliberate pause, such as the interval inside such a polling loop, carries an
+`allow-sleep` comment with the reason on the same line.
+
+### Fuzzing and real terminals
+
+A change to a parser (scene documents, stylesheets, input, Markdown, syntax
+highlighting, images) or to the C ABI should get a short fuzz run of the
+matching target, `just fuzz <target> 120`; the [fuzzing guide](docs/fuzzing.md)
+lists the targets and what to do with a crash. A change to terminal output or
+input handling should pass `just real-terminals` (tmux, GNU Screen and
+xterm.js). Before a release, run the manual checklist in
+[terminal compatibility](docs/terminal-compatibility.md) and record the
+results there.
+
 ## Releases
 
 Bump the version in every published crate and in

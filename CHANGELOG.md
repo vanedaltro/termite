@@ -38,6 +38,28 @@ operations, so clients built against an older 1.x ABI keep working.
   `tests/verify_packaging.py`, which CI runs on Linux and macOS.
 - `docs/install.md` starts with one-command installs per language and a
   platform table.
+- Fuzzing (H track): a `fuzz/` crate with eight cargo-fuzz targets for
+  scene documents and operation sequences, chart values at the edges of
+  `i64` and `f64` (including NaN through the Rust API), stylesheets,
+  terminal input (keys, the Kitty keyboard protocol, SGR and X10 mouse,
+  bracketed paste), Markdown, syntax highlighting, image decoding and
+  arbitrary C ABI call sequences. Seed corpora come from the replay
+  fixtures. A nightly workflow runs each target for five minutes and
+  uploads crash inputs, and pull requests run each for 30 seconds. The
+  crate is its own workspace, outside the root workspace and the release
+  profiles. Guide: `docs/fuzzing.md`; recipes: `just fuzz`, `just fuzz-all`,
+  `just fuzz-repro`.
+- Real-terminal checks: the quick start, the gallery, the image fallback
+  and the system monitor run in tmux (keys, bracketed paste, mouse clicks,
+  resizes and tmux's own view of the terminal modes), GNU Screen and
+  xterm.js in Chromium on every push (`just real-terminals`).
+  `docs/terminal-compatibility.md` adds a manual release checklist and a
+  results table for Windows Terminal, Kitty, iTerm2, WezTerm and Alacritty.
+- `just preflight` runs locally the checks that used to fail only in CI:
+  strict C11 and C++ compiles with `-pedantic` (also against glibc and
+  MinGW headers with zig), clippy and check for the Windows MSVC, Windows
+  GNU and Linux targets, mypy `--strict`, `go vet` for Windows and Linux, a
+  lint against fixed sleeps added to tests, and OpenSpec validation.
 
 ## [0.4.1] - 2026-12-08
 
