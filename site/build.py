@@ -341,7 +341,7 @@ GUIDES = [
     ("transport-protocol", "docs/transport-protocol.md", "Terminal transports",
      "Backends, fullscreen, fixed and inline viewports, and input modes.", "Transports"),
     ("text-handling", "docs/text-handling.md", "Text handling",
-     "Grapheme clusters, width profiles, the terminal width probe, the fallback table and cursor re-synchronisation.", "Transports"),
+     "Grapheme clusters, width profiles, the width probe and fallback table, line breaking, word movement, bidirectional text, input methods and per-language notes.", "Transports"),
     ("browser-transport", "docs/browser-transport.md", "Browser transport",
      "Serve the same session to Chromium over a small JSON protocol.", "Transports"),
     ("webassembly", "docs/webassembly.md", "WebAssembly",

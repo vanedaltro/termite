@@ -6,11 +6,29 @@ Devanagari conjunct is one unit that is never split, wrapped through or
 partly painted. Each cluster occupies a number of terminal **cells**, and
 terminals do not all agree on that number. This guide covers how Termite
 decides cell widths, how to adapt them to the terminal in front of the user,
-and what stays the same unless you opt in.
+how lines break, how editing, right-to-left text and input methods work, and
+what stays the same unless you opt in.
 
-Input methods are covered [below](#input-methods).
-[Bidirectional text](#bidirectional-text) is laid out in visual order when
-a session opts in.
+## At a glance
+
+Everything that changes what is drawn or written to the terminal is opt-in.
+Without any of these settings, frames and terminal bytes are the same as in
+earlier versions.
+
+| Feature | Default | Turn it on |
+| --- | --- | --- |
+| [Width profiles](#width-profiles) | `unicode` base, ambiguous narrow | Rust `Session::set_text_width`, the `text_width` request, `TERMITE_TEXT_WIDTH` |
+| [Fallback table](#the-fallback-table) and [width probe](#the-width-probe) | Off | `TextWidth::fallback()` and `TextWidth::probe()`, `"profile": "fallback"` and `"probe": true`, `TERMITE_TEXT_WIDTH=fallback` or `probe` |
+| [Cursor re-synchronisation](#cursor-re-synchronisation) | On with any width setting other than the default | `resync` in the same setting |
+| [Line breaking](#line-breaking) at Unicode opportunities | Off: wrapped text breaks after spaces | The stylesheet value `text-wrap: unicode` |
+| [Word movement](#editing) in fields and editors | Off | Rust `Editor::word_movement`, scene `options.word_movement` |
+| [Bidirectional text](#bidirectional-text) | Off: logical order | Rust `Session::set_bidi`, the `set_bidi` request, `TERMITE_BIDI` |
+| Caret movement on right-to-left lines | Visual | `caret_movement: logical` |
+| [Terminal caret following](#input-methods) for input methods | Off | Rust `Session::set_terminal_caret`, the `set_terminal_caret` request |
+| [Committed text and composition](#input-methods) | Accepted from every transport | The `text` and `compose` inputs |
+
+Clusters, the line separators and the grapheme-aware editing rules apply
+always; they do not change what ASCII text draws.
 
 ## The default
 
@@ -173,6 +191,61 @@ writer and the hyperlink writer all do this. `resync: false` (or
 `resync=off`) turns it off; `resync: true` turns it on with the default
 profile.
 
+## Line breaking
+
+Wrapped text (`text-wrap: wrap`, and widgets that wrap by default) ends
+a line after a run of spaces, and splits a word that is wider than
+the line between two clusters. Scripts without spaces between words, such
+as Chinese and Japanese, are therefore split wherever the width runs out,
+and a fullwidth comma or a closing bracket can start a line.
+
+`text-wrap: unicode` breaks lines at the line-break opportunities of the
+Unicode Line Breaking Algorithm ([UAX #14](https://www.unicode.org/reports/tr14/),
+Unicode 15.0, through
+[`unicode-linebreak`](https://crates.io/crates/unicode-linebreak)):
+
+- between CJK ideographs, kana and Hangul syllables, but never before
+  closing punctuation (`，`, `。`, `！`, `」`) or small kana and the
+  prolonged sound mark (`ー`), and never after an opening bracket;
+- after spaces, unless closing punctuation follows (`ab cd !` at six
+  columns wraps as `ab` / `cd !` rather than `ab cd` / `!`);
+- after U+200B ZERO WIDTH SPACE, U+00AD SOFT HYPHEN and hyphens;
+- never at U+2060 WORD JOINER or a no-break space (U+00A0, U+202F).
+
+```css
+#notes, .chat-message { text-wrap: unicode; }
+```
+
+| Text at 8 columns | `wrap` | `unicode` |
+| --- | --- | --- |
+| `中文测试，你好！` | `中文测试` / `，你好！` | `中文测` / `试，你` / `好！` |
+| `co` SHY `op` WJ `era` ZWSP `te` (corpus line `soft-hyphen-and-wj`) | `cooperat` / `e` | `coopera` / `te` |
+
+The soft hyphen, the word joiner and the zero width space are zero cells
+wide and not drawn, so a break after a soft hyphen shows no hyphen. A segment wider than
+the line is still split between clusters, and when no opportunity comes
+before the overflow, the last run of spaces is used rather than a split
+inside a word. Lines are broken in logical order, before
+[bidirectional reordering](#bidirectional-text).
+
+The value applies to labels, button captions, rich text, markup and
+Markdown views. Fields and editors soft-wrap after spaces; for them
+`unicode` turns soft wrap on like `wrap`. Table cells keep space wrapping.
+The scene protocol advertises the value as `unicode_line_breaks` (ABI
+1.NEXT); an older library reports it as an invalid style declaration. In
+Rust and in `no_std` builds of `termite-render`, set
+`TextFlow::line_breaks` to `LineBreaks::Unicode`; `text::line_break_opportunities`
+lists the opportunities of a string.
+
+**Thai, Lao, Khmer and Burmese** write words without spaces, and finding
+their word boundaries needs a dictionary or a trained model. UAX #14
+leaves those scripts (line-break class SA) to such a segmenter and
+`unicode-linebreak` has none, so under `unicode` their words still break
+only at spaces and at the surrounding opportunities, exactly as with
+`wrap`; a phrase wider than the line is split between clusters. Text that
+marks its word boundaries with U+200B breaks there under `unicode`. A
+dictionary segmenter (ICU4X) is not part of this release.
+
 ## Editing
 
 Fields and editors keep their value as UTF-8 with byte offsets, and every
@@ -322,6 +395,46 @@ side panes) only stay correct when Termite reorders.
 take a `Bidi` context explicitly; with the `std` feature, `bidi::with_bidi`
 sets it for a scope, which the session uses.
 
+## Per-language notes
+
+Settings that matter for each script, in the order you would reach for
+them. Every setting here is opt-in.
+
+| Script | What to know |
+| --- | --- |
+| Latin, Greek, Cyrillic, Vietnamese | Combining marks stay with their letter in either normalization form. Nothing needs turning on. |
+| Chinese | Use `text-wrap: unicode` for paragraphs, so lines break between ideographs and not before `，` or `。`. Users whose terminals draw East Asian ambiguous characters (`±`, `°`, `①`, `“”`) wide set `ambiguous=wide` in `TERMITE_TEXT_WIDTH`; Termite never guesses it from the locale. Word movement steps one cluster at a time. |
+| Japanese | As Chinese. Half-width katakana with a voiced mark (`ｶﾞ`) is one cluster, two cells wide. Input methods need `terminal_caret: follow` on terminals, so the candidate window opens at the caret. |
+| Korean | Precomposed syllables are one wide cluster; conjoining jamo (L V T) are joined into one, and terminals that draw them per code point have the `hangul_jamo` class override. `text-wrap: unicode` breaks between syllables (as CSS `word-break: normal` does); keep `wrap` to break only at spaces. |
+| Thai, Lao, Khmer, Burmese | Clusters keep vowel and tone marks with their consonant. Lines break at spaces or U+200B only (see [line breaking](#line-breaking)); word movement steps one cluster at a time. |
+| Devanagari and other Indic scripts | Conjuncts (क्ष) and spacing vowel signs (कि) are one cluster; terminals disagree on their width, which the `indic_conjunct` and `indic_spacing` classes cover. |
+| Arabic, Hebrew, Persian | Turn on [bidirectional text](#bidirectional-text). Arabic is not shaped by Termite: the terminal and font join the letters. Persian ZWNJ stays inside its cluster. |
+| Emoji | ZWJ sequences, flags, keycaps and skin tones are one cluster. Terminals disagree most here; use `TERMITE_TEXT_WIDTH=probe` (or `fallback`) so cursor re-synchronisation keeps the rest of the row aligned. |
+
+From Python, Go, C, C++ and Lua the session settings are scene protocol
+requests sent through the binding's runtime call: `Session.runtime` in
+Python, `Session.Runtime` in Go, `termite_runtime` in C, `runtime` on the
+C++ `termite::Session` and `session:runtime` in Lua. For example, in
+Python:
+
+```python
+session.runtime('{"op": "text_width", "profile": "fallback", "ambiguous": "wide"}')
+session.runtime('{"op": "set_bidi", "mode": "on"}')
+```
+
+Stylesheet values such as `text-wrap: unicode` and `direction: rtl` go in
+any stylesheet: a Python widget's `CSS` or `DEFAULT_CSS`, Go's
+`WithStylesheet` or `App.SetStylesheet`, or the `stylesheet` request.
+Composition helpers are listed under [input methods](#input-methods).
+
+## Measuring a terminal
+
+The fallback table rows for the graphical terminals still come from the
+design. To measure one, run the `text_probe` example in it and record the
+result in the checklist in
+[terminal compatibility](terminal-compatibility.md#text-width-measurements);
+a measured row then changes the table without an API change.
+
 ## The corpus
 
 [`tests/fixtures/text-corpus`](../tests/fixtures/text-corpus/README.md) holds
@@ -336,7 +449,10 @@ through C, C++, Python, Go and Lua.
 [`bidi-expected.json`](../tests/fixtures/text-corpus/bidi-expected.json)
 holds the visual order of the seven lines with right-to-left text, which
 the [bidi tests](../crates/termite/tests/bidi_text.rs) check in a label, a
-field and the alloc-only renderer.
+field and the alloc-only renderer. The
+[line-break tests](../crates/termite/tests/line_breaks.rs) wrap the
+Chinese, Japanese, Korean, Thai and U+200B lines with both values, and the
+corpus wrapping test runs every line at every width under `unicode` too.
 
 ## Input methods
 

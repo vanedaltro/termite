@@ -240,6 +240,7 @@ const WRAPPED_CELL: TextFlow = TextFlow {
     align: TextAlign::Start,
     overflow: TextOverflow::Wrap,
     word_wrap: true,
+    line_breaks: crate::text::LineBreaks::Spaces,
 };
 
 /// Labels keyed by row, displayed in a separate pinned band.

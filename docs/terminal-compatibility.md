@@ -2,8 +2,10 @@
 
 Termite talks to real terminals through escape sequences, and terminals
 differ. This page lists what is checked automatically in real terminal
-software, and the manual checklist for the graphical terminals that CI
-cannot run, with the results recorded so far.
+software, the manual checklist for the graphical terminals that CI
+cannot run, with the results recorded so far, and the pending
+[text width measurements](#text-width-measurements) behind the fallback
+table of the text handling guide.
 
 ## Automated checks
 
@@ -90,3 +92,82 @@ deviation.
 | GNU Screen | 4.00.03, macOS 26 arm64 (local) | Quick start and gallery passed | `feat/fuzzing-real-terminals` |
 | xterm.js | 5.5.0 in Chromium (Playwright 1.58.2), macOS 26 arm64 (local) | Quick start, gallery, image fallback and system monitor passed | `feat/fuzzing-real-terminals` |
 | tmux, GNU Screen, xterm.js | Ubuntu 24.04 packages, CI | Runs on every push in the `real-terminals` job | — |
+
+## Text width measurements
+
+**Status: pending.** The [fallback table](text-handling.md#the-fallback-table)
+rows for the graphical terminals come from the design, not from a
+measurement. tmux 3.8, GNU Screen 4.00.03 and xterm.js 5.5.0 were measured
+with the same tool and their rows are in the table already. Each terminal
+below needs one run by a person at a desktop; until every row is filled,
+task A.9 of the Unicode text handling change stays open.
+
+### How to run the probe
+
+1. Build the example once, from a checkout of the commit you are testing:
+
+   ```sh
+   cargo build --release -p termite-tui --example text_probe
+   ```
+
+2. Open a new window of the terminal with its default profile and font, at
+   least 40 columns and 15 rows. Run the probe at the shell prompt of that window,
+   not inside tmux, GNU Screen, an editor's terminal or a second terminal
+   multiplexer, which would measure that program instead. Over SSH, add
+   `--timeout 500` to both commands.
+
+   ```sh
+   target/release/examples/text_probe --report text-probe.md
+   target/release/examples/text_probe --json --report text-probe.json
+   ```
+
+   The probe needs the Crossterm backend on a Unix terminal. It writes each
+   class's sample cluster on the first row, reads the cursor position
+   replies with one deadline, draws one frame of samples and restores the
+   screen, so the window flickers once and the prompt comes back. The
+   probe does not run on Windows; measure Windows Terminal from a WSL shell
+   in a Windows Terminal tab, where `WT_SESSION` identifies it.
+
+3. Open `text-probe.md`. Check the header lines:
+   - `terminal:` names the identity (`TERM_PROGRAM`, `TERM`, `VTE`,
+     `WT_SESSION`, `XTVERSION`). The terminal must be recognisable from
+     it; note anything unexpected.
+   - `probe:` must read `mode 2027 <before> -> <after>` without
+     `timed out`. `not run (...)` or `timed out` means the run does not
+     count; repeat it with `--timeout 500` (the maximum is 5000).
+   - `fallback row:` names the row Termite uses today without the probe.
+
+4. Record one row in the table below: the terminal and its version (from
+   the terminal's About box or `--version`), the operating system, the font,
+   the `fallback row` and `probe` lines, and every class whose **Measured**
+   column differs from the **Default** column, as `class=cells` (for
+   example `emoji_vs16=1, emoji_zwj=6`). Write `none` when every class
+   matches the default. Add the commit you built and the date.
+
+5. Keep `text-probe.json` (the `text_width_state` reply) with the pull
+   request that records the row.
+
+### What a result changes
+
+When a measured row differs from the fallback row it maps to, change that
+row in `FALLBACK_TABLE` in
+[`crates/termite-render/src/text.rs`](../crates/termite-render/src/text.rs)
+(or add a row and its identity match in `fallback_row`), update the
+**Source** column of the fallback table in the
+[text handling guide](text-handling.md#the-fallback-table) to "Measured,
+<terminal> <version>", and list the run in the
+[support matrix](support-matrix.md). A row is data, not API: the change
+needs no API change, and the default profile is not affected.
+
+### Measurement results
+
+| Terminal | Version and OS | Font | Fallback row | Probe (mode 2027) | Classes that differ from the default | Commit and date | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Kitty | | | | | | | |
+| WezTerm | | | | | | | |
+| Ghostty | | | | | | | |
+| foot | | | | | | | |
+| Contour | | | | | | | |
+| iTerm2 | | | | | | | |
+| Windows Terminal (WSL) | | | | | | | |
+| GNOME Terminal (VTE) | | | | | | | |
