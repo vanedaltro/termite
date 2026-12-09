@@ -30,13 +30,15 @@ use crate::Key;
 
 pub use events::{ANNOUNCEMENT_HISTORY, AccessibilityEvent, Announcement, LIVE_COALESCE};
 pub(crate) use events::{Consumer, History};
+pub(crate) use screen_reader::ScreenReader;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use screen_reader::plain_line;
 pub use screen_reader::{
     ACCESSIBILITY_ENV, AccessibilityOptions, AnnouncementSink, REVIEW_ANNOUNCEMENTS,
     REVIEW_ANNOUNCEMENTS_ACTION, REVIEW_ANNOUNCEMENTS_BINDING, REVIEW_FOCUS_ACTION,
     REVIEW_FOCUS_BINDING, REVIEW_SCREEN_ACTION, REVIEW_SCREEN_BINDING, Review, SCREEN_READER_ENV,
     TranscriptKind, TranscriptLine,
 };
-pub(crate) use screen_reader::{ScreenReader, plain_line};
 
 /// A WAI-ARIA 1.2 role.
 ///
