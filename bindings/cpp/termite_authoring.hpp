@@ -77,7 +77,9 @@ inline std::string compose(const std::string &phase, const std::string &text = "
 /// ABI 1.140. How assistive technology sees a node, on top of the built-in
 /// mapping: empty strings and zero keys keep the derived values. `role` is a
 /// WAI-ARIA 1.2 role name such as "img"; `live` is "off", "polite" or
-/// "assertive"; the relationships name other mounted nodes by key.
+/// "assertive"; the relationships name other mounted nodes by key. The
+/// chainable setters build one in an expression:
+/// `Accessible().with_name("Play").with_description("Starts the track")`.
 struct Accessible {
     std::string name;
     std::string description;
@@ -89,6 +91,20 @@ struct Accessible {
     uint64_t described_by = 0;
     uint64_t controls = 0;
     bool hidden = false;
+
+    Accessible &with_name(std::string value) { name = std::move(value); return *this; }
+    Accessible &with_description(std::string value) { description = std::move(value); return *this; }
+    Accessible &with_role(std::string value) { role = std::move(value); return *this; }
+    Accessible &with_live(std::string value) { live = std::move(value); return *this; }
+    Accessible &with_value_text(std::string value) { value_text = std::move(value); return *this; }
+    Accessible &with_role_description(std::string value) {
+        role_description = std::move(value);
+        return *this;
+    }
+    Accessible &with_labelled_by(uint64_t key) { labelled_by = key; return *this; }
+    Accessible &with_described_by(uint64_t key) { described_by = key; return *this; }
+    Accessible &with_controls(uint64_t key) { controls = key; return *this; }
+    Accessible &with_hidden(bool value = true) { hidden = value; return *this; }
 };
 
 namespace detail {

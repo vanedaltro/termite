@@ -14,11 +14,11 @@
 namespace {
 void mount(termite::Session &session) {
     using namespace termite::authoring;
-    const Accessible play{.name = "Play", .description = "Starts the current track"};
-    const Accessible favourite{.name = "Add to favourites"};
+    const auto play = Accessible().with_name("Play").with_description("Starts the current track");
+    const auto favourite = Accessible().with_name("Add to favourites");
     const std::array children{
         button(2, "▶", 1, &play), button(3, "★", 2, &favourite),
-        R"({"kind":"label","key":4,"text":"Ready","accessible":)" + accessible({.live = "polite"}) + "}"};
+        R"({"kind":"label","key":4,"text":"Ready","accessible":)" + accessible(Accessible().with_live("polite")) + "}"};
     session.runtime(R"({"op":"set_title","title":"Player"})");
     session.runtime(submit(group(1, true, children)));
 }

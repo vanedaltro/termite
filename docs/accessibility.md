@@ -207,7 +207,7 @@ termite_document_announce(&document, "Saved", 0);
 ```
 
 ```cpp
-const termite::authoring::Accessible play{.name = "Play"};
+const auto play = termite::authoring::Accessible().with_name("Play");
 session.runtime(submit(button(2, "▶", 1, &play)));
 session.runtime(announce("Saved"));
 ```

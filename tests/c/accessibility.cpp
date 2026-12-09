@@ -32,7 +32,7 @@ void same(const std::string &written, const std::string &expected) {
 int main() {
     namespace authoring = termite::authoring;
     same(authoring::accessible({}), "{}");
-    same(authoring::accessible({.role = "img", .described_by = 4, .hidden = true}),
+    same(authoring::accessible(authoring::Accessible().with_role("img").with_described_by(4).with_hidden()),
          R"({"role":"img","described_by":4,"hidden":true})");
     same(authoring::announce("Saved"), R"({"op":"announce","text":"Saved","politeness":"polite"})");
     same(authoring::accessibility_tree(), R"({"op":"accessibility_tree"})");
@@ -42,7 +42,7 @@ int main() {
     same(authoring::screen_reader(), R"({"op":"screen_reader"})");
 
     termite::Session session(true, 20, 2);
-    const authoring::Accessible close{.name = "Close", .description = "Closes the dialog"};
+    const auto close = authoring::Accessible().with_name("Close").with_description("Closes the dialog");
     session.runtime(authoring::submit(authoring::button(1, "✕", 1, &close)));
     const std::string node = session.runtime(authoring::accessibility_tree(1, false));
     expect(node, R"("description":"Closes the dialog")");
