@@ -60,6 +60,40 @@ operations, so clients built against an older 1.x ABI keep working.
   MinGW headers with zig), clippy and check for the Windows MSVC, Windows
   GNU and Linux targets, mypy `--strict`, `go vet` for Windows and Linux, a
   lint against fixed sleeps added to tests, and OpenSpec validation.
+- A semver-stable contract for third-party widgets, `termite::widget_api`
+  (contract version 1). A widget implements `CustomWidget` (`render`,
+  `measure`, `focusable`, `handle_event`, `parts`, `classes` and placeholder
+  `accessibility`) once: `Frame::render_custom` and `widget_api::dispatch`
+  use it in immediate mode, and `Node::custom_widget` with a `WidgetHandle`
+  mounts it in a retained view, which focuses it, routes keys, pointer
+  reports, pastes and focus changes to it, repaints it after a consumed
+  input and queues its messages as `custom_message` outcomes. Type
+  selectors match its type name, `classes()` adds state classes and parts
+  are styled as `.<type>--<part>` children. `widget_api::testing` draws a
+  widget in both modes and compares them. The module documents what
+  counts as a breaking change.
+- Scene-protocol custom widgets (ABI 1.138): a `custom` node with a type
+  name, a natural size, drawing commands, `can_focus` and accessibility
+  metadata, whose inputs are queued as `custom_event` outcomes for the
+  application to handle. Python subclasses
+  `termite_tui.widgets.CustomWidget` (`render(canvas)` and `on_event`), and
+  Go mounts `ui.NewCustomWidget` with a `CustomPainter`. Existing scenes
+  replay unchanged.
+- A `cargo generate` template for widget crates, `templates/termite-widget`,
+  with a sample widget, both-mode snapshot tests, a demo, a README and a CI
+  workflow. CI instantiates it out of tree and runs its checks
+  (`just widgets`).
+- Two example community widgets, `termite-widget-knob` (a rotary gauge) and
+  `termite-widget-gantt` (a timeline), as unpublished crates whose
+  examples draw identical frames in immediate and retained mode.
+- The [writing widgets guide](docs/writing-widgets.md).
+
+### Changed
+
+- The Python app layer types `Widget.render` as a loosely typed callable
+  attribute, so `CustomWidget` subclasses can override it as
+  `render(self, canvas)` under `mypy --strict`. Text widgets still
+  override `render(self) -> str`, and runtime behaviour is unchanged.
 
 ## [0.4.1] - 2026-12-08
 

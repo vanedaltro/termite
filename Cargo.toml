@@ -5,6 +5,8 @@ members = [
     "crates/termite-ffi",
     "crates/termite-render",
     "crates/termite-web",
+    "crates/widgets/termite-widget-gantt",
+    "crates/widgets/termite-widget-knob",
     "examples/embedded",
 ]
 # The Ratatui adapter and the cross-framework comparison apps are separate

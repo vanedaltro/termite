@@ -2,7 +2,7 @@
 <!-- description: Termite is a Rust terminal UI runtime with C, C++, Python, Go and Lua bindings: one runtime for dashboards, forms, editors and data browsers. -->
 <!-- nav: index -->
 <section class="hero">
-  <p class="eyebrow">0.4.0 · Textual 8.2.8 feature parity</p>
+  <p class="eyebrow">0.4.1 · Textual 8.2.8 feature parity</p>
   <h1>Terminal UIs, <span class="grad">one runtime</span>, six languages</h1>
   <p class="lede">Termite is a Rust terminal UI runtime with C, C++, Python, Go and Lua bindings.
     Build interactive dashboards, forms, editors and data browsers with layout, stylesheets,
@@ -62,6 +62,21 @@
         plus themes and color policies such as <code>NO_COLOR</code>.</p>
     </div>
     <div class="feature">
+      <span class="icon" aria-hidden="true">py</span>
+      <h3>Python and Go app layers</h3>
+      <p>Compose widget classes, style them with stylesheets and react to typed messages:
+        <a href="{{root}}guides/python-apps.html"><code>termite_tui.app</code></a> runs on asyncio with workers and
+        test pilots, and the <a href="{{root}}guides/go.html">Go <code>ui</code> package</a> follows the same model.</p>
+    </div>
+    <div class="feature">
+      <span class="icon" aria-hidden="true">▦</span>
+      <h3>Immediate mode and custom widgets</h3>
+      <p>Redraw every frame from Rust as in Ratatui, with the same cell diffing
+        (<a href="{{root}}guides/immediate-mode.html">immediate mode</a>,
+        <a href="{{root}}guides/porting-from-ratatui.html">porting guide</a>), and publish your own widgets
+        through a <a href="{{root}}guides/writing-widgets.html">stable widget contract</a>. On <code>main</code>, shipping in 0.5.0.</p>
+    </div>
+    <div class="feature">
       <span class="icon" aria-hidden="true">∅</span>
       <h3>Ratatui-free</h3>
       <p>Termite owns its layout, cell diffs and output adapters. CI checks that no release profile pulls
@@ -100,7 +115,7 @@
 
 <section class="section" aria-labelledby="links">
   <h2 id="links">Packages and source</h2>
-  <p class="sub">Termite is published on crates.io and PyPI.</p>
+  <p class="sub">Termite is published on crates.io and PyPI, with prebuilt C libraries, Homebrew, vcpkg and LuaRocks packages on each GitHub release from 0.5.0.</p>
   <div class="links">
     <a class="card" href="https://github.com/vanedaltro/termite"><h3>GitHub</h3><p>Source, issues and releases.</p></a>
     <a class="card" href="https://crates.io/crates/termite-tui"><h3>crates.io</h3><p><code>termite-tui</code> and <code>termite-render</code>.</p></a>

@@ -584,6 +584,15 @@ pub enum WidgetOutcome {
         date: CalendarDate,
         activated: bool,
     },
+    /// An input for a scene-protocol custom widget, whose application
+    /// handles it and redraws the widget (ABI 1.138).
+    CustomEvent {
+        event: crate::widget_api::CustomEvent,
+    },
+    /// A message a Rust custom widget emitted while handling an input.
+    CustomMessage {
+        message: String,
+    },
     /// An interactive chart's crosshair moved to a data point, or was
     /// cleared with `null` (ABI 1.133).
     ChartCursor {
