@@ -128,6 +128,22 @@ jobs:
           rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
           python3 tests/verify_widget_template.py
 
+  cookbook:
+    # The Rust cookbook starters (cookbook/rust/*) pass as out-of-tree
+    # crates: each is instantiated in a temporary directory with its
+    # termite-tui dependency pointed at this checkout, then formatted,
+    # linted and tested there with CI=true, so it must ship its snapshots.
+    # The starters share one target directory, so Termite compiles once.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Instantiate and test the cookbook starters out of tree
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          python3 tests/verify_cookbook.py
+
   coverage:
     runs-on: ubuntu-24.04
     steps:
