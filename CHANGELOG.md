@@ -8,6 +8,20 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Added
+
+- Python and Go cookbook starters (Milestone 11): a log viewer, a form
+  wizard and a monitoring dashboard in each language. The Python ones are
+  single files under `cookbook/python/` with PEP 723 inline metadata
+  (`dependencies = ["termite-tui>=0.5"]`) for `pipx run`; the Go ones are
+  `go run` modules under `cookbook/go/` on the `ui` layer. Each has a README
+  and a headless test (`run_test` or `tuitest.RunTest`), which
+  `tests/verify_cookbook_bindings.py` (`just cookbook-bindings`) runs against
+  the library built from the checkout on Linux, macOS and Windows. The
+  Python starters are part of the `mypy --strict` check and the Go modules
+  of the cross-platform `go vet` preflight. Guide:
+  [`docs/cookbook.md`](docs/cookbook.md).
+
 ## [0.5.0] - 2026-12-09
 
 Adds Rust immediate mode, a stable contract for third-party widgets,

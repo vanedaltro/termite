@@ -430,6 +430,11 @@ underneath offers a node builder and an event channel, and
 [`live_chart`](bindings/go/examples/live_chart/main.go) streams samples from
 a producer goroutine.
 
+To start a real app, copy a [cookbook starter](docs/cookbook.md): a log
+viewer, a form wizard and a monitoring dashboard, as single-file
+[Python apps](cookbook/python/README.md) for `pipx run` and as
+[Go modules](cookbook/go/README.md) for `go run`, each with a headless test.
+
 ## What's new
 
 **Milestone 10 (0.5.0): text handling and accessibility.** Width profiles, bidirectional text, line breaking, word movement, the screen-reader mode and the new palettes are opt-in.

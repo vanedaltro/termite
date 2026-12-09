@@ -328,6 +328,8 @@ GUIDES = [
      "Widget classes, stylesheets, reactive attributes, typed messages, screens, asyncio workers and run_test pilots with termite_tui.app.", "Start"),
     ("go", "docs/go.md", "Go applications",
      "Widget types, reactive state, bubbling typed messages, screens, goroutine workers and RunTest pilots with the ui package, over a lighter tui layer.", "Start"),
+    ("cookbook", "docs/cookbook.md", "Cookbook",
+     "Starter apps to copy: a log viewer, a form wizard and a monitoring dashboard in Python (pipx run) and Go (go run), each with a headless test.", "Start"),
     ("immediate-mode", "docs/immediate-mode.md", "Immediate mode in Rust",
      "Own the loop and redraw every frame: ImmediateTerminal, Frame, Buffer, Layout constraints and immediate widgets.", "Start"),
     ("writing-widgets", "docs/writing-widgets.md", "Writing widgets",

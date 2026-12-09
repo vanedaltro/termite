@@ -193,6 +193,7 @@ Milestones 8 to 10 are delivered: Milestone 8 shipped in 0.4.0, and Milestones 9
   - Generated API references for Python (with type hints), Go, C and C++ on the website.
   - A searchable docs site.
 - **Cookbook:** starter templates (`cargo generate`, `pipx run` and `go run` starters) for common apps such as a log viewer, a form wizard, a file manager, a chat client, a monitoring dashboard and a git client.
+  - **Delivered, Python and Go starters:** a log viewer, a form wizard and a monitoring dashboard in each language. The Python starters (`cookbook/python/`) are single files with PEP 723 inline metadata for `pipx run`, on `termite_tui.app`; the Go starters (`cookbook/go/`) are `go run` modules on the `ui` layer, whose `go.mod` replaces the bindings module with the checkout and whose READMEs show `go get` for a copy of your own. Each has a README and a headless test (`run_test` or `tuitest.RunTest`); `tests/verify_cookbook_bindings.py` runs them against the library built from source in the Linux, macOS and Windows CI jobs, the Python files are under `mypy --strict` and the Go modules under the cross-platform `go vet` preflight. [Guide](../docs/cookbook.md#python-and-go-starters) · [OpenSpec](changes/add-python-go-cookbook-starters/tasks.md)
 - **Stability policy:**
   - Semantic versioning for the Rust crates and the Python layer.
   - ABI major version 1 frozen with an additive-only rule.
