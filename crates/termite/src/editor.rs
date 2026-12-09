@@ -428,6 +428,13 @@ impl Editor {
             .then(|| self.validation_failures().collect())
     }
 
+    /// Whether a validator requires a value.
+    pub(crate) fn required(&self) -> bool {
+        self.validators
+            .iter()
+            .any(|rule| matches!(rule, crate::FieldValidator::Required))
+    }
+
     /// Return every validation failure in evaluation order.
     pub fn validation_failures(&self) -> impl Iterator<Item = crate::ValidationFailure> + '_ {
         let bypass = self.allow_empty && self.value().is_empty();

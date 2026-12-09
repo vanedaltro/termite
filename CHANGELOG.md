@@ -87,6 +87,28 @@ operations, so clients built against an older 1.x ABI keep working.
   `termite-widget-gantt` (a timeline), as unpublished crates whose
   examples draw identical frames in immediate and retained mode.
 - The [writing widgets guide](docs/writing-widgets.md).
+- A semantic accessibility tree (Milestone 10, accessibility package A,
+  ABI 1.NEXT). `termite::accessibility` derives WAI-ARIA 1.2 roles, names,
+  descriptions, values, states, levels, set positions, live regions,
+  relationships and cell bounds from the arranged frame of the active
+  screen, with a built-in mapping for every component, choice kind and pane
+  mode; layout containers fold away, a modal screen hides the screen
+  beneath, tables, trees and structured lists expose only their arranged
+  rows, and charts are described instead of drawn. `Node::with_accessible`
+  and the scene `accessible` field override the role, name, description,
+  value text, live politeness and relationships or hide a node; an unknown
+  role or an unmounted relationship is an invalid view. Custom widgets'
+  accessibility metadata joins the tree. New operations
+  `accessibility_tree`, `accessibility_text` (the linear screen-reader
+  rendering), `accessibility_events` (focus, name, value and state changes
+  and announcements) and `announce`, with the Rust methods
+  `Session::accessibility_tree`, `accessibility_text`,
+  `poll_accessibility_event` and `announce`. Notifications and field
+  validation failures are announced, live nodes are coalesced to one
+  announcement per 500 ms, progress bars report every tenth, and the last
+  50 announcements are kept. The tree is derived only while something asks
+  for it, so other sessions and every existing fixture are unchanged. The
+  browser inspector gains an Accessibility tab.
 
 ### Changed
 

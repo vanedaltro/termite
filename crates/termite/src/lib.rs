@@ -1,4 +1,5 @@
 //! A caller-driven terminal UI with a native Rust component API.
+pub mod accessibility;
 mod authoring;
 #[cfg(not(target_arch = "wasm32"))]
 mod backend_output;
@@ -459,6 +460,8 @@ pub struct Session {
     stylesheet_source: String,
     /// The live inspector, absent unless the application starts it.
     devtools: Option<Box<devtools::Devtools>>,
+    /// Announcement history, and the semantic tree while a consumer polls events.
+    accessibility: accessibility::SessionAccessibility,
     /// A graphics protocol forced for every image that does not force one.
     image_protocol_override: Option<ImageProtocol>,
     /// The directory scene image paths may read, when file access is enabled.
@@ -533,6 +536,7 @@ impl Session {
             clock_sample: None,
             stylesheet_source: String::new(),
             devtools: None,
+            accessibility: accessibility::SessionAccessibility::default(),
             image_protocol_override: None,
             image_file_root: None,
             browser_images: false,
@@ -1451,8 +1455,11 @@ impl Session {
         }
         // A painted frame releases deferred nodes; any refresh is also a clock
         // step for stages, which matters for the realtime clock of a live session.
-        let painted = std::mem::take(&mut self.deferred.painted);
-        self.release_deferred_mounts(painted)?;
+        let released = std::mem::take(&mut self.deferred.painted);
+        self.release_deferred_mounts(released)?;
+        if painted && self.accessibility.consumer.is_some() {
+            self.observe_accessibility();
+        }
         Ok(self.frame.as_ref().expect("frame refreshed"))
     }
 

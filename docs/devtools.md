@@ -73,6 +73,13 @@ panels:
 - **Components** lists the mounted tree in depth-first order. Each entry
   shows the component's kind, `#id`, `.classes`, key and arranged bounds as
   `[x, y, width, height]`. Hidden components show `(hidden)`.
+- **Accessibility**, the second tab beside Components, lists the semantic
+  tree from `accessibility_tree`: each node's role, name, value and states,
+  position and live setting, indented by depth. Selecting a node selects
+  its component, and a component selected in terminal inspect mode is
+  highlighted here too. Below the tree is the linear screen-reader text
+  from `accessibility_text`. See the
+  [accessibility tree](dashboard-protocol.md#accessibility-tree).
 - **Computed style** opens when you select a component. The terminal also
   outlines that component. The panel lists every stylesheet rule that
   matches, starting with the highest priority. Each rule shows its most
@@ -166,7 +173,8 @@ stylesheet. Treat its URL like a password.
   `X-Termite-Token` header. Its `Origin` and `Host` headers must also match
   the server exactly, which blocks requests from other websites and DNS
   rebinding.
-- The API runs only the inspector operations above and `widget_state`. It
+- The API runs only the inspector operations above, `widget_state`,
+  `accessibility_tree` and `accessibility_text`. It
   cannot submit views, inject input or read files. Each request body is
   limited to 1 MiB.
 - Responses carry `Content-Security-Policy: default-src 'self'`,

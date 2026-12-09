@@ -427,8 +427,9 @@ covers the Rust contract and the language layers.
   left press focus it. It then matches `:focus` like other components.
 - `accessibility` is optional placeholder metadata with `role` (`generic`,
   `button`, `slider`, `progress_bar`, `meter`, `chart`, `list`, `table`,
-  `image` or `text`), `label` and `value`. It is stored and reported to Rust
-  (`Session::custom_accessibility`); nothing reads it aloud yet.
+  `image` or `text`), `label` and `value`. It is reported to Rust
+  (`Session::custom_accessibility`) and, since ABI 1.NEXT, joins the
+  [accessibility tree](#accessibility-tree).
 
 The runtime routes input to the widget and queues each input as a
 `custom_event` outcome for `poll_widget`:
@@ -3104,3 +3105,119 @@ inspector keeps no inspector state and runs no thread, and its replies do
 not change. Setting `TERMITE_DEVTOOLS=1` starts the inspector for every
 live terminal session. The [live inspector guide](devtools.md) describes
 each reply and the security model.
+
+## Accessibility tree
+
+ABI 1.NEXT adds a semantic accessibility tree that a session derives from
+the arranged frame of its active screen, an optional `accessible` object on
+every scene node, and four operations. The tree is derived only when asked:
+a session that never sends these operations derives and keeps nothing, and
+its replies do not change. The [accessibility guide](accessibility.md)
+describes the role mapping and the plan for the screen-reader mode and the
+browser mirror.
+
+`accessibility_tree` returns the nodes in depth-first order, the screen root
+first. An optional `root` key returns the subtree of one component; send
+`"bounds": false` to leave out cell bounds.
+
+```json
+{"op": "accessibility_tree", "bounds": false}
+{"focus": 4, "active": "4", "nodes": [
+  {"id": "screen", "role": "application", "name": "Settings", "parent": null, "depth": 0},
+  {"id": "4", "key": 4, "role": "checkbox", "name": "Reduce motion",
+   "states": {"checked": false, "focusable": true, "focused": true}, "parent": "screen", "depth": 1},
+  {"id": "5", "key": 5, "role": "combobox", "name": "Theme", "value": {"text": "dark"},
+   "states": {"expanded": false, "focusable": true}, "parent": "screen", "depth": 1}]}
+```
+
+- `id` is unique in the tree: the component key, `"<key>:<item>"` for a
+  synthetic child such as a tree item, an option, a tab, a toolbar button
+  or a table row, `"<key>:<row>:<column>"` for a table cell,
+  `"<key>:header"` for a table header row, `"<key>:panel"` for the panel a
+  tab list or collapsible pane controls, `"<key>:menu"` for an open select
+  menu, and `"screen"` for the root. `key` is the owning component and
+  `item` the item key of a synthetic child.
+- `role` is a WAI-ARIA 1.2 role. The root is `application`, or `dialog` with
+  the `modal` state when a modal screen is active; nodes covered by the
+  modal are left out. Unnamed layout containers fold into their parent.
+- `name`, `description`, `role_description`, `value` (`text`, `now`, `min`,
+  `max`), `states`, `level`, `position` (`[position, set size]`),
+  `orientation`, `live` (`polite` or `assertive`), `relations`
+  (`labelled_by`, `described_by`, `controls` and `active_descendant`, by id)
+  and `bounds` (`[x, y, width, height]`) are left out when they do not
+  apply. `states` lists only `true` flags and the optional `selected`,
+  `expanded`, `checked` (`true`, `false` or `"mixed"`) and `pressed` states.
+- `focus` is the focused component; `active` is the id of the node that has
+  focus: the component itself or its active descendant, such as the current
+  tree item, option, tab or table cell.
+
+Tables, trees and structured lists expose only their arranged rows, each
+with its index in `position`, so a 100,000-row table produces about as many
+nodes as it shows. Charts, sparklines and plots carry a textual description
+(series names, axis ranges and the latest values) instead of glyphs, and
+text drawn only from box, block or braille characters is left out.
+
+`accessibility_text`, with an optional `width` to wrap at, returns the
+linear rendering a screen reader would hear: the screen title, one line per
+landmark, heading and control in reading order, and the focus line.
+
+```json
+{"op": "accessibility_text"}
+{"text": "Screen: Settings\nbanner: Settings\ncheckbox Reduce motion, not checked\ncombobox Theme, dark, collapsed\nbutton Save\nFocus: checkbox Reduce motion, not checked, 1 of 3 controls\n"}
+```
+
+`accessibility_events` returns what changed since the previous call. The
+first call starts the comparison: from then on the session keeps the last
+tree and compares each painted frame with it.
+
+```json
+{"op": "accessibility_events"}
+{"events": [{"kind": "focus", "id": "5", "role": "combobox", "name": "Theme"},
+            {"kind": "name", "id": "9", "from": "Ready", "to": "Busy"},
+            {"kind": "state", "id": "4", "state": "checked", "value": true}],
+ "announcements": [{"text": "Warning: Disk. 90% full", "politeness": "polite", "time_ms": 0}]}
+```
+
+Event kinds are `focus` (`id`, `role`, `name`), `name` and `value` (`id`,
+`from`, `to`), and `state` (`id`, `state`, `value`, `null` when the state no
+longer applies). Progress bars report a value change only when it crosses a
+tenth of the range or completes.
+
+`announce` queues a message: `{"op": "announce", "text": "Saved",
+"politeness": "assertive"}` (`polite` by default) replies `null`; empty text
+is refused. Managed notifications are announced when shown as `"<Severity>:
+<title>. <body>"`, assertively for `error`; field validation failures are
+announced assertively with their messages and mark the field `invalid`. A
+node with `live` set announces its new name or value; changes to one node
+are coalesced to one announcement per 500 ms of session clock carrying the
+latest text. Logs and loading indicators are live (`polite`) by default.
+The session keeps the last 50 announcements whether or not anything polls.
+
+The `accessible` node field overrides the built-in mapping:
+
+```json
+{"kind": "drawing", "key": 6, "columns": 4, "rows": 1, "commands": [],
+ "accessible": {"role": "img", "name": "Network map"}}
+{"kind": "rule", "key": 7, "accessible": {"hidden": true}}
+```
+
+Its fields are `role` (an ARIA role name), `name`, `description`,
+`value_text`, `live` (`off`, `polite`, `assertive`), `role_description`,
+`labelled_by`, `described_by` and `controls` (component keys) and `hidden`
+(drop the node and its subtree). An unknown role or live value, an unknown
+field, or a relationship to a key that is not in the submitted view rejects
+the update as an invalid view and keeps the previous scene. Rendering never
+changes. `custom` nodes' `accessibility` metadata, and a Rust
+`CustomWidget::accessibility`, map into the tree (`generic` to `group`,
+`progress_bar` to `progressbar`, `chart` to `figure` with the role
+description `chart`, `image` to `img`, the others by name).
+
+The browser inspector may run `accessibility_tree` and
+`accessibility_text`, and shows them on its Accessibility tab. Rust exposes
+`Session::accessibility_tree`, `accessibility_subtree`,
+`accessibility_text`, `poll_accessibility_event`,
+`stop_accessibility_events`, `announce`, `announcements` and
+`Node::with_accessible`. The
+[accessibility replay](../tests/fixtures/accessibility.ndjson) checks the
+tree, the text, events, announcements, overrides and a modal screen across
+the bindings.

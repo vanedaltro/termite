@@ -1350,6 +1350,62 @@ impl Table {
             .with_viewport(0, 0, Some(self.height()))
     }
 
+    /// The header cells and body rows arranged in `bounds`, for the
+    /// semantic tree: the visible columns, then each displayed row's index,
+    /// key, label and cell texts.
+    pub(crate) fn accessible_view(&self, bounds: Rect) -> crate::accessibility::TableView {
+        let (left, top) = self.offsets_in(bounds);
+        let mut columns = Vec::new();
+        let mut width = self.label_band();
+        for index in self.column_indices(left) {
+            if width >= usize::from(bounds.width) {
+                break;
+            }
+            let column = &self.columns[index];
+            columns.push((column.key, column.header.clone()));
+            width += self.cell_width(column.width);
+        }
+        let body = self.body_lines(bounds.height);
+        let pinned = self.pinned_lines().min(body);
+        let mut indices: Vec<usize> = self
+            .row_window(0..pinned)
+            .chain(self.row_window(pinned + top..body + top))
+            .map(|(index, _)| index)
+            .collect();
+        indices.dedup();
+        let rows = indices
+            .into_iter()
+            .map(|index| {
+                let row = &self.rows[index];
+                let cells = columns
+                    .iter()
+                    .map(|&(column, _)| {
+                        let text = self.styled_cells.get(&(row.key, column)).map_or_else(
+                            || row.cells.get(&column).cloned().unwrap_or_default(),
+                            crate::accessibility::plain_text,
+                        );
+                        (column, text, self.highlighted(Some(row), column))
+                    })
+                    .collect();
+                crate::accessibility::TableViewRow {
+                    index,
+                    key: row.key,
+                    label: self.row_labels.labels.get(&row.key).cloned(),
+                    selected: self.show_cursor
+                        && self.options.selection == TableSelection::Row
+                        && self.cursor.row == Some(row.key),
+                    cells,
+                }
+            })
+            .collect();
+        crate::accessibility::TableView {
+            header: self.options.header,
+            columns,
+            rows,
+            total: self.rows.len(),
+        }
+    }
+
     fn highlighted(&self, row: Option<&TableRow>, column: Key) -> bool {
         let position = self.selection();
         let row_matches = row.is_some_and(|row| Some(row.key) == position.row);

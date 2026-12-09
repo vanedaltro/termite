@@ -153,7 +153,7 @@ Milestone 8 is delivered and will ship in 0.4.0. Every item in Milestone 9's sco
   - A test corpus of mixed-script text.
 - **Accessibility:**
   - An opt-in screen-reader mode: a linear, semantic text view of the focused screen, live-region announcements for notifications and value changes, and no decorative output.
-  - A semantic tree exported from the component tree (roles, names, states).
+  - A semantic tree exported from the component tree (roles, names, states). *Delivered (package A, ABI 1.NEXT):* `termite::accessibility` derives the tree on demand with a built-in mapping for every component, overrides through `Node::with_accessible` and the scene `accessible` field, the `accessibility_tree`, `accessibility_text`, `accessibility_events` and `announce` operations, notification and validation announcements with live-region coalescing, and an Accessibility tab in the browser inspector. The screen-reader mode, the ARIA mirror, the themes and the language-layer options remain open.
   - High-contrast and colourblind-safe themes; the existing reduced-motion support extended to every animation.
   - In the browser and WebAssembly transports, map the semantic tree to ARIA so screen readers work in the web demos.
 - **Proof:** the gallery used with VoiceOver and NVDA on the browser transport and with a terminal screen reader (e.g. Orca); a recorded walkthrough and an audit checklist.

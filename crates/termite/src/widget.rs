@@ -715,6 +715,7 @@ impl Session {
 
     pub(crate) fn queue_field_validation(&mut self, key: Key, trigger: crate::ValidationTrigger) {
         if let Some(event) = self.field_validation_event(key, trigger) {
+            self.note_field_validation(&event);
             if self.devtools.is_some() {
                 self.record_devtools_widget(&event);
             }

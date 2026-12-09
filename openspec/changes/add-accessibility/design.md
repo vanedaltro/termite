@@ -661,3 +661,16 @@ reverse, bold, underline or a marker).
    proposed), or keep everything opt-in like Rust?
 5. Is `role="application"` on `#screen` the right default for the web demos,
    given that it disables browse mode until the user toggles it?
+
+Maintainer decisions:
+
+1. Leave the default `light` palette unchanged (no change to default output
+   or screenshots) and point users to `high-contrast-light`.
+2. Ship the proposed review keys (`ctrl+alt+r`, `ctrl+alt+s`,
+   `ctrl+alt+n`), rebindable through scoped shortcuts.
+3. No direct speech-server sink now; the `AnnouncementSink` trait keeps the
+   door open.
+4. The Python and Go application layers stay opt-in like Rust: they do not
+   follow host preferences unless the app asks (this replaces "on by
+   default" in sections 3.4 and 6).
+5. `role="application"` on the browser screen element, as designed.

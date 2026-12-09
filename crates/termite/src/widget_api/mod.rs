@@ -170,7 +170,8 @@ pub trait CustomWidget {
 
     /// Accessibility metadata. Termite stores and reports it
     /// ([`Session::custom_accessibility`](crate::Session::custom_accessibility))
-    /// but no screen-reader bridge consumes it yet.
+    /// and maps it into the semantic tree
+    /// ([`Session::accessibility_tree`](crate::Session::accessibility_tree)).
     fn accessibility(&self) -> Accessibility {
         Accessibility::default()
     }
@@ -445,7 +446,7 @@ impl<'a> RenderContext<'a> {
     }
 }
 
-/// Placeholder accessibility metadata for a widget.
+/// Accessibility metadata for a widget, mapped into the semantic tree.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]

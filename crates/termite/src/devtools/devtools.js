@@ -16,6 +16,9 @@ const statusView = $("#status");
 const timingRows = $("#timings tbody");
 const timingSummary = $("#timing-summary");
 const inspectMode = $("#inspect-mode");
+const a11yTree = $("#a11y-tree");
+const a11yText = $("#a11y-text");
+const tabs = [$("#components-tab"), $("#accessibility-tab")];
 
 let selected = null;
 let lastEvent = 0;
@@ -66,6 +69,52 @@ function renderTree(nodes) {
         return item;
     });
     tree.replaceChildren(...items);
+}
+
+function states(node) {
+    const words = [];
+    for (const [state, value] of Object.entries(node.states || {})) {
+        if (value === true) words.push(state);
+        else if (value === false && ["selected", "expanded", "checked", "pressed"].includes(state)) words.push("not " + state);
+        else if (typeof value === "string") words.push(`${state}=${value}`);
+    }
+    if (node.position) words.push(`${node.position[0]} of ${node.position[1]}`);
+    if (node.level) words.push(`level ${node.level}`);
+    if (node.live) words.push(`live ${node.live}`);
+    return words;
+}
+
+function renderAccessibility(reply) {
+    const items = reply.nodes.map((node) => {
+        const item = element("li");
+        item.setAttribute("role", "treeitem");
+        item.dataset.id = node.id;
+        if (node.key !== undefined) item.dataset.key = node.key;
+        const button = element("button");
+        button.type = "button";
+        button.style.paddingLeft = 4 + node.depth * 14 + "px";
+        button.setAttribute("aria-selected", String(node.key !== undefined && node.key === selected));
+        button.append(element("span", node.role_description || node.role, "role"));
+        if (node.name) button.append(" " + node.name);
+        if (node.value && node.value.text !== undefined && node.value.text !== node.name) {
+            button.append(", " + node.value.text);
+        }
+        const words = states(node);
+        if (words.length) button.append(element("span", " (" + words.join(", ") + ")", "states"));
+        if (node.key !== undefined) button.addEventListener("click", () => void select(node.key));
+        item.append(button);
+        return item;
+    });
+    a11yTree.replaceChildren(...items);
+}
+
+function showTab(index) {
+    tabs.forEach((tab, position) => {
+        tab.setAttribute("aria-selected", String(position === index));
+        tab.tabIndex = position === index ? 0 : -1;
+        $("#" + tab.getAttribute("aria-controls")).hidden = position !== index;
+    });
+    void poll();
 }
 
 function swatch(color) {
@@ -141,6 +190,9 @@ async function select(key) {
     for (const button of tree.querySelectorAll("button")) {
         button.setAttribute("aria-selected", String(Number(button.dataset.key) === key));
     }
+    for (const item of a11yTree.querySelectorAll("li")) {
+        item.firstChild.setAttribute("aria-selected", String(Number(item.dataset.key) === key));
+    }
     await call("devtools_select", {key});
     await refreshSelection();
 }
@@ -199,6 +251,11 @@ async function poll() {
             await refreshSelection();
         }
         renderTree(await call("devtools_tree").then((reply) => reply.nodes));
+        if (!$("#accessibility-view").hidden) {
+            renderAccessibility(await call("accessibility_tree"));
+            a11yText.textContent = (await call("accessibility_text")).text;
+            a11yText.classList.remove("hint");
+        }
         const reply = await call("devtools_events", {since: lastEvent});
         if (reply.events.length) {
             events.push(...reply.events);
@@ -246,6 +303,15 @@ $("#clear-selection").addEventListener("click", async () => {
     widgetView.textContent = "No widget selected.";
 });
 eventFilter.addEventListener("input", renderEvents);
+tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => showTab(index));
+    tab.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        const next = (index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+        tabs[next].focus();
+        showTab(next);
+    });
+});
 for (const box of document.querySelectorAll("#event-kinds input[type=checkbox]")) {
     box.addEventListener("change", renderEvents);
 }
