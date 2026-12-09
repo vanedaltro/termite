@@ -11,7 +11,7 @@ toolchain versions.
 
 Replace `VERSION` with a release such as `0.5.0`. The release assets are
 on the [GitHub releases page](https://github.com/vanedaltro/termite/releases).
-Termite 0.4.0 and 0.4.1 have the x86_64 Linux, arm64 macOS and x86_64 Windows
+Termite 0.4.0 and 0.4.1 had only the x86_64 Linux, arm64 macOS and x86_64 Windows
 archives and wheels; the other platforms, the pkg-config files, the formula,
 the port, the rockspec and the Go installer start with 0.5.0.
 

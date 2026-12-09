@@ -8,6 +8,18 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
+Adds Rust immediate mode, a stable contract for third-party widgets,
+benchmarks, fuzzing, wider prebuilt packages (Linux Arm64 and musl, Intel
+macOS, Windows on Arm, Homebrew, vcpkg, LuaRocks and a Go installer), and
+Milestone 10: Unicode text handling (width profiles, cluster-aware editing,
+bidirectional text, input-method composition, line breaking) and
+accessibility (a semantic tree, a terminal screen-reader mode, a browser
+ARIA mirror, accessible palettes and contrast checks), at C ABI 1.147.
+The new text and accessibility behaviour is opt-in, and clients built
+against earlier 1.x ABIs keep working.
+
 ### Added
 
 - Wider prebuilt packages (hardening track). The release workflow adds C
@@ -898,7 +910,8 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/vanedaltro/termite/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/vanedaltro/termite/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/vanedaltro/termite/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/vanedaltro/termite/compare/v0.2.0...v0.3.0

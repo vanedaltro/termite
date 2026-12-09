@@ -6,8 +6,7 @@ screen readers, mirrors it as ARIA in the browser and WebAssembly painter,
 and ships high-contrast and colourblind-safe palettes, contrast checks and a
 reduced-motion switch that covers every animation.
 
-> **Status:** delivered on `main` for Milestone 10 (C ABI 1.139 to 1.146),
-> not yet in a release; 0.4.1 is the latest release. Every mode is opt-in,
+> **Status:** released in 0.5.0 for Milestone 10 (C ABI 1.139 to 1.147). Every mode is opt-in,
 > so an application that changes nothing draws exactly what it drew before.
 > No screen reader has been run against Termite yet: the
 > [manual audit](#manual-audit) below lists the checks and has no results.
@@ -404,8 +403,8 @@ accessibility tree, but not what a person hears. Each release that changes
 accessibility records a run of this checklist here, with the date, the
 reader, browser and operating-system versions, and the results.
 
-**Audit of 2026-12-09, for Milestone 10 (Termite `main` at 0.5.0,
-unreleased, C ABI 1.147): pending.** No screen reader has been run yet:
+**Audit of 2026-12-09, for Milestone 10 (Termite 0.5.0,
+C ABI 1.147): pending.** No screen reader has been run yet:
 VoiceOver could not be driven on the development machine without a person,
 and Orca and NVDA need Linux and Windows desktops. No walkthrough has been
 recorded yet; a link goes here when one exists.
