@@ -341,6 +341,13 @@ jobs:
         run: |
           cargo build --locked -p termite-tui --example text_probe
           python3 tests/verify_text_probe.py target/debug/examples/text_probe
+      - name: Check the screen-reader transcript in a pseudo-terminal
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+          TERM: xterm-256color
+        run: |
+          cargo build --locked -p termite-tui --example screen_reader --example gallery
+          python3 tests/verify_screen_reader.py target/debug/examples/screen_reader target/debug/examples/gallery
       - name: Test the Tokio feature and drive the async dashboard in a pseudo-terminal
         env:
           RUSTUP_TOOLCHAIN: 1.88.0

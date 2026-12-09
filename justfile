@@ -246,6 +246,12 @@ text-probe:
     cargo build --locked -p termite-tui --example text_probe
     python3 tests/verify_text_probe.py "$(just _target)/debug/examples/text_probe"
 
+# Check the screen-reader transcript of the screen_reader example and the gallery in a pseudo-terminal (Unix).
+[group('test')]
+screen-reader:
+    cargo build --locked -p termite-tui --example screen_reader --example gallery
+    python3 tests/verify_screen_reader.py "$(just _target)/debug/examples/screen_reader" "$(just _target)/debug/examples/gallery"
+
 # Test, lint and audit the optional Ratatui adapter (a separate workspace, never in a release profile).
 [group('test')]
 ratatui-compat:

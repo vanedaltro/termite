@@ -162,6 +162,7 @@ each such name and the ABI minor that first supported it.
 | `text_width_profiles` | 1.142 |
 | `frame_caret` | 1.144 |
 | `bidi_text` | 1.145 |
+| `screen_reader_mode` | 1.146 |
 
 `text_input` covers the `text` interaction input, and
 `input_composition` covers the `compose` input, the `preedit` part and
@@ -169,7 +170,9 @@ the `terminal_caret` and `set_terminal_caret` operations; the
 [workspace protocol](workspace-protocol.md#committed-text-and-composition)
 describes them. `frame_caret` covers the `frame_state` operation, the
 `caret` key of browser and WebAssembly frames and the editor
-`widget_state` `preedit`.
+`widget_state` `preedit`. `screen_reader_mode` covers the `accessibility` open option
+and the `screen_reader` and `screen_reader_transcript` operations of the
+[screen-reader mode](#screen-reader-mode).
 
 A library older than ABI 1.100 rejects the operation as an unknown
 request and reports an invalid argument. Check `termite_abi_version`
@@ -3277,8 +3280,8 @@ the arranged frame of its active screen, an optional `accessible` object on
 every scene node, and four operations. The tree is derived only when asked:
 a session that never sends these operations derives and keeps nothing, and
 its replies do not change. The [accessibility guide](accessibility.md)
-describes the role mapping and the plan for the screen-reader mode and the
-browser mirror.
+describes the role mapping, the [screen-reader mode](#screen-reader-mode)
+and the plan for the browser mirror.
 
 `accessibility_tree` returns the nodes in depth-first order, the screen root
 first. An optional `root` key returns the subtree of one component; send
@@ -3385,3 +3388,80 @@ The browser inspector may run `accessibility_tree` and
 [accessibility replay](../tests/fixtures/accessibility.ndjson) checks the
 tree, the text, events, announcements, overrides and a modal screen across
 the bindings.
+
+### Screen-reader mode
+
+ABI 1.146 adds the terminal screen-reader mode, advertised as
+`screen_reader_mode`. A session in this mode writes a linear transcript
+for screen readers instead of painting cells. It is opt-in: the
+`accessibility` object of the [open options](transport-protocol.md) turns
+it on, and nothing changes for sessions that leave it out.
+
+```json
+{"version": 1, "options": {"backend": "crossterm", "viewport": {"kind": "fullscreen"},
+ "accessibility": {"screen_reader": true}}}
+```
+
+`accessibility` takes `screen_reader`, `reduced_motion` (start with reduced
+motion on) and `environment`, all `false` by default. With
+`"environment": true` the session also applies `TERMITE_SCREEN_READER`
+(`1`, `true`, `yes` or `on`) and `TERMITE_ACCESSIBILITY` (a comma-separated
+list; `screen-reader` and `reduced-motion` are read) when it opens; the
+environment is never read otherwise. Unknown fields are rejected.
+
+In a live terminal, with the fullscreen, fixed or inline viewport, the mode
+uses neither the alternate screen nor cursor positioning, colour or SGR
+attributes, and leaves the cursor visible after the last line. Every line
+ends with CR LF. The viewport only sizes the layout. The transcript holds:
+
+- the outline when the first screen appears, a screen is pushed or popped,
+  a mode switches or a modal opens, and after the terminal resumes: the
+  `accessibility_text` lines without wrapping;
+- one line per focus move, the focus line without its `Focus:` prefix
+  (`button Save, 2 of 2 controls`);
+- one line per value or state change of the focused item with only what
+  changed (`checked`, `Theme: light`); typed text is not echoed, since the
+  terminal reader echoes keys;
+- one line per announcement, with `Alert: ` before an assertive one.
+  Assertive announcements come first, polite ones after the lines of the
+  current key.
+
+Control characters become spaces and box-drawing, block element and
+braille characters are left out. Reduced motion stays on while the mode is
+active; `reduced_motion` with `enabled: false` is remembered and applies
+when the mode ends.
+
+Three global review bindings are registered and listed in the help panel's
+binding table: `ctrl+alt+r` rereads the focused item with its description,
+`ctrl+alt+s` writes the outline again, and `ctrl+alt+n` replays the last ten
+announcements (`No announcements` when there are none). Their keymap
+identifiers are `screen-reader.reread-focus`, `screen-reader.read-screen`
+and `screen-reader.replay-announcements`, so `set_keymap` and
+`update_keymap` move them. A binding in any scope whose action is one of
+the reserved review actions, the three largest action ids
+(`18446744073709551613` rereads, `18446744073709551614` reads the screen,
+`18446744073709551615` replays), also reviews; a global binding on the same
+chord replaces the default one.
+
+| Operation | Fields and reply |
+| --- | --- |
+| `screen_reader` | Without `enabled`, returns `{"enabled": bool}`. With `enabled`, turns the mode on or off in a headless session and replies `null`; a live session chooses it when it opens and refuses a change as unsupported |
+| `screen_reader_transcript` | Returns `{"lines": [{"kind": ..., "text": ...}]}`, the lines written since the previous call (at most the last 1024), after writing what is due. `kind` is `screen`, `outline`, `focus`, `change`, `announcement`, `alert`, `review` or `output`. Unsupported outside the mode |
+
+```json
+{"op": "inject_interaction", "input": {"kind": "key", "key": "tab", "phase": "press"}}
+{"op": "poll_interaction", "timeout_ms": 0}
+{"op": "screen_reader_transcript"}
+{"lines": [{"kind": "focus", "text": "combobox Theme, dark, collapsed, 2 of 3 controls"}]}
+```
+
+Rust exposes `AccessibilityOptions` (`from_environment`, `from_values` and
+builders) as `SessionOptions::accessibility`, and `Session::screen_reader`,
+`set_screen_reader`, `review`, `take_screen_reader_lines` and
+`set_announcement_sink`, which sends the lines to an `AnnouncementSink`
+instead of the terminal. The
+[screen-reader replay](../tests/fixtures/screen-reader.ndjson) checks the
+outline, focus and change lines, announcements, the review keys and the
+forced reduced motion across the bindings, and
+[`verify_screen_reader.py`](../tests/verify_screen_reader.py) checks the
+terminal bytes in a pseudo-terminal.

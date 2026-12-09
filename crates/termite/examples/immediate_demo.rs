@@ -596,6 +596,7 @@ fn main() -> Result<(), Error> {
                 },
                 input: InputModes::default(),
                 scrolling_regions: false,
+                ..SessionOptions::default()
             },
             THEME,
         )?,

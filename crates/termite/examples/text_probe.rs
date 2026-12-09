@@ -49,6 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             viewport: Viewport::Fullscreen,
             input: InputModes::default(),
             scrolling_regions: false,
+            ..SessionOptions::default()
         },
         Theme::default(),
     )?;

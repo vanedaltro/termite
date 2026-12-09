@@ -2,7 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, InputModes, Rect, Session, Size, Theme, terminal::LiveTerminal};
+use crate::{
+    AccessibilityOptions, Error, InputModes, Rect, Session, Size, Theme, terminal::LiveTerminal,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -108,6 +110,23 @@ pub struct SessionOptions {
     /// Enable scroll margins when the selected fullscreen terminal supports them.
     #[serde(default)]
     pub scrolling_regions: bool,
+    /// The screen-reader mode and reduced motion, and whether to sample the
+    /// environment for them.
+    #[serde(default, skip_serializing_if = "AccessibilityOptions::is_default")]
+    pub accessibility: AccessibilityOptions,
+}
+
+impl Default for SessionOptions {
+    /// A fullscreen Crossterm session with the default input reports.
+    fn default() -> Self {
+        Self {
+            backend: Backend::Crossterm,
+            viewport: Viewport::Fullscreen,
+            input: InputModes::default(),
+            scrolling_regions: false,
+            accessibility: AccessibilityOptions::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -135,7 +154,20 @@ pub struct TransportCapabilities {
 }
 
 impl Session {
-    pub fn open(options: SessionOptions, theme: Theme) -> Result<Self, Error> {
+    pub fn open(mut options: SessionOptions, theme: Theme) -> Result<Self, Error> {
+        options.accessibility = options.accessibility.resolved();
+        let accessibility = options.accessibility;
+        let mut session = Self::open_resolved(options, theme)?;
+        if accessibility.reduced_motion {
+            session.set_reduced_motion(true)?;
+        }
+        if accessibility.screen_reader {
+            session.start_screen_reader()?;
+        }
+        Ok(session)
+    }
+
+    fn open_resolved(options: SessionOptions, theme: Theme) -> Result<Self, Error> {
         options.viewport.validate()?;
         if !options.backend.accepts(options.viewport) {
             return Err(Error::UnsupportedOperation(
@@ -212,6 +244,7 @@ impl Session {
         }
         self.mode = crate::Mode::Live(terminal);
         self.invalidate(crate::Invalidation::Layout);
+        self.screen_reader_reopened();
         self.draw()?;
         Ok(true)
     }

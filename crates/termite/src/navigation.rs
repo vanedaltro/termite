@@ -60,6 +60,9 @@ pub(crate) struct Navigation {
     /// Whether a suspended view temporarily holds the active machinery, so
     /// declared tree expansions wait until that view is active.
     pub(crate) editing_inactive: bool,
+    /// Counts screen pushes, pops and mode switches, so the screen-reader
+    /// mode can tell when another screen became active.
+    pub(crate) revision: u64,
 }
 
 const DEFAULT_MODE: &str = "default";
@@ -105,6 +108,7 @@ impl Default for Navigation {
             stack: Vec::new(),
             ready: VecDeque::new(),
             editing_inactive: false,
+            revision: 0,
         }
     }
 }
@@ -244,6 +248,7 @@ impl Session {
         self.navigation.ready.push_back(NavigationEvent::Suspended {
             screen: previous_screen,
         });
+        self.navigation.revision += 1;
         self.navigation.ready.push_back(NavigationEvent::Resumed {
             screen: self.navigation.active.clone(),
         });
@@ -360,6 +365,7 @@ impl Session {
         self.navigation
             .ready
             .push_back(NavigationEvent::Suspended { screen: suspended });
+        self.navigation.revision += 1;
         self.navigation.ready.push_back(NavigationEvent::Resumed {
             screen: self.navigation.active.clone(),
         });
@@ -446,6 +452,7 @@ impl Session {
                     result,
                 });
         }
+        self.navigation.revision += 1;
         self.navigation.ready.push_back(NavigationEvent::Resumed {
             screen: self.navigation.active.clone(),
         });

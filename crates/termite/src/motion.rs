@@ -309,8 +309,17 @@ impl Session {
         Ok(cancelled)
     }
 
+    /// Turn reduced motion on or off. While the screen-reader mode is active
+    /// it stays on, and the requested setting applies when the mode ends.
     pub fn set_reduced_motion(&mut self, reduced: bool) -> Result<(), Error> {
         self.ensure_open()?;
+        let reduced = match self.screen_reader.as_deref_mut() {
+            Some(reader) => {
+                reader.requested_reduced_motion = reduced;
+                true
+            }
+            None => reduced,
+        };
         if self.timeline.reduced_motion != reduced
             && self
                 .frame

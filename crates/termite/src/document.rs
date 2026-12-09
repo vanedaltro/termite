@@ -818,6 +818,13 @@ enum Request {
         #[serde(default)]
         politeness: crate::accessibility::Politeness,
     },
+    /// ABI 1.146: turn the screen-reader mode of a headless session on or
+    /// off, or read it when `enabled` is omitted.
+    ScreenReader {
+        enabled: Option<bool>,
+    },
+    /// ABI 1.146: the screen-reader transcript lines since the previous call.
+    ScreenReaderTranscript,
     DevtoolsStyle {
         key: Key,
     },
@@ -4324,7 +4331,7 @@ pub const LEGACY_FEATURES: [&str; 63] = [
 ///
 /// A consumer that loads a library older than the `feature_capabilities`
 /// operation can compare the loaded ABI minor with these versions instead.
-pub const NAMED_FEATURES: [(&str, u16); 7] = [
+pub const NAMED_FEATURES: [(&str, u16); 8] = [
     ("radio_modes", 93),
     ("text_input", 141),
     ("input_composition", 141),
@@ -4332,6 +4339,7 @@ pub const NAMED_FEATURES: [(&str, u16); 7] = [
     ("text_width_profiles", 142),
     ("frame_caret", 144),
     ("bidi_text", 145),
+    ("screen_reader_mode", 146),
 ];
 
 /// Return the sorted, stable, lowercase names of the document features the
@@ -5615,6 +5623,18 @@ impl Request {
             Self::Announce { text, politeness } => {
                 session.announce(text, politeness)?;
                 Value::Null
+            }
+            Self::ScreenReader {
+                enabled: Some(enabled),
+            } => {
+                session.set_screen_reader(enabled)?;
+                Value::Null
+            }
+            Self::ScreenReader { enabled: None } => {
+                json!({ "enabled": session.screen_reader()? })
+            }
+            Self::ScreenReaderTranscript => {
+                json!({ "lines": session.take_screen_reader_lines()? })
             }
             Self::DevtoolsStyle { key } => json!(session.computed_style(key)?),
             Self::DevtoolsEvents { since, kinds } => {
