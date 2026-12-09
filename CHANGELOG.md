@@ -139,8 +139,8 @@ operations, so clients built against an older 1.x ABI keep working.
   fallback row, and `just text-probe` drives it in a pseudo-terminal.
 - The `text-corpus` replay draws every line of the mixed-script corpus in
   a label (and the lines without control characters in a field) through
-  all six languages, and Rust tests
-  check the corpus's clusters, widths, painting and wrapping.
+  all six languages, and Rust tests check the corpus's clusters, widths,
+  painting and wrapping.
 - Text benchmarks: `text_ascii_wrap` (gated), `text_mixed_wrap`,
   `editor_type_ascii`, `editor_type_cjk` and `emoji_label_update`.
 - The [text handling guide](docs/text-handling.md).

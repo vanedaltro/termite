@@ -4253,7 +4253,7 @@ pub const NAMED_FEATURES: [(&str, u16); 3] = [
 
 /// The ABI minor version of the next release (ABI 1.NEXT); the release
 /// integration assigns the final number.
-const ABI_NEXT: u16 = 139;
+const ABI_NEXT: u16 = 140;
 
 /// Return the sorted, stable, lowercase names of the document features the
 /// shared runtime supports.
