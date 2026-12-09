@@ -103,7 +103,7 @@ minutes each night.
 
 ## Assistive technology
 
-Milestone 10 (on `main`, not yet released) adds the accessibility features
+Milestone 10 (0.5.0) adds the accessibility features
 below, all opt-in except the browser mirror, which the bundled page
 requests. Automated checks run in CI; the screen-reader rows are a manual
 release check that has not been run yet, so each one is pending. The

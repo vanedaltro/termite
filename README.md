@@ -432,20 +432,20 @@ a producer goroutine.
 
 ## What's new
 
-**Milestone 10 (on `main`, not yet released): text handling and accessibility.** Width profiles, bidirectional text, line breaking, word movement, the screen-reader mode and the new palettes are opt-in.
+**Milestone 10 (0.5.0): text handling and accessibility.** Width profiles, bidirectional text, line breaking, word movement, the screen-reader mode and the new palettes are opt-in.
 
 - Unicode text: grapheme clusters everywhere text is measured, wrapped or edited, width profiles with a terminal probe and fallback table, cluster-aware editing with opt-in word movement, and opt-in UAX #14 line breaking ([text handling guide](docs/text-handling.md)).
 - Bidirectional text: opt-in reordering of Arabic, Hebrew and Persian lines, a `direction` property and visual caret movement ([bidi](docs/text-handling.md#bidirectional-text)).
 - Input methods: inline preedit in fields and editors, from the Kitty keyboard protocol in terminals and from the browser's input method in the browser and WebAssembly page ([input methods](docs/text-handling.md#input-methods)).
 - Accessibility: a semantic tree, a terminal screen-reader mode, an ARIA mirror in the browser and WebAssembly painter, high-contrast and colourblind palettes, contrast checks and full reduced-motion coverage, in all six languages ([accessibility guide](docs/accessibility.md)). The manual screen-reader audit is still pending.
 
-**Milestone 9 (on `main`, ships in 0.5.0): immediate mode and third-party widgets.**
+**Milestone 9 (0.5.0): immediate mode and third-party widgets.**
 
 - [Immediate mode in Rust](#immediate-mode-in-rust): `ImmediateTerminal::draw(|frame| ...)` with a cell `Buffer`, `Layout` constraints and immediate widgets, plus a [Ratatui porting guide](docs/porting-from-ratatui.md).
 - A semver-stable [widget contract](#third-party-widgets), a `cargo generate` template and two example widget crates; Python, Go and C publish widgets as scene-protocol `custom` nodes (ABI 1.138).
 - [Benchmarks](#benchmarks) against Ratatui and Textual, with a 15% regression gate on every pull request.
 
-**Hardening and distribution (on `main`, ships in 0.5.0).**
+**Hardening and distribution (0.5.0).**
 
 - Prebuilt C libraries and wheels for Linux Arm64 and musl, Intel macOS and Windows on Arm, each with a pkg-config file.
 - A Homebrew formula, a vcpkg overlay port and a LuaRocks rockspec attached to each release, and `termite-install` for Go ([prebuilt packages](docs/install.md#prebuilt-packages)).
