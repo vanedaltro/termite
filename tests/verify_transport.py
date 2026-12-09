@@ -887,15 +887,28 @@ def verify_live_deferred_mount(request, wait, output):
     assert b"Later" in output and b"s1" in output and b"s2" not in output, bytes(output)
     request({"op": "inspect_cell", "column": 0, "row": 1}, b'"symbol":"L"')
     wait(b'}\n')
-    # The live clock reaches the stage interval; the next frame steps the stage.
-    time.sleep(0.1)
+    # Once the live clock reaches the stage interval, a frame steps the stage.
+    # Draw until the poll reports nothing pending; the frame that steps the
+    # stage may already paint s2, so collect the terminal bytes of every frame.
+    painted = bytearray()
+    mounted = False
+    pending_deadline = time.monotonic() + 10
+    while True:
+        request({"op": "draw"}, b'"snapshot"')
+        wait(b'}\n')
+        painted += output[:output.index(b'{"')]
+        request({"op": "poll_deferred_mounts"}, b'"pending":[')
+        wait(b'}\n')
+        mounted = mounted or b'"key":75' in output
+        if b'"pending":[]' in output:
+            break
+        assert time.monotonic() < pending_deadline, bytes(output)
+        time.sleep(0.02)  # allow-sleep: pause between polls of the staged mount
+    assert mounted, bytes(output)
     request({"op": "draw"}, b'"snapshot"')
     wait(b'}\n')
-    request({"op": "poll_deferred_mounts"}, b'"pending":[]')
-    assert b'"key":75' in output, bytes(output)
-    request({"op": "draw"}, b'"snapshot"')
-    wait(b'}\n')
-    assert b"s2" in output, bytes(output)
+    painted += output[:output.index(b'{"')]
+    assert b"s2" in painted, bytes(painted)
     request({"op": "inspect_cell", "column": 1, "row": 3}, b'"symbol":"2"')
     wait(b'}\n')
 
