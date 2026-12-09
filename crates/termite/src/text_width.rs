@@ -282,6 +282,7 @@ pub enum Mode2027 {
 }
 
 impl Mode2027 {
+    #[cfg_attr(not(unix), allow(dead_code))]
     pub(crate) fn from_decrpm(value: u16) -> Self {
         match value {
             0 => Self::NotRecognized,

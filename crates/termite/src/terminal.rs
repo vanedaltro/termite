@@ -205,7 +205,10 @@ impl LiveTerminal {
             Ok((report, version))
         }
         #[cfg(not(unix))]
-        unreachable!("checked above")
+        {
+            let _ = timeout;
+            unreachable!("checked above")
+        }
     }
 
     pub(crate) fn resume(&mut self, requested: InputModes) -> Result<Size, Error> {

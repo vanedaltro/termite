@@ -96,6 +96,8 @@ mod viewport;
 mod wall_clock;
 mod widget;
 pub mod widget_api;
+// The width probe reads terminal replies from a Unix descriptor.
+#[cfg(unix)]
 mod width_probe;
 
 use std::{
