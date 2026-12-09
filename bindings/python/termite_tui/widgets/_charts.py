@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import (
+    TYPE_CHECKING, Any, ClassVar, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union,
+)
 
+from ..app._accessibility import pop_accessible_options
 from ..app._message import Message
 from ..app._widget import Widget
+
+if TYPE_CHECKING:
+    from typing_extensions import Unpack
+
+    from ..app._accessibility import AccessibleOptions
 
 Point = Tuple[float, float]
 
@@ -47,7 +55,8 @@ class Chart(_Plot):
                  interactive: Union[bool, Mapping[str, Any]] = False,
                  name: Optional[str] = None, id: Optional[str] = None,
                  classes: Optional[str] = None, **options: Any) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+        accessibility = pop_accessible_options(options)
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.datasets: List[Dict[str, Any]] = [self._dataset(entry) for entry in datasets]
         self.rows = rows
         self.interactive = interactive
@@ -112,7 +121,8 @@ class BarChart(_Plot):
     def __init__(self, series: Iterable[Mapping[str, Any]], categories: Sequence[str] = (), *,
                  rows: int = 10, name: Optional[str] = None, id: Optional[str] = None,
                  classes: Optional[str] = None, **options: Any) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+        accessibility = pop_accessible_options(options)
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.series = [dict(entry) for entry in series]
         self.categories = list(categories)
         self.rows = rows
@@ -131,7 +141,8 @@ class Histogram(_Plot):
     def __init__(self, samples: Iterable[float], *, rows: int = 10,
                  name: Optional[str] = None, id: Optional[str] = None,
                  classes: Optional[str] = None, **options: Any) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+        accessibility = pop_accessible_options(options)
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.samples = list(samples)
         self.rows = rows
         self.options = options
@@ -148,7 +159,8 @@ class Heatmap(_Plot):
     def __init__(self, values: Iterable[Iterable[Optional[float]]], *,
                  name: Optional[str] = None, id: Optional[str] = None,
                  classes: Optional[str] = None, **options: Any) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+        accessibility = pop_accessible_options(options)
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.values = [list(row) for row in values]
         self.options = options
 
@@ -167,8 +179,9 @@ class BigText(_Plot):
 
     def __init__(self, text: str = "", *, font: Optional[str] = None,
                  align: Optional[str] = None, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self._text = text
         self.font = font
         self.align = align

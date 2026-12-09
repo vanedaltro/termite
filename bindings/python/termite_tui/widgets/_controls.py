@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 from typing import (
-    Any, ClassVar, Dict, Generic, Iterable, List, Optional, Sequence, Tuple, TypeVar, Union,
+    TYPE_CHECKING, Any, ClassVar, Dict, Generic, Iterable, List, Optional, Sequence, Tuple, TypeVar, Union,
 )
 
 from ..app._message import Message
 from ..app._widget import Widget
+
+if TYPE_CHECKING:
+    from typing_extensions import Unpack
+
+    from ..app._accessibility import AccessibleOptions
 
 V = TypeVar("V")
 
@@ -54,8 +59,9 @@ class Static(Widget):
 
     def __init__(self, renderable: object = "", *, expand: bool = False, shrink: bool = False,
                  markup: bool = True, name: Optional[str] = None, id: Optional[str] = None,
-                 classes: Optional[str] = None, disabled: bool = False) -> None:
-        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
+                 classes: Optional[str] = None, disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled, **accessibility)
         self._renderable = str(renderable)
 
     @property
@@ -93,8 +99,9 @@ class Button(Widget):
 
     def __init__(self, label: str = "", variant: str = "default", *, name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,
-                 disabled: bool = False, action: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
+                 disabled: bool = False, action: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled, **accessibility)
         self._label = label
         self.variant = variant
         self.action = action
@@ -158,8 +165,9 @@ class Input(_Stateful):
                  restrict: Optional[str] = None, type: str = "text",
                  max_length: int = 0, suggestions: Sequence[str] = (),
                  name: Optional[str] = None, id: Optional[str] = None,
-                 classes: Optional[str] = None, disabled: bool = False) -> None:
-        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
+                 classes: Optional[str] = None, disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled, **accessibility)
         if type not in ("text", "integer", "number"):
             raise ValueError("type must be 'text', 'integer' or 'number'")
         self._value = value
@@ -250,8 +258,9 @@ class TextArea(_Stateful):
                  read_only: bool = False, show_line_numbers: bool = False,
                  soft_wrap: bool = True, rows: int = 8, name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,
-                 disabled: bool = False) -> None:
-        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
+                 disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled, **accessibility)
         self._text = text
         self.language = language
         self.read_only = read_only
@@ -316,8 +325,9 @@ class _Toggle(_Stateful):
 
     def __init__(self, label: str = "", value: bool = False, *, name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,
-                 disabled: bool = False) -> None:
-        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
+                 disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled, **accessibility)
         self._label = label
         self._value = value
 
@@ -376,8 +386,10 @@ class Switch(_Toggle):
 
     def __init__(self, value: bool = False, *, name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,
-                 disabled: bool = False) -> None:
-        super().__init__("", value, name=name, id=id, classes=classes, disabled=disabled)
+                 disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__("", value, name=name, id=id, classes=classes, disabled=disabled,
+                         **accessibility)
 
     def _changed(self) -> None:
         self._post(Switch.Changed(self, self._value))
@@ -398,8 +410,9 @@ class RadioSet(_Stateful):
 
     def __init__(self, *labels: str, value: Optional[int] = None,
                  name: Optional[str] = None, id: Optional[str] = None,
-                 classes: Optional[str] = None, disabled: bool = False) -> None:
-        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
+                 classes: Optional[str] = None, disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled, **accessibility)
         self.labels = list(labels)
         self._index = value if value is not None else -1
 
@@ -453,8 +466,9 @@ class Select(_Stateful, Generic[V]):
     def __init__(self, options: Iterable[Tuple[str, V]], *, prompt: str = "Select",
                  value: Any = BLANK, floating: bool = False, name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,
-                 disabled: bool = False) -> None:
-        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
+                 disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled, **accessibility)
         self._options: List[Tuple[str, V]] = list(options)
         self.prompt = prompt
         self.floating = floating
@@ -542,8 +556,9 @@ class ListView(_Stateful):
 
     def __init__(self, *items: Union[str, ListItem], rows: Optional[int] = None,
                  name: Optional[str] = None, id: Optional[str] = None,
-                 classes: Optional[str] = None, disabled: bool = False) -> None:
-        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
+                 classes: Optional[str] = None, disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled, **accessibility)
         self._items: List[ListItem] = [self._item(item) for item in items]
         self.rows = rows
         self.index: Optional[int] = 0 if self._items else None
