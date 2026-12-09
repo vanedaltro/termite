@@ -1549,6 +1549,8 @@ enum Value {
     Direction(crate::Direction),
     ScrollOverflow(ScrollbarVisibility),
     WordWrap(bool),
+    /// `text-wrap: unicode`: word wrap at UAX #14 line-break opportunities.
+    UnicodeWrap,
     Layer(String),
     Layers(Vec<String>),
     Absolute(bool),
@@ -2641,19 +2643,30 @@ impl Styles {
                 align,
                 overflow: match text_overflow {
                     Some((_, Value::Overflow(overflow))) => *overflow,
-                    _ if line_pad > 0 || matches!(text_wrap, Some((_, Value::WordWrap(true)))) => {
+                    _ if line_pad > 0
+                        || matches!(
+                            text_wrap,
+                            Some((_, Value::WordWrap(true) | Value::UnicodeWrap))
+                        ) =>
+                    {
                         TextOverflow::Wrap
                     }
                     _ => overflow,
                 },
                 word_wrap: match text_wrap {
                     Some((_, Value::WordWrap(wrap))) => *wrap,
+                    Some((_, Value::UnicodeWrap)) => true,
                     _ if line_pad > 0 => true,
                     None => {
                         (default_wrap || align == TextAlign::Justify)
                             && overflow == TextOverflow::Wrap
                     }
                     Some(_) => false,
+                },
+                line_breaks: if matches!(text_wrap, Some((_, Value::UnicodeWrap))) {
+                    crate::text::LineBreaks::Unicode
+                } else {
+                    crate::text::LineBreaks::Spaces
                 },
             },
         })
@@ -2683,11 +2696,13 @@ impl Styles {
         context: SelectorContext<'_>,
         default: bool,
     ) -> bool {
-        if self.uses_text_flow
-            && let Some((_, Value::WordWrap(value))) =
-                self.winners(path, context)[Property::TextWrap as usize]
-        {
-            return *value;
+        if self.uses_text_flow {
+            match self.winners(path, context)[Property::TextWrap as usize] {
+                Some((_, Value::WordWrap(value))) => return *value,
+                // Editors soft-wrap after spaces; `unicode` turns soft wrap on.
+                Some((_, Value::UnicodeWrap)) => return true,
+                _ => {}
+            }
         }
         default
     }
@@ -4509,6 +4524,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
                 _ => return None,
             }),
             Property::LinePad => Value::Cells(value.parse::<std::num::NonZeroU16>().ok()?.get()),
+            Property::TextWrap if value == "unicode" => Value::UnicodeWrap,
             Property::TextWrap => Value::WordWrap(keyword(value, "wrap", "nowrap")?),
             Property::Direction => Value::Direction(crate::Direction::from_name(value)?),
             Property::TextOverflow => Value::Overflow(match value {

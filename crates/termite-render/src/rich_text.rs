@@ -6,7 +6,7 @@ use core::num::NonZeroU16;
 use crate::{
     Color, Style, TextAttributeOverrides,
     bidi::{self, Bidi, BidiText},
-    text::{self, TAB_STOP, WidthProfile},
+    text::{self, LineBreaks, TAB_STOP, WidthProfile},
 };
 
 /// Optional overrides applied over the surrounding widget style.
@@ -80,11 +80,18 @@ pub enum TextOverflow {
     Ellipsis,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How a text is aligned, wrapped and clipped.
+///
+/// Build it with `..TextFlow::default()` so a new field does not break the
+/// struct literal.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct TextFlow {
     pub align: TextAlign,
     pub overflow: TextOverflow,
     pub word_wrap: bool,
+    /// Where `word_wrap` may end a line: after spaces (the default) or at
+    /// UAX #14 opportunities ([`LineBreaks::Unicode`]).
+    pub line_breaks: LineBreaks,
 }
 
 type StyledGlyph<'text, 'target> = (
@@ -370,6 +377,7 @@ impl RichText {
             align: self.align,
             overflow: self.overflow,
             word_wrap: self.align == TextAlign::Justify && self.overflow == TextOverflow::Wrap,
+            line_breaks: LineBreaks::Spaces,
         }
     }
 
@@ -459,6 +467,7 @@ impl RichText {
             align: TextAlign::Start,
             overflow: TextOverflow::Wrap,
             word_wrap: true,
+            line_breaks: LineBreaks::Spaces,
         };
         let mut spans = Vec::<AttributedTextSpan>::new();
         let mut first = true;
@@ -516,6 +525,10 @@ impl RichText {
         }
         let resolved = BidiText::new(&text, bidi);
         let mut emit = |line: &[StyledGlyph<'_, 'a>], soft_break| emit(line, soft_break, &resolved);
+        let opportunities: Option<Vec<usize>> = (flow.word_wrap
+            && flow.line_breaks == LineBreaks::Unicode)
+            .then(|| text::line_break_opportunities(&text).collect());
+        let breaks = opportunities.as_deref();
 
         let mut line = Vec::new();
         let mut span_index = 0;
@@ -526,7 +539,7 @@ impl RichText {
                 span_index += 1;
             }
             if symbol == "\n" && size == 0 {
-                flow_lines(&line, width, flow, trim_wrap, &mut emit);
+                flow_lines(&line, width, flow, trim_wrap, breaks, &mut emit);
                 line.clear();
                 continue;
             }
@@ -543,7 +556,7 @@ impl RichText {
                 offset,
             ));
         }
-        flow_lines(&line, width, flow, trim_wrap, &mut emit);
+        flow_lines(&line, width, flow, trim_wrap, breaks, &mut emit);
     }
 
     // The line, its layout and its bidi levels come from one wrap pass.
@@ -676,11 +689,25 @@ fn breakable_space(symbol: &str) -> bool {
     })
 }
 
+/// Whether UAX #14 allows a break before `glyph`: an opportunity falls
+/// exactly on the start of its cluster. Opportunities inside a cluster and
+/// before a cluster that is not drawn (U+200B, U+00AD) never match, so a
+/// break after U+200B lands on the next drawn cluster.
+fn break_before(breaks: &[usize], glyph: &StyledGlyph<'_, '_>) -> bool {
+    breaks.binary_search(&glyph.5).is_ok()
+}
+
+/// Split one hard line into display lines. With `breaks` (UAX #14
+/// opportunities, as source byte offsets), a line may also end before a
+/// cluster where an opportunity falls, and a run of spaces is a break only
+/// where UAX #14 allows one after it (or when no opportunity precedes the
+/// overflow); without it, lines end after spaces.
 fn flow_lines<'a>(
     mut line: &[StyledGlyph<'_, 'a>],
     width: usize,
     flow: TextFlow,
     trim_wrap: bool,
+    breaks: Option<&[usize]>,
     emit: &mut impl FnMut(&[StyledGlyph<'_, 'a>], bool),
 ) {
     if width == 0 || (!flow.word_wrap && flow.overflow != TextOverflow::Wrap) {
@@ -691,9 +718,13 @@ fn flow_lines<'a>(
     if trim_wrap {
         line = trim_line_start(line);
     }
+    let breaks = breaks.filter(|_| flow.word_wrap);
     let mut columns = 0;
     let mut fit = 0;
     let mut gap = None;
+    // The last run of spaces, a break of last resort when UAX #14 allows
+    // none before the overflow ("Bonjour !"): better than splitting a word.
+    let mut spaces = None;
     while fit < line.len() {
         let glyph = line[fit];
         if flow.word_wrap
@@ -706,22 +737,36 @@ fn flow_lines<'a>(
                 columns += line[fit].1;
                 fit += 1;
             }
-            gap = Some((end, fit));
+            spaces = Some((end, fit));
+            if breaks.is_none_or(|breaks| fit == line.len() || break_before(breaks, &line[fit])) {
+                gap = spaces;
+            }
             continue;
+        }
+        if let Some(breaks) = breaks
+            && fit > 0
+            && !breakable_space(line[fit - 1].0)
+            && break_before(breaks, &glyph)
+        {
+            gap = Some((fit, fit));
         }
         if columns + glyph.1 <= width {
             columns += glyph.1;
             fit += 1;
             continue;
         }
-        let (end, next) = if let Some(gap) = gap {
+        let (end, next) = if let Some(gap) = gap.or(spaces) {
             gap
         } else if flow.overflow == TextOverflow::Wrap {
             (fit, fit.max(1))
         } else {
             let next = line[fit..]
                 .iter()
-                .position(|glyph| breakable_space(glyph.0))
+                .enumerate()
+                .position(|(offset, glyph)| {
+                    breakable_space(glyph.0)
+                        || (offset > 0 && breaks.is_some_and(|breaks| break_before(breaks, glyph)))
+                })
                 .map_or(line.len(), |offset| fit + offset);
             let resume = line[next..]
                 .iter()
@@ -746,6 +791,7 @@ fn flow_lines<'a>(
         columns = 0;
         fit = 0;
         gap = None;
+        spaces = None;
         if line.is_empty() && end > 0 {
             return;
         }

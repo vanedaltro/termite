@@ -536,6 +536,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "text-corpus")
     verify_replay(stage, sys.argv[2], "text-editing")
     verify_replay(stage, sys.argv[2], "bidi-text")
+    verify_replay(stage, sys.argv[2], "line-breaks")
     verify_replay(stage, sys.argv[2], "command-fuzzy")
     verify_replay(stage, sys.argv[2], "stylesheet-breakpoints")
     verify_replay(stage, sys.argv[2], "widget-part-styles")

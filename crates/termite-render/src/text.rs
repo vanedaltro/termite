@@ -406,6 +406,39 @@ pub fn word_bounds(text: &str) -> impl Iterator<Item = (usize, &str)> {
     text.split_word_bound_indices()
 }
 
+/// Where word-wrapped text may end a line.
+#[derive(
+    Debug, Default, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize,
+)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum LineBreaks {
+    /// After a run of breakable spaces (Termite's word wrap). A word wider
+    /// than the line is split between clusters.
+    #[default]
+    Spaces,
+    /// At the line-break opportunities of the Unicode Line Breaking
+    /// Algorithm (UAX #14, through `unicode-linebreak`): between CJK
+    /// ideographs and kana, after U+200B ZERO WIDTH SPACE, U+00AD SOFT
+    /// HYPHEN and hyphens, never before closing punctuation or at U+2060
+    /// WORD JOINER and no-break spaces. Thai, Lao, Khmer and Burmese need a
+    /// dictionary to find word boundaries, which UAX #14 does not have, so
+    /// their words break only at spaces and opportunities around them.
+    Unicode,
+}
+
+/// The UAX #14 line-break opportunities of `text`, as ascending byte
+/// offsets of the character after each break.
+///
+/// Mandatory breaks (after a line feed or another hard break) are included,
+/// the end of the text is not. Every offset is a scalar boundary; callers
+/// that work on clusters keep the offsets that start a cluster.
+pub fn line_break_opportunities(text: &str) -> impl Iterator<Item = usize> + '_ {
+    unicode_linebreak::linebreaks(text)
+        .map(|(offset, _)| offset)
+        .filter(move |&offset| offset < text.len())
+}
+
 /// Whether a cluster ends a line: LF, CR LF, NEL (U+0085), LINE SEPARATOR
 /// (U+2028) or PARAGRAPH SEPARATOR (U+2029).
 pub fn is_hard_break(cluster: &str) -> bool {
@@ -1016,6 +1049,23 @@ mod tests {
 
     fn segmented(text: &str) -> Vec<(usize, &str)> {
         text.grapheme_indices(true).collect()
+    }
+
+    #[test]
+    fn line_break_opportunities_follow_uax14() {
+        let breaks = |text: &str| line_break_opportunities(text).collect::<Vec<_>>();
+        // After spaces, not before them, and not at the end of the text.
+        assert_eq!(breaks("ab cd"), [3]);
+        // Between ideographs, but not before fullwidth closing punctuation.
+        assert_eq!(breaks("中文，好"), [3, 9]);
+        // After U+200B; never at U+2060 or a no-break space.
+        assert_eq!(breaks("a\u{200b}b"), [4]);
+        assert_eq!(breaks("a\u{2060}b c\u{a0}d"), [6]);
+        // Thai has no opportunities without a dictionary.
+        assert_eq!(breaks("สวัสดีครับ"), []);
+        // A line feed is a mandatory break.
+        assert_eq!(breaks("a\nb"), [2]);
+        assert_eq!(LineBreaks::default(), LineBreaks::Spaces);
     }
 
     #[test]
