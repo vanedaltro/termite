@@ -83,6 +83,27 @@ pub enum KeyPhase {
     Release,
 }
 
+/// Whether a live terminal's cursor follows the focused field or editor caret.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TerminalCaret {
+    /// The terminal cursor moves only to a position the application sets.
+    #[default]
+    Off,
+    /// After each draw, the hidden terminal cursor sits on the caret cell.
+    Follow,
+}
+
+/// The step of an input-method composition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ComposePhase {
+    Start,
+    Update,
+    Commit,
+    Cancel,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PointerButton {
@@ -119,6 +140,25 @@ pub enum InteractionInput {
     },
     Paste {
         text: String,
+    },
+    /// Committed text that is not tied to one key: an input-method commit,
+    /// a multi-scalar key, dictation or an emoji picker. Routed like a paste
+    /// to the focused text recipient, but it never needs bracketed paste.
+    Text {
+        text: String,
+    },
+    /// An input-method composition step for the focused field or editor.
+    ///
+    /// `start` begins a composition, `update` replaces the preedit text and
+    /// moves its caret (a UTF-8 byte offset into `text`, the end when
+    /// omitted), `commit` inserts `text` as one edit and ends the
+    /// composition, and `cancel` drops the preedit.
+    Compose {
+        phase: ComposePhase,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        caret: Option<usize>,
     },
     TerminalFocus {
         focused: bool,

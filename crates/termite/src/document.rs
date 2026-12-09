@@ -561,6 +561,10 @@ enum Request {
     SetTerminalPointerShapes {
         enabled: bool,
     },
+    TerminalCaret,
+    SetTerminalCaret {
+        mode: crate::TerminalCaret,
+    },
     SuspendTerminal,
     ResumeTerminal,
     TerminalSuspended,
@@ -4165,7 +4169,15 @@ pub const LEGACY_FEATURES: [&str; 63] = [
 ///
 /// A consumer that loads a library older than the `feature_capabilities`
 /// operation can compare the loaded ABI minor with these versions instead.
-pub const NAMED_FEATURES: [(&str, u16); 1] = [("radio_modes", 93)];
+pub const NAMED_FEATURES: [(&str, u16); 3] = [
+    ("radio_modes", 93),
+    ("text_input", ABI_NEXT),
+    ("input_composition", ABI_NEXT),
+];
+
+/// The ABI minor of features added since the last assigned version
+/// (ABI 1.NEXT). The release that assigns the version replaces it.
+const ABI_NEXT: u16 = 139;
 
 /// Return the sorted, stable, lowercase names of the document features the
 /// shared runtime supports.
@@ -4985,6 +4997,11 @@ impl Request {
             Self::PointerShape => json!({"shape":session.pointer_shape()?}),
             Self::SetTerminalPointerShapes { enabled } => {
                 session.set_terminal_pointer_shapes(enabled)?;
+                Value::Null
+            }
+            Self::TerminalCaret => json!({ "mode": session.terminal_caret()? }),
+            Self::SetTerminalCaret { mode } => {
+                session.set_terminal_caret(mode)?;
                 Value::Null
             }
             Self::Clipboard => json!(session.clipboard()?),

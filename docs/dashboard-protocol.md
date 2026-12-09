@@ -151,6 +151,14 @@ each such name and the ABI minor that first supported it.
 | Name | First ABI |
 | --- | --- |
 | `radio_modes` | 1.93 |
+| `text_input` | 1.NEXT |
+| `input_composition` | 1.NEXT |
+
+`text_input` covers the `text` interaction input, and
+`input_composition` covers the `compose` input, the `preedit` part and
+the `terminal_caret` and `set_terminal_caret` operations; the
+[workspace protocol](workspace-protocol.md#committed-text-and-composition)
+describes them.
 
 A library older than ABI 1.100 rejects the operation as an unknown
 request and reports an invalid argument. Check `termite_abi_version`
@@ -768,6 +776,7 @@ ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, 
 - ABI 1.131 gives [bar charts and histograms](#bar-charts-histograms-and-heatmaps) `bar-axis` (the value rule, its tick marks and labels, and the category rule), `bar-label` (category and bin edge labels) and `bar-legend` (legend names; markers keep their series colors), and heatmaps `heatmap-label` (row and column labels), `heatmap-legend` (the color bar's minimum and maximum) and `heatmap-missing` (the blank cells of missing values, which otherwise keep the frame background). Each layers over the default text style. Bars and heatmap cells keep their series and scale colors.
 - ABI 1.132 gives [big-digit text](#big-digit-text) the `glyph` part. It styles the ink cells of the large glyphs, and of the plain fallback text, and leaves blank cells with the node's own colors.
 - ABI 1.135 gives chart presentations the candlestick parts `candle-rising`, `candle-falling` and `candle-volume` and the box plot parts `box-plot`, `box-median` and `box-outlier`, and gives `pie` nodes `pie-center`, `pie-legend` and `pie-other`. Each layers over the default paint described under [content, choice controls, and motion](#content-choice-controls-and-motion).
+- ABI 1.NEXT gives fields and editors the `preedit` part for an open [input-method composition](workspace-protocol.md#committed-text-and-composition). It layers over the default single underline of the preedit cells, which sit over the text paint; the caret inside the preedit keeps the underline unless the part replaces it.
 - Markdown viewers support `markdown-strong`, `markdown-emphasis`, `markdown-strike`, `markdown-code`, `markdown-table-header`, and `markdown-table-line`. They layer in that order over each span's rendered style, so `markdown-strike-style: not strike` removes the strike. `markdown-code` styles inline code, and `markdown-table-line` styles the ` │ ` cell separators. Wrapping, heading rows, link targets, and streamed appends use the same rendered text. ABI 1.121 gives static `markdown` text nodes the same six parts in the same order, resolved in the node's own state, so `#notes:hover { markdown-code-color: blue; }` applies while the pointer is over the node and `!important` wins over `:hover`. Wrapping, resize and stylesheet reloads repaint the parts, and a node without Markdown part declarations keeps its rendered styles.
 
 Labels, rich text, markup, and button captions support `text-align` with `start`, `left`, `center`, `end`, `right`, or `justify`. Use `text-wrap: wrap` to break between words and `nowrap` to skip word wrapping. Leading spaces remain part of the first line's text. `text-overflow` selects grapheme-aware `fold`, `clip`, or `ellipsis` for long lines or words. Ellipsis mode also marks overflow caused by spaces at the end of a paragraph. Soft-wrapped lines can justify, and the final line of a paragraph starts at the left. A matching alignment declaration overrides the text value's alignment, and `initial` restores it. An explicit rich-text row reservation still controls the widget height. Text targets follow their painted cells, and an ellipsis has no target.

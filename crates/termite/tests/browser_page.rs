@@ -206,3 +206,47 @@ fn the_session_clock_follows_the_time_between_accepted_packets() -> Result<(), E
     assert_eq!(seconds(&page), 1_700_000_005);
     page.close()
 }
+
+#[test]
+fn text_and_composition_packets_reach_the_focused_field() -> Result<(), Error> {
+    let mut session = Session::headless(Size::new(12, 2), Theme::default())?;
+    session.submit(Node::widget(
+        1,
+        termite::Widget::editor(termite::Editor::new(termite::EditMode::Field, "a"), 1),
+    ))?;
+    session.focus(1)?;
+    let mut page = BrowserPage::new(session).expect("a headless session paints into memory");
+    frame(page.handle(&connect(12, 2), NOW, ignore)?);
+    let input = |input: Value| packet(json!({"kind": "input", "input": input}));
+    let value = |page: &BrowserPage| {
+        page.session()
+            .widget_value(1)
+            .expect("mounted field")
+            .value()
+            .to_owned()
+    };
+    let payload = frame(page.handle(
+        &input(json!({"kind": "compose", "phase": "update", "text": "に", "caret": 3})),
+        NOW,
+        ignore,
+    )?);
+    assert!(text(&payload).starts_with("aに"), "{}", text(&payload));
+    assert_eq!(value(&page), "a");
+    let mut routed = Vec::new();
+    frame(page.handle(
+        &input(json!({"kind": "compose", "phase": "commit", "text": "二"})),
+        NOW,
+        |_, input: &termite::RoutedInput| {
+            routed.push(input.input.clone());
+            Ok(())
+        },
+    )?);
+    assert_eq!(value(&page), "a二");
+    assert!(matches!(
+        routed.as_slice(),
+        [termite::InteractionInput::Compose { .. }]
+    ));
+    frame(page.handle(&input(json!({"kind": "text", "text": "🇧🇷"})), NOW, ignore)?);
+    assert_eq!(value(&page), "a二🇧🇷");
+    page.close()
+}

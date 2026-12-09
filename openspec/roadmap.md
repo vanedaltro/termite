@@ -150,6 +150,7 @@ Milestone 8 is delivered and will ship in 0.4.0. Every item in Milestone 9's sco
   - Terminal-aware width tables with a probe for the emulator's actual behaviour.
   - Bidirectional text (Unicode bidi algorithm) for labels and inputs, and right-to-left layouts where the terminal allows.
   - Input-method composition (preedit) shown inline in inputs and the editor, through the Kitty keyboard protocol where available.
+    - **Delivered (not yet released):** `text` and `compose` interaction inputs (ABI 1.NEXT, feature names `text_input` and `input_composition`) in Rust and the scene protocol, with a six-language replay fixture; field and editor preedit painted at the caret with an underline and the `preedit` part, committed as one undo step and one `changed` event and cancelled on Escape, blur and unmount; opt-in `terminal_caret` following; Kitty flag 16 associated text decoded by Termite's own CSI u parser on Unix. Not yet: the browser input method (hidden textarea, D.6) and width-profile preedit measurement (D.5). [OpenSpec](changes/add-unicode-text-handling/tasks.md)
   - A test corpus of mixed-script text.
 - **Accessibility:**
   - An opt-in screen-reader mode: a linear, semantic text view of the focused screen, live-region announcements for notifications and value changes, and no decorative output.

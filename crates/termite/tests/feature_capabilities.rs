@@ -61,7 +61,18 @@ fn named_features_have_no_legacy_bit() {
         assert!(minor > 63, "{name}");
         assert!(document::feature_capabilities().contains(&name));
     }
-    assert_eq!(document::NAMED_FEATURES, [("radio_modes", 93)]);
+    let names: Vec<_> = document::NAMED_FEATURES
+        .iter()
+        .map(|(name, _)| *name)
+        .collect();
+    assert_eq!(names, ["radio_modes", "text_input", "input_composition"]);
+    assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
+    // Text and composition inputs arrived after custom widgets (ABI 1.138).
+    assert!(
+        document::NAMED_FEATURES[1..]
+            .iter()
+            .all(|(_, minor)| *minor > 138)
+    );
 }
 
 #[test]
