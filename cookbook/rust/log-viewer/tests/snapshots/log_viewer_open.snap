@@ -1,0 +1,35 @@
+termite snapshot v1 72x10
+-- text
+| open.log  8/10 lines  level ≥ INFO  [following]                        |
+|▌ 09:00:01 INFO  server: listening on 127.0.0.1:8080                    |
+|▌ 09:00:05 INFO  http: GET /health 200 1ms                              |
+|▌ 09:00:07 WARN  db: slow query took 812ms                              |
+|▌ 09:00:09 ERROR payments: upstream timeout after 5000ms                |
+|▌     at payments::client::charge (client.rs:88)                        |
+|▌ 09:00:10 INFO  http: POST /orders 201 48ms                            |
+|▌ 09:00:15 WARN  payments: retry 1 of 3 after timeout                   |
+|▌ 09:00:16 INFO  payments: charge succeeded                             |
+|q quit  / search  n/N match  f filter  1-5 level  End follow  Esc clear |
+-- styles
+|ABBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAA|
+|DDEEEEEEEEEFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|DDEEEEEEEEEFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|GGEEEEEEEEEHHHHEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|IIEEEEEEEEEJJJJJEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|IIEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|DDEEEEEEEEEFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|GGEEEEEEEEEHHHHEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|DDEEEEEEEEEFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKE|
+-- legend
+A fg=default bg=#202c42
+B fg=#81b8ff bg=#202c42 bold
+C fg=#8298b8 bg=#202c42
+D fg=#67e8c0 bg=default
+E fg=default bg=default
+F fg=#67e8c0 bg=default bold
+G fg=#ffc978 bg=default
+H fg=#ffc978 bg=default bold
+I fg=#f07178 bg=default
+J fg=#f07178 bg=default bold
+K fg=#8298b8 bg=default

@@ -1,0 +1,37 @@
+termite snapshot v1 64x12
+-- text
+| Rooms           #random  2 messages · connected                |
+|                                                                |
+| #general                                                       |
+|▌#random                                                        |
+| #ops (1)                                                       |
+|                                                                |
+|                                                                |
+|                                                                |
+|                 grace: Anyone up for lunch?                    |
+|                 grace: Noon at the usual place                 |
+|                 Enter send · Tab room · Esc quit · /join /nick |
+|                 ›                                              |
+-- styles
+|ABBBBBAAAAAAAAAACDDDDDDDCCEEEEEEEEEEEEEEEEEEEEEECCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|FAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|FGGGGGGGAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|FAAAAAHHHAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACIIIIIEECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACIIIIIEECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|AAAAAAAAAAAAAAAACDDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+-- legend
+A fg=default bg=#202c42
+B fg=#8298b8 bg=#202c42 bold
+C fg=default bg=default
+D fg=#81b8ff bg=default bold
+E fg=#8298b8 bg=default
+F fg=#81b8ff bg=#202c42
+G fg=#81b8ff bg=#202c42 bold
+H fg=#ffc978 bg=#202c42 bold
+I fg=#ffc978 bg=default bold

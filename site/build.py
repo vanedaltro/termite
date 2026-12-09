@@ -330,6 +330,8 @@ GUIDES = [
      "Widget types, reactive state, bubbling typed messages, screens, goroutine workers and RunTest pilots with the ui package, over a lighter tui layer.", "Start"),
     ("immediate-mode", "docs/immediate-mode.md", "Immediate mode in Rust",
      "Own the loop and redraw every frame: ImmediateTerminal, Frame, Buffer, Layout constraints and immediate widgets.", "Start"),
+    ("cookbook", "docs/cookbook.md", "Cookbook",
+     "Starter apps to copy with cargo generate: a log viewer, a form wizard, a file manager, a chat client, a monitoring dashboard and a git client, each with snapshot tests and CI.", "Start"),
     ("writing-widgets", "docs/writing-widgets.md", "Writing widgets",
      "Publish a widget once for immediate and retained mode with the widget contract, the cargo-generate template, or custom nodes from Python, Go and C.", "Start"),
     ("porting-from-ratatui", "docs/porting-from-ratatui.md", "Porting from Ratatui",

@@ -1,0 +1,43 @@
+termite snapshot v1 64x16
+-- text
+|╭ Create an account ───────────────────────────────────────────╮|
+|│ ✓ Account ─ ✓ Plan ─ ✓ Details ─ ● Summary                   │|
+|│                                                              │|
+|│ Check your answers, then press Enter to create the account.  │|
+|│                                                              │|
+|│ Full name             Ada Lovelace                           │|
+|│ Email                 ada@example.com                        │|
+|│ Plan                  Free                                   │|
+|│ Seats                 1                                      │|
+|│ Company               —                                      │|
+|│ Send me product news  yes                                    │|
+|│                                                              │|
+|│                                                              │|
+|│ [ Back ]  [ Create account ]                                 │|
+|│ Tab next field  Enter continue  Esc back  Ctrl+C quit        │|
+|╰──────────────────────────────────────────────────────────────╯|
+-- styles
+|ABBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|ACDDDDDDDDDAAADDDDDDAAADDDDDDDDDAAABBBBBBBBBCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACAAAAAAAAACCCCCCCCCCCCCEEEEEEEEEEEECCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACAAAAACCCCCCCCCCCCCCCCCEEEEEEEEEEEEEEECCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACAAAACCCCCCCCCCCCCCCCCCEEEECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACAAAAACCCCCCCCCCCCCCCCCECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACAAAAAAACCCCCCCCCCCCCCCECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACAAAAAAAAAAAAAAAAAAAACCEEECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACFFFFFFFFCCGGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=#8298b8 bg=default
+B fg=#81b8ff bg=default bold
+C fg=default bg=default
+D fg=#67e8c0 bg=default
+E fg=default bg=default bold
+F fg=#81b8ff bg=default
+G fg=#81b8ff bg=default bold reverse

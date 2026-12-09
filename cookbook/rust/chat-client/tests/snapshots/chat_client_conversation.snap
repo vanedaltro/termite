@@ -1,0 +1,37 @@
+termite snapshot v1 64x12
+-- text
+| Rooms           #general  4 messages · connected               |
+|                                                                |
+|▌#general                                                       |
+| #random                                                        |
+|                                                                |
+|                 echo: Welcome! I repeat everything you say.    |
+|                 ada: Hello, is anyone there?                   |
+|                 echo: Hello, is anyone there?                  |
+|                 ada: Long messages wrap onto the next lines    |
+|                      and keep their indent.                    |
+|                 Enter send · Tab room · Esc quit · /join /nick |
+|                 › han the line it is typed into, so it scrolls |
+-- styles
+|ABBBBBAAAAAAAAAACDDDDDDDDCCEEEEEEEEEEEEEEEEEEEEEECCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|FGGGGGGGGAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|FAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACHHHHEECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACIIIEECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACHHHHEECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACIIIEECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|AAAAAAAAAAAAAAAACDDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+-- legend
+A fg=default bg=#202c42
+B fg=#8298b8 bg=#202c42 bold
+C fg=default bg=default
+D fg=#81b8ff bg=default bold
+E fg=#8298b8 bg=default
+F fg=#81b8ff bg=#202c42
+G fg=#81b8ff bg=#202c42 bold
+H fg=#ffc978 bg=default bold
+I fg=#67e8c0 bg=default bold

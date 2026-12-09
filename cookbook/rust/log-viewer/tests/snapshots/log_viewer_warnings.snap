@@ -1,0 +1,33 @@
+termite snapshot v1 72x10
+-- text
+| levels.log  4/10 lines  level ≥ WARN  [following]                      |
+|▌ 09:00:07 WARN  db: slow query took 812ms                              |
+|▌ 09:00:09 ERROR payments: upstream timeout after 5000ms                |
+|▌     at payments::client::charge (client.rs:88)                        |
+|▌ 09:00:15 WARN  payments: retry 1 of 3 after timeout                   |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|q quit  / search  n/N match  f filter  1-5 level  End follow  Esc clear |
+-- styles
+|ABBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAA|
+|DDEEEEEEEEEFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|GGEEEEEEEEEHHHHHEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|GGEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|DDEEEEEEEEEFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIE|
+-- legend
+A fg=default bg=#202c42
+B fg=#81b8ff bg=#202c42 bold
+C fg=#8298b8 bg=#202c42
+D fg=#ffc978 bg=default
+E fg=default bg=default
+F fg=#ffc978 bg=default bold
+G fg=#f07178 bg=default
+H fg=#f07178 bg=default bold
+I fg=#8298b8 bg=default

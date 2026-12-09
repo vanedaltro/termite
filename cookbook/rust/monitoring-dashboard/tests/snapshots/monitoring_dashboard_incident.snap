@@ -1,0 +1,67 @@
+termite snapshot v1 100x26
+-- text
+| Monitoring  1 service needs attention  sample 35                                                   |
+|╭ Resources ───────────────────────────────────────────────────────────────────────────────────────╮|
+|│ CPU     63%  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━─────────────────────────────── │|
+|│ Memory  71%  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━───────────────────────── │|
+|│ Disk    63%  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━─────────────────────────────── │|
+|╰──────────────────────────────────────────────────────────────────────────────────────────────────╯|
+|╭ Requests  1530/s ──────────────────────────────╮╭ Network  ↓677 ↑284 KB/s ───────────────────────╮|
+|│              █   ▄█▆▁▄  ▂  ▅ ▂                 ││ in  █▇▇▇▅▆▅▄▃▃▃▁▂▂                             │|
+|│   █ ▅▂█▃▄▄▁ ▅██▅███████▄█▃▃███▅▃▅ ▂            ││     ███████████████▇█▆▅▆▆▆▄▅▄▄▂▁▄▂▅▄▅▆▇        │|
+|│ ▆▇█▂███████▇███████████████████████            ││ out █▆▇▆▅▄▅▄▃▃▃▃▂▃▃ ▁▂▁▂▃▂▂▄▄▅▅▅▆▆▅█▆▇▇        │|
+|╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯|
+|╭ Services  by health ─────────────────────╮╭ Latency  payments ───────────────────────────────────╮|
+|│ SERVICE     REQ/S  P99 MS ERR/S  STATUS  ││ 600│                ⡔⠢⣀ ⡰⠱⡀  ⢠⢣⡠                     │|
+|│ payments      302     564    25  ✖ down  ││    │                ⡇  ⠑⠁ ⠱⠒⠊⠁⠈                      │|
+|│ email         242     138     1  ● ok    ││    │                ⡇                                │|
+|│ gateway       362     126     0  ● ok    ││    │                ⡇                                │|
+|│ orders        406     105     1  ● ok    ││ 300│               ⢸                                 │|
+|│ search        218     103     0  ● ok    ││    │               ⢸                                 │|
+|│                                          ││    │⡀⢠       ⢠⡀⡠⠢⡀ ⢸                                 │|
+|│                                          ││    │⠘⡎⡇⡎⠑⡄⡰⠑⠤⠎⠈  ⠱⠤⠊                                 │|
+|│                                          ││    │  ⠸  ⠘⠁                                          │|
+|│                                          ││   0│⠑⠜⠢⠒⠊⠱⠊⠒⠒⠊⠉⠉⠉⠑⠉⠉⠉⠉⠒⠤⠊⠉⠢⠒⠒⠊⠑⠒                     │|
+|│                                          ││    └──────────────────────────────────────────────── │|
+|│                                          ││    -60s                    -30s                  now │|
+|╰──────────────────────────────────────────╯╰──────────────────────────────────────────────────────╯|
+| ↑↓ service  s sort  space pause  q quit                                                            |
+-- styles
+|ABBBBBBBBBBAACCCCCCCCCCCCCCCCCCCCCCCCCDDDDDDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|EFFFFFFFFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|EAAAAAAAAAAAAAAGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAE|
+|EAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEEEEEEEEEEEEEEEEEEEEEEEEEAE|
+|EAAAAAAAAAAAAAAGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAE|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|EFFFFFFFFFFFFFFFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFEEEEEEEEEEEEEEEEEEEEEEEE|
+|EAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAAAAAAAAAAAEEAGGGAGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGAAAAAAAAE|
+|EAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAAAAAAAAAAAEEAAAAAGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGAAAAAAAAE|
+|EAHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHAAAAAAAAAAAAEEACCCACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAE|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|EFFFFFFFFFFFFFFFFFFFFFEEEEEEEEEEEEEEEEEEEEEEEFFFFFFFFFFFFFFFFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|EAIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAEEADDDDAAAAAAAAAAAAAAAACCCACCCAACCCAAAAAAAAAAAAAAAAAAAAAE|
+|EAJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJKKKKKKJAEEAAAADAAAAAAAAAAAAAAAACAACCACCCCCAAAAAAAAAAAAAAAAAAAAAAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGGGGAAAAEEAAAADAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGGGGAAAAEEAAAADAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGGGGAAAAEEADDDDAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGGGGAAAAEEAAAADAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAAADCCAAAAAAACCCCCACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAAADCCCCCCCCCCCAACCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAAADAACAACCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAADDGGGGGGGGGGGGGGGGGGGGGGGGGGGGAAAAAAAAAAAAAAAAAAAAAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAAADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAE|
+|EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEAAAADDDDAAAAAAAAAAAAAAAAAAAADDDDAAAAAAAAAAAAAAAAAADDDAE|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE|
+|ADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=default bg=default
+B fg=#e6eefb bg=default bold
+C fg=#ffc978 bg=default
+D fg=#8298b8 bg=default
+E fg=#32476b bg=default
+F fg=#e6eefb bg=default
+G fg=#67e8c0 bg=default
+H fg=#81b8ff bg=default
+I fg=#8298b8 bg=default bold
+J fg=default bg=default reverse
+K fg=#f07178 bg=default reverse
