@@ -81,7 +81,7 @@ E.1 to E.3 start with A; E.4 to E.7 follow the package they expose.
 - [x] E.2 Protocol: `text` and `compose` interaction inputs in `InjectInteraction`, workspace input and the browser/WebAssembly packets; feature names `text_input` and `input_composition`; replay fixture. ABI 1.141; [fixture](../../../tests/fixtures/input-composition.ndjson). The `preedit` part also landed here because D.2 paints with it; E.7 keeps `preedit` in `widget_state` and the binding helpers.
 - [x] E.3 Corpus replay fixture: every corpus line in a label and a field, checking cells and `widget_state`; register it in `tests/verify_workspace.py` so C, C++, Python, Go and Lua replay it (the roadmap exit criterion).
 - [ ] E.4 Frame `caret` field in browser/WebAssembly frames and `frame_state`; binary snapshot layout unchanged.
-- [x] E.5 Editor `widget_state`: `cursor_grapheme`, `selection_graphemes`, `cursor_column` (after B). ABI 1.NEXT (no new feature name: the fields are additive); [fixture](../../../tests/fixtures/text-editing.ndjson).
+- [x] E.5 Editor `widget_state`: `cursor_grapheme`, `selection_graphemes`, `cursor_column` (after B). ABI 1.143 (no new feature name: the fields are additive); [fixture](../../../tests/fixtures/text-editing.ndjson).
 - [ ] E.6 `direction` property, `bidi` setting and `caret_movement` option in the protocol (after C).
 - [ ] E.7 `preedit` in `widget_state` and the `preedit` part (after D); Python (`Pilot.compose`, `Input`/`TextArea` docs), Go (`tui.Text`, `tui.Compose`), C++ helpers, Lua wrappers, typed stubs.
 - [ ] E.8 Documentation: a text-handling guide (profiles, probe, fallback table, bidi, IME per transport), registered in `site/build.py`; support-matrix rows; protocol pages; changelog and roadmap when delivered.

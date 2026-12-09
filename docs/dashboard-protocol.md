@@ -931,7 +931,7 @@ ABI 1.10 advertises `TERMITE_CAP_REACTIVE_STATE`. A session can define validated
 | `refresh_component` | Component `key` and `refresh` | `null` |
 | `pending_recomposition` | None | Active component identities awaiting a new view submission |
 
-Rules accept any JSON value by default. Use `{"kind":"boolean"}`, `{"kind":"integer","min":0,"max":100}`, or `{"kind":"text","min_length":1,"max_length":12}` to constrain inputs. Bounds are inclusive and optional. Text length counts grapheme clusters, as the field `length` validator does (before ABI 1.NEXT it counted Unicode scalar values).
+Rules accept any JSON value by default. Use `{"kind":"boolean"}`, `{"kind":"integer","min":0,"max":100}`, or `{"kind":"text","min_length":1,"max_length":12}` to constrain inputs. Bounds are inclusive and optional. Text length counts grapheme clusters, as the field `length` validator does (before ABI 1.143 it counted Unicode scalar values).
 
 Expressions use `copy` with a `value` term, `sum` or `concat` with `terms`, `equals` with `left` and `right` terms, or `choose` with a boolean `condition` name and literal `when_true` and `when_false` results. A term is `{"name":"count"}` or `{"value":1}`. References resolve to earlier definitions. A failed validation or calculation rolls back the full batch.
 
@@ -1152,7 +1152,7 @@ outcome includes the selected keys in view order.
   `{"length":{"min":1,"max":5}}`. `widget_state` takes `key` and returns
   the editor value, cursor and selection as UTF-8 byte offsets, scroll offsets
   and matching suggestions. Masking applies to rendered cells.
-- ABI 1.NEXT adds cluster and column units to the editor `widget_state`:
+- ABI 1.143 adds cluster and column units to the editor `widget_state`:
   `cursor_grapheme` (the number of grapheme clusters before the cursor),
   `selection_graphemes` (the selection as `[start, end]` cluster indices)
   and `cursor_column` (the caret's column on its source line in cells under
@@ -1160,7 +1160,7 @@ outcome includes the selected keys in view order.
   a masked field and the formatted display for a template field; the
   line-number gutter and soft-wrapped rows are not counted). The byte
   offsets are unchanged.
-- ABI 1.NEXT adds the editor option `word_movement` (default `false`). When
+- ABI 1.143 adds the editor option `word_movement` (default `false`). When
   it is `true`, Ctrl or Alt (not both) with Left or Right moves the caret to
   the previous word start or the next word end, crossing line breaks, and
   Shift extends the selection; Ctrl or Alt with Backspace or Delete deletes

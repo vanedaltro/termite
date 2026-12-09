@@ -198,7 +198,7 @@ operations, so clients built against an older 1.x ABI keep working.
   fields keep their group keys. Without the option these keys stay free
   for application bindings, as before.
 - Editor `widget_state` reports `cursor_grapheme`, `selection_graphemes`
-  and `cursor_column` beside the byte offsets (ABI 1.NEXT), and Rust has
+  and `cursor_column` beside the byte offsets (ABI 1.143), and Rust has
   `Editor::cursor_grapheme`, `selection_graphemes` and `cursor_column`.
   The [text-editing replay](tests/fixtures/text-editing.ndjson) checks
   them and word movement in all six languages.
