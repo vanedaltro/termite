@@ -67,11 +67,11 @@ fn named_features_have_no_legacy_bit() {
         .collect();
     assert_eq!(names, ["radio_modes", "text_input", "input_composition"]);
     assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
-    // Text and composition inputs arrived after custom widgets (ABI 1.138).
+    // Text and composition inputs arrived in ABI 1.141.
     assert!(
         document::NAMED_FEATURES[1..]
             .iter()
-            .all(|(_, minor)| *minor > 138)
+            .all(|(_, minor)| *minor == 141)
     );
 }
 

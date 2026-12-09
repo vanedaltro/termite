@@ -35,7 +35,7 @@ input modes, the routed result, the current frame if it changed, and the resolve
 `pointer` cursor name or null. A pointer change can arrive without a new frame.
 
 An `input` message carries any interaction input of the
-[workspace protocol](workspace-protocol.md), including, from ABI 1.NEXT,
+[workspace protocol](workspace-protocol.md), including, from ABI 1.141,
 committed `text` and input-method `compose` steps, which a page or a
 WebAssembly host can send for the focused field. The bundled page does
 not attach a browser input method yet: it still forwards only

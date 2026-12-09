@@ -257,7 +257,7 @@ pub enum WidgetInput {
     /// Pasted text while the widget has focus.
     Paste { text: String },
     /// Committed text not tied to one key while the widget has focus: an
-    /// input-method commit, a multi-scalar key or dictation (ABI 1.NEXT).
+    /// input-method commit, a multi-scalar key or dictation (ABI 1.141).
     /// Composition steps themselves are not delivered to custom widgets.
     Text { text: String },
     /// The widget gained (`true`) or lost (`false`) keyboard focus.

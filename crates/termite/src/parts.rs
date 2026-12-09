@@ -161,7 +161,7 @@ pub(crate) enum Part {
     PieCenter,
     PieLegend,
     PieOther,
-    /// Uncommitted input-method text in a field or editor (ABI 1.NEXT).
+    /// Uncommitted input-method text in a field or editor (ABI 1.141).
     Preedit,
 }
 

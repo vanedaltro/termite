@@ -78,7 +78,7 @@ D.1 to D.4 depend on nothing; D.5 and later depend on A.2. Blocks: E.7.
 E.1 to E.3 start with A; E.4 to E.7 follow the package they expose.
 
 - [ ] E.1 Protocol: `text_width` setting and `text_width_state` reply; feature names `text_width_profiles` and `text_width_probe`; bump the ABI minor version (`termite_abi_version`, `tests/verify_capabilities.py` minimum) and document it in `docs/dashboard-protocol.md`.
-- [x] E.2 Protocol: `text` and `compose` interaction inputs in `InjectInteraction`, workspace input and the browser/WebAssembly packets; feature names `text_input` and `input_composition`; replay fixture. ABI 1.NEXT; [fixture](../../../tests/fixtures/input-composition.ndjson). The `preedit` part also landed here because D.2 paints with it; E.7 keeps `preedit` in `widget_state` and the binding helpers.
+- [x] E.2 Protocol: `text` and `compose` interaction inputs in `InjectInteraction`, workspace input and the browser/WebAssembly packets; feature names `text_input` and `input_composition`; replay fixture. ABI 1.141; [fixture](../../../tests/fixtures/input-composition.ndjson). The `preedit` part also landed here because D.2 paints with it; E.7 keeps `preedit` in `widget_state` and the binding helpers.
 - [ ] E.3 Corpus replay fixture: every corpus line in a label and a field, checking cells and `widget_state`; register it in `tests/verify_workspace.py` so C, C++, Python, Go and Lua replay it (the roadmap exit criterion).
 - [ ] E.4 Frame `caret` field in browser/WebAssembly frames and `frame_state`; binary snapshot layout unchanged.
 - [ ] E.5 Editor `widget_state`: `cursor_grapheme`, `selection_graphemes`, `cursor_column` (after B).

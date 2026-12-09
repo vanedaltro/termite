@@ -251,7 +251,7 @@ pub enum CustomEvent {
     Paste {
         text: String,
     },
-    /// Committed text not tied to one key (ABI 1.NEXT).
+    /// Committed text not tied to one key (ABI 1.141).
     Text {
         text: String,
     },

@@ -43,7 +43,7 @@ Pointer events carry `column`, `row`, `modifiers`, and a `pointer` value of `"mo
 
 ### Committed text and composition
 
-ABI 1.NEXT adds two inputs, advertised by the `text_input` and
+ABI 1.141 adds two inputs, advertised by the `text_input` and
 `input_composition` feature names (see
 [document features](dashboard-protocol.md#discover-document-features)); an older library
 rejects them as unknown input kinds.

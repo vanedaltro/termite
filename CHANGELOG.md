@@ -135,7 +135,7 @@ operations, so clients built against an older 1.x ABI keep working.
   50 announcements are kept. The tree is derived only while something asks
   for it, so other sessions and every existing fixture are unchanged. The
   browser inspector gains an Accessibility tab.
-- Committed text and input-method composition (ABI 1.NEXT, text package
+- Committed text and input-method composition (ABI 1.141, text package
   D.1 to D.4 and E.2). `InteractionInput::Text` carries committed text not
   tied to one key and `InteractionInput::Compose` a composition step
   (`start`, `update` with a byte-offset caret, `commit`, `cancel`); both go
