@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, Optional, Tuple, TypeVar, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, List, Optional, Tuple, TypeVar, Union
 
 from ._binding import parse_key
 from ._widget import Widget
@@ -190,3 +190,34 @@ class Pilot(Generic[A]):
         """Compare the current frame with the stored snapshot ``name`` (see the testing guide)."""
         from ..testing import check_snapshot
         check_snapshot(self._pilot, name, directory=directory, update=update, _depth=2)
+
+    # Accessibility ------------------------------------------------------------------
+
+    def accessibility_tree(self, *, bounds: bool = False) -> Dict[str, Any]:
+        """The accessibility tree of the active screen, without cell bounds by default."""
+        return self._pilot.accessibility_tree(bounds=bounds)
+
+    def accessibility_text(self, *, width: Optional[int] = None) -> str:
+        """The linear rendering a screen reader hears."""
+        return self._pilot.accessibility_text(width=width)
+
+    def accessibility_events(self) -> Dict[str, Any]:
+        """Tree changes and announcements since the previous call (the first starts them)."""
+        return self._pilot.accessibility_events()
+
+    def accessible(self, target: Union[str, Widget]) -> Dict[str, Any]:
+        """The accessibility node of a widget (an app selector or an instance)."""
+        from ._app import _mounted_key
+        return self._pilot.accessible(_mounted_key(self._app, target))
+
+    def screen_reader_transcript(self) -> List[Dict[str, str]]:
+        """The screen-reader lines since the previous call (``run_test(screen_reader=True)``)."""
+        return self._pilot.screen_reader_transcript()
+
+    def assert_accessibility_snapshot(self, name: str, *,
+                                      directory: Optional[Union[str, Path]] = None,
+                                      tree: bool = True, update: Optional[str] = None) -> None:
+        """Compare the screen-reader text and tree with ``NAME.a11y.txt`` and ``.a11y.json``."""
+        from ..testing import check_accessibility_snapshot
+        check_accessibility_snapshot(self._pilot, name, directory=directory, tree=tree,
+                                     update=update, _depth=2)

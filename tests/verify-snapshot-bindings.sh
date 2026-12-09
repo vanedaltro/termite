@@ -60,6 +60,24 @@ else
     echo "Lua 5.4 is not installed; skipping the Lua composition wrapper check"
 fi
 
+# The C and C++ accessibility helpers name an icon-only button in a headless
+# session and read the tree, text, announcements and transcript back, and
+# the Lua wrappers build the same requests (ABI 1.140 and 1.146).
+accessibility="$(mktemp -d)"
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -I crates/termite-ffi/include -I bindings/c \
+    tests/c/accessibility.c -L "$target" -ltermite_ffi -Wl,-rpath,"$target" -o "$accessibility/c"
+"$accessibility/c"
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -I crates/termite-ffi/include -I bindings/c \
+    -I bindings/cpp tests/c/accessibility.cpp -L "$target" -ltermite_ffi -Wl,-rpath,"$target" \
+    -o "$accessibility/cpp"
+"$accessibility/cpp"
+rm -rf "$accessibility"
+if command -v "$lua" >/dev/null 2>&1; then
+    LUA_PATH="$root/bindings/lua/?.lua" "$lua" tests/lua/accessibility.lua
+else
+    echo "Lua 5.4 is not installed; skipping the Lua accessibility wrapper check"
+fi
+
 # The idiomatic application layer (termite_tui.app and termite_tui.widgets).
 for test in tests/python/test_app_*.py; do
     TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \

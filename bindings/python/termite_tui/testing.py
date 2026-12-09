@@ -218,6 +218,100 @@ def assert_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool 
     check_snapshot(source, name, directory=directory, svg=svg, update=update, _depth=2)
 
 
+def accessibility_tree(source: Any, *, root: Optional[int] = None,
+                       bounds: bool = False) -> Dict[str, Any]:
+    """The accessibility tree of a Session or Pilot, without cell bounds by default."""
+    fields: Dict[str, Any] = {} if bounds else {"bounds": False}
+    if root is not None:
+        fields["root"] = root
+    reply: Dict[str, Any] = _runtime(source)("accessibility_tree", **fields)
+    return reply
+
+
+def accessibility_text(source: Any, *, width: Optional[int] = None) -> str:
+    """The linear rendering a screen reader hears, for a Session or Pilot."""
+    fields = {} if width is None else {"width": width}
+    return str(_runtime(source)("accessibility_text", **fields)["text"])
+
+
+def _tree_json(tree: Any) -> str:
+    return json.dumps(tree, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def check_accessibility_snapshot(source: Any, name: str, *, directory: Any = None,
+                                 tree: bool = True, update: Optional[str] = None,
+                                 _depth: int = 1) -> str:
+    """Compare what assistive technology sees with the stored snapshot ``name``.
+
+    The linear screen-reader text is stored as ``NAME.a11y.txt`` and, with
+    ``tree=True``, the accessibility tree without cell bounds as
+    ``NAME.a11y.json``. Trees are compared as JSON values, so a tree stored
+    by another binding matches. Returns ``"matched"``, ``"created"`` or
+    ``"updated"``, or raises :class:`SnapshotMismatch` with a line diff; the
+    update mode works as for :func:`check_snapshot`.
+    """
+    import difflib
+
+    if not isinstance(name, str) or not _NAME.match(name):
+        raise ValueError(
+            f"snapshot name {name!r} must be non-empty ASCII letters, digits, '-', '_' or '.'")
+    folder = Path(directory) if directory is not None else _caller_directory(_depth)
+    mode = update or update_mode()
+    if mode not in (NEVER, NEW, ALWAYS):
+        raise ValueError(f"unknown update mode {mode!r}")
+    artifacts = [(f"{name}.a11y.txt", accessibility_text(source), False)]
+    if tree:
+        artifacts.append((f"{name}.a11y.json", _tree_json(accessibility_tree(source)), True))
+    outcome = "matched"
+    failure: Optional[SnapshotMismatch] = None
+    for file, actual, is_json in artifacts:
+        path, new_path = folder / file, folder / f"{file}.new"
+        stored = path.read_text(encoding="utf-8") if path.exists() else None
+        if stored is not None and (json.loads(stored) == json.loads(actual) if is_json
+                                   else stored == actual):
+            _remove(new_path)
+        elif stored is None and mode != NEVER:
+            _write(path, actual.encode("utf-8"))
+            _remove(new_path)
+            outcome = "created"
+        elif stored is not None and mode == ALWAYS:
+            _write(path, actual.encode("utf-8"))
+            _remove(new_path)
+            if outcome == "matched":
+                outcome = "updated"
+        elif failure is None:
+            _write(new_path, actual.encode("utf-8"))
+            if stored is None:
+                failure = SnapshotMissing(
+                    f"accessibility snapshot `{file}` is missing: {path}\n"
+                    f"actual: {new_path}\nrun with {UPDATE_ENV}=1 to record it",
+                    name=name, path=path, new_path=new_path)
+            else:
+                expected = _tree_json(json.loads(stored)) if is_json else stored
+                diff = "".join(difflib.unified_diff(
+                    expected.splitlines(True), actual.splitlines(True), str(path), "actual"))
+                failure = SnapshotMismatch(
+                    f"accessibility snapshot `{file}` does not match {path}\n{diff}"
+                    f"actual: {new_path}\nrun with {UPDATE_ENV}=1 to accept it",
+                    name=name, path=path, new_path=new_path, diff=diff)
+        else:
+            _write(new_path, actual.encode("utf-8"))
+    if failure is not None:
+        raise failure
+    return outcome
+
+
+def assert_accessibility_snapshot(source: Any, name: str, *, directory: Any = None,
+                                  tree: bool = True, update: Optional[str] = None) -> None:
+    """Assert that the screen-reader text (and tree) match the stored snapshot ``name``.
+
+    ``source`` is a :class:`termite_tui.Session` or a pilot; see
+    :func:`check_accessibility_snapshot`.
+    """
+    check_accessibility_snapshot(source, name, directory=directory, tree=tree, update=update,
+                                 _depth=2)
+
+
 _VIRAMAS = frozenset("्্્୍్്")
 _HANGUL_PAIRS = frozenset({
     ("L", "L"), ("L", "V"), ("L", "LV"), ("L", "LVT"), ("LV", "V"), ("LV", "T"),
@@ -463,3 +557,37 @@ class Pilot:
     def assert_snapshot(self, name: str, *, directory: Any = None, svg: bool = False,
                         update: Optional[str] = None) -> None:
         check_snapshot(self, name, directory=directory, svg=svg, update=update, _depth=2)
+
+    # Accessibility ------------------------------------------------------------
+
+    def accessibility_tree(self, *, root: Optional[int] = None,
+                           bounds: bool = False) -> Dict[str, Any]:
+        """The accessibility tree, without cell bounds unless ``bounds=True``."""
+        return accessibility_tree(self, root=root, bounds=bounds)
+
+    def accessibility_text(self, *, width: Optional[int] = None) -> str:
+        """The linear rendering a screen reader hears."""
+        return accessibility_text(self, width=width)
+
+    def accessibility_events(self) -> Dict[str, Any]:
+        """Tree changes and announcements since the previous call (the first starts them)."""
+        reply: Dict[str, Any] = self.call("accessibility_events")
+        return reply
+
+    def accessible(self, key: int) -> Dict[str, Any]:
+        """The accessibility node of one component."""
+        nodes = accessibility_tree(self, root=key)["nodes"]
+        if not nodes:
+            raise LookupError(f"node {key} is not in the accessibility tree")
+        node: Dict[str, Any] = nodes[0]
+        return node
+
+    def screen_reader_transcript(self) -> List[Dict[str, str]]:
+        """The screen-reader lines written since the previous call (screen-reader mode)."""
+        return list(self.call("screen_reader_transcript")["lines"])
+
+    def assert_accessibility_snapshot(self, name: str, *, directory: Any = None,
+                                      tree: bool = True, update: Optional[str] = None) -> None:
+        """Compare the screen-reader text and tree with ``NAME.a11y.txt`` and ``.a11y.json``."""
+        check_accessibility_snapshot(self, name, directory=directory, tree=tree, update=update,
+                                     _depth=2)

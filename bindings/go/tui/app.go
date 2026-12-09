@@ -101,6 +101,11 @@ func Open(options ...Option) (*App, error) {
 	}
 	var session *termite.Session
 	var err error
+	if cfg.accessibility != nil {
+		if cfg.optionsDoc, err = accessibleDocument(cfg); err != nil {
+			return nil, err
+		}
+	}
 	if cfg.optionsDoc != nil {
 		session, err = termite.OpenWithOptions(cfg.optionsDoc)
 		cfg.headless = documentIsHeadless(cfg.optionsDoc)
@@ -181,6 +186,43 @@ func (app *App) setup() error {
 		}
 	}
 	return app.setStylesheet(BaseStylesheet + strings.Join(app.cfg.stylesheets, "\n"))
+}
+
+// accessibleDocument returns the transport options document that opens
+// the configured session with its accessibility options: the given one
+// with them added, or the session termite.Open would open (the in-memory
+// headless viewport with every input report, or the full-screen terminal).
+func accessibleDocument(cfg config) ([]byte, error) {
+	var document map[string]any
+	switch {
+	case cfg.optionsDoc != nil:
+		if err := json.Unmarshal(cfg.optionsDoc, &document); err != nil {
+			return nil, fmt.Errorf("tui: transport options: %w", err)
+		}
+	case cfg.headless:
+		document = map[string]any{"version": 1, "options": map[string]any{
+			"backend":  "memory",
+			"viewport": map[string]any{"kind": "headless", "columns": cfg.columns, "rows": cfg.rows},
+			"input":    map[string]any{"mouse": true, "paste": true, "focus": true, "key_phases": true},
+		}}
+	default:
+		document = map[string]any{"version": 1, "options": map[string]any{
+			"backend": "crossterm", "viewport": map[string]any{"kind": "fullscreen"},
+		}}
+	}
+	options, ok := document["options"].(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("tui: transport options lack an options object")
+	}
+	accessibility, _ := options["accessibility"].(map[string]any)
+	if accessibility == nil {
+		accessibility = map[string]any{}
+	}
+	for name, value := range cfg.accessibility {
+		accessibility[name] = value
+	}
+	options["accessibility"] = accessibility
+	return json.Marshal(document)
 }
 
 // documentIsHeadless reports whether a transport options document opens

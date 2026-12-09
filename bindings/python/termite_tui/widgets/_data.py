@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 from typing import (
-    Any, ClassVar, Dict, Generic, Iterable, List, Optional, Sequence, Tuple, TypeVar,
+    TYPE_CHECKING, Any, ClassVar, Dict, Generic, Iterable, List, Optional, Sequence, Tuple, TypeVar,
 )
 
 from ..app._message import Message
 from ..app._widget import Widget
 from ._controls import _Stateful
+
+if TYPE_CHECKING:
+    from typing_extensions import Unpack
+
+    from ..app._accessibility import AccessibleOptions
 
 T = TypeVar("T")
 
@@ -20,8 +25,9 @@ class Header(Widget):
     DEFAULT_CSS = "Header { dock: top; }"
 
     def __init__(self, show_clock: bool = False, *, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.show_clock = show_clock
 
     def _node_fields(self) -> Dict[str, Any]:
@@ -42,8 +48,9 @@ class Rule(Widget):
 
     def __init__(self, orientation: str = "horizontal", line_style: str = "solid", *,
                  name: Optional[str] = None, id: Optional[str] = None,
-                 classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.orientation = orientation
         self.line_style = line_style
 
@@ -60,8 +67,9 @@ class Placeholder(Widget):
     _node_kind: ClassVar[str] = "placeholder"
 
     def __init__(self, label: str = "Placeholder", *, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.label = label
 
     def _node_fields(self) -> Dict[str, Any]:
@@ -74,8 +82,9 @@ class Digits(Widget):
     _node_kind: ClassVar[str] = "digits"
 
     def __init__(self, value: str = "", *, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self._value = value
 
     @property
@@ -105,8 +114,9 @@ class Markdown(Widget):
     _node_kind: ClassVar[str] = "markdown"
 
     def __init__(self, markdown: str = "", *, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self._markdown = markdown
 
     @property
@@ -144,8 +154,9 @@ class MarkdownViewer(_Stateful):
             self.href = href
 
     def __init__(self, markdown: str = "", *, rows: int = 1000, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self._markdown = markdown
         self.rows = rows
 
@@ -196,8 +207,9 @@ class Log(Widget):
 
     def __init__(self, *, max_lines: Optional[int] = None, auto_scroll: bool = True,
                  rows: int = 10, name: Optional[str] = None, id: Optional[str] = None,
-                 classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.max_lines = max_lines
         self.auto_scroll = auto_scroll
         self.rows = rows
@@ -255,8 +267,9 @@ class ProgressBar(Widget):
     def __init__(self, total: Optional[float] = None, *, show_bar: bool = True,
                  show_percentage: bool = True, show_eta: bool = True,
                  name: Optional[str] = None, id: Optional[str] = None,
-                 classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.total = total
         self.progress = 0.0
         self.show_bar = show_bar
@@ -299,8 +312,9 @@ class Sparkline(Widget):
 
     def __init__(self, data: Sequence[float] = (), *, columns: Optional[int] = None,
                  name: Optional[str] = None, id: Optional[str] = None,
-                 classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self._data = [float(value) for value in data]
         self.columns = columns
 
@@ -361,8 +375,9 @@ class DataTable(_Stateful, Generic[T]):
 
     def __init__(self, *, show_header: bool = True, show_cursor: bool = True,
                  height: Optional[int] = None, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.show_header = show_header
         self.show_cursor = show_cursor
         self.height = height
@@ -570,8 +585,9 @@ class Tree(_Stateful, Generic[T]):
 
     def __init__(self, label: str, data: Optional[T] = None, *, rows: int = 10,
                  show_root: bool = True, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self._node_ids = 0
         self._nodes: Dict[int, TreeNode[T]] = {}
         self.root: TreeNode[T] = TreeNode(self, label, data, expand=True)

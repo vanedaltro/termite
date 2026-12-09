@@ -10,7 +10,7 @@ from pathlib import Path
 import os
 import sys
 import threading
-from typing import Any, Dict, Optional, Sequence, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 
 CAP_DASHBOARD_DOCUMENT = 1 << 0
@@ -376,6 +376,68 @@ class Session:
         reply = (ct.c_uint8 * length.value)()
         _check(self._lib.termite_runtime_reply(self._handle, reply, length, ct.byref(length)))
         return bytes(reply).decode("utf-8")
+
+    def _request(self, op: str, **fields: Any) -> Any:
+        return json.loads(self.runtime(json.dumps({"op": op, **fields})))
+
+    # Accessibility (ABI 1.140 and 1.146) --------------------------------------
+
+    def announce(self, text: str, *, assertive: bool = False) -> None:
+        """Queue a message for screen readers; ``assertive`` interrupts the reader."""
+        self._request("announce", text=text, politeness="assertive" if assertive else "polite")
+
+    def accessibility_tree(self, *, root: Optional[int] = None,
+                           bounds: bool = True) -> Dict[str, Any]:
+        """The active screen's accessibility tree: ``focus``, ``active`` and ``nodes``.
+
+        ``root`` limits it to one component's subtree; ``bounds=False``
+        leaves out cell bounds.
+        """
+        fields: Dict[str, Any] = {} if bounds else {"bounds": False}
+        if root is not None:
+            fields["root"] = root
+        reply: Dict[str, Any] = self._request("accessibility_tree", **fields)
+        return reply
+
+    def accessibility_text(self, *, width: Optional[int] = None) -> str:
+        """The linear rendering a screen reader hears, wrapped at ``width`` if given."""
+        fields = {} if width is None else {"width": width}
+        return str(self._request("accessibility_text", **fields)["text"])
+
+    def accessibility_events(self) -> Dict[str, Any]:
+        """Tree changes (``events``) and ``announcements`` since the previous call.
+
+        The first call starts the comparison and returns what is queued.
+        """
+        reply: Dict[str, Any] = self._request("accessibility_events")
+        return reply
+
+    @property
+    def reduced_motion(self) -> bool:
+        """Whether transitions, animated scrolling and blinking are off (ABI 1.139)."""
+        return bool(self._request("reduced_motion")["enabled"])
+
+    @reduced_motion.setter
+    def reduced_motion(self, enabled: bool) -> None:
+        self._request("reduced_motion", enabled=bool(enabled))
+
+    @property
+    def screen_reader(self) -> bool:
+        """Whether the session writes a screen-reader transcript (ABI 1.146).
+
+        Open a live session with ``options={..., "accessibility":
+        {"screen_reader": True}}``; a headless session can also switch it
+        by assignment.
+        """
+        return bool(self._request("screen_reader")["enabled"])
+
+    @screen_reader.setter
+    def screen_reader(self, enabled: bool) -> None:
+        self._request("screen_reader", enabled=bool(enabled))
+
+    def screen_reader_transcript(self) -> List[Dict[str, str]]:
+        """The transcript lines since the previous call, as ``{"kind", "text"}`` dicts."""
+        return list(self._request("screen_reader_transcript")["lines"])
 
     def waker(self) -> Waker:
         """Enable cross-thread wakeups and return the session's thread-safe waker.

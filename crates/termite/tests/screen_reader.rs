@@ -437,6 +437,26 @@ fn review_bindings_can_be_rebound() {
 }
 
 #[test]
+fn the_first_outline_waits_for_content() {
+    // Application layers measure the screen (`inspect` paints a frame)
+    // before they set the title and mount their widgets.
+    let mut session = reader(40, 8);
+    execute(&mut session, json!({"op": "inspect"}));
+    assert!(lines(&mut session).is_empty());
+    execute(&mut session, json!({"op": "set_title", "title": "Main"}));
+    submit(&mut session, settings());
+    assert_eq!(
+        lines(&mut session),
+        [
+            "Screen: Main",
+            "combobox Theme, dark, collapsed",
+            "button Save",
+            "Focus: combobox Theme, dark, collapsed, 1 of 2 controls",
+        ]
+    );
+}
+
+#[test]
 fn screen_changes_write_the_outline() {
     let mut session = reader(40, 8);
     execute(&mut session, json!({"op": "set_title", "title": "Main"}));

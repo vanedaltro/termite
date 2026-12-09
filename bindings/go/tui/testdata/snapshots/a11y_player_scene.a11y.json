@@ -1,0 +1,51 @@
+{
+  "active": "2",
+  "focus": 2,
+  "nodes": [
+    {
+      "depth": 0,
+      "id": "screen",
+      "name": "Player",
+      "parent": null,
+      "role": "application"
+    },
+    {
+      "depth": 1,
+      "description": "Starts the current track",
+      "id": "2",
+      "key": 2,
+      "name": "Play",
+      "parent": "screen",
+      "role": "button",
+      "states": {
+        "focusable": true,
+        "focused": true
+      }
+    },
+    {
+      "depth": 1,
+      "id": "3",
+      "key": 3,
+      "name": "Add to favourites",
+      "parent": "screen",
+      "role": "button",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "depth": 1,
+      "id": "4",
+      "key": 4,
+      "live": "polite",
+      "name": "Ready",
+      "parent": "screen",
+      "relations": {
+        "described_by": [
+          "6"
+        ]
+      },
+      "role": "text"
+    }
+  ]
+}

@@ -29,6 +29,7 @@ Everything is pure Python on top of :meth:`termite_tui.Session.runtime`;
 the low-level session API stays available underneath.
 """
 
+from ._accessibility import ROLES, Accessible, AccessibleOptions
 from ._app import (
     DEFAULT_TOKENS, ActionError, App, AppPilot, Blur, Command, Focus, Key, Resize, Size,
     StylesheetError, Timer,
@@ -49,10 +50,10 @@ from ._worker import (
 )
 
 __all__ = [
-    "ActionError", "App", "AppPilot", "Binding", "BindingType", "Blur", "Command",
+    "Accessible", "AccessibleOptions", "ActionError", "App", "AppPilot", "Binding", "BindingType", "Blur", "Command",
     "ComposeResult", "DEFAULT_TOKENS", "DOMNode", "EventDriver", "Focus", "HeadlessDriver",
     "Key", "ManualDriver", "Message", "ModalScreen", "MountError", "NoActiveWorker",
-    "NoMatches", "Pilot", "Resize", "RuntimeSession", "Screen", "Size", "StylesheetError",
+    "NoMatches", "Pilot", "ROLES", "Resize", "RuntimeSession", "Screen", "Size", "StylesheetError",
     "TerminalDriver", "Timer", "Widget", "Worker", "WorkerCancelled", "WorkerDeclarationError",
     "WorkerError", "WorkerFailed", "WorkerManager", "WorkerState", "WrongType",
     "get_current_worker", "match_selector", "on", "parse_key", "reactive",

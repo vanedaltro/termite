@@ -355,6 +355,36 @@ callback after the current message.
 `notify(message, title=None, severity="information", timeout=None)` shows a
 toast; severity is `information`, `warning` or `error`.
 
+## Accessibility
+
+Name what a screen reader cannot read from the screen, such as an
+icon-only button, and mark text that changes on its own as live:
+
+```python
+yield Button("▶", id="play", accessible_name="Play",
+             accessible_description="Starts the current track")
+yield Static("Ready", id="status", live="polite")
+yield Static("────", accessible_hidden=True)
+```
+
+Every widget takes `accessible_name`, `accessible_description`, `role` (a
+WAI-ARIA 1.2 role such as `"img"` or `"status"`), `live` (`"polite"`,
+`"assertive"` or `"off"`) and `accessible_hidden`, as keywords and as
+properties that update the mounted tree. `Widget.accessible` holds the
+whole `termite_tui.app.Accessible` override, including `value_text`,
+`role_description` and relationships to other widgets (`labelled_by`,
+`described_by`, `controls`). Rendering never changes. `App.announce(text,
+assertive=False)` queues a message for screen readers.
+
+`app.run(screen_reader=True)` writes a plain transcript that terminal
+screen readers follow instead of painting the screen.
+`app.reduced_motion = True` turns transitions, animated scrolling and
+blinking off (also before `run`); read it to stop animations of your own.
+The app reads the user's `TERMITE_SCREEN_READER` and
+`TERMITE_ACCESSIBILITY` settings only with `run(host_preferences=True)`.
+The [accessibility guide](accessibility.md) explains each mode, and
+[accessibility snapshots](testing.md#accessibility-snapshots) test them.
+
 ## Async handlers and workers
 
 Message handlers, `watch_*` methods, actions, `on_mount`, `on_unmount`,
@@ -497,6 +527,11 @@ effect with `wait_until`. Use it instead of fixed sleeps. It needs no test frame
 coroutine with `asyncio.run`, or mark it `@pytest.mark.asyncio` when
 pytest-asyncio is installed. `run_test(thread_waiter=True)` waits on the
 session handle in a helper thread, as Windows does, on any platform.
+`run_test(screen_reader=True)` (and `headless(screen_reader=True)`) runs
+the app in the screen-reader mode; the pilots' `screen_reader_transcript`,
+`accessibility_text`, `accessibility_tree`, `accessible(selector)` and
+`assert_accessibility_snapshot` check what assistive technology gets
+([accessibility snapshots](testing.md#accessibility-snapshots)).
 
 ## Test apps synchronously
 

@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Dict, List, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Sequence, Tuple, Union
 
 from ..app._widget import Widget
+
+if TYPE_CHECKING:
+    from typing_extensions import Unpack
+
+    from ..app._accessibility import AccessibleOptions
 
 Color = Union[int, str]
 
@@ -186,8 +191,9 @@ class CustomWidget(Widget):
 
     def __init__(self, *, size: Optional[Sequence[int]] = None, name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,
-                 disabled: bool = False) -> None:
-        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
+                 disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled, **accessibility)
         columns, rows = size if size is not None else self.SIZE
         if columns <= 0 or rows <= 0:
             raise ValueError("a custom widget needs at least one column and one row")

@@ -282,6 +282,42 @@ active. `InstallScreen`, `Screens()`, `PushNamedScreen` and
 dismissed, returning the result. Call it from a worker: on the UI
 goroutine it returns `ErrOnUIGoroutine` instead of waiting for itself.
 
+## Accessibility
+
+Name what a screen reader cannot read from the screen, such as an
+icon-only button, and mark text that changes on its own as live:
+
+```go
+c.Add(
+	ui.NewButton("▶", ui.ID("play"), ui.AccessibleName("Play"),
+		ui.AccessibleDescription("Starts the current track")),
+	ui.NewStatic("Ready", ui.ID("status"), ui.Live(tui.Polite)),
+	ui.NewRule(ui.AccessibleHidden()),
+)
+```
+
+The options are `ui.AccessibleName`, `ui.AccessibleDescription`, `ui.Role`
+(a WAI-ARIA 1.2 role such as `"img"`), `ui.Live` and `ui.AccessibleHidden`,
+with getters and setters on every widget (`SetAccessibleName`, `SetRole`,
+...); `ui.Accessible(tui.Accessibility{...})` sets the whole override,
+including relationships to other widgets by id. An unknown role or live
+value panics. Rendering never changes. `App.Announce(text)` queues a
+message for screen readers, `ui.Assertive()` makes it interrupt.
+
+`ui.Run(ctx, app, ui.WithScreenReader())` writes a plain transcript that
+terminal screen readers follow instead of painting the screen.
+`ui.WithReducedMotion()` and `App.SetReducedMotion` turn transitions,
+animated scrolling and blinking off, and `App.ReducedMotion()` reads the
+flag. The app reads the user's `TERMITE_SCREEN_READER` and
+`TERMITE_ACCESSIBILITY` settings only with `ui.WithHostPreferences()`. The
+`tui` package has the same as `tui.WithScreenReader()`,
+`tui.WithReducedMotion()`, `tui.WithHostPreferences()`,
+`Node.AccessibleName` and `Node.Accessible`, and typed queries
+(`App.AccessibilityTree`, `AccessibilityText`, `AccessibilityEvents`,
+`Accessible(id)`, `ScreenReaderTranscript`). See the
+[accessibility guide](accessibility.md) and
+[accessibility snapshots](testing.md#accessibility-snapshots).
+
 ## Timers, workers and goroutines
 
 `SetInterval(d, fn, options...)` and `SetTimer(d, fn)` on a widget or the
@@ -343,7 +379,11 @@ func TestCounter(t *testing.T) {
 The pilot has `Press`, `Type`, `Paste`, `Click(selector)`, `Send`,
 `Resize`, `Advance(duration)`, `Pause` (run queued `Do` calls, messages
 and timers), `WaitFor(cond)`, `WaitForWorkers`, `Snapshot`, `ScreenText`,
-`AssertSnapshot` (on [`termitetest`](testing.md)) and `Call`. Its cleanup
+`AssertSnapshot` (on [`termitetest`](testing.md)) and `Call`, and the
+accessibility helpers `AccessibilityTree`, `AccessibilityText`,
+`AccessibilityEvents`, `Accessible(selector)`, `ScreenReaderTranscript` and
+`AssertAccessibilitySnapshot`. Run options such as `ui.WithScreenReader()`
+follow the size. Its cleanup
 exits the app and waits for its workers, so a test leaks no goroutines.
 `App.LogOperations` records the protocol requests a change sends.
 
