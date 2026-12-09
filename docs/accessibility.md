@@ -21,10 +21,10 @@ reduced-motion switch that covers every animation.
 | [Accessible palettes](#palettes-and-contrast-tools) | `dark` | `switch_theme` with `high-contrast-dark`, `high-contrast-light`, `colorblind-dark` or `colorblind-light` |
 | [Host preferences](#host-preferences) | Ignored | `AccessibilityOptions::from_environment()`, `host_preferences=True`, `WithHostPreferences()` |
 
-The design is the OpenSpec change
-[`add-accessibility`](../openspec/changes/add-accessibility/proposal.md)
-([design](../openspec/changes/add-accessibility/design.md),
-[tasks](../openspec/changes/add-accessibility/tasks.md));
+The design is the archived OpenSpec change
+[`add-accessibility`](../openspec/changes/archive/2026-12-09-add-accessibility/proposal.md)
+([design](../openspec/changes/archive/2026-12-09-add-accessibility/design.md),
+[tasks](../openspec/changes/archive/2026-12-09-add-accessibility/tasks.md));
 the [document protocol](dashboard-protocol.md#accessibility-tree) has the
 exact replies.
 
