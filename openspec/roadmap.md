@@ -155,6 +155,7 @@ Milestone 8 is delivered and will ship in 0.4.0. Every item in Milestone 9's sco
   - An opt-in screen-reader mode: a linear, semantic text view of the focused screen, live-region announcements for notifications and value changes, and no decorative output.
   - A semantic tree exported from the component tree (roles, names, states).
   - High-contrast and colourblind-safe themes; the existing reduced-motion support extended to every animation.
+    - Delivered on the main branch (accessibility package D, ABI 1.NEXT): the `high-contrast-dark`, `high-contrast-light`, `colorblind-dark` and `colorblind-light` palettes with tests for their WCAG levels and OKLab severity separation; the `termite::contrast` module, `theme_contrast`, the `contrast_audit` frame audit and its inspector overlay; SGR blink kept out of terminal output under reduced motion in every backend, a `reduced_motion` getter, one test per animation in the audit, and a no-colour test for focus, selection and checked state. The default palettes are unchanged; the browser painter following the session flag is part of the ARIA package.
   - In the browser and WebAssembly transports, map the semantic tree to ARIA so screen readers work in the web demos.
 - **Proof:** the gallery used with VoiceOver and NVDA on the browser transport and with a terminal screen reader (e.g. Orca); a recorded walkthrough and an audit checklist.
 - **Exit:** the text corpus passes in all six languages; an accessibility guide and support-matrix rows are published.

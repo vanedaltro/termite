@@ -38,6 +38,8 @@ pub const DEVTOOLS_URL_FILE_ENV: &str = "TERMITE_DEVTOOLS_URL_FILE";
 
 const SELECTED_OUTLINE: Color = Color::Indexed(5);
 const HOVER_OUTLINE: Color = Color::Indexed(13);
+/// The background of text the contrast overlay reports.
+const CONTRAST_FINDING: Color = Color::Indexed(11);
 const LABEL_STYLE: Style = Style {
     foreground: Color::Indexed(0),
     background: Color::Indexed(13),
@@ -74,6 +76,8 @@ pub struct DevtoolsStatus {
     pub url: Option<String>,
     pub inspect_mode: bool,
     pub selected: Option<Key>,
+    /// The level whose contrast findings the terminal overlay marks.
+    pub contrast_overlay: Option<crate::contrast::Level>,
     pub event_limit: usize,
     /// Events currently retained in the log.
     pub events: usize,
@@ -226,6 +230,7 @@ pub(crate) struct Devtools {
     pub(crate) pending_pass: Option<FramePass>,
     selected: Option<Key>,
     inspect_mode: bool,
+    contrast: Option<crate::contrast::Level>,
     pointer: Option<(u16, u16)>,
     /// Whether inspect mode consumed the last left press, so it also
     /// consumes the matching release.
@@ -249,6 +254,7 @@ impl Devtools {
             pending_pass: None,
             selected: None,
             inspect_mode: false,
+            contrast: None,
             pointer: None,
             consumed_press: false,
             focus,
@@ -274,7 +280,7 @@ impl Devtools {
     }
 
     fn has_overlay(&self) -> bool {
-        self.selected.is_some() || self.inspect_mode
+        self.selected.is_some() || self.inspect_mode || self.contrast.is_some()
     }
 
     fn server_url(&self) -> Option<String> {
@@ -390,6 +396,7 @@ impl Session {
                 url: None,
                 inspect_mode: false,
                 selected: None,
+                contrast_overlay: None,
                 event_limit: 0,
                 events: 0,
                 dropped: 0,
@@ -401,6 +408,7 @@ impl Session {
                 url: devtools.server_url(),
                 inspect_mode: devtools.inspect_mode,
                 selected: devtools.selected,
+                contrast_overlay: devtools.contrast,
                 event_limit: devtools.event_limit,
                 events: devtools.events.len(),
                 dropped: devtools.dropped,
@@ -470,6 +478,29 @@ impl Session {
                 DevtoolsEventKind::Inspect,
                 None,
                 json!({ "inspect_mode": enabled }),
+            );
+        }
+        Ok(())
+    }
+
+    /// Mark the text that [`Session::contrast_audit`] reports at a level in
+    /// the terminal, or clear the marks with `None`. Each low-contrast run
+    /// is painted on a highlighted background over the presented frame;
+    /// the session's own frame keeps its cells.
+    pub fn set_contrast_overlay(
+        &mut self,
+        level: Option<crate::contrast::Level>,
+    ) -> Result<(), Error> {
+        self.ensure_open()?;
+        let now = self.scheduler.now();
+        let devtools = self.devtools.as_deref_mut().ok_or_else(inactive)?;
+        if devtools.contrast != level {
+            devtools.contrast = level;
+            devtools.push(
+                now,
+                DevtoolsEventKind::Inspect,
+                None,
+                json!({ "contrast_overlay": level }),
             );
         }
         Ok(())
@@ -875,6 +906,12 @@ impl Session {
                 .find(|entry| entry.key == key)
                 .map(|entry| entry.bounds)
         };
+        if let Some(level) = devtools.contrast {
+            let audit = crate::contrast::audit_frame(&frame, level, |key| self.disabled_text(key));
+            for finding in &audit.findings {
+                frame.paint_devtools_outline(finding.rect, CONTRAST_FINDING);
+            }
+        }
         if let Some(bounds) = devtools.selected.and_then(|key| bounds_of(&frame, key)) {
             frame.paint_devtools_outline(bounds, SELECTED_OUTLINE);
         }

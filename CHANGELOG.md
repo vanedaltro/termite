@@ -87,8 +87,39 @@ operations, so clients built against an older 1.x ABI keep working.
   `termite-widget-gantt` (a timeline), as unpublished crates whose
   examples draw identical frames in immediate and retained mode.
 - The [writing widgets guide](docs/writing-widgets.md).
+- Accessible palettes (Milestone 10, ABI 1.NEXT): `high-contrast-dark` and
+  `high-contrast-light`, where every text token reaches WCAG AAA (7:1) on
+  `background`, `surface` and `panel`, and `colorblind-dark` and
+  `colorblind-light`, which reach AA (4.5:1) and carry severity by a
+  blue / yellow / reddish-purple split that stays at least 0.09 apart in
+  OKLab under simulated protanopia, deuteranopia and tritanopia.
+  `switch_theme` selects them by name without registration and their names
+  are reserved; `theme_names` still lists only registered palettes. Rust:
+  `ThemePalette::high_contrast`, `ThemePalette::colorblind`,
+  `ThemePalette::named` and `BUILT_IN_THEMES`. The default `dark` and
+  `light` palettes are unchanged.
+- Contrast checks (ABI 1.NEXT): the `termite::contrast` module with the
+  WCAG 2.x luminance and ratio, AA, AAA and the 3:1 non-text threshold,
+  OKLab and colour-vision simulation; the `theme_contrast` operation
+  (`Session::theme_contrast`), which checks a palette after the session's
+  palette handling and colour depth and reports terminal palette colours as
+  unknown; the `contrast_audit` operation (`Session::contrast_audit`),
+  which lists low-contrast text runs of the arranged frame; and
+  `devtools_contrast_overlay` (`Session::set_contrast_overlay`) with a
+  Contrast panel in the browser inspector that marks the findings in the
+  terminal.
+- Reduced motion (ABI 1.NEXT): SGR slow and rapid blink is kept out of the
+  terminal output of every backend and viewport while reduced motion is on
+  (the frame keeps the attribute), and applications read the state with
+  `Session::reduced_motion` or `{"op":"reduced_motion"}` without `enabled`.
+  `termite::testing::without_blink` returns the frame a live session writes.
 
 ### Changed
+
+- Under the no-colour preference or monochrome depth, the focused tab
+  strip's active tab and a focused calendar's selected date are drawn in
+  reverse video, because their focus background was lost without colour.
+  Output with colour is unchanged.
 
 - The Python app layer types `Widget.render` as a loosely typed callable
   attribute, so `CustomWidget` subclasses can override it as

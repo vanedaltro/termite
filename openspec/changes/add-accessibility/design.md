@@ -651,13 +651,69 @@ reverse, bold, underline or a marker).
 1. Fix the light theme's `accent` and `muted` (4.44 and 4.46 on `panel`) now,
    changing default output and fixtures, or leave them and recommend the
    high-contrast palette?
+   **Decision:** leave the default light palette unchanged and point users
+   to `high-contrast-light`.
 2. Default review keys (`ctrl+alt+r/s/n`) may clash with terminal or desktop
    shortcuts (Orca uses Insert / Caps Lock as its modifier; some Linux
    desktops bind `ctrl+alt+` combinations). Pick other defaults, or require
    apps to bind them?
+   **Decision:** ship the proposed review keys, rebindable.
 3. Should a direct speech-server sink (speech-dispatcher over SSIP on Linux)
    be planned for a later release?
+   **Decision:** no direct speech-server sink now.
 4. Should the Python and Go layers follow host preferences by default (as
    proposed), or keep everything opt-in like Rust?
+   **Decision:** Python and Go stay opt-in like Rust.
 5. Is `role="application"` on `#screen` the right default for the web demos,
    given that it disables browse mode until the user toggles it?
+   **Decision:** use `role="application"` on the browser screen as designed.
+
+## 10. Implementation notes
+
+### Package D (themes, contrast checker and reduced motion)
+
+- `termite::contrast` holds the formulas of section 5.1, `Level` (`aa`,
+  `aaa`), the 3:1 non-text threshold, OKLab and the Machado matrices
+  (applied to linear sRGB, results clamped to the gamut). The values of
+  section 5.4 reproduce exactly: lowest text ratios 9.46, 7.47, 5.57 and
+  5.05, smallest severity separations 0.094 and 0.099, and 0.027 for the
+  current `dark` palette.
+- The accessible palettes are resolved by `ThemePalette::named` when a
+  name is not registered, so `switch_theme` and `theme_contrast` accept
+  them while `theme_names` keeps listing only the registered palettes
+  (`dark`, `light` and custom ones). Listing them would have changed the
+  reply of an existing fixture. All six names are reserved.
+- The palette check names widget-style pairs `<style>.foreground` on
+  `<style>.background`, reports the measured colours with each pair, marks
+  the disabled button `exempt`, and adds the closest severity `separation`
+  for every palette. Measurement goes through the session's final colour
+  projection (`Styles::project`), which covers RGB palette handling,
+  `ansi_palette` and indexed quantization in one place; a colour is known
+  when it is true colour or indexed 16 to 255.
+- `contrast_audit` reads the session's own frame (not the inspector
+  overlay), splits runs by owning component and colours, applies reverse
+  video, skips hidden, dim and disabled text, and lists runs with an
+  unknown colour separately under `unknown`, except text in the terminal's
+  default foreground on its default background. The overlay
+  (`devtools_contrast_overlay`) tints each finding with indexed colour 11
+  over the presented frame only; `contrast_audit` and the overlay operation
+  are on the inspector allow-list.
+- Blink suppression happens where a live session hands its frame to the
+  terminal (`Session::draw`), so every backend (Crossterm, Termion, Termina,
+  Termwiz) and viewport (fullscreen, fixed, inline) receives a copy without
+  SGR 5 and 6, and hyperlink repaints use the same copy. The session frame,
+  snapshots and `inspect_cell` keep the attribute. The getter is
+  `Session::reduced_motion` and `reduced_motion` without `enabled`.
+- Audit table rows 1 to 11 and 13 to 15 have one test each in
+  `crates/termite/tests/reduced_motion.rs`; row 12 (the browser painter) is
+  part of package C (C.4).
+- The no-colour test (`crates/termite/tests/no_color_states.rs`) compares
+  each widget's two states with the dark palette and with the no-colour
+  preference. It found the focused tab strip and the focused calendar date
+  shown by background colour alone; both now add reverse video when the
+  `:nocolor` state is active, which leaves coloured output unchanged. A
+  collapsed `select` shows no built-in focus cue in either mode; the test
+  records this, and applications add one with `select:focus`.
+- Validation failures are not painted by any built-in widget; they reach
+  users through the validation events and their messages, so no state is
+  carried by colour alone.

@@ -118,6 +118,22 @@ def verify_text_effects(request, wait, output, backend):
     request({"op": "inspect_cell", "column": 0, "row": 0, "attributes": True}, b'"underline_color":2')
     assert b'"hidden":true' in output and b'"dim":true' in output, (backend, output)
 
+    # Reduced motion keeps SGR slow and rapid blink out of the terminal, in
+    # every backend and viewport, while the text and the frame's attribute stay.
+    request({"op": "reduced_motion", "enabled": True}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    still = bytes(output)
+    assert b"MASK" in still and b"FAST" in still, (backend, still)
+    assert not effects(still).intersection({b"5", b"6"}), (backend, still)
+    # Other attributes, such as MASK's bold and hidden, are still written.
+    assert {b"1", b"8"} <= effects(still), (backend, still)
+    request({"op": "inspect_cell", "column": 4, "row": 0, "attributes": True}, b'"blink":"rapid"')
+    request({"op": "reduced_motion", "enabled": False}, b"null")
+    request({"op": "draw"}, b'"snapshot"')
+    wait(b'}\n')
+    assert {b"5", b"6"} <= effects(bytes(output)), (backend, bytes(output))
+
 
 def verify_live_tooltip(master, send, request, wait, output):
     """Show an automatic tooltip from a real pointer report and clear it on terminal blur."""

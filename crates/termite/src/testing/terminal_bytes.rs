@@ -45,6 +45,29 @@ pub fn terminal_update(previous: Option<&Frame>, frame: &Frame) -> Vec<u8> {
     bytes
 }
 
+/// The frame a live session writes to the terminal while reduced motion is
+/// on: `frame` without SGR slow or rapid blink. Every terminal backend and
+/// viewport writes this copy; the session's own frame, its snapshots and
+/// `inspect_cell` keep the attribute.
+///
+/// ```
+/// use termite::{Node, Session, Size, Theme, testing::{terminal_update, without_blink}};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let mut session = Session::headless(Size::new(8, 1), Theme::default())?;
+/// session.set_stylesheet("label { text-style: blink; }")?;
+/// session.submit(Node::label(1, "Alert"))?;
+/// let frame = session.draw()?;
+/// let blinks = |bytes: Vec<u8>| bytes.windows(4).any(|window| window == b"\x1b[5m");
+/// assert!(blinks(terminal_update(None, &frame)));
+/// assert!(!blinks(terminal_update(None, &without_blink(&frame))));
+/// # Ok(())
+/// # }
+/// ```
+pub fn without_blink(frame: &Frame) -> Frame {
+    frame.without_blink().unwrap_or_else(|| frame.clone())
+}
+
 #[cfg(test)]
 mod tests {
     use super::terminal_update;

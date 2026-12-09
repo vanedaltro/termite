@@ -417,6 +417,24 @@ impl Frame {
         }
     }
 
+    /// A copy without SGR slow or rapid blink, which reduced motion keeps out
+    /// of terminal output, or `None` when no cell blinks.
+    pub(crate) fn without_blink(&self) -> Option<Frame> {
+        if !self
+            .attributes
+            .values()
+            .any(|attributes| attributes.blink != crate::Blink::None)
+        {
+            return None;
+        }
+        let mut frame = self.clone();
+        Arc::make_mut(&mut frame.attributes).retain(|_, attributes| {
+            attributes.blink = crate::Blink::None;
+            *attributes != TextAttributes::default()
+        });
+        Some(frame)
+    }
+
     /// Visible content bounds after reserving the widget's border edges.
     pub fn content_geometry(&self, key: Key) -> Option<Geometry> {
         let outer = *self.geometry.iter().find(|geometry| geometry.key == key)?;
@@ -5406,6 +5424,7 @@ impl<'view> Painter<'_, 'view> {
                 let text = panes.header_parts(
                     self.details.selectors.focus == Some(node.key),
                     parts.as_ref(),
+                    self.styles.no_color_state(),
                 );
                 let header = Rect {
                     height: panes.label_rows(bounds.width).min(bounds.height.max(1)),
@@ -5694,8 +5713,10 @@ impl<'view> Painter<'_, 'view> {
                 self.paint_table(node.key, bounds, clip, table);
             }
             Kind::Widget(crate::Widget::Calendar(calendar)) => {
-                let text =
-                    calendar.display_attributed(self.details.selectors.focus == Some(node.key));
+                let text = calendar.display_with_color(
+                    self.details.selectors.focus == Some(node.key),
+                    self.styles.no_color_state(),
+                );
                 let offset =
                     self.paint_attributed_text(node.key, bounds, clip, &text, None, bounds.height);
                 self.record_widget_viewport(node.key, bounds, bounds.height, offset);

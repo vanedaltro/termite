@@ -43,7 +43,7 @@ use std::{
 pub use diff::{SnapshotComparison, compare_snapshots, snapshot_report};
 pub use pilot::Pilot;
 #[cfg(not(target_arch = "wasm32"))]
-pub use terminal_bytes::terminal_update;
+pub use terminal_bytes::{terminal_update, without_blink};
 
 use crate::{Error, Frame, Session};
 

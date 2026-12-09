@@ -45,8 +45,90 @@ pub struct ThemePalette {
     pub tokens: BTreeMap<String, Color>,
 }
 
+/// The names of the built-in palettes. All of them are reserved: a custom
+/// palette cannot be registered under one of these names.
+pub const BUILT_IN_THEMES: [&str; 6] = [
+    "dark",
+    "light",
+    "high-contrast-dark",
+    "high-contrast-light",
+    "colorblind-dark",
+    "colorblind-light",
+];
+
 impl ThemePalette {
+    /// The default `dark` or `light` palette.
     pub fn built_in(appearance: ThemeAppearance) -> Self {
+        Self::from_rgb(
+            appearance,
+            match appearance {
+                ThemeAppearance::Dark => [
+                    0x151a22, 0x202834, 0x283547, 0x36465c, 0xe6edf5, 0x81b6ff, 0x93a7cc, 0x61d6cf,
+                    0x81d697, 0xf2c36e, 0xff8f92, 0x9aa8b8,
+                ],
+                ThemeAppearance::Light => [
+                    0xf5f7fa, 0xffffff, 0xe5ebf3, 0xdbe5f1, 0x202934, 0x174f9b, 0x395582, 0x00796b,
+                    0x20713b, 0x8c5700, 0xab253c, 0x5f6c7c,
+                ],
+            },
+        )
+    }
+
+    /// The `high-contrast-dark` or `high-contrast-light` palette. Every text
+    /// token reaches WCAG AAA (7:1) on `background`, `surface` and `panel`.
+    pub fn high_contrast(appearance: ThemeAppearance) -> Self {
+        Self::from_rgb(
+            appearance,
+            match appearance {
+                ThemeAppearance::Dark => [
+                    0x000000, 0x000000, 0x1a1a1a, 0x2e2e2e, 0xffffff, 0x9cd0ff, 0xe0e0ff, 0xffff00,
+                    0x7dff9e, 0xffd75f, 0xffa8a8, 0xd0d0d0,
+                ],
+                ThemeAppearance::Light => [
+                    0xffffff, 0xffffff, 0xf0f0f0, 0xe0e0e0, 0x000000, 0x003b8e, 0x2b2b6b, 0x6b00a8,
+                    0x00562b, 0x6b3e00, 0x9e0016, 0x3d3d3d,
+                ],
+            },
+        )
+    }
+
+    /// The `colorblind-dark` or `colorblind-light` palette. Every text token
+    /// reaches WCAG AA (4.5:1) on `background`, `surface` and `panel`, and
+    /// `success`, `warning` and `error` are blue, yellow and reddish purple, so
+    /// they stay apart under protanopia, deuteranopia and tritanopia.
+    pub fn colorblind(appearance: ThemeAppearance) -> Self {
+        Self::from_rgb(
+            appearance,
+            match appearance {
+                ThemeAppearance::Dark => [
+                    0x151a22, 0x202834, 0x283547, 0x36465c, 0xe6edf5, 0x9cc3ff, 0xa9b8d4, 0xffb000,
+                    0x5cc8ff, 0xf0e442, 0xff8fc8, 0xa3afbd,
+                ],
+                ThemeAppearance::Light => [
+                    0xf5f7fa, 0xffffff, 0xe5ebf3, 0xdbe5f1, 0x202934, 0x1d4f91, 0x3b5683, 0x8a4f00,
+                    0x0060a8, 0x6b5b00, 0xa8326e, 0x58646f,
+                ],
+            },
+        )
+    }
+
+    /// A built-in palette by name: one of [`BUILT_IN_THEMES`].
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "dark" => Self::built_in(ThemeAppearance::Dark),
+            "light" => Self::built_in(ThemeAppearance::Light),
+            "high-contrast-dark" => Self::high_contrast(ThemeAppearance::Dark),
+            "high-contrast-light" => Self::high_contrast(ThemeAppearance::Light),
+            "colorblind-dark" => Self::colorblind(ThemeAppearance::Dark),
+            "colorblind-light" => Self::colorblind(ThemeAppearance::Light),
+            _ => return None,
+        })
+    }
+
+    /// The twelve base tokens in the order `background`, `surface`, `panel`,
+    /// `boost`, `foreground`, `primary`, `secondary`, `accent`, `success`,
+    /// `warning`, `error` and `muted`, as `0xRRGGBB`.
+    fn from_rgb(appearance: ThemeAppearance, colors: [u32; 12]) -> Self {
         let [
             background,
             surface,
@@ -60,17 +142,7 @@ impl ThemePalette {
             warning,
             error,
             muted,
-        ] = match appearance {
-            ThemeAppearance::Dark => [
-                0x151a22, 0x202834, 0x283547, 0x36465c, 0xe6edf5, 0x81b6ff, 0x93a7cc, 0x61d6cf,
-                0x81d697, 0xf2c36e, 0xff8f92, 0x9aa8b8,
-            ],
-            ThemeAppearance::Light => [
-                0xf5f7fa, 0xffffff, 0xe5ebf3, 0xdbe5f1, 0x202934, 0x174f9b, 0x395582, 0x00796b,
-                0x20713b, 0x8c5700, 0xab253c, 0x5f6c7c,
-            ],
-        }
-        .map(|rgb: u32| Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8));
+        ] = colors.map(|rgb: u32| Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8));
         let text = Style {
             foreground,
             background,
@@ -411,7 +483,7 @@ impl Session {
     /// Register or replace a custom palette. Replacing the selected palette updates the frame.
     pub fn register_theme(&mut self, name: &str, palette: ThemePalette) -> Result<(), Error> {
         self.ensure_open()?;
-        if matches!(name, "dark" | "light")
+        if BUILT_IN_THEMES.contains(&name)
             || !crate::stylesheet::is_identifier(name)
             || !palette
                 .tokens
@@ -427,15 +499,29 @@ impl Session {
         Ok(())
     }
 
-    /// Select any registered palette. Explicit session color tokens override its token values.
+    /// Select a registered or built-in palette. Explicit session color
+    /// tokens override its token values. The accessible built-in palettes
+    /// (`high-contrast-dark`, `high-contrast-light`, `colorblind-dark` and
+    /// `colorblind-light`) are selectable without registration.
     pub fn switch_theme(&mut self, name: &str) -> Result<(), Error> {
         self.ensure_open()?;
-        let palette = self.themes.get(name).ok_or(Error::InvalidTheme)?.clone();
+        let palette = self.palette_named(name).ok_or(Error::InvalidTheme)?;
         self.apply_palette(&palette);
         self.theme_name = Some(name.to_owned());
         Ok(())
     }
 
+    /// A registered palette, or a built-in one by name.
+    pub(crate) fn palette_named(&self, name: &str) -> Option<ThemePalette> {
+        self.themes
+            .get(name)
+            .cloned()
+            .or_else(|| ThemePalette::named(name))
+    }
+
+    /// The registered palettes: `dark`, `light` and custom ones. The
+    /// accessible built-in palettes in [`BUILT_IN_THEMES`] are selectable
+    /// without being listed here.
     pub fn theme_names(&self) -> Result<Vec<&str>, Error> {
         self.ensure_open()?;
         Ok(self.themes.keys().map(String::as_str).collect())
