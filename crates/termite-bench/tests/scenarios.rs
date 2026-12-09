@@ -3,8 +3,9 @@
 use std::sync::{Mutex, MutexGuard};
 
 use termite_bench::{
-    AllocationCount, CountingAllocator, STYLE_RULES, counting_allocator_installed,
-    dashboard_scene_json, many_rules_stylesheet, measure, scenarios,
+    AllocationCount, CountingAllocator, STYLE_RULES, TEXT_BYTES, TYPED_PER_EDITOR, ascii_prose,
+    counting_allocator_installed, dashboard_scene_json, many_rules_stylesheet, measure,
+    mixed_prose, scenarios,
 };
 
 #[global_allocator]
@@ -44,6 +45,11 @@ fn the_suite_covers_every_planned_workload_once() {
             "chart_push_1000/120x40",
             "stylesheet_500_rules/120x40",
             "scene_json_submit/120x40",
+            "text_ascii_wrap/80x24",
+            "text_mixed_wrap/80x24",
+            "editor_type_ascii/80x24",
+            "editor_type_cjk/80x24",
+            "emoji_label_update/120x40",
         ]
     );
 }
@@ -131,4 +137,70 @@ fn the_scene_request_is_valid_protocol_json() {
     let text = frame.snapshot_text();
     assert!(text.contains("Dashboard tick 3"), "{text}");
     assert!(text.contains("host-1"), "{text}");
+}
+
+#[test]
+fn the_wrap_texts_are_64_kib_and_the_mixed_one_leaves_ascii() {
+    for text in [ascii_prose(0), mixed_prose(0)] {
+        assert!(text.len() <= TEXT_BYTES && text.len() > TEXT_BYTES - 256);
+        assert_ne!(text.lines().next(), None);
+    }
+    assert!(ascii_prose(0).is_ascii());
+    assert_ne!(ascii_prose(0), ascii_prose(1));
+    let mixed = mixed_prose(0);
+    for sample in [
+        "café",
+        "नमस्ते",
+        "สวัสดี",
+        "السلام",
+        "中文",
+        "한국어",
+        "👨\u{200d}👩",
+    ] {
+        assert!(mixed.contains(sample), "{sample}");
+    }
+}
+
+#[test]
+fn the_text_scenarios_draw_their_text() {
+    let _counters = counters();
+    for (id, needle) in [
+        ("text_ascii_wrap/80x24", "frame1"),
+        ("text_mixed_wrap/80x24", "frame1"),
+        ("emoji_label_update/120x40", "🚀"),
+    ] {
+        let mut workload = scenario(id).build().unwrap();
+        let text = workload.frame().unwrap().snapshot_text();
+        assert!(text.contains(needle), "{id}: {text}");
+    }
+    // The wrapped text fills every row: words wrap instead of running off the right edge.
+    let mut workload = scenario("text_ascii_wrap/80x24").build().unwrap();
+    let text = workload.frame().unwrap().snapshot_text();
+    assert!(
+        text.lines().take(24).all(|line| !line.trim().is_empty()),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_typing_scenarios_type_one_key_per_frame_into_a_fresh_editor() {
+    let _counters = counters();
+    for (id, typed) in [
+        ("editor_type_ascii/80x24", "the quick"),
+        ("editor_type_cjk/80x24", "混合与中文"),
+    ] {
+        let mut workload = scenario(id).build().unwrap();
+        let mut frame = None;
+        for _ in 0..typed.chars().count() {
+            frame = Some(workload.frame().unwrap());
+        }
+        let text = frame.unwrap().snapshot_text();
+        assert!(text.contains(typed), "{id}: {text}");
+        // After TYPED_PER_EDITOR keys the next key starts a new, empty editor.
+        for _ in typed.chars().count()..TYPED_PER_EDITOR {
+            workload.frame().unwrap();
+        }
+        let text = workload.frame().unwrap().snapshot_text();
+        assert!(!text.contains(typed), "{id}: {text}");
+    }
 }
