@@ -17,9 +17,9 @@ a long-term commitment.
 | `termite-tui` (the runtime crate, imported as `termite`) | crates.io | Package version |
 | `termite-render` (the `no_std` alloc-only renderer) | crates.io | Package version, same as `termite-tui` |
 | `termite-tui` Python package (`termite_tui`, `termite_tui.app`) | PyPI | Package version, same as the crates |
-| Go module `github.com/vanedaltro/termite/bindings/go` | Source tree | Repository tag |
+| Go module `github.com/vanedaltro/termite/bindings/go` | Source tree, resolved by `go get` | Module tag `bindings/go/vX.Y.Z`, same as the crates |
 | C library and headers (`libtermite_ffi`, `termite.h`, `termite.hpp`) | Release archives | Package version and a separate ABI version |
-| Lua module | Source tree | Repository tag and the ABI version |
+| Lua module | Source tree and a LuaRocks rockspec on each release | Package version and the ABI version |
 | JSON scene protocol | Part of the runtime | ABI minor version |
 
 The published crates and the Python package share one version number, and
@@ -118,10 +118,11 @@ and the changelog says so.
 
 The Go module follows the same rules as the Rust crates, applied to the
 exported identifiers of its packages (`termite`, `termitetest`, `tui`,
-`tui/ui` and `tuitest`). The module needs Go 1.22 or later. Today it is
-consumed from the source tree, as the [installation guide](install.md)
-shows; Go module tags for `bindings/go` will be published before 1.0. Until
-then its version is the repository tag of the release it comes from.
+`tui/ui` and `tuitest`). The module needs Go 1.22 or later. From 0.5.0 the
+release workflow pushes the module tag `bindings/go/vX.Y.Z` with each
+release tag `vX.Y.Z`, so
+`go get github.com/vanedaltro/termite/bindings/go@vX.Y.Z` resolves; the
+[installation guide](install.md#go) also builds it from a source archive.
 
 ### Lua
 
@@ -133,7 +134,7 @@ adds the operation.
 
 `termite_abi_version()` returns the ABI version packed into 32 bits: the
 major version in the high 16 bits and the minor version in the low 16
-bits. The current library reports **ABI 1.137**. C++, Python, Go and Lua
+bits. The current library reports **ABI 1.147**. C++, Python, Go and Lua
 expose the same value through `Session::abi_version()`,
 `Session.abi_version`, `ABIVersion()` and `termite.abi_version()`.
 
@@ -250,21 +251,23 @@ release artifacts.** A failure blocks the merge.
 | --- | --- | --- | --- |
 | Linux x86_64 (glibc 2.28 or later) | `x86_64-unknown-linux-gnu` | Rust tests, all six language consumers, fixture replay, live PTY checks, the optional Unix backends, Chromium and WebAssembly checks (Ubuntu 24.04) | C library archive, manylinux_2_28 wheel |
 | macOS arm64 (macOS 11 or later) | `aarch64-apple-darwin` | Rust tests, all six language consumers, fixture replay, live PTY checks, the optional Unix backends (macOS 15) | C library archive, universal2 wheel |
-| Windows x86_64 (Windows 10 1809 or later, 11) | `x86_64-pc-windows-msvc` | Rust tests, clippy, C, C++, Go and Python consumers, fixture replay, the Windows pseudoconsole checks (Windows Server 2025). Lua is not covered | C library archive, `win_amd64` wheel |
+| Windows x86_64 (Windows 10 1809 or later, 11) | `x86_64-pc-windows-msvc` | Rust tests, clippy, the C, C++, Go, Lua and Python counters headless, fixture replay through every language, the Windows pseudoconsole checks (Windows Server 2025) | C library archive, `win_amd64` wheel |
 
 **Tier 2: built in CI or in the release workflow, with partial or smoke
 testing.** Problems are fixed, but a failure may not block a release.
 
 | Platform | What is checked |
 | --- | --- |
-| macOS x86_64 (Intel, macOS 11 or later) | Built as the x86_64 slice of the universal2 wheel; the release workflow smoke-tests it under Rosetta. Not run in pull request CI, and there is no separate x86_64 C library archive. |
+| macOS x86_64 (Intel, macOS 11 or later) | The release workflow builds an `x86_64-apple-darwin` C library archive and the x86_64 slice of the universal2 wheel, and runs the archive's C and C++ examples and the wheel's smoke test under Rosetta 2. Not run in pull request CI. |
+| Linux arm64 (glibc) and Linux x86_64 and arm64 (musl) | The release workflow builds the C library archives and the `manylinux_2_28_aarch64` and `musllinux_1_2` wheels, and smoke-tests them on an arm64 runner and in fresh Alpine containers. Not run in pull request CI. |
+| Windows arm64 (`aarch64-pc-windows-msvc`) | The release workflow builds the zip archive and the `win_arm64` wheel and smoke-tests them natively on a Windows 11 Arm runner. Not run in pull request CI. |
 | WebAssembly (`wasm32-unknown-unknown`) | Built in CI; headless sessions run in Chromium through the browser painter. No live terminal or worker threads. See [WebAssembly](webassembly.md). |
 | Alloc-only embedded (`thumbv7em-none-eabihf`, `termite-render`) | Built in CI; equivalence tests run on the host. See [alloc-only rendering](alloc-rendering.md). |
 
 **Tier 3: expected to work, not built in CI.** Fixes are welcome, but no
 release is held for them. This includes Linux on other architectures (for
-example aarch64), other Unix systems such as the BSDs, and the Lua module on
-Windows, which has not been built yet.
+example riscv64), other Unix systems such as the BSDs, and LuaRocks builds on
+Windows (the Lua module itself is built with MSVC and run in Windows CI).
 
 The [support matrix](support-matrix.md) records exactly which behavior was
 verified on which host and toolchain, and the
@@ -275,7 +278,7 @@ entry.
 ## Release process
 
 **Branches.** `main` carries the next minor release; its version is the next
-unreleased version (for example 0.5.0 while 0.4.x is current). Each released
+unreleased version (for example 0.6.0 while 0.5.x is current). Each released
 minor line has a maintenance branch, `release/X.Y` (for example
 `release/0.4`), created from the `vX.Y.0` tag when the first patch is
 needed. Fixes land on `main` first and are cherry-picked to the maintenance
@@ -299,9 +302,11 @@ policy for 1.x lines will be set with the 1.0 release.
    (patch releases). The tag triggers the
    [release workflow](../.github/workflows/release.yml), which checks that the
    tag, the package versions and the changelog agree, builds and tests the
-   artifacts, creates the GitHub release, publishes `termite-render` and
-   `termite-tui` to crates.io and, when enabled, the wheels to PyPI through
-   Trusted Publishing.
+   artifacts, creates the GitHub release with the archives, wheels and
+   package files, pushes the Go module tag `bindings/go/vX.Y.Z`, publishes
+   `termite-render` and `termite-tui` to crates.io and, when enabled, the
+   wheels to PyPI through Trusted Publishing and the rockspec to
+   luarocks.org.
 4. After a minor release, move `main` to the next minor version.
 
 Tags are never moved or deleted after they are pushed, and a published

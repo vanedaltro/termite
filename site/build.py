@@ -363,7 +363,7 @@ GUIDES = [
     ("fuzzing", "docs/fuzzing.md", "Fuzzing",
      "The cargo-fuzz targets for every input surface, how to run them and what to do with a crash.", "Project"),
     ("graphics-roadmap", "docs/graphics-roadmap.md", "Graphics roadmap",
-     "Where terminal graphics support is headed.", "Project"),
+     "The original plan for the graphical features, all delivered by Milestone 6.", "Project"),
     ("stability", "docs/stability.md", "Stability and support",
      "Semantic versioning, the frozen C ABI 1, protocol versions, the MSRV and deprecation rules, platform tiers and the release process.", "Project"),
     ("showcase", "docs/showcase.md", "Showcase",

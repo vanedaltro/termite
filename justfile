@@ -128,6 +128,10 @@ corpus:
 snippets:
     python3 tests/verify_readme_snippets.py
 
+# Check that the docs name existing recipes, paths, links, variables and ABI versions.
+docs-check:
+    python3 tests/verify_docs.py
+
 # Check that the crates and the Python package share one version.
 [group('quality')]
 version-check:
@@ -362,13 +366,13 @@ fuzz-list:
 fuzz-repro target file:
     input="$(cd "{{ invocation_directory() }}" && realpath "{{ file }}")" && cd fuzz && cargo +{{ fuzz_toolchain }} fuzz run {{ target }} "$input"
 
-# Fast local gate: format, Rust tests, native replay, specs, text corpus and README snippets.
+# Fast local gate: format, Rust tests, native replay, specs, text corpus, README snippets, docs references and versions.
 [group('test')]
-verify: fmt-check test replay spec corpus snippets version-check
+verify: fmt-check test replay spec corpus snippets docs-check version-check
 
 # Everything CI runs, plus the browser and all-feature checks.
 [group('test')]
-ci: fmt-check lint test-msrv check deps audit package version-check replay spec corpus snippets wheel-check browser wasm-check widgets consumers
+ci: fmt-check lint test-msrv check deps audit package version-check replay spec corpus snippets docs-check wheel-check browser wasm-check widgets consumers
 
 # ─── Run ────────────────────────────────────────────────────────────────────
 

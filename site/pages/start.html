@@ -98,13 +98,13 @@ c++ -std=c++20 -I crates/termite-ffi/include -I bindings/cpp examples/cpp/quicks
 <p>The <a href="{{gh:justfile}}">justfile</a> collects the common commands. Run <code>just</code> to list them all.</p>
 <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">just quickstart go    <span class="tok-comment"># the quick start in rust, python, go, c, cpp or lua</span>
 just python-app app_stopwatch  <span class="tok-comment"># a Python application-layer example</span>
-just app monitor      <span class="tok-comment"># an example app: launcher, requests, monitor, calculator</span>
-just showcase editor  <span class="tok-comment"># a showcase scene: notes, signals, controls, editor</span>
+just app monitor      <span class="tok-comment"># an example app: launcher, requests, monitor, system_monitor, calculator</span>
+just showcase editor  <span class="tok-comment"># a showcase scene: notes, signals, controls, editor, split, explore, markets</span>
 just gallery          <span class="tok-comment"># the widget gallery (F1–F5 switch pages)</span>
 just web              <span class="tok-comment"># the same session served to Chromium</span>
 just test             <span class="tok-comment"># every Rust test</span>
 just replay           <span class="tok-comment"># replay all shared fixtures natively</span>
-just verify           <span class="tok-comment"># format check, tests, replay, specs and README snippets</span>
+just verify           <span class="tok-comment"># format check, tests, replay, specs, README snippets and docs references</span>
 just ci               <span class="tok-comment"># everything CI runs, including all six installed APIs</span>
 just site-serve       <span class="tok-comment"># build this website and serve it locally</span></code></pre></figure>
 

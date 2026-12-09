@@ -1,0 +1,256 @@
+"""Check that the documentation names things that exist.
+
+Scans README.md, CONTRIBUTING.md, GOVERNANCE.md, SECURITY.md, docs/*.md and
+site/pages/*.html and fails
+when one of them mentions:
+
+- a `just` recipe the justfile does not define;
+- a `TERMITE_*` environment variable or constant that no source file uses;
+- a repository path (in backticks, or as a relative or GitHub link) that does
+  not exist, or a Markdown link whose `#anchor` has no heading in its target;
+- a `cargo run ... --example NAME` or `-p PACKAGE` that Cargo would not find;
+- an ABI minor version newer than the library's, or a "current" ABI that is
+  not the library's;
+- a named document feature, in the protocol page's feature table, that
+  differs from `NAMED_FEATURES` in crates/termite/src/document.rs.
+
+Paths that are generated, belong to another project or hold a placeholder
+are skipped (see SKIP_PATHS and PLACEHOLDER). The checks only read files, so
+they run in a second.
+
+Usage: python3 tests/verify_docs.py [repository root]
+"""
+
+from pathlib import Path
+import html
+import re
+import sys
+
+# Top-level entries a backticked path may start with to count as a
+# repository path.
+TOP_LEVEL = ("benchmarks", "bindings", "crates", "docs", "examples", "fuzz", "openspec",
+             "packaging", "site", "templates", "tests", ".github")
+
+# Mentioned paths that are not in the repository on purpose: generated
+# files and directories, example output and other projects' files.
+SKIP_PREFIXES = ("fuzz/corpus", "fuzz/artifacts", "crates/termite/tests/snapshots/status_label")
+SKIP_PATHS = {
+    # Files in Textual's repository, compared with Termite's apps.
+    "docs/examples/tutorial/stopwatch.py",
+    "docs/examples/themes/todo_app.py",
+    "examples/markdown.py",
+    "examples/code_browser.py",
+}
+
+# A path holding one of these is a pattern, not a file.
+PLACEHOLDER = re.compile(r"VERSION|NAME|X\.Y|\*|<|\{|\.\.\.|TARGET")
+
+# Directories a path in a guide may be relative to, besides the root: the
+# crate a Rust guide talks about and the Go module a Go guide runs from.
+BASES = ("", "crates/termite/", "bindings/go/", "bindings/python/")
+
+# Names that start with TERMITE_ but are prefixes or prose, not identifiers.
+ENV_PREFIXES = {"TERMITE_CAP_"}
+
+GITHUB = re.compile(r"https://github\.com/vanedaltro/termite/(?:blob|tree)/main/([^)\s\"'#>]+)(#[^)\s\"'>]*)?")
+
+
+def documents(root):
+    files = [root / "README.md", root / "CONTRIBUTING.md", root / "GOVERNANCE.md", root / "SECURITY.md"]
+    files += sorted((root / "docs").glob("*.md"))
+    files += sorted((root / "site/pages").glob("*.html"))
+    return files
+
+
+def recipes(root):
+    names = set()
+    for line in (root / "justfile").read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^@?([A-Za-z_][\w-]*)\b(?!\s*:=)[^#\n]*?:(?!=)", line)
+        if match and not line.startswith(("set ", "export ", "alias ")):
+            names.add(match.group(1))
+    return names
+
+
+def source_identifiers(root):
+    """Every TERMITE_* word in the source tree outside the documentation."""
+    found = set()
+    for directory in ("crates", "bindings", "examples", "packaging", "tests", "site", ".github",
+                      "templates", "fuzz", "benchmarks"):
+        for path in (root / directory).rglob("*"):
+            if path.is_file() and path.suffix not in {".png", ".snap", ".wasm"} \
+                    and "target" not in path.parts and "node_modules" not in path.parts:
+                try:
+                    found.update(re.findall(r"TERMITE_[A-Z0-9_]+", path.read_text(encoding="utf-8")))
+                except (UnicodeDecodeError, OSError):
+                    pass
+    found.update(re.findall(r"TERMITE_[A-Z0-9_]+", (root / "justfile").read_text(encoding="utf-8")))
+    return found
+
+
+def packages_and_examples(root):
+    packages, examples = set(), set()
+    for manifest in [root / "Cargo.toml", *root.glob("crates/*/Cargo.toml"),
+                     *root.glob("crates/*/*/Cargo.toml"), *root.glob("examples/*/Cargo.toml")]:
+        text = manifest.read_text(encoding="utf-8")
+        match = re.search(r'^\[package\][^\[]*?^name\s*=\s*"([^"]+)"', text, re.MULTILINE | re.DOTALL)
+        if match:
+            packages.add(match.group(1))
+        examples.update(re.findall(r'^\[\[example\]\]\s*\nname\s*=\s*"([^"]+)"', text, re.MULTILINE))
+        crate = manifest.parent
+        examples.update(path.stem for path in crate.glob("examples/*.rs"))
+        examples.update(path.parent.name for path in crate.glob("examples/*/main.rs"))
+    return packages, examples
+
+
+def abi_minor(root):
+    source = (root / "crates/termite-ffi/src/lib.rs").read_text(encoding="utf-8")
+    match = re.search(r"fn termite_abi_version\(\) -> u32 \{\s*\(1 << 16\) \| (\d+)", source)
+    if not match:
+        raise SystemExit("crates/termite-ffi/src/lib.rs: termite_abi_version not found")
+    return int(match.group(1))
+
+
+def slug(text):
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text).lower()
+    text = re.sub(r"[^\w\- ]", "", text)
+    return text.strip().replace(" ", "-")
+
+
+def anchors(path, cache={}):
+    if path not in cache:
+        ids, seen, fence = set(), {}, False
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("```"):
+                fence = not fence
+            match = re.match(r"^#{1,6}\s+(.*?)\s*#*$", line)
+            if match and not fence:
+                base = slug(match.group(1))
+                count = seen.get(base, 0)
+                seen[base] = count + 1
+                ids.add(base if count == 0 else f"{base}-{count}")
+        cache[path] = ids
+    return cache[path]
+
+
+def code_spans(text, is_html):
+    """Inline code and code blocks, as plain text."""
+    if is_html:
+        spans = re.findall(r"<code[^>]*>(.*?)</code>", text, re.DOTALL)
+        return [html.unescape(re.sub(r"<[^>]+>", "", span)) for span in spans]
+    blocks = re.findall(r"^```[^\n]*\n(.*?)^```", text, re.MULTILINE | re.DOTALL)
+    prose = re.sub(r"^```[^\n]*\n.*?^```", "", text, flags=re.MULTILINE | re.DOTALL)
+    return blocks + re.findall(r"`([^`\n]+)`", prose)
+
+
+def check(root):
+    failures = []
+    known_recipes = recipes(root)
+    identifiers = source_identifiers(root)
+    packages, examples = packages_and_examples(root)
+    minor = abi_minor(root)
+
+    def exists(path):
+        path = path.rstrip("/").rstrip(".,:;")
+        return any((root / base / path).exists() for base in BASES)
+
+    for document in documents(root):
+        name = document.relative_to(root).as_posix()
+        text = document.read_text(encoding="utf-8")
+        is_html = document.suffix == ".html"
+
+        def fail(message, offset):
+            line = text.count("\n", 0, offset) + 1
+            failures.append(f"{name}:{line}: {message}")
+
+        spans = code_spans(text, is_html)
+        code = "\n".join(spans)
+
+        for match in re.finditer(r"(?:^|[$(;&|]\s*|`)just[ \t]+([a-z][\w-]*)", code, re.MULTILINE):
+            if match.group(1) not in known_recipes:
+                fail(f"`just {match.group(1)}`: no such recipe", text.find(f"just {match.group(1)}"))
+
+        for match in re.finditer(r"\bTERMITE_[A-Z0-9_]+", text):
+            word = match.group(0)
+            if word not in ENV_PREFIXES and word not in identifiers:
+                fail(f"{word} does not appear in any source file", match.start())
+
+        for span in spans:
+            for match in re.finditer(r"(?<![\w./-])((?:%s)/[\w./+-]*)" % "|".join(map(re.escape, TOP_LEVEL)), span):
+                path = match.group(1)
+                if PLACEHOLDER.search(path) or path in SKIP_PATHS or path.startswith(SKIP_PREFIXES) \
+                        or "/target/" in f"/{path}":
+                    continue
+                if not exists(path):
+                    fail(f"`{path}` does not exist", text.find(path))
+            for match in re.finditer(r"--example\s+([\w-]+)", span):
+                if match.group(1) not in examples and not PLACEHOLDER.search(match.group(1)):
+                    fail(f"--example {match.group(1)}: no such example", text.find(match.group(0)))
+            for match in re.finditer(r"(?:^|\s)(?:-p|--package)\s+([\w-]+)", span):
+                if match.group(1) not in packages:
+                    fail(f"-p {match.group(1)}: no such package", text.find(match.group(0)))
+
+        if is_html:
+            links = []
+        else:
+            links = [(m.group(1), m.start()) for m in re.finditer(r"\]\(([^)\s]+)\)", text)]
+        for target, offset in links:
+            if re.match(r"^[a-z]+:", target):
+                continue
+            path, _, fragment = target.partition("#")
+            resolved = (document.parent / path).resolve() if path else document
+            if not resolved.exists():
+                fail(f"link to a missing file: {target}", offset)
+            elif fragment and resolved.suffix == ".md" and fragment not in anchors(resolved):
+                fail(f"link to a missing heading: {target}", offset)
+
+        for match in GITHUB.finditer(text):
+            path = match.group(1).rstrip("/")
+            if not (root / path).exists():
+                fail(f"GitHub link to a missing path: {path}", match.start())
+
+        for match in re.finditer(r"\bABI (?:version )?1\.(\d+)", text):
+            if int(match.group(1)) > minor:
+                fail(f"ABI 1.{match.group(1)} is newer than the library's ABI 1.{minor}", match.start())
+        for match in re.finditer(r"current library reports \*\*ABI 1\.(\d+)\*\*", text):
+            if int(match.group(1)) != minor:
+                fail(f"states ABI 1.{match.group(1)} as current; the library reports ABI 1.{minor}",
+                     match.start())
+    failures += check_feature_table(root)
+    return failures
+
+
+def check_feature_table(root):
+    """The protocol page's named-feature table matches NAMED_FEATURES."""
+    source = (root / "crates/termite/src/document.rs").read_text(encoding="utf-8")
+    block = re.search(r"pub const NAMED_FEATURES: \[\(&str, u16\); \d+\] = \[(.*?)\];", source, re.DOTALL)
+    if not block:
+        return ["crates/termite/src/document.rs: NAMED_FEATURES not found"]
+    code = {name: int(minor) for name, minor in re.findall(r'\("([a-z0-9_]+)", (\d+)\)', block.group(1))}
+    page = (root / "docs/dashboard-protocol.md").read_text(encoding="utf-8")
+    start = page.find("## Discover document features")
+    end = page.find("\n## ", start + 1)
+    if start < 0:
+        return ["docs/dashboard-protocol.md: no 'Discover document features' section"]
+    table = {name: int(minor) for name, minor in
+             re.findall(r"^\| `([a-z0-9_]+)` \| 1\.(\d+) \|", page[start:end], re.MULTILINE)}
+    if table == code:
+        return []
+    return [f"docs/dashboard-protocol.md: the feature table lists {sorted(table.items())}, "
+            f"but NAMED_FEATURES has {sorted(code.items())}"]
+
+
+def main():
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent)
+    failures = check(root)
+    for failure in failures:
+        print(failure, file=sys.stderr)
+    if failures:
+        print(f"{len(failures)} documentation problem(s)", file=sys.stderr)
+        return 1
+    print(f"documentation references check out ({len(documents(root))} files)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -22,7 +22,7 @@ start from a checklist that mirrors this guide.
 ## Getting set up
 
 You need Rust 1.88 or newer. The language bindings also need a C and C++
-compiler, Python 3, Go 1.22 or newer and Lua 5.4 with pkg-config. The
+compiler, Python 3.9 or newer, Go 1.22 or newer and Lua 5.4 with pkg-config. The
 [installation guide](docs/install.md) lists the platform details.
 
 The [`justfile`](justfile) wraps the common commands. Install
@@ -33,7 +33,7 @@ The [`justfile`](justfile) wraps the common commands. Install
 Run the fast local gate:
 
 ```sh
-just verify   # formatting, Rust tests, native fixture replay, specs, text corpus, README snippets
+just verify   # formatting, Rust tests, native fixture replay, specs, text corpus, README snippets, docs, versions
 ```
 
 If your change touches the scene protocol, the C ABI or a binding, also run
@@ -43,9 +43,9 @@ the six-language suite (about ten minutes):
 just consumers
 ```
 
-CI runs the same checks on Ubuntu and macOS, plus Chromium, the optional
-terminal backends, the embedded build and a dependency and license audit
-(`cargo deny check`).
+CI runs the same checks on Ubuntu and macOS, the Rust tests and headless
+binding checks on Windows, plus Chromium, the optional terminal backends, the
+embedded build and a dependency and license audit (`cargo deny check`).
 
 ### Catch CI-only failures locally
 
@@ -125,7 +125,9 @@ archived into `openspec/specs/` once delivered. Run `just spec` to validate.
   `docs/dashboard-protocol.md` with that version. ABI 1.0 clients must keep
   working.
 - **Docs track features.** Update `docs/support-matrix.md` and the relevant
-  protocol document with each feature.
+  protocol document with each feature. `just docs-check` fails when a page
+  names a recipe, path, link, heading, `TERMITE_*` variable or ABI version
+  that does not exist.
 - **README snippets are real files.** Each quick-start snippet in the README
   must match its source file byte for byte; `just snippets` checks this.
 

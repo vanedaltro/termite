@@ -1,5 +1,10 @@
 # Dashboard document protocol
 
+This page specifies the JSON scene protocol, also called the document
+protocol: the requests every binding sends through `termite_runtime` to
+build views, style them and drive widgets, timers, workers and motion.
+Each section names the ABI minor version that added its operations.
+
 Termite ABI 1.1 adds the `TERMITE_CAP_DASHBOARD_DOCUMENT` capability. Native Rust code can use the typed [dashboard example](../crates/termite/examples/dashboard.rs) or the `termite::document::execute` adapter. C uses the functions in [termite.h](../crates/termite-ffi/include/termite.h). C++, Python, Go, and Lua expose the same operation on their session wrappers.
 
 ## Send a request

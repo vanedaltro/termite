@@ -31,6 +31,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build the site and check its links
         run: python3 site/build.py --out "$RUNNER_TEMP/site"
+      - name: Check the recipes, paths, links, variables and ABI versions the docs name
+        run: python3 tests/verify_docs.py
 
   wasm:
     # The runtime compiles for wasm32-unknown-unknown, and the website's live
