@@ -19,6 +19,8 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: '0'
         run: npm exec --yes --package=@fission-ai/openspec@2.0.0 -- openspec validate --all --strict
+      - name: Check the mixed-script text corpus
+        run: node tests/verify_text_corpus.cjs
 
   site:
     # A quick check that the website still builds: every injected example and

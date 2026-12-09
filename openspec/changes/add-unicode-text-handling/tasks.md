@@ -1,0 +1,87 @@
+# Tasks
+
+Five work packages. Each can be implemented on its own branch; the
+dependency notes say what must merge first. Within a package, tasks are in
+order. "Inventory §n" refers to the inventory in design.md.
+
+```
+0 (done in this change: corpus + verifier)
+├── A  segmentation and width core ──┬── B  editing, selection, cursor
+│                                    ├── C  bidirectional text
+│                                    └── E  bindings, protocol, browser (A-part)
+└── D  input-method composition (D.1-D.4 need nothing; D.5+ need A.2)
+E finishes after B, C and D (it exposes their settings and inputs)
+```
+
+Parallel plan: start A and D.1 to D.4 at once. When A.2 (the shared module)
+merges, start B, C and the rest of D. E.1 to E.3 can start with A; E.4 to
+E.7 follow the package whose feature they expose.
+
+## 0. Corpus (this change)
+
+- [x] 0.1 Add the mixed-script corpus: 12 UTF-8 files and `manifest.json` with clusters, byte ranges, widths (default and ambiguous-wide), whole-string and `wcwidth` comparisons, sources, and terminal disagreement notes. [Corpus](../../../tests/fixtures/text-corpus/README.md)
+- [x] 0.2 Add the generator and the `unicode-width` 0.2.3 port it uses, with the port's self-test against the crate's own assertions. [Generator](../../../tests/fixtures/text-corpus/tools/generate.py)
+- [x] 0.3 Add `tests/verify_text_corpus.cjs` (files, byte ranges, sums, ICU clusters) to the OpenSpec CI job and `just corpus`. [Verifier](../../../tests/verify_text_corpus.cjs)
+
+## A. Segmentation and width core
+
+Depends on: nothing. Blocks: B, C, D.5 and later, E.1.
+
+- [ ] A.1 Add benchmarks first, so the baseline exists: `text_ascii_wrap` (64 KiB ASCII prose through `rendered_graphemes` and label wrap at 80 columns, gated in `tests/verify_benchmarks.py`), `text_mixed_wrap` (corpus lines repeated), `editor_type_ascii`, `editor_type_cjk`, and a `terminal_update` scenario with emoji, in `crates/termite-bench`.
+- [ ] A.2 Add `termite_render::text` (alloc-only): `clusters`, `cluster_width`, `rendered_clusters` with a tab stop, word boundaries, the ASCII fast path, U+2028/U+2029/U+0085 as hard breaks, and `WidthProfile` (`unicode`/`grapheme`/`codepoints` base, `ambiguous`, per-class overrides, cluster classifier). Keep `rendered_graphemes` and `display_symbol` as default-profile wrappers.
+- [ ] A.3 Add the Rust corpus test: parse `manifest.json`, check clusters, widths in both ambiguous modes, the `codepoints` base against `wcwidth_sum`, label painting width, and wrapping at every width without splitting a cluster or a wide cell.
+- [ ] A.4 Thread the profile through `CellBuffer` (`put_glyph`, `replace_cells`), `RichText` layout and the retained painter; move every site in inventory §1, §2 and §6 to the shared module.
+- [ ] A.5 Replace the chart `min(2)` clamps and single-`char` label checks (inventory §3) with shared widths; keep marker glyphs single-cell.
+- [ ] A.6 Make the stylesheet glyph checks (`hatch`, fills) profile-aware; keep the default profile's results identical.
+- [ ] A.7 Re-synchronise the terminal cursor after uncertain clusters in `draw_ansi`, `draw_termwiz` and the hyperlink writer (blank, write, CHA), with byte-level tests that ASCII output is unchanged.
+- [ ] A.8 Add the width probe (crossterm backend): batched CUP + cluster + DSR 6, one deadline, DECRQM 2027 and enabling mode 2027, XTVERSION identity, raw-input reading before the event reader, restore on close; pseudo-terminal tests with scripted replies, a timeout and garbage replies.
+- [ ] A.9 Add a `text-probe` example that prints the measured class widths and the fallback row in use; run it in the terminals of the support matrix and fill the fallback table and `docs/support-matrix.md`.
+- [ ] A.10 Add the fallback table keyed by terminal identity, the `TERMITE_TEXT_WIDTH` environment setting and the Rust session option; document both.
+- [ ] A.11 Optional (open question 4): UAX #14 wrap mode with `unicode-linebreak`, behind a `text-wrap` value; corpus checks for CJK and ZWSP lines.
+- [ ] A.12 Confirm with the Performance workflow that the gated benchmarks are within the gate and record the text benchmarks in `docs/benchmarks.md`.
+
+## B. Editing, selection and cursor
+
+Depends on: A.2 (A.4 for paint). Blocks: E.5.
+
+- [ ] B.1 Word movement and deletion in fields and editors: Ctrl+Left/Right (Alt on macOS terminals that send it), Ctrl+Backspace/Delete, with Shift extending; UAX #29 word boundaries; templates keep their group rules.
+- [ ] B.2 Count clusters for the reactive `Text` length rule (`reactive.rs`), choice type-ahead ranking and palette fuzzy matching; cluster columns in authoring diagnostics.
+- [ ] B.3 Use the active width profile for `caret_cells`, scroll limits, soft-wrap rows, `hit_unwrapped`, `offset_at_column` and the template caret.
+- [ ] B.4 Corpus editing tests: Right visits exactly the manifest boundaries, Backspace removes one cluster, each column hit lands on a boundary, Up/Down keep the preferred column across wide and combining lines, word movement on Latin and CJK lines.
+- [ ] B.5 Pilot helpers: Rust and Python `type` send a multi-scalar cluster as one `text` input once E.2 lands (until then, one key per scalar as today).
+
+## C. Bidirectional text
+
+Depends on: A.2, A.4. Blocks: E.6.
+
+- [ ] C.1 Add `unicode-bidi` (`default-features = false, features = ["hardcoded-data"]`) to `termite-render`, the mirroring table, and the RTL prefilter; check `cargo deny` and the alloc-only build.
+- [ ] C.2 Reorder display lines after wrapping in `RichText` layout and the retained painter; resolve `start`/`end` alignment against the paragraph direction; keep LTR output byte-identical.
+- [ ] C.3 Add the `direction` style property (`ltr`, `rtl`, `auto`) for labels, rich text, buttons, table cells, fields and editors.
+- [ ] C.4 Editor and field caret rules: visual Left/Right on RTL lines, `caret_movement: logical`, caret placement at direction boundaries, multi-segment selection paint, visual-to-logical pointer hits, Home/End.
+- [ ] C.5 Text selection over bidi lines: visual highlight, logical copy.
+- [ ] C.6 BDSM explicit mode while reordering, the `bidi` session setting and `TERMITE_BIDI`; restore on close.
+- [ ] C.7 Bidi expectations next to the corpus (`bidi-expected.json`) and tests for the Arabic and Hebrew entries; matrix rows for VTE, Konsole, mlterm and the default terminals.
+
+## D. Input-method composition
+
+D.1 to D.4 depend on nothing; D.5 and later depend on A.2. Blocks: E.7.
+
+- [ ] D.1 Add `InteractionInput::Text` and `InteractionInput::Compose` (start, update with text and caret, commit, cancel) with serde shapes; route them to the focused widget.
+- [ ] D.2 Editor preedit state: paint at the caret with the underline attribute and the `preedit` part, caret inside the preedit, commit as one undo step and one `changed`, cancel on Escape, blur and unmount; masked fields and templates.
+- [ ] D.3 Terminal caret following: after each frame, move the hidden terminal cursor to the focused editor's caret unless the application set a cursor; `terminal_caret` setting; pseudo-terminal test.
+- [ ] D.4 Kitty associated text: request flag 16 with key phases and map associated text to `Text` (crossterm change or CSI-u pre-parser, open question 7); tests with recorded byte streams.
+- [ ] D.5 Preedit widths with the width profile, scrolling to keep the preedit caret visible, soft-wrapped preedit in documents.
+- [ ] D.6 Browser and WebAssembly: hidden `textarea` at the frame `caret`, `composition*` and `beforeinput` mapping, ignoring `isComposing`/`Process`/`Dead` keys, multi-scalar keys as `text`; Playwright tests with synthetic composition events in `tests/verify_browser.cjs` and the WebAssembly demo.
+
+## E. Bindings, protocol and browser
+
+E.1 to E.3 start with A; E.4 to E.7 follow the package they expose.
+
+- [ ] E.1 Protocol: `text_width` setting and `text_width_state` reply; feature names `text_width_profiles` and `text_width_probe`; bump the ABI minor version (`termite_abi_version`, `tests/verify_capabilities.py` minimum) and document it in `docs/dashboard-protocol.md`.
+- [ ] E.2 Protocol: `text` and `compose` interaction inputs in `InjectInteraction`, workspace input and the browser/WebAssembly packets; feature names `text_input` and `input_composition`; replay fixture.
+- [ ] E.3 Corpus replay fixture: every corpus line in a label and a field, checking cells and `widget_state`; register it in `tests/verify_workspace.py` so C, C++, Python, Go and Lua replay it (the roadmap exit criterion).
+- [ ] E.4 Frame `caret` field in browser/WebAssembly frames and `frame_state`; binary snapshot layout unchanged.
+- [ ] E.5 Editor `widget_state`: `cursor_grapheme`, `selection_graphemes`, `cursor_column` (after B).
+- [ ] E.6 `direction` property, `bidi` setting and `caret_movement` option in the protocol (after C).
+- [ ] E.7 `preedit` in `widget_state` and the `preedit` part (after D); Python (`Pilot.compose`, `Input`/`TextArea` docs), Go (`tui.Text`, `tui.Compose`), C++ helpers, Lua wrappers, typed stubs.
+- [ ] E.8 Documentation: a text-handling guide (profiles, probe, fallback table, bidi, IME per transport), registered in `site/build.py`; support-matrix rows; protocol pages; changelog and roadmap when delivered.
